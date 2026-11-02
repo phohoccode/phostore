@@ -49,3 +49,4 @@ export interface AdminOrder {
   createdAt: string;
 }
 export * from './catalog.js';
+export * from './customer.js';

@@ -5,10 +5,11 @@
     "outDir": "dist",
     "composite": true
   },
-  "include": [
-    "src/**/*.ts"
-  ],
+  "include": ["src/**/*.ts"],
   "references": [
+    { "path": "../../packages/catalog" },
+    { "path": "../../packages/customer" },
+    { "path": "../../packages/database" },
     {
       "path": "../../packages/config"
     }

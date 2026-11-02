@@ -10,6 +10,7 @@
     "catalog:sync:local": "pnpm --filter @sumistore/catalog sync:local",
     "catalog:schedule:local": "pnpm --filter @sumistore/catalog schedule:local",
     "test:p02:live": "node tests/p02-live.mjs",
+    "test:p03:local": "node tests/p03-local.mjs",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "eslint apps/api apps/bot apps/worker packages tests --no-error-on-unmatched-pattern",

@@ -1,0 +1,238 @@
+import test, { before, beforeEach, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { isolatedTestDatabase } from '@sumistore/database';
+import { CatalogRepository } from '@sumistore/catalog';
+import { CustomerRepository, createPreview, updateHash } from './index.js';
+
+let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
+const secret = 'local-test-only-callback-secret-32-characters';
+let repo: CustomerRepository;
+let admin: CatalogRepository;
+before(async () => {
+  db = await isolatedTestDatabase();
+  repo = new CustomerRepository(db.pool, {
+    callbackSecret: secret,
+    maxAgeSeconds: 60,
+    pageSize: 3,
+  });
+  admin = new CatalogRepository(db.pool, {
+    minMarginBps: 1000,
+    maxAgeSeconds: 60,
+    lowBalanceVnd: 1000,
+  });
+});
+beforeEach(async () => {
+  await db.pool.query('TRUNCATE customers, categories, audit_logs CASCADE');
+});
+after(async () => {
+  await db?.close();
+});
+async function product(approved = true, order = 0) {
+  const category = (
+    await db.pool.query(
+      "INSERT INTO categories(supplier_category_id,name) VALUES('local-test','Danh mục') ON CONFLICT(supplier_category_id) DO UPDATE SET name=excluded.name RETURNING id",
+    )
+  ).rows[0].id;
+  const supplier = (
+    await db.pool.query(
+      "INSERT INTO supplier_products(supplier_product_id,category_id,name,description,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES($1,$2,'PRIVATE_SOURCE_NAME','PRIVATE_SOURCE_DESCRIPTION',10000,8,'IN_STOCK',true) RETURNING id",
+      [randomUUID(), category],
+    )
+  ).rows[0].id;
+  const shop = (
+    await db.pool.query(
+      "INSERT INTO store_products(supplier_product_id,display_name,display_description) VALUES($1,'PRIVATE_SOURCE_NAME','PRIVATE_SOURCE_DESCRIPTION') RETURNING id",
+      [supplier],
+    )
+  ).rows[0].id as string;
+  if (approved)
+    await admin.update(
+      shop,
+      {
+        version: 1,
+        title: `Tên cửa hàng ${order}`,
+        description: 'Mô tả đã duyệt',
+        salePriceVnd: 25000,
+        isPublished: true,
+        sortOrder: order,
+      },
+      'test:admin',
+    );
+  return { shop, supplier };
+}
+test('real P02 publish + explicit shop text approval yields only customer-safe DTOs', async () => {
+  const ids = await product();
+  const categories = await repo.categories();
+  assert.equal(categories[0]?.productCount, 1);
+  const p = (await repo.products(categories[0]!.id, 1)).items[0]!;
+  assert.equal(p.title, 'Tên cửa hàng 0');
+  assert.equal(p.description, 'Mô tả đã duyệt');
+  assert.equal(p.priceVnd, 25000);
+  assert.equal(p.stockLabel, 'AVAILABLE');
+  assert.equal(p.canPreview, true);
+  assert.deepEqual(await repo.product(p.id), p);
+  const data = JSON.stringify({ categories, p });
+  for (const value of [
+    ids.shop,
+    ids.supplier,
+    'PRIVATE_SOURCE',
+    'supplier',
+    'cost',
+    'balance',
+    'margin',
+    'raw_metadata',
+    'externalId',
+  ])
+    assert.ok(!data.includes(value));
+  assert.match(p.id, /^p[A-Za-z0-9_-]{18}$/);
+});
+test('new unpublished catalog stays empty; price/publish-only edit does not approve copied source text', async () => {
+  const { shop } = await product(false);
+  assert.equal((await repo.products(null, 1)).total, 0);
+  assert.deepEqual(await repo.categories(), []);
+  await admin.update(shop, { version: 1, salePriceVnd: 25000, isPublished: true }, 'test:admin');
+  assert.equal((await repo.products(null, 1)).total, 0);
+  await admin.update(shop, { version: 2, title: 'Đã duyệt tên' }, 'test:admin');
+  const p = (await repo.products(null, 1)).items[0]!;
+  assert.equal(p.title, 'Đã duyệt tên');
+  assert.equal(p.description, null);
+});
+test('null price/cost/stock, stale, disabled, depleted, low margin and cost review all block preview', async () => {
+  for (const change of [
+    'price',
+    'cost',
+    'stock',
+    'stale',
+    'disabled',
+    'empty',
+    'margin',
+    'review',
+    'source-disabled',
+  ]) {
+    await db.pool.query('TRUNCATE categories, audit_logs CASCADE');
+    const { shop, supplier } = await product();
+    const prior = (await repo.products(null, 1)).items[0]!;
+    if (change === 'price')
+      await db.pool.query('UPDATE store_products SET sale_price_vnd=NULL WHERE id=$1', [shop]);
+    if (change === 'cost')
+      await db.pool.query('UPDATE supplier_products SET cost_price_vnd=NULL WHERE id=$1', [
+        supplier,
+      ]);
+    if (change === 'stock')
+      await db.pool.query(
+        "UPDATE supplier_products SET stock_qty=NULL,stock_status='UNKNOWN' WHERE id=$1",
+        [supplier],
+      );
+    if (change === 'stale')
+      await db.pool.query(
+        "UPDATE supplier_products SET synced_at=now()-interval '2 minutes' WHERE id=$1",
+        [supplier],
+      );
+    if (change === 'disabled')
+      await db.pool.query('UPDATE store_products SET sellable=false WHERE id=$1', [shop]);
+    if (change === 'empty')
+      await db.pool.query(
+        "UPDATE supplier_products SET stock_qty=0,stock_status='OUT_OF_STOCK' WHERE id=$1",
+        [supplier],
+      );
+    if (change === 'margin')
+      await db.pool.query('UPDATE store_products SET sale_price_vnd=10001 WHERE id=$1', [shop]);
+    if (change === 'review')
+      await db.pool.query('UPDATE supplier_products SET cost_price_vnd=12000 WHERE id=$1', [
+        supplier,
+      ]);
+    if (change === 'source-disabled')
+      await db.pool.query('UPDATE supplier_products SET supplier_active=false WHERE id=$1', [
+        supplier,
+      ]);
+    assert.equal((await repo.products(null, 1)).total, 0, change);
+    const current = await repo.product(prior.id);
+    assert.equal(current?.canPreview ?? false, false, change);
+    if (current) {
+      assert.equal(createPreview(current, 1), null, change);
+      if (change === 'stock' || change === 'stale') assert.equal(current.stockLabel, 'UNKNOWN');
+      if (change === 'empty') assert.equal(current.stockLabel, 'OUT_OF_STOCK');
+      if (change === 'price') assert.equal(current.priceVnd, null);
+    }
+  }
+});
+test('stable bounded pagination traverses all products and rejects invalid category/page', async () => {
+  for (let i = 0; i < 8; i++) await product(true, i);
+  const cat = (await repo.categories())[0]!.id;
+  const pages = await Promise.all([1, 2, 3].map((p) => repo.products(cat, p)));
+  const ids = pages.flatMap((p) => p.items.map((i) => i.id));
+  assert.equal(new Set(ids).size, 8);
+  assert.equal(pages[2]?.hasNext, false);
+  assert.deepEqual((await repo.products(cat, 1)).items, pages[0]?.items);
+  assert.equal((await repo.products('cAAAAAAAAAAAAAAAAAA', 1)).total, 0);
+  await assert.rejects(repo.products(null, 0), /invalid_page/);
+  await assert.rejects(repo.products(null, 10001), /invalid_page/);
+});
+test('tampered/rotated/deleted product tokens cannot resolve', async () => {
+  const { shop } = await product();
+  const p = (await repo.products(null, 1)).items[0]!;
+  assert.equal(await repo.product(`${p.id.slice(0, -1)}!`), null);
+  assert.equal(await repo.product('pAAAAAAAAAAAAAAAAAA'), null);
+  const rotated = new CustomerRepository(db.pool, {
+    callbackSecret: secret + 'rotated',
+    maxAgeSeconds: 60,
+  });
+  assert.equal(await rotated.product(p.id), null);
+  await db.pool.query('DELETE FROM store_products WHERE id=$1', [shop]);
+  assert.equal(await repo.product(p.id), null);
+});
+test('order lookup scopes SQL to Telegram identity and maps expired/mismatch safely', async () => {
+  await repo.ensureCustomer('101');
+  await repo.ensureCustomer('202');
+  await repo.ensureCustomer('101');
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,payment_state) SELECT 'A-ONLY',id,2,25000,'PAYMENT_EXPIRED' FROM customers WHERE telegram_user_id='101'",
+  );
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,payment_state) SELECT 'B-ONLY',id,1,25000,'PAYMENT_MISMATCH' FROM customers WHERE telegram_user_id='202'",
+  );
+  const a = await repo.orders('101'),
+    b = await repo.orders('202');
+  assert.equal(a.length, 1);
+  assert.equal(a[0]?.publicCode, 'A-ONLY');
+  assert.equal(a[0]?.state, 'EXPIRED');
+  assert.equal(a[0]?.amountVnd, 50000);
+  assert.equal(b[0]?.state, 'ATTENTION');
+  assert.deepEqual(await repo.orders('101 OR 1=1'), []);
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd) SELECT 'A-OVERFLOW',id,2,9007199254740991 FROM customers WHERE telegram_user_id='101'",
+  );
+  await assert.rejects(repo.orders('101'), /order_amount_out_of_range/);
+});
+test('concurrent update dedupe stores only hash, never Telegram payload', async () => {
+  const hash = updateHash({ update_id: 123, text: 'PRIVATE_BODY' });
+  const claims = await Promise.all([repo.claimUpdate(123, hash), repo.claimUpdate(123, hash)]);
+  assert.equal(claims.filter(Boolean).length, 1);
+  const rows = (await db.pool.query('SELECT * FROM telegram_updates WHERE update_id=123')).rows;
+  assert.equal(rows[0]?.payload_hash, hash);
+  assert.doesNotMatch(JSON.stringify(rows), /PRIVATE_BODY/);
+  await assert.rejects(repo.claimUpdate(-1, hash), /invalid_update/);
+});
+test('preview validates quantity, overflow and creates no transaction rows', async () => {
+  await product();
+  const p = (await repo.products(null, 1)).items[0]!;
+  assert.equal(createPreview(p, 1)?.totalVnd, 25000);
+  assert.equal(createPreview(p, 1)?.paymentEnabled, false);
+  for (const q of [0, -1, 2, 1.5, NaN, Infinity]) assert.equal(createPreview(p, q), null);
+  assert.equal(createPreview({ ...p, priceVnd: Number.MAX_SAFE_INTEGER, quantityMax: 2 }, 2), null);
+  for (const table of [
+    'orders',
+    'payments',
+    'supplier_purchases',
+    'purchase_attempts',
+    'fulfillments',
+    'delivery_attempts',
+    'worker_jobs',
+  ])
+    assert.equal(
+      (await db.pool.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0]?.n,
+      0,
+      table,
+    );
+});

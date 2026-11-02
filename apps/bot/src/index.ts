@@ -1,21 +1,66 @@
 import { loadEnvFile, parseEnv } from '@sumistore/config';
-import { runBot } from './bot.js';
+import { CustomerRepository } from '@sumistore/customer';
+import { createLocalPool } from '@sumistore/database';
+import { defaultContent, runBot } from './bot.js';
+import { UserRateLimit } from './reliability.js';
+import { pollingLock } from './polling-lock.js';
+
+// P03 customer IDs and dedupe hashes stay in local PostgreSQL.
+// Remote rollout and webhook processing require a later deployment gate.
 loadEnvFile();
-const env = parseEnv();
+let pool: ReturnType<typeof createLocalPool> | undefined;
 try {
+  const env = parseEnv();
+  if (env.BOT_POLLING_ENABLED) {
+    pool = createLocalPool(process.env, {
+      connectionTimeoutMillis: 3000,
+      query_timeout: 5000,
+      statement_timeout: 5000,
+    });
+    pool.on('error', () => {
+      console.error(JSON.stringify({ service: 'bot', status: 'database_unavailable' }));
+      // A lost lock connection must stop this consumer before another acquires it.
+      process.exit(1);
+    });
+    await pool.query('SELECT 1');
+  }
   await runBot({
     token: env.TELEGRAM_BOT_TOKEN ?? '',
     pollingEnabled: env.BOT_POLLING_ENABLED,
     updateMode: env.TELEGRAM_UPDATE_MODE,
     ...(env.TELEGRAM_WEBHOOK_URL ? { webhookUrl: env.TELEGRAM_WEBHOOK_URL } : {}),
+    testMode: env.BOT_TEST_MODE,
+    testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
+    ...(pool
+      ? {
+          repository: new CustomerRepository(pool, {
+            callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
+            maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+            pageSize: env.BOT_CATALOG_PAGE_SIZE,
+            lowStockThreshold: env.BOT_LOW_STOCK_THRESHOLD,
+            minMarginBps: env.MIN_GROSS_MARGIN_BPS,
+            costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
+          }),
+          acquirePolling: () => pollingLock(pool!, env.TELEGRAM_BOT_TOKEN ?? ''),
+        }
+      : {}),
+    content: {
+      name: env.STORE_DISPLAY_NAME,
+      support: env.STORE_SUPPORT_TEXT,
+      terms: env.STORE_TERMS_TEXT ?? defaultContent.terms,
+    },
+    rateLimit: new UserRateLimit(env.BOT_RATE_LIMIT_PER_MINUTE),
   });
 } catch {
   console.error(
     JSON.stringify({
       service: 'bot',
       status: 'startup_failed',
-      reason: 'Check polling mode, webhook state and credentials locally',
+      reason:
+        'Check local DB, test allowlist, callback secret, polling mode and credentials locally',
     }),
   );
   process.exitCode = 1;
+} finally {
+  await pool?.end();
 }

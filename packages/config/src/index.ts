@@ -71,6 +71,15 @@ export const envSchema = z
     LIVE_PURCHASE_ENABLED: boolFromEnv(false),
     SALES_ENABLED: boolFromEnv(false),
     BOT_POLLING_ENABLED: boolFromEnv(false),
+    BOT_TEST_MODE: boolFromEnv(false),
+    BOT_TEST_USER_IDS: z.string().default(''),
+    BOT_CALLBACK_SECRET: optionalString,
+    BOT_RATE_LIMIT_PER_MINUTE: intFromEnv(12),
+    BOT_CATALOG_PAGE_SIZE: intFromEnv(6),
+    BOT_LOW_STOCK_THRESHOLD: intFromEnv(5),
+    STORE_DISPLAY_NAME: z.string().trim().min(1).max(80).default('Cửa hàng'),
+    STORE_SUPPORT_TEXT: z.string().max(300).default('Thông tin hỗ trợ đang được cập nhật.'),
+    STORE_TERMS_TEXT: optionalString,
     PAYMENT_LINK_TTL_SECONDS: intFromEnv(900),
     WORKER_LEASE_SECONDS: intFromEnv(60),
     WORKER_HEARTBEAT_SECONDS: intFromEnv(15),
@@ -80,6 +89,10 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     const bounds: [string, number, number, number][] = [
+      ['BOT_RATE_LIMIT_PER_MINUTE', env.BOT_RATE_LIMIT_PER_MINUTE, 1, 60],
+      ['BOT_CATALOG_PAGE_SIZE', env.BOT_CATALOG_PAGE_SIZE, 1, 20],
+      ['BOT_LOW_STOCK_THRESHOLD', env.BOT_LOW_STOCK_THRESHOLD, 0, 10000],
+      ['SUPPLIER_DATA_MAX_AGE_SECONDS', env.SUPPLIER_DATA_MAX_AGE_SECONDS, 1, 86400],
       ['SUMISTORE_MAX_RETRIES', env.SUMISTORE_MAX_RETRIES, 0, 5],
       ['SUMISTORE_MIN_INTERVAL_MS', env.SUMISTORE_MIN_INTERVAL_MS, 100, 60000],
       ['CATALOG_SYNC_BATCH_SIZE', env.CATALOG_SYNC_BATCH_SIZE, 1, 100],
@@ -91,6 +104,25 @@ export const envSchema = z
     for (const [name, value, min, max] of bounds)
       if (value < min || value > max)
         ctx.addIssue({ code: 'custom', path: [name], message: `must be ${min}..${max}` });
+    if (env.BOT_TEST_USER_IDS && !/^[0-9]{1,16}(,[0-9]{1,16})*$/.test(env.BOT_TEST_USER_IDS))
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BOT_TEST_USER_IDS'],
+        message: 'must be comma-separated Telegram user IDs',
+      });
+    if (
+      env.BOT_POLLING_ENABLED &&
+      (!env.BOT_TEST_MODE ||
+        !env.BOT_TEST_USER_IDS ||
+        !env.BOT_CALLBACK_SECRET ||
+        env.BOT_CALLBACK_SECRET.length < 32)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BOT_POLLING_ENABLED'],
+        message:
+          'P03 requires test mode, allowlist and a callback secret of at least 32 characters',
+      });
     if (env.CATALOG_SYNC_INTERVAL_SECONDS !== 0 && env.CATALOG_SYNC_INTERVAL_SECONDS < 300)
       ctx.addIssue({
         code: 'custom',

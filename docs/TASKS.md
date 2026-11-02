@@ -20,7 +20,10 @@
 
 ## P03-P04
 
-- [ ] Bot menu/catalog/order/support, update dedupe, one-time customer link.
+- [x] P03 bot menu/catalog/order/support, update dedupe, private-chat gate, bounded callbacks and test allowlist.
+- [x] P03 customer-safe local read model, pagination, preview-only flow and ownership checks.
+- [x] P03 deterministic PostgreSQL bot/repository QA; no payment, supplier POST or delivery.
+- [ ] One-time customer/web account link (requires a separately scoped website flow).
 - [ ] Website public catalog and checkout shell without cost/secrets.
 - [ ] Pin payOS SDK/docs; implement signed webhook, amount/order checks, dedupe and reconciliation against the real payOS API only after the phase gate; payOS has no sandbox.
 - [ ] Decide Stars phase separately; retain in-bot payOS digital QR block.

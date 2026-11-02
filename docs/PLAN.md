@@ -11,7 +11,7 @@
 | P06 | Admin dashboard and reports | RLS, audit, public/private separation and alerts | P02-P05 |
 | P07 | Integration, security, Docker, deployment gate | No critical findings, recovery drill, explicit go-live approval | All |
 
-P00 and P01 were completed before the separately requested P02. Stop after P02; do not start P03 automatically.
+P00-P02 were completed before the separately requested P03. The current P03 scope is the customer Telegram bot and local catalog UX. Stop after P03; do not start P04 automatically. Website checkout and account linking are not activated by this scope.
 
 ## P01 execution status (2026-11-02)
 
@@ -20,3 +20,7 @@ Foundation implementation is complete in Codex-owned areas: workspace/config/con
 ## P02 execution status (2026-11-02)
 
 P02 catalog foundation is complete in Codex-owned areas: observed live Partner v1 GET schemas, strict parser/DTO, additive migrations 0004-0005, transactional catalog/balance sync, stale-write protected admin routes, Supabase/admin authorization boundary, scheduler CLI and local/live QA. P02 did not send any supplier POST or payment/Telegram operation. Admin UI wiring remains Gemini's follow-up.
+
+## P03 execution status (2026-11-02)
+
+P03 customer bot is complete in Codex-owned areas: Vietnamese private-chat menu, local P02 catalog browsing, approved text/public DTO boundary, HMAC callbacks, pagination, preview-only quantity/total, truthful orders/support/terms, update dedupe, rate limits, safe Telegram retry/edit fallback, test allowlist and PostgreSQL consumer lock. P03 did not send Telegram messages, create payments/orders, call supplier purchase endpoints, register a webhook, or deploy. P04-P07 remain unchecked.

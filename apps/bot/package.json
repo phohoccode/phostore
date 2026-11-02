@@ -7,15 +7,20 @@
     "build": "tsc -b --pretty false",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint src",
-    "test": "tsx --test src/bot.test.ts",
+    "test": "tsx --test src/*.test.ts",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js"
   },
   "dependencies": {
     "@sumistore/config": "workspace:*",
+    "@sumistore/customer": "workspace:*",
+    "@sumistore/database": "workspace:*",
+    "pg": "^8.13.1",
     "grammy": "^1.37.0"
   },
   "devDependencies": {
+    "@sumistore/catalog": "workspace:*",
+    "@types/pg": "^8.11.11",
     "tsx": "^4.19.2",
     "@types/node": "^22.10.5"
   },

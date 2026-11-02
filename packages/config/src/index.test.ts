@@ -35,4 +35,22 @@ describe('configuration', () => {
       300,
     );
   });
+  it('keeps P03 polling opt-in and rejects unsafe allowlist/secret/limits', () => {
+    expect(parseEnv({}).BOT_TEST_MODE).toBe(false);
+    for (const input of [
+      { BOT_POLLING_ENABLED: 'true' },
+      { BOT_TEST_USER_IDS: '101,abc' },
+      { BOT_RATE_LIMIT_PER_MINUTE: '0' },
+      { BOT_CATALOG_PAGE_SIZE: '21' },
+      { SUPPLIER_DATA_MAX_AGE_SECONDS: '0' },
+    ])
+      expect(() => parseEnv(input)).toThrow();
+    const env = parseEnv({
+      BOT_POLLING_ENABLED: 'true',
+      BOT_TEST_MODE: 'true',
+      BOT_TEST_USER_IDS: '101,202',
+      BOT_CALLBACK_SECRET: 'test-only-at-least-32-characters-secret',
+    });
+    expect(env.BOT_POLLING_ENABLED).toBe(true);
+  });
 });
