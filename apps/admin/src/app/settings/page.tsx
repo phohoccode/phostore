@@ -16,6 +16,9 @@ import {
   RefreshCw,
   Clock,
   Layers,
+  AlertOctagon,
+  ShieldCheck,
+  QrCode,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { BotHealthBadge } from '@/components/StatusBadge';
@@ -269,42 +272,101 @@ export default function SettingsPage() {
           </button>
         </form>
 
-        {/* Payment & Supplier Channels Status */}
-        <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-subtle space-y-4">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-brand-600" />
-              Trạng thái Kênh Tích hợp (P01/P02 Specification)
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Quy định P01/P02: Cổng thanh toán hiển thị &quot;Chưa kết nối&quot; cho đến khi Codex hoàn tất adapter
+        {/* P04 Telegram Stars Compliance Callout Banner */}
+        <div className="p-5 rounded-2xl bg-amber-50/90 border border-amber-300 ring-1 ring-amber-200 shadow-subtle space-y-3">
+          <div className="flex items-center gap-2 text-amber-950 font-bold text-sm">
+            <AlertOctagon className="w-5 h-5 text-amber-700 shrink-0" />
+            <span>Chính sách Tuân thủ Nền tảng: Telegram Stars vs payOS VietQR</span>
+          </div>
+          <div className="space-y-1.5 text-xs text-amber-900 leading-relaxed">
+            <p>
+              <strong>Quy định của Telegram:</strong> Mọi hoạt động kinh doanh hàng hóa số (digital goods) hoặc dịch vụ trực tuyến diễn ra bên trong Bot / Mini App bắt buộc phải thanh toán thông qua <strong>Telegram Stars (XTR)</strong>.
             </p>
+            <p>
+              <strong>Trạng thái P04 hiện tại:</strong> Tính năng tạo và gửi ảnh QR payOS (VND) trực tiếp trong chat bot đang ở mức <em>Kiểm thử kỹ thuật nội bộ (Test-Only / Sandbox)</em> và bị gắn cờ <code className="bg-amber-100 font-mono px-1 py-0.5 rounded font-bold">PLATFORM_COMPLIANCE_BLOCKED</code> cho go-live thương mại. Chủ shop cần lưu ý rủi ro tài khoản bot có thể bị giới hạn nếu mở thương mại công khai trước khi có cơ chế Stars.
+            </p>
+          </div>
+        </div>
+
+        {/* Payment & Supplier Channels Status (P04 Enhanced) */}
+        <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-subtle space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-brand-600" />
+                Trạng thái Cổng Thanh toán & Tích hợp (P04 Specification)
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Các cờ trạng thái chỉ đọc (Read-only flags), tuân thủ bảo mật tuyệt đối không lộ secrets
+              </p>
+            </div>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 uppercase">
+              Sandbox Test
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            {/* payOS VietQR channel */}
+            {/* Bot QR Checkout */}
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-800">payOS Cổng VietQR</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700">
-                  Chưa kết nối
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <QrCode className="w-4 h-4 text-brand-600" />
+                  Bot QR Checkout
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
+                  Bật (Test-Only)
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 leading-snug">
-                Chờ Codex cấu hình Webhook và SDK ở giai đoạn P04. Chưa mở thanh toán thực.
+                Bot Telegram sinh ảnh mã QR payOS VietQR gửi trực tiếp vào hội thoại cho người mua.
               </p>
             </div>
 
-            {/* SumiStore Partner API channel */}
+            {/* payOS SDK status */}
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-800">SumiStore Partner API v1</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
-                  Read-Only Verified
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <CreditCard className="w-4 h-4 text-brand-600" />
+                  payOS Gateway SDK
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  Đã kết nối SDK (Test)
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 leading-snug">
-                Chế độ đọc thử nghiệm sản phẩm / số dư. Lệnh mua POST bị chặn ở P01 & P02.
+                Client ID và API Key được đọc từ biến môi trường máy chủ backend. Không lưu ở client.
+              </p>
+            </div>
+
+            {/* Webhook HMAC SHA-256 status */}
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  payOS Webhook Verification
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  Sẵn sàng (HMAC SHA-256)
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 leading-snug">
+                Webhook endpoint xác thực chữ ký SHA-256 và bảo vệ khóa Idempotency chống ghi nhận kép.
+              </p>
+            </div>
+
+            {/* Compliance status */}
+            <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-950 flex items-center gap-1.5">
+                  <AlertOctagon className="w-4 h-4 text-amber-700" />
+                  Telegram Compliance
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900 border border-amber-300">
+                  COMPLIANCE_BLOCKED
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-900/90 leading-snug">
+                Chặn mở thương mại chính thức cho đến khi bổ sung kênh Stars hoặc tách storefront web.
               </p>
             </div>
           </div>

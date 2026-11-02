@@ -50,3 +50,4 @@ export interface AdminOrder {
 }
 export * from './catalog.js';
 export * from './customer.js';
+export * from './payment.js';

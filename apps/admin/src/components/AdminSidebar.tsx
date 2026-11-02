@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Package,
   ShoppingCart,
+  CreditCard,
   Users,
   Wallet,
   Settings,
@@ -20,6 +21,7 @@ interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
   attentionCount?: number;
+  paymentReviewCount?: number;
   isLowBalance?: boolean;
 }
 
@@ -27,6 +29,7 @@ export function AdminSidebar({
   isOpen,
   onClose,
   attentionCount = 3,
+  paymentReviewCount = 3,
   isLowBalance = true,
 }: AdminSidebarProps) {
   const pathname = usePathname();
@@ -50,6 +53,14 @@ export function AdminSidebar({
       icon: ShoppingCart,
       active: pathname.startsWith('/orders'),
       badge: attentionCount > 0 ? attentionCount : undefined,
+      badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+    },
+    {
+      name: 'Thanh toán',
+      href: '/payments',
+      icon: CreditCard,
+      active: pathname.startsWith('/payments'),
+      badge: paymentReviewCount > 0 ? paymentReviewCount : undefined,
       badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
     },
     {

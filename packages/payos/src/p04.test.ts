@@ -1,0 +1,152 @@
+import { describe, it, expect, vi } from 'vitest';
+import { SdkQrTestAdapter, testSdk, PLATFORM_POLICY } from './p04.js';
+const key = 'p04-test-checksum-not-a-secret';
+const body = () => ({
+  code: '00',
+  desc: 'success',
+  success: true,
+  data: {
+    orderCode: 1000000000,
+    amount: 25000,
+    description: 'TEST_ONLY',
+    accountNumber: 'TEST_NOT_ACCOUNT',
+    reference: 'TEST_REFERENCE',
+    transactionDateTime: '2026-11-02 00:00:00',
+    currency: 'VND',
+    paymentLinkId: 'test-1000000000',
+    code: '00',
+    desc: 'TEST_ONLY',
+  },
+});
+describe('P04 official payOS SDK 2.0.5 offline contract', () => {
+  it('verifies signed fixture using SDK, rejects tampering and unsigned samples without network', async () => {
+    const network = vi.fn(async () => {
+      throw new Error('NETWORK_FORBIDDEN');
+    });
+    const sdk = testSdk(network, key),
+      adapter = new SdkQrTestAdapter(sdk, { testMode: true, liveEnabled: false });
+    const data = body();
+    const signature = await sdk.crypto.createSignatureFromObj(data.data, key);
+    expect((await adapter.verify({ ...data, signature })).status).toBe('PAID');
+    await expect(
+      adapter.verify({ ...data, data: { ...data.data, amount: 1 }, signature }),
+    ).rejects.toThrow();
+    await expect(adapter.verify({ ...data, signature: '0'.repeat(64) })).rejects.toThrow();
+    await expect(adapter.verify(data)).rejects.toThrow();
+    expect(network).not.toHaveBeenCalled();
+  });
+  it('SDK create/get/cancel calls use exact methods, signatures and bounded test transport only', async () => {
+    const calls: { method: string; url: string }[] = [];
+    let canceled = false;
+    const transport: typeof fetch = async (input, init) => {
+      const url = String(input);
+      calls.push({ method: init?.method ?? 'GET', url });
+      expect(url.startsWith('https://example.invalid/')).toBe(true);
+      if (url.endsWith('/cancel')) canceled = true;
+      const data = url.endsWith('/payment-requests')
+        ? {
+            bin: 'TEST',
+            accountNumber: 'TEST',
+            accountName: 'TEST',
+            amount: 25000,
+            description: 'TEST',
+            orderCode: 1000000000,
+            currency: 'VND',
+            paymentLinkId: 'test-1000000000',
+            status: 'PENDING',
+            checkoutUrl: 'https://example.invalid/test/1000000000',
+            qrCode: 'TEST_ONLY|1000000000|25000',
+          }
+        : {
+            id: 'test-1000000000',
+            orderCode: 1000000000,
+            amount: 25000,
+            amountPaid: 0,
+            amountRemaining: 25000,
+            status: canceled ? 'CANCELLED' : 'PENDING',
+            createdAt: '2026-11-02T00:00:00Z',
+            transactions: [],
+            cancellationReason: null,
+            canceledAt: null,
+          };
+      const signature = await sdk.crypto.createSignatureFromObj(data, key);
+      return new Response(JSON.stringify({ code: '00', desc: 'success', data, signature }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const sdk = testSdk(transport, key);
+    const adapter = new SdkQrTestAdapter(sdk, { testMode: true, liveEnabled: false });
+    const result = await adapter.create({
+      orderCode: 1000000000,
+      amount: 25000,
+      description: 'TEST',
+      returnUrl: 'https://example.invalid/return',
+      cancelUrl: 'https://example.invalid/cancel',
+      expiredAt: 2000000000,
+    });
+    expect(result.qrCode).toContain('1000000000');
+    expect((await adapter.get(1000000000)).status).toBe('PENDING');
+    expect((await adapter.cancel(1000000000)).status).toBe('CANCELED');
+    expect(calls.map((c) => c.method)).toEqual(['POST', 'GET', 'POST', 'GET']);
+  });
+  it('policy/test gates and URL/QR validation cannot activate live operations', async () => {
+    const sdk = testSdk(async () => {
+      throw new Error('NO_NETWORK');
+    });
+    expect(() => new SdkQrTestAdapter(sdk, { testMode: true, liveEnabled: true })).toThrow(
+      PLATFORM_POLICY,
+    );
+    expect(() => new SdkQrTestAdapter(sdk, { testMode: false, liveEnabled: false })).toThrow(
+      PLATFORM_POLICY,
+    );
+    const adapter = new SdkQrTestAdapter(sdk, { testMode: true, liveEnabled: false });
+    await expect(
+      adapter.create({
+        orderCode: 1,
+        amount: 1,
+        description: 'TEST',
+        returnUrl: 'https://evil.test',
+        cancelUrl: 'https://example.invalid/cancel',
+        expiredAt: 2000000000,
+      }),
+    ).rejects.toThrow();
+  });
+  it('reconciliation captures only one signed identifiable transaction; ambiguous or malformed totals are refused', async () => {
+    let transactions: { reference: string; amount: number }[] = [
+      { reference: 'TEST_REFERENCE', amount: 25000 },
+    ];
+    let amountPaid = 25000;
+    const sdk = testSdk(async () => {
+      const data = {
+        id: 'test-1000000000',
+        orderCode: 1000000000,
+        amount: 25000,
+        amountPaid,
+        amountRemaining: 0,
+        status: 'PAID',
+        transactions,
+      };
+      return new Response(
+        JSON.stringify({
+          code: '00',
+          desc: 'TEST',
+          data,
+          signature: await sdk.crypto.createSignatureFromObj(data, key),
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      );
+    }, key);
+    const adapter = new SdkQrTestAdapter(sdk, { testMode: true, liveEnabled: false });
+    expect((await adapter.get(1000000000)).status).toBe('PAID');
+    transactions = [];
+    expect((await adapter.get(1000000000)).status).toBe('PAYMENT_REVIEW');
+    transactions = [
+      { reference: 'TEST_ONE', amount: 12500 },
+      { reference: 'TEST_TWO', amount: 12500 },
+    ];
+    expect((await adapter.get(1000000000)).status).toBe('PAYMENT_REVIEW');
+    amountPaid = -1;
+    await expect(adapter.get(1000000000)).rejects.toThrow();
+  });
+});

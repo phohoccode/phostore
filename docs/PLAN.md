@@ -6,12 +6,12 @@
 | P01 | pnpm workspace, config, migrations, logging, mocks | Typecheck/lint/build, disposable DB, secret scan and live read-only config | P00 |
 | P02 | Partner client, catalog/balance sync, pricing | Live GET verification, response contract capture and approved products | S1-S7 |
 | P03 | Bot UX, customer links, website catalog shell | Ownership/security tests, no payment confirmation | P01/P02 |
-| P04 | payOS website adapter, signed webhook, reconciliation; optional Stars decision | Live payOS integration under the phase gate; do not create a payment until credentials, merchant account, amount limits and operator approval are recorded; compliance review | P1-P4 |
+| P04 | payOS TEST QR foundation, signed webhook, reconciliation; separate Stars decision | TEST-only verification and local QA; live payOS remains gated; compliance review | P1-P4 |
 | P05 | Purchase/delivery/reconciliation workers and encryption | Crash/timeout/concurrency tests and runbook | S1/S2/S5/S6 |
 | P06 | Admin dashboard and reports | RLS, audit, public/private separation and alerts | P02-P05 |
 | P07 | Integration, security, Docker, deployment gate | No critical findings, recovery drill, explicit go-live approval | All |
 
-P00-P02 were completed before the separately requested P03. The current P03 scope is the customer Telegram bot and local catalog UX. Stop after P03; do not start P04 automatically. Website checkout and account linking are not activated by this scope.
+P00-P02 were completed before the separately requested P03. P03 remains the customer Telegram bot and local catalog UX. P04 is implemented only as the TEST foundation described below; P05 purchase/delivery and commercial Telegram checkout remain out of scope.
 
 ## P01 execution status (2026-11-02)
 
@@ -23,4 +23,8 @@ P02 catalog foundation is complete in Codex-owned areas: observed live Partner v
 
 ## P03 execution status (2026-11-02)
 
-P03 customer bot is complete in Codex-owned areas: Vietnamese private-chat menu, local P02 catalog browsing, approved text/public DTO boundary, HMAC callbacks, pagination, preview-only quantity/total, truthful orders/support/terms, update dedupe, rate limits, safe Telegram retry/edit fallback, test allowlist and PostgreSQL consumer lock. P03 did not send Telegram messages, create payments/orders, call supplier purchase endpoints, register a webhook, or deploy. P04-P07 remain unchecked.
+P03 customer bot is complete in Codex-owned areas: Vietnamese private-chat menu, local P02 catalog browsing, approved text/public DTO boundary, HMAC callbacks, pagination, preview-only quantity/total, truthful orders/support/terms, update dedupe, rate limits, safe Telegram retry/edit fallback, test allowlist and PostgreSQL consumer lock. P03 did not send Telegram messages, create payments/orders, call supplier purchase endpoints, register a webhook, or deploy. P05-P07 remain unchecked.
+
+## P04 execution status (2026-11-02)
+
+P04 QR payment foundation is implemented in dry-run TEST mode only. It adds immutable payment snapshots, payOS link/inbox/event/payment-notification tables, owner-scoped checkout/status/cancel callbacks, verified SDK-backed test adapter, PNG QR rendering labelled TEST, idempotent payment transitions, read-only admin payment contracts/routes and bounded reconciliation. The requested payOS QR-in-Telegram commerce path remains `PLATFORM_COMPLIANCE_BLOCKED` under Telegram's digital-goods Stars policy. `PAYOS_LIVE_ENABLED`, live payment actions, real webhook registration, refunds, supplier POST and P05 purchase remain disabled.

@@ -8,6 +8,10 @@ import {
   ChartDataPoint,
   CatalogSyncInfo,
   BalanceFreshness,
+  AdminPayment,
+  PaymentsSummary,
+  PaymentConnectorStatus,
+  PaymentState,
 } from '@/types/dashboard-view';
 
 export const INITIAL_SYNC_INFO: CatalogSyncInfo = {
@@ -18,6 +22,25 @@ export const INITIAL_SYNC_INFO: CatalogSyncInfo = {
   outOfStockItems: 1,
   attentionItems: 2, // 1 Chưa đặt giá + 1 Giá vốn tăng/lãi mỏng
   message: 'Đồng bộ lần cuối 25 phút trước. Danh mục hoàn tất.',
+};
+
+export const INITIAL_CONNECTOR_STATUS: PaymentConnectorStatus = {
+  payosStatus: 'SANDBOX_READY',
+  webhookStatus: 'READY',
+  botQrStatus: 'TEST_ONLY',
+  complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+  environment: 'TEST_SANDBOX',
+  lastWebhookPingAt: '2026-11-02T22:30:00+07:00',
+  notice: 'Cổng thanh toán payOS VietQR đang chạy chế độ kiểm thử (Sandbox). Chưa tuân thủ Telegram Stars cho go-live thương mại.',
+};
+
+export const INITIAL_PAYMENTS_SUMMARY: PaymentsSummary = {
+  pendingCount: 2,
+  paidCount: 8,
+  expiredCount: 2,
+  reviewCount: 3,
+  totalCollectedVnd: 2840000,
+  pendingAmountVnd: 450000,
 };
 
 export const INITIAL_OVERVIEW: AdminOverview = {
@@ -35,6 +58,8 @@ export const INITIAL_OVERVIEW: AdminOverview = {
   catalogSyncStatus: 'success',
   catalogLastSyncedAt: '2026-11-02T20:45:00+07:00',
   catalogAttentionCount: 2,
+  paymentsSummary: INITIAL_PAYMENTS_SUMMARY,
+  paymentConnector: INITIAL_CONNECTOR_STATUS,
 };
 
 export const INITIAL_PRODUCTS: AdminProduct[] = [
@@ -509,6 +534,7 @@ export const INITIAL_SETTINGS: AdminSettings = {
   lastConfigSyncAt: '2026-11-02T19:00:00+07:00',
   catalogSyncIntervalMinutes: 15,
   catalogSyncAutoEnabled: true,
+  paymentConnector: INITIAL_CONNECTOR_STATUS,
 };
 
 export const REVENUE_CHART_DATA: ChartDataPoint[] = [
@@ -635,3 +661,420 @@ export class MockAdminDataProvider implements AdminDataProvider {
 }
 
 export const defaultDataProvider = new MockAdminDataProvider();
+
+// ==========================================
+// P04 PAYOS PAYMENTS MOCK FIXTURES & DATA PROVIDER
+// ==========================================
+
+export const INITIAL_PAYMENTS: AdminPayment[] = [
+  {
+    id: 'pay-01',
+    orderCode: 'SMS-261102-0941',
+    customerTg: '@nam_tech',
+    productTitle: 'Netflix Premium Ultra HD 4K (Slot 1 tháng)',
+    amountVnd: 79000,
+    status: 'PAYMENT_REVIEW',
+    createdAt: '2026-11-02T20:03:10+07:00',
+    expiresAt: '2026-11-02T20:18:10+07:00',
+    paidAt: null,
+    payosOrderCode: 1730559790,
+    payosPaymentLinkId: 'pl_9f82a17b84',
+    safeTransactionRef: 'PAYOS-TX-849201',
+    webhookReceivedAt: null,
+    isChecksumVerified: false,
+    isIdempotentProcessed: true,
+    reconciliationReason: 'UNRESOLVED_STATUS',
+    reconciliationPriority: 'URGENT',
+    reconciliationAction: 'Cổng payOS timeout; không tự động gọi mua sang SumiStore khi chưa có phản hồi rõ ràng.',
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '20:03:10', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR trong chat', time: '20:03:12', status: 'completed' },
+      { step: 'Chờ webhook từ payOS', time: '20:05:12', status: 'failed', note: 'Timeout 15s kết nối cổng thanh toán' },
+      { step: 'Kích hoạt hàng đợi Cần đối soát (PAYMENT_REVIEW)', time: '20:05:15', status: 'current', note: 'Chờ admin kiểm tra sao kê ngân hàng' },
+      { step: 'Sẵn sàng chuyển giao P05 mua hàng', time: '—', status: 'pending', note: 'Bị khóa cho đến khi đối soát xong' },
+    ],
+  },
+  {
+    id: 'pay-02',
+    orderCode: 'SMS-261102-0938',
+    customerTg: '@quan_mkt',
+    productTitle: 'Spotify Premium 1 Năm (Nâng cấp chính chủ)',
+    amountVnd: 290000,
+    status: 'PAYMENT_REVIEW',
+    createdAt: '2026-11-02T19:48:15+07:00',
+    expiresAt: '2026-11-02T20:03:15+07:00',
+    paidAt: '2026-11-02T19:50:02+07:00',
+    payosOrderCode: 1730558895,
+    payosPaymentLinkId: 'pl_3a7b9c1d02',
+    safeTransactionRef: 'PAYOS-TX-849188',
+    webhookReceivedAt: '2026-11-02T19:50:02+07:00',
+    isChecksumVerified: true,
+    isIdempotentProcessed: true,
+    reconciliationReason: 'AMOUNT_MISMATCH',
+    reconciliationPriority: 'HIGH',
+    reconciliationAction: 'Số tiền khách chuyển thực tế: 280.000 ₫ (lệch -10.000 ₫). Không đẩy mua; liên hệ khách để bổ sung hoặc hoàn tiền.',
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '19:48:15', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR trong chat', time: '19:48:17', status: 'completed' },
+      { step: 'Webhook payOS gửi tín hiệu thanh toán', time: '19:50:02', status: 'completed', note: 'Mã giao dịch PAYOS-TX-849188' },
+      { step: 'Xác thực chữ ký SHA-256 & Kiểm tra số tiền', time: '19:50:03', status: 'failed', note: 'Phát hiện lệch số tiền (-10.000 ₫)' },
+      { step: 'Chuyển đơn sang Cần đối soát (PAYMENT_REVIEW)', time: '19:50:05', status: 'current', note: 'Khóa đẩy đơn sang SumiStore' },
+    ],
+  },
+  {
+    id: 'pay-03',
+    orderCode: 'SMS-261102-0935',
+    customerTg: '@dung_le',
+    productTitle: 'Canva Pro Giáo dục / Cá nhân (Vĩnh viễn)',
+    amountVnd: 150000,
+    status: 'PAYMENT_REVIEW',
+    createdAt: '2026-11-02T19:20:00+07:00',
+    expiresAt: '2026-11-02T19:35:00+07:00',
+    paidAt: '2026-11-02T19:41:05+07:00',
+    payosOrderCode: 1730557200,
+    payosPaymentLinkId: 'pl_7c8d9e0f11',
+    safeTransactionRef: 'PAYOS-TX-849155',
+    webhookReceivedAt: '2026-11-02T19:41:05+07:00',
+    isChecksumVerified: true,
+    isIdempotentProcessed: true,
+    reconciliationReason: 'LATE_PAYMENT',
+    reconciliationPriority: 'MEDIUM',
+    reconciliationAction: 'Khách chuyển khoản muộn 6 phút sau khi mã QR hết hạn. Kiểm tra tồn kho trước khi duyệt giao.',
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '19:20:00', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR trong chat (Hạn 15p)', time: '19:20:02', status: 'completed' },
+      { step: 'Hết hạn mã QR thanh toán (EXPIRED)', time: '19:35:00', status: 'completed' },
+      { step: 'Nhận webhook payOS báo khách vừa chuyển tiền', time: '19:41:05', status: 'completed', note: 'Chuyển khoản trễ 6 phút' },
+      { step: 'Đưa vào hàng đợi đối soát duyệt tồn kho', time: '19:41:10', status: 'current', note: 'Chờ duyệt trước khi đẩy sang P05' },
+    ],
+  },
+  {
+    id: 'pay-04',
+    orderCode: 'SMS-261102-0932',
+    customerTg: '@ducanh_dev',
+    productTitle: 'YouTube Premium Family/Cá nhân (12 tháng)',
+    amountVnd: 320000,
+    status: 'PAID',
+    createdAt: '2026-11-02T19:35:10+07:00',
+    expiresAt: '2026-11-02T19:50:10+07:00',
+    paidAt: '2026-11-02T19:36:20+07:00',
+    payosOrderCode: 1730558110,
+    payosPaymentLinkId: 'pl_2b3c4d5e66',
+    safeTransactionRef: 'PAYOS-TX-849170',
+    webhookReceivedAt: '2026-11-02T19:36:20+07:00',
+    isChecksumVerified: true,
+    isIdempotentProcessed: true,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '19:35:10', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR trong chat', time: '19:35:12', status: 'completed' },
+      { step: 'payOS Webhook nhận tín hiệu thanh toán', time: '19:36:20', status: 'completed' },
+      { step: 'Xác thực Checksum SHA-256 & Khóa Idempotency', time: '19:36:21', status: 'completed', note: 'HMAC SHA-256 Hợp lệ 100%' },
+      { step: 'Sẵn sàng chuyển giao P05 mua hàng nhà cung cấp', time: '19:36:22', status: 'completed', note: 'Đã enqueue job P05' },
+    ],
+  },
+  {
+    id: 'pay-05',
+    orderCode: 'SMS-261102-0929',
+    customerTg: '@hang_vu',
+    productTitle: 'Spotify Premium 1 Năm (Nâng cấp chính chủ)',
+    amountVnd: 290000,
+    status: 'PAID',
+    createdAt: '2026-11-02T19:28:00+07:00',
+    expiresAt: '2026-11-02T19:43:00+07:00',
+    paidAt: '2026-11-02T19:29:40+07:00',
+    payosOrderCode: 1730557680,
+    payosPaymentLinkId: 'pl_5e6f7a8b99',
+    safeTransactionRef: 'PAYOS-TX-849140',
+    webhookReceivedAt: '2026-11-02T19:29:40+07:00',
+    isChecksumVerified: true,
+    isIdempotentProcessed: true,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '19:28:00', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR trong chat', time: '19:28:02', status: 'completed' },
+      { step: 'payOS Webhook nhận tín hiệu', time: '19:29:40', status: 'completed' },
+      { step: 'Xác thực Checksum SHA-256 hợp lệ', time: '19:29:41', status: 'completed' },
+      { step: 'Sẵn sàng chuyển giao P05 mua hàng', time: '19:29:42', status: 'completed' },
+    ],
+  },
+  {
+    id: 'pay-06',
+    orderCode: 'SMS-261102-0925',
+    customerTg: '@hung_nv',
+    productTitle: 'Microsoft 365 Family (1TB Cloud One Drive 1 năm)',
+    amountVnd: 260000,
+    status: 'PAID',
+    createdAt: '2026-11-02T19:24:20+07:00',
+    expiresAt: '2026-11-02T19:39:20+07:00',
+    paidAt: '2026-11-02T19:24:55+07:00',
+    payosOrderCode: 1730557460,
+    payosPaymentLinkId: 'pl_1a2b3c4d55',
+    safeTransactionRef: 'PAYOS-TX-849122',
+    webhookReceivedAt: '2026-11-02T19:24:55+07:00',
+    isChecksumVerified: true,
+    isIdempotentProcessed: true,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '19:24:20', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR', time: '19:24:22', status: 'completed' },
+      { step: 'Webhook payOS báo nhận tiền', time: '19:24:55', status: 'completed' },
+      { step: 'Xác thực chữ ký SHA-256', time: '19:24:56', status: 'completed' },
+      { step: 'Sẵn sàng chuyển giao P05', time: '19:24:57', status: 'completed' },
+    ],
+  },
+  {
+    id: 'pay-07',
+    orderCode: 'SMS-261102-0920',
+    customerTg: '@kiet_dang',
+    productTitle: 'Netflix Premium Ultra HD 4K (Slot 1 tháng)',
+    amountVnd: 79000,
+    status: 'PAID',
+    createdAt: '2026-11-02T19:18:00+07:00',
+    expiresAt: '2026-11-02T19:33:00+07:00',
+    paidAt: '2026-11-02T19:20:45+07:00',
+    payosOrderCode: 1730557080,
+    payosPaymentLinkId: 'pl_8f9a0b1c22',
+    safeTransactionRef: 'PAYOS-TX-849105',
+    webhookReceivedAt: '2026-11-02T19:20:45+07:00',
+    isChecksumVerified: true,
+    isIdempotentProcessed: true,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '19:18:00', status: 'completed' },
+      { step: 'Tạo mã QR VietQR', time: '19:18:02', status: 'completed' },
+      { step: 'Webhook payOS nhận tín hiệu', time: '19:20:45', status: 'completed' },
+      { step: 'Xác thực chữ ký SHA-256', time: '19:20:46', status: 'completed' },
+      { step: 'Sẵn sàng chuyển giao P05', time: '19:20:47', status: 'completed' },
+    ],
+  },
+  {
+    id: 'pay-08',
+    orderCode: 'SMS-261102-0914',
+    customerTg: '@chau_ngo',
+    productTitle: 'Canva Pro Giáo dục / Cá nhân (Vĩnh viễn)',
+    amountVnd: 300000,
+    status: 'PENDING_PAYMENT',
+    createdAt: '2026-11-02T22:40:10+07:00',
+    expiresAt: '2026-11-02T22:55:10+07:00',
+    paidAt: null,
+    payosOrderCode: 1730569210,
+    payosPaymentLinkId: 'pl_3d4e5f6a77',
+    safeTransactionRef: 'PAYOS-TX-849310',
+    webhookReceivedAt: null,
+    isChecksumVerified: false,
+    isIdempotentProcessed: false,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '22:40:10', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR trong chat', time: '22:40:12', status: 'completed' },
+      { step: 'Đang chờ khách chuyển khoản (15 phút)', time: '22:40:15', status: 'current', note: 'Hạn chót: 22:55:10' },
+      { step: 'Xác thực Checksum SHA-256', time: '—', status: 'pending' },
+      { step: 'Sẵn sàng chuyển giao P05 mua hàng', time: '—', status: 'pending' },
+    ],
+  },
+  {
+    id: 'pay-09',
+    orderCode: 'SMS-261102-0902',
+    customerTg: '@huy_bg',
+    productTitle: 'Spotify Premium 1 Năm (Nâng cấp chính chủ)',
+    amountVnd: 290000,
+    status: 'PAID',
+    createdAt: '2026-11-02T19:00:10+07:00',
+    expiresAt: '2026-11-02T19:15:10+07:00',
+    paidAt: '2026-11-02T19:01:20+07:00',
+    payosOrderCode: 1730556010,
+    payosPaymentLinkId: 'pl_9a8b7c6d55',
+    safeTransactionRef: 'PAYOS-TX-849080',
+    webhookReceivedAt: '2026-11-02T19:01:20+07:00',
+    isChecksumVerified: true,
+    isIdempotentProcessed: true,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '19:00:10', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR', time: '19:00:12', status: 'completed' },
+      { step: 'Webhook payOS nhận tín hiệu', time: '19:01:20', status: 'completed' },
+      { step: 'Xác thực chữ ký SHA-256', time: '19:01:21', status: 'completed' },
+      { step: 'Sẵn sàng chuyển giao P05', time: '19:01:22', status: 'completed' },
+    ],
+  },
+  {
+    id: 'pay-10',
+    orderCode: 'SMS-261102-0850',
+    customerTg: '@mai_tuyet',
+    productTitle: 'Elsa Speak Pro Trọn đời',
+    amountVnd: 1050000,
+    status: 'PAID',
+    createdAt: '2026-11-02T18:45:00+07:00',
+    expiresAt: '2026-11-02T19:00:00+07:00',
+    paidAt: '2026-11-02T18:47:30+07:00',
+    payosOrderCode: 1730555100,
+    payosPaymentLinkId: 'pl_4f5e6d7c88',
+    safeTransactionRef: 'PAYOS-TX-849050',
+    webhookReceivedAt: '2026-11-02T18:47:30+07:00',
+    isChecksumVerified: true,
+    isIdempotentProcessed: true,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '18:45:00', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR', time: '18:45:02', status: 'completed' },
+      { step: 'Webhook payOS báo nhận 1.050.000 ₫', time: '18:47:30', status: 'completed' },
+      { step: 'Xác thực chữ ký SHA-256', time: '18:47:31', status: 'completed' },
+      { step: 'Sẵn sàng chuyển giao P05', time: '18:47:32', status: 'completed' },
+    ],
+  },
+  {
+    id: 'pay-11',
+    orderCode: 'SMS-261102-0830',
+    customerTg: '@an_le',
+    productTitle: 'ChatGPT Plus 1 Tháng',
+    amountVnd: 490000,
+    status: 'EXPIRED',
+    createdAt: '2026-11-02T18:15:00+07:00',
+    expiresAt: '2026-11-02T18:30:00+07:00',
+    paidAt: null,
+    payosOrderCode: 1730553300,
+    payosPaymentLinkId: 'pl_1b2c3d4e5f',
+    safeTransactionRef: 'PAYOS-TX-849010',
+    webhookReceivedAt: null,
+    isChecksumVerified: false,
+    isIdempotentProcessed: true,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '18:15:00', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR (Hạn 15 phút)', time: '18:15:02', status: 'completed' },
+      { step: 'Khách không chuyển khoản, mã QR hết hạn', time: '18:30:00', status: 'completed', note: 'Hết hạn thanh toán (EXPIRED)' },
+      { step: 'Hủy đơn trên hệ thống', time: '18:30:05', status: 'completed' },
+    ],
+  },
+  {
+    id: 'pay-12',
+    orderCode: 'SMS-261102-0815',
+    customerTg: '@trung_it',
+    productTitle: 'Grammarly Premium 1 Năm',
+    amountVnd: 350000,
+    status: 'FAILED',
+    createdAt: '2026-11-02T18:00:00+07:00',
+    expiresAt: '2026-11-02T18:15:00+07:00',
+    paidAt: null,
+    payosOrderCode: 1730552400,
+    payosPaymentLinkId: 'pl_6a7b8c9d00',
+    safeTransactionRef: 'PAYOS-TX-848980',
+    webhookReceivedAt: '2026-11-02T18:02:15+07:00',
+    isChecksumVerified: false,
+    isIdempotentProcessed: true,
+    reconciliationReason: 'WEBHOOK_SIGNATURE_MISMATCH',
+    reconciliationPriority: 'URGENT',
+    reconciliationAction: 'Chữ ký HMAC SHA-256 không hợp lệ. Đã từ chối xử lý và đưa vào danh sách cảnh báo.',
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '18:00:00', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR', time: '18:00:02', status: 'completed' },
+      { step: 'Nhận webhook báo thanh toán', time: '18:02:15', status: 'completed' },
+      { step: 'Kiểm tra chữ ký số SHA-256 (HMAC)', time: '18:02:16', status: 'failed', note: 'Chữ ký không khớp với CHECKSUM_KEY' },
+      { step: 'Từ chối giao dịch (FAILED)', time: '18:02:17', status: 'current', note: 'Chặn xử lý để bảo vệ an toàn' },
+    ],
+  },
+  {
+    id: 'pay-13',
+    orderCode: 'SMS-261102-0800',
+    customerTg: '@linh_chi',
+    productTitle: 'CapCut Pro 1 Năm',
+    amountVnd: 180000,
+    status: 'CANCELED',
+    createdAt: '2026-11-02T17:45:00+07:00',
+    expiresAt: '2026-11-02T18:00:00+07:00',
+    paidAt: null,
+    payosOrderCode: 1730551500,
+    payosPaymentLinkId: 'pl_4d5e6f7a8b',
+    safeTransactionRef: 'PAYOS-TX-848950',
+    webhookReceivedAt: null,
+    isChecksumVerified: false,
+    isIdempotentProcessed: true,
+    complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+    isTestMode: true,
+    timeline: [
+      { step: 'Đặt hàng trên Bot Telegram', time: '17:45:00', status: 'completed' },
+      { step: 'Tạo mã QR payOS VietQR', time: '17:45:02', status: 'completed' },
+      { step: 'Khách hàng bấm Hủy thanh toán trên bot', time: '17:46:20', status: 'completed', note: 'Đơn đã hủy bởi khách' },
+      { step: 'Hủy đơn trên hệ thống (CANCELED)', time: '17:46:22', status: 'completed' },
+    ],
+  },
+];
+
+/**
+ * P04 Payment Data Provider interface
+ */
+export interface AdminPaymentDataProvider {
+  getPayments(filter?: {
+    status?: PaymentState | 'ALL' | 'RECONCILIATION';
+    search?: string;
+    dateRange?: 'TODAY' | '7DAYS' | '30DAYS' | 'ALL';
+  }): Promise<AdminPayment[]>;
+  getPaymentsSummary(): Promise<PaymentsSummary>;
+  getPaymentById(id: string): Promise<AdminPayment | null>;
+  getPaymentConnectorStatus(): Promise<PaymentConnectorStatus>;
+}
+
+export class MockAdminPaymentDataProvider implements AdminPaymentDataProvider {
+  async getPayments(filter?: {
+    status?: PaymentState | 'ALL' | 'RECONCILIATION';
+    search?: string;
+    dateRange?: 'TODAY' | '7DAYS' | '30DAYS' | 'ALL';
+  }): Promise<AdminPayment[]> {
+    let result = [...INITIAL_PAYMENTS];
+
+    if (filter?.status && filter.status !== 'ALL') {
+      if (filter.status === 'RECONCILIATION') {
+        result = result.filter(
+          (p) => p.status === 'PAYMENT_REVIEW' || Boolean(p.reconciliationReason)
+        );
+      } else {
+        result = result.filter((p) => p.status === filter.status);
+      }
+    }
+
+    if (filter?.search?.trim()) {
+      const q = filter.search.toLowerCase().trim();
+      result = result.filter(
+        (p) =>
+          p.orderCode.toLowerCase().includes(q) ||
+          p.customerTg.toLowerCase().includes(q) ||
+          p.productTitle.toLowerCase().includes(q) ||
+          p.safeTransactionRef.toLowerCase().includes(q)
+      );
+    }
+
+    return result;
+  }
+
+  async getPaymentsSummary(): Promise<PaymentsSummary> {
+    return { ...INITIAL_PAYMENTS_SUMMARY };
+  }
+
+  async getPaymentById(id: string): Promise<AdminPayment | null> {
+    const found = INITIAL_PAYMENTS.find((p) => p.id === id || p.orderCode === id);
+    return found ? { ...found } : null;
+  }
+
+  async getPaymentConnectorStatus(): Promise<PaymentConnectorStatus> {
+    return { ...INITIAL_CONNECTOR_STATUS };
+  }
+}
+
+export const defaultPaymentDataProvider = new MockAdminPaymentDataProvider();

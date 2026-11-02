@@ -20,6 +20,10 @@ import {
   Package,
   Layers,
   AlertTriangle,
+  CreditCard,
+  AlertOctagon,
+  ShieldAlert,
+  QrCode,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { KpiCard } from '@/components/KpiCard';
@@ -290,6 +294,87 @@ export default function DashboardOverviewPage() {
                 </Link>
               </div>
             )}
+
+            {/* P04 Payment Connector, Webhook & Reconciliation Widget Row */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Payment Connector Status */}
+              <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-800 flex items-center justify-center border border-amber-200">
+                    <QrCode className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-xs text-slate-500 font-medium">Cổng payOS VietQR (Bot)</span>
+                    <div className="text-sm font-bold text-slate-800 mt-0.5 flex items-center gap-1.5">
+                      <span>Sandbox (Test-Only)</span>
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                  Chưa Live
+                </span>
+              </div>
+
+              {/* Webhook Status */}
+              <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-xs text-slate-500 font-medium">Webhook payOS</span>
+                    <div className="text-sm font-bold text-slate-800 mt-0.5">
+                      HMAC SHA-256 Sẵn sàng
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  Đã kết nối
+                </span>
+              </div>
+
+              {/* Payment Review Count */}
+              <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center border border-rose-200">
+                    <AlertTriangle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-xs text-slate-500 font-medium">Đối soát thanh toán</span>
+                    <div className="text-sm font-bold text-slate-800 mt-0.5 flex items-center gap-1.5">
+                      <span>3 đơn cần duyệt</span>
+                    </div>
+                  </div>
+                </div>
+                <Link
+                  href="/payments?tab=reconciliation"
+                  className="text-xs font-semibold px-2.5 py-1 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 transition-colors"
+                >
+                  Xử lý ngay
+                </Link>
+              </div>
+            </div>
+
+            {/* P04 Platform Compliance Blocked Warning Callout */}
+            <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 ring-1 ring-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-950">
+              <div className="flex items-start gap-2.5">
+                <AlertOctagon className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">
+                    Cảnh báo tuân thủ (PLATFORM_COMPLIANCE_BLOCKED): Quy định Telegram Stars đối với hàng số
+                  </span>
+                  <p className="text-amber-900 text-[11px] mt-0.5 leading-relaxed">
+                    Telegram quy định các bot bán nội dung số bắt buộc sử dụng Stars (XTR). Luồng quét mã VietQR payOS trực tiếp trong chat bot hiện đang ở mức <strong>Test-only / Sandbox</strong>; chưa đạt chuẩn tuân thủ để go-live thương mại chính thức.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/payments"
+                className="px-3.5 py-1.5 rounded-xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-bold text-xs shrink-0 border border-amber-300 shadow-xs transition-colors"
+              >
+                Trang Thanh toán
+              </Link>
+            </div>
 
             {/* Revenue & Profit Trends Chart */}
             <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-2">

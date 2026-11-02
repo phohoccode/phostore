@@ -1,10 +1,10 @@
-# SumiStore Telegram Bot - P03
+# SumiStore Telegram Bot - P04 TEST foundation
 
-This workspace contains the P00 design, P01 foundation, P02 catalog backend and P03 Vietnamese customer bot for an independent VND payOS website plus a Telegram bot. The supplier runtime factory uses real GET requests after credentials and consent are configured, with no mock fallback. The bot reads the actual local PostgreSQL catalog. payOS, supplier purchase and delivery remain disabled through P03; no live transaction has been made. Synthetic test data is isolated from runtime; the Gemini-owned Admin demo is separate.
+This workspace contains the P00 design, P01 foundation, P02 catalog backend, P03 Vietnamese customer bot and P04 TEST payment foundation for an independent VND payOS website plus a Telegram bot. The supplier runtime factory uses real GET requests after credentials and consent are configured, with no mock fallback. The bot reads the actual local PostgreSQL catalog. Live payOS, supplier purchase and delivery remain disabled; no live transaction has been made. Synthetic test data is isolated from runtime; the Gemini-owned Admin demo is separate.
 
-Read [PRD](docs/PRD.md), [Architecture](docs/ARCHITECTURE.md), [API integration](docs/API_INTEGRATION.md), [API uncertainties](docs/API_UNCERTAINTIES.md), [Payment flow](docs/PAYMENT_FLOW.md), [Database](docs/DATABASE.md), [State machine](docs/ORDER_STATE_MACHINE.md), [Security](docs/SECURITY.md), [Plan](docs/PLAN.md), [Tasks](docs/TASKS.md), [Test plan](docs/TEST_PLAN.md) and [Risks](docs/RISKS.md).
+Read [PRD](docs/PRD.md), [Architecture](docs/ARCHITECTURE.md), [API integration](docs/API_INTEGRATION.md), [API uncertainties](docs/API_UNCERTAINTIES.md), [Payment flow](docs/PAYMENT_FLOW.md), [P04 payment flow](docs/P04_PAYMENT_FLOW.md), [P04 handoff](docs/P04_HANDOFF.md), [Database](docs/DATABASE.md), [State machine](docs/ORDER_STATE_MACHINE.md), [Security](docs/SECURITY.md), [Plan](docs/PLAN.md), [Tasks](docs/TASKS.md), [Test plan](docs/TEST_PLAN.md) and [Risks](docs/RISKS.md).
 
-The in-bot payOS QR for digital goods is `COMPLIANCE_BLOCKED` under the Telegram Stars policy. The VND channel is an independent website; direct in-bot digital-goods checkout needs a separate Stars decision. Sources were fetched over HTTPS on 2026-11-02. Integration mode is `live`; details without evidence remain `UNVERIFIED`.
+The in-bot payOS QR for digital goods is `PLATFORM_COMPLIANCE_BLOCKED` under the Telegram Stars policy. The original independent VND website design remains historical; the separately requested P04 implements only a local TEST QR experience in Telegram. Sources were fetched over HTTPS on 2026-11-02. Supplier integration mode is `live`; details without evidence remain `UNVERIFIED`.
 
 ## P01 foundation
 
@@ -96,4 +96,8 @@ Commands: `/start`, `/products`, `/orders`, `/help`, `/support`, `/terms`, `/pay
 
 Configure placeholders from [.env.example](.env.example) locally, then follow [P03 handoff](docs/P03_HANDOFF.md). Runtime uses the real P02 local catalog and has no fixture fallback. `pnpm test:p03:local` checks the persistent local read model without writes or upstream calls; tests also exercise real PostgreSQL constraints with isolated deterministic records and intercepted Telegram transport. Real Telegram manual sends remain NOT RUN.
 
-See [bot flow](docs/P03_BOT_FLOW.md), [customer contract](docs/P03_CUSTOMER_DATA_CONTRACT.md) and [QA report](docs/P03_QA_REPORT.md). P04 payments and P05 purchase/delivery are not implemented. Digital sales in Telegram require the Stars decision; independent website payOS remains a separate commerce channel.
+See [bot flow](docs/P03_BOT_FLOW.md), [customer contract](docs/P03_CUSTOMER_DATA_CONTRACT.md) and [QA report](docs/P03_QA_REPORT.md).
+
+## P04 payment foundation
+
+P04 adds a local TEST-only payOS QR foundation: immutable VND snapshots, signed SDK fixture verification, durable webhook inbox and deduplicated payment transitions. The bot can render a distinct TEST QR PNG only for an allowlisted private Telegram user when the explicit test flags and loopback database are enabled. It never creates a live payment, calls a supplier, or fulfills an order. The Telegram digital-goods QR channel remains `PLATFORM_COMPLIANCE_BLOCKED` under the Stars policy; see the [QR specification](docs/P04_PAYOS_QR_TELEGRAM_SPEC.md), [state machine](docs/P04_STATE_MACHINE.md), [security/compliance notes](docs/P04_SECURITY_AND_COMPLIANCE.md) and [QA report](docs/P04_QA_REPORT.md).

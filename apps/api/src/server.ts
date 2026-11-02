@@ -9,6 +9,9 @@ import { Pool } from 'pg';
 import pino from 'pino';
 import { z } from 'zod';
 import { registerCatalogRoutes, type CatalogApi } from './catalog-routes.js';
+import { registerPaymentRoutes } from './payment-routes.js';
+import type { PaymentEngine } from '@sumistore/payments';
+import { PaymentError } from '@sumistore/payments';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
 declare module 'fastify' {
@@ -24,6 +27,7 @@ export type ApiOptions = {
   verifyAdmin?: (request: FastifyRequest) => Promise<AdminIdentity | null>;
   logger?: FastifyBaseLogger;
   catalog?: CatalogApi | undefined;
+  payments?: PaymentEngine;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -84,6 +88,35 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
   const logger: FastifyBaseLogger =
     options.logger ?? pino({ level: 'info', redact: LOG_REDACT_PATHS });
   const app = Fastify({ ...commonOptions, loggerInstance: logger });
+  // Provider webhooks are authenticated cryptographically, but a bounded per-IP
+  // guard prevents unauthenticated bodies from consuming all verification/DB work.
+  const webhookWindows = new Map<string, { startedAt: number; count: number }>();
+  const webhookWindowMs = 60_000;
+  const webhookMaxPerWindow = 120;
+  app.addHook('onRequest', async (request, reply) => {
+    if (request.method !== 'POST' || request.raw.url?.split('?')[0] !== '/webhooks/payos') return;
+    const now = Date.now();
+    if (webhookWindows.size > 2048) {
+      for (const [ip, window] of webhookWindows)
+        if (now - window.startedAt >= webhookWindowMs) webhookWindows.delete(ip);
+    }
+    const ip = request.ip || 'unknown';
+    const current = webhookWindows.get(ip);
+    if (!current && webhookWindows.size >= 4096)
+      return reply
+        .code(429)
+        .header('retry-after', '60')
+        .send({ error: 'webhook_rate_limited', requestId: request.id });
+    const window =
+      !current || now - current.startedAt >= webhookWindowMs
+        ? { startedAt: now, count: 1 }
+        : { startedAt: current.startedAt, count: current.count + 1 };
+    webhookWindows.set(ip, window);
+    if (window.count > webhookMaxPerWindow) {
+      reply.header('retry-after', '60');
+      return reply.code(429).send({ error: 'webhook_rate_limited', requestId: request.id });
+    }
+  });
   app.decorateRequest('adminIdentity', null);
   const pool =
     options.databaseUrl && !options.checkDatabase
@@ -168,6 +201,8 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         request.adminIdentity = identity;
       });
       if (options.catalog) registerCatalogRoutes(admin, options.catalog);
+      if (options.payments)
+        admin.register(async (scope) => registerPaymentRoutes(scope, options.payments!));
       admin.get('/status', async (_request: FastifyRequest, reply) =>
         reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' }),
       );
@@ -195,6 +230,17 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     return reply.code(503).send({ error: 'telegram_processing_disabled', phase: 'P01' });
   });
   app.post('/webhooks/payos', async (_request: FastifyRequest, reply) => {
+    if (options.payments?.enabled) {
+      try {
+        return await options.payments.webhook(_request.body);
+      } catch (error) {
+        return reply
+          .code(
+            error instanceof PaymentError && error.code === 'INVALID_WEBHOOK_SIGNATURE' ? 400 : 503,
+          )
+          .send({ error: 'payment_webhook_rejected', requestId: _request.id });
+      }
+    }
     // No payment state is written; signature verification and inbox handling belong to P04.
     return reply.code(503).send({ error: 'payment_processing_disabled', phase: 'P01' });
   });

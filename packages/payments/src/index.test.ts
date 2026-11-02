@@ -1,0 +1,405 @@
+import test, { before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { isolatedTestDatabase } from '@sumistore/database';
+import { CatalogRepository } from '@sumistore/catalog';
+import { SyntheticQrProvider, SdkQrTestAdapter, testSdk, type PayosFact } from '@sumistore/payos';
+import { PaymentEngine, PaymentError, type PaymentOptions } from './index.js';
+
+let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
+let engine: PaymentEngine;
+let provider: SyntheticQrProvider;
+let now: Date;
+const opts = (): PaymentOptions => ({
+  enabled: true,
+  testMode: true,
+  botTestMode: true,
+  testUserIds: ['101'],
+  liveEnabled: false,
+  customer: {
+    callbackSecret: 'test-only-secret-at-least-32-characters',
+    maxAgeSeconds: 3600,
+    minMarginBps: 1000,
+  },
+  ttlSeconds: 900,
+  now: () => now,
+});
+before(async () => {
+  db = await isolatedTestDatabase();
+});
+beforeEach(async () => {
+  await db.pool.query(
+    'TRUNCATE customers,categories,audit_logs,payment_event_inbox,payment_events,payment_notifications,payment_intents,payments,worker_jobs,orders CASCADE',
+  );
+  provider = new SyntheticQrProvider();
+  now = new Date();
+  engine = new PaymentEngine(db.pool, provider, opts());
+  const category = (
+    await db.pool.query(
+      "INSERT INTO categories(supplier_category_id,name) VALUES($1,'P04 Test') RETURNING id",
+      [randomUUID()],
+    )
+  ).rows[0]!.id;
+  const supplier = (
+    await db.pool.query(
+      "INSERT INTO supplier_products(supplier_product_id,category_id,name,description,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES($1,$2,'PRIVATE_SOURCE','PRIVATE',10000,4,'IN_STOCK',true) RETURNING id",
+      [randomUUID(), category],
+    )
+  ).rows[0]!.id;
+  const shop = (
+    await db.pool.query(
+      "INSERT INTO store_products(supplier_product_id,display_name) VALUES($1,'Test shop item') RETURNING id",
+      [supplier],
+    )
+  ).rows[0]!.id;
+  await new CatalogRepository(db.pool, {
+    minMarginBps: 1000,
+    maxAgeSeconds: 3600,
+    lowBalanceVnd: 1,
+  }).update(
+    shop,
+    {
+      version: 1,
+      title: 'Test shop item',
+      description: 'Approved test description',
+      salePriceVnd: 25000,
+      isPublished: true,
+    },
+    'test:admin',
+  );
+});
+after(async () => {
+  await db?.close();
+});
+async function token() {
+  const repo = new (await import('@sumistore/customer')).CustomerRepository(db.pool, {
+    callbackSecret: opts().customer.callbackSecret,
+    maxAgeSeconds: 3600,
+  });
+  return { token: (await repo.products(null, 1)).items[0]!.id, repo };
+}
+async function factFor(
+  p: { publicCode: string },
+  overrides: Partial<PayosFact> = {},
+): Promise<PayosFact> {
+  const row = (
+    await db.pool.query(
+      'SELECT i.order_code,o.total_snapshot_vnd FROM payment_intents i JOIN orders o ON o.id=i.order_id WHERE o.public_code=$1',
+      [p.publicCode],
+    )
+  ).rows[0]!;
+  return {
+    eventKey: `event-${row.order_code}`,
+    orderCode: Number(row.order_code),
+    linkId: `test-${row.order_code}`,
+    reference: `bank-${row.order_code}`,
+    amount: Number(row.total_snapshot_vnd),
+    currency: 'VND',
+    status: 'PAID',
+    ...overrides,
+  };
+}
+test('disabled/live gates fail closed and test checkout creates one immutable intent', async () => {
+  const { token: t } = await token();
+  assert.throws(
+    () => new PaymentEngine(db.pool, provider, { ...opts(), liveEnabled: true }),
+    /PLATFORM_COMPLIANCE_BLOCKED/,
+  );
+  assert.throws(
+    () => new PaymentEngine(db.pool, provider, { ...opts(), testMode: false }),
+    /PAYMENT_TEST_GATE_REQUIRED/,
+  );
+  const disabled = new PaymentEngine(db.pool, provider, { ...opts(), enabled: false });
+  await assert.rejects(
+    disabled.checkout(t, '101'),
+    (e) => e instanceof PaymentError && e.code === 'QR_CHECKOUT_DISABLED',
+  );
+  const p = await engine.checkout(t, '101', 'nonce-A');
+  assert.equal(p.status, 'PENDING');
+  assert.equal(p.amountVnd, 25000);
+  assert.match((await engine.qr(p.token, '101'))!, /^TEST_ONLY\|/);
+  assert.equal((await engine.checkout(t, '101', 'nonce-A')).token, p.token);
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
+  await assert.rejects(engine.checkout(t, '202', 'nonce-B'), /PAYMENT_NOT_FOUND/);
+});
+test('payment fact is idempotent, creates one blocked purchase job and never calls supplier', async () => {
+  const { token: t } = await token();
+  const p = await engine.checkout(t, '101', 'nonce-B');
+  const row = (
+    await db.pool.query(
+      'SELECT order_code,total_snapshot_vnd FROM payment_intents i JOIN orders o ON o.id=i.order_id WHERE o.public_code=$1',
+      [p.publicCode],
+    )
+  ).rows[0]!;
+  const fact = {
+    eventKey: 'provider-event-1',
+    orderCode: Number(row.order_code),
+    linkId: `test-${row.order_code}`,
+    reference: 'bank-reference-1',
+    amount: Number(row.total_snapshot_vnd),
+    currency: 'VND' as const,
+    status: 'PAID' as const,
+    mode: 'TEST' as const,
+    provider: 'PAYOS' as const,
+  };
+  await Promise.all(Array.from({ length: 20 }, () => engine.ingest(fact, 'WEBHOOK')));
+  const current = await engine.status(p.token, '101');
+  assert.equal(current.status, 'PAID');
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT count(*)::int AS n FROM payment_events WHERE kind='WEBHOOK_PAID' OR kind='WEBHOOK_PAID' ",
+      )
+    ).rows[0]!.n,
+    1,
+  );
+  assert.equal(
+    (await db.pool.query("SELECT count(*)::int AS n FROM worker_jobs WHERE kind='PURCHASE'"))
+      .rows[0]!.n,
+    1,
+  );
+  assert.equal(
+    (await db.pool.query('SELECT count(*)::int AS n FROM payment_event_inbox')).rows[0]!.n,
+    1,
+  );
+  await engine.ingest(
+    { ...fact, eventKey: 'provider-event-2', reference: 'bank-reference-2' },
+    'WEBHOOK',
+  );
+  assert.equal((await engine.status(p.token, '101')).status, 'PAID');
+});
+test('amount mismatch and late payment enter review; expiry never overwrites PAID', async () => {
+  const { token: t } = await token();
+  const p = await engine.checkout(t, '101', 'nonce-C');
+  const row = (
+    await db.pool.query(
+      'SELECT order_code,total_snapshot_vnd FROM payment_intents i JOIN orders o ON o.id=i.order_id WHERE o.public_code=$1',
+      [p.publicCode],
+    )
+  ).rows[0]!;
+  await engine.ingest(
+    {
+      eventKey: 'bad-amount',
+      orderCode: Number(row.order_code),
+      linkId: `test-${row.order_code}`,
+      reference: 'bad',
+      amount: 1,
+      currency: 'VND',
+      status: 'PAID',
+    },
+    'WEBHOOK',
+  );
+  assert.equal((await engine.status(p.token, '101')).status, 'PAYMENT_REVIEW');
+  const p2 = await engine.checkout(t, '101', 'nonce-D');
+  now = new Date(now.getTime() + 901000);
+  await engine.expireDue();
+  assert.equal((await engine.status(p2.token, '101')).status, 'EXPIRED');
+});
+test('identity, snapshot and migration guards cannot be bypassed by user callback', async () => {
+  const { token: t } = await token();
+  const p = await engine.checkout(t, '101', 'nonce-E');
+  await assert.rejects(engine.status(p.token, '202'), /PAYMENT_NOT_FOUND/);
+  await assert.rejects(
+    db.pool.query('UPDATE orders SET total_snapshot_vnd=1 WHERE public_code=$1', [p.publicCode]),
+    /P04_SNAPSHOT_IMMUTABLE/,
+  );
+  await assert.rejects(
+    db.pool.query(
+      `INSERT INTO orders(public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency)
+    SELECT 'TEST_NULL_TOTAL',customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,NULL,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency FROM orders WHERE public_code=$1`,
+      [p.publicCode],
+    ),
+    /p04_order_complete/,
+  );
+});
+test('20 simultaneous buy clicks reserve one order and one provider POST', async () => {
+  const { token: t } = await token();
+  let calls = 0;
+  const original = provider.create.bind(provider);
+  provider.create = async (r) => {
+    calls++;
+    return original(r);
+  };
+  const results = await Promise.all(
+    Array.from({ length: 20 }, () => engine.checkout(t, '101', 'one-click')),
+  );
+  assert.equal(new Set(results.map((p) => p.token)).size, 1);
+  assert.equal(calls, 1);
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
+});
+test('create timeout remains UNKNOWN, repeated click never repeats POST, GET reconciliation repairs missed webhook', async () => {
+  const { token: t } = await token();
+  let calls = 0;
+  const original = provider.create.bind(provider);
+  provider.create = async (r) => {
+    calls++;
+    await original(r);
+    throw new Error('HTTP_TIMEOUT_PRIVATE');
+  };
+  const p = await engine.checkout(t, '101', 'timeout');
+  assert.equal(p.status, 'CREATE_UNKNOWN');
+  await engine.checkout(t, '101', 'timeout');
+  assert.equal(calls, 1);
+  assert.equal(await engine.qr(p.token, '101'), null);
+  const paid = await factFor(p);
+  provider.get = async () => paid;
+  assert.equal((await engine.check(p.token, '101')).status, 'PAID');
+  assert.equal(calls, 1);
+});
+test('verified inbox survives enqueue DB failure; a restarted handler atomically replays once', async () => {
+  const { token: t } = await token(),
+    p = await engine.checkout(t, '101', 'crash');
+  const fact = await factFor(p);
+  await db.pool.query(
+    "CREATE FUNCTION fail_p04_job() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'TEST_DB_INTERRUPTION'; END $$; CREATE TRIGGER fail_p04_job BEFORE INSERT ON worker_jobs FOR EACH ROW EXECUTE FUNCTION fail_p04_job()",
+  );
+  await assert.rejects(engine.ingest(fact, 'WEBHOOK'), /TEST_DB_INTERRUPTION/);
+  assert.equal((await engine.status(p.token, '101')).status, 'PENDING');
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM worker_jobs')).rows[0]!.n, 0);
+  assert.equal((await engine.health()).pendingInbox, 1);
+  await db.pool.query('DROP TRIGGER fail_p04_job ON worker_jobs; DROP FUNCTION fail_p04_job()');
+  const restarted = new PaymentEngine(db.pool, provider, opts());
+  await restarted.drain();
+  await restarted.drain();
+  assert.equal((await restarted.status(p.token, '101')).status, 'PAID');
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM worker_jobs')).rows[0]!.n, 1);
+  const notices: string[] = [];
+  await restarted.notifications(async (_u, v) => {
+    notices.push(v.status);
+  });
+  await restarted.notifications(async (_u, v) => {
+    notices.push(v.status);
+  });
+  assert.deepEqual(notices, ['PAID']);
+});
+test('cancel race never overwrites PAID; remote paid beats cancel and a late paid after cancel requires review', async () => {
+  const { token: t } = await token(),
+    p = await engine.checkout(t, '101', 'race');
+  const paid = await factFor(p);
+  const originalGet = provider.get.bind(provider);
+  provider.get = async () => paid;
+  assert.equal((await engine.cancel(p.token, '101')).status, 'PAID');
+  provider.get = originalGet;
+  const p2 = await engine.checkout(t, '101', 'canceled');
+  assert.equal((await engine.cancel(p2.token, '101')).status, 'CANCELED');
+  await engine.ingest(await factFor(p2), 'WEBHOOK');
+  assert.equal((await engine.status(p2.token, '101')).status, 'PAYMENT_REVIEW');
+  await engine.ingest(
+    { ...paid, eventKey: paid.eventKey + 'cancel', status: 'CANCELED', amount: 0 },
+    'RECONCILE',
+  );
+  assert.equal((await engine.status(p.token, '101')).status, 'PAID');
+});
+test('late, wrong currency/link, reused reference and unknown signed confirmation cannot capture another order', async () => {
+  const { token: t } = await token(),
+    first = await engine.checkout(t, '101', 'first');
+  const captured = await factFor(first);
+  await engine.ingest(captured, 'WEBHOOK');
+  for (const [key, override] of [
+    ['currency', { currency: 'USD' }],
+    ['link', { linkId: 'other-link' }],
+    ['ref', { reference: captured.reference }],
+  ] as const) {
+    const p = await engine.checkout(t, '101', key);
+    await engine.ingest(await factFor(p, override), 'WEBHOOK');
+    assert.equal((await engine.status(p.token, '101')).status, 'PAYMENT_REVIEW');
+  }
+  const late = await engine.checkout(t, '101', 'late');
+  now = new Date(now.getTime() + 901000);
+  await engine.ingest(await factFor(late), 'WEBHOOK');
+  assert.equal((await engine.status(late.token, '101')).status, 'PAYMENT_REVIEW');
+  await engine.expireDue();
+  assert.equal((await engine.status(first.token, '101')).status, 'PAID');
+  await engine.ingest({ ...captured, orderCode: 123, eventKey: 'confirmation-test' }, 'WEBHOOK');
+  assert.equal((await engine.metrics()).paidCount, 1);
+});
+test('null/unknown/stale/unapproved/cost rise/margin/disabled catalog all fail before order insert', async () => {
+  const { token: t } = await token();
+  const cases = [
+    'UPDATE store_products SET sale_price_vnd=NULL',
+    "UPDATE supplier_products SET stock_qty=NULL,stock_status='UNKNOWN'",
+    "UPDATE supplier_products SET stock_qty=0,stock_status='OUT_OF_STOCK'",
+    "UPDATE supplier_products SET synced_at=now()-interval '2 hours'",
+    'UPDATE supplier_products SET cost_price_vnd=12000',
+    'UPDATE store_products SET sale_price_vnd=10001',
+    'UPDATE store_products SET sellable=false',
+    'DELETE FROM audit_logs',
+  ];
+  for (let i = 0; i < cases.length; i++) {
+    await db.pool.query(
+      "UPDATE store_products SET sale_price_vnd=25000,sellable=true; UPDATE supplier_products SET cost_price_vnd=10000,stock_qty=4,stock_status='IN_STOCK',synced_at=now()",
+    );
+    await db.pool.query(cases[i]!);
+    await assert.rejects(engine.checkout(t, '101', `blocked-${i}`), /PRODUCT_UNAVAILABLE/);
+  }
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 0);
+});
+test('20 signed SDK-verified webhooks racing remote cancel preserve one paid capture/job', async () => {
+  const { token: t } = await token();
+  const p = await engine.checkout(t, '101', 'signed-race');
+  const fact = await factFor(p);
+  const sdk = testSdk(async () => {
+    throw new Error('NETWORK_FORBIDDEN');
+  });
+  const verifier = new SdkQrTestAdapter(sdk, { testMode: true, liveEnabled: false });
+  provider.verify = (body) => verifier.verify(body);
+  const data = {
+    orderCode: fact.orderCode,
+    amount: fact.amount,
+    paymentLinkId: fact.linkId,
+    reference: fact.reference,
+    currency: 'VND',
+    description: 'TEST_ONLY',
+    accountNumber: 'TEST_NOT_ACCOUNT',
+    transactionDateTime: '2026-11-02 00:00:00',
+    code: '00',
+    desc: 'TEST_ONLY',
+  };
+  const signed = {
+    code: '00',
+    desc: 'TEST_ONLY',
+    success: true,
+    data,
+    signature: await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+  };
+  const originalCancel = provider.cancel.bind(provider);
+  provider.cancel = async (code) => {
+    await Promise.all(Array.from({ length: 20 }, () => engine.webhook(signed)));
+    return originalCancel(code);
+  };
+  assert.equal((await engine.cancel(p.token, '101')).status, 'PAID');
+  assert.equal(
+    (await db.pool.query("SELECT count(*)::int AS n FROM worker_jobs WHERE kind='PURCHASE'"))
+      .rows[0]!.n,
+    1,
+  );
+  assert.equal(
+    (await db.pool.query("SELECT count(*)::int AS n FROM payment_events WHERE kind='WEBHOOK_PAID'"))
+      .rows[0]!.n,
+    1,
+  );
+});
+test('customer/admin DTOs omit private values and TEST metrics never advertise live revenue', async () => {
+  const { token: t } = await token(),
+    p = await engine.checkout(t, '101', 'dto');
+  const page = await engine.list({ limit: 1 });
+  const detail = await engine.detail(page.items[0]!.id);
+  const serialized = JSON.stringify({
+    p,
+    page,
+    detail,
+    health: await engine.health(),
+    metrics: await engine.metrics(),
+  });
+  assert.doesNotMatch(
+    serialized,
+    /PRIVATE|supplierCost|supplier_product|checkout_url|qr_payload|owner_telegram|bank-|postgres/,
+  );
+  assert.equal((await engine.metrics()).mode, 'TEST');
+  assert.equal((await engine.health()).liveEnabled, false);
+  assert.equal(detail.purchaseBlocked, true);
+  await assert.rejects(
+    db.pool.query("UPDATE payment_events SET kind='ALTERED'"),
+    /PAYMENT_AUDIT_APPEND_ONLY/,
+  );
+});

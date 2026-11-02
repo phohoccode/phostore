@@ -1,4 +1,5 @@
 import { z } from 'zod';
+export * from './p04.js';
 export type PaymentLinkRequest = {
   orderCode: number;
   amount: number;

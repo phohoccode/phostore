@@ -4,6 +4,8 @@ import { createLocalPool } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
 import { pollingLock } from './polling-lock.js';
+import { PaymentEngine } from '@sumistore/payments';
+import { SyntheticQrProvider } from '@sumistore/payos';
 
 // P03 customer IDs and dedupe hashes stay in local PostgreSQL.
 // Remote rollout and webhook processing require a later deployment gate.
@@ -11,6 +13,14 @@ loadEnvFile();
 let pool: ReturnType<typeof createLocalPool> | undefined;
 try {
   const env = parseEnv();
+  const customerOptions = {
+    callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
+    maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+    pageSize: env.BOT_CATALOG_PAGE_SIZE,
+    lowStockThreshold: env.BOT_LOW_STOCK_THRESHOLD,
+    minMarginBps: env.MIN_GROSS_MARGIN_BPS,
+    costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
+  };
   if (env.BOT_POLLING_ENABLED) {
     pool = createLocalPool(process.env, {
       connectionTimeoutMillis: 3000,
@@ -42,6 +52,19 @@ try {
             costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
           }),
           acquirePolling: () => pollingLock(pool!, env.TELEGRAM_BOT_TOKEN ?? ''),
+          ...(env.BOT_QR_CHECKOUT_ENABLED
+            ? {
+                payments: new PaymentEngine(pool, new SyntheticQrProvider(), {
+                  enabled: true,
+                  testMode: env.PAYMENT_TEST_MODE,
+                  botTestMode: env.BOT_TEST_MODE,
+                  testUserIds: env.BOT_TEST_USER_IDS.split(','),
+                  liveEnabled: env.PAYOS_LIVE_ENABLED,
+                  customer: customerOptions,
+                  ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
+                }),
+              }
+            : {}),
         }
       : {}),
     content: {

@@ -1,0 +1,637 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { Pool, PoolClient, QueryResultRow } from 'pg';
+import { CustomerRepository, type CustomerRepositoryOptions } from '@sumistore/customer';
+import type {
+  PaymentView,
+  PaymentStatus,
+  PaymentHealth,
+  PaymentMetrics,
+  PaymentPage,
+  AdminPaymentDetail,
+  PaymentEventSummary,
+} from '@sumistore/contracts';
+import { PLATFORM_POLICY, type QrPayosPort, type PayosFact } from '@sumistore/payos';
+export type { PaymentView } from '@sumistore/contracts';
+export { PLATFORM_POLICY };
+export class PaymentError extends Error {
+  constructor(
+    readonly code: string,
+    readonly statusCode = 422,
+  ) {
+    super(code);
+  }
+}
+type Row = QueryResultRow;
+const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+const select = `SELECT i.*,o.public_code,o.product_title_snapshot,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,p.payos_payment_link_id,p.provider_transaction_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
+export type PaymentOptions = {
+  now?: () => Date;
+  enabled: boolean;
+  testMode: boolean;
+  botTestMode: boolean;
+  testUserIds: string[];
+  liveEnabled: boolean;
+  customer: CustomerRepositoryOptions;
+  ttlSeconds?: number;
+};
+export class PaymentEngine {
+  private now() {
+    return this.options.now?.() ?? new Date();
+  }
+  constructor(
+    private readonly pool: Pool,
+    private readonly provider: QrPayosPort,
+    private readonly options: PaymentOptions,
+  ) {
+    if (options.liveEnabled || provider.mode !== 'TEST')
+      throw new PaymentError(PLATFORM_POLICY, 503);
+    if (process.env.NODE_ENV === 'production' && options.enabled)
+      throw new PaymentError('P04_SYNTHETIC_QR_NOT_ALLOWED_IN_PRODUCTION', 503);
+    if (
+      options.enabled &&
+      (!options.testMode || !options.botTestMode || !options.testUserIds.length)
+    )
+      throw new PaymentError('PAYMENT_TEST_GATE_REQUIRED', 503);
+    if (
+      !Number.isInteger(options.ttlSeconds ?? 900) ||
+      (options.ttlSeconds ?? 900) < 60 ||
+      (options.ttlSeconds ?? 900) > 3600
+    )
+      throw new PaymentError('INVALID_PAYMENT_TTL');
+  }
+  get enabled() {
+    return this.options.enabled;
+  }
+  private allow(user: string) {
+    if (!this.enabled) throw new PaymentError('QR_CHECKOUT_DISABLED', 503);
+    if (!/^[0-9]{1,16}$/.test(user) || !this.options.testUserIds.includes(user))
+      throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+  }
+  private async tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
+    const c = await this.pool.connect();
+    try {
+      await c.query('BEGIN');
+      await c.query("SET LOCAL statement_timeout='4000ms'");
+      const result = await fn(c);
+      await c.query('COMMIT');
+      return result;
+    } catch (error) {
+      await c.query('ROLLBACK');
+      throw error;
+    } finally {
+      c.release();
+    }
+  }
+  private view(r: Row): PaymentView {
+    return {
+      token: String(r.callback_token),
+      publicCode: String(r.public_code),
+      title: String(r.product_title_snapshot),
+      quantity: Number(r.quantity),
+      amountVnd: Number(r.total_snapshot_vnd),
+      expiresAt: new Date(r.payment_expires_at).toISOString(),
+      status: r.status as PaymentStatus,
+      mode: 'TEST',
+      policy: PLATFORM_POLICY,
+    };
+  }
+  private async owned(
+    token: string,
+    user: string,
+    c: Pick<Pool, 'query'> = this.pool,
+    lock = false,
+  ) {
+    this.allow(user);
+    if (!/^[A-Za-z0-9_-]{24}$/.test(token)) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    const r = (
+      await c.query(
+        `${select} WHERE i.callback_token=$1 AND o.owner_telegram_snapshot=$2${lock ? ' FOR UPDATE OF i,o,p' : ''}`,
+        [token, user],
+      )
+    ).rows[0];
+    if (!r) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    return r;
+  }
+  private async audit(
+    c: PoolClient,
+    id: string | null,
+    key: string,
+    kind: string,
+    previous: string | null,
+    next: string | null,
+    ref?: string,
+  ) {
+    await c.query(
+      'INSERT INTO payment_events(intent_id,event_key,kind,previous_status,next_status,reference_hash) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(event_key) DO NOTHING',
+      [id, key, kind, previous, next, ref ? hash(ref) : null],
+    );
+  }
+  private async notice(c: PoolClient, id: string, status: string) {
+    await c.query(
+      'INSERT INTO payment_notifications(intent_id,status) VALUES($1,$2) ON CONFLICT DO NOTHING',
+      [id, status],
+    );
+  }
+  async checkout(
+    productToken: string,
+    user: string,
+    checkoutKey = 'default',
+  ): Promise<PaymentView> {
+    this.allow(user);
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(checkoutKey)) throw new PaymentError('INVALID_CHECKOUT_KEY');
+    const idempotency = hash(`checkout:${user}:${productToken}:${checkoutKey}`);
+    const reservation = await this.tx(async (c) => {
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [idempotency]);
+      const existing = (
+        await c.query(
+          `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 LIMIT 1`,
+          [user, idempotency],
+        )
+      ).rows[0];
+      if (existing) return { r: existing, create: false };
+      const snapshot = await new CustomerRepository(c, this.options.customer).checkoutSnapshot(
+        productToken,
+      );
+      if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE');
+      const cid =
+        (
+          await c.query(
+            'INSERT INTO customers(telegram_user_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING id',
+            [user],
+          )
+        ).rows[0]?.id ??
+        (await c.query('SELECT id FROM customers WHERE telegram_user_id=$1', [user])).rows[0]!.id;
+      const oid = randomUUID(),
+        publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
+        expires = new Date(this.now().getTime() + (this.options.ttlSeconds ?? 900) * 1000);
+      await c.query(
+        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency) VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,true,$9,$5,$10,'TEST','TELEGRAM_QR','PAYOS','VND')`,
+        [
+          oid,
+          publicCode,
+          cid,
+          snapshot.shopId,
+          snapshot.unitPriceVnd,
+          snapshot.costVnd,
+          snapshot.title,
+          snapshot.version,
+          user,
+          expires,
+        ],
+      );
+      const orderCode = (await c.query("SELECT nextval('payos_order_code_seq') AS n")).rows[0]!.n;
+      const pid = (
+        await c.query(
+          "INSERT INTO payments(order_id,provider,payos_order_code,amount_vnd,currency,status) VALUES($1,'PAYOS',$2,$3,'VND','PENDING') RETURNING id",
+          [oid, orderCode, snapshot.unitPriceVnd],
+        )
+      ).rows[0]!.id;
+      const intent = (
+        await c.query(
+          "INSERT INTO payment_intents(order_id,payment_id,idempotency_key,callback_token,product_token,status,mode,order_code) VALUES($1,$2,$3,$4,$5,'CREATE_UNKNOWN','TEST',$6) RETURNING id",
+          [oid, pid, idempotency, randomBytes(18).toString('base64url'), productToken, orderCode],
+        )
+      ).rows[0]!;
+      await this.audit(
+        c,
+        intent.id,
+        `create:${intent.id}`,
+        'CREATE_RESERVED',
+        null,
+        'CREATE_UNKNOWN',
+      );
+      return { r: (await c.query(`${select} WHERE i.id=$1`, [intent.id])).rows[0]!, create: true };
+    });
+    if (reservation.create) {
+      const r = reservation.r;
+      try {
+        const result = await this.provider.create({
+          orderCode: Number(r.order_code),
+          amount: Number(r.total_snapshot_vnd),
+          description: String(r.public_code),
+          returnUrl: 'https://example.invalid/payment-return',
+          cancelUrl: 'https://example.invalid/payment-cancel',
+          expiredAt: Math.floor(new Date(r.payment_expires_at).getTime() / 1000),
+        });
+        if (
+          result.orderCode !== Number(r.order_code) ||
+          result.amount !== Number(r.total_snapshot_vnd) ||
+          !result.qrCode.startsWith('TEST_ONLY|') ||
+          result.qrCode.length > 2048 ||
+          !result.paymentLinkId ||
+          result.paymentLinkId.length > 128
+        )
+          throw new Error('INVALID_LINK_RESPONSE');
+        const linkUrl = new URL(result.checkoutUrl);
+        if (linkUrl.origin !== 'https://example.invalid' || linkUrl.username || linkUrl.password)
+          throw new Error('INVALID_LINK_URL');
+        await this.tx(async (c) => {
+          const current = await this.owned(String(r.callback_token), user, c, true);
+          // A signed webhook can arrive before create returns. Preserve captured state and association.
+          if (
+            current.payos_payment_link_id &&
+            current.payos_payment_link_id !== result.paymentLinkId
+          )
+            throw new Error('LINK_ID_MISMATCH');
+          await c.query('UPDATE payments SET payos_payment_link_id=$2 WHERE id=$1', [
+            r.payment_id,
+            result.paymentLinkId,
+          ]);
+          await c.query(
+            "UPDATE payment_intents SET qr_payload=$2,checkout_url=$3,status=CASE WHEN status='CREATE_UNKNOWN' THEN 'PENDING' ELSE status END WHERE id=$1",
+            [r.id, result.qrCode, result.checkoutUrl],
+          );
+          await this.audit(
+            c,
+            r.id,
+            `link:${r.id}`,
+            'LINK_CREATED',
+            current.status,
+            current.status === 'CREATE_UNKNOWN' ? 'PENDING' : current.status,
+          );
+        });
+      } catch {
+        // Ambiguous create result remains durable. Never retry POST on a second click.
+        await this.tx((c) =>
+          this.audit(
+            c,
+            r.id,
+            `unknown:${r.id}`,
+            'CREATE_UNKNOWN',
+            'CREATE_UNKNOWN',
+            'CREATE_UNKNOWN',
+          ),
+        );
+      }
+    }
+    return this.status(String(reservation.r.callback_token), user);
+  }
+  async status(token: string, user: string): Promise<PaymentView> {
+    this.allow(user);
+    await this.expireDue();
+    return this.view(await this.owned(token, user));
+  }
+  async qr(token: string, user: string): Promise<string | null> {
+    const r = await this.owned(token, user);
+    return r.status === 'PENDING' && new Date(r.payment_expires_at) > this.now() && r.qr_payload
+      ? String(r.qr_payload)
+      : null;
+  }
+  async expireDue() {
+    return this.tx(async (c) => {
+      const rows = (
+        await c.query(
+          `${select} WHERE i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND o.payment_expires_at<=$1 FOR UPDATE OF i,o,p SKIP LOCKED LIMIT 100`,
+          [this.now()],
+        )
+      ).rows;
+      for (const r of rows) {
+        await c.query("UPDATE payment_intents SET status='EXPIRED' WHERE id=$1", [r.id]);
+        await c.query(
+          "UPDATE orders SET payment_state='PAYMENT_EXPIRED' WHERE id=$1 AND payment_state='PENDING_PAYMENT'",
+          [r.order_id],
+        );
+        await c.query("UPDATE payments SET status='EXPIRED' WHERE id=$1 AND status='PENDING'", [
+          r.payment_id,
+        ]);
+        await this.audit(c, r.id, `expired:${r.id}`, 'EXPIRED', r.status, 'EXPIRED');
+        await this.notice(c, r.id, 'EXPIRED');
+      }
+      return rows.length;
+    });
+  }
+  async check(token: string, user: string): Promise<PaymentView> {
+    const r = await this.owned(token, user);
+    let fact: PayosFact | undefined;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        fact = await this.provider.get(Number(r.order_code));
+        break;
+      } catch {
+        if (attempt === 1) throw new PaymentError('PROVIDER_STATUS_UNAVAILABLE', 503);
+      }
+    }
+    if (fact) await this.ingest(fact, 'RECONCILE');
+    return this.status(token, user);
+  }
+  async cancel(token: string, user: string): Promise<PaymentView> {
+    const before = await this.owned(token, user);
+    if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED'].includes(before.status))
+      return this.view(before);
+    const state = await this.provider.get(Number(before.order_code));
+    await this.ingest(state, 'RECONCILE');
+    const current = await this.owned(token, user);
+    if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED'].includes(current.status))
+      return this.view(current);
+    const canceled = await this.provider.cancel(Number(current.order_code));
+    await this.ingest(canceled, 'RECONCILE');
+    return this.status(token, user);
+  }
+  async webhook(body: unknown) {
+    let fact: PayosFact;
+    try {
+      fact = await this.provider.verify(body);
+    } catch {
+      throw new PaymentError('INVALID_WEBHOOK_SIGNATURE', 400);
+    }
+    await this.ingest(fact, 'WEBHOOK');
+    return { code: '00', desc: 'success' };
+  }
+  async ingest(fact: PayosFact, source: 'WEBHOOK' | 'RECONCILE') {
+    if (!this.enabled || this.provider.mode !== 'TEST')
+      throw new PaymentError('PAYMENT_PROCESSING_DISABLED', 503);
+    if (
+      !Number.isSafeInteger(fact.orderCode) ||
+      fact.orderCode <= 0 ||
+      !Number.isSafeInteger(fact.amount) ||
+      fact.amount < 0 ||
+      fact.eventKey.length > 128 ||
+      !fact.reference ||
+      fact.reference.length > 128 ||
+      !fact.linkId ||
+      fact.linkId.length > 128 ||
+      fact.currency.length > 10 ||
+      !['PAID', 'PENDING', 'EXPIRED', 'CANCELED', 'PAYMENT_REVIEW'].includes(fact.status)
+    )
+      throw new PaymentError('INVALID_PAYMENT_FACT');
+    const eventKey = hash(`${source}:${fact.eventKey}`);
+    // Durable verified projection: no account numbers, descriptions, raw response or signature retained.
+    await this.pool.query(
+      "INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,currency,remote_status,mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'TEST') ON CONFLICT(event_key) DO NOTHING",
+      [
+        eventKey,
+        source,
+        fact.orderCode,
+        fact.linkId,
+        fact.reference,
+        fact.amount,
+        fact.currency,
+        fact.status,
+      ],
+    );
+    await this.drain();
+    // A bounded drain may leave this event behind a backlog or another consumer.
+    // Wait for that consumer's row lock, then acknowledge only committed processing.
+    await this.tx(async (c) => {
+      const event = (
+        await c.query(
+          'SELECT processed_at FROM payment_event_inbox WHERE event_key=$1 FOR UPDATE',
+          [eventKey],
+        )
+      ).rows[0];
+      if (!event?.processed_at) throw new PaymentError('PAYMENT_PROCESSING_PENDING', 503);
+    });
+  }
+  async drain(limit = 100) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 1000)
+      throw new PaymentError('INVALID_DRAIN_LIMIT');
+    let count = 0;
+    for (; count < limit; count++) {
+      const processed = await this.tx(async (c) => {
+        const e = (
+          await c.query(
+            'SELECT * FROM payment_event_inbox WHERE processed_at IS NULL ORDER BY received_at,id FOR UPDATE SKIP LOCKED LIMIT 1',
+          )
+        ).rows[0];
+        if (!e) return false;
+        const r = (
+          await c.query(`${select} WHERE i.order_code=$1 FOR UPDATE OF i,o,p`, [e.order_code])
+        ).rows[0];
+        if (!r) {
+          await this.audit(
+            c,
+            null,
+            e.event_key,
+            'UNKNOWN_ORDER',
+            null,
+            'PAYMENT_REVIEW',
+            e.reference,
+          );
+          await c.query(
+            "UPDATE payment_event_inbox SET processed_at=now(),result='UNKNOWN_ORDER' WHERE id=$1",
+            [e.id],
+          );
+          return true;
+        }
+        let reason: string | null = null;
+        if (
+          e.currency !== 'VND' ||
+          (r.payos_payment_link_id && e.link_id !== r.payos_payment_link_id)
+        )
+          reason = 'ASSOCIATION_MISMATCH';
+        else if (e.remote_status === 'PAID' && Number(e.amount) !== Number(r.total_snapshot_vnd))
+          reason = 'AMOUNT_MISMATCH';
+        else if (e.remote_status === 'PAYMENT_REVIEW') reason = 'PROVIDER_REVIEW';
+        else if (
+          e.remote_status === 'PAID' &&
+          r.status !== 'PAID' &&
+          (new Date(r.payment_expires_at) <= this.now() ||
+            ['EXPIRED', 'CANCELED', 'FAILED', 'PAYMENT_REVIEW'].includes(r.status))
+        )
+          reason = 'LATE_OR_CLOSED_PAYMENT';
+        if (e.remote_status === 'PAID') {
+          await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+            `payos-reference:${e.reference}`,
+          ]);
+          const claimed = (
+            await c.query(
+              "SELECT id FROM payments WHERE provider='PAYOS' AND provider_transaction_id=$1",
+              [e.reference],
+            )
+          ).rows[0];
+          if (claimed && claimed.id !== r.payment_id) reason = 'REFERENCE_REUSED';
+          if (r.status === 'PAID' && r.provider_transaction_id !== e.reference)
+            reason = 'ADDITIONAL_PAYMENT';
+        }
+        let next = r.status as PaymentStatus;
+        if (reason) {
+          if (r.status !== 'PAID') {
+            next = 'PAYMENT_REVIEW';
+            await c.query("UPDATE payment_intents SET status='PAYMENT_REVIEW' WHERE id=$1", [r.id]);
+            await c.query(
+              "UPDATE orders SET payment_state='PAYMENT_RECONCILING' WHERE id=$1 AND payment_state IN ('PENDING_PAYMENT','PAYMENT_EXPIRED','PAYMENT_MISMATCH')",
+              [r.order_id],
+            );
+            await c.query(
+              "UPDATE payments SET status='RECONCILING' WHERE id=$1 AND status<>'PAID'",
+              [r.payment_id],
+            );
+          }
+          await this.notice(c, r.id, 'PAYMENT_REVIEW');
+        } else if (e.remote_status === 'PAID' && r.status !== 'PAID') {
+          next = 'PAID';
+          await c.query(
+            "UPDATE payments SET status='PAID',provider_transaction_id=$2,provider_event_id=$3,payos_payment_link_id=COALESCE(payos_payment_link_id,$4),received_at=now() WHERE id=$1",
+            [r.payment_id, e.reference, e.event_key, e.link_id],
+          );
+          await c.query("UPDATE payment_intents SET status='PAID' WHERE id=$1", [r.id]);
+          await c.query(
+            "UPDATE orders SET payment_state='PAID' WHERE id=$1 AND payment_state='PENDING_PAYMENT'",
+            [r.order_id],
+          );
+          await c.query(
+            'INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES(\'PURCHASE\',$1,$2,\'{"phase":"P05_BLOCKED","livePurchaseEnabled":false}\') ON CONFLICT DO NOTHING',
+            [r.order_id, `purchase:${r.order_id}`],
+          );
+          await this.notice(c, r.id, 'PAID');
+        } else if (
+          ['CANCELED', 'EXPIRED'].includes(e.remote_status) &&
+          ['PENDING', 'CREATE_PENDING', 'CREATE_UNKNOWN'].includes(r.status)
+        ) {
+          next = e.remote_status as PaymentStatus;
+          await c.query('UPDATE payment_intents SET status=$2 WHERE id=$1', [r.id, next]);
+          await c.query(
+            "UPDATE orders SET payment_state='PAYMENT_EXPIRED' WHERE id=$1 AND payment_state='PENDING_PAYMENT'",
+            [r.order_id],
+          );
+          await c.query("UPDATE payments SET status=$2 WHERE id=$1 AND status='PENDING'", [
+            r.payment_id,
+            next === 'CANCELED' ? 'CANCELLED' : 'EXPIRED',
+          ]);
+          await this.notice(c, r.id, next);
+        }
+        await this.audit(
+          c,
+          r.id,
+          e.event_key,
+          reason ?? `${e.source}_${e.remote_status}`,
+          r.status,
+          next,
+          e.reference,
+        );
+        await c.query(
+          'UPDATE payment_event_inbox SET processed_at=now(),result=$2,intent_id=$3 WHERE id=$1',
+          [e.id, reason ?? next, r.id],
+        );
+        return true;
+      });
+      if (!processed) break;
+    }
+    return count;
+  }
+  async notifications(send: (userId: string, view: PaymentView) => Promise<void>) {
+    // One consumer at a time; ambiguous send crash may repeat an informational notification, never a purchase.
+    const ids = (
+      await this.pool.query(
+        'SELECT id FROM payment_notifications WHERE sent_at IS NULL ORDER BY created_at LIMIT 50',
+      )
+    ).rows;
+    for (const item of ids)
+      await this.tx(async (c) => {
+        const n = (
+          await c.query(
+            'SELECT * FROM payment_notifications WHERE id=$1 AND sent_at IS NULL FOR UPDATE SKIP LOCKED',
+            [item.id],
+          )
+        ).rows[0];
+        if (!n) return;
+        const r = (await c.query(`${select} WHERE i.id=$1`, [n.intent_id])).rows[0]!;
+        if (n.status !== r.status) {
+          await c.query('UPDATE payment_notifications SET sent_at=now() WHERE id=$1', [n.id]);
+          return;
+        }
+        if (!this.options.testUserIds.includes(String(r.owner_telegram_snapshot))) return;
+        await send(String(r.owner_telegram_snapshot), {
+          ...this.view(r),
+          status: n.status as PaymentStatus,
+        });
+        await c.query('UPDATE payment_notifications SET sent_at=now() WHERE id=$1', [n.id]);
+      });
+  }
+  async list(
+    query: { page?: number; limit?: number; status?: PaymentStatus } = {},
+  ): Promise<PaymentPage> {
+    const page = query.page ?? 1,
+      limit = query.limit ?? 25;
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      page > 100000 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    )
+      throw new PaymentError('INVALID_QUERY', 400);
+    const total = Number(
+      (
+        await this.pool.query(
+          'SELECT count(*) FROM payment_intents WHERE ($1::text IS NULL OR status=$1)',
+          [query.status ?? null],
+        )
+      ).rows[0]!.count,
+    );
+    const rows = (
+      await this.pool.query(
+        `${select} WHERE ($1::text IS NULL OR i.status=$1) ORDER BY i.created_at DESC,i.id LIMIT $2 OFFSET $3`,
+        [query.status ?? null, limit, (page - 1) * limit],
+      )
+    ).rows;
+    return {
+      items: rows.map((r) => ({
+        ...this.view(r),
+        id: String(r.id),
+        createdAt: new Date(r.created_at).toISOString(),
+        updatedAt: new Date(r.updated_at).toISOString(),
+      })),
+      page,
+      limit,
+      total,
+    };
+  }
+  async detail(id: string): Promise<AdminPaymentDetail> {
+    if (!/^[a-f0-9-]{36}$/i.test(id)) throw new PaymentError('INVALID_ID', 400);
+    const r = (await this.pool.query(`${select} WHERE i.id=$1`, [id])).rows[0];
+    if (!r) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    const events = (
+      await this.pool.query(
+        'SELECT * FROM payment_events WHERE intent_id=$1 ORDER BY created_at,id LIMIT 100',
+        [id],
+      )
+    ).rows.map((e) => ({
+      id: String(e.id),
+      kind: String(e.kind),
+      previousStatus: e.previous_status,
+      nextStatus: e.next_status,
+      referenceHash: e.reference_hash,
+      createdAt: new Date(e.created_at).toISOString(),
+    })) as PaymentEventSummary[];
+    return {
+      ...this.view(r),
+      id: String(r.id),
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+      events,
+      purchaseBlocked: true,
+    };
+  }
+  async health(): Promise<PaymentHealth> {
+    const r = (
+      await this.pool.query(
+        'SELECT (SELECT count(*)::int FROM payment_event_inbox WHERE processed_at IS NULL) AS pending,max(created_at) AS last FROM payment_events',
+      )
+    ).rows[0]!;
+    return {
+      mode: this.enabled ? 'TEST' : 'DISABLED',
+      policy: PLATFORM_POLICY,
+      liveEnabled: false,
+      pendingInbox: r.pending,
+      lastEventAt: r.last ? new Date(r.last).toISOString() : null,
+    };
+  }
+  async metrics(): Promise<PaymentMetrics> {
+    const r = (
+      await this.pool.query(
+        "SELECT count(*) FILTER(WHERE i.status='PAID')::int AS paid,COALESCE(sum(o.total_snapshot_vnd) FILTER(WHERE i.status='PAID'),0)::text AS amount,count(*) FILTER(WHERE i.status='PAYMENT_REVIEW')::int AS review FROM payment_intents i JOIN orders o ON o.id=i.order_id",
+      )
+    ).rows[0]!;
+    const amount = Number(r.amount);
+    if (!Number.isSafeInteger(amount)) throw new PaymentError('METRICS_OUT_OF_RANGE', 500);
+    return {
+      currency: 'VND',
+      mode: 'TEST',
+      paidCount: r.paid,
+      paidAmountVnd: amount,
+      reviewCount: r.review,
+    };
+  }
+}

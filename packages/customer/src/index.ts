@@ -72,7 +72,7 @@ export class CustomerRepository implements CustomerReadRepository {
   private readonly lowStock: number;
   private readonly quantityMax: number;
   constructor(
-    private readonly pool: Pool,
+    private readonly pool: Pick<Pool, 'query'>,
     private readonly options: CustomerRepositoryOptions,
   ) {
     if (!options.callbackSecret || options.callbackSecret.length < 32)
@@ -228,10 +228,34 @@ export class CustomerRepository implements CustomerReadRepository {
     const row = rows.find((r) => equal(t, token('p', String(r.id), this.options.callbackSecret)));
     return row ? this.publicProduct(row) : null;
   }
+  /** Backend-only checkout projection; call inside a transaction. Never serialize to customers. */
+  async checkoutSnapshot(t: string) {
+    if (!/^p[A-Za-z0-9_-]{18}$/.test(t)) return null;
+    const candidates = await this.rows('WHERE s.sellable=true ORDER BY s.id');
+    const candidate = candidates.find((r) =>
+      equal(t, token('p', String(r.id), this.options.callbackSecret)),
+    );
+    if (!candidate) return null;
+    const locked = await this.pool.query(`${safeProductSql} WHERE s.id=$1 FOR UPDATE OF s,p`, [
+      candidate.id,
+    ]);
+    const r = locked.rows[0];
+    if (!r || !this.can(r)) return null;
+    const version = (
+      await this.pool.query('SELECT version FROM store_products WHERE id=$1', [r.id])
+    ).rows[0].version as number;
+    return {
+      shopId: String(r.id),
+      title: String(r.display_name),
+      version,
+      unitPriceVnd: money(r.sale_price_vnd)!,
+      costVnd: money(r.cost_price_vnd, true)!,
+    };
+  }
   async orders(telegramUserId: string): Promise<CustomerOrder[]> {
     if (!/^[0-9]{1,30}$/.test(telegramUserId)) return [];
     const rows = await this.pool.query(
-      `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.created_at,CASE WHEN ${titleApproved} THEN s.display_name END AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id WHERE c.telegram_user_id=$1 ORDER BY o.created_at DESC,o.id DESC LIMIT 10`,
+      `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.created_at,o.payment_mode,COALESCE(o.product_title_snapshot,CASE WHEN ${titleApproved} THEN s.display_name END) AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id WHERE c.telegram_user_id=$1 ORDER BY o.created_at DESC,o.id DESC LIMIT 10`,
       [telegramUserId],
     );
     return rows.rows.map((r) => {
@@ -241,7 +265,8 @@ export class CustomerRepository implements CustomerReadRepository {
         throw new Error('order_amount_out_of_range');
       return {
         publicCode: String(r.public_code),
-        productTitle: String(r.display_name ?? 'Sản phẩm'),
+        productTitle:
+          (r.payment_mode === 'TEST' ? '[TEST] ' : '') + String(r.display_name ?? 'Sản phẩm'),
         quantity: Number(r.quantity),
         amountVnd: Number(total),
         state: orderState(r),

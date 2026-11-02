@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   X,
   Clock,
@@ -13,6 +14,8 @@ import {
   ExternalLink,
   ShieldAlert,
   Info,
+  QrCode,
+  Lock,
 } from 'lucide-react';
 import { AdminOrder } from '@/types/dashboard-view';
 import { formatCurrencyVnd, formatDateTimeVi } from '@/lib/formatters';
@@ -205,13 +208,45 @@ export function OrderDetailDrawer({
 
                 <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
                   <div>
-                    <span className="text-slate-400">Kênh thanh toán:</span>
-                    <p className="font-medium text-slate-700">{order.paymentChannel || 'payOS VietQR'}</p>
+                    <span className="text-slate-400">Phương thức thanh toán:</span>
+                    <p className="font-medium text-slate-800 flex items-center gap-1 mt-0.5">
+                      <QrCode className="w-3.5 h-3.5 text-brand-600" />
+                      payOS VietQR (Trong Bot)
+                    </p>
+                    <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-1 rounded border border-amber-200">
+                      Test-only
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Mã tham chiếu thanh toán:</span>
+                    <p className="font-mono font-medium text-slate-800 mt-0.5">
+                      {order.safePaymentRef || `PAYOS-TX-${order.publicCode.slice(-6)}`}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-slate-400">Trạng thái thanh toán:</span>
+                    <p className="font-medium text-slate-700 mt-0.5">
+                      {order.status === 'PENDING_PAYMENT' ? 'Chờ quét mã' : 'Đã nhận Webhook'}
+                    </p>
                   </div>
                   <div>
                     <span className="text-slate-400">Mã yêu cầu SumiStore:</span>
-                    <p className="font-mono font-medium text-slate-700">{order.supplierOrderId || '—'}</p>
+                    <p className="font-mono font-medium text-slate-700 mt-0.5">{order.supplierOrderId || '—'}</p>
                   </div>
+                </div>
+
+                {/* Direct link to /payments */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[11px] text-slate-400">
+                    Đối soát tín hiệu Webhook & Chữ ký SHA-256:
+                  </span>
+                  <Link
+                    href={`/payments?search=${order.publicCode}`}
+                    onClick={onClose}
+                    className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
+                  >
+                    Mở trang Thanh toán <ExternalLink className="w-3 h-3" />
+                  </Link>
                 </div>
               </div>
             </div>
@@ -313,7 +348,7 @@ export function OrderDetailDrawer({
           {/* Footer note */}
           <div className="p-4 border-t border-slate-100 bg-slate-50/60 text-center">
             <p className="text-[11px] text-slate-400">
-              Chế độ P01 UI Prototype • Không có giao dịch thanh toán hoặc mua hàng thật
+              Chế độ P04 UI Prototype • Kênh thanh toán payOS VietQR trong Bot (Test-Only)
             </p>
           </div>
         </div>

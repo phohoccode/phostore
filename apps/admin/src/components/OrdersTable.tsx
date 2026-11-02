@@ -204,8 +204,14 @@ export function OrdersTable({
                         }`}
                       >
                         {/* Order Code */}
-                        <td className="py-3.5 px-4 font-mono font-semibold text-brand-700 whitespace-nowrap">
-                          {order.publicCode}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <div className="font-mono font-semibold text-brand-700">
+                            {order.publicCode}
+                          </div>
+                          <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                            <span>payOS VietQR</span>
+                            <span className="text-amber-700 font-semibold bg-amber-50 px-1 rounded text-[9px] border border-amber-200">Test</span>
+                          </div>
                         </td>
 
                         {/* Customer */}
@@ -273,9 +279,14 @@ export function OrdersTable({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold text-brand-700">
-                    {order.publicCode}
-                  </span>
+                  <div>
+                    <span className="font-mono text-xs font-bold text-brand-700">
+                      {order.publicCode}
+                    </span>
+                    <span className="ml-2 text-[10px] text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">
+                      payOS QR (Test)
+                    </span>
+                  </div>
                   <OrderStatusBadge status={order.status} />
                 </div>
 

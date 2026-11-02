@@ -1,6 +1,31 @@
 import { describe, it, expect } from 'vitest';
 import { parseEnv, presenceReport } from './index.js';
 describe('configuration', () => {
+  it('P04 defaults OFF, blocks live QR irrespective of other flags and requires test allowlist', () => {
+    const env = parseEnv({});
+    expect(env.PAYOS_LIVE_ENABLED).toBe(false);
+    expect(env.BOT_QR_CHECKOUT_ENABLED).toBe(false);
+    expect(env.PAYMENT_TEST_MODE).toBe(false);
+    expect(() => parseEnv({ PAYOS_LIVE_ENABLED: 'true' })).toThrow(/PLATFORM_COMPLIANCE_BLOCKED/);
+    expect(() => parseEnv({ BOT_QR_CHECKOUT_ENABLED: 'true' })).toThrow(/test/);
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        BOT_QR_CHECKOUT_ENABLED: 'true',
+        PAYMENT_TEST_MODE: 'true',
+        BOT_TEST_MODE: 'true',
+        BOT_TEST_USER_IDS: '101',
+      }),
+    ).toThrow(/NOT_ALLOWED_IN_PRODUCTION/);
+    expect(
+      parseEnv({
+        BOT_QR_CHECKOUT_ENABLED: 'true',
+        PAYMENT_TEST_MODE: 'true',
+        BOT_TEST_MODE: 'true',
+        BOT_TEST_USER_IDS: '101',
+      }).BOT_QR_CHECKOUT_ENABLED,
+    ).toBe(true);
+  });
   it('starts with absent provider secrets and fails closed', () => {
     const env = parseEnv({});
     expect(env.BOT_POLLING_ENABLED).toBe(false);

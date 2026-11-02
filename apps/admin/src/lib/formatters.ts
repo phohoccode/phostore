@@ -1,4 +1,12 @@
-import { OrderStatus, ProductStatus, BotHealth, SyncState, BalanceFreshness } from '@/types/dashboard-view';
+import {
+  OrderStatus,
+  ProductStatus,
+  BotHealth,
+  SyncState,
+  BalanceFreshness,
+  PaymentState,
+  ReconciliationReason,
+} from '@/types/dashboard-view';
 
 /**
  * Format currency VND strictly according to project conventions.
@@ -297,5 +305,126 @@ export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
     dotClass: 'bg-rose-500',
     description: 'Không thể kết nối đến máy chủ ví SumiStore',
     isAttention: true,
+  },
+};
+
+// ==========================================
+// P04 PAYOS PAYMENT & RECONCILIATION FORMATTERS
+// ==========================================
+
+export const PAYMENT_STATE_META: Record<PaymentState, StatusMeta> = {
+  PENDING_PAYMENT: {
+    label: 'Chờ chuyển khoản',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500 animate-pulse',
+    description: 'Khách hàng đang quét mã VietQR trong bot Telegram',
+  },
+  PENDING: {
+    label: 'Chờ chuyển khoản',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500 animate-pulse',
+    description: 'Khách hàng đang quét mã VietQR trong bot Telegram',
+  },
+  CREATE_PENDING: {
+    label: 'Đang khởi tạo QR',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400 animate-pulse',
+    description: 'Đang kết nối cổng payOS để sinh mã VietQR',
+  },
+  CREATE_UNKNOWN: {
+    label: 'Khởi tạo bất định',
+    badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+    dotClass: 'bg-amber-500',
+    description: 'Chưa rõ trạng thái tạo link thanh toán trên payOS',
+    isAttention: true,
+  },
+  PAID: {
+    label: 'Đã thanh toán',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold',
+    dotClass: 'bg-emerald-500',
+    description: 'Webhook payOS đã xác thực chữ ký SHA-256 thành công',
+  },
+  EXPIRED: {
+    label: 'Hết hạn',
+    badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+    dotClass: 'bg-slate-300',
+    description: 'Đã quá thời hạn 15 phút quét mã VietQR',
+  },
+  CANCELED: {
+    label: 'Đã hủy',
+    badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+    dotClass: 'bg-slate-300',
+    description: 'Đơn giao dịch đã bị hủy',
+  },
+  PAYMENT_REVIEW: {
+    label: 'Cần đối soát',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-300 font-bold ring-1 ring-amber-400/50',
+    dotClass: 'bg-amber-600 animate-pulse',
+    description: 'Sai lệch số tiền, chữ ký hoặc trạng thái bất định, cần kiểm tra thủ công',
+    isAttention: true,
+  },
+  FAILED: {
+    label: 'Thất bại',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 font-semibold',
+    dotClass: 'bg-rose-500',
+    description: 'Lỗi giao dịch hoặc cổng thanh toán payOS báo thất bại',
+    isAttention: true,
+  },
+};
+
+export interface ReconciliationMeta {
+  label: string;
+  description: string;
+  actionGuidance: string;
+  priorityClass: string;
+}
+
+export const RECONCILIATION_REASON_META: Record<ReconciliationReason, ReconciliationMeta> = {
+  WEBHOOK_SIGNATURE_MISMATCH: {
+    label: 'Sai lệch chữ ký Webhook (HMAC)',
+    description: 'Chữ ký số SHA-256 trong header webhook không khớp với CHECKSUM_KEY cấu hình server.',
+    actionGuidance: 'Tuyệt đối không xử lý đơn. Kiểm tra CHECKSUM_KEY và đối soát mã giao dịch trên cổng payOS.',
+    priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
+  },
+  AMOUNT_MISMATCH: {
+    label: 'Lệch số tiền thanh toán',
+    description: 'Số tiền webhook payOS báo nhận khác với giá niêm yết đơn hàng lúc tạo mã QR.',
+    actionGuidance: 'Không tự động đẩy mua hàng; đối chiếu số tiền thực tế khách đã chuyển khoản.',
+    priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
+  },
+  LATE_PAYMENT: {
+    label: 'Thanh toán sau khi hết hạn',
+    description: 'Khách hàng chuyển khoản sau thời hạn 15 phút của mã QR thanh toán.',
+    actionGuidance: 'Kiểm tra tồn kho trước khi duyệt giao hoặc hỗ trợ hoàn tiền cho khách qua ngân hàng.',
+    priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  DOUBLE_NOTIFICATION: {
+    label: 'Thông báo trùng lặp (Duplicate Webhook)',
+    description: 'Hệ thống nhận nhiều hơn 1 webhook cho cùng một mã giao dịch thanh toán payOS.',
+    actionGuidance: 'Hệ thống đã kích hoạt khóa Idempotency, không thực hiện mua lại để tránh trừ tiền kép.',
+    priorityClass: 'bg-blue-100 text-blue-800 border-blue-200',
+  },
+  UNRESOLVED_STATUS: {
+    label: 'Trạng thái bất định (Timeout/Network)',
+    description: 'Mất kết nối hoặc phản hồi timeout khi kiểm tra trạng thái với máy chủ payOS.',
+    actionGuidance: 'Tuyệt đối không gửi lại lệnh mua sang SumiStore khi chưa xác định trạng thái thanh toán.',
+    priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  MANUAL_REVIEW_REQUIRED: {
+    label: 'Yêu cầu kiểm tra thủ công',
+    description: 'Giao dịch được quản trị viên hoặc hệ thống an toàn gắn cờ xem xét đặc biệt.',
+    actionGuidance: 'Kiểm tra đối chiếu với sao kê tài khoản ngân hàng thụ hưởng payOS.',
+    priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+};
+
+export const COMPLIANCE_STATUS_META = {
+  PLATFORM_COMPLIANCE_BLOCKED: {
+    badge: 'Chưa tuân thủ Telegram Stars',
+    badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 ring-1 ring-amber-300/60 font-semibold',
+    title: 'Cảnh báo Tuân thủ Nền tảng (Platform Compliance Notice)',
+    description:
+      'Chính sách của Telegram bắt buộc các sản phẩm nội dung số bán bên trong Bot/Mini App phải sử dụng Telegram Stars (XTR). Việc gửi mã QR payOS (VND) trực tiếp trong chat bot đang ở chế độ THỬ NGHIỆM KỸ THUẬT (Test-Only / Sandbox) và bị gắn cờ PLATFORM_COMPLIANCE_BLOCKED đối với go-live thương mại.',
+    shortNotice: 'Test-only: Chưa đạt chuẩn Stars để mở thương mại chính thức',
   },
 };

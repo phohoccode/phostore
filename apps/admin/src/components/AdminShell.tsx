@@ -62,6 +62,7 @@ export function AdminShell({
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           attentionCount={attentionCount}
+          paymentReviewCount={3}
           isLowBalance={true}
         />
 

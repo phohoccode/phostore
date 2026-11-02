@@ -93,9 +93,9 @@ export function detail(p: CustomerProduct): Screen {
     keyboard,
   };
 }
-export function preview(p: CustomerPreview): Screen {
+export function preview(p: CustomerPreview, testQr = false): Screen {
   return {
-    text: `🛒 Xem trước đơn hàng\n\n${clip(p.title, 200)}\nSố lượng: ${p.quantity}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nTổng dự kiến: ${vnd(p.totalVnd)}\n\nℹ️ Thanh toán chưa được kích hoạt.\nChưa tạo đơn hàng, chưa thu tiền. Giá và tình trạng hàng sẽ được kiểm tra lại khi cửa hàng mở thanh toán.`,
+    text: `🛒 Xem trước đơn hàng\n\n${clip(p.title, 200)}\nSố lượng: ${p.quantity}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nTổng dự kiến: ${vnd(p.totalVnd)}\n\n${testQr ? '🧪 Có thể tạo đơn và ảnh QR TEST ở bước tiếp theo. Chưa tạo đơn, chưa thu tiền. QR không dùng để chuyển khoản; chưa mở thanh toán và giao hàng thật.' : 'ℹ️ Thanh toán chưa được kích hoạt.\nChưa tạo đơn hàng, chưa thu tiền. Giá và tình trạng hàng sẽ được kiểm tra lại khi cửa hàng mở thanh toán.'}`,
     keyboard: navigation(`detail:${p.productId}`),
   };
 }
@@ -103,8 +103,8 @@ export const unavailable = (): Screen => ({
   text: 'Sản phẩm không còn sẵn sàng hoặc nút đã cũ. Vui lòng chọn lại từ danh mục.',
   keyboard: navigation('cats:1'),
 });
-export const help = (): Screen => ({
-  text: 'ℹ️ Hướng dẫn\n\n1. Chọn 🛍 Sản phẩm và danh mục.\n2. Xem thông tin, giá bán và tình trạng hàng.\n3. Nút Mua ngay chỉ mở bản xem trước.\n\nThanh toán và giao hàng tự động chưa được kích hoạt. Không chuyển khoản theo yêu cầu từ tin nhắn lạ.\nDùng /orders để xem đơn của bạn, /support để được hỗ trợ, /terms để đọc điều khoản.',
+export const help = (testQr = false): Screen => ({
+  text: `ℹ️ Hướng dẫn\n\n1. Chọn 🛍 Sản phẩm và danh mục.\n2. Xem thông tin, giá bán và tình trạng hàng.\n3. Nút Mua ngay mở bản xem trước.${testQr ? '\n4. Tại bản xem trước, Mua ngay · TEST QR tạo đơn thử và QR không dùng để chuyển khoản.' : ''}\n\nThanh toán và giao hàng thật chưa được kích hoạt. Không chuyển khoản theo yêu cầu từ tin nhắn lạ.\nDùng /orders để xem đơn của bạn, /support để được hỗ trợ, /terms để đọc điều khoản.`,
   keyboard: navigation('home'),
 });
 export const support = (content: StoreContent, payment = false): Screen => ({

@@ -12,6 +12,8 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@sumistore/payments": "workspace:*",
+    "@sumistore/payos": "workspace:*",
     "@sumistore/catalog": "workspace:*",
     "@sumistore/database": "workspace:*",
     "@sumistore/config": "workspace:*",

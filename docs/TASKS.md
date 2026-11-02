@@ -25,7 +25,10 @@
 - [x] P03 deterministic PostgreSQL bot/repository QA; no payment, supplier POST or delivery.
 - [ ] One-time customer/web account link (requires a separately scoped website flow).
 - [ ] Website public catalog and checkout shell without cost/secrets.
-- [ ] Pin payOS SDK/docs; implement signed webhook, amount/order checks, dedupe and reconciliation against the real payOS API only after the phase gate; payOS has no sandbox.
+- [x] P04 dry-run payment snapshot/inbox/state engine and owner-scoped Telegram QR test flow.
+- [x] P04 official `@payos/node` 2.0.5 SDK contract, signed fixture verification and read-only admin payment contract/routes.
+- [x] P04 isolated PostgreSQL/mocked provider tests; no live payOS, Telegram charge or supplier POST.
+- [ ] Validate merchant/live payOS acceptance and deployment only after separate compliance/security/ops gates; pinned SDK and synthetic signature contracts are complete, with no connected sandbox or live payment evidence.
 - [ ] Decide Stars phase separately; retain in-bot payOS digital QR block.
 
 ## P05-P07

@@ -4,6 +4,8 @@ import type { CustomerReadRepository } from '@sumistore/customer';
 import { createPreview, updateHash } from '@sumistore/customer';
 import * as ui from './presenters.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
+import type { PaymentEngine } from '@sumistore/payments';
+import { checkoutButton, showPayment, paymentCaption, paymentKeyboard } from './payments.js';
 
 export type BotRuntimeOptions = {
   token: string;
@@ -17,6 +19,7 @@ export type BotRuntimeOptions = {
   reply?: (ctx: Context, text: string) => Promise<unknown>;
   acquirePolling?: () => Promise<() => Promise<void>>;
   rateLimit?: UserRateLimit;
+  payments?: PaymentEngine;
 };
 export type BotRuntime = { bot: Bot; startPolling: () => Promise<void>; stopPolling: () => void };
 export const defaultContent: ui.StoreContent = {
@@ -26,7 +29,7 @@ export const defaultContent: ui.StoreContent = {
     'Chỉ chọn sản phẩm phù hợp nhu cầu và đọc kỹ mô tả, thời hạn sử dụng, điều kiện bảo hành. Không chia sẻ thông tin tài khoản nhạy cảm. Chính sách xử lý lỗi và hoàn tiền được hỗ trợ xem xét theo từng đơn; không cam kết hoàn tiền tự động.',
 };
 const callbacks =
-  /^(home|orders|support|help|terms|paysupport|cats:([1-9][0-9]{0,4})|list:(all|c[A-Za-z0-9_-]{18}):([1-9][0-9]{0,4})|detail:p[A-Za-z0-9_-]{18}|preview:p[A-Za-z0-9_-]{18}:([1-9]|10))$/;
+  /^(home|orders|support|help|terms|paysupport|cats:([1-9][0-9]{0,4})|list:(all|c[A-Za-z0-9_-]{18}):([1-9][0-9]{0,4})|detail:p[A-Za-z0-9_-]{18}|preview:p[A-Za-z0-9_-]{18}:([1-9]|10)|buy:p[A-Za-z0-9_-]{18}:[A-Za-z0-9_-]{11}|pay(check|cancel):[A-Za-z0-9_-]{24})$/;
 async function render(
   ctx: Context,
   screen: ui.Screen,
@@ -75,6 +78,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   const content = options.content ?? defaultContent;
   const rate = options.rateLimit ?? new UserRateLimit();
   const allowed = new Set(options.testUserIds ?? []);
+  if (options.payments?.enabled && (!options.testMode || !allowed.size))
+    throw new Error('PAYMENT_TEST_GATE_REQUIRED');
   const show = (ctx: Context, s: ui.Screen) => render(ctx, s, options.reply);
   bot.use(async (ctx, next) => {
     if (options.testMode && !allowed.has(String(ctx.from?.id ?? ''))) return;
@@ -129,7 +134,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   });
   bot.command('products', (ctx) => catalog(ctx));
   bot.command('orders', (ctx) => myOrders(ctx));
-  bot.command('help', (ctx) => show(ctx, ui.help()));
+  bot.command('help', (ctx) => show(ctx, ui.help(Boolean(options.payments?.enabled))));
   bot.command('support', (ctx) => show(ctx, ui.support(content)));
   bot.command('terms', (ctx) => show(ctx, ui.terms(content)));
   bot.command('paysupport', (ctx) => show(ctx, ui.support(content, true)));
@@ -151,7 +156,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       await show(
         ctx,
         data === 'help'
-          ? ui.help()
+          ? ui.help(Boolean(options.payments?.enabled))
           : data === 'terms'
             ? ui.terms(content)
             : ui.support(content, data === 'paysupport'),
@@ -159,6 +164,28 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       return;
     }
     const [action, id, page] = data.split(':');
+    if (action === 'buy' || action === 'paycheck' || action === 'paycancel') {
+      if (!options.payments?.enabled) {
+        await show(ctx, { text: 'Thanh toán chưa được kích hoạt.', keyboard: ui.navigation() });
+        return;
+      }
+      const owner = String(ctx.from.id);
+      try {
+        const view =
+          action === 'buy'
+            ? await options.payments.checkout(id!, owner, page!)
+            : action === 'paycheck'
+              ? await options.payments.check(id!, owner)
+              : await options.payments.cancel(id!, owner);
+        await showPayment(ctx, options.payments, view);
+      } catch {
+        await show(ctx, {
+          text: 'Chưa thể xử lý thanh toán TEST. Đơn có thể cần kiểm tra; dùng /orders hoặc /support. Không chuyển khoản.',
+          keyboard: ui.navigation(),
+        });
+      }
+      return;
+    }
     if (action === 'cats') {
       await catalog(ctx, Number(id));
       return;
@@ -184,7 +211,11 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       return;
     }
     const preview = createPreview(product, Number(page));
-    await show(ctx, preview ? ui.preview(preview) : ui.unavailable());
+    const screen = preview
+      ? ui.preview(preview, Boolean(options.payments?.enabled))
+      : ui.unavailable();
+    if (preview && options.payments?.enabled) screen.keyboard = checkoutButton(product.id);
+    await show(ctx, screen);
   });
   bot.on('callback_query', (ctx) => show(ctx, ui.unavailable()));
   let controller: AbortController | undefined;
@@ -213,6 +244,16 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         console.log(JSON.stringify({ service: 'bot', status: 'polling_test_mode' }));
         while (!controller.signal.aborted) {
           try {
+            if (options.payments?.enabled) {
+              await options.payments.expireDue();
+              await options.payments.drain();
+              await options.payments.notifications(async (user, view) => {
+                if (allowed.has(user))
+                  await bot.api.sendMessage(Number(user), paymentCaption(view), {
+                    reply_markup: paymentKeyboard(view),
+                  });
+              });
+            }
             const updates = await bot.api.getUpdates({
               timeout: 25,
               allowed_updates: ['message', 'callback_query'],

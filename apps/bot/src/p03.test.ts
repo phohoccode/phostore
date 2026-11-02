@@ -11,6 +11,8 @@ import { createBot, type BotRuntimeOptions } from './bot.js';
 import { pollingLock } from './polling-lock.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
 import * as ui from './presenters.js';
+import { PaymentEngine } from '@sumistore/payments';
+import { SyntheticQrProvider } from '@sumistore/payos';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 let repo: CustomerRepository;
@@ -138,7 +140,7 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
     if (method === 'editMessageText' && editError) throw editError;
     if (method === 'answerCallbackQuery')
       return { ok: true, result: true } as Awaited<ReturnType<typeof _prev>>;
-    if (method === 'sendMessage' || method === 'editMessageText')
+    if (method === 'sendMessage' || method === 'editMessageText' || method === 'sendPhoto')
       return {
         ok: true,
         result: { message_id: 1, date: 1, chat: { id: 101, type: 'private' }, text: 'test' },
@@ -466,12 +468,76 @@ test('DB failures render only a safe Vietnamese message with no raw provider/SQL
   assert.match(s.texts()[0]!, /tạm thời/);
   assert.doesNotMatch(JSON.stringify(s.calls), /PRIVATE_TOKEN_SQL/);
 });
-test('runtime imports have no supplier/payment adapters or generated checkout/invoice calls', async () => {
+test('runtime has no supplier purchase, live payOS SDK calls or Stars invoice calls', async () => {
   for (const file of ['bot.ts', 'index.ts', 'presenters.ts']) {
     const source = await readFile(new URL(file, import.meta.url), 'utf8');
     assert.doesNotMatch(
       source,
-      /@sumistore\/(sumistore|payos)|sendInvoice|createPaymentLink|\/partner\/v1\/orders/,
+      /@sumistore\/sumistore|sendInvoice|createPaymentLink|new PayOS|paymentRequests\.create|\/partner\/v1\/orders/,
     );
   }
+});
+test('P04 preview -> TEST QR sendPhoto -> double buy -> owner-check -> captured status', async () => {
+  await approved();
+  const p = (await repo.products(null, 1)).items[0]!;
+  const provider = new SyntheticQrProvider();
+  const payments = new PaymentEngine(db.pool, provider, {
+    enabled: true,
+    testMode: true,
+    botTestMode: true,
+    testUserIds: ['101', '202'],
+    liveEnabled: false,
+    customer: { callbackSecret: 'test-only-secret-at-least-32-characters', maxAgeSeconds: 60 },
+  });
+  const s = setup({ payments, testMode: true, testUserIds: ['101', '202'] });
+  await s.bot.handleUpdate(callback(`preview:${p.id}:1`));
+  const preview = s.calls.find((c) => c.method === 'editMessageText')!;
+  const keyboard = preview.payload.reply_markup as {
+    inline_keyboard: { callback_data: string }[][];
+  };
+  const buy = keyboard.inline_keyboard
+    .flat()
+    .find((b) => b.callback_data?.startsWith('buy:'))!.callback_data;
+  await s.bot.handleUpdate(callback(buy));
+  await s.bot.handleUpdate(callback(buy));
+  const photos = s.calls.filter((c) => c.method === 'sendPhoto');
+  assert.equal(photos.length, 2);
+  assert.match(String(photos[0]!.payload.caption), /TEST — KHÔNG CHUYỂN KHOẢN/);
+  assert.match(String(photos[0]!.payload.caption), /25\.000/);
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
+  const payment = (await payments.list()).items[0]!;
+  const before = s.calls.length;
+  await s.bot.handleUpdate(callback(`paycheck:${payment.token}`, 202));
+  assert.doesNotMatch(
+    JSON.stringify(
+      s.calls.slice(before).map((c) => ({
+        method: c.method,
+        payload: { caption: c.payload.caption, text: c.payload.text },
+      })),
+    ),
+    new RegExp(payment.publicCode),
+  );
+  const row = (
+    await db.pool.query(
+      'SELECT i.order_code,o.total_snapshot_vnd FROM payment_intents i JOIN orders o ON o.id=i.order_id',
+    )
+  ).rows[0]!;
+  await payments.ingest(
+    {
+      orderCode: Number(row.order_code),
+      amount: Number(row.total_snapshot_vnd),
+      linkId: `test-${row.order_code}`,
+      reference: 'test-telegram-event',
+      currency: 'VND',
+      status: 'PAID',
+      eventKey: 'telegram-test-paid',
+    },
+    'WEBHOOK',
+  );
+  await s.bot.handleUpdate(callback(`paycheck:${payment.token}`));
+  assert.match(s.texts().at(-1)!, /Đã thanh toán, đang chờ xử lý/);
+  assert.doesNotMatch(
+    JSON.stringify(s.calls.map((c) => ({ ...c, payload: { ...c.payload, photo: undefined } }))),
+    /PRIVATE_SOURCE|PRIVATE_DESCRIPTION|supplierCostVnd|payos_order_code/,
+  );
 });

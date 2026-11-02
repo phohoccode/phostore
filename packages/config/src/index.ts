@@ -60,6 +60,9 @@ export const envSchema = z
     PAYOS_WEBHOOK_URL: optionalUrl,
     PAYOS_REQUEST_TIMEOUT_MS: intFromEnv(10000),
     PAYOS_MAX_RETRIES: intFromEnv(0),
+    PAYOS_LIVE_ENABLED: boolFromEnv(false),
+    BOT_QR_CHECKOUT_ENABLED: boolFromEnv(false),
+    PAYMENT_TEST_MODE: boolFromEnv(false),
     FULFILLMENT_ENCRYPTION_KEY_BASE64: optionalString,
     FULFILLMENT_ENCRYPTION_KEY_VERSION: z.string().default('v1'),
     ADMIN_AUTH_SUBJECT_ALLOWLIST: z.string().default(''),
@@ -128,6 +131,27 @@ export const envSchema = z
         code: 'custom',
         path: ['CATALOG_SYNC_INTERVAL_SECONDS'],
         message: 'must be 0 or >=300 seconds',
+      });
+    if (env.NODE_ENV === 'production' && env.BOT_QR_CHECKOUT_ENABLED)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BOT_QR_CHECKOUT_ENABLED'],
+        message: 'P04_SYNTHETIC_QR_NOT_ALLOWED_IN_PRODUCTION',
+      });
+    if (env.PAYOS_LIVE_ENABLED)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYOS_LIVE_ENABLED'],
+        message: 'PLATFORM_COMPLIANCE_BLOCKED: P04 live payOS operations are disabled',
+      });
+    if (
+      env.BOT_QR_CHECKOUT_ENABLED &&
+      (!env.PAYMENT_TEST_MODE || !env.BOT_TEST_MODE || !env.BOT_TEST_USER_IDS)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BOT_QR_CHECKOUT_ENABLED'],
+        message: 'P04 QR requires synthetic payment test mode and private user allowlist',
       });
     if (env.SALES_ENABLED || env.LIVE_PURCHASE_ENABLED)
       ctx.addIssue({
