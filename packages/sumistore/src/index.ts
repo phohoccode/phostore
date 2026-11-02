@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export const SUPPLIER_ORIGIN = 'https://sumistore.me';
 export const SUPPLIER_PATHS = {
@@ -25,6 +26,15 @@ export type SupplierClientOptions = {
   timeoutMs?: number;
   fetchImpl?: FetchLike;
   maxBodyBytes?: number;
+  maxRetries?: number;
+  minIntervalMs?: number;
+};
+export type ProductQuery = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  categoryId?: string;
+  inStockOnly?: boolean;
 };
 export type ReadOnlySummary = {
   endpoint: SupplierEndpoint;
@@ -37,6 +47,7 @@ export class SupplierHttpError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    readonly retryAfterMs = 0,
   ) {
     super(`supplier_${code.toLowerCase()}`);
     this.name = 'SupplierHttpError';
@@ -87,6 +98,8 @@ export class SumistoreClient {
   private readonly fetchImpl: FetchLike;
   private readonly timeoutMs: number;
   private readonly maxBodyBytes: number;
+  private gate: Promise<void> = Promise.resolve();
+  private lastRequestAt = 0;
   constructor(private readonly options: SupplierClientOptions) {
     if (options.liveReadOnly !== true) throw new Error('live read-only consent is required');
     this.fetchImpl = options.fetchImpl ?? fetch;
@@ -95,15 +108,67 @@ export class SumistoreClient {
     if (!options.apiKey) throw new Error('SUMISTORE_PARTNER_API_KEY is missing');
     if (!Number.isInteger(this.timeoutMs) || this.timeoutMs < 1 || this.timeoutMs > 60000)
       throw new Error('supplier timeout must be 1..60000');
+    if (
+      !Number.isInteger(options.maxRetries ?? 0) ||
+      (options.maxRetries ?? 0) < 0 ||
+      (options.maxRetries ?? 0) > 5
+    )
+      throw new Error('supplier retries must be 0..5');
+    if (
+      !Number.isInteger(options.minIntervalMs ?? 600) ||
+      (options.minIntervalMs ?? 600) < 0 ||
+      (options.minIntervalMs ?? 600) > 60000
+    )
+      throw new Error('supplier interval must be 0..60000');
   }
-  private async get(endpoint: SupplierEndpoint): Promise<unknown> {
+  private async throttle(signal?: AbortSignal): Promise<void> {
+    const previous = this.gate;
+    let release!: () => void;
+    this.gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      signal?.throwIfAborted();
+      const wait = this.lastRequestAt + (this.options.minIntervalMs ?? 600) - Date.now();
+      if (wait > 0) await delay(wait, undefined, signal ? { signal } : {});
+      this.lastRequestAt = Date.now();
+    } finally {
+      release();
+    }
+  }
+  private async get(path: string, signal?: AbortSignal): Promise<unknown> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.once(path, signal);
+      } catch (error) {
+        if (signal?.aborted) throw new SupplierHttpError(0, 'aborted');
+        const retryable =
+          error instanceof SupplierHttpError &&
+          (error.status === 429 ||
+            error.status >= 500 ||
+            ['timeout', 'network_error'].includes(error.code));
+        if (!retryable || attempt >= (this.options.maxRetries ?? 0)) throw error;
+        await delay(
+          Math.max(
+            error instanceof SupplierHttpError ? error.retryAfterMs : 0,
+            Math.min(10000, 500 * 2 ** attempt) + Math.floor(Math.random() * 250),
+          ),
+          undefined,
+          signal ? { signal } : {},
+        );
+      }
+    }
+  }
+  private async once(path: string, signal?: AbortSignal): Promise<unknown> {
+    await this.throttle(signal);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      const response = await this.fetchImpl(new URL(SUPPLIER_PATHS[endpoint], SUPPLIER_ORIGIN), {
+      const response = await this.fetchImpl(new URL(path, SUPPLIER_ORIGIN), {
         method: 'GET',
         redirect: 'error',
-        signal: controller.signal,
+        signal: signal ? AbortSignal.any([controller.signal, signal]) : controller.signal,
         headers: { 'X-Partner-API-Key': this.options.apiKey, accept: 'application/json' },
       });
       const body = await readBounded(response, this.maxBodyBytes);
@@ -111,6 +176,7 @@ export class SumistoreClient {
         throw new SupplierHttpError(
           response.status,
           response.status === 401 ? 'unauthorized' : `http_${response.status}`,
+          Math.min(60000, Math.max(0, Number(response.headers.get('retry-after')) * 1000 || 0)),
         );
       try {
         return body ? JSON.parse(body) : null;
@@ -126,17 +192,34 @@ export class SumistoreClient {
       clearTimeout(timer);
     }
   }
-  products(): Promise<unknown> {
-    return this.get('products');
+  products(query: ProductQuery = {}, signal?: AbortSignal): Promise<unknown> {
+    const parsed = z
+      .object({
+        page: z.number().int().min(1).default(1),
+        limit: z.number().int().min(1).max(100).default(100),
+        search: z.string().max(200).optional(),
+        categoryId: z.string().min(1).max(100).optional(),
+        inStockOnly: z.boolean().optional(),
+      })
+      .parse(query);
+    const params = new URLSearchParams({ page: String(parsed.page), limit: String(parsed.limit) });
+    if (parsed.search) params.set('search', parsed.search);
+    if (parsed.categoryId) params.set('category_id', parsed.categoryId);
+    if (parsed.inStockOnly) params.set('in_stock_only', '1');
+    return this.get(`${SUPPLIER_PATHS.products}?${params}`, signal);
   }
-  categories(): Promise<unknown> {
-    return this.get('categories');
+  product(id: string, signal?: AbortSignal): Promise<unknown> {
+    if (!/^[A-Za-z0-9_-]{1,200}$/.test(id)) throw new Error('Invalid supplier product ID');
+    return this.get(`${SUPPLIER_PATHS.products}/${encodeURIComponent(id)}`, signal);
   }
-  balance(): Promise<unknown> {
-    return this.get('balance');
+  categories(signal?: AbortSignal): Promise<unknown> {
+    return this.get(SUPPLIER_PATHS.categories, signal);
+  }
+  balance(signal?: AbortSignal): Promise<unknown> {
+    return this.get(SUPPLIER_PATHS.balance, signal);
   }
   orders(): Promise<unknown> {
-    return this.get('orders');
+    return this.get(SUPPLIER_PATHS.orders);
   }
   purchase(request: SupplierPurchaseRequest): Promise<never> {
     return purchaseDisabled(request);
@@ -190,7 +273,7 @@ export type SupplierProduct = z.infer<typeof supplierProductShape>;
 export function createSupplierAdapter(
   env: NodeJS.ProcessEnv = process.env,
   fetchImpl?: FetchLike,
-): SupplierAdapter {
+): SumistoreClient {
   if (env.LIVE_READ_ONLY_CONSENT !== 'true')
     throw new Error('Live read-only calls require LIVE_READ_ONLY_CONSENT=true');
   if (!env.SUMISTORE_PARTNER_API_KEY || /^replace_me/i.test(env.SUMISTORE_PARTNER_API_KEY))
@@ -201,9 +284,12 @@ export function createSupplierAdapter(
     liveReadOnly: true,
     apiKey: env.SUMISTORE_PARTNER_API_KEY,
     timeoutMs: Number(env.SUMISTORE_REQUEST_TIMEOUT_MS ?? 10000),
+    maxRetries: Number(env.SUMISTORE_MAX_RETRIES ?? 2),
+    minIntervalMs: Number(env.SUMISTORE_MIN_INTERVAL_MS ?? 600),
     ...(fetchImpl ? { fetchImpl } : {}),
   });
 }
+export * from './schema.js';
 export async function purchaseDisabled(_request: SupplierPurchaseRequest): Promise<never> {
   throw new Error('P01_LIVE_PURCHASE_DISABLED');
 }

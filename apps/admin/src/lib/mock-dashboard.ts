@@ -6,7 +6,19 @@ import {
   AdminWalletInfo,
   AdminSettings,
   ChartDataPoint,
+  CatalogSyncInfo,
+  BalanceFreshness,
 } from '@/types/dashboard-view';
+
+export const INITIAL_SYNC_INFO: CatalogSyncInfo = {
+  status: 'idle',
+  lastSyncedAt: '2026-11-02T20:45:00+07:00',
+  totalItems: 10,
+  activeItems: 7,
+  outOfStockItems: 1,
+  attentionItems: 2, // 1 Chưa đặt giá + 1 Giá vốn tăng/lãi mỏng
+  message: 'Đồng bộ lần cuối 25 phút trước. Danh mục hoàn tất.',
+};
 
 export const INITIAL_OVERVIEW: AdminOverview = {
   ordersToday: 48,
@@ -17,91 +29,148 @@ export const INITIAL_OVERVIEW: AdminOverview = {
   supplierCostVnd: 2650000,
   grossProfitVnd: 1200000, // 3,850,000 - 2,650,000
   supplierBalanceVnd: 420000, // Thấp hơn ngưỡng 500,000 VND để demo low balance banner!
-  supplierBalanceCheckedAt: '2026-11-02T19:45:00+07:00',
+  supplierBalanceCheckedAt: '2026-11-02T20:45:00+07:00',
   botHealth: 'ONLINE',
-  dataUpdatedAt: '2026-11-02T20:15:00+07:00',
+  dataUpdatedAt: '2026-11-02T21:15:00+07:00',
+  catalogSyncStatus: 'success',
+  catalogLastSyncedAt: '2026-11-02T20:45:00+07:00',
+  catalogAttentionCount: 2,
 };
 
 export const INITIAL_PRODUCTS: AdminProduct[] = [
   {
     id: 'prod-01',
     title: 'Spotify Premium 1 Năm (Nâng cấp chính chủ)',
+    customTitle: 'Spotify Premium 12 Tháng Bản Quyền',
+    description: 'Nâng cấp trực tiếp trên email tài khoản của khách, không đổi pass, bảo hành 12 tháng.',
     categoryName: 'Giải trí âm nhạc',
     salePriceVnd: 290000,
     supplierCostVnd: 195000,
     availableStock: 35,
     status: 'ACTIVE',
-    lastSyncedAt: '2026-11-02T19:30:00+07:00',
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: true,
   },
   {
     id: 'prod-02',
     title: 'Netflix Premium Ultra HD 4K (Slot 1 tháng)',
+    customTitle: 'Netflix 4K Ultra HD (Profile riêng 30 ngày)',
+    description: 'Slot riêng có mã PIN bảo mật, xem mượt 4 thiết bị, hỗ trợ TV thông minh và máy tính.',
     categoryName: 'Phim ảnh & Truyền hình',
     salePriceVnd: 79000,
     supplierCostVnd: 55000,
     availableStock: 12,
     status: 'ACTIVE',
-    lastSyncedAt: '2026-11-02T19:30:00+07:00',
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: true,
   },
   {
     id: 'prod-03',
     title: 'YouTube Premium Family/Cá nhân (12 tháng)',
+    customTitle: 'YouTube Premium Chính Chủ 1 Năm',
+    description: 'Chặn hoàn toàn quảng cáo, nghe nhạc nền YouTube Music, thêm family bảo đảm an toàn.',
     categoryName: 'Giải trí âm nhạc',
     salePriceVnd: 320000,
     supplierCostVnd: 220000,
     availableStock: 18,
     status: 'ACTIVE',
-    lastSyncedAt: '2026-11-02T19:30:00+07:00',
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: true,
   },
   {
     id: 'prod-04',
     title: 'Canva Pro Giáo dục / Cá nhân (Vĩnh viễn)',
+    customTitle: 'Canva Pro Nâng Cấp Vĩnh Viễn',
+    description: 'Mở khóa kho ảnh bản quyền, tính năng tách nền AI Magic Studio, lưu trữ 100GB.',
     categoryName: 'Đồ họa & Thiết kế',
     salePriceVnd: 150000,
     supplierCostVnd: 90000,
     availableStock: 50,
     status: 'ACTIVE',
-    lastSyncedAt: '2026-11-02T19:30:00+07:00',
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: true,
   },
   {
     id: 'prod-05',
     title: 'ChatGPT Plus Account (1 tháng dùng riêng)',
+    customTitle: 'ChatGPT Plus (GPT-4o) 1 Tháng',
+    description: 'Tài khoản OpenAI trả trước dùng riêng, tạo ảnh DALL-E 3 không giới hạn.',
     categoryName: 'AI & Học tập',
     salePriceVnd: 490000,
     supplierCostVnd: 410000,
     availableStock: 0,
     status: 'OUT_OF_STOCK',
-    lastSyncedAt: '2026-11-02T18:00:00+07:00',
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: true,
   },
   {
     id: 'prod-06',
     title: 'Microsoft 365 Family (1TB Cloud One Drive 1 năm)',
+    customTitle: 'Office 365 + 1TB OneDrive 1 Năm',
+    description: 'Bản quyền Word, Excel, PowerPoint chính hãng, add family mail cá nhân an toàn.',
     categoryName: 'Văn phòng & Công việc',
     salePriceVnd: 260000,
     supplierCostVnd: 180000,
     availableStock: 8,
     status: 'ACTIVE',
-    lastSyncedAt: '2026-11-02T19:30:00+07:00',
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: true,
   },
   {
     id: 'prod-07',
     title: 'Google One 2TB Storage (1 năm add family)',
+    customTitle: 'Google One 2TB Bộ Nhớ 1 Năm',
+    description: 'Mở rộng dung lượng Google Photos, Gmail, Google Drive chính chủ.',
     categoryName: 'Lưu trữ đám mây',
     salePriceVnd: 450000,
     supplierCostVnd: 320000,
     availableStock: 14,
     status: 'DISABLED',
-    lastSyncedAt: '2026-11-02T17:15:00+07:00',
+    lastSyncedAt: '2026-11-02T19:15:00+07:00',
+    isPriceConfigured: true,
   },
   {
     id: 'prod-08',
     title: 'Elsa Speak Pro Trọn đời (Key kích hoạt)',
+    customTitle: 'Elsa Speak Pro Trọn Đời (Lifetime Key)',
+    description: 'Key kích hoạt luyện phát âm tiếng Anh công nghệ AI bản quyền vĩnh viễn.',
     categoryName: 'AI & Học tập',
     salePriceVnd: 990000,
     supplierCostVnd: 750000,
     availableStock: 5,
     status: 'ACTIVE',
-    lastSyncedAt: '2026-11-02T19:30:00+07:00',
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: true,
+  },
+  // P02 ONBOARDING PRODUCT (Mới đồng bộ từ kho, chưa thiết lập giá bán)
+  {
+    id: 'prod-09',
+    title: 'CapCut Pro 1 Năm (Tài khoản kích hoạt sẵn)',
+    customTitle: '',
+    description: 'Gói biên tập video chuyên nghiệp, kho hiệu ứng và công cụ AI không giới hạn.',
+    categoryName: 'Đồ họa & Thiết kế',
+    salePriceVnd: 0, // Chưa đặt giá
+    supplierCostVnd: 120000,
+    availableStock: 25,
+    status: 'DISABLED', // Mặc định chưa bật bán
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: false, // Flag onboarding: Chưa thiết lập giá
+  },
+  // P02 ATTENTION PRODUCT (Giá vốn vừa tăng từ nhà cung cấp -> Cần xem xét)
+  {
+    id: 'prod-10',
+    title: 'Discord Nitro 1 Tháng (Kèm 2 Server Boosts)',
+    customTitle: 'Discord Nitro 1 Tháng + 2 Boost',
+    description: 'Nâng cấp tài khoản Discord, emoji động toàn server, stream 1080p 60fps.',
+    categoryName: 'Giải trí âm nhạc',
+    salePriceVnd: 110000,
+    supplierCostVnd: 98000, // Giá vốn vừa tăng từ 80k lên 98k
+    availableStock: 15,
+    status: 'ACTIVE',
+    lastSyncedAt: '2026-11-02T20:45:00+07:00',
+    isPriceConfigured: true,
+    supplierPriceChangeNote: 'Giá vốn tăng +18.000 ₫ từ nhà cung cấp',
+    marginWarning: 'Tỷ suất lợi nhuận hiện tại mỏng (~10.9%)',
   },
 ];
 
@@ -388,9 +457,12 @@ export const INITIAL_CUSTOMERS: AdminCustomer[] = [
 
 export const INITIAL_WALLET: AdminWalletInfo = {
   supplierBalanceVnd: 420000,
-  supplierBalanceCheckedAt: '2026-11-02T19:45:00+07:00',
+  supplierBalanceCheckedAt: '2026-11-02T20:45:00+07:00',
   lowBalanceThresholdVnd: 500000,
   isLowBalance: true, // Vì 420,000 < 500,000 VND
+  balanceFreshness: 'fresh',
+  lastKnownGoodBalanceVnd: 420000,
+  errorNote: null,
   recentTransactions: [
     {
       id: 'tx-01',
@@ -435,6 +507,8 @@ export const INITIAL_SETTINGS: AdminSettings = {
   payosChannelStatus: 'DISCONNECTED', // "Chưa kết nối" theo yêu cầu P01
   autoReconcileIntervalMinutes: 5,
   lastConfigSyncAt: '2026-11-02T19:00:00+07:00',
+  catalogSyncIntervalMinutes: 15,
+  catalogSyncAutoEnabled: true,
 };
 
 export const REVENUE_CHART_DATA: ChartDataPoint[] = [
@@ -454,11 +528,20 @@ export const REVENUE_CHART_DATA: ChartDataPoint[] = [
 export interface AdminDataProvider {
   getOverview(): Promise<AdminOverview>;
   getProducts(): Promise<AdminProduct[]>;
-  updateProductPrice(productId: string, newPriceVnd: number): Promise<{ success: boolean; message: string }>;
+  updateProduct(
+    productId: string,
+    data: {
+      salePriceVnd: number;
+      customTitle?: string;
+      description?: string;
+      status?: AdminProduct['status'];
+    }
+  ): Promise<{ success: boolean; message: string; product: AdminProduct }>;
   toggleProductStatus(productId: string): Promise<{ success: boolean; newStatus: AdminProduct['status'] }>;
+  syncCatalog(): Promise<CatalogSyncInfo>;
   getOrders(): Promise<AdminOrder[]>;
   getCustomers(): Promise<AdminCustomer[]>;
-  getWalletInfo(): Promise<AdminWalletInfo>;
+  getWalletInfo(state?: BalanceFreshness): Promise<AdminWalletInfo>;
   getSettings(): Promise<AdminSettings>;
 }
 
@@ -471,10 +554,31 @@ export class MockAdminDataProvider implements AdminDataProvider {
     return [...INITIAL_PRODUCTS];
   }
 
-  async updateProductPrice(productId: string, newPriceVnd: number): Promise<{ success: boolean; message: string }> {
+  async updateProduct(
+    productId: string,
+    data: {
+      salePriceVnd: number;
+      customTitle?: string;
+      description?: string;
+      status?: AdminProduct['status'];
+    }
+  ): Promise<{ success: boolean; message: string; product: AdminProduct }> {
+    const existing = INITIAL_PRODUCTS.find((p) => p.id === productId);
+    if (!existing) {
+      throw new Error(`Product not found: ${productId}`);
+    }
+    const updated: AdminProduct = {
+      ...existing,
+      salePriceVnd: data.salePriceVnd,
+      customTitle: data.customTitle !== undefined ? data.customTitle : existing.customTitle,
+      description: data.description !== undefined ? data.description : existing.description,
+      status: data.status !== undefined ? data.status : existing.status,
+      isPriceConfigured: data.salePriceVnd > 0,
+    };
     return {
       success: true,
-      message: `Đã cập nhật giá giả lập thành công (Demo local state). Sản phẩm: ${productId}, Giá mới: ${newPriceVnd} ₫`,
+      message: `Đã cập nhật sản phẩm thành công (Bản demo cục bộ). Giá mới: ${data.salePriceVnd} ₫`,
+      product: updated,
     };
   }
 
@@ -482,6 +586,19 @@ export class MockAdminDataProvider implements AdminDataProvider {
     const p = INITIAL_PRODUCTS.find((item) => item.id === productId);
     const newStatus = p?.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
     return { success: true, newStatus };
+  }
+
+  async syncCatalog(): Promise<CatalogSyncInfo> {
+    // Simulate catalog sync with 10 products
+    return {
+      status: 'success',
+      lastSyncedAt: new Date().toISOString(),
+      totalItems: 10,
+      activeItems: 7,
+      outOfStockItems: 1,
+      attentionItems: 2,
+      message: 'Đồng bộ danh mục thành công từ SumiStore Partner API (Demo).',
+    };
   }
 
   async getOrders(): Promise<AdminOrder[]> {
@@ -492,8 +609,24 @@ export class MockAdminDataProvider implements AdminDataProvider {
     return [...INITIAL_CUSTOMERS];
   }
 
-  async getWalletInfo(): Promise<AdminWalletInfo> {
-    return { ...INITIAL_WALLET };
+  async getWalletInfo(state: BalanceFreshness = 'fresh'): Promise<AdminWalletInfo> {
+    if (state === 'error') {
+      return {
+        ...INITIAL_WALLET,
+        balanceFreshness: 'error',
+        errorNote: 'HTTP 503 Service Unavailable khi kiểm tra số dư ví SumiStore.',
+        // Crucial requirement: Keep last known good balance during error, DO NOT replace with 0!
+        supplierBalanceVnd: INITIAL_WALLET.lastKnownGoodBalanceVnd || 420000,
+      };
+    }
+    if (state === 'stale') {
+      return {
+        ...INITIAL_WALLET,
+        balanceFreshness: 'stale',
+        supplierBalanceCheckedAt: '2026-11-02T18:00:00+07:00', // Stale timestamp
+      };
+    }
+    return { ...INITIAL_WALLET, balanceFreshness: 'fresh' };
   }
 
   async getSettings(): Promise<AdminSettings> {
@@ -502,4 +635,3 @@ export class MockAdminDataProvider implements AdminDataProvider {
 }
 
 export const defaultDataProvider = new MockAdminDataProvider();
-

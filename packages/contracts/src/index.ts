@@ -48,3 +48,4 @@ export interface AdminOrder {
   status: OrderStatus;
   createdAt: string;
 }
+export * from './catalog.js';

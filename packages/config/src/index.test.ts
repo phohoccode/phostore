@@ -21,4 +21,18 @@ describe('configuration', () => {
   it('accepts blank optional credentials and URLs', () => {
     expect(parseEnv({ PAYOS_WEBHOOK_URL: '', DATABASE_URL: '' }).DATABASE_URL).toBeUndefined();
   });
+  it('bounds sync rate, pagination and scheduler configuration', () => {
+    expect(parseEnv({}).CATALOG_SYNC_INTERVAL_SECONDS).toBe(0);
+    for (const input of [
+      { SUMISTORE_MAX_RETRIES: '6' },
+      { CATALOG_SYNC_BATCH_SIZE: '101' },
+      { CATALOG_SYNC_MAX_PAGES: '0' },
+      { CATALOG_SYNC_INTERVAL_SECONDS: '30' },
+      { SUMISTORE_MIN_INTERVAL_MS: '0' },
+    ])
+      expect(() => parseEnv(input)).toThrow();
+    expect(parseEnv({ CATALOG_SYNC_INTERVAL_SECONDS: '300' }).CATALOG_SYNC_INTERVAL_SECONDS).toBe(
+      300,
+    );
+  });
 });

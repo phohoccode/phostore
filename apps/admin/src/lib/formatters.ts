@@ -1,4 +1,4 @@
-import { OrderStatus, ProductStatus, BotHealth } from '@/types/dashboard-view';
+import { OrderStatus, ProductStatus, BotHealth, SyncState, BalanceFreshness } from '@/types/dashboard-view';
 
 /**
  * Format currency VND strictly according to project conventions.
@@ -12,6 +12,23 @@ export function formatCurrencyVnd(amount: number | null | undefined): string {
     currency: 'VND',
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+/**
+ * Format thousand separated integer string (e.g. 290000 -> 290.000)
+ */
+export function formatThousandSeparated(val: number | null | undefined): string {
+  if (val === null || val === undefined || isNaN(val)) return '0';
+  return new Intl.NumberFormat('vi-VN').format(val);
+}
+
+/**
+ * Parse thousand separated or plain string back to integer number
+ */
+export function parseNumberString(str: string): number {
+  const cleaned = str.replace(/\D/g, '');
+  if (!cleaned) return 0;
+  return parseInt(cleaned, 10);
 }
 
 /**
@@ -55,6 +72,31 @@ export function formatShortDateTimeVi(isoString: string | null | undefined): str
     }).format(date);
   } catch {
     return isoString;
+  }
+}
+
+/**
+ * Format relative time in Vietnamese (e.g. "Vừa xong", "15 phút trước", "2 giờ trước")
+ */
+export function formatRelativeTimeVi(isoString: string | null | undefined): string {
+  if (!isoString) return 'Chưa đồng bộ';
+  try {
+    const date = new Date(isoString);
+    if (isNaN(date.getTime())) return '—';
+    const now = new Date();
+    const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
+
+    if (diffSec < 60) return 'Vừa xong';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin} phút trước`;
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `${diffHours} giờ trước`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 7) return `${diffDays} ngày trước`;
+
+    return formatShortDateTimeVi(isoString);
+  } catch {
+    return '—';
   }
 }
 
@@ -193,3 +235,67 @@ export const BOT_HEALTH_META: Record<BotHealth, StatusMeta> = {
   },
 };
 
+export const SYNC_STATE_META: Record<SyncState, StatusMeta> = {
+  idle: {
+    label: 'Sẵn sàng đồng bộ',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Hệ thống sẵn sàng gọi Partner API v1',
+  },
+  running: {
+    label: 'Đang đồng bộ...',
+    badgeClass: 'bg-brand-50 text-brand-700 border-brand-200 font-semibold',
+    dotClass: 'bg-brand-500 animate-spin',
+    description: 'Đang tải dữ liệu danh mục từ đối tác',
+  },
+  success: {
+    label: 'Đồng bộ thành công',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    dotClass: 'bg-emerald-500',
+    description: 'Đã cập nhật toàn bộ sản phẩm và giá vốn mới nhất',
+  },
+  partial_failure: {
+    label: 'Đồng bộ một phần',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-300',
+    dotClass: 'bg-amber-500',
+    description: 'Một số sản phẩm không cập nhật được do lỗi định dạng',
+    isAttention: true,
+  },
+  failed: {
+    label: 'Đồng bộ thất bại',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 font-semibold',
+    dotClass: 'bg-rose-500',
+    description: 'Lỗi kết nối hoặc API đối tác trả về mã lỗi',
+    isAttention: true,
+  },
+  stale: {
+    label: 'Dữ liệu cũ (Stale)',
+    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    dotClass: 'bg-amber-400',
+    description: 'Lần đồng bộ thành công gần nhất đã quá 60 phút',
+    isAttention: true,
+  },
+};
+
+export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
+  fresh: {
+    label: 'Số dư mới nhất',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    dotClass: 'bg-emerald-500',
+    description: 'Dữ liệu số dư vừa được xác thực qua API đối tác',
+  },
+  stale: {
+    label: 'Dữ liệu cũ (Stale)',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500',
+    description: 'Chưa cập nhật được số dư mới, hiển thị giá trị lần kiểm tra cuối',
+    isAttention: true,
+  },
+  error: {
+    label: 'Lỗi kiểm tra ví',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    dotClass: 'bg-rose-500',
+    description: 'Không thể kết nối đến máy chủ ví SumiStore',
+    isAttention: true,
+  },
+};

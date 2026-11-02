@@ -11,8 +11,12 @@
 | P06 | Admin dashboard and reports | RLS, audit, public/private separation and alerts | P02-P05 |
 | P07 | Integration, security, Docker, deployment gate | No critical findings, recovery drill, explicit go-live approval | All |
 
-P00 was completed before the separately requested P01. Stop after P01; P02 is not started automatically.
+P00 and P01 were completed before the separately requested P02. Stop after P02; do not start P03 automatically.
 
 ## P01 execution status (2026-11-02)
 
 Foundation implementation is complete in Codex-owned areas: workspace/config/contracts/security, API/Bot/Worker boundaries, database migrations and queue, supplier/payOS boundaries, tests, and handoff docs. `apps/admin/**` remains Gemini-owned. No payment, supplier purchase, cancel, refund, Telegram webhook registration, or production write was executed.
+
+## P02 execution status (2026-11-02)
+
+P02 catalog foundation is complete in Codex-owned areas: observed live Partner v1 GET schemas, strict parser/DTO, additive migrations 0004-0005, transactional catalog/balance sync, stale-write protected admin routes, Supabase/admin authorization boundary, scheduler CLI and local/live QA. P02 did not send any supplier POST or payment/Telegram operation. Admin UI wiring remains Gemini's follow-up.

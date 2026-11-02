@@ -1,0 +1,208 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { isolatedTestDatabase } from '@sumistore/database';
+import { CatalogRepository, CatalogSync } from '@sumistore/catalog';
+import { createApi, type AdminIdentity } from './server.js';
+import { createSupabaseAdminVerifier } from './admin-auth.js';
+import type { FastifyRequest } from 'fastify';
+let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
+before(async () => {
+  db = await isolatedTestDatabase();
+});
+after(async () => {
+  await db?.close();
+});
+const identity: AdminIdentity = { subject: randomUUID(), role: 'admin' };
+const repository = () =>
+  new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 10000 });
+test('admin catalog read and write endpoints deny anonymous/spoofed access; public paths reveal no private values', async () => {
+  const app = createApi({ catalog: { repository: repository() } });
+  try {
+    for (const [method, url, payload] of [
+      ['GET', '/admin/catalog/products', undefined],
+      ['GET', '/admin/supplier/wallet', undefined],
+      ['POST', '/admin/catalog/sync-runs', { kind: 'FULL' }],
+      ['PATCH', `/admin/catalog/products/${randomUUID()}`, { version: 1, salePriceVnd: 100 }],
+    ] as const) {
+      const response = await app.inject({
+        method,
+        url,
+        headers: { 'x-admin-role': 'owner', 'x-admin-user': identity.subject },
+        ...(payload ? { payload } : {}),
+      });
+      assert.equal(response.statusCode, 401);
+      assert.doesNotMatch(response.body, /supplierCostVnd|supplierBalanceVnd|apiKey/);
+    }
+    const response = await app.inject({ url: '/catalog/products' });
+    assert.equal(response.statusCode, 404);
+    assert.doesNotMatch(response.body, /supplierCostVnd|supplierBalanceVnd/);
+  } finally {
+    await app.close();
+  }
+});
+test('authenticated API validates inputs, returns envelopes, protects versions and records actor audit', async () => {
+  const sync = new CatalogSync(
+    db.pool,
+    {
+      async categories() {
+        return [{ externalId: 'api-category', name: 'API category' }];
+      },
+      async products(q) {
+        return {
+          page: q.page ?? 1,
+          limit: q.limit ?? 2,
+          total: 1,
+          products: [
+            {
+              externalId: 'api-product',
+              title: 'source',
+              description: null,
+              categoryId: 'api-category',
+              categoryName: 'API category',
+              costVnd: 10000,
+              stockCount: 3,
+              stockStatus: 'IN_STOCK',
+              active: true,
+            },
+          ],
+        };
+      },
+      async product() {
+        throw new Error('unused');
+      },
+      async balance() {
+        return 1;
+      },
+    },
+    { batchSize: 2, maxPages: 3, timeoutMs: 5000, lowBalanceVnd: 10000, maxMissingBps: 2000 },
+  );
+  const app = createApi({
+    catalog: { repository: repository(), sync },
+    verifyAdmin: async () => identity,
+  });
+  try {
+    let response = await app.inject({
+      method: 'POST',
+      url: '/admin/catalog/sync-runs',
+      payload: { kind: 'FULL' },
+    });
+    assert.equal(response.statusCode, 202);
+    const runId = response.json().data.id;
+    await sync.drain();
+    response = await app.inject({ url: `/admin/catalog/sync-runs/${runId}` });
+    assert.equal(response.json().data.status, 'SUCCEEDED');
+    response = await app.inject({ url: '/admin/catalog/products?limit=10&page=1' });
+    assert.equal(response.statusCode, 200);
+    assert.ok(response.json().requestId);
+    const product = response.json().data.items[0];
+    assert.equal(product.salePriceVnd, null);
+    response = await app.inject({
+      method: 'PATCH',
+      url: `/admin/catalog/products/${product.id}`,
+      payload: { version: 1, title: 'shop', salePriceVnd: 15000, isPublished: true },
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.version, 2);
+    assert.equal(response.json().data.isPublished, true);
+    response = await app.inject({
+      method: 'PATCH',
+      url: `/admin/catalog/products/${product.id}`,
+      payload: { version: 1, salePriceVnd: 18000 },
+    });
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json().error.code, 'STALE_PRODUCT_VERSION');
+    for (const url of ['/admin/catalog/products?limit=101', '/admin/catalog/products/not-a-uuid']) {
+      response = await app.inject({ url });
+      assert.equal(response.statusCode, 400);
+    }
+    response = await app.inject({
+      method: 'POST',
+      url: '/admin/catalog/sync-runs',
+      payload: { kind: 'FULL', search: 'bad' },
+    });
+    assert.equal(response.statusCode, 400);
+    response = await app.inject({
+      method: 'PATCH',
+      url: `/admin/catalog/products/${product.id}`,
+      payload: { version: 2, supplierCostVnd: 1 },
+    });
+    assert.equal(response.statusCode, 400);
+    response = await app.inject({ url: '/admin/supplier/wallet' });
+    assert.equal(response.json().data.supplierBalanceVnd, null);
+    response = await app.inject({ url: '/admin/catalog/health' });
+    assert.equal(response.json().data.botHealth, 'UNKNOWN');
+    assert.equal(
+      (
+        await db.pool.query(
+          "SELECT actor_subject FROM audit_logs WHERE action='STORE_PRODUCT_UPDATED'",
+        )
+      ).rows[0].actor_subject,
+      identity.subject,
+    );
+  } finally {
+    await sync.close();
+    await app.close();
+  }
+});
+test('missing supplier consent keeps manual sync disabled even for authenticated admins', async () => {
+  const app = createApi({
+    catalog: { repository: repository() },
+    verifyAdmin: async () => identity,
+  });
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/admin/catalog/sync-runs',
+      payload: { kind: 'BALANCE' },
+    });
+    assert.equal(response.statusCode, 503);
+    assert.equal(response.json().error.code, 'SUPPLIER_CONFIG_OR_CONSENT_MISSING');
+  } finally {
+    await app.close();
+  }
+});
+test('Supabase verifier requires a verified token AND active admin DB role, never user-supplied roles', async () => {
+  const subject = randomUUID();
+  const token = 'Bearer synthetic.session.token_for_tests';
+  let calls = 0;
+  await db.pool.query("INSERT INTO admin_users(auth_subject,role) VALUES($1,'ADMIN')", [subject]);
+  const transport: typeof fetch = async (_input, init) => {
+    calls++;
+    assert.equal(init?.method, 'GET');
+    return Response.json({ id: subject, user_metadata: { role: 'owner' } });
+  };
+  const verify = createSupabaseAdminVerifier({
+    supabaseUrl: 'https://synthetic.supabase.co',
+    serviceKey: 'synthetic-service',
+    pool: db.pool,
+    fetchImpl: transport,
+  });
+  const request = (authorization?: string) =>
+    ({ headers: { ...(authorization ? { authorization } : {}) } }) as FastifyRequest;
+  assert.equal(await verify(request()), null);
+  assert.equal(calls, 0);
+  assert.deepEqual(await verify(request(token)), { subject, role: 'admin' });
+  await db.pool.query("UPDATE admin_users SET role='SUPPORT' WHERE auth_subject=$1", [subject]);
+  assert.equal(await verify(request(token)), null);
+  await db.pool.query("UPDATE admin_users SET role='OWNER',active=false WHERE auth_subject=$1", [
+    subject,
+  ]);
+  assert.equal(await verify(request(token)), null);
+  const rejected = createSupabaseAdminVerifier({
+    supabaseUrl: 'https://synthetic.supabase.co',
+    serviceKey: 'synthetic',
+    pool: db.pool,
+    fetchImpl: async () => new Response('PRIVATE', { status: 401 }),
+  });
+  assert.equal(await rejected(request(token)), null);
+  const noConfig = createSupabaseAdminVerifier({ pool: db.pool, fetchImpl: transport });
+  assert.equal(await noConfig(request(token)), null);
+  const foreign = createSupabaseAdminVerifier({
+    supabaseUrl: 'https://evil.test',
+    serviceKey: 'synthetic',
+    pool: db.pool,
+    fetchImpl: transport,
+  });
+  assert.equal(await foreign(request(token)), null);
+});

@@ -1,0 +1,35 @@
+{
+  "name": "@sumistore/catalog",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b --pretty false",
+    "typecheck": "tsc -b --pretty false",
+    "lint": "eslint src",
+    "test": "tsx --test src/*.test.ts",
+    "sync:local": "tsx src/cli.ts",
+    "schedule:local": "tsx src/scheduler.ts"
+  },
+  "dependencies": {
+    "@sumistore/config": "workspace:*",
+    "@sumistore/contracts": "workspace:*",
+    "@sumistore/database": "workspace:*",
+    "@sumistore/sumistore": "workspace:*",
+    "pg": "^8.13.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.11",
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2"
+  }
+}

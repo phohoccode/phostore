@@ -13,6 +13,9 @@ import {
   Info,
   CheckCircle,
   AlertTriangle,
+  RefreshCw,
+  Clock,
+  Layers,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { BotHealthBadge } from '@/components/StatusBadge';
@@ -24,6 +27,12 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<AdminSettings>(INITIAL_SETTINGS);
   const [thresholdInput, setThresholdInput] = useState<string>(
     settings.lowBalanceAlertThresholdVnd.toString()
+  );
+  const [syncInterval, setSyncInterval] = useState<number>(
+    settings.catalogSyncIntervalMinutes || 15
+  );
+  const [autoSyncEnabled, setAutoSyncEnabled] = useState<boolean>(
+    settings.catalogSyncAutoEnabled ?? true
   );
   const [toast, setToast] = useState<string | null>(null);
 
@@ -46,6 +55,21 @@ export default function SettingsPage() {
       setToast(`Đã lưu ngưỡng cảnh báo mới: ${formatCurrencyVnd(val)} (Demo local state).`);
       setTimeout(() => setToast(null), 3000);
     }
+  };
+
+  const handleSaveSyncSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettings((prev) => ({
+      ...prev,
+      catalogSyncIntervalMinutes: syncInterval,
+      catalogSyncAutoEnabled: autoSyncEnabled,
+    }));
+    setToast(
+      `Đã cập nhật chu kỳ đồng bộ danh mục: ${syncInterval} phút (Tự động: ${
+        autoSyncEnabled ? 'Bật' : 'Tắt'
+      }). (Demo local state)`
+    );
+    setTimeout(() => setToast(null), 3000);
   };
 
   return (
@@ -76,10 +100,10 @@ export default function SettingsPage() {
           <Lock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
           <div className="space-y-1 text-xs">
             <span className="font-bold text-amber-950">
-              Nguyên tắc bảo mật thông tin (P00/P01 Security Gate)
+              Nguyên tắc bảo mật thông tin (P00/P01/P02 Security Gate)
             </span>
             <p className="text-amber-800 leading-relaxed text-[11px]">
-              Giao diện Dashboard Admin tuyệt đối <strong>không yêu cầu, không lưu trữ và không hiển thị</strong> các API Keys thật (Telegram Bot Token, payOS Client/Secret, SumiStore Partner Secret, Supabase Service Role). Toàn bộ bí mật được quản lý độc quyền trên máy chủ backend của Codex qua biến môi trường (.env).
+              Giao diện Dashboard Admin tuyệt đối <strong>không yêu cầu, không lưu trữ và không hiển thị</strong> các API Keys thật (Telegram Bot Token, payOS Client/Secret, SumiStore Partner Secret, Supabase Service Role). Toàn bộ bí mật được quản lý độc quyền trên máy chủ backend qua biến môi trường (.env).
             </p>
           </div>
         </div>
@@ -124,6 +148,79 @@ export default function SettingsPage() {
             </button>
           </div>
         </div>
+
+        {/* P02 Catalog Sync Schedule Configuration (Read-only / Mock) */}
+        <form
+          onSubmit={handleSaveSyncSettings}
+          className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-subtle space-y-4"
+        >
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <RefreshCw className="w-4 h-4 text-brand-600" />
+                Cấu hình Đồng bộ Danh mục Kho (P02 Catalog Sync)
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Tần suất worker tự động tải giá vốn và tồn kho mới từ SumiStore Partner API v1
+              </p>
+            </div>
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+              Mock UI
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="sync-interval-select"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Tần suất quét tự động
+              </label>
+              <select
+                id="sync-interval-select"
+                value={syncInterval}
+                onChange={(e) => setSyncInterval(parseInt(e.target.value, 10))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white text-slate-900 focus:border-brand-500"
+              >
+                <option value={5}>Mỗi 5 phút (Tần suất cao)</option>
+                <option value={15}>Mỗi 15 phút (Khuyến nghị)</option>
+                <option value={30}>Mỗi 30 phút</option>
+                <option value={60}>Mỗi 1 giờ</option>
+                <option value={360}>Mỗi 6 giờ</option>
+              </select>
+              <p className="text-[11px] text-slate-400">
+                Worker chạy tác vụ ngầm định kỳ bằng PostgreSQL worker_jobs.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-slate-700">
+                Tự động đồng bộ
+              </span>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setAutoSyncEnabled(!autoSyncEnabled)}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                    autoSyncEnabled
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-300'
+                      : 'bg-slate-100 text-slate-600 border border-slate-200'
+                  }`}
+                >
+                  {autoSyncEnabled ? 'Đang bật tự động' : 'Tạm tắt (Chỉ đồng bộ thủ công)'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors"
+          >
+            Lưu chu kỳ đồng bộ (Demo)
+          </button>
+        </form>
 
         {/* Low-Balance Alert Threshold Config */}
         <form
@@ -177,10 +274,10 @@ export default function SettingsPage() {
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-brand-600" />
-              Trạng thái Kênh Tích hợp (P01 Specification)
+              Trạng thái Kênh Tích hợp (P01/P02 Specification)
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Quy định P01: Cổng thanh toán hiển thị &quot;Chưa kết nối&quot; cho đến khi Codex hoàn tất adapter
+              Quy định P01/P02: Cổng thanh toán hiển thị &quot;Chưa kết nối&quot; cho đến khi Codex hoàn tất adapter
             </p>
           </div>
 
@@ -201,13 +298,13 @@ export default function SettingsPage() {
             {/* SumiStore Partner API channel */}
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-800">SumiStore Partner API</span>
+                <span className="font-bold text-slate-800">SumiStore Partner API v1</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
                   Read-Only Verified
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 leading-snug">
-                Chế độ đọc thử nghiệm sản phẩm / số dư. Lệnh mua POST bị chặn ở P01.
+                Chế độ đọc thử nghiệm sản phẩm / số dư. Lệnh mua POST bị chặn ở P01 & P02.
               </p>
             </div>
           </div>
@@ -216,4 +313,3 @@ export default function SettingsPage() {
     </AdminShell>
   );
 }
-

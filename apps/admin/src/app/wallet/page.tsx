@@ -10,6 +10,7 @@ import {
   Info,
   Clock,
   ShieldAlert,
+  ExternalLink,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { WalletBalanceCard } from '@/components/WalletBalanceCard';
@@ -18,13 +19,42 @@ import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { INITIAL_WALLET } from '@/lib/mock-dashboard';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
-import { AdminWalletInfo } from '@/types/dashboard-view';
+import { AdminWalletInfo, BalanceFreshness } from '@/types/dashboard-view';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 
 export default function WalletPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('NORMAL');
   const [wallet, setWallet] = useState<AdminWalletInfo>(INITIAL_WALLET);
+
+  const handleRefreshDemo = (targetState: BalanceFreshness) => {
+    if (targetState === 'error') {
+      setWallet((prev) => ({
+        ...prev,
+        balanceFreshness: 'error',
+        errorNote: 'HTTP 503 Gateway Timeout: Không kết nối được cổng Partner API. Giữ nguyên số dư lần cuối.',
+        // Crucial invariant: DO NOT replace with 0!
+        supplierBalanceVnd: prev.lastKnownGoodBalanceVnd || 420000,
+      }));
+    } else if (targetState === 'stale') {
+      setWallet((prev) => ({
+        ...prev,
+        balanceFreshness: 'stale',
+        supplierBalanceCheckedAt: '2026-11-02T18:00:00+07:00',
+        supplierBalanceVnd: prev.lastKnownGoodBalanceVnd || 420000,
+      }));
+    } else {
+      const nowIso = new Date().toISOString();
+      setWallet((prev) => ({
+        ...prev,
+        balanceFreshness: 'fresh',
+        supplierBalanceCheckedAt: nowIso,
+        supplierBalanceVnd: 420000,
+        lastKnownGoodBalanceVnd: 420000,
+        errorNote: null,
+      }));
+    }
+  };
 
   return (
     <AdminShell
@@ -95,7 +125,7 @@ export default function WalletPage() {
         ) : viewMode === 'ERROR' ? (
           <ErrorState
             title="Lỗi tra cứu số dư ví SumiStore"
-            message="Không nhận được phản hồi từ SumiStore Partner API v1. Vui lòng kiểm tra lại cấu hình."
+            message="Không nhận được phản hồi từ SumiStore Partner API v1. Giao diện vẫn bảo lưu giá trị số dư đã kiểm tra trước đó."
             onRetry={() => setViewMode('NORMAL')}
           />
         ) : viewMode === 'EMPTY' ? (
@@ -108,7 +138,28 @@ export default function WalletPage() {
         ) : (
           <>
             {/* Wallet Balance Summary Card */}
-            <WalletBalanceCard wallet={wallet} />
+            <WalletBalanceCard wallet={wallet} onRefreshDemo={handleRefreshDemo} />
+
+            {/* Official Partner Portal Reference Info (Admin only, never telegram) */}
+            <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+              <div className="space-y-0.5">
+                <span className="font-bold text-slate-900">
+                  Nạp tiền quỹ nhập hàng:
+                </span>
+                <p className="text-slate-500 text-[11px]">
+                  Để nạp thêm tiền vào ví SumiStore, vui lòng đăng nhập trực tiếp vào cổng tài khoản đối tác của nhà cung cấp. Bot không hỗ trợ nạp tiền qua API.
+                </p>
+              </div>
+              <a
+                href="https://sumistore.me"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 font-medium transition-colors shrink-0"
+              >
+                <span>Cổng đối tác SumiStore</span>
+                <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+              </a>
+            </div>
 
             {/* Recent Supplier Transactions */}
             <div className="rounded-2xl border border-slate-200 bg-white shadow-subtle p-5 space-y-4">
@@ -174,7 +225,9 @@ export default function WalletPage() {
                               : 'text-blue-600'
                           }`}
                         >
-                          {tx.amountVnd > 0 ? `+${formatCurrencyVnd(tx.amountVnd)}` : formatCurrencyVnd(tx.amountVnd)}
+                          {tx.amountVnd > 0
+                            ? `+${formatCurrencyVnd(tx.amountVnd)}`
+                            : formatCurrencyVnd(tx.amountVnd)}
                         </div>
                         <span className="text-[10px] text-slate-400">
                           {isDebit
@@ -195,4 +248,3 @@ export default function WalletPage() {
     </AdminShell>
   );
 }
-

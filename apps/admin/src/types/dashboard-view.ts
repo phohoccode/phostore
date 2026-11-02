@@ -29,6 +29,10 @@ export interface AdminOverview {
   supplierBalanceCheckedAt: string | null;
   botHealth: BotHealth;
   dataUpdatedAt: string;
+  // P02 extensions
+  catalogSyncStatus?: SyncState;
+  catalogLastSyncedAt?: string;
+  catalogAttentionCount?: number;
 }
 
 export interface AdminProduct {
@@ -40,6 +44,12 @@ export interface AdminProduct {
   availableStock: number | null;
   status: ProductStatus;
   lastSyncedAt: string | null;
+  // P02 UI extensions
+  customTitle?: string;
+  description?: string;
+  isPriceConfigured?: boolean; // false = Chưa thiết lập giá bán (onboarding state)
+  supplierPriceChangeNote?: string | null; // e.g., "Giá vốn tăng 15.000 ₫"
+  marginWarning?: string | null; // e.g., "Tỷ suất thấp < 15%"
 }
 
 export interface AdminOrder {
@@ -76,11 +86,17 @@ export interface AdminCustomer {
   status: 'ACTIVE' | 'BLOCKED' | 'NEW';
 }
 
+export type BalanceFreshness = 'fresh' | 'stale' | 'error';
+
 export interface AdminWalletInfo {
   supplierBalanceVnd: CurrencyVnd | null;
   supplierBalanceCheckedAt: string | null;
   lowBalanceThresholdVnd: CurrencyVnd;
   isLowBalance: boolean;
+  // P02 UI extensions
+  balanceFreshness?: BalanceFreshness;
+  lastKnownGoodBalanceVnd?: CurrencyVnd | null;
+  errorNote?: string | null;
   recentTransactions: Array<{
     id: string;
     orderCode: string;
@@ -91,6 +107,18 @@ export interface AdminWalletInfo {
   }>;
 }
 
+export type SyncState = 'idle' | 'running' | 'success' | 'partial_failure' | 'failed' | 'stale';
+
+export interface CatalogSyncInfo {
+  status: SyncState;
+  lastSyncedAt: string;
+  totalItems: number;
+  activeItems: number;
+  outOfStockItems: number;
+  attentionItems: number;
+  message?: string;
+}
+
 export interface AdminSettings {
   botHealth: BotHealth;
   isBotSalesPaused: boolean;
@@ -99,6 +127,9 @@ export interface AdminSettings {
   payosChannelStatus: 'DISCONNECTED' | 'CONNECTED' | 'ERROR';
   autoReconcileIntervalMinutes: number;
   lastConfigSyncAt: string;
+  // P02 extensions
+  catalogSyncIntervalMinutes?: number;
+  catalogSyncAutoEnabled?: boolean;
 }
 
 export interface ChartDataPoint {
@@ -107,4 +138,3 @@ export interface ChartDataPoint {
   profit: number;
   orders: number;
 }
-

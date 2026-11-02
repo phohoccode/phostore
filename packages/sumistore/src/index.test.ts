@@ -31,6 +31,7 @@ describe('SumiStore Partner GET boundary', () => {
     const env = {
       LIVE_READ_ONLY_CONSENT: 'true',
       SUMISTORE_PARTNER_API_KEY: 'synthetic-key',
+      SUMISTORE_MAX_RETRIES: '0',
     };
     expect(() =>
       createSupplierAdapter({ ...env, SUMISTORE_BASE_URL: 'https://evil.test' }),
@@ -49,7 +50,7 @@ describe('SumiStore Partner GET boundary', () => {
   });
   it('uses only fixed Partner v1 GET paths and redacts error bodies', async () => {
     const fetch = vi.fn(async (input: string | URL, init?: RequestInit) => {
-      expect(String(input)).toBe(`${SUPPLIER_ORIGIN}/api/partner/v1/products`);
+      expect(String(input)).toBe(`${SUPPLIER_ORIGIN}/api/partner/v1/products?page=1&limit=100`);
       expect(init?.method).toBe('GET');
       return new Response(JSON.stringify({ data: [{ id: 'synthetic' }] }), {
         status: 200,

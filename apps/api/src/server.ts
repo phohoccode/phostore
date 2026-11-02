@@ -8,8 +8,14 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Pool } from 'pg';
 import pino from 'pino';
 import { z } from 'zod';
+import { registerCatalogRoutes, type CatalogApi } from './catalog-routes.js';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
+declare module 'fastify' {
+  interface FastifyRequest {
+    adminIdentity: AdminIdentity | null;
+  }
+}
 export type ApiOptions = {
   databaseUrl?: string;
   readyTimeoutMs?: number;
@@ -17,6 +23,7 @@ export type ApiOptions = {
   telegramSecret?: string;
   verifyAdmin?: (request: FastifyRequest) => Promise<AdminIdentity | null>;
   logger?: FastifyBaseLogger;
+  catalog?: CatalogApi | undefined;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -77,6 +84,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
   const logger: FastifyBaseLogger =
     options.logger ?? pino({ level: 'info', redact: LOG_REDACT_PATHS });
   const app = Fastify({ ...commonOptions, loggerInstance: logger });
+  app.decorateRequest('adminIdentity', null);
   const pool =
     options.databaseUrl && !options.checkDatabase
       ? new Pool({
@@ -157,7 +165,9 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         if (!identity || !['admin', 'owner'].includes(identity.role)) {
           return reply.code(401).send({ error: 'admin_auth_required', requestId: request.id });
         }
+        request.adminIdentity = identity;
       });
+      if (options.catalog) registerCatalogRoutes(admin, options.catalog);
       admin.get('/status', async (_request: FastifyRequest, reply) =>
         reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' }),
       );

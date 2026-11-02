@@ -1,0 +1,272 @@
+import type { Pool, QueryResultRow } from 'pg';
+import type { CatalogProductDto, CatalogSyncRunDto, CatalogWalletDto } from '@sumistore/contracts';
+import { z } from 'zod';
+import { CatalogError } from './sync.js';
+
+export const productPatchSchema = z
+  .object({
+    version: z.number().int().positive(),
+    title: z.string().trim().min(1).max(300).optional(),
+    description: z.string().max(10000).nullable().optional(),
+    salePriceVnd: z.number().int().positive().safe().nullable().optional(),
+    isPublished: z.boolean().optional(),
+    sortOrder: z.number().int().min(-100000).max(100000).optional(),
+    minimumMarginBps: z.number().int().min(0).max(10000).optional(),
+  })
+  .strict()
+  .refine((p) => Object.keys(p).length > 1);
+export const listQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+    search: z.string().max(200).default(''),
+    categoryId: z.string().uuid().optional(),
+    status: z.enum(['ACTIVE', 'DISABLED', 'OUT_OF_STOCK', 'UNKNOWN']).optional(),
+  })
+  .strict();
+type Row = QueryResultRow;
+const select = `SELECT s.id,s.display_name,s.display_description,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+function safeMoney(value: unknown): number | null {
+  if (value == null) return null;
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number < 0)
+    throw new CatalogError('MONEY_OUT_OF_RANGE', 500);
+  return number;
+}
+const iso = (value: Date | string): string => new Date(value).toISOString();
+export class CatalogRepository {
+  constructor(
+    private readonly pool: Pool,
+    private readonly policy: {
+      minMarginBps: number;
+      maxAgeSeconds: number;
+      lowBalanceVnd: number;
+      costIncreaseHaltBps?: number;
+    },
+  ) {}
+  private dto(r: Row): CatalogProductDto {
+    const price = safeMoney(r.sale_price_vnd),
+      cost = safeMoney(r.cost_price_vnd);
+    const margin = price !== null && cost !== null ? price - cost : null;
+    const bps = margin !== null && price ? Number((BigInt(margin) * 10000n) / BigInt(price)) : null;
+    const floor = Math.max(this.policy.minMarginBps, Number(r.margin_floor_bps));
+    const fresh = Date.now() - new Date(r.synced_at).getTime() <= this.policy.maxAgeSeconds * 1000;
+    const warnings: string[] = [];
+    if (price === null) warnings.push('PRICE_REQUIRED');
+    if (cost === null) warnings.push('COST_UNKNOWN');
+    if (bps !== null && bps < floor) warnings.push('MARGIN_BELOW_MINIMUM');
+    const reviewed = safeMoney(r.reviewed_cost_price_vnd);
+    if (
+      cost !== null &&
+      reviewed !== null &&
+      cost > reviewed &&
+      (reviewed === 0 ||
+        BigInt(cost - reviewed) * 10000n >
+          BigInt(reviewed) * BigInt(this.policy.costIncreaseHaltBps ?? 1000))
+    )
+      warnings.push('COST_INCREASE_REVIEW_REQUIRED');
+    if (!fresh) warnings.push('SUPPLIER_DATA_STALE');
+    if (!r.supplier_active) warnings.push('SUPPLIER_UNAVAILABLE');
+    if (r.stock_status === 'UNKNOWN') warnings.push('STOCK_UNKNOWN');
+    if (r.stock_status === 'OUT_OF_STOCK') warnings.push('OUT_OF_STOCK');
+    const effective = Boolean(r.sellable) && warnings.length === 0;
+    const status =
+      !r.sellable || !r.supplier_active
+        ? 'DISABLED'
+        : r.stock_status === 'OUT_OF_STOCK'
+          ? 'OUT_OF_STOCK'
+          : !effective
+            ? 'UNKNOWN'
+            : 'ACTIVE';
+    return {
+      id: r.id,
+      title: r.display_name,
+      description: r.display_description,
+      categoryId: r.category_id,
+      categoryName: r.category_name ?? 'Chưa phân loại',
+      salePriceVnd: price,
+      supplierCostVnd: cost,
+      availableStock: r.stock_qty,
+      stockStatus: r.stock_status,
+      status,
+      isPublished: r.sellable,
+      effectiveSellable: effective,
+      lastSyncedAt: iso(r.synced_at),
+      updatedAt: iso(r.updated_at),
+      version: r.version,
+      sortOrder: r.sort_order,
+      marginVnd: margin,
+      marginBps: bps,
+      minimumMarginBps: floor,
+      warnings,
+      supplier: {
+        externalId: r.supplier_product_id,
+        title: r.supplier_name,
+        description: r.supplier_description,
+        active: r.supplier_active,
+      },
+    };
+  }
+  async list(input: unknown) {
+    const parsed = listQuerySchema.safeParse(input);
+    if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
+    const q = parsed.data;
+    // Fetch bounded catalog rows for exact derived-status filtering; SQL still restricts search/category.
+    const rows = await this.pool.query(
+      `${select} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) ORDER BY s.sort_order,s.id LIMIT 10001`,
+      [q.search, q.categoryId ?? null],
+    );
+    if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
+    const all = rows.rows.map((r) => this.dto(r)).filter((r) => !q.status || r.status === q.status);
+    return {
+      items: all.slice((q.page - 1) * q.limit, q.page * q.limit),
+      page: q.page,
+      limit: q.limit,
+      total: all.length,
+    };
+  }
+  async detail(id: string): Promise<CatalogProductDto> {
+    const r = (await this.pool.query(`${select} WHERE s.id=$1`, [id])).rows[0];
+    if (!r) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
+    return this.dto(r);
+  }
+  async categories() {
+    const r = await this.pool.query(
+      'SELECT c.id,c.name,c.active,c.fetched_at,count(p.id)::integer AS product_count FROM categories c LEFT JOIN supplier_products p ON p.category_id=c.id GROUP BY c.id ORDER BY c.name,c.id',
+    );
+    return r.rows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      active: c.active,
+      productCount: c.product_count,
+      lastSyncedAt: c.fetched_at ? iso(c.fetched_at) : null,
+    }));
+  }
+  async update(id: string, input: unknown, actor: string): Promise<CatalogProductDto> {
+    const parsed = productPatchSchema.safeParse(input);
+    if (!parsed.success) throw new CatalogError('INVALID_PRODUCT_PATCH', 400);
+    const p = parsed.data,
+      client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const r = (await client.query(`${select} WHERE s.id=$1 FOR UPDATE OF s,p`, [id])).rows[0];
+      if (!r) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
+      if (r.version !== p.version) throw new CatalogError('STALE_PRODUCT_VERSION');
+      const next = {
+        ...r,
+        display_name: p.title ?? r.display_name,
+        display_description: p.description !== undefined ? p.description : r.display_description,
+        sale_price_vnd: p.salePriceVnd !== undefined ? p.salePriceVnd : r.sale_price_vnd,
+        sellable: p.isPublished ?? r.sellable,
+        margin_floor_bps: p.minimumMarginBps ?? r.margin_floor_bps,
+        reviewed_cost_price_vnd: r.cost_price_vnd,
+      };
+      const dto = this.dto(next);
+      if (next.sellable && !dto.effectiveSellable)
+        throw new CatalogError('PUBLISH_VALIDATION_FAILED', 422);
+      await client.query(
+        'UPDATE store_products SET display_name=$2,display_description=$3,sale_price_vnd=$4,sellable=$5,sort_order=COALESCE($6,sort_order),margin_floor_bps=$7,version=version+1,overrides_updated_at=now(),reviewed_cost_price_vnd=$8 WHERE id=$1',
+        [
+          id,
+          next.display_name,
+          next.display_description,
+          next.sale_price_vnd,
+          next.sellable,
+          p.sortOrder ?? null,
+          next.margin_floor_bps,
+          next.reviewed_cost_price_vnd,
+        ],
+      );
+      await client.query(
+        "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('STORE_PRODUCT_UPDATED','store_product',$1,$2,$3)",
+        [
+          id,
+          actor,
+          JSON.stringify({
+            previousVersion: r.version,
+            version: r.version + 1,
+            fields: Object.keys(p).filter((k) => k !== 'version'),
+            previousPriceVnd: safeMoney(r.sale_price_vnd),
+            priceVnd: safeMoney(next.sale_price_vnd),
+            previousPublished: r.sellable,
+            published: next.sellable,
+          }),
+        ],
+      );
+      const updated = this.dto((await client.query(`${select} WHERE s.id=$1`, [id])).rows[0]);
+      await client.query('COMMIT');
+      return updated;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  async wallet(): Promise<CatalogWalletDto> {
+    const row = (
+      await this.pool.query(
+        'SELECT * FROM supplier_balance_snapshots ORDER BY checked_at DESC LIMIT 1',
+      )
+    ).rows[0];
+    const failure = (
+      await this.pool.query(
+        "SELECT status,error_code FROM catalog_sync_runs WHERE kind='BALANCE' ORDER BY started_at DESC LIMIT 1",
+      )
+    ).rows[0];
+    return {
+      supplierBalanceVnd: row ? safeMoney(row.amount_vnd) : null,
+      supplierBalanceCheckedAt: row ? iso(row.checked_at) : null,
+      lowBalanceThresholdVnd: this.policy.lowBalanceVnd,
+      isLowBalance: row ? Number(row.amount_vnd) < this.policy.lowBalanceVnd : null,
+      freshness: !row
+        ? 'UNKNOWN'
+        : failure?.status === 'FAILED' ||
+            Date.now() - new Date(row.checked_at).getTime() > this.policy.maxAgeSeconds * 1000
+          ? 'STALE'
+          : 'FRESH',
+      lastErrorCode: failure?.error_code ?? null,
+      recentTransactions: [],
+    };
+  }
+  async runs(id?: string): Promise<CatalogSyncRunDto[]> {
+    const rows = await this.pool.query(
+      'SELECT * FROM catalog_sync_runs WHERE ($1::uuid IS NULL OR id=$1) ORDER BY started_at DESC LIMIT 50',
+      [id ?? null],
+    );
+    return rows.rows.map((r) => ({
+      id: r.id,
+      kind: r.kind,
+      status: r.status,
+      startedAt: iso(r.started_at),
+      completedAt: r.completed_at ? iso(r.completed_at) : null,
+      pages: r.pages,
+      productsSeen: r.products_seen,
+      productsWritten: r.products_written,
+      categoriesSeen: r.categories_seen,
+      unavailableCount: r.unavailable_count,
+      errorCode: r.error_code,
+      durationMs: r.duration_ms,
+    }));
+  }
+  async health() {
+    const r = (
+      await this.pool.query(
+        "SELECT max(completed_at) AS last_success_at FROM catalog_sync_runs WHERE kind='FULL' AND status='SUCCEEDED'",
+      )
+    ).rows[0];
+    const latest = (await this.runs())[0] ?? null;
+    const last = r.last_success_at ? iso(r.last_success_at) : null;
+    return {
+      botHealth: 'UNKNOWN' as const,
+      supplierHealth: !last
+        ? 'UNKNOWN'
+        : latest?.status === 'FAILED' ||
+            Date.now() - new Date(last).getTime() > this.policy.maxAgeSeconds * 1000
+          ? 'DEGRADED'
+          : 'ONLINE',
+      lastSuccessfulSyncAt: last,
+      latestRun: latest,
+    };
+  }
+}

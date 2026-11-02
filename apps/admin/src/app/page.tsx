@@ -17,6 +17,9 @@ import {
   Clock,
   ArrowRight,
   Sparkles,
+  Package,
+  Layers,
+  AlertTriangle,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { KpiCard } from '@/components/KpiCard';
@@ -30,12 +33,14 @@ import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
 import {
   INITIAL_OVERVIEW,
   INITIAL_ORDERS,
+  INITIAL_PRODUCTS,
   INITIAL_WALLET,
   REVENUE_CHART_DATA,
 } from '@/lib/mock-dashboard';
 import {
   formatCurrencyVnd,
   formatDateTimeVi,
+  formatRelativeTimeVi,
   formatShortDateTimeVi,
 } from '@/lib/formatters';
 import { AdminOrder } from '@/types/dashboard-view';
@@ -84,7 +89,7 @@ export default function DashboardOverviewPage() {
           <div className="flex items-center gap-2 text-xs text-slate-600">
             <Sparkles className="w-4 h-4 text-brand-600" />
             <span className="font-semibold text-slate-800">Bộ giả lập trạng thái UI:</span>
-            <span className="text-slate-400 hidden sm:inline">(Kiểm thử giao diện P01)</span>
+            <span className="text-slate-400 hidden sm:inline">(Kiểm thử giao diện P01 & P02)</span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -197,7 +202,7 @@ export default function DashboardOverviewPage() {
               />
             </div>
 
-            {/* Secondary System Status Banner */}
+            {/* P02 System Status & Catalog Sync Row */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* Bot Health Status */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex items-center justify-between">
@@ -215,14 +220,14 @@ export default function DashboardOverviewPage() {
                 <BotHealthBadge status={overview.botHealth} />
               </div>
 
-              {/* SumiStore Supplier Wallet status */}
+              {/* SumiStore Supplier Wallet status (P02 enhanced) */}
               <div className="p-4 rounded-2xl bg-white border border-amber-200/90 ring-1 ring-amber-100 shadow-subtle flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-200">
                     <Wallet className="w-5 h-5" />
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 font-medium">Số dư ví SumiStore</span>
+                    <span className="text-xs text-slate-500 font-medium">Ví SumiStore (Nhập hàng)</span>
                     <div className="text-sm font-bold text-amber-950 mt-0.5">
                       {formatCurrencyVnd(overview.supplierBalanceVnd)}
                     </div>
@@ -236,22 +241,55 @@ export default function DashboardOverviewPage() {
                 </Link>
               </div>
 
-              {/* Product Catalog Sync */}
+              {/* Product Catalog Sync Status (P02 enhanced) */}
               <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-slate-50 text-slate-600 flex items-center justify-center border border-slate-100">
-                    <RefreshCw className="w-5 h-5" />
+                    <RefreshCw className="w-5 h-5 text-brand-600" />
                   </div>
                   <div>
-                    <span className="text-xs text-slate-500 font-medium">Đồng bộ sản phẩm</span>
-                    <div className="text-sm font-bold text-slate-800 mt-0.5">
-                      8 gói kích hoạt
+                    <span className="text-xs text-slate-500 font-medium">Đồng bộ kho đối tác</span>
+                    <div className="text-sm font-bold text-slate-800 mt-0.5 flex items-center gap-1.5">
+                      <span>7 đang bán / 10 kho</span>
+                      {overview.catalogAttentionCount && overview.catalogAttentionCount > 0 ? (
+                        <span className="text-[10px] font-bold text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded">
+                          {overview.catalogAttentionCount} cần xem
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </div>
-                <span className="text-xs font-medium text-slate-400">19:30</span>
+                <Link
+                  href="/products"
+                  className="text-xs font-medium text-brand-600 hover:text-brand-700 hover:underline inline-flex items-center gap-0.5"
+                >
+                  Quản lý <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </div>
+
+            {/* P02 Low Balance Banner if below threshold */}
+            {overview.supplierBalanceVnd && overview.supplierBalanceVnd < 500000 && (
+              <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 ring-1 ring-amber-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-900">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">
+                      Cảnh báo quỹ nhập hàng SumiStore: Số dư hiện tại ({formatCurrencyVnd(overview.supplierBalanceVnd)}) dưới mức an toàn!
+                    </span>
+                    <p className="text-amber-800 text-[11px] mt-0.5">
+                      Cần nạp bổ sung vào cổng đối tác SumiStore để tránh gián đoạn các đơn mua tự động tiếp theo.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/wallet"
+                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs shrink-0 shadow-xs transition-colors"
+                >
+                  Chi tiết ví
+                </Link>
+              </div>
+            )}
 
             {/* Revenue & Profit Trends Chart */}
             <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-2">
@@ -369,4 +407,3 @@ export default function DashboardOverviewPage() {
     </AdminShell>
   );
 }
-

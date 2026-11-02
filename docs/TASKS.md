@@ -10,9 +10,13 @@
 
 ## P02
 
-- [ ] Implement GET-only Partner adapter with tolerant Zod parsing.
-- [ ] Resolve pagination, errors, idempotency, order lookup, resale and white-label questions.
-- [ ] Sync catalog/balance without overwriting store price; manual sellability gate.
+- [x] Implement GET-only Partner adapter with strict tolerant-field Zod parsing, filters, detail, bounded retry/rate pacing and no mock runtime fallback.
+- [x] Capture live products/detail/categories/balance shapes with redacted audit; keep Partner vs Tele API auth distinction explicit.
+- [x] Add additive catalog/sync-run/balance migrations, RLS, local isolated schema tests and repeatable seed.
+- [x] Sync catalog/balance idempotently with pagination guards, advisory lock, rollback on failure, safe disappearance handling and low-balance snapshots.
+- [x] Preserve shop title/description/price/publish/version; add margin/cost-review warnings, stale-write validation and audit actor.
+- [x] Add authenticated admin catalog/read-model/sync routes, health/freshness contract and scheduler opt-in.
+- [ ] Resolve partner_ref idempotency, order history semantics, rate quota, resale rights and white-label claims (P05/commercial gate).
 
 ## P03-P04
 

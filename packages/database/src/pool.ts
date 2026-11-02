@@ -1,7 +1,7 @@
 import { Pool, type PoolConfig, type QueryResultRow } from 'pg';
 
 export function localDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const url = env.TEST_DATABASE_URL ?? env.LOCAL_DATABASE_URL;
+  const url = env.TEST_DATABASE_URL || env.LOCAL_DATABASE_URL;
   if (!url)
     throw new Error(
       'TEST_DATABASE_URL or LOCAL_DATABASE_URL is required; refusing DATABASE_URL for migrations/tests',

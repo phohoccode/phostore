@@ -43,6 +43,16 @@ export const envSchema = z
     SUMISTORE_PARTNER_API_KEY: optionalString,
     SUMISTORE_REQUEST_TIMEOUT_MS: intFromEnv(10000),
     SUMISTORE_MAX_RETRIES: intFromEnv(0),
+    SUMISTORE_MIN_INTERVAL_MS: intFromEnv(600),
+    CATALOG_SYNC_INTERVAL_SECONDS: intFromEnv(0),
+    CATALOG_SYNC_BATCH_SIZE: intFromEnv(100),
+    CATALOG_SYNC_MAX_PAGES: intFromEnv(100),
+    CATALOG_SYNC_TIMEOUT_MS: intFromEnv(120000),
+    CATALOG_MAX_MISSING_BPS: intFromEnv(2000),
+    SUPPLIER_DATA_MAX_AGE_SECONDS: intFromEnv(60),
+    SUPPLIER_LOW_BALANCE_THRESHOLD_VND: intFromEnv(100000),
+    MIN_GROSS_MARGIN_BPS: intFromEnv(1000),
+    COST_INCREASE_HALT_BPS: intFromEnv(1000),
     PAYOS_BASE_URL: z.string().url().default('https://api-merchant.payos.vn'),
     PAYOS_CLIENT_ID: optionalString,
     PAYOS_API_KEY: optionalString,
@@ -69,6 +79,24 @@ export const envSchema = z
     READY_TIMEOUT_MS: intFromEnv(1500),
   })
   .superRefine((env, ctx) => {
+    const bounds: [string, number, number, number][] = [
+      ['SUMISTORE_MAX_RETRIES', env.SUMISTORE_MAX_RETRIES, 0, 5],
+      ['SUMISTORE_MIN_INTERVAL_MS', env.SUMISTORE_MIN_INTERVAL_MS, 100, 60000],
+      ['CATALOG_SYNC_BATCH_SIZE', env.CATALOG_SYNC_BATCH_SIZE, 1, 100],
+      ['CATALOG_SYNC_MAX_PAGES', env.CATALOG_SYNC_MAX_PAGES, 1, 1000],
+      ['CATALOG_SYNC_TIMEOUT_MS', env.CATALOG_SYNC_TIMEOUT_MS, 1000, 3600000],
+      ['CATALOG_MAX_MISSING_BPS', env.CATALOG_MAX_MISSING_BPS, 0, 10000],
+      ['MIN_GROSS_MARGIN_BPS', env.MIN_GROSS_MARGIN_BPS, 0, 10000],
+    ];
+    for (const [name, value, min, max] of bounds)
+      if (value < min || value > max)
+        ctx.addIssue({ code: 'custom', path: [name], message: `must be ${min}..${max}` });
+    if (env.CATALOG_SYNC_INTERVAL_SECONDS !== 0 && env.CATALOG_SYNC_INTERVAL_SECONDS < 300)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CATALOG_SYNC_INTERVAL_SECONDS'],
+        message: 'must be 0 or >=300 seconds',
+      });
     if (env.SALES_ENABLED || env.LIVE_PURCHASE_ENABLED)
       ctx.addIssue({
         code: 'custom',

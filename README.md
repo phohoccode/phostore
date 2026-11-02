@@ -1,6 +1,6 @@
-# SumiStore Telegram Bot - P01
+# SumiStore Telegram Bot - P02
 
-This workspace contains the P00 design and P01 backend foundation for an independent VND payOS website plus a Telegram bot. The supplier runtime factory uses real GET requests after credentials and consent are configured, with no mock fallback. payOS and supplier purchases remain disabled in P01; no live transaction has been made. Test mocks are explicitly instantiated only in tests; the Gemini-owned Admin demo is separate.
+This workspace contains the P00 design, P01 foundation and P02 catalog backend for an independent VND payOS website plus a Telegram bot. The supplier runtime factory uses real GET requests after credentials and consent are configured, with no mock fallback. payOS and supplier purchases remain disabled through P02; no live transaction has been made. Test mocks are explicitly instantiated only in tests; the Gemini-owned Admin demo is separate.
 
 Read [PRD](docs/PRD.md), [Architecture](docs/ARCHITECTURE.md), [API integration](docs/API_INTEGRATION.md), [API uncertainties](docs/API_UNCERTAINTIES.md), [Payment flow](docs/PAYMENT_FLOW.md), [Database](docs/DATABASE.md), [State machine](docs/ORDER_STATE_MACHINE.md), [Security](docs/SECURITY.md), [Plan](docs/PLAN.md), [Tasks](docs/TASKS.md), [Test plan](docs/TEST_PLAN.md) and [Risks](docs/RISKS.md).
 
@@ -68,7 +68,7 @@ pnpm dev:admin
 
 `pnpm dev:bot` exits safely while polling is disabled. To deliberately test commands in your own development bot, set `BOT_POLLING_ENABLED=true` locally and keep the update mode `polling`. The bot checks `getWebhookInfo` and refuses to run if a remote webhook is active. It never registers or deletes a webhook.
 
-Run the database setup **before** `pnpm test`: the DB suite intentionally fails if no loopback test database is configured. Existing `.env` values are never overwritten by these instructions. `DATABASE_URL` is used by API readiness only; migrations/seed/tests require an explicit `LOCAL_DATABASE_URL` or `TEST_DATABASE_URL` and refuse remote hosts.
+Run the database setup **before** `pnpm test`: the DB suite intentionally fails if no loopback test database is configured. Existing `.env` values are never overwritten by these instructions. The API prefers the local DB override, otherwise uses `DATABASE_URL`; migrations/seed/tests/local sync require an explicit `LOCAL_DATABASE_URL` or `TEST_DATABASE_URL` and refuse remote hosts. No process runs migrations automatically.
 
 The live diagnostic requires both the CLI flag and consent. Clear the session consent when finished:
 
@@ -81,3 +81,11 @@ Remove-Item Env:LIVE_READ_ONLY_CONSENT
 For Ubuntu, use the same pnpm/Docker commands and set the local DB variable with `export LOCAL_DATABASE_URL='postgresql://sumistore:sumistore_dev_only@127.0.0.1:54329/sumistore'`. No application script contains a drive-specific path. Node is pinned in `.nvmrc`; activate it before installing.
 
 `pnpm test:smoke` checks real local HTTP health/readiness plus unauthenticated admin denial after the backend build. `pnpm format:check` and the root ESLint command exclude the Admin source tree. Use `pnpm -r --filter '!@sumistore/admin' build` for a Codex-only build during parallel UI work.
+
+## P02 catalog and admin data
+
+P02 adds validated real Partner v1 GET products/detail/categories/balance, transactional local catalog sync, source/shop separation, wallet snapshots, versioned admin edits and authenticated catalog APIs. Runtime never falls back to mocks. Shop prices/publish/content survive repeated source syncs; new products remain unpublished.
+
+Follow [P02 setup/handoff](docs/P02_HANDOFF.md) for migration and opt-in `pnpm catalog:sync:local -- --live-read-only`, wallet sync and live smoke commands. API methods, nullable fields, authentication and Gemini UI mapping are in [P02 data contract](docs/P02_DATA_CONTRACT.md). See [schema audit](docs/P02_API_SCHEMA_AUDIT.md), [sync design](docs/P02_SYNC_DESIGN.md) and [QA report](docs/P02_QA_REPORT.md).
+
+Catalog writes executed here target only local PostgreSQL. Admin endpoints require a verified Supabase access token and active OWNER/ADMIN membership in the backend DB. No login/session UI or auto-enrollment is provided. Periodic sync is opt-in (default disabled). Payment, supplier purchase and in-bot payOS digital-goods checkout remain disabled.
