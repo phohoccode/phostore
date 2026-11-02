@@ -31,9 +31,18 @@
 - [ ] Validate merchant/live payOS acceptance and deployment only after separate compliance/security/ops gates; pinned SDK and synthetic signature contracts are complete, with no connected sandbox or live payment evidence.
 - [ ] Decide Stars phase separately; retain in-bot payOS digital QR block.
 
-## P05-P07
+## P05 (isolated TEST only)
 
-- [ ] Implement lease/CAS worker and stable partner_ref.
-- [ ] Implement reconciliation/manual review; never blind retry supplier POST.
-- [ ] Encrypt fulfillment and retry delivery independently.
-- [ ] Add admin pages, reports, audit, alerts, concurrency/security/deployment drills.
+- [x] Audit authoritative paid-event/outbox boundary and document supplier uncertainties/NO_GO.
+- [x] Add local migration 0007, immutable snapshots, signed payment provenance and explicit synthetic authorization.
+- [x] Implement lease/CAS test worker, stable partner_ref, fencing and crash recovery.
+- [x] Implement reconciliation cases and read-only review queue; never blind retry supplier POST.
+- [x] Normalize strict Partner responses, encrypt owner-bound fulfillment and handle delivery independently.
+- [x] Add safe authenticated admin DTOs/routes, timeline, queue metrics and Gemini contract.
+- [x] Verify T01-T17 local failure matrix, P01-P04 regression and deterministic intercepted demo (128 tests total).
+- [ ] Resolve supplier/commercial/settlement gates and obtain separately scoped live-transaction authorization before real purchase.
+
+## P06-P07 (not started by P05)
+
+- [ ] Integrate authenticated admin pages/reports/alerts under Gemini ownership.
+- [ ] Complete operational monitoring, recovery/deployment drills and explicit go-live review.

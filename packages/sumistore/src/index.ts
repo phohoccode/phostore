@@ -290,6 +290,7 @@ export function createSupplierAdapter(
   });
 }
 export * from './schema.js';
+export * from './purchase.js';
 export async function purchaseDisabled(_request: SupplierPurchaseRequest): Promise<never> {
   throw new Error('P01_LIVE_PURCHASE_DISABLED');
 }

@@ -8,6 +8,7 @@ import {
   Package,
   ShoppingCart,
   CreditCard,
+  Truck,
   Users,
   Wallet,
   Settings,
@@ -22,6 +23,7 @@ interface AdminSidebarProps {
   onClose: () => void;
   attentionCount?: number;
   paymentReviewCount?: number;
+  fulfillmentAttentionCount?: number;
   isLowBalance?: boolean;
 }
 
@@ -30,6 +32,7 @@ export function AdminSidebar({
   onClose,
   attentionCount = 3,
   paymentReviewCount = 3,
+  fulfillmentAttentionCount = 3,
   isLowBalance = true,
 }: AdminSidebarProps) {
   const pathname = usePathname();
@@ -61,6 +64,14 @@ export function AdminSidebar({
       icon: CreditCard,
       active: pathname.startsWith('/payments'),
       badge: paymentReviewCount > 0 ? paymentReviewCount : undefined,
+      badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+    },
+    {
+      name: 'Vận hành đơn',
+      href: '/fulfillment',
+      icon: Truck,
+      active: pathname.startsWith('/fulfillment'),
+      badge: fulfillmentAttentionCount > 0 ? fulfillmentAttentionCount : undefined,
       badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
     },
     {

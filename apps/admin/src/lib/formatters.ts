@@ -6,6 +6,9 @@ import {
   BalanceFreshness,
   PaymentState,
   ReconciliationReason,
+  PurchaseUiState,
+  DeliveryUiState,
+  FulfillmentDecisionGuidance,
 } from '@/types/dashboard-view';
 
 /**
@@ -426,5 +429,132 @@ export const COMPLIANCE_STATUS_META = {
     description:
       'Chính sách của Telegram bắt buộc các sản phẩm nội dung số bán bên trong Bot/Mini App phải sử dụng Telegram Stars (XTR). Việc gửi mã QR payOS (VND) trực tiếp trong chat bot đang ở chế độ THỬ NGHIỆM KỸ THUẬT (Test-Only / Sandbox) và bị gắn cờ PLATFORM_COMPLIANCE_BLOCKED đối với go-live thương mại.',
     shortNotice: 'Test-only: Chưa đạt chuẩn Stars để mở thương mại chính thức',
+  },
+};
+
+// ==========================================
+// P05 PURCHASE & DELIVERY FORMATTERS
+// ==========================================
+
+export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
+  NOT_STARTED: {
+    label: 'Chưa mua',
+    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Chưa khởi tạo tác vụ mua hàng từ nhà cung cấp SumiStore',
+  },
+  QUEUED: {
+    label: 'Chờ mua (Queued)',
+    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200 font-medium',
+    dotClass: 'bg-blue-500 animate-pulse',
+    description: 'Đã nhận thanh toán hợp lệ (TEST), đang xếp hàng chờ worker mua',
+  },
+  PURCHASING: {
+    label: 'Đang mua (Purchasing)',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 font-medium',
+    dotClass: 'bg-amber-500 animate-spin',
+    description: 'Worker đang giữ lease job và đang gọi API SumiStore',
+  },
+  CONFIRMED: {
+    label: 'Đã mua (Confirmed)',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold',
+    dotClass: 'bg-emerald-500',
+    description: 'SumiStore đã xác nhận trừ tiền và xuất key bản quyền thành công',
+  },
+  RECONCILING: {
+    label: 'Cần đối soát (Reconciling)',
+    badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 font-bold ring-1 ring-amber-400/60',
+    dotClass: 'bg-amber-600 animate-pulse',
+    description: 'Timeout mạng hoặc phản hồi không rõ ràng từ SumiStore. Không tự ý mua lại!',
+    isAttention: true,
+  },
+  PURCHASE_FAILED: {
+    label: 'Mua thất bại (Failed)',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 font-semibold',
+    dotClass: 'bg-rose-500',
+    description: 'Nhà cung cấp báo lỗi dứt khoát (Hết hàng / Lỗi mã SKU). Chuẩn bị hoàn tiền',
+    isAttention: true,
+  },
+};
+
+export const DELIVERY_STATE_META: Record<DeliveryUiState, StatusMeta> = {
+  NOT_STARTED: {
+    label: 'Chưa giao',
+    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Chưa kích hoạt luồng gửi key cho khách',
+  },
+  READY: {
+    label: 'Sẵn sàng giao (Ready)',
+    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200 font-medium',
+    dotClass: 'bg-sky-500 animate-pulse',
+    description: 'Key đã mã hóa xong, đang xếp hàng gửi qua Telegram bot',
+  },
+  DELIVERING: {
+    label: 'Đang gửi bot (Delivering)',
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 font-medium',
+    dotClass: 'bg-indigo-500 animate-pulse',
+    description: 'Bot Telegram đang thực hiện lệnh gửi tin nhắn cho khách hàng',
+  },
+  DELIVERED: {
+    label: 'Đã giao (Delivered)',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold',
+    dotClass: 'bg-emerald-500',
+    description: 'Khách hàng đã nhận được tin nhắn chứa nội dung sản phẩm trong bot',
+  },
+  DELIVERY_FAILED: {
+    label: 'Gửi thất bại (Failed)',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 font-semibold',
+    dotClass: 'bg-rose-500',
+    description: 'Bot không gửi được (Khách đã chặn bot hoặc chat bị xóa). Chỉ retry giao!',
+    isAttention: true,
+  },
+  DELIVERY_UNCERTAIN: {
+    label: 'Gửi bất định (Uncertain)',
+    badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 font-bold ring-1 ring-amber-400/60',
+    dotClass: 'bg-amber-600 animate-pulse',
+    description: 'Mất kết nối với Telegram API. Chưa rõ khách đã nhận key chưa, nguy cơ gửi trùng!',
+    isAttention: true,
+  },
+};
+
+export const FULFILLMENT_DECISION_META: Record<
+  FulfillmentDecisionGuidance,
+  { title: string; instruction: string; warningLevel: 'info' | 'warning' | 'danger' | 'success' }
+> = {
+  WAIT_RECONCILING_NO_RETRY: {
+    title: 'Chờ đối soát — Tuyệt đối không gửi lại lệnh mua',
+    instruction:
+      'Gặp timeout khi gọi SumiStore: Lệnh POST có thể đã được thực thi bên phía đối tác. Tuyệt đối không bấm mua lại mù quáng để tránh trừ tiền kép (double debit). Cần kiểm tra lịch sử đơn trên cổng đối tác trước.',
+    warningLevel: 'warning',
+  },
+  DELIVERY_RETRY_ONLY_NO_PURCHASE: {
+    title: 'Chỉ thử gửi lại Telegram — Không bao giờ mua lại từ đối tác',
+    instruction:
+      'SumiStore đã xuất key thành công và tiền đã bị trừ. Lỗi chỉ xảy ra khi gửi tin nhắn Telegram. Chỉ được phép thử gửi lại (Retry Delivery), không bao giờ thực hiện mua lại sản phẩm mới.',
+    warningLevel: 'danger',
+  },
+  PURCHASE_FAILED_PREPARE_REFUND: {
+    title: 'Mua thất bại dứt khoát — Chuyển sang hoàn tiền',
+    instruction:
+      'Nhà cung cấp trả về lỗi rõ ràng (ví dụ: hết hàng trong kho). Tiền chưa bị trừ bên SumiStore. Khóa đơn và chuyển sang quy trình hoàn trả tiền cho khách.',
+    warningLevel: 'danger',
+  },
+  DELIVERY_UNCERTAIN_VERIFY_FIRST: {
+    title: 'Trạng thái gửi bất định — Kiểm tra chat khách trước khi gửi lại',
+    instruction:
+      'Telegram API timeout khi gửi tin: Khách hàng có thể đã nhận được key trong ứng dụng. Quản trị viên cần kiểm tra tin nhắn khách trước khi bấm gửi lại để tránh gửi trùng lặp.',
+    warningLevel: 'warning',
+  },
+  POLICY_BLOCKED_TEST_MODE: {
+    title: 'Bị khóa do tuân thủ chính sách nền tảng (PLATFORM_COMPLIANCE_BLOCKED)',
+    instruction:
+      'Giao dịch được thanh toán bằng QR payOS trong chat bot vi phạm chính sách Telegram Stars đối với sản phẩm số. Hệ thống khóa tác vụ mua tự động ra ngoài để bảo vệ tài khoản bot.',
+    warningLevel: 'warning',
+  },
+  NORMAL_AUTOMATIC_FLOW: {
+    title: 'Quy trình xử lý bình thường',
+    instruction: 'Đơn hàng được worker tự động xử lý mua và giao hàng tuần tự.',
+    warningLevel: 'info',
   },
 };

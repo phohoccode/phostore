@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   Wallet,
   ArrowDownLeft,
@@ -11,6 +12,8 @@ import {
   Clock,
   ShieldAlert,
   ExternalLink,
+  Truck,
+  AlertTriangle,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { WalletBalanceCard } from '@/components/WalletBalanceCard';
@@ -160,6 +163,29 @@ export default function WalletPage() {
                 <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
               </a>
             </div>
+
+            {/* P05 Contextual Warning on Lack of Source Funds */}
+            {wallet.isLowBalance && (
+              <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 ring-1 ring-amber-200 shadow-subtle flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-amber-950">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">
+                      Nguy cơ gián đoạn mua hàng tự động (P05 Fulfillment Alert):
+                    </span>
+                    <p className="text-amber-900 text-[11px] mt-0.5 leading-relaxed">
+                      Số dư ví hiện tại ({formatCurrencyVnd(wallet.supplierBalanceVnd)}) dưới ngưỡng an toàn ({formatCurrencyVnd(wallet.lowBalanceThresholdVnd)}). Nếu có đơn hàng mới được thanh toán nhưng ví hết tiền, worker sẽ tạm dừng lệnh mua và chuyển đơn sang trạng thái chờ nạp quỹ.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/fulfillment?statusFilter=QUEUED"
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-semibold text-xs shrink-0 border border-amber-300 shadow-xs transition-colors"
+                >
+                  Xem hàng chờ mua
+                </Link>
+              </div>
+            )}
 
             {/* Recent Supplier Transactions */}
             <div className="rounded-2xl border border-slate-200 bg-white shadow-subtle p-5 space-y-4">

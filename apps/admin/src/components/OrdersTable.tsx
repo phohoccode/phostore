@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import {
   Search,
   Filter,
@@ -208,9 +209,17 @@ export function OrdersTable({
                           <div className="font-mono font-semibold text-brand-700">
                             {order.publicCode}
                           </div>
-                          <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                          <div className="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
                             <span>payOS VietQR</span>
-                            <span className="text-amber-700 font-semibold bg-amber-50 px-1 rounded text-[9px] border border-amber-200">Test</span>
+                            <span className="text-slate-300">•</span>
+                            <Link
+                              href={`/fulfillment?order=${order.publicCode}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-brand-600 hover:text-brand-700 hover:underline font-medium"
+                              title="Mở tiến trình vận hành mua & giao"
+                            >
+                              Vận hành P05
+                            </Link>
                           </div>
                         </td>
 
@@ -300,9 +309,18 @@ export function OrdersTable({
                 </div>
 
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-900 text-sm">
-                    {formatCurrencyVnd(order.amountVnd)}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-900 text-sm">
+                      {formatCurrencyVnd(order.amountVnd)}
+                    </span>
+                    <Link
+                      href={`/fulfillment?order=${order.publicCode}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 hover:underline"
+                    >
+                      Vận hành P05 →
+                    </Link>
+                  </div>
                   <span className="text-slate-400 text-[11px] flex items-center gap-1">
                     <Clock className="w-3 h-3" />
                     {formatShortDateTimeVi(order.createdAt)}

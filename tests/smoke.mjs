@@ -3,10 +3,12 @@ import { createApi } from '../apps/api/dist/server.js';
 import { localDatabaseUrl } from '../packages/database/dist/index.js';
 import { createLocalPool } from '../packages/database/dist/index.js';
 import { CatalogRepository } from '../packages/catalog/dist/index.js';
+import { FulfillmentReadRepository } from '../packages/fulfillment/dist/index.js';
 
 const pool = createLocalPool();
 const app = createApi({
   databaseUrl: localDatabaseUrl(),
+  fulfillment: new FulfillmentReadRepository(pool),
   catalog: {
     repository: new CatalogRepository(pool, {
       minMarginBps: 1000,
@@ -23,6 +25,8 @@ try {
     ['/admin/status', 401],
     ['/admin/catalog/products', 401],
     ['/admin/supplier/wallet', 401],
+    ['/admin/fulfillment', 401],
+    ['/admin/fulfillment/health', 401],
   ]) {
     const response = await fetch(new URL(path, baseUrl));
     assert.equal(response.status, status);

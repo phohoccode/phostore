@@ -165,7 +165,7 @@ export class PaymentEngine {
         publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
         expires = new Date(this.now().getTime() + (this.options.ttlSeconds ?? 900) * 1000);
       await c.query(
-        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency) VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,true,$9,$5,$10,'TEST','TELEGRAM_QR','PAYOS','VND')`,
+        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot) VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,true,$9,$5,$10,'TEST','TELEGRAM_QR','PAYOS','VND',$11)`,
         [
           oid,
           publicCode,
@@ -177,6 +177,7 @@ export class PaymentEngine {
           snapshot.version,
           user,
           expires,
+          snapshot.supplierProductId,
         ],
       );
       const orderCode = (await c.query("SELECT nextval('payos_order_code_seq') AS n")).rows[0]!.n;
@@ -334,10 +335,17 @@ export class PaymentEngine {
     } catch {
       throw new PaymentError('INVALID_WEBHOOK_SIGNATURE', 400);
     }
-    await this.ingest(fact, 'WEBHOOK');
+    await this.ingestTrusted(fact, 'WEBHOOK', true);
     return { code: '00', desc: 'success' };
   }
   async ingest(fact: PayosFact, source: 'WEBHOOK' | 'RECONCILE') {
+    return this.ingestTrusted(fact, source, false);
+  }
+  private async ingestTrusted(
+    fact: PayosFact,
+    source: 'WEBHOOK' | 'RECONCILE',
+    signatureVerified: boolean,
+  ) {
     if (!this.enabled || this.provider.mode !== 'TEST')
       throw new PaymentError('PAYMENT_PROCESSING_DISABLED', 503);
     if (
@@ -357,7 +365,7 @@ export class PaymentEngine {
     const eventKey = hash(`${source}:${fact.eventKey}`);
     // Durable verified projection: no account numbers, descriptions, raw response or signature retained.
     await this.pool.query(
-      "INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,currency,remote_status,mode) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'TEST') ON CONFLICT(event_key) DO NOTHING",
+      "INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,currency,remote_status,mode,signature_verified) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'TEST',$9) ON CONFLICT(event_key) DO NOTHING",
       [
         eventKey,
         source,
@@ -367,6 +375,7 @@ export class PaymentEngine {
         fact.amount,
         fact.currency,
         fact.status,
+        signatureVerified,
       ],
     );
     await this.drain();

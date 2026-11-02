@@ -36,6 +36,9 @@ export interface AdminOverview {
   // P04 extensions
   paymentsSummary?: PaymentsSummary;
   paymentConnector?: PaymentConnectorStatus;
+  // P05 extensions
+  fulfillmentSummary?: FulfillmentSummary;
+  fulfillmentHealth?: FulfillmentOperationalHealth;
 }
 
 export interface AdminProduct {
@@ -70,6 +73,9 @@ export interface AdminOrder {
   paymentId?: string;
   paymentStatus?: PaymentState;
   safePaymentRef?: string;
+  // P05 purchase & delivery status
+  purchaseState?: PurchaseUiState;
+  deliveryState?: DeliveryUiState;
   supplierOrderId?: string | null;
   errorReason?: string | null;
   deliveredContent?: string | null;
@@ -138,6 +144,8 @@ export interface AdminSettings {
   catalogSyncAutoEnabled?: boolean;
   // P04 extensions
   paymentConnector?: PaymentConnectorStatus;
+  // P05 extensions
+  fulfillmentHealth?: FulfillmentOperationalHealth;
 }
 
 export interface ChartDataPoint {
@@ -202,6 +210,7 @@ export interface AdminPayment {
   reconciliationAction?: string | null; // Hướng dẫn xử lý cho quản trị viên
   complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED'; // Cảnh báo bắt buộc: Bán hàng số trong Telegram Bot bằng QR vi phạm chính sách Stars
   isTestMode: boolean; // Cờ khẳng định chế độ kiểm thử nội bộ (Test-Only)
+  fulfillmentStatus?: string; // P05 onward fulfillment status for verified paid orders
   timeline: PaymentTimelineStep[]; // Quy trình 5 bước: Order -> QR created -> payOS webhook -> Verified -> Ready for P05
 }
 
@@ -221,5 +230,83 @@ export interface PaymentConnectorStatus {
   complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED';
   environment: 'TEST_SANDBOX';
   lastWebhookPingAt?: string;
+  notice: string;
+}
+
+// ==========================================
+// P05 PURCHASE, DELIVERY & FULFILLMENT TYPES
+// ==========================================
+
+export type PurchaseUiState =
+  | 'NOT_STARTED'
+  | 'QUEUED'
+  | 'PURCHASING'
+  | 'RECONCILING'
+  | 'PURCHASE_FAILED'
+  | 'CONFIRMED';
+
+export type DeliveryUiState =
+  | 'NOT_STARTED'
+  | 'READY'
+  | 'DELIVERING'
+  | 'DELIVERED'
+  | 'DELIVERY_FAILED'
+  | 'DELIVERY_UNCERTAIN';
+
+export type FulfillmentDecisionGuidance =
+  | 'WAIT_RECONCILING_NO_RETRY' // Đang chờ đối soát - Tuyệt đối không gửi lại lệnh mua
+  | 'DELIVERY_RETRY_ONLY_NO_PURCHASE' // Chỉ thử gửi lại Telegram, KHÔNG BAO GIỜ mua lại
+  | 'PURCHASE_FAILED_PREPARE_REFUND' // Mua thất bại dứt khoát - Chuẩn bị hoàn tiền
+  | 'DELIVERY_UNCERTAIN_VERIFY_FIRST' // Gửi bất định - Kiểm tra chat trước để tránh gửi trùng
+  | 'POLICY_BLOCKED_TEST_MODE' // Bị chặn do chính sách Telegram Stars
+  | 'NORMAL_AUTOMATIC_FLOW'; // Chu trình bình thường
+
+export interface FulfillmentTimelineStep {
+  step: string;
+  time: string;
+  status: 'completed' | 'current' | 'failed' | 'pending';
+  note?: string;
+  isWarning?: boolean;
+}
+
+export interface FulfillmentUiRow {
+  id: string;
+  orderId: string;
+  publicCode: string;
+  productTitle: string;
+  customerTg: string; // Tên Telegram khách an toàn (ví dụ: @nam_tech hoặc tg_849...)
+  quantity: number;
+  amountVnd: CurrencyVnd;
+  paymentState: string; // ví dụ: "PAID (TEST)"
+  purchaseState: PurchaseUiState;
+  deliveryState: DeliveryUiState;
+  mode: 'TEST' | 'LIVE';
+  needsAttention: boolean;
+  safeReasonCode: string | null;
+  safeReasonMessage?: string | null;
+  supplierRef?: string | null; // Mã yêu cầu SumiStore đã che bớt bí mật (e.g. SUMI-REQ-9942)
+  attempts: number;
+  createdAt: string;
+  updatedAt: string;
+  deliveredAt?: string | null;
+  decisionGuidance?: FulfillmentDecisionGuidance;
+  timeline: FulfillmentTimelineStep[];
+}
+
+export interface FulfillmentSummary {
+  queuedCount: number; // Chờ mua
+  purchasingCount: number; // Đang mua
+  deliveredCount: number; // Đã giao
+  attentionCount: number; // Cần đối soát / xử lý
+  totalProcessedCount: number;
+}
+
+export interface FulfillmentOperationalHealth {
+  workerMode: 'TEST_ONLY' | 'LIVE';
+  purchaseEnabled: boolean; // false
+  supplierIdempotencyVerified: boolean; // false
+  complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED';
+  activeLeases: number;
+  lastJobProcessedAt: string | null;
   notice: string;
 }

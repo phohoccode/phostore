@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   X,
   Clock,
@@ -21,6 +22,7 @@ import {
   FileCheck2,
   Database,
   ArrowRight,
+  Truck,
 } from 'lucide-react';
 import { AdminPayment } from '@/types/dashboard-view';
 import {
@@ -277,6 +279,28 @@ export function PaymentDetailDrawer({
                 </div>
               </div>
             </div>
+
+            {/* P05 Onward Fulfillment Status Card for verified paid orders */}
+            {payment.status === 'PAID' && (
+              <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 bg-slate-50/80">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <Truck className="w-4 h-4 text-brand-600" />
+                    Trạng thái Vận hành P05 (Onward Fulfillment)
+                  </span>
+                  <Link
+                    href={`/fulfillment?order=${payment.orderCode}`}
+                    onClick={onClose}
+                    className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
+                  >
+                    Xem tiến trình vận hành <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  Đơn hàng đã được xác minh thanh toán thành công (TEST mode). Tác vụ mua hàng và gửi key đang được quản lý tại trang Vận hành đơn.
+                </p>
+              </div>
+            )}
 
             {/* Security Verification & Integrity Indicators */}
             <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white">

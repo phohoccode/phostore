@@ -16,10 +16,16 @@ import {
   Info,
   QrCode,
   Lock,
+  Truck,
+  Send,
 } from 'lucide-react';
-import { AdminOrder } from '@/types/dashboard-view';
+import { AdminOrder, PurchaseUiState, DeliveryUiState } from '@/types/dashboard-view';
 import { formatCurrencyVnd, formatDateTimeVi } from '@/lib/formatters';
-import { OrderStatusBadge } from './StatusBadge';
+import {
+  OrderStatusBadge,
+  PurchaseStatusBadge,
+  DeliveryStatusBadge,
+} from './StatusBadge';
 
 interface OrderDetailDrawerProps {
   order: AdminOrder | null;
@@ -58,6 +64,31 @@ export function OrderDetailDrawer({
   const isReconciling = order.status === 'RECONCILING';
   const isFailed = order.status === 'PURCHASE_FAILED' || order.status === 'DELIVERY_FAILED';
   const isRefundPending = order.status === 'REFUND_PENDING';
+
+  // Map or derive P05 purchase & delivery states
+  const computedPurchaseState: PurchaseUiState =
+    order.purchaseState ||
+    (order.status === 'RECONCILING'
+      ? 'RECONCILING'
+      : order.status === 'PURCHASE_FAILED'
+      ? 'PURCHASE_FAILED'
+      : order.status === 'PENDING_PAYMENT'
+      ? 'NOT_STARTED'
+      : order.status === 'QUEUED'
+      ? 'QUEUED'
+      : order.status === 'PURCHASING'
+      ? 'PURCHASING'
+      : 'CONFIRMED');
+
+  const computedDeliveryState: DeliveryUiState =
+    order.deliveryState ||
+    (order.status === 'DELIVERED'
+      ? 'DELIVERED'
+      : order.status === 'DELIVERING'
+      ? 'DELIVERING'
+      : order.status === 'DELIVERY_FAILED'
+      ? 'DELIVERY_FAILED'
+      : 'NOT_STARTED');
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
@@ -174,6 +205,31 @@ export function OrderDetailDrawer({
               </div>
             )}
 
+            {/* DELIVERY_FAILED Operational Incident Banner */}
+            {order.status === 'DELIVERY_FAILED' && (
+              <div className="rounded-2xl p-4 bg-rose-50/90 border border-rose-300 ring-1 ring-rose-200 space-y-2.5">
+                <div className="flex items-center gap-2 text-rose-950 font-bold text-sm">
+                  <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+                  <span>Sự cố Giao hàng: Khách chặn bot Telegram (DELIVERY_FAILED)</span>
+                </div>
+                <p className="text-xs text-rose-900 leading-relaxed">
+                  <strong>Nguyên tắc Vận hành P05:</strong> Key bản quyền đã được mua thành công từ SumiStore và đã lưu mã hóa trong cơ sở dữ liệu. <strong>TUYỆT ĐỐI KHÔNG mua lại đơn mới</strong> từ nhà cung cấp. Chỉ retry gửi lại tin nhắn bot sau khi khách đã mở chặn!
+                </p>
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onStatusChangeDemo) onStatusChangeDemo(order.id, 'DELIVERED');
+                      setDemoActionFeedback('Mô phỏng: Đã gửi lại tin nhắn bot Telegram thành công. Trạng thái chuyển sang DELIVERED.');
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors"
+                  >
+                    Mô phỏng: Thử gửi lại tin Telegram (Retry Delivery)
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Error reason note if failed */}
             {(isFailed || isRefundPending) && order.errorReason && (
               <div className="rounded-xl p-3.5 bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
@@ -247,6 +303,34 @@ export function OrderDetailDrawer({
                   >
                     Mở trang Thanh toán <ExternalLink className="w-3 h-3" />
                   </Link>
+                </div>
+              </div>
+            </div>
+
+            {/* P05 Fulfillment Status & Deep Link Card */}
+            <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <Truck className="w-4 h-4 text-brand-600" />
+                  Tiến trình Vận hành Đơn (P05)
+                </h4>
+                <Link
+                  href={`/fulfillment?order=${order.publicCode}`}
+                  onClick={onClose}
+                  className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
+                >
+                  Mở trang Vận hành <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <span className="text-slate-400 text-[11px] block mb-1">Mua SumiStore:</span>
+                  <PurchaseStatusBadge status={computedPurchaseState} />
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[11px] block mb-1">Giao qua Telegram:</span>
+                  <DeliveryStatusBadge status={computedDeliveryState} />
                 </div>
               </div>
             </div>

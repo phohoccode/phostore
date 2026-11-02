@@ -12,6 +12,8 @@ import { registerCatalogRoutes, type CatalogApi } from './catalog-routes.js';
 import { registerPaymentRoutes } from './payment-routes.js';
 import type { PaymentEngine } from '@sumistore/payments';
 import { PaymentError } from '@sumistore/payments';
+import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
+import { registerFulfillmentRoutes } from './fulfillment-routes.js';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
 declare module 'fastify' {
@@ -28,6 +30,7 @@ export type ApiOptions = {
   logger?: FastifyBaseLogger;
   catalog?: CatalogApi | undefined;
   payments?: PaymentEngine;
+  fulfillment?: FulfillmentReadRepository;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -203,6 +206,8 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
       if (options.catalog) registerCatalogRoutes(admin, options.catalog);
       if (options.payments)
         admin.register(async (scope) => registerPaymentRoutes(scope, options.payments!));
+      if (options.fulfillment)
+        admin.register(async (scope) => registerFulfillmentRoutes(scope, options.fulfillment!));
       admin.get('/status', async (_request: FastifyRequest, reply) =>
         reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' }),
       );

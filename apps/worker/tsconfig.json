@@ -5,10 +5,10 @@
     "outDir": "dist",
     "composite": true
   },
-  "include": [
-    "src/**/*.ts"
-  ],
+  "include": ["src/**/*.ts"],
   "references": [
+    { "path": "../../packages/fulfillment" },
+    { "path": "../../packages/sumistore" },
     {
       "path": "../../packages/config"
     },

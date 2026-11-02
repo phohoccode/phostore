@@ -58,7 +58,7 @@ const orderState = (r: Row): CustomerOrder['state'] =>
           ? 'PENDING_PAYMENT'
           : r.payment_state !== 'PAID' ||
               ['PURCHASE_FAILED', 'RECONCILING'].includes(r.purchase_state) ||
-              r.fulfillment_state === 'DELIVERY_FAILED'
+              ['DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(r.fulfillment_state)
             ? 'ATTENTION'
             : r.purchase_state === 'NOT_QUEUED'
               ? 'PAID'
@@ -246,6 +246,14 @@ export class CustomerRepository implements CustomerReadRepository {
     ).rows[0].version as number;
     return {
       shopId: String(r.id),
+      supplierProductId: String(
+        (
+          await this.pool.query(
+            'SELECT supplier_product_id FROM supplier_products WHERE id=(SELECT supplier_product_id FROM store_products WHERE id=$1)',
+            [r.id],
+          )
+        ).rows[0]!.supplier_product_id,
+      ),
       title: String(r.display_name),
       version,
       unitPriceVnd: money(r.sale_price_vnd)!,

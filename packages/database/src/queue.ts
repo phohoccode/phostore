@@ -115,7 +115,7 @@ export async function recoverExpiredJobs(pool: Pool): Promise<number> {
   try {
     await client.query('BEGIN');
     const r = await client.query<{ kind: JobKind; aggregate_id: string | null }>(
-      `UPDATE worker_jobs SET state=CASE WHEN kind='PURCHASE' THEN 'RECONCILING' ELSE 'QUEUED' END,locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=CASE WHEN kind='PURCHASE' THEN 'LEASE_EXPIRED_RECONCILE' ELSE 'LEASE_EXPIRED_REQUEUE' END,next_run_at=now(),updated_at=now() WHERE state='RUNNING' AND lease_expires_at<now() RETURNING kind,aggregate_id`,
+      `UPDATE worker_jobs SET state=CASE WHEN kind='PURCHASE' THEN 'RECONCILING' ELSE 'QUEUED' END,locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=CASE WHEN kind='PURCHASE' THEN 'LEASE_EXPIRED_RECONCILE' ELSE 'LEASE_EXPIRED_REQUEUE' END,next_run_at=now(),updated_at=now() WHERE state='RUNNING' AND lease_expires_at<now() AND COALESCE(payload->>'phase','')<>'P05_TEST' RETURNING kind,aggregate_id`,
     );
     for (const row of r.rows) {
       if (row.kind === 'PURCHASE' && row.aggregate_id) {

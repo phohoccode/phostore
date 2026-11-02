@@ -12,6 +12,11 @@ import {
   PaymentsSummary,
   PaymentConnectorStatus,
   PaymentState,
+  FulfillmentUiRow,
+  FulfillmentSummary,
+  FulfillmentOperationalHealth,
+  PurchaseUiState,
+  DeliveryUiState,
 } from '@/types/dashboard-view';
 
 export const INITIAL_SYNC_INFO: CatalogSyncInfo = {
@@ -43,6 +48,24 @@ export const INITIAL_PAYMENTS_SUMMARY: PaymentsSummary = {
   pendingAmountVnd: 450000,
 };
 
+export const INITIAL_FULFILLMENT_SUMMARY: FulfillmentSummary = {
+  queuedCount: 2,
+  purchasingCount: 1,
+  deliveredCount: 4,
+  attentionCount: 3, // 1 RECONCILING + 1 PURCHASE_FAILED + 1 DELIVERY_UNCERTAIN
+  totalProcessedCount: 10,
+};
+
+export const INITIAL_FULFILLMENT_HEALTH: FulfillmentOperationalHealth = {
+  workerMode: 'TEST_ONLY',
+  purchaseEnabled: false, // Live purchase disabled in test mode
+  supplierIdempotencyVerified: false, // Unverified partner_ref idempotency
+  complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+  activeLeases: 1,
+  lastJobProcessedAt: '2026-11-02T19:38:00+07:00',
+  notice: 'Worker đang chạy chế độ mô phỏng TEST-ONLY. Lệnh gọi mua thật đến SumiStore bị khóa để đảm bảo an toàn tài chính.',
+};
+
 export const INITIAL_OVERVIEW: AdminOverview = {
   ordersToday: 48,
   paidOrdersToday: 46,
@@ -60,6 +83,8 @@ export const INITIAL_OVERVIEW: AdminOverview = {
   catalogAttentionCount: 2,
   paymentsSummary: INITIAL_PAYMENTS_SUMMARY,
   paymentConnector: INITIAL_CONNECTOR_STATUS,
+  fulfillmentSummary: INITIAL_FULFILLMENT_SUMMARY,
+  fulfillmentHealth: INITIAL_FULFILLMENT_HEALTH,
 };
 
 export const INITIAL_PRODUCTS: AdminProduct[] = [
@@ -535,6 +560,7 @@ export const INITIAL_SETTINGS: AdminSettings = {
   catalogSyncIntervalMinutes: 15,
   catalogSyncAutoEnabled: true,
   paymentConnector: INITIAL_CONNECTOR_STATUS,
+  fulfillmentHealth: INITIAL_FULFILLMENT_HEALTH,
 };
 
 export const REVENUE_CHART_DATA: ChartDataPoint[] = [
@@ -1078,3 +1104,368 @@ export class MockAdminPaymentDataProvider implements AdminPaymentDataProvider {
 }
 
 export const defaultPaymentDataProvider = new MockAdminPaymentDataProvider();
+
+// ==========================================
+// P05 PURCHASE, DELIVERY & FULFILLMENT FIXTURES
+// ==========================================
+
+export const INITIAL_FULFILLMENT_ROWS: FulfillmentUiRow[] = [
+  // 1. QUEUED (Chờ mua)
+  {
+    id: 'ful-01',
+    orderId: 'ord-1006',
+    publicCode: 'SMS-261102-0925',
+    productTitle: 'Microsoft 365 Family (1TB Cloud One Drive 1 năm)',
+    customerTg: '@hung_nv',
+    quantity: 1,
+    amountVnd: 260000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'QUEUED',
+    deliveryState: 'NOT_STARTED',
+    mode: 'TEST',
+    needsAttention: false,
+    safeReasonCode: null,
+    supplierRef: null,
+    attempts: 0,
+    createdAt: '2026-11-02T19:24:20+07:00',
+    updatedAt: '2026-11-02T19:25:00+07:00',
+    decisionGuidance: 'NORMAL_AUTOMATIC_FLOW',
+    timeline: [
+      { step: 'Tạo đơn hàng trên Bot', time: '19:24:20', status: 'completed' },
+      { step: 'Thanh toán payOS xác nhận (TEST)', time: '19:24:55', status: 'completed' },
+      { step: 'Đẩy vào hàng đợi PostgreSQL worker_jobs (QUEUED)', time: '19:25:00', status: 'current', note: 'Đang xếp hàng chờ worker nhận lease job' },
+      { step: 'Worker gọi SumiStore Partner API', time: '—', status: 'pending' },
+      { step: 'Giao key qua tin nhắn bot Telegram', time: '—', status: 'pending' },
+    ],
+  },
+  // 2. PURCHASING (Đang mua)
+  {
+    id: 'ful-02',
+    orderId: 'ord-1005',
+    publicCode: 'SMS-261102-0929',
+    productTitle: 'Spotify Premium 1 Năm (Nâng cấp chính chủ)',
+    customerTg: '@hang_vu',
+    quantity: 1,
+    amountVnd: 290000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'PURCHASING',
+    deliveryState: 'NOT_STARTED',
+    mode: 'TEST',
+    needsAttention: false,
+    safeReasonCode: null,
+    supplierRef: null,
+    attempts: 1,
+    createdAt: '2026-11-02T19:28:00+07:00',
+    updatedAt: '2026-11-02T19:30:15+07:00',
+    decisionGuidance: 'NORMAL_AUTOMATIC_FLOW',
+    timeline: [
+      { step: 'Tạo đơn hàng trên Bot', time: '19:28:00', status: 'completed' },
+      { step: 'Thanh toán payOS xác nhận (TEST)', time: '19:29:40', status: 'completed' },
+      { step: 'Worker nhận job lease: PURCHASING', time: '19:30:15', status: 'current', note: 'Khóa advisory lock & đang gửi request POST sang SumiStore' },
+      { step: 'Chờ SumiStore xác nhận giao dịch & trừ ví ký quỹ', time: '—', status: 'pending' },
+      { step: 'Mã hóa key và giao qua Telegram', time: '—', status: 'pending' },
+    ],
+  },
+  // 3. SUPPLIER_COMPLETED_DELIVERY_QUEUED (Đã mua, đang chờ gửi bot)
+  {
+    id: 'ful-03',
+    orderId: 'ord-1004',
+    publicCode: 'SMS-261102-0932',
+    productTitle: 'YouTube Premium Family/Cá nhân (12 tháng)',
+    customerTg: '@ducanh_dev',
+    quantity: 1,
+    amountVnd: 320000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'CONFIRMED',
+    deliveryState: 'READY',
+    mode: 'TEST',
+    needsAttention: false,
+    safeReasonCode: null,
+    supplierRef: 'SUMI-ORD-8815',
+    attempts: 1,
+    createdAt: '2026-11-02T19:35:10+07:00',
+    updatedAt: '2026-11-02T19:38:00+07:00',
+    decisionGuidance: 'NORMAL_AUTOMATIC_FLOW',
+    timeline: [
+      { step: 'Tạo đơn & Thanh toán TEST', time: '19:36:20', status: 'completed' },
+      { step: 'Worker gọi mua tại SumiStore', time: '19:37:45', status: 'completed', note: 'Đối tác xác nhận mã SUMI-ORD-8815' },
+      { step: 'Nội dung key bản quyền đã được mã hóa lưu trữ (Encrypted at rest)', time: '19:37:50', status: 'completed' },
+      { step: 'Xếp hàng gửi bot Telegram (READY)', time: '19:38:00', status: 'current', note: 'Job delivery đã được tạo, sẵn sàng gửi' },
+    ],
+  },
+  // 4. DELIVERED (Đã giao thành công)
+  {
+    id: 'ful-04',
+    orderId: 'ord-1007',
+    publicCode: 'SMS-261102-0920',
+    productTitle: 'Netflix Premium Ultra HD 4K (Slot 1 tháng)',
+    customerTg: '@kiet_dang',
+    quantity: 1,
+    amountVnd: 79000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'CONFIRMED',
+    deliveryState: 'DELIVERED',
+    mode: 'TEST',
+    needsAttention: false,
+    safeReasonCode: null,
+    supplierRef: 'SUMI-ORD-8801',
+    attempts: 1,
+    createdAt: '2026-11-02T19:18:00+07:00',
+    updatedAt: '2026-11-02T19:22:00+07:00',
+    deliveredAt: '2026-11-02T19:22:00+07:00',
+    decisionGuidance: 'NORMAL_AUTOMATIC_FLOW',
+    timeline: [
+      { step: 'Tạo đơn & Thanh toán TEST', time: '19:20:45', status: 'completed' },
+      { step: 'Mua thành công SumiStore', time: '19:21:10', status: 'completed', note: 'Mã SUMI-ORD-8801' },
+      { step: 'Mã hóa key an toàn', time: '19:21:15', status: 'completed' },
+      { step: 'Bot Telegram gửi tin nhắn thành công (DELIVERED)', time: '19:22:00', status: 'completed', note: 'Khách hàng đã nhận được định dạng tin nhắn bảo mật' },
+    ],
+  },
+  // 5. PURCHASE_FAILED (Lỗi mua dứt khoát từ nhà cung cấp)
+  {
+    id: 'ful-05',
+    orderId: 'ord-1002',
+    publicCode: 'SMS-261102-0938',
+    productTitle: 'Spotify Premium 1 Năm (Nâng cấp chính chủ)',
+    customerTg: '@quan_mkt',
+    quantity: 1,
+    amountVnd: 290000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'PURCHASE_FAILED',
+    deliveryState: 'NOT_STARTED',
+    mode: 'TEST',
+    needsAttention: true,
+    safeReasonCode: 'ERR_SUMI_OUT_OF_STOCK',
+    safeReasonMessage: 'Nhà cung cấp SumiStore trả mã lỗi 400: Out of stock (Hết slot liên kết tài khoản). Tiền chưa bị trừ bên SumiStore. Khóa đơn để hoàn trả tiền.',
+    supplierRef: null,
+    attempts: 1,
+    createdAt: '2026-11-02T19:48:15+07:00',
+    updatedAt: '2026-11-02T19:51:30+07:00',
+    decisionGuidance: 'PURCHASE_FAILED_PREPARE_REFUND',
+    timeline: [
+      { step: 'Tạo đơn & Thanh toán TEST', time: '19:50:02', status: 'completed' },
+      { step: 'Worker gọi mua tại SumiStore', time: '19:51:30', status: 'failed', note: 'HTTP 400: Out of stock từ phía nhà cung cấp' },
+      { step: 'Đánh dấu Mua thất bại (PURCHASE_FAILED)', time: '19:51:35', status: 'current', note: 'Không retry mua lại để tránh nghẽn luồng. Chuyển sang hoàn tiền.' },
+    ],
+  },
+  // 6. SUPPLIER_TIMEOUT_AMBIGUOUS (RECONCILING - Timeout đối tác, KHÔNG retry mua)
+  {
+    id: 'ful-06',
+    orderId: 'ord-1001',
+    publicCode: 'SMS-261102-0941',
+    productTitle: 'Netflix Premium Ultra HD 4K (Slot 1 tháng)',
+    customerTg: '@nam_tech',
+    quantity: 1,
+    amountVnd: 79000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'RECONCILING',
+    deliveryState: 'NOT_STARTED',
+    mode: 'TEST',
+    needsAttention: true,
+    safeReasonCode: 'ERR_GATEWAY_TIMEOUT_15S',
+    safeReasonMessage: 'HTTP Timeout sau 15s gọi SumiStore API v1. Lệnh POST có thể đã tới đối tác. Chờ đối soát thủ công — Tuyệt đối không gửi lại lệnh mua (Tránh trừ tiền kép double debit).',
+    supplierRef: 'SUMI-REQ-9942',
+    attempts: 1,
+    createdAt: '2026-11-02T20:03:10+07:00',
+    updatedAt: '2026-11-02T20:05:15+07:00',
+    decisionGuidance: 'WAIT_RECONCILING_NO_RETRY',
+    timeline: [
+      { step: 'Tạo đơn & Thanh toán TEST', time: '20:04:22', status: 'completed' },
+      { step: 'Worker nhận job mua hàng', time: '20:04:25', status: 'completed' },
+      { step: 'Gửi request POST sang SumiStore', time: '20:05:12', status: 'failed', note: 'Timeout 15 giây không có response từ gateway đối tác' },
+      { step: 'Trạng thái khóa: RECONCILING', time: '20:05:15', status: 'current', note: 'Nguyên tắc P00: Không retry lệnh POST. Chờ kiểm tra portal SumiStore.' },
+    ],
+  },
+  // 7. TELEGRAM_SEND_AMBIGUOUS (DELIVERY_UNCERTAIN - Timeout Telegram bot)
+  {
+    id: 'ful-07',
+    orderId: 'ord-1003',
+    publicCode: 'SMS-261102-0935',
+    productTitle: 'Canva Pro Giáo dục / Cá nhân (Vĩnh viễn)',
+    customerTg: '@dung_le',
+    quantity: 1,
+    amountVnd: 150000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'CONFIRMED',
+    deliveryState: 'DELIVERY_UNCERTAIN',
+    mode: 'TEST',
+    needsAttention: true,
+    safeReasonCode: 'ERR_TELEGRAM_TIMEOUT_SEND',
+    safeReasonMessage: 'Telegram API timeout khi gọi sendMessage. Key đã xuất từ SumiStore nhưng chưa xác nhận khách đã nhận hay chưa. Cần đối soát hội thoại trước khi gửi lại để tránh gửi trùng!',
+    supplierRef: 'SUMI-ORD-8819',
+    attempts: 2,
+    createdAt: '2026-11-02T19:40:00+07:00',
+    updatedAt: '2026-11-02T19:43:00+07:00',
+    decisionGuidance: 'DELIVERY_UNCERTAIN_VERIFY_FIRST',
+    timeline: [
+      { step: 'Tạo đơn & Thanh toán TEST', time: '19:41:05', status: 'completed' },
+      { step: 'Mua thành công từ SumiStore', time: '19:41:40', status: 'completed', note: 'SUMI-ORD-8819 đã lưu DB' },
+      { step: 'Mã hóa key an toàn trong DB', time: '19:41:45', status: 'completed' },
+      { step: 'Gửi tin nhắn Telegram qua bot', time: '19:43:00', status: 'failed', note: 'Timeout 30s không nhận được ack từ Telegram bot API' },
+      { step: 'Đánh dấu: DELIVERY_UNCERTAIN', time: '19:43:05', status: 'current', note: 'Nguy cơ gửi lặp nếu khách đã nhận. Cần kiểm tra chat trước.' },
+    ],
+  },
+  // 8. BLOCKED_BY_POLICY (Chính sách Telegram Stars)
+  {
+    id: 'ful-08',
+    orderId: 'ord-1008',
+    publicCode: 'SMS-261102-0914',
+    productTitle: 'Canva Pro Giáo dục / Cá nhân (Vĩnh viễn)',
+    customerTg: '@chau_ngo',
+    quantity: 2,
+    amountVnd: 300000,
+    paymentState: 'PENDING_PAYMENT (TEST)',
+    purchaseState: 'NOT_STARTED',
+    deliveryState: 'NOT_STARTED',
+    mode: 'TEST',
+    needsAttention: true,
+    safeReasonCode: 'POLICY_BLOCKED_STARS_REQUIRED',
+    safeReasonMessage: 'Chính sách Telegram bắt buộc hàng số phải dùng Stars. Kênh thanh toán QR payOS trong bot bị gắn cờ PLATFORM_COMPLIANCE_BLOCKED cho go-live thương mại. Lệnh mua tự động bị khóa.',
+    supplierRef: null,
+    attempts: 0,
+    createdAt: '2026-11-02T19:14:10+07:00',
+    updatedAt: '2026-11-02T19:14:15+07:00',
+    decisionGuidance: 'POLICY_BLOCKED_TEST_MODE',
+    timeline: [
+      { step: 'Khách tạo đơn trên bot Telegram', time: '19:14:10', status: 'completed' },
+      { step: 'Kiểm tra tuân thủ nền tảng: PLATFORM_COMPLIANCE_BLOCKED', time: '19:14:15', status: 'current', note: 'Chưa đạt chuẩn Telegram Stars. Khóa lệnh đẩy sang worker.' },
+    ],
+  },
+  // 9. DELIVERY_FAILED (Khách chặn bot Telegram)
+  {
+    id: 'ful-09',
+    orderId: 'ord-1009',
+    publicCode: 'SMS-261102-0902',
+    productTitle: 'Spotify Premium 1 Năm (Nâng cấp chính chủ)',
+    customerTg: '@huy_bg',
+    quantity: 1,
+    amountVnd: 290000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'CONFIRMED',
+    deliveryState: 'DELIVERY_FAILED',
+    mode: 'TEST',
+    needsAttention: true,
+    safeReasonCode: 'ERR_BOT_BLOCKED_BY_USER',
+    safeReasonMessage: 'Telegram Bot API error 403: Bot was blocked by the user. Key đã được mua và lưu mã hóa an toàn. Chỉ thử gửi lại khi khách mở chặn bot, KHÔNG mua lại sản phẩm mới từ đối tác!',
+    supplierRef: 'SUMI-ORD-8810',
+    attempts: 1,
+    createdAt: '2026-11-02T19:00:10+07:00',
+    updatedAt: '2026-11-02T19:02:15+07:00',
+    decisionGuidance: 'DELIVERY_RETRY_ONLY_NO_PURCHASE',
+    timeline: [
+      { step: 'Tạo đơn & Thanh toán TEST', time: '19:01:20', status: 'completed' },
+      { step: 'Mua thành công SumiStore', time: '19:01:45', status: 'completed', note: 'SUMI-ORD-8810 đã xác nhận' },
+      { step: 'Mã hóa key an toàn trong DB', time: '19:01:50', status: 'completed' },
+      { step: 'Gửi tin nhắn Telegram', time: '19:02:15', status: 'failed', note: 'Lỗi 403: Bot was blocked by the user' },
+      { step: 'Chờ khách mở chặn: DELIVERY_FAILED', time: '19:02:20', status: 'current', note: 'Chỉ retry gửi tin khi khách mở chặn, không mua lại!' },
+    ],
+  },
+  // 10. DELIVERED 2
+  {
+    id: 'ful-10',
+    orderId: 'ord-1010',
+    publicCode: 'SMS-261102-0850',
+    productTitle: 'Elsa Speak Pro Trọn đời',
+    customerTg: '@mai_tuyet',
+    quantity: 1,
+    amountVnd: 1050000,
+    paymentState: 'PAID (TEST)',
+    purchaseState: 'CONFIRMED',
+    deliveryState: 'DELIVERED',
+    mode: 'TEST',
+    needsAttention: false,
+    safeReasonCode: null,
+    supplierRef: 'SUMI-ORD-8802',
+    attempts: 1,
+    createdAt: '2026-11-02T18:45:00+07:00',
+    updatedAt: '2026-11-02T18:49:00+07:00',
+    deliveredAt: '2026-11-02T18:49:00+07:00',
+    decisionGuidance: 'NORMAL_AUTOMATIC_FLOW',
+    timeline: [
+      { step: 'Tạo đơn & Thanh toán TEST', time: '18:47:30', status: 'completed' },
+      { step: 'Mua thành công SumiStore', time: '18:48:15', status: 'completed', note: 'SUMI-ORD-8802' },
+      { step: 'Mã hóa key an toàn', time: '18:48:20', status: 'completed' },
+      { step: 'Gửi tin nhắn qua bot thành công', time: '18:49:00', status: 'completed' },
+    ],
+  },
+];
+
+/**
+ * P05 Fulfillment Data Provider interface
+ */
+export interface AdminFulfillmentDataProvider {
+  getFulfillments(filter?: {
+    purchaseState?: PurchaseUiState | 'ALL';
+    deliveryState?: DeliveryUiState | 'ALL';
+    statusFilter?: string; // 'ALL' | 'QUEUED' | 'PURCHASING' | 'DELIVERING' | 'DELIVERED' | 'ATTENTION'
+    search?: string;
+  }): Promise<FulfillmentUiRow[]>;
+  getFulfillmentSummary(): Promise<FulfillmentSummary>;
+  getFulfillmentById(id: string): Promise<FulfillmentUiRow | null>;
+  getFulfillmentHealth(): Promise<FulfillmentOperationalHealth>;
+}
+
+export class MockAdminFulfillmentDataProvider implements AdminFulfillmentDataProvider {
+  async getFulfillments(filter?: {
+    purchaseState?: PurchaseUiState | 'ALL';
+    deliveryState?: DeliveryUiState | 'ALL';
+    statusFilter?: string;
+    search?: string;
+  }): Promise<FulfillmentUiRow[]> {
+    let result = [...INITIAL_FULFILLMENT_ROWS];
+
+    if (filter?.statusFilter && filter.statusFilter !== 'ALL') {
+      const f = filter.statusFilter;
+      if (f === 'QUEUED') {
+        result = result.filter((r) => r.purchaseState === 'QUEUED');
+      } else if (f === 'PURCHASING') {
+        result = result.filter((r) => r.purchaseState === 'PURCHASING');
+      } else if (f === 'DELIVERING') {
+        result = result.filter((r) => r.deliveryState === 'DELIVERING' || r.deliveryState === 'READY');
+      } else if (f === 'DELIVERED') {
+        result = result.filter((r) => r.deliveryState === 'DELIVERED');
+      } else if (f === 'ATTENTION') {
+        result = result.filter(
+          (r) =>
+            r.needsAttention ||
+            r.purchaseState === 'RECONCILING' ||
+            r.purchaseState === 'PURCHASE_FAILED' ||
+            r.deliveryState === 'DELIVERY_FAILED' ||
+            r.deliveryState === 'DELIVERY_UNCERTAIN'
+        );
+      } else if (f === 'DELIVERY_FAILED') {
+        result = result.filter((r) => r.deliveryState === 'DELIVERY_FAILED' || r.deliveryState === 'DELIVERY_UNCERTAIN');
+      }
+    }
+
+    if (filter?.search?.trim()) {
+      const q = filter.search.toLowerCase().trim();
+      result = result.filter(
+        (r) =>
+          r.publicCode.toLowerCase().includes(q) ||
+          r.productTitle.toLowerCase().includes(q) ||
+          r.customerTg.toLowerCase().includes(q) ||
+          (r.supplierRef && r.supplierRef.toLowerCase().includes(q))
+      );
+    }
+
+    return result;
+  }
+
+  async getFulfillmentSummary(): Promise<FulfillmentSummary> {
+    return { ...INITIAL_FULFILLMENT_SUMMARY };
+  }
+
+  async getFulfillmentById(id: string): Promise<FulfillmentUiRow | null> {
+    const found = INITIAL_FULFILLMENT_ROWS.find(
+      (r) => r.id === id || r.publicCode === id || r.orderId === id
+    );
+    return found ? { ...found } : null;
+  }
+
+  async getFulfillmentHealth(): Promise<FulfillmentOperationalHealth> {
+    return { ...INITIAL_FULFILLMENT_HEALTH };
+  }
+}
+
+export const defaultFulfillmentDataProvider = new MockAdminFulfillmentDataProvider();

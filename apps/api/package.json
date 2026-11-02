@@ -12,6 +12,7 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
+    "@sumistore/fulfillment": "workspace:*",
     "@sumistore/payments": "workspace:*",
     "@sumistore/payos": "workspace:*",
     "@sumistore/catalog": "workspace:*",
@@ -26,6 +27,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@sumistore/sumistore": "workspace:*",
     "tsx": "^4.19.2",
     "@types/pg": "^8.11.11",
     "@types/node": "^22.10.5"

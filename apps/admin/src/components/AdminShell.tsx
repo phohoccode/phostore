@@ -63,6 +63,7 @@ export function AdminShell({
           onClose={() => setSidebarOpen(false)}
           attentionCount={attentionCount}
           paymentReviewCount={3}
+          fulfillmentAttentionCount={3}
           isLowBalance={true}
         />
 

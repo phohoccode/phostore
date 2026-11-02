@@ -4,6 +4,7 @@ import { createCatalogRuntime } from '@sumistore/catalog';
 import { createSupabaseAdminVerifier } from './admin-auth.js';
 import { PaymentEngine } from '@sumistore/payments';
 import { SdkQrTestAdapter, testSdk } from '@sumistore/payos';
+import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 
 loadEnvFile();
 const env = parseEnv();
@@ -48,6 +49,7 @@ const payments =
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
   throw new Error('API_PORT must be 1..65535');
 const app = createApi({
+  ...(catalog && paymentLocal ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
   ...(payments ? { payments } : {}),
   catalog: catalog ? { repository: catalog.repository, sync: catalog.sync } : undefined,
   ...(catalog

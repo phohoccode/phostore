@@ -11,6 +11,8 @@
     "dev": "tsx watch src/index.ts"
   },
   "dependencies": {
+    "@sumistore/fulfillment": "workspace:*",
+    "@sumistore/sumistore": "workspace:*",
     "@sumistore/config": "workspace:*",
     "@sumistore/shared": "workspace:*",
     "@sumistore/database": "workspace:*"

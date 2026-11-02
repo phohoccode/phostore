@@ -19,6 +19,8 @@ import {
   AlertOctagon,
   ShieldCheck,
   QrCode,
+  Truck,
+  FileCheck2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { BotHealthBadge } from '@/components/StatusBadge';
@@ -367,6 +369,90 @@ export default function SettingsPage() {
               </div>
               <p className="text-[11px] text-amber-900/90 leading-snug">
                 Chặn mở thương mại chính thức cho đến khi bổ sung kênh Stars hoặc tách storefront web.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* P05 Operational Blockers & Safety Controls (Read-Only) */}
+        <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-subtle space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Truck className="w-4 h-4 text-brand-600" />
+                Cờ Chặn An Toàn Vận Hành & Mua Hàng (P05 Blockers)
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Các rào cản an toàn cấp kiến trúc ngăn chặn tổn thất tài chính khi chưa kiểm chứng đối tác
+              </p>
+            </div>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 uppercase">
+              Chỉ Đọc (Read-Only)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            {/* Live Purchase Execution Blocker */}
+            <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-rose-950 flex items-center gap-1.5">
+                  <Lock className="w-4 h-4 text-rose-600" />
+                  Lệnh Gọi Mua Thật (Live Purchase)
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-200 text-rose-900 border border-rose-300">
+                  PURCHASE_LIVE_DISABLED
+                </span>
+              </div>
+              <p className="text-[11px] text-rose-900/90 leading-snug">
+                Lệnh gọi POST mua hàng thật sang SumiStore bị khóa tuyệt đối. Chỉ kích hoạt khi Codex triển khai BFF xác thực và hệ thống lease job an toàn.
+              </p>
+            </div>
+
+            {/* Supplier Idempotency Verification Blocker */}
+            <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-amber-950 flex items-center gap-1.5">
+                  <FileCheck2 className="w-4 h-4 text-amber-700" />
+                  Idempotency Đối Tác (partner_ref)
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900 border border-amber-300">
+                  CHƯA XÁC MINH
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-900/90 leading-snug">
+                Cổng SumiStore Partner API v1 chưa có cam kết idempotency theo partner_ref. Cấm retry tự động khi gặp timeout để tránh trừ tiền kép.
+              </p>
+            </div>
+
+            {/* Worker Execution Mode */}
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <RefreshCw className="w-4 h-4 text-brand-600" />
+                  Chế Độ Worker Xử Lý Job
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
+                  WORKER_TEST_ONLY
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 leading-snug">
+                Worker chạy trên hàng đợi nội bộ PostgreSQL với cờ TEST_MODE; không tạo giao dịch tiền tệ thực tế.
+              </p>
+            </div>
+
+            {/* Invariant Policy Statement */}
+            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  Chính Sách Chống Gửi Trùng
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  DELIVERY_RETRY_ONLY
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 leading-snug">
+                Khi lỗi gửi tin nhắn Telegram xảy ra, chỉ cho phép thử gửi lại nội dung key đã lưu; tuyệt đối không mua lại sản phẩm mới từ nhà cung cấp.
               </p>
             </div>
           </div>
