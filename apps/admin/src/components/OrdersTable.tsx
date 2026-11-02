@@ -1,0 +1,308 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  Search,
+  Filter,
+  Eye,
+  Clock,
+  ArrowUpDown,
+  ShoppingBag,
+  User,
+  AlertCircle,
+} from 'lucide-react';
+import { AdminOrder, OrderStatus } from '@/types/dashboard-view';
+import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
+import { OrderStatusBadge } from './StatusBadge';
+import { EmptyState } from './EmptyState';
+
+interface OrdersTableProps {
+  orders: AdminOrder[];
+  onSelectOrder: (order: AdminOrder) => void;
+  initialFilter?: string;
+}
+
+export function OrdersTable({
+  orders,
+  onSelectOrder,
+  initialFilter = 'ALL',
+}: OrdersTableProps) {
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>(initialFilter);
+  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>('createdAt');
+  const [sortAsc, setSortAsc] = useState(false);
+
+  // Filter options
+  const filterTabs = [
+    { key: 'ALL', label: 'Tất cả' },
+    { key: 'ATTENTION', label: 'Cần chú ý', badge: orders.filter(o => o.status === 'RECONCILING' || o.status === 'PURCHASE_FAILED' || o.status === 'DELIVERY_FAILED' || o.status === 'REFUND_PENDING').length },
+    { key: 'RECONCILING', label: 'Cần đối soát' },
+    { key: 'DELIVERED', label: 'Đã giao' },
+    { key: 'PURCHASING', label: 'Đang mua' },
+    { key: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
+    { key: 'REFUNDED', label: 'Đã hoàn tiền' },
+  ];
+
+  const filteredOrders = orders.filter((order) => {
+    // Search match
+    const matchSearch =
+      !search.trim() ||
+      order.publicCode.toLowerCase().includes(search.toLowerCase()) ||
+      order.customerLabel.toLowerCase().includes(search.toLowerCase()) ||
+      order.productTitle.toLowerCase().includes(search.toLowerCase());
+
+    if (!matchSearch) return false;
+
+    // Tab filter match
+    if (statusFilter === 'ALL') return true;
+    if (statusFilter === 'ATTENTION') {
+      return (
+        order.status === 'RECONCILING' ||
+        order.status === 'PURCHASE_FAILED' ||
+        order.status === 'DELIVERY_FAILED' ||
+        order.status === 'REFUND_PENDING'
+      );
+    }
+    return order.status === statusFilter;
+  });
+
+  // Sort
+  const sortedOrders = [...filteredOrders].sort((a, b) => {
+    if (sortField === 'amountVnd') {
+      return sortAsc ? a.amountVnd - b.amountVnd : b.amountVnd - a.amountVnd;
+    }
+    // Default by date
+    const dateA = new Date(a.createdAt).getTime();
+    const dateB = new Date(b.createdAt).getTime();
+    return sortAsc ? dateA - dateB : dateB - dateA;
+  });
+
+  return (
+    <div className="space-y-4">
+      {/* Search and Filters Bar */}
+      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        {/* Search Input */}
+        <div className="relative flex-1 max-w-sm">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
+            className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-brand-500 transition-colors shadow-subtle"
+          />
+        </div>
+
+        {/* Status Tab Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+          {filterTabs.map((tab) => {
+            const isActive = statusFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                  isActive
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      isActive ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-800'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Content: Desktop Table & Mobile Cards */}
+      {sortedOrders.length === 0 ? (
+        <EmptyState
+          title="Không tìm thấy đơn hàng"
+          description={
+            search || statusFilter !== 'ALL'
+              ? 'Không có đơn nào khớp với bộ lọc hoặc từ khoá tìm kiếm hiện tại.'
+              : 'Hệ thống chưa ghi nhận đơn hàng nào.'
+          }
+          actionText={search || statusFilter !== 'ALL' ? 'Xoá bộ lọc' : undefined}
+          onAction={() => {
+            setSearch('');
+            setStatusFilter('ALL');
+          }}
+        />
+      ) : (
+        <>
+          {/* Desktop Table View */}
+          <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+                  <tr>
+                    <th scope="col" className="py-3 px-4">Mã đơn</th>
+                    <th scope="col" className="py-3 px-4">Khách hàng</th>
+                    <th scope="col" className="py-3 px-4">Sản phẩm</th>
+                    <th scope="col" className="py-3 px-4 text-center">SL</th>
+                    <th
+                      scope="col"
+                      className="py-3 px-4 cursor-pointer hover:text-slate-800"
+                      onClick={() => {
+                        if (sortField === 'amountVnd') setSortAsc(!sortAsc);
+                        else {
+                          setSortField('amountVnd');
+                          setSortAsc(false);
+                        }
+                      }}
+                    >
+                      <div className="flex items-center gap-1">
+                        <span>Số tiền</span>
+                        <ArrowUpDown className="w-3 h-3" />
+                      </div>
+                    </th>
+                    <th scope="col" className="py-3 px-4">Trạng thái</th>
+                    <th
+                      scope="col"
+                      className="py-3 px-4 cursor-pointer hover:text-slate-800"
+                      onClick={() => {
+                        if (sortField === 'createdAt') setSortAsc(!sortAsc);
+                        else {
+                          setSortField('createdAt');
+                          setSortAsc(false);
+                        }
+                      }}
+                    >
+                      <div className="flex items-center gap-1">
+                        <span>Thời gian</span>
+                        <ArrowUpDown className="w-3 h-3" />
+                      </div>
+                    </th>
+                    <th scope="col" className="py-3 px-4 text-right">Chi tiết</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {sortedOrders.map((order) => {
+                    const isAttention =
+                      order.status === 'RECONCILING' ||
+                      order.status === 'PURCHASE_FAILED' ||
+                      order.status === 'DELIVERY_FAILED' ||
+                      order.status === 'REFUND_PENDING';
+
+                    return (
+                      <tr
+                        key={order.id}
+                        onClick={() => onSelectOrder(order)}
+                        className={`hover:bg-slate-50/80 transition-colors cursor-pointer ${
+                          order.status === 'RECONCILING' ? 'bg-amber-50/30' : ''
+                        }`}
+                      >
+                        {/* Order Code */}
+                        <td className="py-3.5 px-4 font-mono font-semibold text-brand-700 whitespace-nowrap">
+                          {order.publicCode}
+                        </td>
+
+                        {/* Customer */}
+                        <td className="py-3.5 px-4 font-medium text-slate-800 whitespace-nowrap">
+                          {order.customerLabel}
+                        </td>
+
+                        {/* Product */}
+                        <td className="py-3.5 px-4 text-slate-700 max-w-xs truncate">
+                          {order.productTitle}
+                        </td>
+
+                        {/* Quantity */}
+                        <td className="py-3.5 px-4 text-center font-medium text-slate-600">
+                          {order.quantity}
+                        </td>
+
+                        {/* Amount */}
+                        <td className="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">
+                          {formatCurrencyVnd(order.amountVnd)}
+                        </td>
+
+                        {/* Status Badge */}
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <OrderStatusBadge status={order.status} />
+                        </td>
+
+                        {/* Created At */}
+                        <td className="py-3.5 px-4 text-slate-400 whitespace-nowrap">
+                          {formatShortDateTimeVi(order.createdAt)}
+                        </td>
+
+                        {/* Action link */}
+                        <td className="py-3.5 px-4 text-right">
+                          <button
+                            type="button"
+                            aria-label={`Xem chi tiết đơn ${order.publicCode}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectOrder(order);
+                            }}
+                            className="p-1 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-slate-100 transition-colors"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Card List View */}
+          <div className="md:hidden space-y-3">
+            {sortedOrders.map((order) => (
+              <div
+                key={order.id}
+                onClick={() => onSelectOrder(order)}
+                className={`p-4 rounded-2xl border bg-white shadow-subtle space-y-3 cursor-pointer active:scale-[0.99] transition-transform ${
+                  order.status === 'RECONCILING'
+                    ? 'border-amber-300 bg-amber-50/20'
+                    : 'border-slate-200'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-brand-700">
+                    {order.publicCode}
+                  </span>
+                  <OrderStatusBadge status={order.status} />
+                </div>
+
+                <div className="space-y-1">
+                  <h4 className="text-sm font-semibold text-slate-900 line-clamp-1">
+                    {order.productTitle}
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Khách: <span className="font-medium text-slate-700">{order.customerLabel}</span> • SL: {order.quantity}
+                  </p>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-900 text-sm">
+                    {formatCurrencyVnd(order.amountVnd)}
+                  </span>
+                  <span className="text-slate-400 text-[11px] flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    {formatShortDateTimeVi(order.createdAt)}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+

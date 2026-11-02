@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sumistore
+      POSTGRES_PASSWORD: sumistore_dev_only
+      POSTGRES_DB: sumistore
+    ports:
+      - "127.0.0.1:54329:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sumistore -d sumistore"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - sumistore_pgdata:/var/lib/postgresql/data
+volumes:
+  sumistore_pgdata:

@@ -2,10 +2,11 @@
 
 ## P01
 
-- [ ] Pin Node, pnpm, TypeScript, Next, grammY and SDK versions.
-- [ ] Create apps/packages workspace with strict config.
-- [ ] Add migrations, seed settings, disposable DB and RLS tests.
-- [ ] Add structured redacted logger, correlation IDs, health checks and live read-only provider checks.
+- [x] Pin Node 22.13.1, pnpm 10.34.5, TypeScript, grammY and SDK boundaries.
+- [x] Create apps/packages workspace with strict config.
+- [x] Add migrations, synthetic seed settings, disposable DB and RLS tests.
+- [x] Add structured redacted logger, correlation IDs, health checks and opt-in live read-only provider checks.
+- [x] Keep payment, supplier purchase, cancel, refund and webhook registration disabled.
 
 ## P02
 

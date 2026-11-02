@@ -1,7 +1,83 @@
-# SumiStore Telegram Bot - P00
+# SumiStore Telegram Bot - P01
 
-This workspace contains the P00 discovery, PRD, architecture and delivery plan for an independent VND payOS website plus a Telegram bot for menu, support, account linking, order lookup and notifications. P00 contains no runtime payment, purchase, checkout or dashboard business logic. Live read-only provider access is the intended integration mode after .env is supplied; no live transaction has been made.
+This workspace contains the P00 design and P01 backend foundation for an independent VND payOS website plus a Telegram bot. The supplier runtime factory uses real GET requests after credentials and consent are configured, with no mock fallback. payOS and supplier purchases remain disabled in P01; no live transaction has been made. Test mocks are explicitly instantiated only in tests; the Gemini-owned Admin demo is separate.
 
 Read [PRD](docs/PRD.md), [Architecture](docs/ARCHITECTURE.md), [API integration](docs/API_INTEGRATION.md), [API uncertainties](docs/API_UNCERTAINTIES.md), [Payment flow](docs/PAYMENT_FLOW.md), [Database](docs/DATABASE.md), [State machine](docs/ORDER_STATE_MACHINE.md), [Security](docs/SECURITY.md), [Plan](docs/PLAN.md), [Tasks](docs/TASKS.md), [Test plan](docs/TEST_PLAN.md) and [Risks](docs/RISKS.md).
 
 The in-bot payOS QR for digital goods is `COMPLIANCE_BLOCKED` under the Telegram Stars policy. The VND channel is an independent website; direct in-bot digital-goods checkout needs a separate Stars decision. Sources were fetched over HTTPS on 2026-11-02. Integration mode is `live`; details without evidence remain `UNVERIFIED`.
+
+## P01 foundation
+
+P01 adds the pnpm workspace, strict TypeScript packages, API/Bot/Worker boundaries, PostgreSQL migrations, AES-256-GCM utility, live read-only supplier diagnostic, health/readiness routes, and the shared admin contract. `apps/admin/**` is owned by Gemini and is not edited by Codex.
+
+Keep these flags disabled in `.env`:
+
+```env
+SALES_ENABLED=false
+LIVE_PURCHASE_ENABLED=false
+BOT_POLLING_ENABLED=false
+LIVE_READ_ONLY_CONSENT=false
+```
+
+On Windows PowerShell:
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+pnpm install
+pnpm typecheck
+pnpm lint
+pnpm build
+```
+
+Start local PostgreSQL with Docker Desktop:
+
+```powershell
+docker compose up -d postgres
+$env:LOCAL_DATABASE_URL='postgresql://sumistore:sumistore_dev_only@127.0.0.1:54329/sumistore'
+pnpm db:migrate
+pnpm db:seed
+pnpm --filter @sumistore/database test:integration
+pnpm test
+```
+
+The API runs at `http://127.0.0.1:3001/health` and `/ready`. It does not expose provider secrets or payment data. The bot remains disabled until `BOT_POLLING_ENABLED=true`; P01 never calls `setWebhook` and has no purchase or payment handler.
+
+To run the real supplier read-only diagnostic after checking `.env` locally, set consent in the current PowerShell session:
+
+```powershell
+$env:LIVE_READ_ONLY_CONSENT='true'
+pnpm live:read-only -- --live-read-only
+```
+
+It only calls documented GET endpoints and prints status, elapsed time, and shape counts. It fails closed without a key or consent and never creates a payment, purchases stock, cancels a link, refunds, or enables sales.
+
+See [P01 handoff contract](docs/P01_HANDOFF_CONTRACT.md), [decisions](docs/P01_DECISIONS.md), and [QA report](docs/P01_QA_REPORT.md).
+
+### Run the foundation processes
+
+Use separate PowerShell terminals from the repository root:
+
+```powershell
+pnpm dev:api
+pnpm dev:bot
+# The worker uses LOCAL_DATABASE_URL from the local DB setup above.
+pnpm dev:worker
+# Gemini's dashboard uses synthetic data only.
+pnpm dev:admin
+```
+
+`pnpm dev:bot` exits safely while polling is disabled. To deliberately test commands in your own development bot, set `BOT_POLLING_ENABLED=true` locally and keep the update mode `polling`. The bot checks `getWebhookInfo` and refuses to run if a remote webhook is active. It never registers or deletes a webhook.
+
+Run the database setup **before** `pnpm test`: the DB suite intentionally fails if no loopback test database is configured. Existing `.env` values are never overwritten by these instructions. `DATABASE_URL` is used by API readiness only; migrations/seed/tests require an explicit `LOCAL_DATABASE_URL` or `TEST_DATABASE_URL` and refuse remote hosts.
+
+The live diagnostic requires both the CLI flag and consent. Clear the session consent when finished:
+
+```powershell
+$env:LIVE_READ_ONLY_CONSENT='true'
+pnpm live:read-only -- --live-read-only
+Remove-Item Env:LIVE_READ_ONLY_CONSENT
+```
+
+For Ubuntu, use the same pnpm/Docker commands and set the local DB variable with `export LOCAL_DATABASE_URL='postgresql://sumistore:sumistore_dev_only@127.0.0.1:54329/sumistore'`. No application script contains a drive-specific path. Node is pinned in `.nvmrc`; activate it before installing.
+
+`pnpm test:smoke` checks real local HTTP health/readiness plus unauthenticated admin denial after the backend build. `pnpm format:check` and the root ESLint command exclude the Admin source tree. Use `pnpm -r --filter '!@sumistore/admin' build` for a Codex-only build during parallel UI work.

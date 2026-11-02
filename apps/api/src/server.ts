@@ -1,0 +1,198 @@
+import Fastify, {
+  LogController,
+  type FastifyBaseLogger,
+  type FastifyInstance,
+  type FastifyRequest,
+} from 'fastify';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { Pool } from 'pg';
+import pino from 'pino';
+import { z } from 'zod';
+
+export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
+export type ApiOptions = {
+  databaseUrl?: string;
+  readyTimeoutMs?: number;
+  checkDatabase?: () => Promise<void>;
+  telegramSecret?: string;
+  verifyAdmin?: (request: FastifyRequest) => Promise<AdminIdentity | null>;
+  logger?: FastifyBaseLogger;
+};
+
+export const LOG_REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'req.headers["x-partner-api-key"]',
+  'req.headers["x-telegram-bot-api-secret-token"]',
+  'body',
+  'req.body',
+  'res.body',
+  'password',
+  'token',
+  'apiKey',
+  'checksumKey',
+  'ciphertext',
+  'fulfillment',
+  'databaseUrl',
+];
+
+const requestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
+const telegramUpdateSchema = z.object({ update_id: z.number().int().nonnegative() }).passthrough();
+const uuidParamSchema = z.object({ id: z.string().uuid() });
+
+function sameSecret(expected: string | undefined, supplied: unknown): boolean {
+  if (!expected || typeof supplied !== 'string') return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(supplied);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function boundedCheck(check: () => Promise<void>, timeoutMs: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      check(),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('dependency_timeout')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export function createApi(options: ApiOptions = {}): FastifyInstance {
+  const timeoutMs = options.readyTimeoutMs ?? 1000;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) {
+    throw new Error('readiness timeout must be 1..10000 milliseconds');
+  }
+  const commonOptions = {
+    logController: new LogController({ disableRequestLogging: true }),
+    bodyLimit: 64 * 1024,
+    genReqId: (request: { headers: Record<string, unknown> }) => {
+      const parsed = requestIdSchema.safeParse(request.headers['x-request-id']);
+      return parsed.success ? parsed.data : randomUUID();
+    },
+  };
+  const logger: FastifyBaseLogger =
+    options.logger ?? pino({ level: 'info', redact: LOG_REDACT_PATHS });
+  const app = Fastify({ ...commonOptions, loggerInstance: logger });
+  const pool =
+    options.databaseUrl && !options.checkDatabase
+      ? new Pool({
+          connectionString: options.databaseUrl,
+          max: 1,
+          connectionTimeoutMillis: timeoutMs,
+          query_timeout: timeoutMs,
+          statement_timeout: timeoutMs,
+          idleTimeoutMillis: 1000,
+        })
+      : undefined;
+  const databaseCheck =
+    options.checkDatabase ??
+    (pool
+      ? async () => {
+          await pool.query('SELECT 1');
+        }
+      : undefined);
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('x-request-id', request.id);
+    reply.header('cache-control', 'no-store');
+    reply.header('x-content-type-options', 'nosniff');
+  });
+  app.addHook('onResponse', async (request, reply) => {
+    request.log.info(
+      {
+        requestId: request.id,
+        method: request.method,
+        route: request.routeOptions.url ?? 'unmatched',
+        statusCode: reply.statusCode,
+      },
+      'request completed',
+    );
+  });
+  app.setErrorHandler((error: Error & { statusCode?: number }, request: FastifyRequest, reply) => {
+    const status =
+      error.statusCode && error.statusCode >= 400 && error.statusCode < 500
+        ? error.statusCode
+        : 500;
+    // Do not log error messages, URLs, stacks or request payloads: provider errors may contain secrets.
+    request.log.error({ requestId: request.id, statusCode: status }, 'request failed');
+    reply.code(status).send({
+      error: status === 500 ? 'internal_error' : 'invalid_request',
+      requestId: request.id,
+    });
+  });
+  app.setNotFoundHandler((request, reply) => {
+    reply.code(404).send({ error: 'not_found', requestId: request.id });
+  });
+
+  app.get('/health', async (request) => ({
+    status: 'ok',
+    service: 'api',
+    requestId: request.id,
+    timestamp: new Date().toISOString(),
+  }));
+  app.get('/ready', async (request, reply) => {
+    if (!databaseCheck) {
+      return reply
+        .code(503)
+        .send({ status: 'not_ready', database: 'not_configured', requestId: request.id });
+    }
+    try {
+      await boundedCheck(databaseCheck, timeoutMs);
+      return { status: 'ready', database: 'available', requestId: request.id };
+    } catch {
+      return reply
+        .code(503)
+        .send({ status: 'not_ready', database: 'unavailable', requestId: request.id });
+    }
+  });
+
+  app.register(
+    async (admin: FastifyInstance) => {
+      admin.addHook('onRequest', async (request: FastifyRequest, reply) => {
+        const identity = await options.verifyAdmin?.(request);
+        if (!identity || !['admin', 'owner'].includes(identity.role)) {
+          return reply.code(401).send({ error: 'admin_auth_required', requestId: request.id });
+        }
+      });
+      admin.get('/status', async (_request: FastifyRequest, reply) =>
+        reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' }),
+      );
+      admin.get('/orders/:id', async (request: FastifyRequest, reply) => {
+        if (!uuidParamSchema.safeParse(request.params).success) {
+          return reply.code(400).send({ error: 'invalid_order_id', requestId: request.id });
+        }
+        return reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' });
+      });
+    },
+    { prefix: '/admin' },
+  );
+
+  app.post('/webhooks/telegram', async (request: FastifyRequest, reply) => {
+    if (!options.telegramSecret) {
+      return reply.code(503).send({ error: 'telegram_webhook_not_configured' });
+    }
+    if (!sameSecret(options.telegramSecret, request.headers['x-telegram-bot-api-secret-token'])) {
+      return reply.code(401).send({ error: 'telegram_secret_invalid' });
+    }
+    if (!telegramUpdateSchema.safeParse(request.body).success) {
+      return reply.code(400).send({ error: 'invalid_telegram_update' });
+    }
+    // Intentional P01 boundary: do not acknowledge or process updates until durable inbox is wired.
+    return reply.code(503).send({ error: 'telegram_processing_disabled', phase: 'P01' });
+  });
+  app.post('/webhooks/payos', async (_request: FastifyRequest, reply) => {
+    // No payment state is written; signature verification and inbox handling belong to P04.
+    return reply.code(503).send({ error: 'payment_processing_disabled', phase: 'P01' });
+  });
+  app.post('/checkout', async (_request: FastifyRequest, reply) =>
+    reply.code(503).send({ error: 'sales_disabled', phase: 'P01' }),
+  );
+  app.addHook('onClose', async () => {
+    await pool?.end();
+  });
+  return app;
+}

@@ -1,0 +1,92 @@
+import type { Pool } from '@sumistore/database';
+import {
+  claimJob,
+  completeJob,
+  failJob,
+  heartbeat,
+  recoverExpiredJobs,
+  retryBackoffMs,
+  type ClaimedJob,
+  type JobKind,
+} from '@sumistore/database';
+
+export type FoundationHandler = (job: ClaimedJob, signal: AbortSignal) => Promise<void>;
+export type RunnerOptions = {
+  pool: Pool;
+  workerId: string;
+  handlers: Partial<Record<JobKind, FoundationHandler>>;
+  leaseSeconds?: number;
+  heartbeatSeconds?: number;
+  pollMs?: number;
+};
+export function createWorkerRunner(options: RunnerOptions) {
+  if (options.handlers.PURCHASE) throw new Error('P01_LIVE_PURCHASE_DISABLED');
+  const leaseSeconds = options.leaseSeconds ?? 60;
+  const heartbeatSeconds = options.heartbeatSeconds ?? 15;
+  if (heartbeatSeconds <= 0 || heartbeatSeconds >= leaseSeconds)
+    throw new Error('heartbeat interval must be shorter than lease');
+  const controller = new AbortController();
+  let running: Promise<void> | undefined;
+  const kinds = Object.keys(options.handlers) as JobKind[];
+  async function tick(): Promise<boolean> {
+    await recoverExpiredJobs(options.pool);
+    if (!kinds.length || controller.signal.aborted) return false;
+    const job = await claimJob(options.pool, options.workerId, kinds, leaseSeconds);
+    if (!job) return false;
+    let fenceLost = false;
+    const timer = setInterval(() => {
+      void heartbeat(options.pool, job, leaseSeconds)
+        .then((ok) => {
+          if (!ok) fenceLost = true;
+        })
+        .catch(() => {
+          fenceLost = true;
+        });
+    }, heartbeatSeconds * 1000);
+    try {
+      const handler = options.handlers[job.kind];
+      if (!handler) throw new Error('HANDLER_NOT_REGISTERED');
+      await handler(job, controller.signal);
+      if (controller.signal.aborted)
+        await failJob(options.pool, job, 'SHUTDOWN_RELEASE', new Date());
+      else if (!fenceLost) await completeJob(options.pool, job);
+    } catch {
+      if (!fenceLost)
+        await failJob(
+          options.pool,
+          job,
+          'HANDLER_FAILED',
+          new Date(Date.now() + retryBackoffMs(job.attempts)),
+        );
+    } finally {
+      clearInterval(timer);
+    }
+    return true;
+  }
+  return {
+    tick,
+    start(): Promise<void> {
+      if (running) return running;
+      running = (async () => {
+        while (!controller.signal.aborted) {
+          await tick();
+          if (!controller.signal.aborted)
+            await new Promise<void>((resolve) => {
+              const finish = () => {
+                clearTimeout(timer);
+                controller.signal.removeEventListener('abort', finish);
+                resolve();
+              };
+              const timer = setTimeout(finish, options.pollMs ?? 1000);
+              controller.signal.addEventListener('abort', finish, { once: true });
+            });
+        }
+      })();
+      return running;
+    },
+    async stop(): Promise<void> {
+      controller.abort();
+      await running;
+    },
+  };
+}

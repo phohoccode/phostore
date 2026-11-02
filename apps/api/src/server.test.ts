@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Writable } from 'node:stream';
+import pino from 'pino';
+import { createApi, LOG_REDACT_PATHS } from './server.js';
+
+const quiet = () => pino({ level: 'silent' });
+
+test('health is safe, has a request ID and makes no network request', async () => {
+  const app = createApi({ logger: quiet() });
+  try {
+    const response = await app.inject({ method: 'GET', url: '/health?token=secret' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().status, 'ok');
+    assert.ok(response.headers['x-request-id']);
+    assert.doesNotMatch(response.body, /secret|postgres|key|token|customer/);
+    const supplied = await app.inject({
+      method: 'GET',
+      url: '/health',
+      headers: { 'x-request-id': 'safe-request-123' },
+    });
+    assert.equal(supplied.headers['x-request-id'], 'safe-request-123');
+  } finally {
+    await app.close();
+  }
+});
+
+test('ready checks actual dependency result, not merely presence of URL', async () => {
+  let calls = 0;
+  const app = createApi({
+    logger: quiet(),
+    checkDatabase: async () => {
+      calls += 1;
+    },
+  });
+  try {
+    const response = await app.inject({ method: 'GET', url: '/ready' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().database, 'available');
+    assert.equal(calls, 1);
+  } finally {
+    await app.close();
+  }
+});
+
+test('missing DB, dependency error and dependency timeout are safe 503 responses', async () => {
+  for (const options of [
+    {},
+    {
+      checkDatabase: async () => {
+        throw new Error('postgres://private:password@host/database');
+      },
+    },
+    { readyTimeoutMs: 15, checkDatabase: async () => new Promise<void>(() => undefined) },
+  ]) {
+    const app = createApi({ ...options, logger: quiet() });
+    try {
+      const response = await app.inject({ method: 'GET', url: '/ready' });
+      assert.equal(response.statusCode, 503);
+      assert.doesNotMatch(response.body, /postgres|private|password|host|database\//);
+    } finally {
+      await app.close();
+    }
+  }
+});
+
+test('admin boundary denies spoofed headers and never publishes costs', async () => {
+  const app = createApi({ logger: quiet() });
+  try {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/admin/status',
+      headers: { 'x-admin-role': 'owner', 'x-admin-subject': 'user' },
+    });
+    assert.equal(response.statusCode, 401);
+    assert.doesNotMatch(response.body, /supplierCost|BalanceVnd|credentials/);
+    const publicResponse = await app.inject({ method: 'GET', url: '/products' });
+    assert.equal(publicResponse.statusCode, 404);
+  } finally {
+    await app.close();
+  }
+});
+
+test('Zod validates admin route parameters after verified session boundary', async () => {
+  const app = createApi({
+    logger: quiet(),
+    verifyAdmin: async () => ({ subject: 'local-test', role: 'admin' }),
+  });
+  try {
+    assert.equal(
+      (await app.inject({ method: 'GET', url: '/admin/orders/not-a-uuid' })).statusCode,
+      400,
+    );
+    assert.equal(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/admin/orders/00000000-0000-4000-8000-000000000001',
+        })
+      ).statusCode,
+      501,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('webhooks and checkout remain disabled; Telegram secret is checked', async () => {
+  const app = createApi({ logger: quiet(), telegramSecret: 'test-webhook-secret' });
+  try {
+    for (const secret of [undefined, 'wrong-secret']) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/webhooks/telegram',
+        ...(secret ? { headers: { 'x-telegram-bot-api-secret-token': secret } } : {}),
+        payload: { update_id: 1 },
+      });
+      assert.equal(response.statusCode, 401);
+    }
+    assert.equal(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/webhooks/telegram',
+          headers: { 'x-telegram-bot-api-secret-token': 'test-webhook-secret' },
+          payload: { update_id: 'invalid' },
+        })
+      ).statusCode,
+      400,
+    );
+    assert.equal(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/webhooks/telegram',
+          headers: { 'x-telegram-bot-api-secret-token': 'test-webhook-secret' },
+          payload: { update_id: 1 },
+        })
+      ).statusCode,
+      503,
+    );
+    assert.equal(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/webhooks/payos',
+          payload: { signature: 'unused' },
+        })
+      ).statusCode,
+      503,
+    );
+    assert.equal(
+      (await app.inject({ method: 'POST', url: '/checkout', payload: {} })).statusCode,
+      503,
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+test('logs omit webhook bodies, query values, secret headers and error messages', async () => {
+  let output = '';
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      output += String(chunk);
+      callback();
+    },
+  });
+  const logger = pino({ level: 'info', redact: LOG_REDACT_PATHS }, stream);
+  const app = createApi({
+    logger,
+    verifyAdmin: async () => {
+      throw new Error('secret-provider-error');
+    },
+  });
+  try {
+    await app.inject({
+      method: 'POST',
+      url: '/webhooks/payos?key=secret-query',
+      headers: { authorization: 'Bearer secret-auth' },
+      payload: { account: 'secret-account', signature: 'secret-signature' },
+    });
+    const error = await app.inject({ method: 'GET', url: '/admin/status' });
+    assert.equal(error.statusCode, 500);
+    assert.doesNotMatch(error.body, /secret-provider-error/);
+    assert.doesNotMatch(
+      output,
+      /secret-query|secret-auth|secret-account|secret-signature|secret-provider-error/,
+    );
+  } finally {
+    await app.close();
+  }
+});
