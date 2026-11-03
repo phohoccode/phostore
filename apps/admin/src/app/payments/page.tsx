@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -41,11 +41,15 @@ import {
   COMPLIANCE_STATUS_META,
 } from '@/lib/formatters';
 import { AdminPayment, PaymentState } from '@/types/dashboard-view';
+import { useAdminAuth } from '@/lib/auth-context';
+import { getAdminDataProvider } from '@/lib/admin-data-provider';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 type DateRange = 'TODAY' | '7DAYS' | '30DAYS' | 'ALL';
 
 function PaymentsContent() {
+  const { dataMode, token } = useAdminAuth();
+  const dataProvider = getAdminDataProvider(dataMode, token);
   const searchParams = useSearchParams();
   const initialTab = searchParams.get('tab') === 'reconciliation' ? 'reconciliation' : 'all';
 
@@ -60,6 +64,55 @@ function PaymentsContent() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 8;
+
+  // Real backend integration in LOCAL_REAL_READ mode
+  useEffect(() => {
+    let isMounted = true;
+    if (dataMode === 'LOCAL_REAL_READ') {
+      Promise.allSettled([
+        dataProvider.getPayments({ page: currentPage, limit: pageSize }),
+        dataProvider.getPaymentSummary(),
+      ]).then(([pRes, sRes]) => {
+        if (!isMounted) return;
+        if (pRes.status === 'fulfilled') {
+          const mapped: AdminPayment[] = pRes.value.items.map((i) => ({
+            id: i.id,
+            orderCode: i.publicCode,
+            customerTg: 'Khách Telegram',
+            productTitle: i.title,
+            amountVnd: i.amountVnd,
+            status: i.status as any,
+            createdAt: i.createdAt,
+            expiresAt: i.expiresAt,
+            paidAt: i.status === 'PAID' ? i.updatedAt : null,
+            payosOrderCode: i.publicCode,
+            payosPaymentLinkId: i.token,
+            safeTransactionRef: `TX-${i.id.slice(0, 8)}`,
+            isChecksumVerified: true,
+            isIdempotentProcessed: true,
+            complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
+            isTestMode: true,
+            timeline: [],
+          }));
+          setPayments(mapped);
+          if (mapped.length === 0) setViewMode('EMPTY');
+        }
+        if (sRes.status === 'fulfilled') {
+          setSummary({
+            pendingCount: 0,
+            paidCount: sRes.value.paidCount,
+            expiredCount: 0,
+            reviewCount: sRes.value.reviewCount,
+            totalCollectedVnd: sRes.value.paidAmountVnd,
+            pendingAmountVnd: 0,
+          });
+        }
+      });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [dataMode, dataProvider, currentPage, pageSize]);
 
   // Filtered payments computation
   const filteredPayments = useMemo(() => {

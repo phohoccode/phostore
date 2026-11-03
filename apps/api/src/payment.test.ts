@@ -4,6 +4,7 @@ import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { PaymentEngine } from '@sumistore/payments';
 import { SdkQrTestAdapter, testSdk } from '@sumistore/payos';
+import type { PaymentHealth, PaymentPage } from '@sumistore/contracts';
 import { createApi } from './server.js';
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
@@ -50,9 +51,12 @@ test('payment admin reads require inherited auth, accept bounded filters and exp
     const headers = { authorization: 'Bearer test-admin' };
     const page = await app.inject({ url: '/admin/payments?page=1&limit=1', headers });
     assert.equal(page.statusCode, 200);
-    assert.deepEqual(page.json().data.items, []);
-    assert.equal(page.json().data.total, 0);
-    const health = (await app.inject({ url: '/admin/payments/health', headers })).json().data;
+    const paymentPage: PaymentPage = page.json().data;
+    assert.deepEqual(paymentPage.items, []);
+    assert.equal(paymentPage.total, 0);
+    const health: PaymentHealth = (
+      await app.inject({ url: '/admin/payments/health', headers })
+    ).json().data;
     assert.equal(health.liveEnabled, false);
     assert.equal(health.policy, 'PLATFORM_COMPLIANCE_BLOCKED');
     assert.equal(health.lastEventAt, null);

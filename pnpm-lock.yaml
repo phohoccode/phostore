@@ -223,6 +223,19 @@ importers:
         specifier: ^4.19.2
         version: 4.23.15
 
+  packages/admin-server:
+    dependencies:
+      '@sumistore/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.7
+        version: 22.20.5
+      tsx:
+        specifier: ^4.19.2
+        version: 4.23.15
+
   packages/catalog:
     dependencies:
       '@sumistore/config':

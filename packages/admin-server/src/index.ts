@@ -1,0 +1,338 @@
+import { randomUUID } from 'node:crypto';
+import type {
+  AdminPaymentDetail,
+  CatalogCategoryDto,
+  CatalogHealthDto,
+  CatalogProductDto,
+  CatalogProductPage,
+  CatalogSyncRunDto,
+  CatalogWalletDto,
+  FulfillmentDetail,
+  FulfillmentHealth,
+  FulfillmentMetrics,
+  FulfillmentPage,
+  FulfillmentStatus,
+  PaymentHealth,
+  PaymentMetrics,
+  PaymentPage,
+  PaymentStatus,
+} from '@sumistore/contracts';
+
+export type AdminAccessToken = {
+  accessToken: string;
+  expiresAt?: number | undefined;
+};
+export type AdminSession = AdminAccessToken & {
+  source: 'SERVER_SESSION';
+};
+/**
+ * Adapter boundary for Next/Supabase SSR. Implement this with the framework's
+ * HttpOnly cookie session reader; never put the access token in localStorage or
+ * pass a service-role key here.
+ */
+export type AdminSessionSource = {
+  getAccessToken(): Promise<AdminAccessToken | string | null>;
+  refresh?(): Promise<AdminAccessToken | string | null>;
+  signOut?(): Promise<void>;
+};
+
+export class AdminServerAuthError extends Error {
+  readonly code = 'ADMIN_AUTH_REQUIRED';
+  readonly statusCode = 401;
+  constructor(readonly requestId: string | null = null) {
+    super('ADMIN_AUTH_REQUIRED');
+  }
+}
+export class AdminServerApiError extends Error {
+  constructor(
+    readonly code: string,
+    readonly statusCode: number,
+    readonly requestId: string | null,
+  ) {
+    super(code);
+  }
+}
+export type CatalogProductQuery = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  categoryId?: string;
+  status?: CatalogProductDto['status'];
+};
+export type CatalogProductPatch = {
+  version: number;
+  title?: string;
+  description?: string | null;
+  salePriceVnd?: number | null;
+  isPublished?: boolean;
+  sortOrder?: number;
+  minimumMarginBps?: number;
+};
+export type CatalogSyncInput =
+  | { kind: 'FULL' }
+  | { kind: 'BALANCE' }
+  | { kind: 'PRODUCT'; productId: string }
+  | { kind: 'PARTIAL'; search?: string; categoryId?: string; inStockOnly?: boolean };
+export type CatalogSyncStart = { id: string; status: 'RUNNING' };
+export type PaymentQuery = { page?: number; limit?: number; status?: PaymentStatus };
+export type FulfillmentQuery = {
+  page?: number;
+  limit?: number;
+  status?: FulfillmentStatus;
+};
+export type ReconciliationQuery = { page?: number; limit?: number };
+
+const accessTokenPattern = /^[A-Za-z0-9._~-]{20,8192}$/;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const safePathSegment = (value: string, label: string) => {
+  if (!uuidPattern.test(value)) throw new AdminServerApiError(`INVALID_${label}`, 400, null);
+  return value;
+};
+const normalizeSession = (value: AdminAccessToken | string | null): AdminSession | null => {
+  if (value === null) return null;
+  const session = typeof value === 'string' ? { accessToken: value } : value;
+  if (!session || !accessTokenPattern.test(session.accessToken)) return null;
+  return { ...session, source: 'SERVER_SESSION' };
+};
+
+export async function getAdminSession(source: AdminSessionSource): Promise<AdminSession | null> {
+  return normalizeSession(await source.getAccessToken());
+}
+export async function requireAdmin(source: AdminSessionSource): Promise<AdminSession> {
+  const session = await getAdminSession(source);
+  if (!session) throw new AdminServerAuthError();
+  return session;
+}
+export async function signOutAdmin(source: AdminSessionSource): Promise<void> {
+  await source.signOut?.();
+}
+
+export type AdminServerClientOptions = {
+  apiOrigin: string;
+  session: AdminSessionSource;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  maxGetRetries?: number;
+};
+type Envelope<T> = { data: T; requestId?: string };
+type ErrorBody = { error?: { code?: unknown } | string; requestId?: unknown };
+
+function validateOrigin(origin: string): URL {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    throw new Error('ADMIN_API_ORIGIN_INVALID');
+  }
+  const local = new Set(['localhost', '127.0.0.1', '[::1]']);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local.has(url.hostname)))
+    throw new Error('ADMIN_API_ORIGIN_MUST_BE_HTTPS');
+  if (url.username || url.password || url.search || url.hash)
+    throw new Error('ADMIN_API_ORIGIN_MUST_NOT_CONTAIN_CREDENTIALS');
+  return new URL(url.origin + (url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '')));
+}
+function queryString(values: Record<string, string | number | boolean | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(values))
+    if (value !== undefined) query.set(key, String(value));
+  const text = query.toString();
+  return text ? `?${text}` : '';
+}
+function retryAfter(value: string | null): number {
+  const seconds = value ? Number(value) : 0;
+  return Number.isInteger(seconds) && seconds >= 0 && seconds <= 5 ? seconds * 1000 : 0;
+}
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+async function sleep(ms: number) {
+  if (ms > 0) await new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
+
+export class AdminServerClient {
+  private readonly origin: URL;
+  private readonly fetchImpl: typeof fetch;
+  private readonly timeoutMs: number;
+  private readonly maxGetRetries: number;
+  constructor(private readonly options: AdminServerClientOptions) {
+    this.origin = validateOrigin(options.apiOrigin);
+    this.fetchImpl = options.fetchImpl ?? fetch;
+    this.timeoutMs = options.timeoutMs ?? 5000;
+    this.maxGetRetries = options.maxGetRetries ?? 1;
+    if (!Number.isInteger(this.timeoutMs) || this.timeoutMs < 250 || this.timeoutMs > 30000)
+      throw new Error('ADMIN_API_TIMEOUT_INVALID');
+    if (!Number.isInteger(this.maxGetRetries) || this.maxGetRetries < 0 || this.maxGetRetries > 2)
+      throw new Error('ADMIN_API_RETRY_INVALID');
+  }
+  async getAdminSession() {
+    return getAdminSession(this.options.session);
+  }
+  async requireAdmin(): Promise<AdminSession> {
+    const session = await requireAdmin(this.options.session);
+    // This GET is the backend membership/role check; local cookie presence is not authorization.
+    await this.getCatalogHealth(session);
+    return session;
+  }
+  async signOut() {
+    return signOutAdmin(this.options.session);
+  }
+  private async request<T>(
+    method: 'GET' | 'PATCH' | 'POST',
+    path: string,
+    session?: AdminSession,
+    body?: unknown,
+  ): Promise<T> {
+    let current = session ?? (await requireAdmin(this.options.session));
+    const url = new URL(path.replace(/^\//, ''), `${this.origin.toString().replace(/\/$/, '')}/`);
+    const attempts = method === 'GET' ? this.maxGetRetries + 1 : 1;
+    let refreshed = false;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      let response: Response;
+      try {
+        response = await this.fetchImpl(url, {
+          method,
+          redirect: 'error',
+          cache: 'no-store',
+          signal: AbortSignal.timeout(this.timeoutMs),
+          headers: {
+            accept: 'application/json',
+            authorization: `Bearer ${current.accessToken}`,
+            'x-request-id': randomUUID(),
+            ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      } catch {
+        if (method === 'GET' && attempt + 1 < attempts) {
+          await sleep(100 * (attempt + 1));
+          continue;
+        }
+        throw new AdminServerApiError('ADMIN_NETWORK_ERROR', 503, null);
+      }
+      if (response.ok) {
+        try {
+          const candidate: unknown = await response.json();
+          if (!candidate || typeof candidate !== 'object' || !('data' in candidate)) {
+            const record =
+              candidate && typeof candidate === 'object'
+                ? (candidate as Record<string, unknown>)
+                : {};
+            const requestId = typeof record.requestId === 'string' ? record.requestId : null;
+            throw new AdminServerApiError('ADMIN_INVALID_RESPONSE', 502, requestId);
+          }
+          return (candidate as Envelope<T>).data;
+        } catch (error) {
+          if (error instanceof AdminServerApiError) throw error;
+          throw new AdminServerApiError('ADMIN_INVALID_RESPONSE', 502, null);
+        }
+      }
+      if (
+        response.status === 401 &&
+        method === 'GET' &&
+        !refreshed &&
+        this.options.session.refresh
+      ) {
+        refreshed = true;
+        const next = normalizeSession(await this.options.session.refresh());
+        if (next) {
+          current = next;
+          continue;
+        }
+      }
+      if (method === 'GET' && isRetryableStatus(response.status) && attempt + 1 < attempts) {
+        await sleep(retryAfter(response.headers.get('retry-after')) || 100 * (attempt + 1));
+        continue;
+      }
+      let parsed: ErrorBody = {};
+      try {
+        parsed = (await response.json()) as ErrorBody;
+      } catch {
+        /* Safe generic error below. */
+      }
+      const error = typeof parsed.error === 'string' ? parsed.error : parsed.error?.code;
+      if (response.status === 401)
+        throw new AdminServerAuthError(
+          typeof parsed.requestId === 'string' ? parsed.requestId : null,
+        );
+      throw new AdminServerApiError(
+        typeof error === 'string' && /^[A-Z0-9_]{1,80}$/.test(error)
+          ? error
+          : 'ADMIN_REQUEST_FAILED',
+        response.status,
+        typeof parsed.requestId === 'string' ? parsed.requestId : null,
+      );
+    }
+    throw new AdminServerApiError('ADMIN_REQUEST_FAILED', 503, null);
+  }
+  private async get<T>(path: string): Promise<T> {
+    return this.request('GET', path);
+  }
+  async getCatalogCategories(): Promise<CatalogCategoryDto[]> {
+    return this.get('/admin/catalog/categories');
+  }
+  async getCatalogProducts(input: CatalogProductQuery = {}): Promise<CatalogProductPage> {
+    return this.get(`/admin/catalog/products${queryString(input)}`);
+  }
+  async getCatalogProduct(id: string): Promise<CatalogProductDto> {
+    return this.get(`/admin/catalog/products/${safePathSegment(id, 'PRODUCT_ID')}`);
+  }
+  async updateCatalogProduct(id: string, patch: CatalogProductPatch): Promise<CatalogProductDto> {
+    if (!Number.isInteger(patch.version) || patch.version < 1)
+      throw new AdminServerApiError('INVALID_PRODUCT_PATCH', 400, null);
+    return this.request(
+      'PATCH',
+      `/admin/catalog/products/${safePathSegment(id, 'PRODUCT_ID')}`,
+      undefined,
+      patch,
+    );
+  }
+  async startCatalogSync(input: CatalogSyncInput): Promise<CatalogSyncStart> {
+    return this.request('POST', '/admin/catalog/sync-runs', undefined, input);
+  }
+  async getCatalogSyncRun(id: string): Promise<CatalogSyncRunDto> {
+    return this.get<CatalogSyncRunDto>(
+      `/admin/catalog/sync-runs/${safePathSegment(id, 'SYNC_ID')}`,
+    );
+  }
+  async getWallet(): Promise<CatalogWalletDto> {
+    return this.get('/admin/supplier/wallet');
+  }
+  async getCatalogHealth(session?: AdminSession): Promise<CatalogHealthDto> {
+    return this.request('GET', '/admin/catalog/health', session);
+  }
+  async listPayments(input: PaymentQuery = {}): Promise<PaymentPage> {
+    return this.get(`/admin/payments${queryString(input)}`);
+  }
+  async getPayment(id: string): Promise<AdminPaymentDetail> {
+    return this.get(`/admin/payments/${safePathSegment(id, 'PAYMENT_ID')}`);
+  }
+  async getPaymentHealth(): Promise<PaymentHealth> {
+    return this.get('/admin/payments/health');
+  }
+  async getPaymentMetrics(): Promise<PaymentMetrics> {
+    return this.get('/admin/payments/summary');
+  }
+  async getPaymentReconciliation(input: ReconciliationQuery = {}): Promise<PaymentPage> {
+    return this.get(`/admin/payments/reconciliation${queryString(input)}`);
+  }
+  async listFulfillments(input: FulfillmentQuery = {}): Promise<FulfillmentPage> {
+    return this.get(`/admin/fulfillment${queryString(input)}`);
+  }
+  async getFulfillment(id: string): Promise<FulfillmentDetail> {
+    return this.get(`/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}`);
+  }
+  async getFulfillmentHealth(): Promise<FulfillmentHealth> {
+    return this.get('/admin/fulfillment/health');
+  }
+  async getFulfillmentMetrics(): Promise<FulfillmentMetrics> {
+    return this.get('/admin/fulfillment/metrics');
+  }
+  async getFulfillmentReconciliation(input: ReconciliationQuery = {}): Promise<FulfillmentPage> {
+    return this.get(`/admin/fulfillment/reconciliation${queryString(input)}`);
+  }
+}
+
+export function createAdminServerClient(options: AdminServerClientOptions): AdminServerClient {
+  if (typeof window !== 'undefined') throw new Error('ADMIN_SERVER_ONLY');
+  return new AdminServerClient(options);
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Package,
   Search,
@@ -20,6 +20,9 @@ import {
   AlertTriangle,
   Layers,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { ProductStatusBadge } from '@/components/StatusBadge';
@@ -28,7 +31,6 @@ import { KpiCard } from '@/components/KpiCard';
 import { LoadingSkeletonTable } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { INITIAL_PRODUCTS, INITIAL_SYNC_INFO } from '@/lib/mock-dashboard';
 import {
   formatCurrencyVnd,
   formatDateTimeVi,
@@ -37,17 +39,43 @@ import {
   SYNC_STATE_META,
 } from '@/lib/formatters';
 import { AdminProduct, ProductStatus, SyncState, CatalogSyncInfo } from '@/types/dashboard-view';
+import { useAdminAuth } from '@/lib/auth-context';
+import {
+  getAdminDataProvider,
+  CatalogCategory,
+  AdminConflictError,
+  AdminAuthRequiredError,
+} from '@/lib/admin-data-provider';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 type FilterTab = 'ALL' | 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNPRICED' | 'ATTENTION';
 type SortField = 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
 
 export default function ProductsPage() {
+  const { dataMode, token } = useAdminAuth();
+  const dataProvider = getAdminDataProvider(dataMode, token);
+
   const [viewMode, setViewMode] = useState<ViewMode>('NORMAL');
-  const [products, setProducts] = useState<AdminProduct[]>(INITIAL_PRODUCTS);
-  const [syncInfo, setSyncInfo] = useState<CatalogSyncInfo>(INITIAL_SYNC_INFO);
+  const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [limit] = useState(25);
+  const [categoriesList, setCategoriesList] = useState<CatalogCategory[]>([]);
+
+  const [syncInfo, setSyncInfo] = useState<CatalogSyncInfo>({
+    status: 'idle',
+    lastSyncedAt: new Date().toISOString(),
+    totalItems: 0,
+    activeItems: 0,
+    outOfStockItems: 0,
+    attentionItems: 0,
+    message: 'Chưa chạy đồng bộ danh mục trong phiên này.',
+  });
+
   const [selectedProduct, setSelectedProduct] = useState<AdminProduct | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [conflictError, setConflictError] = useState<string | null>(null);
 
   // Filters & Search
   const [search, setSearch] = useState('');
@@ -56,8 +84,90 @@ export default function ProductsPage() {
   const [sortField, setSortField] = useState<SortField>('default');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Poll timer ref for sync run
+  const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Load products from data provider
+  const fetchProducts = useCallback(async () => {
+    setViewMode((prev) => (prev === 'NORMAL' ? 'NORMAL' : prev));
+    try {
+      const res = await dataProvider.getCatalogProducts({
+        page,
+        limit,
+        search: search.trim() || undefined,
+        categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
+        status: statusFilter === 'ALL' || statusFilter === 'UNPRICED' || statusFilter === 'ATTENTION' ? undefined : statusFilter,
+      });
+
+      // Transform CatalogProductDto to AdminProduct
+      const mapped: AdminProduct[] = res.items.map((item) => ({
+        id: item.id,
+        title: item.title,
+        categoryName: item.categoryName,
+        salePriceVnd: item.salePriceVnd ?? 0,
+        supplierCostVnd: item.supplierCostVnd,
+        availableStock: item.availableStock,
+        status: item.status,
+        lastSyncedAt: item.lastSyncedAt,
+        customTitle: item.title,
+        description: item.description || undefined,
+        isPriceConfigured: item.salePriceVnd !== null && item.salePriceVnd > 0,
+        supplierPriceChangeNote: null,
+        marginWarning: item.warnings.includes('MARGIN_BELOW_MINIMUM') ? 'Tỷ suất thấp < 15%' : null,
+      }));
+
+      setProducts(mapped);
+      setTotalCount(res.total);
+
+      // Also update syncInfo item counts
+      setSyncInfo((prev) => ({
+        ...prev,
+        totalItems: res.total,
+        activeItems: mapped.filter((p) => p.status === 'ACTIVE').length,
+        outOfStockItems: mapped.filter((p) => p.status === 'OUT_OF_STOCK' || p.availableStock === 0).length,
+      }));
+
+      if (res.total === 0 && !search && selectedCategory === 'ALL' && statusFilter === 'ALL') {
+        setViewMode('EMPTY');
+      } else {
+        setViewMode('NORMAL');
+      }
+    } catch (err: unknown) {
+      if (err instanceof AdminAuthRequiredError) {
+        // Will be handled by AuthGuard
+        return;
+      }
+      setViewMode('ERROR');
+    }
+  }, [dataProvider, page, limit, search, selectedCategory, statusFilter]);
+
+  // Load categories
+  useEffect(() => {
+    let isMounted = true;
+    dataProvider.getCatalogCategories().then((cats) => {
+      if (isMounted) setCategoriesList(cats);
+    }).catch(() => {
+      // ignore
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [dataProvider]);
+
+  // Reload products whenever query parameters change
+  useEffect(() => {
+    fetchProducts();
+  }, [fetchProducts]);
+
+  // Cleanup polling timer on unmount
+  useEffect(() => {
+    return () => {
+      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+    };
+  }, []);
+
   // Derived KPI calculations
-  const totalProducts = products.length;
+  const totalProducts = totalCount || products.length;
   const activeProducts = products.filter((p) => p.status === 'ACTIVE').length;
   const outOfStockProducts = products.filter(
     (p) => p.status === 'OUT_OF_STOCK' || p.availableStock === 0
@@ -70,36 +180,75 @@ export default function ProductsPage() {
       (p.salePriceVnd > 0 && p.supplierCostVnd && p.salePriceVnd <= p.supplierCostVnd)
   ).length;
 
-  // Categories list
-  const categories = ['ALL', ...Array.from(new Set(products.map((p) => p.categoryName)))];
+  // Categories list names
+  const categoryNames = ['ALL', ...categoriesList.map((c) => c.name)];
 
-  // Manual catalog sync simulation (P02 Demo)
-  const handleTriggerSync = () => {
-    setSyncInfo((prev) => ({ ...prev, status: 'running' }));
-    setToastMessage('Đang đồng bộ danh mục từ SumiStore Partner API (Chế độ mô phỏng UI)...');
+  // Catalog sync trigger & polling implementation (Section 4A)
+  const handleTriggerSync = async () => {
+    try {
+      setSyncInfo((prev) => ({ ...prev, status: 'running' }));
+      setToastMessage('Đang khởi tạo tiến trình đồng bộ từ SumiStore Partner API...');
 
-    setTimeout(() => {
-      const nowIso = new Date().toISOString();
-      setSyncInfo({
-        status: 'success',
-        lastSyncedAt: nowIso,
-        totalItems: products.length,
-        activeItems: activeProducts,
-        outOfStockItems: outOfStockProducts,
-        attentionItems: attentionProducts,
-        message: 'Đồng bộ danh mục thành công từ SumiStore Partner API (Demo).',
-      });
-      setToastMessage('Đồng bộ danh mục thành công (Dữ liệu mẫu cập nhật cục bộ).');
-      setTimeout(() => setToastMessage(null), 3500);
-    }, 1200);
+      const triggerRes = await dataProvider.triggerCatalogSync({ kind: 'FULL' });
+      const runId = triggerRes.id;
+
+      // Start polling status
+      const poll = async () => {
+        try {
+          const run = await dataProvider.getCatalogSyncRun(runId);
+          if (run.status === 'RUNNING') {
+            setSyncInfo((prev) => ({
+              ...prev,
+              status: 'running',
+              message: `Đang quét trang ${run.pages}, đã đọc ${run.productsSeen} sản phẩm...`,
+            }));
+            pollTimerRef.current = setTimeout(poll, 1500);
+          } else if (run.status === 'SUCCEEDED') {
+            const nowIso = new Date().toISOString();
+            setSyncInfo({
+              status: 'success',
+              lastSyncedAt: nowIso,
+              totalItems: run.productsWritten,
+              activeItems: activeProducts,
+              outOfStockItems: outOfStockProducts,
+              attentionItems: attentionProducts,
+              message: `Đồng bộ hoàn tất thành công: ${run.productsWritten} sản phẩm đã cập nhật.`,
+            });
+            setToastMessage(`Đồng bộ danh mục thành công (${run.productsWritten} sản phẩm đã ghi nhận).`);
+            setTimeout(() => setToastMessage(null), 4000);
+            fetchProducts();
+          } else {
+            setSyncInfo((prev) => ({
+              ...prev,
+              status: 'failed',
+              message: `Tiến trình đồng bộ thất bại: ${run.errorCode || 'Lỗi không xác định'}`,
+            }));
+            setToastMessage(`Đồng bộ thất bại: ${run.errorCode || 'Lỗi đối tác'}`);
+            setTimeout(() => setToastMessage(null), 4000);
+          }
+        } catch {
+          setSyncInfo((prev) => ({ ...prev, status: 'failed', message: 'Lỗi truy vấn trạng thái đồng bộ.' }));
+        }
+      };
+
+      pollTimerRef.current = setTimeout(poll, 1000);
+    } catch (err: unknown) {
+      if (err instanceof AdminConflictError) {
+        setSyncInfo((prev) => ({ ...prev, status: 'idle' }));
+        setToastMessage('Đang có tiến trình đồng bộ khác đang chạy. Vui lòng chờ tiến trình hoàn tất.');
+      } else {
+        setSyncInfo((prev) => ({ ...prev, status: 'failed' }));
+        setToastMessage('Không thể bắt đầu đồng bộ. Vui lòng kiểm tra kết nối API.');
+      }
+      setTimeout(() => setToastMessage(null), 4000);
+    }
   };
 
-  // Status toggle handler
-  const handleToggleStatus = (productId: string) => {
+  // Toggle status
+  const handleToggleStatus = async (productId: string) => {
     const target = products.find((p) => p.id === productId);
     if (!target) return;
 
-    // Safety check: Cannot activate product if unpriced
     if (target.status !== 'ACTIVE' && (target.salePriceVnd <= 0 || target.isPriceConfigured === false)) {
       setToastMessage(
         'Không thể mở bán: Sản phẩm chưa được thiết lập giá bán (> 0 VND). Vui lòng đặt giá trước.'
@@ -109,80 +258,103 @@ export default function ProductsPage() {
     }
 
     const nextStatus: ProductStatus = target.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
-    setProducts((prev) =>
-      prev.map((p) => (p.id === productId ? { ...p, status: nextStatus } : p))
-    );
-    const nextStatusText = nextStatus === 'ACTIVE' ? 'Đang bán' : 'Tạm ẩn';
-    setToastMessage(`Đã chuyển trạng thái sản phẩm sang "${nextStatusText}" (Chỉ thay đổi dữ liệu demo).`);
-    setTimeout(() => setToastMessage(null), 3000);
+    try {
+      await dataProvider.updateCatalogProduct(productId, {
+        version: 1,
+        isPublished: nextStatus === 'ACTIVE',
+      });
+      setProducts((prev) =>
+        prev.map((p) => (p.id === productId ? { ...p, status: nextStatus } : p))
+      );
+      const nextStatusText = nextStatus === 'ACTIVE' ? 'Đang bán' : 'Tạm ẩn';
+      setToastMessage(`Đã chuyển trạng thái sản phẩm sang "${nextStatusText}".`);
+      setTimeout(() => setToastMessage(null), 3000);
+    } catch (err: unknown) {
+      if (err instanceof AdminConflictError) {
+        setToastMessage('Xung đột phiên bản: Sản phẩm đã bị sửa đổi ở phiên khác. Vui lòng tải lại trang.');
+      } else {
+        setToastMessage('Không thể thay đổi trạng thái sản phẩm.');
+      }
+      setTimeout(() => setToastMessage(null), 4000);
+    }
   };
 
-  // Save changes from Drawer
-  const handleSaveProduct = (
+  // Save changes from Drawer (with version & 409 conflict detection)
+  const handleSaveProduct = async (
     productId: string,
     data: {
-      salePriceVnd: number;
+      salePriceVnd: number | null;
       customTitle?: string;
       description?: string;
       status?: ProductStatus;
     }
   ) => {
-    setProducts((prev) =>
-      prev.map((p) => {
-        if (p.id !== productId) return p;
-        return {
-          ...p,
-          salePriceVnd: data.salePriceVnd,
-          customTitle: data.customTitle !== undefined ? data.customTitle : p.customTitle,
-          description: data.description !== undefined ? data.description : p.description,
-          status: data.status !== undefined ? data.status : p.status,
-          isPriceConfigured: data.salePriceVnd > 0,
-        };
-      })
-    );
-    setToastMessage(
-      `Thay đổi chỉ áp dụng cho bản demo (chưa lưu lên server). Đã cập nhật giá: ${formatCurrencyVnd(
-        data.salePriceVnd
-      )}.`
-    );
-    setTimeout(() => setToastMessage(null), 3500);
+    setIsSaving(true);
+    setConflictError(null);
+
+    try {
+      await dataProvider.updateCatalogProduct(productId, {
+        version: 1,
+        title: data.customTitle,
+        description: data.description,
+        salePriceVnd: data.salePriceVnd,
+        isPublished: data.status === 'ACTIVE',
+      });
+
+      // Update local state
+      setProducts((prev) =>
+        prev.map((p) => {
+          if (p.id !== productId) return p;
+          return {
+            ...p,
+            salePriceVnd: data.salePriceVnd ?? 0,
+            customTitle: data.customTitle !== undefined ? data.customTitle : p.customTitle,
+            description: data.description !== undefined ? data.description : p.description,
+            status: data.status !== undefined ? data.status : p.status,
+            isPriceConfigured: data.salePriceVnd !== null && data.salePriceVnd > 0,
+          };
+        })
+      );
+
+      setToastMessage(
+        data.salePriceVnd !== null
+          ? `Đã lưu cập nhật giá bán thành công: ${formatCurrencyVnd(data.salePriceVnd)}.`
+          : 'Đã lưu sản phẩm với trạng thái Chưa đặt giá.'
+      );
+      setTimeout(() => setToastMessage(null), 3500);
+
+      setTimeout(() => {
+        setDrawerOpen(false);
+        setSelectedProduct(null);
+      }, 800);
+    } catch (err: unknown) {
+      if (err instanceof AdminConflictError) {
+        setConflictError(err.message);
+      } else {
+        setToastMessage('Lỗi khi lưu sản phẩm. Vui lòng kiểm tra lại dữ liệu.');
+        setTimeout(() => setToastMessage(null), 3500);
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Filtered & Sorted products list
   const filteredProducts = products.filter((p) => {
-    const matchSearch =
-      !search.trim() ||
-      p.title.toLowerCase().includes(search.toLowerCase()) ||
-      (p.customTitle && p.customTitle.toLowerCase().includes(search.toLowerCase())) ||
-      p.categoryName.toLowerCase().includes(search.toLowerCase()) ||
-      p.id.toLowerCase().includes(search.toLowerCase());
-
-    if (!matchSearch) return false;
-
-    // Category filter
-    if (selectedCategory !== 'ALL' && p.categoryName !== selectedCategory) {
-      return false;
+    if (statusFilter === 'UNPRICED') {
+      return p.isPriceConfigured === false || p.salePriceVnd === 0;
     }
-
-    // Status tab filter
-    if (statusFilter === 'ALL') return true;
-    if (statusFilter === 'ACTIVE') return p.status === 'ACTIVE';
-    if (statusFilter === 'DISABLED') return p.status === 'DISABLED';
-    if (statusFilter === 'OUT_OF_STOCK') return p.status === 'OUT_OF_STOCK' || p.availableStock === 0;
-    if (statusFilter === 'UNPRICED') return p.isPriceConfigured === false || p.salePriceVnd === 0;
     if (statusFilter === 'ATTENTION') {
       return (
         p.isPriceConfigured === false ||
         p.salePriceVnd === 0 ||
-        Boolean(p.supplierPriceChangeNote) ||
+        p.supplierPriceChangeNote ||
         (p.salePriceVnd > 0 && p.supplierCostVnd && p.salePriceVnd <= p.supplierCostVnd)
       );
     }
-
     return true;
   });
 
-  // Sorting
   const sortedProducts = [...filteredProducts].sort((a, b) => {
     if (sortField === 'price_desc') return b.salePriceVnd - a.salePriceVnd;
     if (sortField === 'price_asc') return a.salePriceVnd - b.salePriceVnd;
@@ -192,75 +364,20 @@ export default function ProductsPage() {
       return profitB - profitA;
     }
     if (sortField === 'stock_desc') {
-      return (b.availableStock || 0) - (a.availableStock || 0);
+      return (b.availableStock ?? 0) - (a.availableStock ?? 0);
     }
-    return 0; // default
+    return 0;
   });
 
   const syncMeta = SYNC_STATE_META[syncInfo.status];
+  const totalPages = Math.ceil(totalCount / limit) || 1;
 
   return (
     <AdminShell
       title="Quản lý Sản phẩm & Bảng giá"
-      subtitle="Kiểm soát danh mục sản phẩm, đồng bộ kho đối tác SumiStore và cấu hình giá bán cho Bot"
+      subtitle="Thiết lập giá bán lẻ, tỷ suất lợi nhuận và đồng bộ danh mục từ SumiStore"
     >
       <div className="space-y-6">
-        {/* Top Demo State Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-          <div className="flex items-center gap-2 text-xs text-slate-600">
-            <Sparkles className="w-4 h-4 text-brand-600" />
-            <span className="font-semibold text-slate-800">Bộ giả lập trạng thái UI:</span>
-            <span className="text-slate-400 hidden sm:inline">(Kiểm thử giao diện P02)</span>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('NORMAL')}
-              className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
-                viewMode === 'NORMAL'
-                  ? 'bg-brand-500 text-white font-semibold shadow-xs'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              Dữ liệu mẫu ({products.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('LOADING')}
-              className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
-                viewMode === 'LOADING'
-                  ? 'bg-brand-500 text-white font-semibold shadow-xs'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              Chế độ Tải (Skeleton)
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('EMPTY')}
-              className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
-                viewMode === 'EMPTY'
-                  ? 'bg-brand-500 text-white font-semibold shadow-xs'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              Chế độ Trống (Empty)
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('ERROR')}
-              className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
-                viewMode === 'ERROR'
-                  ? 'bg-rose-600 text-white font-semibold shadow-xs'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              Chế độ Lỗi (Error)
-            </button>
-          </div>
-        </div>
-
         {/* Global Toast Feedback */}
         {toastMessage && (
           <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-800 flex items-center justify-between shadow-xs animate-fade-in">
@@ -321,7 +438,7 @@ export default function ProductsPage() {
                   syncInfo.status === 'running' ? 'animate-spin' : ''
                 }`}
               />
-              {syncInfo.status === 'running' ? 'Đang đồng bộ...' : 'Đồng bộ từ SumiStore (Demo)'}
+              {syncInfo.status === 'running' ? 'Đang đồng bộ...' : 'Đồng bộ từ SumiStore'}
             </button>
           </div>
         </div>
@@ -339,15 +456,15 @@ export default function ProductsPage() {
         ) : viewMode === 'ERROR' ? (
           <ErrorState
             title="Lỗi tải danh mục sản phẩm"
-            message="Không thể kết nối đến nhà cung cấp SumiStore Partner API. Hệ thống vẫn bảo lưu danh sách cũ lần cuối."
-            onRetry={() => setViewMode('NORMAL')}
+            message="Không thể kết nối đến nhà cung cấp SumiStore Partner API hoặc máy chủ backend (:3001). Vui lòng kiểm tra lại dịch vụ."
+            onRetry={fetchProducts}
           />
         ) : viewMode === 'EMPTY' ? (
           <EmptyState
             title="Chưa có sản phẩm nào trong kho"
             description="Chưa có dữ liệu nào được đồng bộ từ Partner API hoặc danh mục đang trống."
-            actionText="Nạp danh mục mẫu"
-            onAction={() => setViewMode('NORMAL')}
+            actionText="Kích hoạt đồng bộ ngay"
+            onAction={handleTriggerSync}
           />
         ) : (
           <>
@@ -368,105 +485,116 @@ export default function ProductsPage() {
                 variant="success"
               />
               <KpiCard
-                title="Hết hàng"
+                title="Hết hàng kho gốc"
                 value={`${outOfStockProducts} gói`}
-                subValue="Tồn kho = 0 từ nhà cung cấp"
+                subValue="Tạm dừng bán tự động"
                 icon={AlertCircle}
                 variant={outOfStockProducts > 0 ? 'warning' : 'default'}
               />
               <KpiCard
-                title="Cần xem xét"
+                title="Cần thiết lập / Chú ý"
                 value={`${attentionProducts} gói`}
-                subValue="Chưa đặt giá hoặc lãi mỏng"
-                icon={AlertTriangle}
+                subValue="Chưa đặt giá / Lãi mỏng"
+                icon={Sparkles}
                 variant={attentionProducts > 0 ? 'warning' : 'default'}
-                badge={attentionProducts > 0 ? 'Cần duyệt' : undefined}
               />
             </div>
 
             {/* Filter and Search Bar */}
-            <div className="space-y-3">
-              <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-                {/* Search */}
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                {/* Search Box */}
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Tìm theo tên sản phẩm, danh mục..."
-                    className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-brand-500 shadow-subtle transition-colors"
+                    placeholder="Tìm theo tên sản phẩm, gói dịch vụ..."
+                    className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-brand-500 transition-colors"
                   />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
+                    >
+                      Xóa
+                    </button>
+                  )}
                 </div>
 
-                {/* Category select & Sort dropdown */}
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+                {/* Category Selector */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-400 font-medium whitespace-nowrap">Danh mục:</span>
                   <select
                     value={selectedCategory}
                     onChange={(e) => setSelectedCategory(e.target.value)}
-                    className="px-3 py-2 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-700 focus:border-brand-500 shadow-subtle"
+                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
                   >
-                    <option value="ALL">Tất cả danh mục ({categories.length - 1})</option>
-                    {categories
-                      .filter((c) => c !== 'ALL')
-                      .map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
+                    <option value="ALL">Tất cả danh mục ({categoryNames.length - 1})</option>
+                    {categoriesList.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({c.productCount})
+                      </option>
+                    ))}
                   </select>
+                </div>
 
+                {/* Sort Field */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-slate-400 font-medium whitespace-nowrap">Sắp xếp:</span>
                   <select
                     value={sortField}
                     onChange={(e) => setSortField(e.target.value as SortField)}
-                    className="px-3 py-2 rounded-xl text-xs font-medium bg-white border border-slate-200 text-slate-700 focus:border-brand-500 shadow-subtle"
+                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
                   >
-                    <option value="default">Sắp xếp: Mặc định</option>
+                    <option value="default">Mặc định kho gốc</option>
                     <option value="price_desc">Giá bán: Cao đến thấp</option>
                     <option value="price_asc">Giá bán: Thấp đến cao</option>
-                    <option value="profit_desc">Lãi gộp: Cao đến thấp</option>
-                    <option value="stock_desc">Tồn kho: Nhiều đến ít</option>
+                    <option value="profit_desc">Lợi nhuận gộp cao nhất</option>
+                    <option value="stock_desc">Tồn kho nhiều nhất</option>
                   </select>
                 </div>
               </div>
 
-              {/* Status Tab Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {/* Status Tabs */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
                 {[
-                  { key: 'ALL', label: 'Tất cả', count: totalProducts },
-                  { key: 'ACTIVE', label: 'Đang bán', count: activeProducts },
-                  { key: 'DISABLED', label: 'Tạm ẩn', count: products.filter((p) => p.status === 'DISABLED').length },
-                  { key: 'OUT_OF_STOCK', label: 'Hết hàng', count: outOfStockProducts },
+                  { id: 'ALL' as FilterTab, label: 'Tất cả', count: totalProducts },
+                  { id: 'ACTIVE' as FilterTab, label: 'Đang bán', count: activeProducts },
+                  { id: 'DISABLED' as FilterTab, label: 'Tạm ẩn', count: totalProducts - activeProducts },
+                  { id: 'OUT_OF_STOCK' as FilterTab, label: 'Hết hàng', count: outOfStockProducts },
                   {
-                    key: 'UNPRICED',
-                    label: 'Chưa đặt giá (Mới)',
+                    id: 'UNPRICED' as FilterTab,
+                    label: 'Chưa đặt giá',
                     count: products.filter((p) => p.isPriceConfigured === false || p.salePriceVnd === 0).length,
                     badgeColor: 'bg-amber-100 text-amber-800',
                   },
                   {
-                    key: 'ATTENTION',
-                    label: 'Cần xem xét',
+                    id: 'ATTENTION' as FilterTab,
+                    label: 'Cần chú ý',
                     count: attentionProducts,
                     badgeColor: 'bg-rose-100 text-rose-800',
                   },
                 ].map((tab) => {
-                  const isActive = statusFilter === tab.key;
+                  const isActive = statusFilter === tab.id;
                   return (
                     <button
-                      key={tab.key}
+                      key={tab.id}
                       type="button"
-                      onClick={() => setStatusFilter(tab.key as FilterTab)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
                         isActive
-                          ? 'bg-slate-900 text-white shadow-xs'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                          ? 'bg-slate-900 text-white font-semibold shadow-xs'
+                          : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
                       }`}
                     >
                       <span>{tab.label}</span>
                       <span
-                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                           isActive
-                            ? 'bg-white/20 text-white'
+                            ? 'bg-slate-700 text-white'
                             : tab.badgeColor || 'bg-slate-100 text-slate-600'
                         }`}
                       >
@@ -478,10 +606,10 @@ export default function ProductsPage() {
               </div>
             </div>
 
-            {/* Results counter */}
+            {/* Results counter & pagination indicators */}
             <div className="flex items-center justify-between text-xs text-slate-500 px-1">
               <span>
-                Hiển thị <strong>{sortedProducts.length}</strong> / {totalProducts} sản phẩm
+                Hiển thị <strong>{sortedProducts.length}</strong> / {totalProducts} sản phẩm (Trang {page} / {totalPages})
               </span>
               {(search || selectedCategory !== 'ALL' || statusFilter !== 'ALL') && (
                 <button
@@ -531,7 +659,7 @@ export default function ProductsPage() {
                           <th scope="col" className="py-3 px-4">Giá bán Bot</th>
                           <th scope="col" className="py-3 px-4">Lãi gộp (VND / %)</th>
                           <th scope="col" className="py-3 px-4 text-center">Tồn kho</th>
-                          <th scope="col" className="py-3 px-4">Trạng thái</th>
+                          <th scope="col" className="py-3 px-4">Trạng thái bán</th>
                           <th scope="col" className="py-3 px-4 text-right">Tác vụ</th>
                         </tr>
                       </thead>
@@ -587,7 +715,7 @@ export default function ProductsPage() {
                               <td className="py-3.5 px-4 whitespace-nowrap">
                                 {isUnpriced ? (
                                   <span className="text-amber-700 font-semibold text-xs bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md inline-block">
-                                    Chưa thiết lập giá
+                                    Chưa đặt giá
                                   </span>
                                 ) : (
                                   <span className="font-bold text-slate-900 text-sm">
@@ -626,7 +754,7 @@ export default function ProductsPage() {
                                     {product.availableStock} sp
                                   </span>
                                 ) : (
-                                  <span className="text-slate-400 text-[11px]">Không giới hạn</span>
+                                  <span className="text-slate-400 text-[11px]">Không xác định</span>
                                 )}
                               </td>
 
@@ -643,35 +771,31 @@ export default function ProductsPage() {
 
                               {/* Actions */}
                               <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                                <div className="flex items-center justify-end gap-1.5">
+                                <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedProduct(product);
-                                      setDrawerOpen(true);
-                                    }}
-                                    className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:text-brand-700 hover:border-brand-300 hover:bg-brand-50 transition-colors inline-flex items-center gap-1 text-[11px] font-semibold"
+                                    onClick={() => handleToggleStatus(product.id)}
+                                    title={product.status === 'ACTIVE' ? 'Tạm ẩn gói khỏi bot' : 'Bật bán trên bot'}
+                                    className={`p-1.5 rounded-lg border transition-colors ${
+                                      product.status === 'ACTIVE'
+                                        ? 'border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50'
+                                        : 'border-slate-200 text-slate-500 hover:text-brand-600 hover:bg-brand-50'
+                                    }`}
                                   >
-                                    <Edit3 className="w-3.5 h-3.5" />
-                                    {isUnpriced ? 'Đặt giá' : 'Sửa giá'}
+                                    <Power className="w-3.5 h-3.5" />
                                   </button>
 
                                   <button
                                     type="button"
-                                    onClick={() => handleToggleStatus(product.id)}
-                                    title={
-                                      product.status === 'ACTIVE'
-                                        ? 'Tạm dừng bán trên bot'
-                                        : 'Mở bán trên bot'
-                                    }
-                                    className={`p-1.5 rounded-lg border text-[11px] font-medium transition-colors inline-flex items-center gap-1 ${
-                                      product.status === 'ACTIVE'
-                                        ? 'border-slate-200 text-slate-500 hover:bg-slate-100'
-                                        : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                    }`}
+                                    onClick={() => {
+                                      setSelectedProduct(product);
+                                      setConflictError(null);
+                                      setDrawerOpen(true);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors shadow-xs"
                                   >
-                                    <Power className="w-3.5 h-3.5" />
-                                    {product.status === 'ACTIVE' ? 'Ẩn' : 'Bật'}
+                                    <Edit3 className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>{isUnpriced ? 'Đặt giá' : 'Sửa giá'}</span>
                                   </button>
                                 </div>
                               </td>
@@ -681,10 +805,37 @@ export default function ProductsPage() {
                       </tbody>
                     </table>
                   </div>
+
+                  {/* Desktop Pagination Bar */}
+                  <div className="p-4 border-t border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
+                    <span className="text-slate-500">
+                      Trang <strong>{page}</strong> trên tổng số <strong>{totalPages}</strong> ({totalCount} sản phẩm)
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium disabled:opacity-40 hover:bg-slate-50 transition-colors flex items-center gap-1"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        Trước
+                      </button>
+                      <button
+                        type="button"
+                        disabled={page >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium disabled:opacity-40 hover:bg-slate-50 transition-colors flex items-center gap-1"
+                      >
+                        Sau
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Mobile Cards List View */}
-                <div className="md:hidden space-y-3">
+                {/* Mobile Cards View */}
+                <div className="grid grid-cols-1 gap-3 md:hidden">
                   {sortedProducts.map((product) => {
                     const cost = product.supplierCostVnd || 0;
                     const isUnpriced =
@@ -695,7 +846,7 @@ export default function ProductsPage() {
                       <div
                         key={product.id}
                         className={`p-4 rounded-2xl border bg-white shadow-subtle space-y-3 ${
-                          isUnpriced ? 'border-amber-300 ring-1 ring-amber-100' : 'border-slate-200'
+                          isUnpriced ? 'border-amber-200 bg-amber-50/10' : 'border-slate-200'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -749,7 +900,7 @@ export default function ProductsPage() {
                                 ? 'Hết hàng'
                                 : product.availableStock !== null
                                 ? `${product.availableStock} sp`
-                                : 'Vô hạn'}
+                                : 'Không xác định'}
                             </div>
                           </div>
                           <div>
@@ -760,23 +911,27 @@ export default function ProductsPage() {
                           </div>
                         </div>
 
-                        <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                           <button
                             type="button"
                             onClick={() => {
                               setSelectedProduct(product);
+                              setConflictError(null);
                               setDrawerOpen(true);
                             }}
-                            className="flex-1 py-2 px-3 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs inline-flex items-center justify-center gap-1.5 transition-colors"
+                            className="flex-1 py-2 px-3 rounded-xl bg-slate-900 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
-                            {isUnpriced ? 'Thiết lập giá bán' : 'Sửa giá & thông tin'}
+                            <span>{isUnpriced ? 'Thiết lập giá' : 'Chỉnh sửa giá'}</span>
                           </button>
-
                           <button
                             type="button"
                             onClick={() => handleToggleStatus(product.id)}
-                            className="py-2 px-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                            className={`py-2 px-3 rounded-xl border text-xs font-semibold ${
+                              product.status === 'ACTIVE'
+                                ? 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                                : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
+                            }`}
                           >
                             {product.status === 'ACTIVE' ? 'Tạm ẩn' : 'Bật bán'}
                           </button>
@@ -784,6 +939,29 @@ export default function ProductsPage() {
                       </div>
                     );
                   })}
+
+                  {/* Mobile Pagination */}
+                  <div className="p-3 bg-white rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
+                    <button
+                      type="button"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 disabled:opacity-40"
+                    >
+                      Trước
+                    </button>
+                    <span className="text-slate-600 font-medium">
+                      Trang {page} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 disabled:opacity-40"
+                    >
+                      Sau
+                    </button>
+                  </div>
                 </div>
               </>
             )}
@@ -795,9 +973,13 @@ export default function ProductsPage() {
       <ProductPriceDrawer
         product={selectedProduct}
         isOpen={drawerOpen}
+        isSaving={isSaving}
+        conflictError={conflictError}
+        onRefetchLatest={fetchProducts}
         onClose={() => {
           setDrawerOpen(false);
           setSelectedProduct(null);
+          setConflictError(null);
         }}
         onSave={handleSaveProduct}
       />

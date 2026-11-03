@@ -7,6 +7,7 @@ import { DemoBanner } from './DemoBanner';
 import { OrderDetailDrawer } from './OrderDetailDrawer';
 import { AdminOrder } from '@/types/dashboard-view';
 import { INITIAL_ORDERS } from '@/lib/mock-dashboard';
+import { RequireAdminAuth } from '@/lib/auth-context';
 
 interface AdminShellProps {
   children: React.ReactNode;
@@ -52,47 +53,49 @@ export function AdminShell({
   };
 
   return (
-    <div className="min-h-screen bg-surface-bg flex flex-col font-sans">
-      {/* Demo Banner */}
-      <DemoBanner />
+    <RequireAdminAuth>
+      <div className="min-h-screen bg-surface-bg flex flex-col font-sans">
+        {/* Demo Banner */}
+        <DemoBanner />
 
-      <div className="flex-1 flex">
-        {/* Sidebar */}
-        <AdminSidebar
-          isOpen={sidebarOpen}
-          onClose={() => setSidebarOpen(false)}
-          attentionCount={attentionCount}
-          paymentReviewCount={3}
-          fulfillmentAttentionCount={3}
-          isLowBalance={true}
-        />
-
-        {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
-          <AdminHeader
-            title={title}
-            subtitle={subtitle}
-            onOpenSidebar={() => setSidebarOpen(true)}
-            onSelectOrder={handleSelectOrderById}
+        <div className="flex-1 flex">
+          {/* Sidebar */}
+          <AdminSidebar
+            isOpen={sidebarOpen}
+            onClose={() => setSidebarOpen(false)}
+            attentionCount={attentionCount}
+            paymentReviewCount={3}
+            fulfillmentAttentionCount={3}
+            isLowBalance={true}
           />
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
-            {children}
-          </main>
-        </div>
-      </div>
+          {/* Main Content Area */}
+          <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
+            <AdminHeader
+              title={title}
+              subtitle={subtitle}
+              onOpenSidebar={() => setSidebarOpen(true)}
+              onSelectOrder={handleSelectOrderById}
+            />
 
-      {/* Global Order Detail Drawer */}
-      <OrderDetailDrawer
-        order={selectedOrder}
-        isOpen={isDrawerOpen}
-        onClose={() => {
-          setIsDrawerOpen(false);
-          setSelectedOrder(null);
-        }}
-        onStatusChangeDemo={handleStatusChangeDemo}
-      />
-    </div>
+            <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+              {children}
+            </main>
+          </div>
+        </div>
+
+        {/* Global Order Detail Drawer */}
+        <OrderDetailDrawer
+          order={selectedOrder}
+          isOpen={isDrawerOpen}
+          onClose={() => {
+            setIsDrawerOpen(false);
+            setSelectedOrder(null);
+          }}
+          onStatusChangeDemo={handleStatusChangeDemo}
+        />
+      </div>
+    </RequireAdminAuth>
   );
 }
 

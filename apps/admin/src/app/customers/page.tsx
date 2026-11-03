@@ -18,10 +18,12 @@ import { ErrorState } from '@/components/ErrorState';
 import { INITIAL_CUSTOMERS } from '@/lib/mock-dashboard';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminCustomer } from '@/types/dashboard-view';
+import { useAdminAuth } from '@/lib/auth-context';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 
 export default function CustomersPage() {
+  const { dataMode } = useAdminAuth();
   const [viewMode, setViewMode] = useState<ViewMode>('NORMAL');
   const [customers, setCustomers] = useState<AdminCustomer[]>(INITIAL_CUSTOMERS);
   const [search, setSearch] = useState('');
@@ -99,7 +101,16 @@ export default function CustomersPage() {
 
         {/* Note banner */}
         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-          <strong>Lưu ý bảo mật P01:</strong> Màn hình khách hàng chỉ hiển thị dữ liệu giả định để phục vụ thiết kế giao diện. Không kết nối tài khoản người dùng thật, không lưu trữ thông tin cá nhân (PII) trên máy khách.
+          {dataMode === 'LOCAL_REAL_READ' ? (
+            <div>
+              <strong className="text-slate-800">Trạng thái kết nối API Khách hàng:</strong>{' '}
+              Chưa có endpoint API khách hàng (<code>WAITING_FOR_CODEX_SDK</code>). Để bảo mật thông tin định danh người dùng Telegram (PII), hệ thống không tự ý phát tán dữ liệu khách hàng khi chưa có hợp đồng kiểm soát quyền riêng tư.
+            </div>
+          ) : (
+            <div>
+              <strong>Lưu ý bảo mật (Demo Mode):</strong> Màn hình khách hàng chỉ hiển thị dữ liệu giả định để phục vụ thiết kế giao diện. Không kết nối tài khoản người dùng thật, không lưu trữ thông tin cá nhân (PII) trên máy khách.
+            </div>
+          )}
         </div>
 
         {/* Customer Metrics */}

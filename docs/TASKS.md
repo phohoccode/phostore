@@ -44,5 +44,10 @@
 
 ## P06-P07 (not started by P05)
 
-- [ ] Integrate authenticated admin pages/reports/alerts under Gemini ownership.
-- [ ] Complete operational monitoring, recovery/deployment drills and explicit go-live review.
+- [x] P06 preflight actual catalog/payment/fulfillment routes and document VERIFIED/MISSING/BLOCKED scope.
+- [x] Publish `@sumistore/admin-server` typed server SDK with exact paths, DTOs, auth/session adapter, safe errors, GET retry and versioned mutations.
+- [x] Add P06 API inventory, data mapping, auth/security, QA and handoff contracts without editing `apps/admin/**`; verify local API DTOs against shared contracts.
+- [ ] Gemini wire the SDK through Supabase SSR HttpOnly cookies, server BFF/actions, origin/CSRF checks and dynamic/no-store private pages; current client token/sessionStorage wiring is not accepted as production auth.
+- [ ] Add reviewed read-only Orders/Customers/Settings/overview contracts only when authoritative data and semantics exist.
+- [ ] Integrate authenticated admin reports/alerts under Gemini ownership after secure SSR wiring.
+- [ ] P07 operational monitoring, recovery/deployment drills and explicit go-live review.

@@ -1,0 +1,168 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  AdminServerApiError,
+  AdminServerAuthError,
+  createAdminServerClient,
+  getAdminSession,
+  requireAdmin,
+} from './index.js';
+
+const token = 'synthetic.session.token_for_server_tests';
+const session = { getAccessToken: async () => token };
+function response(body: unknown, status = 200, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...headers },
+  });
+}
+test('session helpers fail closed and do not treat browser role headers as authority', async () => {
+  assert.equal(await getAdminSession({ getAccessToken: async () => null }), null);
+  await assert.rejects(requireAdmin({ getAccessToken: async () => 'short' }), AdminServerAuthError);
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async (_url, init) => {
+      assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${token}`);
+      assert.equal(new Headers(init?.headers).get('x-admin-role'), null);
+      return response({
+        data: {
+          botHealth: 'UNKNOWN',
+          supplierHealth: 'UNKNOWN',
+          lastSuccessfulSyncAt: null,
+          latestRun: null,
+        },
+        requestId: 'r1',
+      });
+    },
+  });
+  assert.equal((await client.requireAdmin()).source, 'SERVER_SESSION');
+});
+test('catalog reads, versioned PATCH and sync polling use exact paths, no-store and only GET retries', async () => {
+  const calls: Array<{ method: string; path: string; body?: string | undefined }> = [];
+  let first = true;
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async (url, init) => {
+      const target =
+        typeof url === 'string' || url instanceof URL ? new URL(url) : new URL(url.url);
+      calls.push({
+        method: init?.method ?? 'GET',
+        path: target.pathname + target.search,
+        ...(init?.body === undefined ? {} : { body: init.body as string }),
+      });
+      assert.equal(init?.cache, 'no-store');
+      if (first && init?.method === 'GET') {
+        first = false;
+        return response({ error: { code: 'TEMPORARY' }, requestId: 'r-retry' }, 503);
+      }
+      if (init?.method === 'PATCH')
+        return response({
+          data: { id: '00000000-0000-4000-8000-000000000001' },
+          requestId: 'r-patch',
+        });
+      if (init?.method === 'POST')
+        return response(
+          {
+            data: { id: '00000000-0000-4000-8000-000000000002', status: 'RUNNING' },
+            requestId: 'r-post',
+          },
+          202,
+        );
+      return response({
+        data: {
+          id: '00000000-0000-4000-8000-000000000002',
+          kind: 'FULL',
+          status: 'SUCCEEDED',
+          startedAt: '2026-11-03T00:00:00.000Z',
+          completedAt: '2026-11-03T00:00:01.000Z',
+          pages: 1,
+          productsSeen: 0,
+          productsWritten: 0,
+          categoriesSeen: 0,
+          unavailableCount: 0,
+          errorCode: null,
+          durationMs: 1000,
+        },
+        requestId: 'r-get',
+      });
+    },
+  });
+  const run = await client.getCatalogSyncRun('00000000-0000-4000-8000-000000000002');
+  assert.equal(run.status, 'SUCCEEDED');
+  await client.updateCatalogProduct('00000000-0000-4000-8000-000000000001', {
+    version: 2,
+    isPublished: false,
+  });
+  await client.startCatalogSync({ kind: 'FULL' });
+  assert.equal(calls[0]!.method, 'GET');
+  assert.equal(calls.filter((c) => c.method === 'GET').length, 2);
+  assert.equal(
+    calls.find((c) => c.method === 'PATCH')!.body,
+    JSON.stringify({ version: 2, isPublished: false }),
+  );
+  assert.equal(calls.find((c) => c.method === 'POST')!.body, JSON.stringify({ kind: 'FULL' }));
+});
+test('API origin, IDs, errors and non-idempotent requests fail closed', async () => {
+  assert.throws(() => createAdminServerClient({ apiOrigin: 'http://evil.test', session }));
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async (_url, init) => {
+      assert.equal(init?.method, 'POST');
+      return response({ error: { code: 'SYNC_ALREADY_RUNNING' }, requestId: 'safe-id' }, 409);
+    },
+  });
+  await assert.rejects(client.startCatalogSync({ kind: 'FULL' }), (error: unknown) => {
+    assert.ok(error instanceof AdminServerApiError);
+    assert.equal(error.code, 'SYNC_ALREADY_RUNNING');
+    assert.equal(error.requestId, 'safe-id');
+    return true;
+  });
+  await assert.rejects(client.getCatalogProduct('not-a-uuid'), /INVALID_PRODUCT_ID/);
+});
+test('a GET may refresh an expired server session once; PATCH is never retried after auth failure', async () => {
+  let tokenValue = 'initial.session.token_value_12345';
+  let calls = 0;
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session: {
+      getAccessToken: async () => tokenValue,
+      refresh: async () => {
+        tokenValue = 'refreshed.session.token_value_12345';
+        return tokenValue;
+      },
+    },
+    fetchImpl: async (_url, init) => {
+      calls++;
+      if (calls === 1) return response({ error: 'admin_auth_required', requestId: 'expired' }, 401);
+      assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${tokenValue}`);
+      return response({
+        data: {
+          botHealth: 'UNKNOWN',
+          supplierHealth: 'UNKNOWN',
+          lastSuccessfulSyncAt: null,
+          latestRun: null,
+        },
+      });
+    },
+  });
+  await client.getCatalogHealth();
+  assert.equal(calls, 2);
+
+  const patch = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async () =>
+      response({ error: 'admin_auth_required', requestId: 'expired-patch' }, 401),
+  });
+  await assert.rejects(
+    patch.updateCatalogProduct('00000000-0000-4000-8000-000000000001', {
+      version: 1,
+      isPublished: false,
+    }),
+    (error: unknown) =>
+      error instanceof AdminServerAuthError && error.requestId === 'expired-patch',
+  );
+});

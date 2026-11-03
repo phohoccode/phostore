@@ -6,6 +6,7 @@ import { CatalogRepository, CatalogSync } from '@sumistore/catalog';
 import { createApi, type AdminIdentity } from './server.js';
 import { createSupabaseAdminVerifier } from './admin-auth.js';
 import type { FastifyRequest } from 'fastify';
+import type { CatalogHealthDto, CatalogProductPage, CatalogWalletDto } from '@sumistore/contracts';
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
   db = await isolatedTestDatabase();
@@ -95,7 +96,11 @@ test('authenticated API validates inputs, returns envelopes, protects versions a
     response = await app.inject({ url: '/admin/catalog/products?limit=10&page=1' });
     assert.equal(response.statusCode, 200);
     assert.ok(response.json().requestId);
-    const product = response.json().data.items[0];
+    const productPage: CatalogProductPage = response.json().data;
+    const product = productPage.items[0];
+    assert.ok(product);
+    assert.equal(productPage.page, 1);
+    assert.equal(productPage.limit, 10);
     assert.equal(product.salePriceVnd, null);
     response = await app.inject({
       method: 'PATCH',
@@ -129,9 +134,11 @@ test('authenticated API validates inputs, returns envelopes, protects versions a
     });
     assert.equal(response.statusCode, 400);
     response = await app.inject({ url: '/admin/supplier/wallet' });
-    assert.equal(response.json().data.supplierBalanceVnd, null);
+    const wallet: CatalogWalletDto = response.json().data;
+    assert.equal(wallet.supplierBalanceVnd, null);
     response = await app.inject({ url: '/admin/catalog/health' });
-    assert.equal(response.json().data.botHealth, 'UNKNOWN');
+    const health: CatalogHealthDto = response.json().data;
+    assert.equal(health.botHealth, 'UNKNOWN');
     assert.equal(
       (
         await db.pool.query(

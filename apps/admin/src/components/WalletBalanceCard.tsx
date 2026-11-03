@@ -40,12 +40,14 @@ export function WalletBalanceCard({
   const meta = BALANCE_FRESHNESS_META[freshness];
 
   // Invariant requirement: Under error, keep last known good balance instead of 0₫!
+  // If never checked (null), display "Chưa xác minh", never claim 0₫!
+  const hasBalance = wallet.supplierBalanceVnd !== null || (wallet.lastKnownGoodBalanceVnd !== undefined && wallet.lastKnownGoodBalanceVnd !== null);
   const displayBalance =
     wallet.supplierBalanceVnd !== null
       ? wallet.supplierBalanceVnd
-      : wallet.lastKnownGoodBalanceVnd || 0;
+      : (wallet.lastKnownGoodBalanceVnd ?? null);
 
-  const isLow = displayBalance < wallet.lowBalanceThresholdVnd;
+  const isLow = displayBalance !== null && displayBalance < wallet.lowBalanceThresholdVnd;
 
   const handleTriggerRefresh = (targetState: BalanceFreshness = 'fresh') => {
     setIsRefreshing(true);
@@ -212,7 +214,7 @@ export function WalletBalanceCard({
                 isLow ? 'text-amber-900' : 'text-slate-900'
               }`}
             >
-              {formatCurrencyVnd(displayBalance)}
+              {displayBalance !== null ? formatCurrencyVnd(displayBalance) : 'Chưa xác minh'}
             </span>
             {isLow && (
               <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200">

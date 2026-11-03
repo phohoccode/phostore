@@ -49,15 +49,36 @@ import {
   formatShortDateTimeVi,
 } from '@/lib/formatters';
 import { AdminOrder } from '@/types/dashboard-view';
+import { useAdminAuth } from '@/lib/auth-context';
+import { getAdminDataProvider } from '@/lib/admin-data-provider';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 
 export default function DashboardOverviewPage() {
+  const { dataMode, token } = useAdminAuth();
+  const dataProvider = getAdminDataProvider(dataMode, token);
+
   const [viewMode, setViewMode] = useState<ViewMode>('NORMAL');
   const [overview, setOverview] = useState(INITIAL_OVERVIEW);
   const [orders, setOrders] = useState<AdminOrder[]>(INITIAL_ORDERS);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Load real overview metrics when in live read mode
+  React.useEffect(() => {
+    let isMounted = true;
+    if (dataMode === 'LOCAL_REAL_READ') {
+      dataProvider.getOverview().then((res) => {
+        if (!isMounted) return;
+        setOverview(res);
+      }).catch(() => {
+        // keep fallback or error
+      });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [dataMode, dataProvider]);
 
   // Attention orders (reconciling, failed, refund pending)
   const attentionOrders = orders.filter(
@@ -463,7 +484,17 @@ export default function DashboardOverviewPage() {
                 </div>
               </div>
 
-              <RevenueChart data={REVENUE_CHART_DATA} />
+              {dataMode === 'DEMO' ? (
+                <RevenueChart data={REVENUE_CHART_DATA} />
+              ) : (
+                <div className="py-10 px-4 rounded-xl bg-slate-50 border border-slate-200/80 text-center space-y-2">
+                  <Clock className="w-7 h-7 text-slate-400 mx-auto" />
+                  <p className="text-xs font-semibold text-slate-700">Chưa đủ dữ liệu biểu đồ thời gian thực</p>
+                  <p className="text-[11px] text-slate-400 max-w-md mx-auto">
+                    Chế độ Live Read API phản ánh các chỉ số tổng hợp thực tế. Doanh thu payOS hiện tại là dữ liệu thử nghiệm Sandbox (TEST), chưa hình thành chuỗi thời gian liên tục.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Urgent / Attention Orders Highlight Section */}

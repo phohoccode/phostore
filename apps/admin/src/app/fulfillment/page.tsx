@@ -49,11 +49,15 @@ import {
   COMPLIANCE_STATUS_META,
 } from '@/lib/formatters';
 import { FulfillmentUiRow, PurchaseUiState, DeliveryUiState } from '@/types/dashboard-view';
+import { useAdminAuth } from '@/lib/auth-context';
+import { getAdminDataProvider } from '@/lib/admin-data-provider';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 type DateRange = 'TODAY' | '7DAYS' | '30DAYS' | 'ALL';
 
 function FulfillmentContent() {
+  const { dataMode, token } = useAdminAuth();
+  const dataProvider = getAdminDataProvider(dataMode, token);
   const searchParams = useSearchParams();
   const orderParam = searchParams.get('order');
 
@@ -67,6 +71,71 @@ function FulfillmentContent() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 8;
+
+  // Real backend integration in LOCAL_REAL_READ mode
+  useEffect(() => {
+    let isMounted = true;
+    if (dataMode === 'LOCAL_REAL_READ') {
+      Promise.allSettled([
+        dataProvider.getFulfillments({ page: currentPage, limit: pageSize }),
+        dataProvider.getFulfillmentMetrics(),
+      ]).then(([fRes, mRes]) => {
+        if (!isMounted) return;
+        if (fRes.status === 'fulfilled') {
+          const mapped: FulfillmentUiRow[] = fRes.value.items.map((i) => ({
+            id: i.orderId,
+            orderId: i.orderId,
+            publicCode: i.publicCode,
+            productTitle: i.productTitle,
+            customerTg: 'Khách hàng',
+            quantity: i.quantity,
+            amountVnd: 0,
+            paymentState: i.paymentStatus,
+            purchaseState: (i.purchaseStatus === 'PURCHASE_FAILED'
+              ? 'PURCHASE_FAILED'
+              : i.purchaseStatus === 'RECONCILING'
+              ? 'RECONCILING'
+              : i.purchaseStatus === 'PURCHASING'
+              ? 'PURCHASING'
+              : i.purchaseStatus === 'QUEUED'
+              ? 'QUEUED'
+              : 'CONFIRMED') as PurchaseUiState,
+            deliveryState: (i.purchaseStatus === 'DELIVERED'
+              ? 'DELIVERED'
+              : i.purchaseStatus === 'DELIVERY_FAILED'
+              ? 'DELIVERY_FAILED'
+              : i.purchaseStatus === 'DELIVERY_UNCERTAIN'
+              ? 'DELIVERY_UNCERTAIN'
+              : i.purchaseStatus === 'DELIVERING'
+              ? 'DELIVERING'
+              : 'NOT_STARTED') as DeliveryUiState,
+            mode: 'TEST',
+            needsAttention: i.needsAttention,
+            safeReasonCode: i.safeReasonCode,
+            supplierRef: i.supplierOrderRefRedacted,
+            attempts: i.purchaseAttemptCount,
+            createdAt: i.createdAt,
+            updatedAt: i.updatedAt,
+            timeline: [],
+          }));
+          setRows(mapped);
+          if (mapped.length === 0) setViewMode('EMPTY');
+        }
+        if (mRes.status === 'fulfilled') {
+          setSummary({
+            queuedCount: 0,
+            purchasingCount: 0,
+            deliveredCount: mRes.value.deliveredCount,
+            attentionCount: mRes.value.reviewCount,
+            totalProcessedCount: mRes.value.purchasedCount,
+          });
+        }
+      });
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [dataMode, dataProvider, currentPage, pageSize]);
 
   // Auto focus if orderParam is present
   useEffect(() => {

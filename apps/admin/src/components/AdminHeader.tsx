@@ -11,10 +11,14 @@ import {
   User,
   X,
   ExternalLink,
+  LogOut,
+  Loader2,
+  Check,
 } from 'lucide-react';
 import { INITIAL_ORDERS } from '@/lib/mock-dashboard';
 import { formatCurrencyVnd } from '@/lib/formatters';
 import { OrderStatusBadge } from './StatusBadge';
+import { useAdminAuth } from '@/lib/auth-context';
 
 interface AdminHeaderProps {
   title: string;
@@ -29,9 +33,22 @@ export function AdminHeader({
   onOpenSidebar,
   onSelectOrder,
 }: AdminHeaderProps) {
+  const { user, dataMode, setDataMode, logout } = useAdminAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setIsLoggingOut(false);
+      setShowUserMenu(false);
+    }
+  };
 
   // Quick filter matching orders for mock search
   const filteredOrders = searchQuery.trim()
@@ -219,20 +236,114 @@ export function AdminHeader({
           )}
         </div>
 
-        {/* User Profile Pill */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-          <div className="w-8 h-8 rounded-xl bg-brand-100 text-brand-800 flex items-center justify-center font-bold text-xs border border-brand-200">
-            <User className="w-4 h-4 text-brand-700" />
-          </div>
-          <div className="hidden sm:block text-left">
-            <div className="text-xs font-semibold text-slate-800 flex items-center gap-1">
-              Admin
-              <span className="text-[9px] px-1 rounded bg-slate-100 text-slate-500 font-mono">
-                Demo
-              </span>
+        {/* User Profile Pill & Dropdown */}
+        <div className="relative pl-2 border-l border-slate-200">
+          <button
+            type="button"
+            onClick={() => setShowUserMenu(!showUserMenu)}
+            className="flex items-center gap-2 p-1 rounded-xl hover:bg-slate-100 transition-colors text-left focus:outline-hidden"
+          >
+            <div className="w-8 h-8 rounded-xl bg-brand-100 text-brand-800 flex items-center justify-center font-bold text-xs border border-brand-200">
+              <User className="w-4 h-4 text-brand-700" />
             </div>
-            <p className="text-[10px] text-slate-400">P01 Prototype</p>
-          </div>
+            <div className="hidden sm:block">
+              <div className="text-xs font-semibold text-slate-800 flex items-center gap-1">
+                <span>{user?.name || 'Quản trị viên'}</span>
+                <span className="text-[9px] px-1 py-0.2 rounded bg-brand-100 text-brand-700 font-mono font-bold">
+                  {user?.role || 'ADMIN'}
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-400 font-mono">
+                {dataMode === 'LOCAL_REAL_READ' ? 'Local API' : dataMode === 'TEST_WORKFLOW' ? 'Sandbox' : 'Demo Mode'}
+              </p>
+            </div>
+          </button>
+
+          {showUserMenu && (
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setShowUserMenu(false)}
+              />
+              <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-elevated p-3 z-50 space-y-2.5">
+                <div className="pb-2 border-b border-slate-100">
+                  <p className="text-xs font-semibold text-slate-900">{user?.name || 'Quản trị viên'}</p>
+                  <p className="text-[11px] text-slate-500 font-mono truncate">{user?.email || 'admin@sumistore.me'}</p>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-brand-50 text-brand-700 font-semibold border border-brand-200">
+                      Quyền: {user?.role || 'ADMIN'} (UI view)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-1">
+                    Nguồn Dữ Liệu
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDataMode('DEMO');
+                      setShowUserMenu(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                      dataMode === 'DEMO' ? 'bg-brand-50 text-brand-800 font-medium' : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>Dữ liệu mẫu (Demo)</span>
+                    {dataMode === 'DEMO' && <Check className="w-3.5 h-3.5 text-brand-600" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDataMode('LOCAL_REAL_READ');
+                      setShowUserMenu(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                      dataMode === 'LOCAL_REAL_READ' ? 'bg-blue-50 text-blue-800 font-medium' : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>Kết nối Local (:3001)</span>
+                    {dataMode === 'LOCAL_REAL_READ' && <Check className="w-3.5 h-3.5 text-blue-600" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDataMode('TEST_WORKFLOW');
+                      setShowUserMenu(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                      dataMode === 'TEST_WORKFLOW' ? 'bg-amber-50 text-amber-800 font-medium' : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>Sandbox Quy trình</span>
+                    {dataMode === 'TEST_WORKFLOW' && <Check className="w-3.5 h-3.5 text-amber-600" />}
+                  </button>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={isLoggingOut}
+                    onClick={handleLogout}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                  >
+                    {isLoggingOut ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Đang đăng xuất...
+                      </>
+                    ) : (
+                      <>
+                        <LogOut className="w-3.5 h-3.5" />
+                        Đăng xuất khỏi phiên
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </header>

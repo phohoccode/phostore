@@ -32,6 +32,25 @@ export type CatalogWalletDto = {
   lastErrorCode: string | null;
   recentTransactions: [];
 };
+export type CatalogCategoryDto = {
+  id: string;
+  name: string;
+  active: boolean;
+  productCount: number;
+  lastSyncedAt: string | null;
+};
+export type CatalogProductPage = {
+  items: CatalogProductDto[];
+  page: number;
+  limit: number;
+  total: number;
+};
+export type CatalogHealthDto = {
+  botHealth: 'UNKNOWN' | 'ONLINE' | 'OFFLINE' | 'DEGRADED';
+  supplierHealth: 'UNKNOWN' | 'ONLINE' | 'DEGRADED';
+  lastSuccessfulSyncAt: string | null;
+  latestRun: CatalogSyncRunDto | null;
+};
 export type CatalogSyncRunDto = {
   id: string;
   kind: 'FULL' | 'PARTIAL' | 'PRODUCT' | 'BALANCE';

@@ -13,6 +13,7 @@ import {
   FileText,
   Power,
   RotateCcw,
+  Loader2,
 } from 'lucide-react';
 import { AdminProduct, ProductStatus } from '@/types/dashboard-view';
 import {
@@ -28,12 +29,16 @@ interface ProductPriceDrawerProps {
   onSave: (
     productId: string,
     data: {
-      salePriceVnd: number;
+      salePriceVnd: number | null;
       customTitle?: string;
       description?: string;
       status?: ProductStatus;
+      version?: number;
     }
-  ) => void;
+  ) => Promise<void> | void;
+  isSaving?: boolean;
+  conflictError?: string | null;
+  onRefetchLatest?: () => void;
 }
 
 export function ProductPriceDrawer({
@@ -41,6 +46,9 @@ export function ProductPriceDrawer({
   isOpen,
   onClose,
   onSave,
+  isSaving = false,
+  conflictError = null,
+  onRefetchLatest,
 }: ProductPriceDrawerProps) {
   // Form fields
   const [priceInput, setPriceInput] = useState<string>('');
@@ -151,29 +159,36 @@ export function ProductPriceDrawer({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValidNumber) {
-      setError('Giá bán không hợp lệ. Vui lòng nhập số nguyên dương lớn hơn 0.');
+    if (!isValidNumber && priceInput.trim() !== '') {
+      setError('Giá bán không hợp lệ. Vui lòng nhập số nguyên dương lớn hơn 0 hoặc để trống để chuyển về Chưa đặt giá.');
       return;
     }
 
-    onSave(product.id, {
-      salePriceVnd: currentNumericPrice,
-      customTitle: customTitle.trim(),
-      description: description.trim(),
-      status,
-    });
+    if (status === 'ACTIVE' && (!isValidNumber || currentNumericPrice <= 0)) {
+      setError('Sản phẩm đang bật bán bắt buộc phải có giá bán hợp lệ (> 0).');
+      return;
+    }
 
-    setFeedback(
-      `Thay đổi chỉ áp dụng cho bản demo (chưa lưu lên server). Đã cập nhật: ${formatCurrencyVnd(
-        currentNumericPrice
-      )}`
-    );
+    const finalPrice = isValidNumber && currentNumericPrice > 0 ? currentNumericPrice : null;
 
-    setTimeout(() => {
-      onClose();
-    }, 1300);
+    try {
+      await onSave(product.id, {
+        salePriceVnd: finalPrice,
+        customTitle: customTitle.trim(),
+        description: description.trim(),
+        status,
+      });
+
+      setFeedback(
+        finalPrice !== null
+          ? `Đã cập nhật giá bán thành công: ${formatCurrencyVnd(finalPrice)}`
+          : 'Đã chuyển trạng thái sản phẩm sang Chưa đặt giá (Tạm ẩn).'
+      );
+    } catch (err: unknown) {
+      // Error handled by parent conflict banner or local alert
+    }
   };
 
   return (
@@ -214,6 +229,28 @@ export function ProductPriceDrawer({
 
           {/* Body */}
           <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
+            {/* Version 409 Conflict Banner */}
+            {conflictError && (
+              <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 ring-1 ring-rose-200 space-y-2 text-xs text-rose-950 animate-fade-in">
+                <div className="flex items-center gap-1.5 font-bold text-rose-900">
+                  <AlertTriangle className="w-4 h-4 text-rose-600" />
+                  <span>Xung đột phiên bản dữ liệu (HTTP 409)</span>
+                </div>
+                <p className="text-rose-800 text-[11px] leading-relaxed">
+                  {conflictError}
+                </p>
+                {onRefetchLatest && (
+                  <button
+                    type="button"
+                    onClick={onRefetchLatest}
+                    className="mt-1 px-3 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 font-semibold text-[11px] transition-colors"
+                  >
+                    Tải lại dữ liệu mới nhất để so sánh
+                  </button>
+                )}
+              </div>
+            )}
+
             {/* Success feedback toast */}
             {feedback && (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2 animate-fade-in">
@@ -262,7 +299,7 @@ export function ProductPriceDrawer({
               <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
                 <span className="text-slate-500">Tồn kho khả dụng từ đối tác:</span>
                 <span className="font-semibold text-slate-700">
-                  {product.availableStock !== null ? `${product.availableStock} sản phẩm` : 'Không giới hạn'}
+                  {product.availableStock !== null ? `${product.availableStock} sản phẩm` : 'Không xác định'}
                 </span>
               </div>
             </div>
@@ -463,16 +500,24 @@ export function ProductPriceDrawer({
               <button
                 type="button"
                 onClick={handleRequestClose}
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors"
+                disabled={isSaving}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 transition-colors"
               >
                 Hủy bỏ
               </button>
               <button
                 type="submit"
-                disabled={!isValidNumber}
-                className="flex-1 px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors"
+                disabled={isSaving || (status === 'ACTIVE' && (!isValidNumber || currentNumericPrice <= 0))}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-2"
               >
-                Lưu thay đổi (Demo)
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Đang lưu...
+                  </>
+                ) : (
+                  'Lưu thay đổi'
+                )}
               </button>
             </div>
           </form>

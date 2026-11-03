@@ -9,6 +9,12 @@ import {
 } from '@sumistore/fulfillment';
 import { syntheticPaidFixture, syntheticOptions } from '@sumistore/fulfillment/testing';
 import { FakePartnerPurchaseProvider } from '@sumistore/sumistore';
+import type {
+  FulfillmentDetail,
+  FulfillmentHealth,
+  FulfillmentMetrics,
+  FulfillmentPage,
+} from '@sumistore/contracts';
 import { createApi } from './server.js';
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
@@ -63,12 +69,25 @@ test('P05 admin routes require inherited bearer/member auth; expose bounded safe
       );
     }
     const headers = { authorization: 'Bearer test-owner' };
-    const detail = (await app.inject({ url: `/admin/fulfillment/${f.orderId}`, headers })).json()
-      .data;
+    const detail: FulfillmentDetail = (
+      await app.inject({ url: `/admin/fulfillment/${f.orderId}`, headers })
+    ).json().data;
     assert.equal(detail.purchaseStatus, 'DELIVERED');
     assert.equal(detail.mode, 'TEST');
     assert.equal(detail.secretsRedacted, true);
     assert.ok(detail.events.length > 2);
+    const page: FulfillmentPage = (
+      await app.inject({ url: '/admin/fulfillment?page=1&limit=25', headers })
+    ).json().data;
+    assert.equal(page.page, 1);
+    const health: FulfillmentHealth = (
+      await app.inject({ url: '/admin/fulfillment/health', headers })
+    ).json().data;
+    assert.equal(health.livePurchaseEnabled, false);
+    const metrics: FulfillmentMetrics = (
+      await app.inject({ url: '/admin/fulfillment/metrics', headers })
+    ).json().data;
+    assert.equal(metrics.mode, 'TEST');
     assert.equal(
       (await app.inject({ url: '/admin/fulfillment?limit=101', headers })).statusCode,
       400,
