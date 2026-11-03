@@ -166,3 +166,34 @@ test('a GET may refresh an expired server session once; PATCH is never retried a
       error instanceof AdminServerAuthError && error.requestId === 'expired-patch',
   );
 });
+
+test('orders, customers, overview and settings use allowlisted read paths', async () => {
+  const paths: string[] = [];
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async (url) => {
+      const target =
+        typeof url === 'string' || url instanceof URL ? new URL(url) : new URL(url.url);
+      paths.push(target.pathname + target.search);
+      if (target.pathname === '/admin/orders')
+        return response({ data: { items: [], page: 1, limit: 10, total: 0 } });
+      if (target.pathname === '/admin/customers')
+        return response({ data: { items: [], page: 1, limit: 10, total: 0 } });
+      if (target.pathname === '/admin/overview')
+        return response({ data: { workerState: 'UNKNOWN' } });
+      return response({ data: { available: false, values: null, updatedAt: null } });
+    },
+  });
+  await client.listOrders({ page: 1, limit: 10, status: 'PAID' });
+  await client.listCustomers({ page: 1, limit: 10 });
+  await client.getOverview();
+  await client.getSettings();
+  assert.deepEqual(paths, [
+    '/admin/orders?page=1&limit=10&status=PAID',
+    '/admin/customers?page=1&limit=10',
+    '/admin/overview',
+    '/admin/settings',
+  ]);
+  await assert.rejects(client.getOrder('not-a-uuid'), /INVALID_ORDER_ID/);
+});

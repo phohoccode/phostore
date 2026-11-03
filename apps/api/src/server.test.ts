@@ -98,8 +98,22 @@ test('Zod validates admin route parameters after verified session boundary', asy
           url: '/admin/orders/00000000-0000-4000-8000-000000000001',
         })
       ).statusCode,
-      501,
+      503,
     );
+  } finally {
+    await app.close();
+  }
+});
+
+test('verified non-admin membership is forbidden rather than treated as anonymous', async () => {
+  const app = createApi({
+    logger: quiet(),
+    verifyAdmin: async () => ({ denied: 'FORBIDDEN' as const }),
+  });
+  try {
+    const response = await app.inject({ url: '/admin/orders' });
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.json().error, 'admin_permission_denied');
   } finally {
     await app.close();
   }

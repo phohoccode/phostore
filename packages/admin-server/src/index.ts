@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type {
   AdminPaymentDetail,
+  AdminCustomerDetail,
+  AdminCustomerPage,
+  AdminOrderDetail,
+  AdminOrderPage,
+  AdminOverviewDto,
+  AdminSettingsDto,
   CatalogCategoryDto,
   CatalogHealthDto,
   CatalogProductDto,
@@ -81,6 +87,22 @@ export type FulfillmentQuery = {
   status?: FulfillmentStatus;
 };
 export type ReconciliationQuery = { page?: number; limit?: number };
+export type AdminOrderListQuery = {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+  from?: string;
+  to?: string;
+};
+export type AdminCustomerListQuery = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  from?: string;
+  to?: string;
+};
+export type AdminOverviewQuery = { from?: string; to?: string };
 
 const accessTokenPattern = /^[A-Za-z0-9._~-]{20,8192}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -330,9 +352,29 @@ export class AdminServerClient {
   async getFulfillmentReconciliation(input: ReconciliationQuery = {}): Promise<FulfillmentPage> {
     return this.get(`/admin/fulfillment/reconciliation${queryString(input)}`);
   }
+  async listOrders(input: AdminOrderListQuery = {}): Promise<AdminOrderPage> {
+    return this.get(`/admin/orders${queryString(input)}`);
+  }
+  async getOrder(id: string): Promise<AdminOrderDetail> {
+    return this.get(`/admin/orders/${safePathSegment(id, 'ORDER_ID')}`);
+  }
+  async listCustomers(input: AdminCustomerListQuery = {}): Promise<AdminCustomerPage> {
+    return this.get(`/admin/customers${queryString(input)}`);
+  }
+  async getCustomer(id: string): Promise<AdminCustomerDetail> {
+    return this.get(`/admin/customers/${safePathSegment(id, 'CUSTOMER_ID')}`);
+  }
+  async getOverview(input: AdminOverviewQuery = {}): Promise<AdminOverviewDto> {
+    return this.get(`/admin/overview${queryString(input)}`);
+  }
+  async getSettings(): Promise<AdminSettingsDto> {
+    return this.get('/admin/settings');
+  }
 }
 
 export function createAdminServerClient(options: AdminServerClientOptions): AdminServerClient {
   if (typeof window !== 'undefined') throw new Error('ADMIN_SERVER_ONLY');
   return new AdminServerClient(options);
 }
+
+export * from './session.js';

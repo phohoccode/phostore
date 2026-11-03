@@ -23,4 +23,4 @@ All paths below are actual routes registered by `apps/api/src/server.ts` under t
 | GET | `/admin/fulfillment/health` | bearer + OWNER/ADMIN | none | `FulfillmentHealth` | Fulfillment/settings | `fulfillment.test.ts` | persisted counts, not worker heartbeat |
 | GET | `/admin/fulfillment/metrics` | bearer + OWNER/ADMIN | none | `FulfillmentMetrics` | Fulfillment/dashboard | `fulfillment.test.ts` | TEST counts only |
 
-Not implemented and intentionally excluded: authenticated Orders list, Customers list, Settings read/write, overview finance aggregate, refund, force-paid, supplier purchase retry, delivery retry, acknowledge/reconcile mutation and decrypt endpoint. Existing `/admin/orders/:id` is a 501 foundation route and is not an SDK contract.
+P07 adds authenticated read-only Orders, Customers, overview and safe Settings routes. Still intentionally excluded are refund, force-paid, supplier purchase retry, delivery retry, acknowledge/reconcile mutation and decrypt endpoints.

@@ -1,0 +1,165 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AdminSettingsDto } from '@sumistore/contracts';
+import {
+  AdminReadRepository,
+  type AdminCustomerQuery,
+  type AdminOrderQuery,
+} from './admin-read-model.js';
+
+const statuses = [
+  'PENDING_PAYMENT',
+  'PAID',
+  'PAYMENT_REVIEW',
+  'EXPIRED',
+  'QUEUED',
+  'PURCHASING',
+  'RECONCILING',
+  'PURCHASE_FAILED',
+  'PURCHASED',
+  'DELIVERING',
+  'DELIVERED',
+  'DELIVERY_FAILED',
+  'DELIVERY_UNCERTAIN',
+  'REFUND_PENDING',
+  'REFUNDED',
+  'ATTENTION',
+] as const;
+const date = z
+  .string()
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'invalid ISO timestamp');
+const pageQuery = z.object({
+  page: z.coerce.number().int().min(1).max(100000).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  search: z.string().trim().max(200).optional(),
+  from: date.optional(),
+  to: date.optional(),
+});
+const orderQuery = pageQuery.extend({ status: z.enum(statuses).optional() }).strict();
+const customerQuery = pageQuery.strict();
+const overviewQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
+const idQuery = z.object({ id: z.string().uuid() });
+
+function todayRange(): { from: string; to: string } {
+  const now = new Date();
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const parts = Object.fromEntries(
+    formatter.formatToParts(now).map((part) => [part.type, part.value]),
+  );
+  const from = new Date(`${parts.year}-${parts.month}-${parts.day}T00:00:00+07:00`);
+  return { from: from.toISOString(), to: new Date(from.getTime() + 86_400_000).toISOString() };
+}
+function range(input: { from?: string | undefined; to?: string | undefined }): {
+  from: string;
+  to: string;
+} {
+  const fallback = todayRange();
+  const from = input.from ?? fallback.from;
+  const to = input.to ?? fallback.to;
+  const fromDate = new Date(from);
+  const toDate = new Date(to);
+  if (!(fromDate < toDate) || toDate.getTime() - fromDate.getTime() > 366 * 86_400_000)
+    throw new Error('INVALID_DATE_RANGE');
+  return { from: fromDate.toISOString(), to: toDate.toISOString() };
+}
+
+export type AdminReadRouteOptions = {
+  repository?: AdminReadRepository | undefined;
+  settings?: (() => AdminSettingsDto) | undefined;
+};
+
+function unavailable(
+  reply: { code: (status: number) => { send: (body: unknown) => unknown } },
+  requestId: string,
+) {
+  return reply.code(503).send({ error: { code: 'ADMIN_DATA_UNAVAILABLE' }, requestId });
+}
+
+export function registerAdminReadRoutes(app: FastifyInstance, options: AdminReadRouteOptions) {
+  app.get('/orders', async (request, reply) => {
+    if (!options.repository) return unavailable(reply, request.id);
+    const parsed = orderQuery.safeParse(request.query);
+    if (!parsed.success)
+      return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+    const input: AdminOrderQuery = parsed.data;
+    try {
+      return { data: await options.repository.listOrders(input), requestId: request.id };
+    } catch {
+      return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
+    }
+  });
+  app.get('/orders/:id', async (request, reply) => {
+    const parsed = idQuery.safeParse(request.params);
+    if (!parsed.success)
+      return reply.code(400).send({ error: { code: 'INVALID_ORDER_ID' }, requestId: request.id });
+    if (!options.repository) return unavailable(reply, request.id);
+    try {
+      const data = await options.repository.getOrder(parsed.data.id);
+      if (!data)
+        return reply.code(404).send({ error: { code: 'ORDER_NOT_FOUND' }, requestId: request.id });
+      return { data, requestId: request.id };
+    } catch {
+      return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
+    }
+  });
+  app.get('/customers', async (request, reply) => {
+    if (!options.repository) return unavailable(reply, request.id);
+    const parsed = customerQuery.safeParse(request.query);
+    if (!parsed.success)
+      return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+    const input: AdminCustomerQuery = parsed.data;
+    try {
+      return { data: await options.repository.listCustomers(input), requestId: request.id };
+    } catch {
+      return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
+    }
+  });
+  app.get('/customers/:id', async (request, reply) => {
+    const parsed = idQuery.safeParse(request.params);
+    if (!parsed.success)
+      return reply
+        .code(400)
+        .send({ error: { code: 'INVALID_CUSTOMER_ID' }, requestId: request.id });
+    if (!options.repository) return unavailable(reply, request.id);
+    try {
+      const data = await options.repository.getCustomer(parsed.data.id);
+      if (!data)
+        return reply
+          .code(404)
+          .send({ error: { code: 'CUSTOMER_NOT_FOUND' }, requestId: request.id });
+      return { data, requestId: request.id };
+    } catch {
+      return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
+    }
+  });
+  app.get('/overview', async (request, reply) => {
+    if (!options.repository) return unavailable(reply, request.id);
+    const parsed = overviewQuery.safeParse(request.query);
+    if (!parsed.success)
+      return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+    try {
+      return { data: await options.repository.overview(range(parsed.data)), requestId: request.id };
+    } catch (error) {
+      return reply
+        .code(error instanceof Error && error.message === 'INVALID_DATE_RANGE' ? 400 : 503)
+        .send({
+          error: {
+            code:
+              error instanceof Error && error.message === 'INVALID_DATE_RANGE'
+                ? 'INVALID_DATE_RANGE'
+                : 'ADMIN_READ_FAILED',
+          },
+          requestId: request.id,
+        });
+    }
+  });
+  app.get('/settings', async (request) => ({
+    data: options.settings?.() ?? { available: false, values: null, updatedAt: null },
+    requestId: request.id,
+  }));
+}

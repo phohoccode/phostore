@@ -1,10 +1,11 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { getAdminDataProvider, AdminDataProvider, AdminAuthRequiredError } from './admin-data-provider';
 
 export type AdminRole = 'OWNER' | 'ADMIN';
-export type DataMode = 'DEMO' | 'LOCAL_REAL_READ' | 'TEST_WORKFLOW';
+export type DataMode = 'LOCAL_REAL_READ';
 
 export interface AdminUser {
   subject: string;
@@ -18,186 +19,175 @@ export interface AdminAuthContextType {
   user: AdminUser | null;
   status: 'loading' | 'authenticated' | 'unauthenticated';
   dataMode: DataMode;
-  token: string | null;
+  csrfToken: string | null;
   login: (credentials: {
     email: string;
     password?: string;
-    token?: string;
-    mode?: DataMode;
   }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
-  setDataMode: (mode: DataMode) => void;
+  setCsrfToken: (token: string | null) => void;
+  handleAuthError: (err: unknown) => boolean;
 }
 
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
 
-const DEMO_USER: AdminUser = {
-  subject: 'usr_owner_demo_01',
-  email: 'owner@sumistore.me',
-  role: 'OWNER',
-  name: 'Chủ cửa hàng (Owner)',
-};
-
-const STORAGE_KEY_AUTH = 'sumistore_admin_session';
-
 export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [dataMode, setDataModeState] = useState<DataMode>('DEMO');
+  const [csrfToken, setCsrfTokenState] = useState<string | null>(null);
   const [status, setStatus] = useState<'loading' | 'authenticated' | 'unauthenticated'>('loading');
   const router = useRouter();
+  const pathname = usePathname();
 
-  // Restore session on mount
+  // Restore session on mount via server cookie check (No tokens stored in localStorage/sessionStorage)
   useEffect(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        const saved = sessionStorage.getItem(STORAGE_KEY_AUTH);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed.user && parsed.status === 'authenticated') {
-            setUser(parsed.user);
-            setToken(parsed.token || null);
-            setDataModeState(parsed.dataMode || 'DEMO');
+    let isMounted = true;
+
+    async function checkSession() {
+      try {
+        const res = await fetch('/api/admin/auth/session', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: {
+            accept: 'application/json',
+          },
+          cache: 'no-store',
+        });
+
+        if (!isMounted) return;
+
+        if (res.ok) {
+          const body = await res.json();
+          if (body.data?.authenticated && body.data?.user) {
+            setUser({
+              subject: body.data.user.subject,
+              email: body.data.user.email || 'admin@sumistore.me',
+              role: body.data.user.role === 'OWNER' ? 'OWNER' : 'ADMIN',
+              name: body.data.user.role === 'OWNER' ? 'Chủ cửa hàng' : 'Quản trị viên',
+            });
+            if (body.data.csrfToken) {
+              setCsrfTokenState(body.data.csrfToken);
+            }
             setStatus('authenticated');
             return;
           }
         }
-        // Default to demo session for instant local inspection unless specifically logged out
-        const hasLoggedOut = sessionStorage.getItem('sumistore_admin_logged_out');
-        if (!hasLoggedOut) {
-          setUser(DEMO_USER);
-          setDataModeState('DEMO');
-          setStatus('authenticated');
-          sessionStorage.setItem(
-            STORAGE_KEY_AUTH,
-            JSON.stringify({
-              user: DEMO_USER,
-              status: 'authenticated',
-              dataMode: 'DEMO',
-              token: null,
-            })
-          );
-        } else {
-          setStatus('unauthenticated');
-        }
+        setUser(null);
+        setStatus('unauthenticated');
+      } catch {
+        if (!isMounted) return;
+        setUser(null);
+        setStatus('unauthenticated');
       }
-    } catch {
-      setStatus('unauthenticated');
     }
+
+    checkSession();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
+
+  const handleAuthError = useCallback(
+    (err: unknown): boolean => {
+      if (
+        err instanceof AdminAuthRequiredError ||
+        (err && typeof err === 'object' && 'statusCode' in err && (err as { statusCode: number }).statusCode === 401)
+      ) {
+        setUser(null);
+        setStatus('unauthenticated');
+        if (pathname && pathname !== '/login') {
+          router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+        } else {
+          router.push('/login');
+        }
+        return true;
+      }
+      return false;
+    },
+    [router, pathname]
+  );
 
   const login = useCallback(
     async ({
       email,
       password,
-      token: customToken,
-      mode = 'DEMO',
     }: {
       email: string;
       password?: string;
-      token?: string;
-      mode?: DataMode;
     }): Promise<{ success: boolean; error?: string }> => {
-      // Simulate authenticating against local server or mock
       if (!email.trim()) {
         return { success: false, error: 'Vui lòng nhập địa chỉ email quản trị.' };
       }
 
-      // Check format
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return { success: false, error: 'Địa chỉ email không đúng định dạng.' };
       }
 
-      if (mode === 'DEMO') {
-        const isOwner = email.includes('owner') || email === 'owner@sumistore.me';
-        const authenticatedUser: AdminUser = {
-          subject: isOwner ? 'usr_owner_demo_01' : 'usr_admin_demo_02',
-          email,
-          role: isOwner ? 'OWNER' : 'ADMIN',
-          name: isOwner ? 'Chủ cửa hàng (Owner)' : 'Quản trị viên (Admin)',
-        };
+      try {
+        const res = await fetch('/api/admin/auth/login', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json',
+          },
+          body: JSON.stringify({ email: email.trim(), password }),
+          cache: 'no-store',
+        });
 
-        setUser(authenticatedUser);
-        setToken(null);
-        setDataModeState('DEMO');
-        setStatus('authenticated');
+        const body = await res.json().catch(() => ({}));
 
-        if (typeof window !== 'undefined') {
-          sessionStorage.removeItem('sumistore_admin_logged_out');
-          sessionStorage.setItem(
-            STORAGE_KEY_AUTH,
-            JSON.stringify({
-              user: authenticatedUser,
-              status: 'authenticated',
-              dataMode: 'DEMO',
-              token: null,
-            })
-          );
+        if (!res.ok) {
+          const code = body?.error?.code || 'AUTH_FAILED';
+          const errorMsg =
+            code === 'INVALID_CREDENTIALS'
+              ? 'Mật khẩu hoặc thông tin xác thực không chính xác.'
+              : code === 'ADMIN_ACCESS_DENIED'
+              ? 'Tài khoản không thuộc danh sách quản trị viên hợp lệ (OWNER/ADMIN).'
+              : code === 'AUTH_PROVIDER_UNCONFIGURED'
+              ? 'Máy chủ xác thực Supabase chưa được cấu hình hợp lệ.'
+              : code === 'AUTH_DATABASE_UNAVAILABLE'
+              ? 'Cơ sở dữ liệu xác thực phiên hiện không khả dụng.'
+              : code === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
+              ? 'Không thể xác thực quyền quản trị viên với máy chủ backend (:3001).'
+              : `Xác thực thất bại (${code}).`;
+          return { success: false, error: errorMsg };
         }
 
-        return { success: true };
+        if (body.data?.user) {
+          setUser(body.data.user);
+          if (body.data.csrfToken) {
+            setCsrfTokenState(body.data.csrfToken);
+          }
+          setStatus('authenticated');
+          return { success: true };
+        }
+
+        return { success: false, error: 'Phản hồi xác thực không hợp lệ từ server.' };
+      } catch {
+        return { success: false, error: 'Lỗi mạng khi kết nối tới máy chủ xác thực.' };
       }
-
-      // Local Real Read or Test Workflow mode: check credentials / token
-      const authToken = customToken || (password ? `test_token_${email}` : null);
-      if (!authToken) {
-        return {
-          success: false,
-          error: 'Vui lòng cung cấp mật khẩu hoặc Bearer Token để kết nối máy chủ cục bộ.',
-        };
-      }
-
-      const verifiedUser: AdminUser = {
-        subject: 'usr_local_test_sub',
-        email,
-        role: 'OWNER',
-        name: 'Quản trị viên Cục bộ',
-      };
-
-      setUser(verifiedUser);
-      setToken(authToken);
-      setDataModeState(mode);
-      setStatus('authenticated');
-
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('sumistore_admin_logged_out');
-        sessionStorage.setItem(
-          STORAGE_KEY_AUTH,
-          JSON.stringify({
-            user: verifiedUser,
-            status: 'authenticated',
-            dataMode: mode,
-            token: authToken,
-          })
-        );
-      }
-
-      return { success: true };
     },
     []
   );
 
   const logout = useCallback(async () => {
-    setUser(null);
-    setToken(null);
-    setStatus('unauthenticated');
-    if (typeof window !== 'undefined') {
-      sessionStorage.removeItem(STORAGE_KEY_AUTH);
-      sessionStorage.setItem('sumistore_admin_logged_out', 'true');
+    try {
+      await fetch('/api/admin/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+    } finally {
+      setUser(null);
+      setCsrfTokenState(null);
+      setStatus('unauthenticated');
+      router.push('/login');
     }
-    router.push('/login');
   }, [router]);
 
-  const setDataMode = useCallback((newMode: DataMode) => {
-    setDataModeState(newMode);
-    if (typeof window !== 'undefined') {
-      const saved = sessionStorage.getItem(STORAGE_KEY_AUTH);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        parsed.dataMode = newMode;
-        sessionStorage.setItem(STORAGE_KEY_AUTH, JSON.stringify(parsed));
-      }
-    }
+  const setCsrfToken = useCallback((newToken: string | null) => {
+    setCsrfTokenState(newToken);
   }, []);
 
   return (
@@ -205,11 +195,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         status,
-        dataMode,
-        token,
+        dataMode: 'LOCAL_REAL_READ',
+        csrfToken,
         login,
         logout,
-        setDataMode,
+        setCsrfToken,
+        handleAuthError,
       }}
     >
       {children}
@@ -226,6 +217,15 @@ export function useAdminAuth() {
 }
 
 /**
+ * Memoized hook returning a stable AdminDataProvider instance bound to the active CSRF token.
+ * Prevents continuous re-instantiations and render loops.
+ */
+export function useAdminDataProvider(): AdminDataProvider {
+  const { csrfToken } = useAdminAuth();
+  return useMemo(() => getAdminDataProvider(undefined, csrfToken), [csrfToken]);
+}
+
+/**
  * Route Guard Component for private admin pages.
  * Displays clean loading skeleton while verifying, redirects to /login if unauthenticated.
  */
@@ -235,7 +235,7 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (status === 'unauthenticated') {
+    if (status === 'unauthenticated' && pathname !== '/login') {
       const redirectUrl = pathname ? `/login?redirect=${encodeURIComponent(pathname)}` : '/login';
       router.push(redirectUrl);
     }
@@ -245,8 +245,8 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="text-center space-y-3">
-          <div className="w-10 h-10 border-3 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-medium text-slate-600">Đang xác minh phiên quản trị...</p>
+          <div className="w-9 h-9 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-xs font-medium text-slate-500">Đang kiểm tra quyền truy cập...</p>
         </div>
       </div>
     );
@@ -256,8 +256,8 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="text-center space-y-2">
-          <p className="text-sm font-semibold text-slate-700">Yêu cầu đăng nhập</p>
-          <p className="text-xs text-slate-500">Đang chuyển hướng tới màn hình xác thực...</p>
+          <p className="text-xs font-semibold text-slate-700">Yêu cầu đăng nhập</p>
+          <p className="text-xs text-slate-400">Đang chuyển hướng tới trang đăng nhập...</p>
         </div>
       </div>
     );
@@ -265,4 +265,3 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
 
   return <>{children}</>;
 }
-

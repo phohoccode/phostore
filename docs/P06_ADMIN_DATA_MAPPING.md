@@ -24,6 +24,6 @@ The backend DTOs below are the only authoritative values that a future admin pro
 
 ## Missing data by design
 
-No implemented backend endpoint currently provides customer list, order list/detail, overview revenue/profit, settings read/write, worker heartbeat, refund state mutation or live provider connectivity. A UI may show “Unavailable / not tracked” or keep a clearly labelled local demo fixture, but must not turn missing data into zero, `ONLINE`, `CONNECTED`, `REFUNDED`, or a real revenue total. The current Orders/Customers/Settings screens therefore remain outside the live SDK contract until a separately reviewed P06/P07 endpoint is added.
+P07 now provides read-only customer/order/overview/settings endpoints; their exact nullable and TEST/LIVE semantics are in `P07_CONTRACT_READY.md`. No endpoint provides worker heartbeat, refund mutation or live provider connectivity. A UI must not turn missing data into zero, `ONLINE`, `CONNECTED`, `REFUNDED`, or a real revenue total.
 
 All supplier IDs, costs, balance, raw account content, Telegram user IDs, payment references and encrypted material stay in authenticated admin-only projections where explicitly defined. Customer-facing P02/P03 DTOs continue to omit them.

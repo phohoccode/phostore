@@ -14,8 +14,12 @@ import type { PaymentEngine } from '@sumistore/payments';
 import { PaymentError } from '@sumistore/payments';
 import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { registerFulfillmentRoutes } from './fulfillment-routes.js';
+import { registerAdminReadRoutes } from './admin-read-routes.js';
+import type { AdminReadRepository } from './admin-read-model.js';
+import type { AdminSettingsDto } from '@sumistore/contracts';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
+export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' } | null;
 declare module 'fastify' {
   interface FastifyRequest {
     adminIdentity: AdminIdentity | null;
@@ -26,11 +30,13 @@ export type ApiOptions = {
   readyTimeoutMs?: number;
   checkDatabase?: () => Promise<void>;
   telegramSecret?: string;
-  verifyAdmin?: (request: FastifyRequest) => Promise<AdminIdentity | null>;
+  verifyAdmin?: (request: FastifyRequest) => Promise<AdminVerification>;
   logger?: FastifyBaseLogger;
   catalog?: CatalogApi | undefined;
   payments?: PaymentEngine;
   fulfillment?: FulfillmentReadRepository;
+  adminRead?: AdminReadRepository;
+  adminSettings?: () => AdminSettingsDto;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -52,8 +58,6 @@ export const LOG_REDACT_PATHS = [
 
 const requestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 const telegramUpdateSchema = z.object({ update_id: z.number().int().nonnegative() }).passthrough();
-const uuidParamSchema = z.object({ id: z.string().uuid() });
-
 function sameSecret(expected: string | undefined, supplied: unknown): boolean {
   if (!expected || typeof supplied !== 'string') return false;
   const a = Buffer.from(expected);
@@ -198,6 +202,9 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     async (admin: FastifyInstance) => {
       admin.addHook('onRequest', async (request: FastifyRequest, reply) => {
         const identity = await options.verifyAdmin?.(request);
+        if (identity && 'denied' in identity) {
+          return reply.code(403).send({ error: 'admin_permission_denied', requestId: request.id });
+        }
         if (!identity || !['admin', 'owner'].includes(identity.role)) {
           return reply.code(401).send({ error: 'admin_auth_required', requestId: request.id });
         }
@@ -208,15 +215,13 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         admin.register(async (scope) => registerPaymentRoutes(scope, options.payments!));
       if (options.fulfillment)
         admin.register(async (scope) => registerFulfillmentRoutes(scope, options.fulfillment!));
+      registerAdminReadRoutes(admin, {
+        repository: options.adminRead,
+        settings: options.adminSettings,
+      });
       admin.get('/status', async (_request: FastifyRequest, reply) =>
         reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' }),
       );
-      admin.get('/orders/:id', async (request: FastifyRequest, reply) => {
-        if (!uuidParamSchema.safeParse(request.params).success) {
-          return reply.code(400).send({ error: 'invalid_order_id', requestId: request.id });
-        }
-        return reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' });
-      });
     },
     { prefix: '/admin' },
   );

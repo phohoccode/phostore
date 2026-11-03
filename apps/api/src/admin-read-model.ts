@@ -1,0 +1,441 @@
+import type { Pool } from 'pg';
+import type {
+  AdminCustomerDetail,
+  AdminCustomerDto,
+  AdminCustomerPage,
+  AdminOrderDetail,
+  AdminOrderDto,
+  AdminOrderPage,
+  AdminOrderPurchaseStatus,
+  AdminOrderTimelineEvent,
+  AdminOverviewDto,
+  CatalogWalletDto,
+} from '@sumistore/contracts';
+
+type Page = { page: number; limit: number };
+export type AdminOrderQuery = Page & {
+  status?: string | undefined;
+  search?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  customerRef?: string | undefined;
+};
+export type AdminCustomerQuery = Page & {
+  search?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+};
+export type AdminOverviewQuery = { from: string; to: string };
+
+type Row = Record<string, unknown>;
+
+function integer(value: unknown): number | null {
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isSafeInteger(n) ? n : null;
+}
+function requiredInteger(value: unknown): number {
+  const n = integer(value);
+  if (n === null) throw new Error('ADMIN_UNSAFE_INTEGER');
+  return n;
+}
+function iso(value: unknown): string {
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) throw new Error('ADMIN_INVALID_TIMESTAMP');
+  return date.toISOString();
+}
+function nullableVnd(value: unknown): number | null {
+  return value === null || value === undefined ? null : integer(value);
+}
+function mapPaymentStatus(row: Row): AdminOrderDto['paymentStatus'] {
+  const intent = typeof row.intent_status === 'string' ? row.intent_status : null;
+  if (
+    intent &&
+    [
+      'CREATE_PENDING',
+      'CREATE_UNKNOWN',
+      'PENDING',
+      'PAID',
+      'EXPIRED',
+      'CANCELED',
+      'PAYMENT_REVIEW',
+      'FAILED',
+    ].includes(intent)
+  )
+    return intent as AdminOrderDto['paymentStatus'];
+  return (
+    (
+      {
+        PENDING_PAYMENT: 'PENDING',
+        PAID: 'PAID',
+        PAYMENT_EXPIRED: 'EXPIRED',
+        PAYMENT_MISMATCH: 'PAYMENT_REVIEW',
+        PAYMENT_RECONCILING: 'PAYMENT_REVIEW',
+      } as Record<string, AdminOrderDto['paymentStatus']>
+    )[String(row.payment_state)] ?? 'UNKNOWN'
+  );
+}
+function mapMode(row: Row): AdminOrderDto['mode'] {
+  const value = row.intent_mode ?? row.payment_mode;
+  return value === 'TEST' || value === 'LIVE' ? value : 'UNKNOWN';
+}
+function mapChannel(row: Row): AdminOrderDto['channel'] {
+  const value = row.sales_channel ?? row.intent_channel;
+  return value === 'TELEGRAM_QR' || value === 'TELEGRAM_STARS' || value === 'WEBSITE'
+    ? value
+    : 'UNKNOWN';
+}
+function mapPurchase(value: unknown): AdminOrderPurchaseStatus {
+  return (
+    (
+      {
+        NOT_QUEUED: 'NOT_STARTED',
+        QUEUED: 'QUEUED',
+        PURCHASING: 'PURCHASING',
+        RECONCILING: 'RECONCILING',
+        PURCHASE_FAILED: 'PURCHASE_FAILED',
+        PURCHASED: 'PURCHASED',
+      } as Record<string, AdminOrderPurchaseStatus>
+    )[String(value)] ?? 'UNKNOWN'
+  );
+}
+function mapDelivery(value: unknown): AdminOrderDto['deliveryState'] {
+  return (
+    (
+      {
+        NOT_READY: 'NOT_STARTED',
+        DELIVERING: 'DELIVERING',
+        DELIVERED: 'DELIVERED',
+        DELIVERY_FAILED: 'DELIVERY_FAILED',
+        DELIVERY_UNCERTAIN: 'DELIVERY_UNCERTAIN',
+      } as Record<string, AdminOrderDto['deliveryState']>
+    )[String(value)] ?? 'UNKNOWN'
+  );
+}
+function mapOrderState(
+  row: Row,
+  paymentStatus: AdminOrderDto['paymentStatus'],
+): AdminOrderDto['orderState'] {
+  const refund = row.refund_state;
+  if (refund === 'REFUNDED') return 'REFUNDED';
+  if (refund === 'REFUND_PENDING') return 'REFUND_PENDING';
+  const delivery = mapDelivery(row.fulfillment_state);
+  if (delivery !== 'NOT_STARTED' && delivery !== 'UNKNOWN') return delivery;
+  const purchase = mapPurchase(row.purchase_state);
+  if (purchase !== 'NOT_STARTED' && purchase !== 'UNKNOWN') return purchase;
+  if (paymentStatus === 'PAID') return 'PAID';
+  if (paymentStatus === 'PENDING' || paymentStatus === 'CREATE_PENDING') return 'PENDING_PAYMENT';
+  return 'UNKNOWN';
+}
+function needsAttention(row: Row, paymentStatus: AdminOrderDto['paymentStatus']): boolean {
+  return (
+    paymentStatus === 'PAYMENT_REVIEW' ||
+    row.purchase_state === 'RECONCILING' ||
+    row.purchase_state === 'PURCHASE_FAILED' ||
+    row.fulfillment_state === 'DELIVERY_FAILED' ||
+    row.fulfillment_state === 'DELIVERY_UNCERTAIN' ||
+    row.refund_state === 'REFUND_PENDING'
+  );
+}
+function mapOrder(row: Row): AdminOrderDto {
+  const paymentStatus = mapPaymentStatus(row);
+  return {
+    id: String(row.id),
+    publicCode: String(row.public_code),
+    productTitle:
+      row.product_title === null || row.product_title === undefined
+        ? null
+        : String(row.product_title),
+    quantity: requiredInteger(row.quantity),
+    amountVnd: nullableVnd(row.amount_vnd),
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+    orderState: mapOrderState(row, paymentStatus),
+    paymentStatus,
+    channel: mapChannel(row),
+    mode: mapMode(row),
+    purchaseStatus: mapPurchase(row.purchase_state),
+    fulfillmentState: String(row.fulfillment_state ?? 'UNKNOWN'),
+    deliveryState: mapDelivery(row.fulfillment_state),
+    refundState:
+      row.refund_state === 'NONE' ||
+      row.refund_state === 'REFUND_PENDING' ||
+      row.refund_state === 'REFUNDED'
+        ? row.refund_state
+        : 'UNKNOWN',
+    needsAttention: needsAttention(row, paymentStatus),
+  };
+}
+
+function addParam(values: unknown[], value: unknown): string {
+  values.push(value);
+  return `$${values.length}`;
+}
+function orderWhere(query: AdminOrderQuery, values: unknown[]): string[] {
+  const where = ['1=1'];
+  if (query.customerRef) where.push(`o.customer_id=${addParam(values, query.customerRef)}::uuid`);
+  if (query.from) where.push(`o.created_at >= ${addParam(values, query.from)}::timestamptz`);
+  if (query.to) where.push(`o.created_at < ${addParam(values, query.to)}::timestamptz`);
+  if (query.search?.trim()) {
+    const q = `%${query.search.trim()}%`;
+    const param = addParam(values, q);
+    where.push(
+      `(o.public_code ILIKE ${param} OR COALESCE(o.product_title_snapshot,sp.display_name,'') ILIKE ${param})`,
+    );
+  }
+  const status = query.status;
+  if (status === 'ATTENTION') {
+    where.push(
+      "(o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING') OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR o.refund_state='REFUND_PENDING')",
+    );
+  } else if (status) {
+    const statusMap: Record<string, string> = {
+      PENDING_PAYMENT: "o.payment_state='PENDING_PAYMENT'",
+      PAID: "o.payment_state='PAID'",
+      PAYMENT_REVIEW: "o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING')",
+      EXPIRED: "o.payment_state='PAYMENT_EXPIRED'",
+      QUEUED: "o.purchase_state='QUEUED'",
+      PURCHASING: "o.purchase_state='PURCHASING'",
+      RECONCILING: "o.purchase_state='RECONCILING'",
+      PURCHASE_FAILED: "o.purchase_state='PURCHASE_FAILED'",
+      PURCHASED: "o.purchase_state='PURCHASED'",
+      DELIVERING: "o.fulfillment_state='DELIVERING'",
+      DELIVERED: "o.fulfillment_state='DELIVERED'",
+      DELIVERY_FAILED: "o.fulfillment_state='DELIVERY_FAILED'",
+      DELIVERY_UNCERTAIN: "o.fulfillment_state='DELIVERY_UNCERTAIN'",
+      REFUND_PENDING: "o.refund_state='REFUND_PENDING'",
+      REFUNDED: "o.refund_state='REFUNDED'",
+    };
+    if (statusMap[status]) where.push(statusMap[status]);
+  }
+  return where;
+}
+
+const orderSelect = `
+  SELECT o.id,o.public_code,o.quantity,o.created_at,o.updated_at,o.payment_state,o.payment_mode,
+    o.sales_channel,o.purchase_state,o.fulfillment_state,o.refund_state,o.customer_id,
+    COALESCE(o.product_title_snapshot,sp.display_name) AS product_title,
+    COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) AS amount_vnd,
+    p.status AS payment_row_status,p.id AS payment_id,
+    i.id AS payment_intent_id,i.status AS intent_status,i.mode AS intent_mode,i.sales_channel AS intent_channel
+  FROM orders o
+  LEFT JOIN store_products sp ON sp.id=o.store_product_id
+  LEFT JOIN LATERAL (SELECT p.* FROM payments p WHERE p.order_id=o.id ORDER BY p.created_at DESC,p.id DESC LIMIT 1) p ON true
+  LEFT JOIN payment_intents i ON i.order_id=o.id`;
+
+export class AdminReadRepository {
+  constructor(
+    private readonly pool: Pool,
+    private readonly maxAgeSeconds = 60,
+  ) {}
+
+  async listOrders(query: AdminOrderQuery): Promise<AdminOrderPage> {
+    const values: unknown[] = [];
+    const where = orderWhere(query, values).join(' AND ');
+    const offset = (query.page - 1) * query.limit;
+    const limit = addParam(values, query.limit);
+    const skip = addParam(values, offset);
+    const result = await this.pool.query({
+      text: `${orderSelect.replace('FROM orders', ', count(*) OVER() AS total_count FROM orders')} WHERE ${where} ORDER BY o.created_at DESC,o.id DESC LIMIT ${limit} OFFSET ${skip}`,
+      values,
+    });
+    const items = result.rows.map(mapOrder);
+    const total = result.rows[0]
+      ? requiredInteger(result.rows[0].total_count)
+      : await this.countOrders(query);
+    return { items, page: query.page, limit: query.limit, total };
+  }
+
+  private async countOrders(query: AdminOrderQuery): Promise<number> {
+    const values: unknown[] = [];
+    const where = orderWhere(query, values).join(' AND ');
+    const result = await this.pool.query({
+      text: `SELECT count(*)::int AS total FROM orders o LEFT JOIN store_products sp ON sp.id=o.store_product_id WHERE ${where}`,
+      values,
+    });
+    return requiredInteger(result.rows[0]?.total ?? 0);
+  }
+
+  async getOrder(id: string): Promise<AdminOrderDetail | null> {
+    const result = await this.pool.query({
+      text: `${orderSelect} WHERE o.id=$1::uuid`,
+      values: [id],
+    });
+    const row = result.rows[0] as Row | undefined;
+    if (!row) return null;
+    const order = mapOrder(row);
+    const events = await this.pool.query({
+      text: `
+        SELECT id::text,kind,previous_status AS previous_state,next_status AS next_state,NULL::text AS reason_code,reference_hash,created_at
+        FROM payment_events WHERE intent_id=$1::uuid
+        UNION ALL
+        SELECT id::text,kind,previous_state,next_state,reason_code,reference_hash,created_at
+        FROM purchase_events WHERE order_id=$2::uuid
+        UNION ALL
+        SELECT da.id::text,'DELIVERY_'||da.outcome,NULL::text,NULL::text,da.error_code,NULL::text,da.attempted_at
+        FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=$2::uuid
+        ORDER BY created_at ASC,id ASC`,
+      values: [row.payment_intent_id, id],
+    });
+    const timeline: AdminOrderTimelineEvent[] = events.rows.map((event: Row) => ({
+      id: String(event.id),
+      kind: String(event.kind),
+      previousState: event.previous_state === null ? null : String(event.previous_state),
+      nextState: event.next_state === null ? null : String(event.next_state),
+      reasonCode: event.reason_code === null ? null : String(event.reason_code),
+      referenceHash: event.reference_hash === null ? null : String(event.reference_hash),
+      createdAt: iso(event.created_at),
+    }));
+    return {
+      ...order,
+      paymentIntentId: row.payment_intent_id ? String(row.payment_intent_id) : null,
+      paymentId: row.payment_id ? String(row.payment_id) : null,
+      customerRef: String(row.customer_id),
+      timeline,
+    };
+  }
+
+  async listCustomers(query: AdminCustomerQuery): Promise<AdminCustomerPage> {
+    const values: unknown[] = [];
+    const where = ['1=1'];
+    if (query.from) where.push(`c.created_at >= ${addParam(values, query.from)}::timestamptz`);
+    if (query.to) where.push(`c.created_at < ${addParam(values, query.to)}::timestamptz`);
+    if (query.search?.trim()) {
+      const q = `%${query.search.trim()}%`;
+      const p = addParam(values, q);
+      where.push(
+        `(c.id::text ILIKE ${p} OR EXISTS (SELECT 1 FROM orders so WHERE so.customer_id=c.id AND so.public_code ILIKE ${p}))`,
+      );
+    }
+    const offset = (query.page - 1) * query.limit;
+    const limit = addParam(values, query.limit);
+    const skip = addParam(values, offset);
+    const result = await this.pool.query({
+      text: `
+        SELECT c.id,c.created_at,
+          count(o.id)::int AS order_count,
+          count(o.id) FILTER (WHERE o.payment_state='PAID')::int AS paid_order_count,
+          count(o.id) FILTER (WHERE o.fulfillment_state='DELIVERED')::int AS delivered_order_count,
+          count(o.id) FILTER (WHERE COALESCE(i.mode,o.payment_mode)='TEST')::int AS test_order_count,
+          count(o.id) FILTER (WHERE COALESCE(i.mode,o.payment_mode)='LIVE')::int AS live_order_count,
+          COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='TEST' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS test_spend_vnd,
+          COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS live_spend_vnd,
+          CASE WHEN count(o.id) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL)>0 THEN
+            sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_spend_vnd
+        FROM customers c
+        LEFT JOIN orders o ON o.customer_id=c.id
+        LEFT JOIN payment_intents i ON i.order_id=o.id
+        WHERE ${where.join(' AND ')}
+        GROUP BY c.id,c.created_at
+        ORDER BY c.created_at DESC,c.id DESC
+        LIMIT ${limit} OFFSET ${skip}`,
+      values,
+    });
+    const items = result.rows.map(mapCustomer);
+    const countValues = values.slice(0, values.length - 2);
+    const countWhere = ['1=1'];
+    if (query.from) countWhere.push(`c.created_at >= $1::timestamptz`);
+    if (query.to) countWhere.push(`c.created_at < $${query.from ? 2 : 1}::timestamptz`);
+    if (query.search?.trim()) {
+      const first = (query.from ? 1 : 0) + (query.to ? 1 : 0) + 1;
+      countWhere.push(
+        `(c.id::text ILIKE $${first} OR EXISTS (SELECT 1 FROM orders so WHERE so.customer_id=c.id AND so.public_code ILIKE $${first}))`,
+      );
+    }
+    const totalResult = await this.pool.query({
+      text: `SELECT count(*)::int AS total FROM customers c WHERE ${countWhere.join(' AND ')}`,
+      values: countValues,
+    });
+    return {
+      items,
+      page: query.page,
+      limit: query.limit,
+      total: requiredInteger(totalResult.rows[0]?.total ?? 0),
+    };
+  }
+
+  async getCustomer(id: string): Promise<AdminCustomerDetail | null> {
+    const page = await this.listCustomers({ page: 1, limit: 1, search: id });
+    const item = page.items.find((candidate) => candidate.customerRef === id);
+    if (!item) return null;
+    const orders = await this.listOrders({ page: 1, limit: 25, customerRef: id });
+    return { ...item, recentOrders: orders.items };
+  }
+
+  async overview(query: AdminOverviewQuery): Promise<AdminOverviewDto> {
+    const result = await this.pool.query({
+      text: `
+        SELECT count(*)::int AS total,
+          count(*) FILTER (WHERE o.payment_state='PAID')::int AS paid,
+          count(*) FILTER (WHERE o.fulfillment_state='DELIVERED')::int AS delivered,
+          count(*) FILTER (WHERE o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING') OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR o.refund_state='REFUND_PENDING')::int AS attention,
+          COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='TEST' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS test_amount,
+          COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS live_amount,
+          CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL)>0 THEN sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_amount
+        FROM orders o LEFT JOIN payment_intents i ON i.order_id=o.id
+        WHERE o.created_at >= $1::timestamptz AND o.created_at < $2::timestamptz`,
+      values: [query.from, query.to],
+    });
+    return {
+      range: { from: iso(query.from), to: iso(query.to), timeZone: 'Asia/Ho_Chi_Minh' },
+      orders: {
+        total: requiredInteger(result.rows[0]?.total ?? 0),
+        paid: requiredInteger(result.rows[0]?.paid ?? 0),
+        delivered: requiredInteger(result.rows[0]?.delivered ?? 0),
+        attention: requiredInteger(result.rows[0]?.attention ?? 0),
+      },
+      paidAmountVnd: {
+        test: requiredInteger(result.rows[0]?.test_amount ?? 0),
+        live: requiredInteger(result.rows[0]?.live_amount ?? 0),
+        unknown: nullableVnd(result.rows[0]?.unknown_amount),
+      },
+      supplierBalance: await this.wallet(),
+      workerState: 'UNKNOWN',
+      dataUpdatedAt: new Date().toISOString(),
+    };
+  }
+
+  async wallet(): Promise<CatalogWalletDto> {
+    const result = await this.pool.query({
+      text: `SELECT s.amount_vnd,s.checked_at,s.threshold_vnd,s.is_low,r.status,r.error_code
+        FROM supplier_balance_snapshots s LEFT JOIN catalog_sync_runs r ON r.id=s.sync_run_id
+        ORDER BY s.checked_at DESC LIMIT 1`,
+    });
+    const row = result.rows[0] as Row | undefined;
+    if (!row)
+      return {
+        supplierBalanceVnd: null,
+        supplierBalanceCheckedAt: null,
+        lowBalanceThresholdVnd: 0,
+        isLowBalance: null,
+        freshness: 'UNKNOWN',
+        lastErrorCode: null,
+        recentTransactions: [],
+      };
+    const checkedAt = new Date(String(row.checked_at));
+    const stale = Date.now() - checkedAt.getTime() > this.maxAgeSeconds * 1000;
+    return {
+      supplierBalanceVnd: nullableVnd(row.amount_vnd),
+      supplierBalanceCheckedAt: iso(row.checked_at),
+      lowBalanceThresholdVnd: requiredInteger(row.threshold_vnd),
+      isLowBalance: stale ? null : Boolean(row.is_low),
+      freshness: stale || row.status === 'FAILED' ? 'STALE' : 'FRESH',
+      lastErrorCode: row.status === 'FAILED' && row.error_code ? String(row.error_code) : null,
+      recentTransactions: [],
+    };
+  }
+}
+
+function mapCustomer(row: Row): AdminCustomerDto {
+  return {
+    customerRef: String(row.id),
+    createdAt: iso(row.created_at),
+    orderCount: requiredInteger(row.order_count),
+    paidOrderCount: requiredInteger(row.paid_order_count),
+    deliveredOrderCount: requiredInteger(row.delivered_order_count),
+    testOrderCount: requiredInteger(row.test_order_count),
+    liveOrderCount: requiredInteger(row.live_order_count),
+    testSpendVnd: requiredInteger(row.test_spend_vnd),
+    liveSpendVnd: requiredInteger(row.live_spend_vnd),
+    unknownSpendVnd: nullableVnd(row.unknown_spend_vnd),
+  };
+}

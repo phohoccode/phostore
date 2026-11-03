@@ -39,9 +39,8 @@ import {
   SYNC_STATE_META,
 } from '@/lib/formatters';
 import { AdminProduct, ProductStatus, SyncState, CatalogSyncInfo } from '@/types/dashboard-view';
-import { useAdminAuth } from '@/lib/auth-context';
+import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import {
-  getAdminDataProvider,
   CatalogCategory,
   AdminConflictError,
   AdminAuthRequiredError,
@@ -52,8 +51,8 @@ type FilterTab = 'ALL' | 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNPRICED' | '
 type SortField = 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
 
 export default function ProductsPage() {
-  const { dataMode, token } = useAdminAuth();
-  const dataProvider = getAdminDataProvider(dataMode, token);
+  const { handleAuthError } = useAdminAuth();
+  const dataProvider = useAdminDataProvider();
 
   const [viewMode, setViewMode] = useState<ViewMode>('NORMAL');
   const [products, setProducts] = useState<AdminProduct[]>([]);
@@ -88,23 +87,26 @@ export default function ProductsPage() {
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Load products from data provider
-  const fetchProducts = useCallback(async () => {
+  const fetchProducts = useCallback(async (signal?: AbortSignal) => {
     setViewMode((prev) => (prev === 'NORMAL' ? 'NORMAL' : prev));
     try {
-      const res = await dataProvider.getCatalogProducts({
-        page,
-        limit,
-        search: search.trim() || undefined,
-        categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
-        status: statusFilter === 'ALL' || statusFilter === 'UNPRICED' || statusFilter === 'ATTENTION' ? undefined : statusFilter,
-      });
+      const res = await dataProvider.getCatalogProducts(
+        {
+          page,
+          limit,
+          search: search.trim() || undefined,
+          categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
+          status: statusFilter === 'ALL' || statusFilter === 'UNPRICED' || statusFilter === 'ATTENTION' ? undefined : statusFilter,
+        },
+        { signal }
+      );
 
       // Transform CatalogProductDto to AdminProduct
       const mapped: AdminProduct[] = res.items.map((item) => ({
         id: item.id,
         title: item.title,
         categoryName: item.categoryName,
-        salePriceVnd: item.salePriceVnd ?? 0,
+        salePriceVnd: item.salePriceVnd,
         supplierCostVnd: item.supplierCostVnd,
         availableStock: item.availableStock,
         status: item.status,
@@ -133,30 +135,37 @@ export default function ProductsPage() {
         setViewMode('NORMAL');
       }
     } catch (err: unknown) {
-      if (err instanceof AdminAuthRequiredError) {
-        // Will be handled by AuthGuard
-        return;
-      }
+      if (err instanceof Error && err.name === 'AbortError') return;
+      if (handleAuthError(err)) return;
       setViewMode('ERROR');
     }
-  }, [dataProvider, page, limit, search, selectedCategory, statusFilter]);
+  }, [dataProvider, page, limit, search, selectedCategory, statusFilter, handleAuthError]);
 
-  // Load categories
+  // Load categories once with cleanup
   useEffect(() => {
-    let isMounted = true;
-    dataProvider.getCatalogCategories().then((cats) => {
-      if (isMounted) setCategoriesList(cats);
-    }).catch(() => {
-      // ignore
-    });
+    const controller = new AbortController();
+    dataProvider
+      .getCatalogCategories({ signal: controller.signal })
+      .then((cats) => {
+        setCategoriesList(cats);
+      })
+      .catch((err) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        handleAuthError(err);
+      });
+
     return () => {
-      isMounted = false;
+      controller.abort();
     };
-  }, [dataProvider]);
+  }, [dataProvider, handleAuthError]);
 
   // Reload products whenever query parameters change
   useEffect(() => {
-    fetchProducts();
+    const controller = new AbortController();
+    fetchProducts(controller.signal);
+    return () => {
+      controller.abort();
+    };
   }, [fetchProducts]);
 
   // Cleanup polling timer on unmount
@@ -175,9 +184,10 @@ export default function ProductsPage() {
   const attentionProducts = products.filter(
     (p) =>
       p.isPriceConfigured === false ||
+      p.salePriceVnd === null ||
       p.salePriceVnd === 0 ||
       p.supplierPriceChangeNote ||
-      (p.salePriceVnd > 0 && p.supplierCostVnd && p.salePriceVnd <= p.supplierCostVnd)
+      (p.salePriceVnd !== null && p.salePriceVnd > 0 && p.supplierCostVnd && p.salePriceVnd <= p.supplierCostVnd)
   ).length;
 
   // Categories list names
@@ -249,7 +259,7 @@ export default function ProductsPage() {
     const target = products.find((p) => p.id === productId);
     if (!target) return;
 
-    if (target.status !== 'ACTIVE' && (target.salePriceVnd <= 0 || target.isPriceConfigured === false)) {
+    if (target.status !== 'ACTIVE' && (target.salePriceVnd === null || target.salePriceVnd <= 0 || target.isPriceConfigured === false)) {
       setToastMessage(
         'Không thể mở bán: Sản phẩm chưa được thiết lập giá bán (> 0 VND). Vui lòng đặt giá trước.'
       );
@@ -307,7 +317,7 @@ export default function ProductsPage() {
           if (p.id !== productId) return p;
           return {
             ...p,
-            salePriceVnd: data.salePriceVnd ?? 0,
+            salePriceVnd: data.salePriceVnd,
             customTitle: data.customTitle !== undefined ? data.customTitle : p.customTitle,
             description: data.description !== undefined ? data.description : p.description,
             status: data.status !== undefined ? data.status : p.status,
@@ -342,25 +352,26 @@ export default function ProductsPage() {
   // Filtered & Sorted products list
   const filteredProducts = products.filter((p) => {
     if (statusFilter === 'UNPRICED') {
-      return p.isPriceConfigured === false || p.salePriceVnd === 0;
+      return p.isPriceConfigured === false || p.salePriceVnd === null || p.salePriceVnd === 0;
     }
     if (statusFilter === 'ATTENTION') {
       return (
         p.isPriceConfigured === false ||
+        p.salePriceVnd === null ||
         p.salePriceVnd === 0 ||
         p.supplierPriceChangeNote ||
-        (p.salePriceVnd > 0 && p.supplierCostVnd && p.salePriceVnd <= p.supplierCostVnd)
+        (p.salePriceVnd !== null && p.salePriceVnd > 0 && p.supplierCostVnd && p.salePriceVnd <= p.supplierCostVnd)
       );
     }
     return true;
   });
 
   const sortedProducts = [...filteredProducts].sort((a, b) => {
-    if (sortField === 'price_desc') return b.salePriceVnd - a.salePriceVnd;
-    if (sortField === 'price_asc') return a.salePriceVnd - b.salePriceVnd;
+    if (sortField === 'price_desc') return (b.salePriceVnd ?? 0) - (a.salePriceVnd ?? 0);
+    if (sortField === 'price_asc') return (a.salePriceVnd ?? 0) - (b.salePriceVnd ?? 0);
     if (sortField === 'profit_desc') {
-      const profitA = a.salePriceVnd - (a.supplierCostVnd || 0);
-      const profitB = b.salePriceVnd - (b.supplierCostVnd || 0);
+      const profitA = (a.salePriceVnd ?? 0) - (a.supplierCostVnd || 0);
+      const profitB = (b.salePriceVnd ?? 0) - (b.supplierCostVnd || 0);
       return profitB - profitA;
     }
     if (sortField === 'stock_desc') {
@@ -667,11 +678,11 @@ export default function ProductsPage() {
                         {sortedProducts.map((product) => {
                           const cost = product.supplierCostVnd || 0;
                           const isUnpriced =
-                            product.isPriceConfigured === false || product.salePriceVnd === 0;
-                          const profit = isUnpriced ? 0 : product.salePriceVnd - cost;
+                            product.isPriceConfigured === false || product.salePriceVnd === null || product.salePriceVnd === 0;
+                          const profit = isUnpriced ? 0 : (product.salePriceVnd ?? 0) - cost;
                           const marginPercent =
-                            product.salePriceVnd > 0
-                              ? ((profit / product.salePriceVnd) * 100).toFixed(0)
+                            !isUnpriced && (product.salePriceVnd ?? 0) > 0
+                              ? ((profit / (product.salePriceVnd ?? 1)) * 100).toFixed(0)
                               : '0';
 
                           return (
@@ -839,8 +850,8 @@ export default function ProductsPage() {
                   {sortedProducts.map((product) => {
                     const cost = product.supplierCostVnd || 0;
                     const isUnpriced =
-                      product.isPriceConfigured === false || product.salePriceVnd === 0;
-                    const profit = isUnpriced ? 0 : product.salePriceVnd - cost;
+                      product.isPriceConfigured === false || product.salePriceVnd === null || product.salePriceVnd === 0;
+                    const profit = isUnpriced ? 0 : (product.salePriceVnd ?? 0) - cost;
 
                     return (
                       <div

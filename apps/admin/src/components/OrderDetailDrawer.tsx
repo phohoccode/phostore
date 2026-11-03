@@ -31,17 +31,14 @@ interface OrderDetailDrawerProps {
   order: AdminOrder | null;
   isOpen: boolean;
   onClose: () => void;
-  onStatusChangeDemo?: (orderId: string, newStatus: AdminOrder['status']) => void;
 }
 
 export function OrderDetailDrawer({
   order,
   isOpen,
   onClose,
-  onStatusChangeDemo,
 }: OrderDetailDrawerProps) {
   const [copied, setCopied] = useState(false);
-  const [demoActionFeedback, setDemoActionFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -143,19 +140,6 @@ export function OrderDetailDrawer({
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
-            {/* Demo feedback toast banner */}
-            {demoActionFeedback && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start justify-between gap-2">
-                <span>{demoActionFeedback}</span>
-                <button
-                  type="button"
-                  onClick={() => setDemoActionFeedback(null)}
-                  className="text-emerald-600 hover:text-emerald-800"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
 
             {/* RECONCILING Special Attention Banner */}
             {isReconciling && (
@@ -174,33 +158,8 @@ export function OrderDetailDrawer({
                   </div>
                   <ol className="list-decimal pl-4 space-y-1 text-slate-600">
                     <li>Đăng nhập cổng đối tác SumiStore và tra cứu theo mã đối tác: <code className="bg-amber-100/70 px-1 py-0.5 rounded font-mono text-[11px]">{order.supplierOrderId || order.publicCode}</code>.</li>
-                    <li>Nếu SumiStore <strong>đã trừ tiền và xuất key</strong>: bấm cập nhật &quot;Xác nhận đã mua&quot;.</li>
-                    <li>Nếu SumiStore <strong>chưa ghi nhận đơn</strong>: bấm &quot;Chuyển sang hoàn tiền&quot;.</li>
+                    <li>Kiểm tra trạng thái đơn hàng trên portal SumiStore.</li>
                   </ol>
-                </div>
-
-                {/* Simulated action buttons */}
-                <div className="pt-1 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onStatusChangeDemo) onStatusChangeDemo(order.id, 'DELIVERING');
-                      setDemoActionFeedback('Mô phỏng: Đã chuyển đơn sang trạng thái Đang giao hàng (DELIVERING). Dữ liệu demo.');
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-medium shadow-xs"
-                  >
-                    Mô phỏng: Đã mua thành công → Giao
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onStatusChangeDemo) onStatusChangeDemo(order.id, 'REFUND_PENDING');
-                      setDemoActionFeedback('Mô phỏng: Đã chuyển đơn sang Chờ duyệt hoàn tiền (REFUND_PENDING). Dữ liệu demo.');
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 text-xs font-medium"
-                  >
-                    Mô phỏng: Huỷ và chờ hoàn tiền
-                  </button>
                 </div>
               </div>
             )}
@@ -213,20 +172,8 @@ export function OrderDetailDrawer({
                   <span>Sự cố Giao hàng: Khách chặn bot Telegram (DELIVERY_FAILED)</span>
                 </div>
                 <p className="text-xs text-rose-900 leading-relaxed">
-                  <strong>Nguyên tắc Vận hành P05:</strong> Key bản quyền đã được mua thành công từ SumiStore và đã lưu mã hóa trong cơ sở dữ liệu. <strong>TUYỆT ĐỐI KHÔNG mua lại đơn mới</strong> từ nhà cung cấp. Chỉ retry gửi lại tin nhắn bot sau khi khách đã mở chặn!
+                  Key bản quyền đã được mua từ SumiStore và đã lưu mã hóa trong cơ sở dữ liệu. Không mua lại đơn mới từ nhà cung cấp. Gửi lại tin nhắn bot sau khi khách đã mở chặn.
                 </p>
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onStatusChangeDemo) onStatusChangeDemo(order.id, 'DELIVERED');
-                      setDemoActionFeedback('Mô phỏng: Đã gửi lại tin nhắn bot Telegram thành công. Trạng thái chuyển sang DELIVERED.');
-                    }}
-                    className="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors"
-                  >
-                    Mô phỏng: Thử gửi lại tin Telegram (Retry Delivery)
-                  </button>
-                </div>
               </div>
             )}
 

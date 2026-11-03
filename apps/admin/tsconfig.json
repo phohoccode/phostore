@@ -20,7 +20,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@sumistore/contracts": ["../../packages/contracts/src/index.ts"],
-      "@sumistore/admin-server": ["../../packages/admin-server/src/index.ts"]
+      "@sumistore/admin-server": ["../../packages/admin-server/dist/index.js"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],

@@ -40,7 +40,7 @@ The workspace test scripts require `TEST_DATABASE_URL` or `LOCAL_DATABASE_URL` i
 | Sync 202 polling | PASS | API returns `RUNNING`, test drains and reads terminal `CatalogSyncRunDto`; SDK only treats the 202 as start |
 | GET retry/timeout/no-store | PASS | SDK tests cover bounded retry, request cache policy, redirect denial and safe errors |
 | Expired session | PASS | one GET refresh; PATCH/POST auth failure stops without retry |
-| Missing Orders/Customers/Settings/overview contracts | PASS | intentionally absent from SDK and documented as unavailable scope |
+| Missing Orders/Customers/Settings/overview contracts | SUPERSEDED BY P07 | P07 adds read-only PostgreSQL contracts; live browser wiring remains pending |
 | CSRF/cookie BFF and secure SSR UI | BLOCKED pending Gemini | requirements are published; Codex did not edit `apps/admin/**` |
 
 ## P05 and commerce boundary

@@ -1,0 +1,428 @@
+import {
+  createAdminSessionManager,
+  PostgresAdminSessionStore,
+  type AdminSessionStore,
+  type AdminSessionRecord,
+  type AdminSessionRole,
+  type AdminServerSession,
+  AdminSessionSecurityError,
+  createAdminServerClient,
+} from '@sumistore/admin-server';
+import { NextRequest } from 'next/server';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
+/* -------------------------------------------------------------------------- */
+/*                               TEST HOOKS / IN-MEMORY                       */
+/* -------------------------------------------------------------------------- */
+
+export type TestAuthProvider = (credentials: {
+  email: string;
+  password?: string;
+}) => Promise<{
+  subject: string;
+  role: AdminSessionRole;
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: number;
+}>;
+
+let testAuthProvider: TestAuthProvider | null = null;
+let testSessionStore: AdminSessionStore | null = null;
+
+export function setTestAuthProvider(provider: TestAuthProvider | null) {
+  testAuthProvider = provider;
+}
+
+export function setTestSessionStore(store: AdminSessionStore | null) {
+  testSessionStore = store;
+}
+
+export class DevMemorySessionStore implements AdminSessionStore {
+  private records = new Map<string, AdminSessionRecord>();
+
+  async insert(record: AdminSessionRecord): Promise<void> {
+    this.records.set(record.idHash, record);
+  }
+
+  async get(idHash: string): Promise<AdminSessionRecord | null> {
+    const record = this.records.get(idHash);
+    return record || null;
+  }
+
+  async revoke(idHash: string, revokedAt: number): Promise<void> {
+    const record = this.records.get(idHash);
+    if (record) {
+      record.revokedAt = revokedAt;
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*                               SESSION CONFIG                               */
+/* -------------------------------------------------------------------------- */
+
+let cachedStore: AdminSessionStore | null = null;
+let cachedPool: any = null;
+
+function getEncryptionKey(): Buffer {
+  const envKey = process.env.ADMIN_SESSION_ENCRYPTION_KEY_BASE64;
+  if (envKey) {
+    try {
+      const decoded = /^[0-9a-f]{64}$/i.test(envKey)
+        ? Buffer.from(envKey, 'hex')
+        : Buffer.from(envKey, 'base64');
+      if (decoded.length === 32) {
+        return decoded;
+      }
+    } catch {
+      // Invalid key format
+    }
+  }
+  // In development and testing, use a deterministic 32-byte key if not provisioned in .env
+  if (process.env.NODE_ENV !== 'production') {
+    return Buffer.from('sumistore_admin_session_key_32b!', 'utf8');
+  }
+  throw new Error('ADMIN_SESSION_KEY_INVALID: A 32-byte base64 encryption key is required in production.');
+}
+
+function getDatabasePool(): any {
+  if (cachedPool) return cachedPool;
+
+  const dbUrl = process.env.LOCAL_DATABASE_URL || process.env.DATABASE_URL;
+  if (!dbUrl) return null;
+
+  try {
+    const { Pool } = require('pg');
+    cachedPool = new Pool({
+      connectionString: dbUrl,
+      max: 5,
+      connectionTimeoutMillis: 2000,
+    });
+    return cachedPool;
+  } catch {
+    return null;
+  }
+}
+
+function getSessionStore(): AdminSessionStore {
+  if (testSessionStore) return testSessionStore;
+  if (cachedStore) return cachedStore;
+
+  const dbUrl = process.env.LOCAL_DATABASE_URL || process.env.DATABASE_URL;
+  if (dbUrl) {
+    const pool = getDatabasePool();
+    if (pool) {
+      cachedStore = new PostgresAdminSessionStore(pool);
+      return cachedStore;
+    }
+    // Database was configured but driver/connection failed -> Fail closed!
+    throw new Error('AUTH_DATABASE_UNAVAILABLE');
+  }
+
+  // If no DB configured at all, only permit memory store in test environment
+  if (process.env.NODE_ENV === 'test') {
+    cachedStore = new DevMemorySessionStore();
+    return cachedStore;
+  }
+
+  throw new Error('AUTH_DATABASE_UNAVAILABLE: No database configured for AdminSessionStore.');
+}
+
+export function getAdminSessionManager() {
+  const store = getSessionStore();
+  const encryptionKey = getEncryptionKey();
+  const ttlSeconds = process.env.ADMIN_SESSION_TTL_SECONDS
+    ? Number(process.env.ADMIN_SESSION_TTL_SECONDS)
+    : 3600;
+  const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
+  const secureCookie = process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
+
+  return createAdminSessionManager({
+    store,
+    encryptionKey,
+    ttlSeconds,
+    cookieName,
+    secureCookie,
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/*                               SESSION HELPERS                              */
+/* -------------------------------------------------------------------------- */
+
+const CSRF_COOKIE_NAME = 'sumistore_admin_csrf';
+
+function digestSha256(input: string): string {
+  return createHash('sha256').update(input, 'utf8').digest('base64url');
+}
+
+export function extractCookieHeader(request: NextRequest | Request): string {
+  return request.headers.get('cookie') || '';
+}
+
+export function extractCookieValue(header: string | null | undefined, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const [key, ...rest] = part.trim().split('=');
+    if (key === name) return rest.join('=') || null;
+  }
+  return null;
+}
+
+export async function getSession(request: NextRequest | Request): Promise<AdminServerSession | null> {
+  try {
+    const cookieHeader = extractCookieHeader(request);
+    const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
+    const sid = extractCookieValue(cookieHeader, cookieName);
+    if (!sid) return null;
+
+    const manager = getAdminSessionManager();
+    return await manager.getServerSession(cookieHeader);
+  } catch {
+    return null;
+  }
+}
+
+export async function requireSession(request: NextRequest | Request): Promise<AdminServerSession> {
+  const cookieHeader = extractCookieHeader(request);
+  const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
+  const sid = extractCookieValue(cookieHeader, cookieName);
+  if (!sid) {
+    throw new AdminSessionSecurityError('SESSION_REQUIRED');
+  }
+
+  const manager = getAdminSessionManager();
+  return manager.requireAdminSession(cookieHeader);
+}
+
+/**
+ * Retrieve session-bound CSRF token if cookie is present and hash matches persisted record.
+ */
+export async function getSessionCsrfToken(request: NextRequest | Request): Promise<string | null> {
+  try {
+    const cookieHeader = extractCookieHeader(request);
+    const csrfCookie = extractCookieValue(cookieHeader, CSRF_COOKIE_NAME);
+    if (!csrfCookie || !/^[A-Za-z0-9_-]{32,64}$/.test(csrfCookie)) return null;
+
+    const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
+    const sid = extractCookieValue(cookieHeader, cookieName);
+    if (!sid) return null;
+
+    const store = getSessionStore();
+    const idHash = digestSha256(sid);
+    const record = await store.get(idHash);
+    if (!record || record.revokedAt !== null || record.expiresAt <= Date.now()) return null;
+
+    const candidateHash = digestSha256(csrfCookie);
+    if (candidateHash === record.csrfTokenHash) {
+      return csrfCookie;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*                            AUTHORITATIVE ROLE CHECK                        */
+/* -------------------------------------------------------------------------- */
+
+async function getAuthoritativeRole(subject: string): Promise<AdminSessionRole | null> {
+  const pool = getDatabasePool();
+  if (pool) {
+    try {
+      const res = await pool.query(
+        "SELECT role FROM admin_users WHERE auth_subject = $1 AND active = true AND role IN ('OWNER', 'ADMIN')",
+        [subject]
+      );
+      if (res.rows && res.rows[0]) {
+        const roleStr = String(res.rows[0].role).toUpperCase();
+        return roleStr === 'OWNER' ? 'OWNER' : 'ADMIN';
+      }
+      return null;
+    } catch {
+      // DB query failed -> fail closed
+      throw new Error('AUTH_DATABASE_UNAVAILABLE');
+    }
+  }
+  return null;
+}
+
+/* -------------------------------------------------------------------------- */
+/*                            LOGIN / AUTH HANDSHAKE                          */
+/* -------------------------------------------------------------------------- */
+
+const API_ORIGIN =
+  process.env.ADMIN_API_ORIGIN ||
+  process.env.INTERNAL_API_BASE_URL ||
+  'http://127.0.0.1:3001';
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export async function authenticateAndEstablishSession(credentials: {
+  email: string;
+  password?: string;
+}) {
+  const { email, password } = credentials;
+  if (!email || !email.includes('@') || email.length > 200) {
+    throw new Error('INVALID_EMAIL');
+  }
+  if (!password || typeof password !== 'string' || password.length < 6 || password.length > 200) {
+    throw new Error('INVALID_CREDENTIALS');
+  }
+
+  let accessToken: string;
+  let refreshToken: string;
+  let subject: string;
+  let role: AdminSessionRole = 'ADMIN';
+  let expiresAt: number;
+
+  // 1. If explicit test auth provider injected (for isolated automated testing)
+  if (testAuthProvider) {
+    const verified = await testAuthProvider({ email, password });
+    accessToken = verified.accessToken;
+    refreshToken = verified.refreshToken;
+    subject = verified.subject;
+    role = verified.role;
+    expiresAt = verified.expiresAt;
+  } else {
+    // 2. Real Supabase Authentication
+    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey =
+      process.env.SUPABASE_ANON_KEY ||
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    // Fail closed: reject placeholder or unconfigured Supabase
+    if (
+      !supabaseUrl ||
+      !supabaseKey ||
+      supabaseUrl === 'https://example.supabase.co' ||
+      supabaseUrl.includes('placeholder') ||
+      supabaseKey.startsWith('replace_me')
+    ) {
+      throw new Error('AUTH_PROVIDER_UNCONFIGURED');
+    }
+
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(supabaseUrl);
+      if (parsedUrl.protocol !== 'https:' && parsedUrl.hostname !== 'localhost' && parsedUrl.hostname !== '127.0.0.1') {
+        throw new Error('AUTH_PROVIDER_INVALID_URL');
+      }
+    } catch {
+      throw new Error('AUTH_PROVIDER_INVALID_URL');
+    }
+
+    const tokenRes = await fetch(`${parsedUrl.origin}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        apikey: supabaseKey,
+      },
+      body: JSON.stringify({ email, password }),
+    });
+
+    if (!tokenRes.ok) {
+      throw new Error('INVALID_CREDENTIALS');
+    }
+
+    const tokenData = await tokenRes.json().catch(() => null);
+    if (
+      !tokenData ||
+      typeof tokenData.access_token !== 'string' ||
+      tokenData.access_token.length < 20 ||
+      typeof tokenData.refresh_token !== 'string' ||
+      tokenData.refresh_token.length < 20 ||
+      !tokenData.user?.id ||
+      !uuidPattern.test(tokenData.user.id)
+    ) {
+      throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
+    }
+
+    accessToken = tokenData.access_token;
+    refreshToken = tokenData.refresh_token;
+    subject = tokenData.user.id;
+
+    const expiresInSec = typeof tokenData.expires_in === 'number' ? tokenData.expires_in : 3600;
+    expiresAt = Date.now() + expiresInSec * 1000;
+
+    // 3. Authoritative Role Verification from DB admin_users
+    const authoritativeRole = await getAuthoritativeRole(subject);
+    if (!authoritativeRole) {
+      // User is verified in Supabase Auth but NOT in active admin_users -> 403 Forbidden
+      throw new Error('ADMIN_ACCESS_DENIED');
+    }
+    role = authoritativeRole;
+
+    // 4. Verify membership token against backend API gateway (:3001)
+    try {
+      const testClient = createAdminServerClient({
+        apiOrigin: API_ORIGIN,
+        session: { getAccessToken: async () => accessToken },
+        timeoutMs: 4000,
+      });
+      await testClient.getCatalogHealth({ accessToken, source: 'SERVER_SESSION' });
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'statusCode' in err) {
+        const status = (err as { statusCode: number }).statusCode;
+        if (status === 401 || status === 403) {
+          throw new Error('ADMIN_ACCESS_DENIED');
+        }
+      }
+      throw new Error('BACKEND_MEMBERSHIP_CHECK_FAILED');
+    }
+  }
+
+  // 5. Establish server-owned session
+  const manager = getAdminSessionManager();
+  const sessionTtlMs = (process.env.ADMIN_SESSION_TTL_SECONDS ? Number(process.env.ADMIN_SESSION_TTL_SECONDS) : 3600) * 1000;
+  const sessionExpiresAt = Math.min(expiresAt, Date.now() + sessionTtlMs);
+
+  const established = await manager.establish({
+    subject,
+    role,
+    accessToken,
+    refreshToken,
+    expiresAt: sessionExpiresAt,
+  });
+
+  // Set companion CSRF cookie (HttpOnly; SameSite=Lax; Path=/) to persist CSRF across reloads
+  const secureCookie = process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
+  const maxAgeSec = Math.max(1, Math.floor((sessionExpiresAt - Date.now()) / 1000));
+  const csrfCookieHeader = `${CSRF_COOKIE_NAME}=${established.csrfToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`;
+
+  return {
+    sessionCookie: established.cookie,
+    csrfCookie: csrfCookieHeader,
+    csrfToken: established.csrfToken,
+    sessionId: established.sessionId,
+    expiresAt: established.expiresAt,
+    user: {
+      subject,
+      email,
+      role,
+      name: role === 'OWNER' ? 'Chủ cửa hàng' : 'Quản trị viên',
+    },
+  };
+}
+
+export async function revokeSession(request: NextRequest | Request): Promise<string[]> {
+  try {
+    const manager = getAdminSessionManager();
+    const cookieHeader = extractCookieHeader(request);
+    await manager.revoke(cookieHeader);
+  } catch {
+    // Ignore revoke errors on sign-out to ensure cookies are cleared regardless
+  }
+
+  const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
+  const secure = process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
+  const expiredSessionCookie = `${cookieName}=deleted; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
+  const expiredCsrfCookie = `${CSRF_COOKIE_NAME}=deleted; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
+
+  return [expiredSessionCookie, expiredCsrfCookie];
+}

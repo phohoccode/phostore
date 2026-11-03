@@ -8,7 +8,11 @@ export function localDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
     );
   const parsed = new URL(url);
   const localHosts = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-  if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || !localHosts.has(parsed.hostname))
+  const containerHosts = new Set(['postgres', 'db', 'database']);
+  const allowContainerHost = env.LOCAL_DATABASE_ALLOW_NONLOOPBACK === 'true';
+  const validHost =
+    localHosts.has(parsed.hostname) || (allowContainerHost && containerHosts.has(parsed.hostname));
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || !validHost)
     throw new Error('Refusing non-local PostgreSQL target');
   return url;
 }

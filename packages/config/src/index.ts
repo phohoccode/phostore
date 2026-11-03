@@ -32,6 +32,7 @@ export const envSchema = z
     INTEGRATION_MODE: z.enum(['live', 'offline']).default('live'),
     API_HOST: z.string().default('127.0.0.1'),
     DATABASE_URL: optionalUrl,
+    LOCAL_DATABASE_ALLOW_NONLOOPBACK: boolFromEnv(false),
     SUPABASE_URL: optionalUrl,
     NEXT_PUBLIC_SUPABASE_URL: optionalUrl,
     SUPABASE_SERVICE_ROLE_KEY: optionalString,
@@ -66,6 +67,14 @@ export const envSchema = z
     FULFILLMENT_ENCRYPTION_KEY_BASE64: optionalString,
     FULFILLMENT_ENCRYPTION_KEY_VERSION: z.string().default('v1'),
     ADMIN_AUTH_SUBJECT_ALLOWLIST: z.string().default(''),
+    ADMIN_SESSION_ENCRYPTION_KEY_BASE64: optionalString,
+    ADMIN_SESSION_TTL_SECONDS: intFromEnv(3600),
+    ADMIN_SESSION_COOKIE_NAME: z
+      .string()
+      .regex(/^[A-Za-z0-9_]{1,64}$/)
+      .default('sumistore_admin_sid'),
+    ADMIN_SESSION_SECURE_COOKIE: boolFromEnv(true),
+    ADMIN_ALLOWED_ORIGINS: z.string().default(''),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
@@ -103,6 +112,7 @@ export const envSchema = z
       ['CATALOG_SYNC_TIMEOUT_MS', env.CATALOG_SYNC_TIMEOUT_MS, 1000, 3600000],
       ['CATALOG_MAX_MISSING_BPS', env.CATALOG_MAX_MISSING_BPS, 0, 10000],
       ['MIN_GROSS_MARGIN_BPS', env.MIN_GROSS_MARGIN_BPS, 0, 10000],
+      ['ADMIN_SESSION_TTL_SECONDS', env.ADMIN_SESSION_TTL_SECONDS, 60, 86400],
     ];
     for (const [name, value, min, max] of bounds)
       if (value < min || value > max)

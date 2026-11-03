@@ -29,6 +29,17 @@ test('local DB guard never falls back to production DATABASE_URL', () => {
     }),
     'postgresql://user:password@127.0.0.1:54329/dev',
   );
+  assert.throws(
+    () => localDatabaseUrl({ LOCAL_DATABASE_URL: 'postgresql://user:password@postgres:5432/dev' }),
+    /Refusing non-local/,
+  );
+  assert.equal(
+    localDatabaseUrl({
+      LOCAL_DATABASE_URL: 'postgresql://user:password@postgres:5432/dev',
+      LOCAL_DATABASE_ALLOW_NONLOOPBACK: 'true',
+    }),
+    'postgresql://user:password@postgres:5432/dev',
+  );
 });
 test('retry backoff is bounded and attempts validated', () => {
   assert.equal(retryBackoffMs(0), 1000);

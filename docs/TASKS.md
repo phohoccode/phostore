@@ -51,3 +51,11 @@
 - [ ] Add reviewed read-only Orders/Customers/Settings/overview contracts only when authoritative data and semantics exist.
 - [ ] Integrate authenticated admin reports/alerts under Gemini ownership after secure SSR wiring.
 - [ ] P07 operational monitoring, recovery/deployment drills and explicit go-live review.
+
+## P07 progress (2026-11-03)
+
+- [x] Audit current runtime/UI/API reality and publish P07 inventory, contract, auth/BFF, E2E, operator, runbook, QA and handoff documents.
+- [x] Implement authenticated PostgreSQL-backed orders/customers/overview/settings read routes with shared DTOs and SDK methods.
+- [x] Add persisted encrypted admin session schema and server-only TTL/revocation/rotation/CSRF primitives.
+- [ ] Gemini replace the client DEMO/sessionStorage auth and generic browser bearer proxy with SSR HttpOnly session/BFF wrappers.
+- [ ] Run browser E2E and real-provider read smoke after Gemini wiring; keep live payment/supplier/delivery disabled until separately approved.

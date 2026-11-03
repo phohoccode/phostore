@@ -45,7 +45,7 @@ export interface AdminProduct {
   id: string;
   title: string;
   categoryName: string;
-  salePriceVnd: CurrencyVnd;
+  salePriceVnd: CurrencyVnd | null;
   supplierCostVnd: CurrencyVnd | null;
   availableStock: number | null;
   status: ProductStatus;
@@ -64,7 +64,7 @@ export interface AdminOrder {
   customerLabel: string;
   productTitle: string;
   quantity: number;
-  amountVnd: CurrencyVnd;
+  amountVnd: CurrencyVnd | null;
   status: OrderStatus;
   createdAt: string;
   // Extended timeline info for drawer detail
@@ -221,6 +221,10 @@ export interface PaymentsSummary {
   reviewCount: number; // Cần đối soát (PAYMENT_REVIEW + FAILED)
   totalCollectedVnd: CurrencyVnd; // Tổng tiền đã thanh toán (VND)
   pendingAmountVnd: CurrencyVnd; // Tiền đang chờ xử lý (VND)
+  totalPayments?: number;
+  paidAmountVnd?: CurrencyVnd;
+  failedCount?: number;
+  reconciliationCount?: number;
 }
 
 export interface PaymentConnectorStatus {

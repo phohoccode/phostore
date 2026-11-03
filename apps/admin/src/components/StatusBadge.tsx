@@ -191,8 +191,10 @@ export function PaymentStatusBadge({
 }
 
 export function ComplianceBadge({
+  status: _status,
   className = '',
 }: {
+  status?: string;
   className?: string;
 }) {
   const meta = COMPLIANCE_STATUS_META.PLATFORM_COMPLIANCE_BLOCKED;

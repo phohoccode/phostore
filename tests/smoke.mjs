@@ -27,6 +27,10 @@ try {
     ['/admin/supplier/wallet', 401],
     ['/admin/fulfillment', 401],
     ['/admin/fulfillment/health', 401],
+    ['/admin/orders', 401],
+    ['/admin/customers', 401],
+    ['/admin/overview', 401],
+    ['/admin/settings', 401],
   ]) {
     const response = await fetch(new URL(path, baseUrl));
     assert.equal(response.status, status);

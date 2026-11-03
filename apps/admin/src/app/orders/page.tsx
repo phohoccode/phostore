@@ -1,14 +1,13 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
-  ShoppingCart,
   Filter,
-  Sparkles,
-  Info,
-  ShieldAlert,
-  Download,
+  Search,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { OrdersTable } from '@/components/OrdersTable';
@@ -16,158 +15,240 @@ import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
 import { LoadingSkeletonTable } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
-import { INITIAL_ORDERS } from '@/lib/mock-dashboard';
 import { AdminOrder } from '@/types/dashboard-view';
-
-type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
+import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 
 function OrdersContent() {
   const searchParams = useSearchParams();
-  const focusParam = searchParams.get('focus');
-  const filterParam = searchParams.get('filter');
+  const searchParam = searchParams.get('search') || '';
+  const statusParam = searchParams.get('status') || 'ALL';
 
-  const [viewMode, setViewMode] = useState<ViewMode>('NORMAL');
-  const [orders, setOrders] = useState<AdminOrder[]>(INITIAL_ORDERS);
+  const { handleAuthError } = useAdminAuth();
+  const dataProvider = useAdminDataProvider();
+
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const limit = 25;
+
+  const [search, setSearch] = useState(searchParam);
+  const [selectedStatus, setSelectedStatus] = useState<string>(statusParam);
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Auto focus if opened from link
-  useEffect(() => {
-    if (focusParam) {
-      const found = orders.find((o) => o.id === focusParam);
-      if (found) {
-        setSelectedOrder(found);
-        setDrawerOpen(true);
-      }
-    }
-  }, [focusParam, orders]);
+  const fetchOrders = useCallback(
+    async (signal?: AbortSignal) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const res = await dataProvider.getOrders(
+          {
+            page,
+            limit,
+            status: selectedStatus === 'ALL' ? undefined : selectedStatus,
+            search: search.trim() || undefined,
+          },
+          { signal }
+        );
 
-  const handleSelectOrder = (order: AdminOrder) => {
+        const mapped: AdminOrder[] = res.items.map((o) => ({
+          id: o.id,
+          publicCode: o.publicCode,
+          customerLabel: 'Khách Telegram',
+          productTitle: o.productTitle || 'Sản phẩm số',
+          quantity: o.quantity,
+          amountVnd: o.amountVnd,
+          status: (o.orderState as any) || 'PENDING_PAYMENT',
+          createdAt: o.createdAt,
+          customerTgId: 'Khách Telegram',
+        }));
+
+        setOrders(mapped);
+        setTotalCount(res.total);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        if (handleAuthError(err)) return;
+        const message = err instanceof Error ? err.message : 'Không thể tải danh sách đơn hàng. Thử lại.';
+        setError(message);
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [dataProvider, page, limit, selectedStatus, search, handleAuthError]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchOrders(controller.signal);
+    return () => {
+      controller.abort();
+    };
+  }, [fetchOrders]);
+
+  const handleSelectOrder = async (order: AdminOrder) => {
     setSelectedOrder(order);
     setDrawerOpen(true);
-  };
 
-  const handleStatusChangeDemo = (orderId: string, newStatus: AdminOrder['status']) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-    );
-    if (selectedOrder && selectedOrder.id === orderId) {
-      setSelectedOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
+    // Fetch full order detail from server
+    try {
+      const detail = await dataProvider.getOrder(order.id);
+      setSelectedOrder((prev) => {
+        if (!prev || prev.id !== order.id) return prev;
+        return {
+          ...prev,
+          amountVnd: detail.amountVnd,
+          status: (detail.orderState as any) || prev.status,
+          purchaseState: (detail.purchaseStatus as any) || prev.purchaseState,
+          deliveryState: (detail.deliveryState as any) || prev.deliveryState,
+          supplierOrderId: detail.publicCode,
+          timeline: detail.timeline?.map((t) => ({
+            step: t.kind,
+            time: t.createdAt,
+            status: 'completed',
+            note: t.reasonCode || undefined,
+          })),
+        };
+      });
+    } catch (err: unknown) {
+      handleAuthError(err);
+      // Keep basic order data
     }
   };
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / limit));
 
   return (
     <AdminShell
-      title="Quản lý Đơn hàng"
-      subtitle="Theo dõi toàn bộ chu trình thanh toán payOS, mua hàng SumiStore và giao tin nhắn bot"
-      orders={orders}
+      title="Đơn hàng"
+      subtitle="Theo dõi và quản lý trạng thái các đơn hàng trong hệ thống"
+      attentionCount={orders.filter((o) => o.status === 'RECONCILING' || o.status === 'PURCHASE_FAILED' || o.status === 'DELIVERY_FAILED').length}
     >
       <div className="space-y-6">
-        {/* Top Demo State Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-          <div className="flex items-center gap-2 text-xs text-slate-600">
-            <Sparkles className="w-4 h-4 text-brand-600" />
-            <span className="font-semibold text-slate-800">Bộ giả lập trạng thái UI:</span>
+        {/* Controls: Search, Filter, Refresh */}
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
+          <div className="flex flex-wrap items-center gap-3 flex-1">
+            <div className="relative min-w-[220px] max-w-sm">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Tìm mã đơn (public_code)..."
+                className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Filter className="w-4 h-4 text-slate-400" />
+              <select
+                value={selectedStatus}
+                onChange={(e) => {
+                  setSelectedStatus(e.target.value);
+                  setPage(1);
+                }}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors"
+              >
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="PENDING_PAYMENT">Chờ thanh toán</option>
+                <option value="PAID">Đã thanh toán</option>
+                <option value="QUEUED">Đang xếp hàng</option>
+                <option value="PURCHASING">Đang mua hàng</option>
+                <option value="RECONCILING">Cần đối soát</option>
+                <option value="PURCHASE_FAILED">Mua thất bại</option>
+                <option value="DELIVERING">Đang giao tin nhắn</option>
+                <option value="DELIVERED">Đã giao thành công</option>
+                <option value="DELIVERY_FAILED">Giao tin thất bại</option>
+              </select>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-slate-500 font-medium">
+              Tổng: <strong className="text-slate-800">{totalCount}</strong> đơn
+            </span>
             <button
               type="button"
-              onClick={() => setViewMode('NORMAL')}
-              className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
-                viewMode === 'NORMAL'
-                  ? 'bg-brand-500 text-white font-semibold'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
+              onClick={() => fetchOrders()}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
-              Dữ liệu mẫu ({orders.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('LOADING')}
-              className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
-                viewMode === 'LOADING'
-                  ? 'bg-brand-500 text-white font-semibold'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              Chế độ Tải
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('EMPTY')}
-              className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
-                viewMode === 'EMPTY'
-                  ? 'bg-brand-500 text-white font-semibold'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              Chế độ Trống
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('ERROR')}
-              className={`px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
-                viewMode === 'ERROR'
-                  ? 'bg-rose-600 text-white font-semibold'
-                  : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-              }`}
-            >
-              Chế độ Lỗi
+              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+              <span>Làm mới</span>
             </button>
           </div>
         </div>
 
-        {/* State Machine Overview Banner */}
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-2">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-800 uppercase tracking-wider">
-            <span className="flex items-center gap-1.5">
-              <ShieldAlert className="w-4 h-4 text-brand-600" />
-              Quy tắc máy trạng thái đơn hàng (P00 Invariants)
-            </span>
-            <span className="text-[11px] font-normal text-slate-400 lowercase">
-              11 trạng thái chuẩn
-            </span>
-          </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Chỉ đơn xác nhận thanh toán hợp lệ mới chuyển <code>PAID</code>. Worker xử lý mua hàng với khóa hàng đợi PostgreSQL <code>FOR UPDATE SKIP LOCKED</code>. Đơn gặp lỗi mạng API SumiStore chuyển sang <code>RECONCILING</code> và chặn lệnh POST tự động để tránh trừ tiền kép.
-          </p>
-        </div>
+        {/* Content Loading / Error / Empty / Table */}
+        {isLoading && <LoadingSkeletonTable rows={8} />}
 
-        {viewMode === 'LOADING' ? (
-          <LoadingSkeletonTable rows={8} />
-        ) : viewMode === 'ERROR' ? (
+        {!isLoading && error && (
           <ErrorState
-            title="Lỗi tải danh sách đơn hàng"
-            message="Không thể kết nối đến cơ sở dữ liệu Supabase hoặc hàng đợi worker_jobs."
-            onRetry={() => setViewMode('NORMAL')}
+            title="Không thể tải danh sách đơn hàng"
+            description={error}
+            onRetry={() => fetchOrders()}
           />
-        ) : viewMode === 'EMPTY' ? (
+        )}
+
+        {!isLoading && !error && orders.length === 0 && (
           <EmptyState
             title="Chưa có đơn hàng nào"
-            description="Chưa có khách hàng nào đặt đơn qua bot Telegram hoặc trang web."
-            actionText="Nạp danh sách mẫu"
-            onAction={() => setViewMode('NORMAL')}
+            description={
+              search || selectedStatus !== 'ALL'
+                ? 'Không tìm thấy đơn hàng nào khớp với điều kiện tìm kiếm/lọc hiện tại.'
+                : 'Hệ thống chưa ghi nhận đơn hàng nào. Các đơn hàng mới từ bot Telegram sẽ xuất hiện tại đây.'
+            }
           />
-        ) : (
-          <OrdersTable
-            orders={orders}
-            onSelectOrder={handleSelectOrder}
-            initialFilter={filterParam === 'ATTENTION' ? 'ATTENTION' : 'ALL'}
+        )}
+
+        {!isLoading && !error && orders.length > 0 && (
+          <div className="space-y-4">
+            <OrdersTable orders={orders} onSelectOrder={handleSelectOrder} />
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
+                <span>
+                  Trang {page} / {totalPages} (hiển thị tối đa {limit} đơn/trang)
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages}
+                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Detail Drawer */}
+        {selectedOrder && (
+          <OrderDetailDrawer
+            order={selectedOrder}
+            isOpen={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
           />
         )}
       </div>
-
-      {/* Drawer */}
-      <OrderDetailDrawer
-        order={selectedOrder}
-        isOpen={drawerOpen}
-        onClose={() => {
-          setDrawerOpen(false);
-          setSelectedOrder(null);
-        }}
-        onStatusChangeDemo={handleStatusChangeDemo}
-      />
     </AdminShell>
   );
 }

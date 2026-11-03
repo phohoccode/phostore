@@ -1,17 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Wallet,
   AlertTriangle,
   RotateCcw,
   Info,
   Clock,
-  ExternalLink,
-  ShieldCheck,
-  CheckCircle2,
   AlertCircle,
-  Sparkles,
 } from 'lucide-react';
 import { AdminWalletInfo, BalanceFreshness } from '@/types/dashboard-view';
 import {
@@ -23,50 +19,27 @@ import {
 
 interface WalletBalanceCardProps {
   wallet: AdminWalletInfo;
-  onRefreshDemo?: (state: BalanceFreshness) => void;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   className?: string;
 }
 
 export function WalletBalanceCard({
   wallet,
-  onRefreshDemo,
+  onRefresh,
+  isRefreshing = false,
   className = '',
 }: WalletBalanceCardProps) {
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
-
-  // Freshness state (defaults to 'fresh')
+  // Freshness state
   const freshness: BalanceFreshness = wallet.balanceFreshness || 'fresh';
   const meta = BALANCE_FRESHNESS_META[freshness];
 
-  // Invariant requirement: Under error, keep last known good balance instead of 0₫!
-  // If never checked (null), display "Chưa xác minh", never claim 0₫!
-  const hasBalance = wallet.supplierBalanceVnd !== null || (wallet.lastKnownGoodBalanceVnd !== undefined && wallet.lastKnownGoodBalanceVnd !== null);
   const displayBalance =
     wallet.supplierBalanceVnd !== null
       ? wallet.supplierBalanceVnd
       : (wallet.lastKnownGoodBalanceVnd ?? null);
 
   const isLow = displayBalance !== null && displayBalance < wallet.lowBalanceThresholdVnd;
-
-  const handleTriggerRefresh = (targetState: BalanceFreshness = 'fresh') => {
-    setIsRefreshing(true);
-    setFeedback(null);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      if (onRefreshDemo) {
-        onRefreshDemo(targetState);
-      }
-      if (targetState === 'error') {
-        setFeedback('Mô phỏng lỗi kết nối: Giữ nguyên số dư lần kiểm tra cuối cùng, không đặt về 0 ₫.');
-      } else if (targetState === 'stale') {
-        setFeedback('Mô phỏng dữ liệu cũ (Stale): Đánh dấu cảnh báo thời gian kiểm tra đã quá hạn.');
-      } else {
-        setFeedback('Mô phỏng làm mới số dư thành công từ Partner API (Chế độ UI Demo).');
-      }
-      setTimeout(() => setFeedback(null), 3500);
-    }, 700);
-  };
 
   return (
     <div
@@ -117,67 +90,17 @@ export function WalletBalanceCard({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => handleTriggerRefresh('fresh')}
+            onClick={onRefresh}
             disabled={isRefreshing}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors shadow-xs"
           >
             <RotateCcw
               className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-brand-600' : ''}`}
             />
-            {isRefreshing ? 'Đang kiểm tra...' : 'Kiểm tra số dư (Demo)'}
+            {isRefreshing ? 'Đang kiểm tra...' : 'Kiểm tra lại số dư'}
           </button>
         </div>
       </div>
-
-      {/* Simulator quick-switch state bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
-        <span className="text-slate-500 font-medium flex items-center gap-1">
-          <Sparkles className="w-3.5 h-3.5 text-brand-600" />
-          Giả lập phản hồi số dư:
-        </span>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => handleTriggerRefresh('fresh')}
-            className={`px-2 py-0.5 rounded-lg text-[11px] font-medium border ${
-              freshness === 'fresh'
-                ? 'bg-emerald-600 text-white border-emerald-600'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-            }`}
-          >
-            Mới nhất (Fresh)
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTriggerRefresh('stale')}
-            className={`px-2 py-0.5 rounded-lg text-[11px] font-medium border ${
-              freshness === 'stale'
-                ? 'bg-amber-600 text-white border-amber-600'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-            }`}
-          >
-            Dữ liệu cũ (Stale)
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTriggerRefresh('error')}
-            className={`px-2 py-0.5 rounded-lg text-[11px] font-medium border ${
-              freshness === 'error'
-                ? 'bg-rose-600 text-white border-rose-600'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-            }`}
-          >
-            Mô phỏng lỗi (Error)
-          </button>
-        </div>
-      </div>
-
-      {feedback && (
-        <div className="p-3 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-800 flex items-center gap-2 animate-fade-in">
-          <Info className="w-4 h-4 text-brand-600 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
 
       {/* Error note if in error mode */}
       {freshness === 'error' && (
@@ -261,9 +184,6 @@ export function WalletBalanceCard({
         <div className="space-y-1 text-[11px] text-blue-800 leading-relaxed">
           <p>
             <strong>Phân định luồng tiền:</strong> Ví SumiStore là tài khoản ký quỹ nạp trước tại nhà cung cấp để bot trừ tiền khi lấy key bản quyền. Tiền khách hàng chuyển khoản qua payOS về trực tiếp tài khoản ngân hàng của bạn, <strong>không tự động chuyển</strong> sang ví SumiStore.
-          </p>
-          <p className="text-blue-700">
-            Không tự nạp tiền qua API vì SumiStore không hỗ trợ endpoint nạp tự động.
           </p>
         </div>
       </div>

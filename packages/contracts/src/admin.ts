@@ -1,0 +1,131 @@
+import type { CatalogWalletDto } from './catalog.js';
+
+export type AdminOrderPaymentStatus =
+  | 'CREATE_PENDING'
+  | 'CREATE_UNKNOWN'
+  | 'PENDING'
+  | 'PAID'
+  | 'EXPIRED'
+  | 'CANCELED'
+  | 'PAYMENT_REVIEW'
+  | 'FAILED'
+  | 'UNKNOWN';
+export type AdminOrderMode = 'TEST' | 'LIVE' | 'UNKNOWN';
+export type AdminOrderState =
+  | 'PENDING_PAYMENT'
+  | 'PAID'
+  | 'QUEUED'
+  | 'PURCHASING'
+  | 'RECONCILING'
+  | 'PURCHASE_FAILED'
+  | 'PURCHASED'
+  | 'DELIVERING'
+  | 'DELIVERED'
+  | 'DELIVERY_FAILED'
+  | 'DELIVERY_UNCERTAIN'
+  | 'REFUND_PENDING'
+  | 'REFUNDED'
+  | 'UNKNOWN';
+export type AdminOrderPurchaseStatus =
+  | 'NOT_STARTED'
+  | 'QUEUED'
+  | 'PURCHASING'
+  | 'RECONCILING'
+  | 'PURCHASE_FAILED'
+  | 'PURCHASED'
+  | 'UNKNOWN';
+export type AdminOrderDeliveryState =
+  'NOT_STARTED' | 'DELIVERING' | 'DELIVERED' | 'DELIVERY_FAILED' | 'DELIVERY_UNCERTAIN' | 'UNKNOWN';
+
+export type AdminOrderDto = {
+  id: string;
+  publicCode: string;
+  productTitle: string | null;
+  quantity: number;
+  amountVnd: number | null;
+  createdAt: string;
+  updatedAt: string;
+  orderState: AdminOrderState;
+  paymentStatus: AdminOrderPaymentStatus;
+  channel: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+  mode: AdminOrderMode;
+  purchaseStatus: AdminOrderPurchaseStatus;
+  fulfillmentState: string;
+  deliveryState: AdminOrderDeliveryState;
+  refundState: 'NONE' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
+  needsAttention: boolean;
+};
+
+export type AdminOrderTimelineEvent = {
+  id: string;
+  kind: string;
+  previousState: string | null;
+  nextState: string | null;
+  reasonCode: string | null;
+  referenceHash: string | null;
+  createdAt: string;
+};
+
+export type AdminOrderDetail = AdminOrderDto & {
+  paymentIntentId: string | null;
+  paymentId: string | null;
+  customerRef: string;
+  timeline: AdminOrderTimelineEvent[];
+};
+
+export type AdminOrderPage = {
+  items: AdminOrderDto[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type AdminCustomerDto = {
+  customerRef: string;
+  createdAt: string;
+  orderCount: number;
+  paidOrderCount: number;
+  deliveredOrderCount: number;
+  testOrderCount: number;
+  liveOrderCount: number;
+  testSpendVnd: number;
+  liveSpendVnd: number;
+  unknownSpendVnd: number | null;
+};
+
+export type AdminCustomerDetail = AdminCustomerDto & {
+  recentOrders: AdminOrderDto[];
+};
+
+export type AdminCustomerPage = {
+  items: AdminCustomerDto[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type AdminOverviewDto = {
+  range: { from: string; to: string; timeZone: 'Asia/Ho_Chi_Minh' };
+  orders: { total: number; paid: number; delivered: number; attention: number };
+  paidAmountVnd: { test: number; live: number; unknown: number | null };
+  supplierBalance: CatalogWalletDto;
+  workerState: 'UNKNOWN' | 'ONLINE' | 'OFFLINE' | 'DEGRADED';
+  dataUpdatedAt: string;
+};
+
+export type AdminSettingsDto = {
+  available: boolean;
+  values: {
+    integrationMode: 'live' | 'offline';
+    salesMaintenance: boolean;
+    salesEnabled: boolean;
+    livePurchaseEnabled: boolean;
+    payosLiveEnabled: boolean;
+    botPollingEnabled: boolean;
+    catalogSyncIntervalSeconds: number;
+    supplierDataMaxAgeSeconds: number;
+  } | null;
+  updatedAt: string | null;
+};
+
+export type AdminRangeQuery = { from?: string; to?: string };

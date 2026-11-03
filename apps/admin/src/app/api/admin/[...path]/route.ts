@@ -1,82 +1,526 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
+import {
+  AdminServerApiError,
+  AdminServerAuthError,
+  AdminSessionSecurityError,
+} from '@sumistore/admin-server';
+import type { CatalogSyncInput, CatalogProductPatch } from '@/lib/admin-data-provider';
+import {
+  authenticateAndEstablishSession,
+  getAdminSessionManager,
+  revokeSession,
+  extractCookieHeader,
+  getSession,
+  getSessionCsrfToken,
+} from '@/lib/server/session';
+import { getAuthenticatedServerClient } from '@/lib/server/client';
 
-const API_BASE = process.env.INTERNAL_API_BASE_URL || 'http://127.0.0.1:3001';
-
+export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-async function proxyRequest(request: NextRequest, { params }: { params: { path: string[] } }) {
-  const subPath = params.path.join('/');
-  const search = request.nextUrl.search;
-  const targetUrl = `${API_BASE}/admin/${subPath}${search}`;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MAX_BODY_BYTES = 65536;
 
-  const headers = new Headers();
-  const authHeader = request.headers.get('authorization');
-  if (authHeader) {
-    headers.set('authorization', authHeader);
+function errorResponse(status: number, code: string, requestId: string, extraHeaders?: HeadersInit): NextResponse {
+  const headers = new Headers(extraHeaders);
+  headers.set('cache-control', 'no-store');
+  headers.set('content-type', 'application/json');
+  headers.set('x-request-id', requestId);
+
+  return NextResponse.json(
+    {
+      error: { code },
+      requestId,
+    },
+    { status, headers }
+  );
+}
+
+function successResponse<T>(data: T, requestId: string, extraHeaders?: HeadersInit): NextResponse {
+  const headers = new Headers(extraHeaders);
+  headers.set('cache-control', 'no-store');
+  headers.set('content-type', 'application/json');
+  headers.set('x-request-id', requestId);
+
+  return NextResponse.json(
+    {
+      data,
+      requestId,
+    },
+    { status: 200, headers }
+  );
+}
+
+function getExpectedOrigin(request: NextRequest): string {
+  const allowed = process.env.ADMIN_ALLOWED_ORIGINS;
+  if (allowed) {
+    const list = allowed.split(',').map((o) => o.trim());
+    const reqOrigin = request.headers.get('origin');
+    if (reqOrigin && list.includes(reqOrigin)) {
+      return reqOrigin;
+    }
+    return list[0] || request.nextUrl.origin;
   }
-  const contentType = request.headers.get('content-type');
-  if (contentType) {
-    headers.set('content-type', contentType);
-  }
-  headers.set('accept', 'application/json');
+  return request.nextUrl.origin;
+}
+
+function validateExactOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get('origin');
+  if (!origin) return true; // Server-side / same-origin without origin header checked in protectMutation
 
   try {
-    const fetchOptions: RequestInit = {
-      method: request.method,
-      headers,
-      cache: 'no-store',
-    };
-
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      const bodyText = await request.text();
-      if (bodyText) {
-        fetchOptions.body = bodyText;
-      }
-    }
-
-    const upstreamRes = await fetch(targetUrl, fetchOptions);
-    const data = await upstreamRes.text();
-
-    const responseHeaders = new Headers();
-    responseHeaders.set('content-type', 'application/json');
-    responseHeaders.set('cache-control', 'no-store');
-
-    return new NextResponse(data, {
-      status: upstreamRes.status,
-      headers: responseHeaders,
-    });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown network error';
-    return NextResponse.json(
-      {
-        error: {
-          code: 'BACKEND_UNAVAILABLE',
-          message: 'Không thể kết nối tới máy chủ API cục bộ (:3001). Vui lòng kiểm tra tiến trình API.',
-          detail: message,
-        },
-      },
-      {
-        status: 503,
-        headers: { 'cache-control': 'no-store' },
-      }
-    );
+    const originUrl = new URL(origin);
+    const expected = getExpectedOrigin(request);
+    const expectedUrl = new URL(expected);
+    return originUrl.origin === expectedUrl.origin;
+  } catch {
+    return false;
   }
 }
 
-export async function GET(request: NextRequest, context: { params: { path: string[] } }) {
-  return proxyRequest(request, context);
+export async function GET(request: NextRequest, { params }: { params: { path: string[] } }) {
+  const requestId = randomUUID();
+  const path = params.path;
+
+  // 1. Chặn browser-supplied Authorization header
+  if (request.headers.get('authorization')) {
+    return errorResponse(400, 'BROWSER_AUTHORIZATION_PROHIBITED', requestId);
+  }
+
+  // 2. Chặn path traversal & ký tự bất thường
+  if (path.some((seg) => seg.includes('..') || seg.includes('/') || seg.includes('\\'))) {
+    return errorResponse(400, 'INVALID_PATH_TRAVERSAL', requestId);
+  }
+
+  const routeKey = path.join('/');
+
+  // 3. Auth session route (cho phép kiểm tra trạng thái session và nạp CSRF token)
+  if (routeKey === 'auth/session') {
+    const session = await getSession(request);
+    if (!session) {
+      return successResponse({ authenticated: false }, requestId);
+    }
+    const csrfToken = await getSessionCsrfToken(request);
+    return successResponse(
+      {
+        authenticated: true,
+        csrfToken: csrfToken || undefined,
+        user: {
+          subject: session.subject,
+          role: session.role,
+        },
+      },
+      requestId
+    );
+  }
+
+  // 4. Các route dữ liệu yêu cầu xác thực phiên server
+  try {
+    const { client } = await getAuthenticatedServerClient(request);
+    const searchParams = request.nextUrl.searchParams;
+
+    // --- CATALOG ROUTES ---
+    if (routeKey === 'catalog/categories') {
+      const data = await client.getCatalogCategories();
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'catalog/products') {
+      const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+      const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+      const search = searchParams.get('search') || undefined;
+      const categoryId = searchParams.get('categoryId') || undefined;
+      const status = searchParams.get('status') as any;
+
+      const data = await client.getCatalogProducts({ page, limit, search, categoryId, status });
+      return successResponse(data, requestId);
+    }
+
+    if (path[0] === 'catalog' && path[1] === 'products' && path.length === 3) {
+      const id = path[2];
+      if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_PRODUCT_ID', requestId);
+      const data = await client.getCatalogProduct(id);
+      return successResponse(data, requestId);
+    }
+
+    // G-04: GET catalog/sync-runs: No synthetic empty list. Only specific run by ID is supported.
+    if (path[0] === 'catalog' && path[1] === 'sync-runs' && path.length === 3) {
+      const id = path[2];
+      if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_SYNC_ID', requestId);
+      const data = await client.getCatalogSyncRun(id);
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'catalog/health') {
+      const data = await client.getCatalogHealth();
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'supplier/wallet') {
+      const data = await client.getWallet();
+      return successResponse(data, requestId);
+    }
+
+    // --- PAYMENTS ROUTES ---
+    if (routeKey === 'payments') {
+      const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+      const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+      const status = searchParams.get('status') as any;
+
+      const data = await client.listPayments({ page, limit, status });
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'payments/summary') {
+      const data = await client.getPaymentMetrics();
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'payments/health') {
+      const data = await client.getPaymentHealth();
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'payments/reconciliation') {
+      const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+      const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+
+      const data = await client.getPaymentReconciliation({ page, limit });
+      return successResponse(data, requestId);
+    }
+
+    if (path[0] === 'payments' && path.length === 2 && path[1] !== 'summary' && path[1] !== 'health' && path[1] !== 'reconciliation') {
+      const id = path[1];
+      if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_PAYMENT_ID', requestId);
+      const data = await client.getPayment(id);
+      return successResponse(data, requestId);
+    }
+
+    // --- FULFILLMENT ROUTES ---
+    if (routeKey === 'fulfillment') {
+      const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+      const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+      const status = searchParams.get('status') as any;
+
+      const data = await client.listFulfillments({ page, limit, status });
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'fulfillment/health') {
+      const data = await client.getFulfillmentHealth();
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'fulfillment/metrics') {
+      const data = await client.getFulfillmentMetrics();
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'fulfillment/reconciliation') {
+      const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+      const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+
+      const data = await client.getFulfillmentReconciliation({ page, limit });
+      return successResponse(data, requestId);
+    }
+
+    if (path[0] === 'fulfillment' && path.length === 2 && path[1] !== 'health' && path[1] !== 'metrics' && path[1] !== 'reconciliation') {
+      const id = path[1];
+      if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_FULFILLMENT_ID', requestId);
+      const data = await client.getFulfillment(id);
+      return successResponse(data, requestId);
+    }
+
+    // --- ORDERS ROUTES (P07) ---
+    if (routeKey === 'orders') {
+      const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+      const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+      const status = searchParams.get('status') || undefined;
+      const search = searchParams.get('search') || undefined;
+      const from = searchParams.get('from') || undefined;
+      const to = searchParams.get('to') || undefined;
+
+      const data = await client.listOrders({ page, limit, status, search, from, to });
+      return successResponse(data, requestId);
+    }
+
+    if (path[0] === 'orders' && path.length === 2) {
+      const id = path[1];
+      if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_ORDER_ID', requestId);
+      const data = await client.getOrder(id);
+      return successResponse(data, requestId);
+    }
+
+    // --- CUSTOMERS ROUTES (P07) ---
+    if (routeKey === 'customers') {
+      const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+      const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+      const search = searchParams.get('search') || undefined;
+      const from = searchParams.get('from') || undefined;
+      const to = searchParams.get('to') || undefined;
+
+      const data = await client.listCustomers({ page, limit, search, from, to });
+      return successResponse(data, requestId);
+    }
+
+    if (path[0] === 'customers' && path.length === 2) {
+      const id = path[1];
+      if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_CUSTOMER_ID', requestId);
+      const data = await client.getCustomer(id);
+      return successResponse(data, requestId);
+    }
+
+    // --- OVERVIEW ROUTE (P07) ---
+    if (routeKey === 'overview') {
+      const from = searchParams.get('from') || undefined;
+      const to = searchParams.get('to') || undefined;
+
+      const data = await client.getOverview({ from, to });
+      return successResponse(data, requestId);
+    }
+
+    // --- SETTINGS ROUTE (P07) ---
+    if (routeKey === 'settings') {
+      const data = await client.getSettings();
+      return successResponse(data, requestId);
+    }
+
+    // Không nằm trong danh mục allowlist -> 404
+    return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
+  } catch (err: unknown) {
+    if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) {
+      return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
+    }
+    if (err instanceof AdminSessionSecurityError) {
+      return errorResponse(403, err.code, requestId);
+    }
+    if (err instanceof AdminServerApiError) {
+      return errorResponse(err.statusCode, err.code, requestId);
+    }
+    return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
+  }
 }
 
-export async function POST(request: NextRequest, context: { params: { path: string[] } }) {
-  return proxyRequest(request, context);
+export async function POST(request: NextRequest, { params }: { params: { path: string[] } }) {
+  const requestId = randomUUID();
+  const path = params.path;
+  const routeKey = path.join('/');
+
+  // 1. Chặn browser Authorization header
+  if (request.headers.get('authorization')) {
+    return errorResponse(400, 'BROWSER_AUTHORIZATION_PROHIBITED', requestId);
+  }
+
+  // 2. Chặn traversal
+  if (path.some((seg) => seg.includes('..') || seg.includes('/') || seg.includes('\\'))) {
+    return errorResponse(400, 'INVALID_PATH_TRAVERSAL', requestId);
+  }
+
+  // 3. Body size validation
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength > MAX_BODY_BYTES) {
+    return errorResponse(413, 'BODY_TOO_LARGE', requestId);
+  }
+
+  // --- AUTH LOGIN ---
+  if (routeKey === 'auth/login') {
+    // Check Origin
+    if (!validateExactOrigin(request)) {
+      return errorResponse(403, 'ORIGIN_INVALID', requestId);
+    }
+
+    try {
+      const contentType = request.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      }
+
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object') {
+        return errorResponse(400, 'INVALID_REQUEST_BODY', requestId);
+      }
+
+      // G-01: Prohibit token injection from client
+      if ('token' in body) {
+        return errorResponse(400, 'TOKEN_INJECTION_PROHIBITED', requestId);
+      }
+
+      const { email, password } = body as { email?: unknown; password?: unknown };
+      if (typeof email !== 'string' || typeof password !== 'string') {
+        return errorResponse(400, 'CREDENTIALS_REQUIRED', requestId);
+      }
+
+      const loginResult = await authenticateAndEstablishSession({ email, password });
+
+      const responseHeaders = new Headers();
+      responseHeaders.append('set-cookie', loginResult.sessionCookie);
+      responseHeaders.append('set-cookie', loginResult.csrfCookie);
+
+      return successResponse(
+        {
+          user: loginResult.user,
+          csrfToken: loginResult.csrfToken,
+          expiresAt: loginResult.expiresAt,
+        },
+        requestId,
+        responseHeaders
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'AUTH_FAILED';
+      const status =
+        msg === 'INVALID_CREDENTIALS'
+          ? 401
+          : msg === 'ADMIN_ACCESS_DENIED'
+          ? 403
+          : msg === 'AUTH_PROVIDER_UNCONFIGURED' || msg === 'AUTH_DATABASE_UNAVAILABLE' || msg === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
+          ? 503
+          : 400;
+      return errorResponse(status, msg, requestId);
+    }
+  }
+
+  // --- AUTH LOGOUT ---
+  if (routeKey === 'auth/logout') {
+    if (!validateExactOrigin(request)) {
+      return errorResponse(403, 'ORIGIN_INVALID', requestId);
+    }
+
+    const expiredCookies = await revokeSession(request);
+    const responseHeaders = new Headers();
+    for (const cookie of expiredCookies) {
+      responseHeaders.append('set-cookie', cookie);
+    }
+    return successResponse({ success: true }, requestId, responseHeaders);
+  }
+
+  // --- MUTATION PROTECTION CHO CÁC ROUTE POST DỮ LIỆU ---
+  try {
+    const manager = getAdminSessionManager();
+    const cookieHeader = extractCookieHeader(request);
+    const csrfToken = request.headers.get('x-csrf-token');
+    const origin = request.headers.get('origin');
+    const expectedOrigin = getExpectedOrigin(request);
+
+    // Bắt buộc xác thực phiên, Origin và CSRF
+    await manager.protectMutation({
+      cookieHeader,
+      csrfToken,
+      origin,
+      expectedOrigin,
+      method: 'POST',
+    });
+
+    const { client } = await getAuthenticatedServerClient(request);
+
+    // POST /catalog/sync-runs
+    if (routeKey === 'catalog/sync-runs') {
+      const contentType = request.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      }
+
+      const body = (await request.json().catch(() => ({}))) as CatalogSyncInput;
+      if (!body || typeof body !== 'object' || !('kind' in body)) {
+        return errorResponse(400, 'INVALID_SYNC_INPUT', requestId);
+      }
+      const data = await client.startCatalogSync(body);
+      return successResponse(data, requestId);
+    }
+
+    return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
+  } catch (err: unknown) {
+    if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) {
+      return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
+    }
+    if (err instanceof AdminSessionSecurityError) {
+      return errorResponse(403, err.code, requestId);
+    }
+    if (err instanceof AdminServerApiError) {
+      return errorResponse(err.statusCode, err.code, requestId);
+    }
+    return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
+  }
 }
 
-export async function PATCH(request: NextRequest, context: { params: { path: string[] } }) {
-  return proxyRequest(request, context);
+export async function PATCH(request: NextRequest, { params }: { params: { path: string[] } }) {
+  const requestId = randomUUID();
+  const path = params.path;
+
+  // 1. Chặn browser Authorization header
+  if (request.headers.get('authorization')) {
+    return errorResponse(400, 'BROWSER_AUTHORIZATION_PROHIBITED', requestId);
+  }
+
+  // 2. Chặn traversal
+  if (path.some((seg) => seg.includes('..') || seg.includes('/') || seg.includes('\\'))) {
+    return errorResponse(400, 'INVALID_PATH_TRAVERSAL', requestId);
+  }
+
+  // 3. Body size validation
+  const contentLength = Number(request.headers.get('content-length') || 0);
+  if (contentLength > MAX_BODY_BYTES) {
+    return errorResponse(413, 'BODY_TOO_LARGE', requestId);
+  }
+
+  // PATCH /catalog/products/:id
+  if (path[0] === 'catalog' && path[1] === 'products' && path.length === 3) {
+    const id = path[2];
+    if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_PRODUCT_ID', requestId);
+
+    try {
+      const manager = getAdminSessionManager();
+      const cookieHeader = extractCookieHeader(request);
+      const csrfToken = request.headers.get('x-csrf-token');
+      const origin = request.headers.get('origin');
+      const expectedOrigin = getExpectedOrigin(request);
+
+      await manager.protectMutation({
+        cookieHeader,
+        csrfToken,
+        origin,
+        expectedOrigin,
+        method: 'PATCH',
+      });
+
+      const contentType = request.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      }
+
+      const body = (await request.json().catch(() => ({}))) as CatalogProductPatch;
+      if (!body || typeof body.version !== 'number' || body.version < 1) {
+        return errorResponse(400, 'INVALID_PRODUCT_PATCH_VERSION', requestId);
+      }
+
+      const { client } = await getAuthenticatedServerClient(request);
+      const data = await client.updateCatalogProduct(id, body);
+      return successResponse(data, requestId);
+    } catch (err: unknown) {
+      if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) {
+        return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
+      }
+      if (err instanceof AdminSessionSecurityError) {
+        return errorResponse(403, err.code, requestId);
+      }
+      if (err instanceof AdminServerApiError) {
+        return errorResponse(err.statusCode, err.code, requestId);
+      }
+      return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
+    }
+  }
+
+  return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
 }
 
-export async function DELETE(request: NextRequest, context: { params: { path: string[] } }) {
-  return proxyRequest(request, context);
+export async function DELETE() {
+  const requestId = randomUUID();
+  // Không có route xóa nào trong P07 Admin API
+  return errorResponse(405, 'METHOD_NOT_ALLOWED', requestId);
 }
 
+export async function PUT() {
+  const requestId = randomUUID();
+  return errorResponse(405, 'METHOD_NOT_ALLOWED', requestId);
+}

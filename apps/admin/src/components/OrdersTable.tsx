@@ -70,7 +70,9 @@ export function OrdersTable({
   // Sort
   const sortedOrders = [...filteredOrders].sort((a, b) => {
     if (sortField === 'amountVnd') {
-      return sortAsc ? a.amountVnd - b.amountVnd : b.amountVnd - a.amountVnd;
+      const amtA = a.amountVnd ?? 0;
+      const amtB = b.amountVnd ?? 0;
+      return sortAsc ? amtA - amtB : amtB - amtA;
     }
     // Default by date
     const dateA = new Date(a.createdAt).getTime();

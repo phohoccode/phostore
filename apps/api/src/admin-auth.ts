@@ -1,11 +1,12 @@
 import type { FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import type { AdminIdentity } from './server.js';
+import type { AdminVerification } from './server.js';
 export function createSupabaseAdminVerifier(options: {
   supabaseUrl?: string | undefined;
   serviceKey?: string | undefined;
   pool: Pool;
   allowlist?: string | undefined;
+  distinguishForbidden?: boolean | undefined;
   fetchImpl?: typeof fetch;
 }) {
   const allowed = new Set(
@@ -29,7 +30,7 @@ export function createSupabaseAdminVerifier(options: {
   } catch {
     /* fail closed */
   }
-  return async (request: FastifyRequest): Promise<AdminIdentity | null> => {
+  return async (request: FastifyRequest): Promise<AdminVerification> => {
     const auth = request.headers.authorization;
     if (
       !url ||
@@ -50,19 +51,16 @@ export function createSupabaseAdminVerifier(options: {
       const text = await response.text();
       if (text.length > 65536) return null;
       const user = JSON.parse(text) as { id?: unknown };
-      if (
-        typeof user.id !== 'string' ||
-        !/^[0-9a-f-]{36}$/i.test(user.id) ||
-        (allowed.size > 0 && !allowed.has(user.id))
-      )
-        return null;
+      if (typeof user.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(user.id)) return null;
+      if (allowed.size > 0 && !allowed.has(user.id))
+        return options.distinguishForbidden ? { denied: 'FORBIDDEN' } : null;
       const admin = (
         await options.pool.query(
           "SELECT role FROM admin_users WHERE auth_subject=$1 AND active=true AND role IN ('OWNER','ADMIN')",
           [user.id],
         )
       ).rows[0];
-      if (!admin) return null;
+      if (!admin) return options.distinguishForbidden ? { denied: 'FORBIDDEN' } : null;
       return { subject: user.id, role: admin.role === 'OWNER' ? 'owner' : 'admin' };
     } catch {
       return null;

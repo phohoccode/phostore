@@ -5,6 +5,7 @@ import { createSupabaseAdminVerifier } from './admin-auth.js';
 import { PaymentEngine } from '@sumistore/payments';
 import { SdkQrTestAdapter, testSdk } from '@sumistore/payos';
 import { FulfillmentReadRepository } from '@sumistore/fulfillment';
+import { AdminReadRepository } from './admin-read-model.js';
 
 loadEnvFile();
 const env = parseEnv();
@@ -50,6 +51,23 @@ if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
   throw new Error('API_PORT must be 1..65535');
 const app = createApi({
   ...(catalog && paymentLocal ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
+  ...(catalog
+    ? { adminRead: new AdminReadRepository(catalog.pool, env.SUPPLIER_DATA_MAX_AGE_SECONDS) }
+    : {}),
+  adminSettings: () => ({
+    available: true,
+    values: {
+      integrationMode: env.INTEGRATION_MODE,
+      salesMaintenance: env.SALES_MAINTENANCE,
+      salesEnabled: env.SALES_ENABLED,
+      livePurchaseEnabled: env.LIVE_PURCHASE_ENABLED,
+      payosLiveEnabled: env.PAYOS_LIVE_ENABLED,
+      botPollingEnabled: env.BOT_POLLING_ENABLED,
+      catalogSyncIntervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
+      supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+    },
+    updatedAt: new Date().toISOString(),
+  }),
   ...(payments ? { payments } : {}),
   catalog: catalog ? { repository: catalog.repository, sync: catalog.sync } : undefined,
   ...(catalog
@@ -59,6 +77,7 @@ const app = createApi({
           serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
           pool: catalog.pool,
           allowlist: env.ADMIN_AUTH_SUBJECT_ALLOWLIST,
+          distinguishForbidden: true,
         }),
       }
     : {}),

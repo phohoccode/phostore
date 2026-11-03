@@ -30,10 +30,10 @@ interface AdminSidebarProps {
 export function AdminSidebar({
   isOpen,
   onClose,
-  attentionCount = 3,
-  paymentReviewCount = 3,
-  fulfillmentAttentionCount = 3,
-  isLowBalance = true,
+  attentionCount = 0,
+  paymentReviewCount = 0,
+  fulfillmentAttentionCount = 0,
+  isLowBalance = false,
 }: AdminSidebarProps) {
   const pathname = usePathname();
 
@@ -182,28 +182,19 @@ export function AdminSidebar({
           })}
         </nav>
 
-        {/* Bot status widget in footer */}
+        {/* Sidebar Footer */}
         <div className="p-3 border-t border-slate-100 bg-slate-50/60">
-          <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                <Bot className="w-3.5 h-3.5 text-brand-600" />
-                Telegram Bot
-              </span>
-              <BotHealthBadge status="ONLINE" />
-            </div>
-            <p className="text-[11px] text-slate-500 leading-snug">
-              Trạng thái kiểm tra định kỳ (Demo P01). Chưa nối bot worker thật.
-            </p>
-            <div className="pt-1 flex items-center justify-between text-[11px]">
-              <span className="text-slate-400">Đồng bộ: 20:15</span>
-              <Link
-                href="/settings"
-                className="text-brand-600 hover:text-brand-700 font-medium inline-flex items-center gap-0.5"
-              >
-                Cài đặt <ExternalLink className="w-3 h-3" />
-              </Link>
-            </div>
+          <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+              <Bot className="w-3.5 h-3.5 text-brand-600" />
+              SumiStore Bot
+            </span>
+            <Link
+              href="/settings"
+              className="text-xs text-brand-600 hover:text-brand-700 font-medium inline-flex items-center gap-0.5"
+            >
+              Cấu hình <ExternalLink className="w-3 h-3" />
+            </Link>
           </div>
         </div>
       </aside>

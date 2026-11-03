@@ -1,0 +1,146 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+    volumes:
+      - production_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [internal]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    command: ["node", "apps/api/dist/index.js"]
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 3001
+      LOCAL_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LOCAL_DATABASE_ALLOW_NONLOOPBACK: "true"
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY}
+      ADMIN_AUTH_SUBJECT_ALLOWLIST: ${ADMIN_AUTH_SUBJECT_ALLOWLIST:-}
+      ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:?set ADMIN_ALLOWED_ORIGINS}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      SALES_ENABLED: "false"
+      LIVE_PURCHASE_ENABLED: "false"
+      PAYOS_LIVE_ENABLED: "false"
+      BOT_QR_CHECKOUT_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose: ["3001"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks: [internal]
+
+  admin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    command: ["pnpm", "--filter", "@sumistore/admin", "start"]
+    environment:
+      NODE_ENV: production
+      ADMIN_API_ORIGIN: http://api:3001
+      INTERNAL_API_BASE_URL: http://api:3001
+      LOCAL_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LOCAL_DATABASE_ALLOW_NONLOOPBACK: "true"
+      ADMIN_SESSION_ENCRYPTION_KEY_BASE64: ${ADMIN_SESSION_ENCRYPTION_KEY_BASE64:?set ADMIN_SESSION_ENCRYPTION_KEY_BASE64}
+      ADMIN_SESSION_TTL_SECONDS: ${ADMIN_SESSION_TTL_SECONDS:-3600}
+      ADMIN_SESSION_COOKIE_NAME: ${ADMIN_SESSION_COOKIE_NAME:-sumistore_admin_sid}
+      ADMIN_SESSION_SECURE_COOKIE: "true"
+      ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:?set ADMIN_ALLOWED_ORIGINS}
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY}
+    depends_on:
+      api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    expose: ["3000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks: [internal]
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    command: ["node", "apps/worker/dist/index.js"]
+    environment:
+      NODE_ENV: production
+      LOCAL_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LOCAL_DATABASE_ALLOW_NONLOOPBACK: "true"
+      SALES_ENABLED: "false"
+      LIVE_PURCHASE_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+
+  # Disabled by default: the current bot contract is an explicitly allowlisted P03 TEST poller.
+  # Enable only with a reviewed test token, private numeric allowlist and BOT_TEST_MODE=true.
+  bot:
+    profiles: [testbot]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    restart: unless-stopped
+    command: ["node", "apps/bot/dist/index.js"]
+    environment:
+      NODE_ENV: production
+      LOCAL_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      LOCAL_DATABASE_ALLOW_NONLOOPBACK: "true"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN}
+      TELEGRAM_UPDATE_MODE: polling
+      BOT_POLLING_ENABLED: "true"
+      BOT_TEST_MODE: "true"
+      BOT_TEST_USER_IDS: ${BOT_TEST_USER_IDS:?set BOT_TEST_USER_IDS}
+      BOT_CALLBACK_SECRET: ${BOT_CALLBACK_SECRET:?set BOT_CALLBACK_SECRET}
+      BOT_QR_CHECKOUT_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      admin:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./deploy/nginx.production.conf:/etc/nginx/conf.d/default.conf:ro
+    networks: [internal]
+
+volumes:
+  production_pgdata:
+
+networks:
+  internal:
+    driver: bridge

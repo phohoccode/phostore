@@ -14,15 +14,37 @@ import {
 /**
  * Format currency VND strictly according to project conventions.
  */
-export function formatCurrencyVnd(amount: number | null | undefined): string {
+export function formatCurrencyVnd(amount: number | null | undefined, fallback = '0 ₫'): string {
   if (amount === null || amount === undefined || isNaN(amount)) {
-    return '0 ₫';
+    return fallback;
   }
   return new Intl.NumberFormat('vi-VN', {
     style: 'currency',
     currency: 'VND',
     maximumFractionDigits: 0,
   }).format(amount);
+}
+
+/**
+ * Format sale price strictly adhering to null-aware semantic:
+ * null => 'Chưa đặt giá' (never 0 ₫)
+ */
+export function formatSalePriceVnd(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) {
+    return 'Chưa đặt giá';
+  }
+  return formatCurrencyVnd(amount);
+}
+
+/**
+ * Format supplier balance adhering to null-aware semantic:
+ * null => 'Chưa xác minh' (never 0 ₫)
+ */
+export function formatSupplierBalanceVnd(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined) {
+    return 'Chưa xác minh';
+  }
+  return formatCurrencyVnd(amount);
 }
 
 /**

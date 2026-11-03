@@ -68,8 +68,9 @@ Exact public methods:
 | Catalog | `getCatalogCategories`, `getCatalogProducts`, `getCatalogProduct`, `updateCatalogProduct`, `startCatalogSync`, `getCatalogSyncRun`, `getWallet`, `getCatalogHealth` |
 | Payments | `listPayments`, `getPayment`, `getPaymentHealth`, `getPaymentMetrics`, `getPaymentReconciliation` |
 | Fulfillment | `listFulfillments`, `getFulfillment`, `getFulfillmentHealth`, `getFulfillmentMetrics`, `getFulfillmentReconciliation` |
+| P07 reads | `listOrders`, `getOrder`, `listCustomers`, `getCustomer`, `getOverview`, `getSettings` |
 
-The path and DTO for every method are listed in [P06_ADMIN_API_INVENTORY.md](P06_ADMIN_API_INVENTORY.md). There are no SDK methods for Orders, Customers, Settings, overview finance, refund, force-paid, supplier POST retry, delivery retry, acknowledge or decrypt because those backend contracts do not exist.
+The path and DTO for the P06 methods are listed in [P06_ADMIN_API_INVENTORY.md](P06_ADMIN_API_INVENTORY.md); P07 read methods are specified in [P07_CONTRACT_READY.md](P07_CONTRACT_READY.md). There are still no SDK methods for refund, force-paid, supplier POST retry, delivery retry, acknowledge or decrypt.
 
 ## Transport and errors
 

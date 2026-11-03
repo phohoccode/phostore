@@ -47,20 +47,15 @@ interface FulfillmentDetailDrawerProps {
   fulfillment: FulfillmentUiRow | null;
   isOpen: boolean;
   onClose: () => void;
-  onSimulateRetryDeliveryDemo?: (id: string) => void;
-  onSimulateResolveReconcileDemo?: (id: string) => void;
 }
 
 export function FulfillmentDetailDrawer({
   fulfillment,
   isOpen,
   onClose,
-  onSimulateRetryDeliveryDemo,
-  onSimulateResolveReconcileDemo,
 }: FulfillmentDetailDrawerProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
-  const [demoFeedback, setDemoFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -154,19 +149,6 @@ export function FulfillmentDetailDrawer({
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
-            {/* Demo Notice Feedback Toast */}
-            {demoFeedback && (
-              <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-900 flex items-start justify-between gap-2 shadow-xs">
-                <span>{demoFeedback}</span>
-                <button
-                  type="button"
-                  onClick={() => setDemoFeedback(null)}
-                  className="text-brand-600 hover:text-brand-800 font-bold"
-                >
-                  Đóng
-                </button>
-              </div>
-            )}
 
             {/* Platform Compliance Callout if Policy Blocked */}
             {isPolicyBlocked && (
@@ -211,79 +193,6 @@ export function FulfillmentDetailDrawer({
                 >
                   {decisionMeta.instruction}
                 </p>
-
-                {/* Specific Action Buttons / Mock Controls */}
-                <div className="pt-2 flex flex-wrap gap-2">
-                  {isReconciling && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onSimulateResolveReconcileDemo) onSimulateResolveReconcileDemo(fulfillment.id);
-                          setDemoFeedback('Mô phỏng: Đã đối soát xác nhận đơn thành công trên cổng SumiStore. (Dữ liệu demo)');
-                        }}
-                        className="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors"
-                      >
-                        Mô phỏng: Đã đối soát trên portal SumiStore → Cho phép giao
-                      </button>
-                      <button
-                        type="button"
-                        disabled
-                        title="Nguyên tắc P00 ARCHITECTURE cấm gửi lại lệnh mua POST khi chưa rõ trạng thái để tránh trừ tiền kép"
-                        className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-400 text-xs font-semibold cursor-not-allowed"
-                      >
-                        Thử mua lại từ SumiStore (BỊ KHÓA)
-                      </button>
-                    </>
-                  )}
-
-                  {isDeliveryFailed && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onSimulateRetryDeliveryDemo) onSimulateRetryDeliveryDemo(fulfillment.id);
-                          setDemoFeedback('Mô phỏng: Đã kích hoạt job gửi lại tin nhắn bot Telegram (Retry Delivery). Không mua lại hàng mới!');
-                        }}
-                        className="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors"
-                      >
-                        Mô phỏng: Gửi lại tin nhắn bot (Retry Delivery)
-                      </button>
-                      <button
-                        type="button"
-                        disabled
-                        title="Key đã được mua thành công và lưu mã hóa; cấm mua lại sản phẩm mới"
-                        className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-400 text-xs font-semibold cursor-not-allowed"
-                      >
-                        Mua lại từ SumiStore (CẤM: Tránh mất tiền trùng)
-                      </button>
-                    </>
-                  )}
-
-                  {isDeliveryUncertain && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onSimulateRetryDeliveryDemo) onSimulateRetryDeliveryDemo(fulfillment.id);
-                        setDemoFeedback('Mô phỏng: Đã kiểm tra hội thoại và gửi lại tin nhắn an toàn.');
-                      }}
-                      className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors"
-                    >
-                      Mô phỏng: Xác nhận chưa nhận & gửi lại
-                    </button>
-                  )}
-
-                  {isPurchaseFailed && (
-                    <button
-                      type="button"
-                      disabled
-                      title="Chờ endpoint backend hoàn tiền P04/P05 cung cấp"
-                      className="px-3.5 py-1.5 rounded-xl bg-rose-100 border border-rose-300 text-rose-800 text-xs font-semibold cursor-not-allowed"
-                    >
-                      Chuyển sang hoàn tiền qua payOS (Chờ API)
-                    </button>
-                  )}
-                </div>
               </div>
             )}
 

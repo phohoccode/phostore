@@ -28,7 +28,7 @@ const page = await admin.getCatalogProducts({ page: 1, limit: 25 });
 
 `WAITING_FOR_GEMINI_WIRING`: the existing admin tree has a client demo/auth/provider implementation, but it is not accepted as secure SSR integration. Gemini must wire Supabase SSR cookies, server components/actions, origin/CSRF checks and the SDK without putting tokens in browser storage. Codex did not edit `apps/admin/**`, so no UI integration or visual QA is claimed.
 
-The current backend has no Orders/Customers/Settings/overview-finance endpoint. The SDK intentionally does not invent one. Keep those screens in DEMO or show unavailable until a separately reviewed backend contract exists. Existing P04/P05 modes remain TEST and `PLATFORM_COMPLIANCE_BLOCKED`; no live transaction toggle was added.
+P07 subsequently added read-only Orders/Customers/overview/Settings contracts from PostgreSQL; see `P07_CONTRACT_READY.md`. Existing P04/P05 modes remain TEST and `PLATFORM_COMPLIANCE_BLOCKED`; no live transaction toggle was added.
 
 ## Environment and verification
 

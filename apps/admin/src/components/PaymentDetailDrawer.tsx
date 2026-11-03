@@ -37,18 +37,15 @@ interface PaymentDetailDrawerProps {
   payment: AdminPayment | null;
   isOpen: boolean;
   onClose: () => void;
-  onSimulateReconcileDemo?: (paymentId: string) => void;
 }
 
 export function PaymentDetailDrawer({
   payment,
   isOpen,
   onClose,
-  onSimulateReconcileDemo,
 }: PaymentDetailDrawerProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
-  const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -139,19 +136,6 @@ export function PaymentDetailDrawer({
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
-            {/* Demo Notice Feedback Toast */}
-            {demoNotice && (
-              <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-900 flex items-start justify-between gap-2 shadow-xs">
-                <span>{demoNotice}</span>
-                <button
-                  type="button"
-                  onClick={() => setDemoNotice(null)}
-                  className="text-brand-600 hover:text-brand-800 font-bold"
-                >
-                  Đóng
-                </button>
-              </div>
-            )}
 
             {/* Platform Compliance Blocked Alert Banner */}
             <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 ring-1 ring-amber-200 space-y-2">
@@ -191,28 +175,6 @@ export function PaymentDetailDrawer({
                   <div className="pt-1 text-[11px] text-slate-600 border-t border-rose-100">
                     <strong>Hướng dẫn xử lý:</strong> {reconMeta.actionGuidance}
                   </div>
-                </div>
-
-                {/* Simulated action buttons */}
-                <div className="pt-1 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (onSimulateReconcileDemo) onSimulateReconcileDemo(payment.id);
-                      setDemoNotice('Mô phỏng UI: Đã đánh dấu đối soát thành công. Hệ thống không thay đổi dữ liệu thật khi chưa có API.');
-                    }}
-                    className="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors"
-                  >
-                    Mô phỏng: Xác nhận đối soát hợp lệ
-                  </button>
-                  <button
-                    type="button"
-                    disabled
-                    title="Nút bị khóa vì backend P04 chưa cung cấp endpoint hủy đơn có chữ ký"
-                    className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-400 text-xs font-semibold cursor-not-allowed"
-                  >
-                    Hủy & hoàn tiền (Chờ API)
-                  </button>
                 </div>
               </div>
             )}

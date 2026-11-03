@@ -7,6 +7,7 @@ interface KpiCardProps {
   title: string;
   value: string;
   subValue?: string;
+  subtext?: string;
   icon: LucideIcon;
   variant?: 'default' | 'success' | 'warning' | 'info';
   note?: string;
@@ -17,11 +18,13 @@ export function KpiCard({
   title,
   value,
   subValue,
+  subtext,
   icon: Icon,
   variant = 'default',
   note,
   badge,
 }: KpiCardProps) {
+  const displaySubValue = subValue || subtext;
   const variantStyles = {
     default: {
       card: 'bg-white border-surface-border hover:border-slate-300',
@@ -70,9 +73,9 @@ export function KpiCard({
         </div>
       </div>
 
-      {(subValue || note) && (
+      {(displaySubValue || note) && (
         <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          {subValue && <span className="font-medium text-slate-600">{subValue}</span>}
+          {displaySubValue && <span className="font-medium text-slate-600">{displaySubValue}</span>}
           {note && <span className="text-slate-400 text-[11px] truncate">{note}</span>}
         </div>
       )}
