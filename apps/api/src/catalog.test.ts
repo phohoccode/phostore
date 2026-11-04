@@ -102,6 +102,10 @@ test('authenticated API validates inputs, returns envelopes, protects versions a
     assert.equal(productPage.page, 1);
     assert.equal(productPage.limit, 10);
     assert.equal(product.salePriceVnd, null);
+    response = await app.inject({ url: '/admin/catalog/products?page=1&limit=25' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.page, 1);
+    assert.equal(response.json().data.limit, 25);
     response = await app.inject({
       method: 'PATCH',
       url: `/admin/catalog/products/${product.id}`,

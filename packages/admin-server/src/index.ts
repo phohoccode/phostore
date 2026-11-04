@@ -153,10 +153,10 @@ function validateOrigin(origin: string): URL {
     throw new Error('ADMIN_API_ORIGIN_MUST_NOT_CONTAIN_CREDENTIALS');
   return new URL(url.origin + (url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '')));
 }
-function queryString(values: Record<string, string | number | boolean | undefined>): string {
+function queryString(values: Record<string, string | number | boolean | null | undefined>): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(values))
-    if (value !== undefined) query.set(key, String(value));
+    if (value !== undefined && value !== null) query.set(key, String(value));
   const text = query.toString();
   return text ? `?${text}` : '';
 }

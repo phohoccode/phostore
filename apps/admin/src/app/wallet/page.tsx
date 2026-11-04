@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { WalletBalanceCard } from '@/components/WalletBalanceCard';
-import { LoadingSkeletonCard } from '@/components/LoadingSkeleton';
+import { WalletLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { AdminWalletInfo, BalanceFreshness } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
@@ -28,22 +28,32 @@ export default function WalletPage() {
       setError(null);
       try {
         const dto = await dataProvider.getSupplierWallet({ signal });
+        const rawFreshness = String(dto.freshness || '').toLowerCase();
+        const balanceFreshness: BalanceFreshness =
+          rawFreshness === 'fresh'
+            ? 'fresh'
+            : rawFreshness === 'stale'
+            ? 'stale'
+            : rawFreshness === 'error' || rawFreshness === 'failed'
+            ? 'error'
+            : 'unknown';
+
         setWallet({
           supplierBalanceVnd: dto.supplierBalanceVnd,
           supplierBalanceCheckedAt: dto.supplierBalanceCheckedAt,
-          lowBalanceThresholdVnd: dto.lowBalanceThresholdVnd,
+          lowBalanceThresholdVnd: dto.lowBalanceThresholdVnd ?? 0,
           isLowBalance: dto.isLowBalance ?? false,
-          balanceFreshness: (dto.freshness.toLowerCase() as BalanceFreshness) || 'stale',
+          balanceFreshness,
           lastKnownGoodBalanceVnd: dto.supplierBalanceVnd,
           errorNote: dto.lastErrorCode,
           recentTransactions: [],
         });
+        setIsLoading(false);
       } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         const message = err instanceof Error ? err.message : 'Không thể kết nối ví đối tác SumiStore. Thử lại.';
         setError(message);
-      } finally {
         setIsLoading(false);
       }
     },
@@ -63,6 +73,7 @@ export default function WalletPage() {
       title="Ví Nhà Cung Cấp"
       subtitle="Số dư tài khoản ví đối tác SumiStore"
       isLowBalance={wallet?.isLowBalance ?? false}
+      isLoading={isLoading}
     >
       <div className="space-y-6">
         {/* Controls: Header & Refresh */}
@@ -88,7 +99,7 @@ export default function WalletPage() {
         </div>
 
         {/* Loading / Error States */}
-        {isLoading && <LoadingSkeletonCard />}
+        {isLoading && <WalletLoadingSkeleton />}
 
         {!isLoading && error && (
           <ErrorState

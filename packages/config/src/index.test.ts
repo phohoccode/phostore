@@ -46,6 +46,17 @@ describe('configuration', () => {
   it('accepts blank optional credentials and URLs', () => {
     expect(parseEnv({ PAYOS_WEBHOOK_URL: '', DATABASE_URL: '' }).DATABASE_URL).toBeUndefined();
   });
+  it('requires Supabase variables to be Auth project origins', () => {
+    expect(() => parseEnv({ SUPABASE_URL: 'https://project.supabase.co/rest/v1' })).toThrow(
+      /Auth project origin/,
+    );
+    expect(
+      parseEnv({
+        SUPABASE_URL: 'https://project.supabase.co',
+        NEXT_PUBLIC_SUPABASE_URL: 'https://project.supabase.co/',
+      }).SUPABASE_URL,
+    ).toBe('https://project.supabase.co');
+  });
   it('validates the opt-in OWNER bootstrap contract', () => {
     const env = parseEnv({
       ADMIN_BOOTSTRAP_ENABLED: 'true',

@@ -197,3 +197,28 @@ test('orders, customers, overview and settings use allowlisted read paths', asyn
   ]);
   await assert.rejects(client.getOrder('not-a-uuid'), /INVALID_ORDER_ID/);
 });
+
+test('null query values from Next URLSearchParams are omitted instead of serialized as null', async () => {
+  const paths: string[] = [];
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async (url) => {
+      const target =
+        typeof url === 'string' || url instanceof URL ? new URL(url) : new URL(url.url);
+      paths.push(target.pathname + target.search);
+      if (target.pathname === '/admin/catalog/products')
+        return response({ data: { items: [], page: 1, limit: 25, total: 0 } });
+      return response({ data: { items: [], page: 1, limit: 15, total: 0 } });
+    },
+  });
+  // The BFF's URLSearchParams.get() returns null when a filter is absent.
+  await client.getCatalogProducts({ page: 1, limit: 25, status: null as never });
+  await client.listPayments({ page: 1, limit: 15, status: null as never });
+  await client.listFulfillments({ page: 1, limit: 15, status: null as never });
+  assert.deepEqual(paths, [
+    '/admin/catalog/products?page=1&limit=25',
+    '/admin/payments?page=1&limit=15',
+    '/admin/fulfillment?page=1&limit=15',
+  ]);
+});

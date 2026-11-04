@@ -35,8 +35,24 @@ function LoginForm() {
   const [showHelpModal, setShowHelpModal] = useState(false);
 
   useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && showHelpModal) {
+        setShowHelpModal(false);
+      }
+    }
+    if (showHelpModal) {
+      window.addEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = 'hidden';
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [showHelpModal]);
+
+  useEffect(() => {
     if (status === 'authenticated') {
-      router.push(redirectPath);
+      router.replace(redirectPath);
     }
   }, [status, router, redirectPath]);
 
@@ -53,8 +69,6 @@ function LoginForm() {
 
       if (!res.success) {
         setErrorMessage(res.error || 'Thông tin đăng nhập không hợp lệ. Vui lòng thử lại.');
-      } else {
-        router.push(redirectPath);
       }
     } catch {
       setErrorMessage('Không thể kết nối tới máy chủ xác thực. Vui lòng thử lại sau.');
@@ -247,9 +261,13 @@ function LoginForm() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setShowHelpModal(false)}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-dialog-backdrop cursor-pointer"
         >
-          <div className="w-full max-w-sm bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-800 space-y-4">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm bg-slate-900 rounded-2xl p-6 shadow-2xl border border-slate-800 space-y-4 animate-dialog-modal cursor-default"
+          >
             <div className="flex items-center justify-between">
               <div className="w-9 h-9 rounded-xl bg-brand-500/20 text-brand-400 flex items-center justify-center">
                 <HelpCircle className="w-5 h-5" />
@@ -257,7 +275,8 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShowHelpModal(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                aria-label="Đóng cửa sổ hỗ trợ"
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-all hover:scale-105 active:scale-95 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -272,7 +291,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShowHelpModal(false)}
-                className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition-colors cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition-all hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
               >
                 Đã hiểu
               </button>

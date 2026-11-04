@@ -56,6 +56,7 @@ export interface AdminProduct {
   isPriceConfigured?: boolean; // false = Chưa thiết lập giá bán (onboarding state)
   supplierPriceChangeNote?: string | null; // e.g., "Giá vốn tăng 15.000 ₫"
   marginWarning?: string | null; // e.g., "Tỷ suất thấp < 15%"
+  version?: number;
 }
 
 export interface AdminOrder {
@@ -98,7 +99,7 @@ export interface AdminCustomer {
   status: 'ACTIVE' | 'BLOCKED' | 'NEW';
 }
 
-export type BalanceFreshness = 'fresh' | 'stale' | 'error';
+export type BalanceFreshness = 'fresh' | 'stale' | 'error' | 'unknown';
 
 export interface AdminWalletInfo {
   supplierBalanceVnd: CurrencyVnd | null;

@@ -12,12 +12,13 @@ import {
   Clock,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
-import { LoadingSkeletonTable } from '@/components/LoadingSkeleton';
+import { CustomersLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminCustomer } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 export default function CustomersPage() {
   const { handleAuthError } = useAdminAuth();
@@ -28,20 +29,23 @@ export default function CustomersPage() {
   const [page, setPage] = useState(1);
   const limit = 25;
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedCustomersRef = React.useRef(false);
+  const previousSearchRef = React.useRef(debouncedSearch);
 
   const fetchCustomers = useCallback(
     async (signal?: AbortSignal) => {
-      setIsLoading(true);
+      if (!hasLoadedCustomersRef.current) setIsLoading(true);
       setError(null);
       try {
         const res = await dataProvider.getCustomers(
           {
             page,
             limit,
-            search: search.trim() || undefined,
+            search: debouncedSearch.trim() || undefined,
           },
           { signal }
         );
@@ -57,27 +61,37 @@ export default function CustomersPage() {
           status: 'ACTIVE',
         }));
 
+        if (signal?.aborted) return;
+
         setCustomers(mapped);
         setTotalCount(res.total);
+        hasLoadedCustomersRef.current = true;
+        setIsLoading(false);
       } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         const message = err instanceof Error ? err.message : 'Không thể tải danh sách khách hàng. Thử lại.';
         setError(message);
-      } finally {
         setIsLoading(false);
       }
     },
-    [dataProvider, page, limit, search, handleAuthError]
+    [dataProvider, page, limit, debouncedSearch, handleAuthError]
   );
 
   useEffect(() => {
+    if (previousSearchRef.current !== debouncedSearch) {
+      previousSearchRef.current = debouncedSearch;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
     const controller = new AbortController();
     fetchCustomers(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [fetchCustomers]);
+  }, [fetchCustomers, debouncedSearch, page]);
 
   const totalSpentAll = customers.reduce((acc, c) => acc + (c.totalSpentVnd || 0), 0);
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
@@ -86,6 +100,7 @@ export default function CustomersPage() {
     <AdminShell
       title="Khách hàng"
       subtitle="Danh sách khách hàng tương tác qua bot Telegram"
+      isLoading={isLoading}
     >
       <div className="space-y-6">
         {/* Top Controls & Search */}
@@ -97,7 +112,6 @@ export default function CustomersPage() {
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
-                setPage(1);
               }}
               placeholder="Tìm kiếm khách hàng..."
               className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
@@ -106,7 +120,11 @@ export default function CustomersPage() {
 
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 font-medium">
-              Tổng số: <strong className="text-slate-800">{totalCount}</strong> khách
+              {isLoading ? (
+                <span className="inline-block w-16 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
+              ) : (
+                <>Tổng số: <strong className="text-slate-800">{totalCount}</strong> khách</>
+              )}
             </span>
             <button
               type="button"
@@ -121,7 +139,7 @@ export default function CustomersPage() {
         </div>
 
         {/* Loading / Error / Empty States */}
-        {isLoading && <LoadingSkeletonTable rows={8} />}
+        {isLoading && <CustomersLoadingSkeleton rows={8} />}
 
         {!isLoading && error && (
           <ErrorState

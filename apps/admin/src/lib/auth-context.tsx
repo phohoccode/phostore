@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { getAdminDataProvider, AdminDataProvider, AdminAuthRequiredError } from './admin-data-provider';
 
@@ -37,6 +37,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<'loading' | 'authenticated' | 'unauthenticated'>('loading');
   const router = useRouter();
   const pathname = usePathname();
+  const authRedirectingRef = useRef(false);
 
   // Restore session on mount via server cookie check (No tokens stored in localStorage/sessionStorage)
   useEffect(() => {
@@ -93,6 +94,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         err instanceof AdminAuthRequiredError ||
         (err && typeof err === 'object' && 'statusCode' in err && (err as { statusCode: number }).statusCode === 401)
       ) {
+        // During the initial cookie bootstrap, a data request can race the
+        // session probe. Let the probe establish the authoritative state;
+        // redirecting here would create a false login loop.
+        if (status === 'loading') return true;
+        if (authRedirectingRef.current) return true;
+        authRedirectingRef.current = true;
         setUser(null);
         setStatus('unauthenticated');
         if (pathname && pathname !== '/login') {
@@ -104,7 +111,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       }
       return false;
     },
-    [router, pathname]
+    [router, pathname, status]
   );
 
   const login = useCallback(
@@ -149,12 +156,13 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
               : code === 'AUTH_DATABASE_UNAVAILABLE'
               ? 'Cơ sở dữ liệu xác thực phiên hiện không khả dụng.'
               : code === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
-              ? 'Không thể xác thực quyền quản trị viên với máy chủ backend (:3001).'
+              ? 'Không thể xác thực quyền quản trị viên với hệ thống quản trị.'
               : `Xác thực thất bại (${code}).`;
           return { success: false, error: errorMsg };
         }
 
         if (body.data?.user) {
+          authRedirectingRef.current = false;
           setUser(body.data.user);
           if (body.data.csrfToken) {
             setCsrfTokenState(body.data.csrfToken);
@@ -179,6 +187,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         cache: 'no-store',
       });
     } finally {
+      authRedirectingRef.current = true;
       setUser(null);
       setCsrfTokenState(null);
       setStatus('unauthenticated');
@@ -221,8 +230,12 @@ export function useAdminAuth() {
  * Prevents continuous re-instantiations and render loops.
  */
 export function useAdminDataProvider(): AdminDataProvider {
-  const { csrfToken } = useAdminAuth();
-  return useMemo(() => getAdminDataProvider(undefined, csrfToken), [csrfToken]);
+  const { csrfToken, status } = useAdminAuth();
+  // Recreate the provider when the server-owned session probe settles. Pages
+  // that mounted during `loading` then rerun once with the authoritative cookie
+  // state instead of remaining stuck after a transient 401 race.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => getAdminDataProvider(undefined, csrfToken), [csrfToken, status]);
 }
 
 /**
@@ -233,24 +246,17 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
   const { status } = useAdminAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const redirectingRef = useRef(false);
 
   useEffect(() => {
     if (status === 'unauthenticated' && pathname !== '/login') {
       const redirectUrl = pathname ? `/login?redirect=${encodeURIComponent(pathname)}` : '/login';
-      router.push(redirectUrl);
+      if (!redirectingRef.current) {
+        redirectingRef.current = true;
+        router.replace(redirectUrl);
+      }
     }
   }, [status, router, pathname]);
-
-  if (status === 'loading') {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="text-center space-y-3">
-          <div className="w-9 h-9 border-2 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-medium text-slate-500">Đang kiểm tra quyền truy cập...</p>
-        </div>
-      </div>
-    );
-  }
 
   if (status === 'unauthenticated') {
     return (
@@ -263,5 +269,7 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Render children immediately (with skeletons active during status === 'loading')
+  // Eliminates blank white screen with spinner on initial load
   return <>{children}</>;
 }

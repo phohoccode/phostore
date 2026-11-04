@@ -16,7 +16,7 @@ import { AdminShell } from '@/components/AdminShell';
 import { KpiCard } from '@/components/KpiCard';
 import { OrdersTable } from '@/components/OrdersTable';
 import { BotHealthBadge } from '@/components/StatusBadge';
-import { LoadingSkeletonCard, LoadingSkeletonTable } from '@/components/LoadingSkeleton';
+import { DashboardLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
@@ -49,6 +49,8 @@ export default function DashboardOverviewPage() {
           dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
         ]);
 
+        if (signal?.aborted) return;
+
         setOverview(overviewData);
 
         const mappedOrders: AdminOrder[] = ordersPage.items.map((o) => ({
@@ -64,12 +66,12 @@ export default function DashboardOverviewPage() {
         }));
 
         setRecentOrders(mappedOrders);
+        setIsLoading(false);
       } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         const message = err instanceof Error ? err.message : 'Không thể tải dữ liệu tổng quan. Thử lại.';
         setError(message);
-      } finally {
         setIsLoading(false);
       }
     },
@@ -95,6 +97,7 @@ export default function DashboardOverviewPage() {
       subtitle="Số liệu kinh doanh và trạng thái vận hành hệ thống"
       attentionCount={overview?.attentionOrders || 0}
       isLowBalance={overview?.supplierBalanceVnd !== null && (overview?.supplierBalanceVnd ?? 0) < 100000}
+      isLoading={isLoading}
     >
       <div className="space-y-6">
         {/* Header Actions */}
@@ -104,7 +107,7 @@ export default function DashboardOverviewPage() {
               Bảng điều khiển Vận hành
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Dữ liệu thời gian thực từ hệ thống quản trị backend
+              Dữ liệu thời gian thực từ hệ thống quản trị
             </p>
           </div>
 
@@ -120,17 +123,7 @@ export default function DashboardOverviewPage() {
         </div>
 
         {/* Loading State */}
-        {isLoading && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <LoadingSkeletonCard />
-              <LoadingSkeletonCard />
-              <LoadingSkeletonCard />
-              <LoadingSkeletonCard />
-            </div>
-            <LoadingSkeletonTable rows={5} />
-          </div>
-        )}
+        {(isLoading || (!overview && !error)) && <DashboardLoadingSkeleton />}
 
         {/* Error State */}
         {!isLoading && error && (
@@ -268,16 +261,16 @@ export default function DashboardOverviewPage() {
                   </div>
 
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
-                    <span className="text-slate-600 font-medium">Cổng PayOS QR</span>
+                    <span className="text-slate-600 font-medium">Cổng thanh toán QR</span>
                     <span className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 text-[11px]">
-                      TEST ONLY
+                      Thử nghiệm (Test)
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
-                    <span className="text-slate-600 font-medium">SumiStore API</span>
-                    <span className="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[11px]">
-                      READ ONLY
+                    <span className="text-slate-600 font-medium">Đối tác SumiStore</span>
+                    <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px]">
+                      Đọc dữ liệu (Read)
                     </span>
                   </div>
                 </div>

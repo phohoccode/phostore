@@ -80,6 +80,11 @@ test('P05 admin routes require inherited bearer/member auth; expose bounded safe
       await app.inject({ url: '/admin/fulfillment?page=1&limit=25', headers })
     ).json().data;
     assert.equal(page.page, 1);
+    const page15: FulfillmentPage = (
+      await app.inject({ url: '/admin/fulfillment?page=1&limit=15', headers })
+    ).json().data;
+    assert.equal(page15.page, 1);
+    assert.equal(page15.limit, 15);
     const health: FulfillmentHealth = (
       await app.inject({ url: '/admin/fulfillment/health', headers })
     ).json().data;

@@ -37,6 +37,23 @@ export function AdminSidebar({
 }: AdminSidebarProps) {
   const pathname = usePathname();
 
+  React.useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && isOpen) onClose();
+    }
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+      // Lock scroll on mobile when open
+      if (window.innerWidth < 1024) {
+        document.body.style.overflow = 'hidden';
+      }
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [isOpen, onClose]);
+
   const navigation = [
     {
       name: 'Tổng quan',
@@ -103,14 +120,14 @@ export function AdminSidebar({
         <div
           role="presentation"
           onClick={onClose}
-          className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-40 lg:hidden transition-opacity"
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 lg:hidden animate-dialog-backdrop cursor-pointer"
         />
       )}
 
       {/* Sidebar container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-white border-r border-slate-200/90 flex flex-col transition-transform duration-300 ease-in-out lg:translate-x-0 ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-white border-r border-slate-200/90 flex flex-col transition-transform duration-280 ease-[cubic-bezier(0.16,1,0.3,1)] lg:translate-x-0 ${
+          isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
@@ -155,7 +172,7 @@ export function AdminSidebar({
               <Link
                 key={item.name}
                 href={item.href}
-                onClick={() => onClose()}
+                onClick={onClose}
                 className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   item.active
                     ? 'bg-brand-50/90 text-brand-900 font-semibold shadow-xs'
@@ -170,13 +187,13 @@ export function AdminSidebar({
                   />
                   <span>{item.name}</span>
                 </div>
-                {item.badge && (
+                {item.badge ? (
                   <span
                     className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${item.badgeColor}`}
                   >
                     {item.badge}
                   </span>
-                )}
+                ) : null}
               </Link>
             );
           })}

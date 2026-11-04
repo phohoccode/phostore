@@ -9,7 +9,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
-import { LoadingSkeletonCard } from '@/components/LoadingSkeleton';
+import { SettingsLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { formatShortDateTimeVi } from '@/lib/formatters';
 import type { AdminSettingsDto } from '@sumistore/contracts';
@@ -29,13 +29,14 @@ export default function SettingsPage() {
       setError(null);
       try {
         const data = await dataProvider.getSettings({ signal });
+        if (signal?.aborted) return;
         setSettings(data);
+        setIsLoading(false);
       } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         const message = err instanceof Error ? err.message : 'Không thể tải cấu hình hệ thống. Thử lại.';
         setError(message);
-      } finally {
         setIsLoading(false);
       }
     },
@@ -56,6 +57,7 @@ export default function SettingsPage() {
     <AdminShell
       title="Cài đặt Hệ thống"
       subtitle="Tham số vận hành và cờ kiểm soát hoạt động hệ thống"
+      isLoading={isLoading}
     >
       <div className="max-w-4xl space-y-6">
         {/* Header & Refresh */}
@@ -81,7 +83,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Loading / Error States */}
-        {isLoading && <LoadingSkeletonCard />}
+        {isLoading && <SettingsLoadingSkeleton />}
 
         {!isLoading && error && (
           <ErrorState

@@ -30,9 +30,19 @@ export function WalletBalanceCard({
   isRefreshing = false,
   className = '',
 }: WalletBalanceCardProps) {
-  // Freshness state
-  const freshness: BalanceFreshness = wallet.balanceFreshness || 'fresh';
-  const meta = BALANCE_FRESHNESS_META[freshness];
+  // Freshness state with bulletproof fallback
+  const freshness: BalanceFreshness =
+    wallet.balanceFreshness && wallet.balanceFreshness in BALANCE_FRESHNESS_META
+      ? wallet.balanceFreshness
+      : 'unknown';
+  const meta =
+    BALANCE_FRESHNESS_META[freshness] ||
+    BALANCE_FRESHNESS_META.unknown || {
+      label: 'Chưa xác minh',
+      badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+      dotClass: 'bg-slate-400',
+      description: 'Chưa có thông tin cập nhật số dư đối tác',
+    };
 
   const displayBalance =
     wallet.supplierBalanceVnd !== null

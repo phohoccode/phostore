@@ -12,11 +12,12 @@ import {
 import { AdminShell } from '@/components/AdminShell';
 import { OrdersTable } from '@/components/OrdersTable';
 import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
-import { LoadingSkeletonTable } from '@/components/LoadingSkeleton';
+import { OrdersLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { AdminOrder } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 function OrdersContent() {
   const searchParams = useSearchParams();
@@ -32,6 +33,7 @@ function OrdersContent() {
   const limit = 25;
 
   const [search, setSearch] = useState(searchParam);
+  const debouncedSearch = useDebouncedValue(search);
   const [selectedStatus, setSelectedStatus] = useState<string>(statusParam);
 
   const [isLoading, setIsLoading] = useState(true);
@@ -39,10 +41,12 @@ function OrdersContent() {
 
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const hasLoadedOrdersRef = React.useRef(false);
+  const previousSearchRef = React.useRef(debouncedSearch);
 
   const fetchOrders = useCallback(
     async (signal?: AbortSignal) => {
-      setIsLoading(true);
+      if (!hasLoadedOrdersRef.current) setIsLoading(true);
       setError(null);
       try {
         const res = await dataProvider.getOrders(
@@ -50,7 +54,7 @@ function OrdersContent() {
             page,
             limit,
             status: selectedStatus === 'ALL' ? undefined : selectedStatus,
-            search: search.trim() || undefined,
+            search: debouncedSearch.trim() || undefined,
           },
           { signal }
         );
@@ -67,27 +71,42 @@ function OrdersContent() {
           customerTgId: 'Khách Telegram',
         }));
 
+        if (signal?.aborted) return;
+
         setOrders(mapped);
         setTotalCount(res.total);
+        hasLoadedOrdersRef.current = true;
+        setIsLoading(false);
       } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') return;
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         const message = err instanceof Error ? err.message : 'Không thể tải danh sách đơn hàng. Thử lại.';
         setError(message);
-      } finally {
         setIsLoading(false);
       }
     },
-    [dataProvider, page, limit, selectedStatus, search, handleAuthError]
+    [dataProvider, page, limit, selectedStatus, debouncedSearch, handleAuthError]
   );
 
   useEffect(() => {
+    if (previousSearchRef.current !== debouncedSearch) {
+      previousSearchRef.current = debouncedSearch;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
     const controller = new AbortController();
     fetchOrders(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [fetchOrders]);
+  }, [fetchOrders, debouncedSearch, page]);
+
+  useEffect(() => {
+    setSearch(searchParam);
+    setSelectedStatus(statusParam);
+  }, [searchParam, statusParam]);
 
   const handleSelectOrder = async (order: AdminOrder) => {
     setSelectedOrder(order);
@@ -126,6 +145,7 @@ function OrdersContent() {
       title="Đơn hàng"
       subtitle="Theo dõi và quản lý trạng thái các đơn hàng trong hệ thống"
       attentionCount={orders.filter((o) => o.status === 'RECONCILING' || o.status === 'PURCHASE_FAILED' || o.status === 'DELIVERY_FAILED').length}
+      isLoading={isLoading}
     >
       <div className="space-y-6">
         {/* Controls: Search, Filter, Refresh */}
@@ -138,7 +158,6 @@ function OrdersContent() {
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
-                  setPage(1);
                 }}
                 placeholder="Tìm mã đơn (public_code)..."
                 className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
@@ -171,7 +190,11 @@ function OrdersContent() {
 
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 font-medium">
-              Tổng: <strong className="text-slate-800">{totalCount}</strong> đơn
+              {isLoading ? (
+                <span className="inline-block w-14 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
+              ) : (
+                <>Tổng: <strong className="text-slate-800">{totalCount}</strong> đơn</>
+              )}
             </span>
             <button
               type="button"
@@ -186,7 +209,7 @@ function OrdersContent() {
         </div>
 
         {/* Content Loading / Error / Empty / Table */}
-        {isLoading && <LoadingSkeletonTable rows={8} />}
+        {isLoading && <OrdersLoadingSkeleton rows={8} />}
 
         {!isLoading && error && (
           <ErrorState
@@ -209,7 +232,12 @@ function OrdersContent() {
 
         {!isLoading && !error && orders.length > 0 && (
           <div className="space-y-4">
-            <OrdersTable orders={orders} onSelectOrder={handleSelectOrder} />
+            <OrdersTable
+              orders={orders}
+              onSelectOrder={handleSelectOrder}
+              searchValue={search}
+              onSearchChange={setSearch}
+            />
 
             {/* Pagination */}
             {totalPages > 1 && (
@@ -255,7 +283,7 @@ function OrdersContent() {
 
 export default function OrdersPage() {
   return (
-    <Suspense fallback={<LoadingSkeletonTable rows={8} />}>
+    <Suspense fallback={<OrdersLoadingSkeleton rows={8} />}>
       <OrdersContent />
     </Suspense>
   );

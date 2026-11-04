@@ -10,7 +10,7 @@ DATABASE_URL=postgresql://<user>:<password>@<host>:<port>/<database>?sslmode=req
 
 `SUPABASE_URL` is a separate HTTPS REST/Auth project URL. Supabase auth keys are separate server credentials. `SUPABASE_URL` is never parsed as a PostgreSQL URL and never substitutes for `DATABASE_URL`.
 
-`LOCAL_DATABASE_URL` and `TEST_DATABASE_URL` are reserved for explicit migration, seed, and test harness commands. Runtime code does not inspect them. A test runner may map a test target into the child process's `DATABASE_URL`; it must not make a production runtime discover a test target.
+`TEST_DATABASE_URL` is reserved for an explicit isolated test harness override. Runtime, migration and seed code use the single validated `DATABASE_URL`; `LOCAL_DATABASE_URL` is unsupported. A test runner must not make a production runtime discover a test target.
 
 ## Environment guard
 

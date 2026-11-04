@@ -187,17 +187,16 @@ export function extractCookieValue(header: string | null | undefined, name: stri
 }
 
 export async function getSession(request: NextRequest | Request): Promise<AdminServerSession | null> {
-  try {
-    const cookieHeader = extractCookieHeader(request);
-    const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
-    const sid = extractCookieValue(cookieHeader, cookieName);
-    if (!sid) return null;
+  const cookieHeader = extractCookieHeader(request);
+  const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
+  const sid = extractCookieValue(cookieHeader, cookieName);
+  if (!sid) return null;
 
-    const manager = getAdminSessionManager();
-    return await manager.getServerSession(cookieHeader);
-  } catch {
-    return null;
-  }
+  // A missing/expired or malformed cookie is anonymous. Infrastructure
+  // failures must propagate so the session endpoint cannot misreport a DB
+  // outage as a clean anonymous session and trigger a login redirect loop.
+  const manager = getAdminSessionManager();
+  return manager.getServerSession(cookieHeader);
 }
 
 export async function requireSession(request: NextRequest | Request): Promise<AdminServerSession> {
@@ -216,28 +215,21 @@ export async function requireSession(request: NextRequest | Request): Promise<Ad
  * Retrieve session-bound CSRF token if cookie is present and hash matches persisted record.
  */
 export async function getSessionCsrfToken(request: NextRequest | Request): Promise<string | null> {
-  try {
-    const cookieHeader = extractCookieHeader(request);
-    const csrfCookie = extractCookieValue(cookieHeader, CSRF_COOKIE_NAME);
-    if (!csrfCookie || !/^[A-Za-z0-9_-]{32,64}$/.test(csrfCookie)) return null;
+  const cookieHeader = extractCookieHeader(request);
+  const csrfCookie = extractCookieValue(cookieHeader, CSRF_COOKIE_NAME);
+  if (!csrfCookie || !/^[A-Za-z0-9_-]{32,64}$/.test(csrfCookie)) return null;
 
-    const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
-    const sid = extractCookieValue(cookieHeader, cookieName);
-    if (!sid) return null;
+  const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
+  const sid = extractCookieValue(cookieHeader, cookieName);
+  if (!sid) return null;
 
-    const store = getSessionStore();
-    const idHash = digestSha256(sid);
-    const record = await store.get(idHash);
-    if (!record || record.revokedAt !== null || record.expiresAt <= Date.now()) return null;
+  const store = getSessionStore();
+  const idHash = digestSha256(sid);
+  const record = await store.get(idHash);
+  if (!record || record.revokedAt !== null || record.expiresAt <= Date.now()) return null;
 
-    const candidateHash = digestSha256(csrfCookie);
-    if (candidateHash === record.csrfTokenHash) {
-      return csrfCookie;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  const candidateHash = digestSha256(csrfCookie);
+  return candidateHash === record.csrfTokenHash ? csrfCookie : null;
 }
 
 /* -------------------------------------------------------------------------- */

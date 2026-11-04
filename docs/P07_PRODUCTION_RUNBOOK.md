@@ -10,7 +10,6 @@ The scaffold uses an internal PostgreSQL hostname with the explicit `LOCAL_DATAB
 
 ```powershell
 docker compose up -d postgres
-$env:LOCAL_DATABASE_URL='postgresql://<local-user>:<local-password>@127.0.0.1:54329/sumistore'
 pnpm db:migrate
 pnpm --filter @sumistore/api dev
 ```

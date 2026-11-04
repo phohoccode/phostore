@@ -16,19 +16,26 @@ import { AdminOrder, OrderStatus } from '@/types/dashboard-view';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { OrderStatusBadge } from './StatusBadge';
 import { EmptyState } from './EmptyState';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 interface OrdersTableProps {
   orders: AdminOrder[];
   onSelectOrder: (order: AdminOrder) => void;
   initialFilter?: string;
+  searchValue?: string;
+  onSearchChange?: (value: string) => void;
 }
 
 export function OrdersTable({
   orders,
   onSelectOrder,
   initialFilter = 'ALL',
+  searchValue,
+  onSearchChange,
 }: OrdersTableProps) {
-  const [search, setSearch] = useState('');
+  const [localSearch, setLocalSearch] = useState('');
+  const search = searchValue ?? localSearch;
+  const debouncedSearch = useDebouncedValue(search);
   const [statusFilter, setStatusFilter] = useState<string>(initialFilter);
   const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>('createdAt');
   const [sortAsc, setSortAsc] = useState(false);
@@ -47,10 +54,10 @@ export function OrdersTable({
   const filteredOrders = orders.filter((order) => {
     // Search match
     const matchSearch =
-      !search.trim() ||
-      order.publicCode.toLowerCase().includes(search.toLowerCase()) ||
-      order.customerLabel.toLowerCase().includes(search.toLowerCase()) ||
-      order.productTitle.toLowerCase().includes(search.toLowerCase());
+      !debouncedSearch.trim() ||
+      order.publicCode.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      order.customerLabel.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+      order.productTitle.toLowerCase().includes(debouncedSearch.toLowerCase());
 
     if (!matchSearch) return false;
 
@@ -90,7 +97,11 @@ export function OrdersTable({
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (onSearchChange) onSearchChange(value);
+              else setLocalSearch(value);
+            }}
             placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
             className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-brand-500 transition-colors shadow-subtle"
           />
@@ -132,13 +143,14 @@ export function OrdersTable({
         <EmptyState
           title="Không tìm thấy đơn hàng"
           description={
-            search || statusFilter !== 'ALL'
+            debouncedSearch || statusFilter !== 'ALL'
               ? 'Không có đơn nào khớp với bộ lọc hoặc từ khoá tìm kiếm hiện tại.'
               : 'Hệ thống chưa ghi nhận đơn hàng nào.'
           }
-          actionText={search || statusFilter !== 'ALL' ? 'Xoá bộ lọc' : undefined}
+          actionText={debouncedSearch || statusFilter !== 'ALL' ? 'Xoá bộ lọc' : undefined}
           onAction={() => {
-            setSearch('');
+            if (onSearchChange) onSearchChange('');
+            else setLocalSearch('');
             setStatusFilter('ALL');
           }}
         />

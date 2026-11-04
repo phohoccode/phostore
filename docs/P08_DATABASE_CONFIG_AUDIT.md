@@ -22,7 +22,7 @@ The working `.env` was normalized so its runtime `DATABASE_URL` uses the Docker 
 
 - `packages/database/src/pool.ts:25-65` validates a PostgreSQL URI, applies the `APP_ENV` target guard, rejects missing/invalid URLs with `DB_CONFIG_INVALID`, and requires TLS for non-local targets.
 - `packages/database/src/pool.ts:72-88` exposes `createRuntimePool()`. It reads only `DATABASE_URL`, reuses one `pg.Pool`, bounds connection/query timeouts, and sets `rejectUnauthorized: true` for remote PostgreSQL.
-- `packages/database/src/pool.ts:90-113` retains `localDatabaseUrl()`/`createLocalPool()` exclusively for migration, seed, and test helpers. Those commands explicitly require `LOCAL_DATABASE_URL` or `TEST_DATABASE_URL` and never fall back to `DATABASE_URL`.
+- `packages/database/src/pool.ts:90-113` retains `localDatabaseUrl()`/`createLocalPool()` exclusively for migration, seed, and test helpers. Those commands use the validated local `DATABASE_URL`; only an explicit `TEST_DATABASE_URL` may override it for an isolated integration test. `LOCAL_DATABASE_URL` is rejected.
 - `packages/catalog/src/runtime.ts:1-18` uses `createRuntimePool()`; API, scheduler, and catalog sync therefore share the same runtime URL.
 - `apps/api/src/index.ts:12-20` creates the catalog only when `DATABASE_URL` is configured and never checks local/test variables. Readiness remains database-backed (`apps/api/src/index.ts:89-99`, `apps/api/src/server.ts:172-190`).
 - `apps/worker/src/index.ts:7-56` and `apps/bot/src/index.ts:1-58` use the runtime pool and emit only redacted target metadata (`kind`, host, database, SSL mode).

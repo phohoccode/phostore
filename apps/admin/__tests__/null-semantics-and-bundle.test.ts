@@ -6,7 +6,9 @@ import {
   formatCurrencyVnd,
   formatSalePriceVnd,
   formatSupplierBalanceVnd,
+  BALANCE_FRESHNESS_META,
 } from '../src/lib/formatters';
+import { BalanceFreshness } from '../src/types/dashboard-view';
 
 test('Null semantics: salePriceVnd null renders "Chưa đặt giá", never 0 ₫', () => {
   assert.equal(formatSalePriceVnd(null), 'Chưa đặt giá');
@@ -18,6 +20,17 @@ test('Null semantics: supplierBalanceVnd null renders "Chưa xác minh", never 0
   assert.equal(formatSupplierBalanceVnd(null), 'Chưa xác minh');
   assert.equal(formatSupplierBalanceVnd(undefined), 'Chưa xác minh');
   assert.match(formatSupplierBalanceVnd(420000), /420\.000/);
+});
+
+test('Wallet Freshness: BALANCE_FRESHNESS_META covers fresh, stale, error, unknown with valid badgeClass', () => {
+  const states: BalanceFreshness[] = ['fresh', 'stale', 'error', 'unknown'];
+  for (const s of states) {
+    const meta = BALANCE_FRESHNESS_META[s];
+    assert.ok(meta, `Meta must exist for state: ${s}`);
+    assert.ok(typeof meta.badgeClass === 'string' && meta.badgeClass.length > 0, `badgeClass must be a non-empty string for ${s}`);
+    assert.ok(typeof meta.dotClass === 'string' && meta.dotClass.length > 0, `dotClass must be a non-empty string for ${s}`);
+    assert.ok(typeof meta.label === 'string' && meta.label.length > 0, `label must be a non-empty string for ${s}`);
+  }
 });
 
 test('Bundle verification: apps/admin/src/** contains 0 imports of mock-dashboard', () => {

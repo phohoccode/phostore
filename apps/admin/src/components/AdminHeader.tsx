@@ -21,6 +21,7 @@ interface AdminHeaderProps {
   subtitle?: string;
   onOpenSidebar: () => void;
   attentionCount?: number;
+  isLoading?: boolean;
 }
 
 export function AdminHeader({
@@ -28,6 +29,7 @@ export function AdminHeader({
   subtitle,
   onOpenSidebar,
   attentionCount = 0,
+  isLoading = false,
 }: AdminHeaderProps) {
   const { user, logout } = useAdminAuth();
   const router = useRouter();
@@ -68,10 +70,18 @@ export function AdminHeader({
         </button>
 
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-            <span>SumiStore</span>
-            <ChevronRight className="w-3 h-3 text-slate-300" />
-            <span className="text-slate-600 truncate">{title}</span>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
+              <span>SumiStore</span>
+              <ChevronRight className="w-3 h-3 text-slate-300" />
+              <span className="text-slate-600 truncate">{title}</span>
+            </div>
+            {isLoading && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-700 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-full animate-pulse shrink-0">
+                <Loader2 className="w-3 h-3 animate-spin text-brand-600" />
+                Đang tải...
+              </span>
+            )}
           </div>
           {subtitle && (
             <h1 className="text-sm font-semibold text-slate-800 truncate hidden sm:block">

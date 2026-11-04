@@ -54,6 +54,10 @@ test('payment admin reads require inherited auth, accept bounded filters and exp
     const paymentPage: PaymentPage = page.json().data;
     assert.deepEqual(paymentPage.items, []);
     assert.equal(paymentPage.total, 0);
+    const page15 = await app.inject({ url: '/admin/payments?page=1&limit=15', headers });
+    assert.equal(page15.statusCode, 200);
+    assert.equal(page15.json().data.page, 1);
+    assert.equal(page15.json().data.limit, 15);
     const health: PaymentHealth = (
       await app.inject({ url: '/admin/payments/health', headers })
     ).json().data;

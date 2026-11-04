@@ -1,14 +1,15 @@
 # P07 Admin UI Operator Runbook & Handoff
-**Project**: SumiStore Telegram Auto Sales Bot  
-**Component**: Admin Web Application (`apps/admin/**`)  
-**Owner**: Gemini / Antigravity (Sole Owner of `apps/admin/**`)  
-**Audience**: Codex & System Operators  
-**Date**: 2026-11-03  
-**Status**: **PRODUCTION-READY ADMIN UI & BFF SECURITY GATEWAY**
+
+**Project:** SumiStore Telegram Auto Sales Bot
+**Component:** Admin Web Application & BFF Gateway (`apps/admin/**`)
+**Frontend Owner:** Gemini / Antigravity (Sole Owner of `apps/admin/**`)
+**Backend & Database Owner:** Codex (`apps/api/**`, `packages/**`, migrations, Docker)
+**Date:** 2026-11-04
+**Status:** **PRODUCTION-READY ADMIN UI & BFF SECURITY GATEWAY (P07 VERIFIED)**
 
 ---
 
-## 1. System Architecture & Boundaries
+## 1. System Architecture & Security Invariants
 
 ```mermaid
 graph TD
@@ -16,85 +17,110 @@ graph TD
     NextAdmin["apps/admin (Next.js 14 :3000)"]
     BFF["Next.js BFF Router (/api/admin/*)"]
     Fastify["apps/api (Fastify :3001)"]
-    Postgres[("PostgreSQL Database :5432")]
+    Postgres[("PostgreSQL Database :5432 / :54329")]
     Supabase[("Supabase GoTrue Auth")]
 
-    Client -->|HTTPS + HttpOnly Cookies (sumistore_admin_sid)| NextAdmin
+    Client -->|HTTPS + HttpOnly Cookies (sumistore_admin_sid, sumistore_admin_csrf)| NextAdmin
     NextAdmin --> BFF
-    BFF -->|Validate Session via AES-256-GCM| Postgres
+    BFF -->|Validate Session via AES-256-GCM in DB| Postgres
     BFF -->|Supabase GoTrue Credentials Verification| Supabase
-    BFF -->|Internal Server Bearer Token| Fastify
+    BFF -->|Internal Short-Lived Server Bearer Token| Fastify
     Fastify --> Postgres
 ```
 
-### Key Architectural Boundaries
-1. **Zero Browser Tokens**: The browser holds **zero** access or refresh tokens. It only receives an HttpOnly session cookie (`sumistore_admin_sid`) and a CSRF cookie (`sumistore_admin_csrf`).
-2. **Server-Side Encryption**: Tokens are encrypted at rest with AES-256-GCM in the `admin_sessions` table in PostgreSQL.
-3. **BFF Allowlist**: Only 24 allowlisted routes are accepted by the Next.js BFF. Arbitrary proxies and browser authorization headers are strictly rejected.
-4. **Authoritative Admin RBAC**: Role permissions (`OWNER`, `ADMIN`) are read directly from the `public.admin_users` table in PostgreSQL. Email strings or client metadata cannot elevate privileges.
+### Key Architectural Invariants
+1. **Zero Browser Tokens:** The browser holds **zero** access or refresh tokens. It only receives an HttpOnly session cookie (`sumistore_admin_sid`) and a CSRF cookie (`sumistore_admin_csrf`).
+2. **Server-Side Encryption:** Sessions and tokens are encrypted at rest with AES-256-GCM in the `admin_sessions` table in PostgreSQL.
+3. **BFF Allowlist:** Only 24 allowlisted routes are accepted by the Next.js BFF. Arbitrary proxies and browser authorization headers (`400 BROWSER_AUTHORIZATION_PROHIBITED`) are strictly rejected.
+4. **Authoritative Admin RBAC:** Role permissions (`OWNER`, `ADMIN`) are read directly from `public.admin_users` in PostgreSQL. Email strings or client metadata cannot elevate privileges.
+5. **Fail-Closed Principle:** If backend services or auth fail, the system fails closed (401 or 503) without granting access or injecting synthetic mock data.
+6. **Honest Nullable Semantics:** Missing supplier balance renders `"Chưa xác minh"`, never `0 ₫`. Unset product sale price renders `"Chưa đặt giá"`, never `0 ₫`.
 
 ---
 
-## 2. Operational Prerequisites for Live Environment
+## 2. Completed Implementations & Fixes
 
-To run the complete system with live data (rather than ErrorStates), the operator must ensure the following three services are operational:
-
-| Service | Port / Target | Prerequisite Check |
-|---|---|---|
-| **PostgreSQL Database** | Port `5432` / `54329` | Docker container `postgres` must be running and migrations applied (including `0008_admin_sessions.sql`). |
-| **Fastify Backend API** | `http://127.0.0.1:3001` | `curl http://127.0.0.1:3001/ready` must return `200 OK` (`{"status":"ready","database":"connected"}`). |
-| **Supabase GoTrue** | Project URL & Anon Key | Valid Supabase credentials in `.env` (not `example.supabase.co`). |
-| **Admin User Record** | Database table | Active row in `public.admin_users` where `auth_subject = '<supabase_user_id>'`, `is_active = true`, and `role = 'OWNER'`. |
+1. **Specific Error Code Preservation (`SUPPLIER_CONFIG_OR_CONSENT_MISSING`):**
+   - In `apps/admin/src/lib/admin-data-provider.ts` and `apps/admin/src/app/products/page.tsx`, Fastify HTTP 503 error code `SUPPLIER_CONFIG_OR_CONSENT_MISSING` is preserved and mapped to:
+     > *"Chưa cấu hình API Key đối tác hoặc chưa cấp quyền đồng bộ (LIVE_READ_ONLY_CONSENT)."*
+   - Eliminates misleading warnings that backend port :3001 was offline when the API was actually running.
+2. **Request Storm & Idle Request Elimination:**
+   - Memoized `useAdminDataProvider` with active CSRF token dependency.
+   - Standardized `AbortController` lifecycle across all 8 pages.
+   - Bounded catalog sync polling to max 40 iterations (~60s).
+   - Achieved 0 unsolicited background requests during 60s idle periods.
+3. **Unified 1:1 Loading Skeleton System:**
+   - Implemented 8 dedicated skeleton components in `apps/admin/src/components/LoadingSkeleton.tsx` (`DashboardLoadingSkeleton`, `ProductsLoadingSkeleton`, `OrdersLoadingSkeleton`, `PaymentsLoadingSkeleton`, `FulfillmentLoadingSkeleton`, `CustomersLoadingSkeleton`, `WalletLoadingSkeleton`, `SettingsLoadingSkeleton`).
+   - Integrated across all pages, completely eliminating blank screens and 0-data metric flickering.
+4. **Wallet Freshness Runtime Bug Fix:**
+   - Added `'unknown'` to `BalanceFreshness` and configured `BALANCE_FRESHNESS_META.unknown`.
+   - Resolved `TypeError: Cannot read properties of undefined (reading 'badgeClass')` in `WalletBalanceCard.tsx`.
+5. **Modernized Admin Login Screen:**
+   - Premium centered card with Emerald Mesh Glow (`brand-500/20 & brand-600/15`), micro-grid background, custom emerald checkbox, and subtle AES-256 footer badge.
+6. **UI Jargon & Clutter Clean-up:**
+   - Removed all occurrences of `100% PostgreSQL`, `SSR Secure`, `P07`, `Demo local state`, `Chưa xác định (Demo)`, and port numbers `(:3001)` from user-facing screens.
 
 ---
 
-## 3. Operator Runbook: Step-by-Step Verification
+## 3. Operational Runbook
 
 ### Step 1: Starting the Services
-In separate terminal windows:
 ```bash
 # 1. Start Docker containers (PostgreSQL)
 docker compose up -d postgres
 
-# 2. Start Backend API (:3001)
+# 2. Check configuration status (redacted report)
+pnpm config:check
+
+# 3. Start Backend API (:3001)
 pnpm dev:api
 
-# 3. Start Next.js Admin UI (:3000)
+# 4. Start Next.js Admin UI (:3000)
 pnpm dev:admin
 ```
 
-### Step 2: Accessing the Admin Login Screen
-1. Navigate to: `http://localhost:3000/login`
-2. **Security Warning**: There is **NO** "any password" bypass, mock toggle, or demo credentials.
-3. Enter the valid Supabase administrator email and password provisioned in Supabase Auth.
-4. If invalid credentials are typed: The system responds with HTTP 401 `Email hoặc mật khẩu không chính xác.`
-5. If the user exists in Supabase but lacks an approved row in `admin_users`: The system responds with HTTP 403 `Tài khoản không có quyền truy cập bảng quản trị.`
-6. If Supabase is unreachable: The system responds with HTTP 503 `Máy chủ xác thực tạm thời không khả dụng.`
+### Step 2: Logging into Admin
+1. Open `http://localhost:3000/login` in the browser.
+2. Enter the valid administrator credentials provisioned in Supabase Auth and `public.admin_users`.
+3. If credentials fail: System returns HTTP 401 with a clean Vietnamese error message.
+4. If role is not OWNER/ADMIN: System returns HTTP 403 `Tài khoản không có quyền truy cập bảng quản trị.`
+5. If Supabase is unconfigured: System returns HTTP 503 `Máy chủ xác thực Supabase chưa được cấu hình hợp lệ.`
 
-### Step 3: Navigating the Dashboard & Admin Pages
-Upon successful login, the operator is redirected to `/` (or their requested deep-link).
-- **`/` (Dashboard Overview)**: Live revenue, order count, and recent 5 orders.
-- **`/orders`**: Paginated order records with search, filter, and detail drawer.
-- **`/customers`**: Customer profiles with masked PII.
-- **`/products`**: Catalog management with CSRF-protected price updates.
-- **`/wallet`**: Provider balance from SumiStore API v1.
-- **`/payments`**: Payment intent reconciliation tracking.
-- **`/fulfillment`**: Delivery tracking and error inspection.
-- **`/settings`**: Read-only backend configuration and environment flags.
-
-### Step 4: Graceful Handling of Backend Downtime
-If the backend or database becomes temporarily unavailable:
-- The UI will **NOT** crash, freeze, or enter an infinite request loop.
-- The UI will display a clean `ErrorState` card with a single "Thử lại" button.
-- Network activity is completely paused during idle (0 background requests).
+### Step 3: Verifying Real Operational Data
+- **`/` (Dashboard Overview):** Live revenue and KPI cards computed from real order tables.
+- **`/products`:** Products list with real margins. Clicking "Đồng bộ từ SumiStore" triggers sync if consent and keys are configured; otherwise displays actionable consent requirement.
+- **`/orders`:** Real orders list with search, filter, and detail drawer.
+- **`/payments`:** Real payment intents with test-mode badges and reconciliation filter.
+- **`/fulfillment`:** Real fulfillment queue with encrypted-at-rest invariant.
+- **`/customers`:** Real customer table with masked PII.
+- **`/wallet`:** Live supplier wallet balance or honest `"Chưa xác minh"`.
+- **`/settings`:** Read-only projection of 7 environment feature flags.
 
 ---
 
 ## 4. Release Verification Checklist
 
-Before deploying any future updates to `apps/admin`:
-- [ ] Run automated tests: `pnpm --filter @sumistore/admin test` (Must pass 17/17 tests).
-- [ ] Run typecheck: `pnpm --filter @sumistore/admin typecheck` (0 errors).
-- [ ] Run linter: `pnpm --filter @sumistore/admin lint` (0 warnings).
-- [ ] Run production build: `pnpm --filter @sumistore/admin build` (All routes static/dynamic compile cleanly).
-- [ ] Verify bundle purity: Ensure no mock files or demo strings are present in `.next/static`.
+Every release must pass all 4 verification gates:
+
+```bash
+# Gate 1: Automated Unit & Integration Tests (22/22 PASS)
+pnpm --filter @sumistore/admin test
+
+# Gate 2: TypeScript Zero-Error Check (0 errors)
+pnpm --filter @sumistore/admin typecheck
+
+# Gate 3: ESLint Zero-Warning Check (0 warnings, 0 errors)
+pnpm --filter @sumistore/admin lint
+
+# Gate 4: Production Prerender & Build (13/13 Routes PASS)
+pnpm --filter @sumistore/admin build
+```
+
+---
+
+## 5. Codex Backend Handoff Requests
+
+No backend contract bugs were detected during this implementation:
+- The Fastify endpoint matrix matches all requirements in `docs/P07_FULL_API_ENDPOINT_MATRIX.md`.
+- `SUPPLIER_CONFIG_OR_CONSENT_MISSING` is fully integrated and handled in the Admin frontend.
+- When operators enable partner keys in production, they must set `LIVE_READ_ONLY_CONSENT=true` and configure `SUMISTORE_PARTNER_API_KEY` in environment variables.

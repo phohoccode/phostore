@@ -36,7 +36,6 @@ Start local PostgreSQL with Docker Desktop:
 ```powershell
 docker compose up -d postgres
 $env:DATABASE_URL='postgresql://sumistore:sumistore_dev_only@127.0.0.1:54329/sumistore'
-$env:LOCAL_DATABASE_URL='postgresql://sumistore:sumistore_dev_only@127.0.0.1:54329/sumistore'
 pnpm db:migrate
 pnpm db:seed
 pnpm db:where
@@ -72,7 +71,7 @@ pnpm dev:admin
 
 `pnpm dev:bot` exits safely while polling is disabled. To test commands on a real development bot in P03, configure `BOT_TEST_MODE=true`, numeric `BOT_TEST_USER_IDS`, `BOT_CALLBACK_SECRET` (at least 32 random characters), the loopback database, and `BOT_POLLING_ENABLED=true`; keep the update mode `polling`. See the P03 handoff below. The bot checks `getWebhookInfo` and refuses to run if a remote webhook is active. It never registers or deletes a webhook.
 
-Run the database setup **before** `pnpm test`: the DB suite intentionally fails if no loopback test database is configured. Existing `.env` values are never overwritten by these instructions. Runtime services read only `DATABASE_URL`; migrations/seed/tests require an explicit `LOCAL_DATABASE_URL` or `TEST_DATABASE_URL` and refuse remote hosts. No process runs migrations automatically.
+Run the database setup **before** `pnpm test`: the DB suite intentionally fails if no loopback test database is configured. Existing `.env` values are never overwritten by these instructions. Runtime, migration and seed commands use the same validated local `DATABASE_URL`; an optional `TEST_DATABASE_URL` may be supplied only for an isolated integration database. `LOCAL_DATABASE_URL` is unsupported. No process runs migrations automatically.
 
 The live diagnostic requires both the CLI flag and consent. Clear the session consent when finished:
 
@@ -82,7 +81,7 @@ pnpm live:read-only -- --live-read-only
 Remove-Item Env:LIVE_READ_ONLY_CONSENT
 ```
 
-For Ubuntu, use the same pnpm/Docker commands and set `export DATABASE_URL='postgresql://sumistore:sumistore_dev_only@127.0.0.1:54329/sumistore'` for runtime plus `LOCAL_DATABASE_URL` for migration/test commands. No application script contains a drive-specific path. Node is pinned in `.nvmrc`; activate it before installing.
+For Ubuntu, use the same pnpm/Docker commands and set `export DATABASE_URL='postgresql://sumistore:sumistore_dev_only@127.0.0.1:54329/sumistore'`. No application script contains a drive-specific path. Node is pinned in `.nvmrc`; activate it before installing.
 
 `pnpm test:smoke` checks real local HTTP health/readiness plus unauthenticated admin denial after the backend build. `pnpm format:check` and the root ESLint command exclude the Admin source tree. Use `pnpm -r --filter '!@sumistore/admin' build` for a Codex-only build during parallel UI work.
 

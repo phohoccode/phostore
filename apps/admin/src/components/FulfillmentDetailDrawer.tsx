@@ -63,8 +63,12 @@ export function FulfillmentDetailDrawer({
     }
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = 'hidden';
     }
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen || !fulfillment) return null;
@@ -98,11 +102,11 @@ export function FulfillmentDetailDrawer({
       {/* Backdrop */}
       <div
         role="presentation"
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-200"
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
         onClick={onClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 animate-drawer-slide-right">
         <div className="w-screen max-w-xl bg-white shadow-2xl flex flex-col border-l border-slate-200">
           {/* Header */}
           <div className="p-5 border-b border-slate-100 flex items-start justify-between bg-slate-50/70">
@@ -115,7 +119,7 @@ export function FulfillmentDetailDrawer({
                   type="button"
                   onClick={handleCopyCode}
                   title="Sao chép mã đơn"
-                  className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-200/60"
+                  className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
@@ -140,7 +144,7 @@ export function FulfillmentDetailDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Đóng chi tiết vận hành"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -294,7 +298,7 @@ export function FulfillmentDetailDrawer({
                 <span>Bảo mật Dữ liệu Nội dung Giao hàng (Encrypted At Rest)</span>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Nội dung sản phẩm (mã key bản quyền, link mời, token kích hoạt) được mã hóa tự động bằng khóa đối xứng trên máy chủ PostgreSQL và gửi trực tiếp vào tin nhắn bí mật của khách hàng. Giao diện quản trị <strong>tuyệt đối không hiển thị nội dung tài khoản/mật khẩu dạng văn bản thuần</strong> để bảo vệ quyền riêng tư người dùng.
+                Nội dung sản phẩm (mã key bản quyền, link mời, token kích hoạt) được mã hóa tự động bằng khóa đối xứng trên cơ sở dữ liệu hệ thống và gửi trực tiếp vào tin nhắn bí mật của khách hàng. Giao diện quản trị <strong>tuyệt đối không hiển thị nội dung tài khoản/mật khẩu dạng văn bản thuần</strong> để bảo vệ quyền riêng tư người dùng.
               </p>
             </div>
 

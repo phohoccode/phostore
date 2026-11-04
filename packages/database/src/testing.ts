@@ -1,8 +1,10 @@
-/** Local PostgreSQL test isolation. Never uses DATABASE_URL. */
+/** Local PostgreSQL test isolation. Uses only a validated local target. */
+import { loadEnvFile } from '@sumistore/config';
 import { randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { createLocalPool } from './pool.js';
 export async function isolatedTestDatabase() {
+  loadEnvFile();
   const bootstrap = createLocalPool();
   const schema = `test_${randomUUID().replaceAll('-', '')}`;
   await bootstrap.query(`CREATE SCHEMA ${schema}`);

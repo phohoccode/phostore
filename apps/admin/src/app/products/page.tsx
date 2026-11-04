@@ -28,7 +28,7 @@ import { AdminShell } from '@/components/AdminShell';
 import { ProductStatusBadge } from '@/components/StatusBadge';
 import { ProductPriceDrawer } from '@/components/ProductPriceDrawer';
 import { KpiCard } from '@/components/KpiCard';
-import { LoadingSkeletonTable } from '@/components/LoadingSkeleton';
+import { ProductsLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import {
@@ -40,10 +40,13 @@ import {
 } from '@/lib/formatters';
 import { AdminProduct, ProductStatus, SyncState, CatalogSyncInfo } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 import {
   CatalogCategory,
   AdminConflictError,
   AdminAuthRequiredError,
+  AdminSupplierConsentMissingError,
+  AdminApiError,
 } from '@/lib/admin-data-provider';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
@@ -54,7 +57,7 @@ export default function ProductsPage() {
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
 
-  const [viewMode, setViewMode] = useState<ViewMode>('NORMAL');
+  const [viewMode, setViewMode] = useState<ViewMode>('LOADING');
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -78,6 +81,7 @@ export default function ProductsPage() {
 
   // Filters & Search
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<FilterTab>('ALL');
   const [sortField, setSortField] = useState<SortField>('default');
@@ -85,21 +89,25 @@ export default function ProductsPage() {
 
   // Poll timer ref for sync run
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const hasLoadedProductsRef = useRef(false);
+  const previousSearchRef = useRef(debouncedSearch);
 
   // Load products from data provider
   const fetchProducts = useCallback(async (signal?: AbortSignal) => {
-    setViewMode((prev) => (prev === 'NORMAL' ? 'NORMAL' : prev));
+    if (!hasLoadedProductsRef.current) setViewMode('LOADING');
     try {
       const res = await dataProvider.getCatalogProducts(
         {
           page,
           limit,
-          search: search.trim() || undefined,
+          search: debouncedSearch.trim() || undefined,
           categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
           status: statusFilter === 'ALL' || statusFilter === 'UNPRICED' || statusFilter === 'ATTENTION' ? undefined : statusFilter,
         },
         { signal }
       );
+
+      if (signal?.aborted) return;
 
       // Transform CatalogProductDto to AdminProduct
       const mapped: AdminProduct[] = res.items.map((item) => ({
@@ -116,10 +124,12 @@ export default function ProductsPage() {
         isPriceConfigured: item.salePriceVnd !== null && item.salePriceVnd > 0,
         supplierPriceChangeNote: null,
         marginWarning: item.warnings.includes('MARGIN_BELOW_MINIMUM') ? 'Tỷ suất thấp < 15%' : null,
+        version: item.version,
       }));
 
       setProducts(mapped);
       setTotalCount(res.total);
+      hasLoadedProductsRef.current = true;
 
       // Also update syncInfo item counts
       setSyncInfo((prev) => ({
@@ -129,7 +139,7 @@ export default function ProductsPage() {
         outOfStockItems: mapped.filter((p) => p.status === 'OUT_OF_STOCK' || p.availableStock === 0).length,
       }));
 
-      if (res.total === 0 && !search && selectedCategory === 'ALL' && statusFilter === 'ALL') {
+      if (res.total === 0 && !debouncedSearch && selectedCategory === 'ALL' && statusFilter === 'ALL') {
         setViewMode('EMPTY');
       } else {
         setViewMode('NORMAL');
@@ -139,7 +149,7 @@ export default function ProductsPage() {
       if (handleAuthError(err)) return;
       setViewMode('ERROR');
     }
-  }, [dataProvider, page, limit, search, selectedCategory, statusFilter, handleAuthError]);
+  }, [dataProvider, page, limit, debouncedSearch, selectedCategory, statusFilter, handleAuthError]);
 
   // Load categories once with cleanup
   useEffect(() => {
@@ -161,12 +171,19 @@ export default function ProductsPage() {
 
   // Reload products whenever query parameters change
   useEffect(() => {
+    if (previousSearchRef.current !== debouncedSearch) {
+      previousSearchRef.current = debouncedSearch;
+      if (page !== 1) {
+        setPage(1);
+        return;
+      }
+    }
     const controller = new AbortController();
     fetchProducts(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [fetchProducts]);
+  }, [fetchProducts, debouncedSearch, page]);
 
   // Cleanup polling timer on unmount
   useEffect(() => {
@@ -202,8 +219,22 @@ export default function ProductsPage() {
       const triggerRes = await dataProvider.triggerCatalogSync({ kind: 'FULL' });
       const runId = triggerRes.id;
 
+      let pollCount = 0;
+      const MAX_POLLS = 40; // Giới hạn tối đa ~60s để tránh lặp vô hạn
+
       // Start polling status
       const poll = async () => {
+        pollCount++;
+        if (pollCount > MAX_POLLS) {
+          setSyncInfo((prev) => ({
+            ...prev,
+            status: 'failed',
+            message: 'Tiến trình đồng bộ phản hồi quá thời gian chờ (timeout).',
+          }));
+          setToastMessage('Tiến trình đồng bộ quá thời gian chờ. Vui lòng kiểm tra lại sau.');
+          return;
+        }
+
         try {
           const run = await dataProvider.getCatalogSyncRun(runId);
           if (run.status === 'RUNNING') {
@@ -246,11 +277,21 @@ export default function ProductsPage() {
       if (err instanceof AdminConflictError) {
         setSyncInfo((prev) => ({ ...prev, status: 'idle' }));
         setToastMessage('Đang có tiến trình đồng bộ khác đang chạy. Vui lòng chờ tiến trình hoàn tất.');
+      } else if (
+        err instanceof AdminSupplierConsentMissingError ||
+        (err instanceof AdminApiError && err.code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING')
+      ) {
+        setSyncInfo((prev) => ({
+          ...prev,
+          status: 'failed',
+          message: 'Chưa cấu hình API Key đối tác hoặc chưa cấp quyền đồng bộ (LIVE_READ_ONLY_CONSENT).',
+        }));
+        setToastMessage('Chưa cấp quyền đồng bộ nhà cung cấp (thiếu cấu hình API Key hoặc Consent).');
       } else {
         setSyncInfo((prev) => ({ ...prev, status: 'failed' }));
-        setToastMessage('Không thể bắt đầu đồng bộ. Vui lòng kiểm tra kết nối API.');
+        setToastMessage(err instanceof Error ? err.message : 'Không thể bắt đầu đồng bộ. Vui lòng thử lại.');
       }
-      setTimeout(() => setToastMessage(null), 4000);
+      setTimeout(() => setToastMessage(null), 5000);
     }
   };
 
@@ -270,7 +311,7 @@ export default function ProductsPage() {
     const nextStatus: ProductStatus = target.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
     try {
       await dataProvider.updateCatalogProduct(productId, {
-        version: 1,
+        version: target.version ?? 1,
         isPublished: nextStatus === 'ACTIVE',
       });
       setProducts((prev) =>
@@ -302,9 +343,11 @@ export default function ProductsPage() {
     setIsSaving(true);
     setConflictError(null);
 
+    const target = products.find((p) => p.id === productId);
+
     try {
       await dataProvider.updateCatalogProduct(productId, {
-        version: 1,
+        version: target?.version ?? 1,
         title: data.customTitle,
         description: data.description,
         salePriceVnd: data.salePriceVnd,
@@ -387,6 +430,7 @@ export default function ProductsPage() {
     <AdminShell
       title="Quản lý Sản phẩm & Bảng giá"
       subtitle="Thiết lập giá bán lẻ, tỷ suất lợi nhuận và đồng bộ danh mục từ SumiStore"
+      isLoading={viewMode === 'LOADING'}
     >
       <div className="space-y-6">
         {/* Global Toast Feedback */}
@@ -455,19 +499,11 @@ export default function ProductsPage() {
         </div>
 
         {viewMode === 'LOADING' ? (
-          <div className="space-y-6">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="h-24 bg-white rounded-2xl border border-slate-200 animate-pulse p-4" />
-              <div className="h-24 bg-white rounded-2xl border border-slate-200 animate-pulse p-4" />
-              <div className="h-24 bg-white rounded-2xl border border-slate-200 animate-pulse p-4" />
-              <div className="h-24 bg-white rounded-2xl border border-slate-200 animate-pulse p-4" />
-            </div>
-            <LoadingSkeletonTable rows={6} />
-          </div>
+          <ProductsLoadingSkeleton />
         ) : viewMode === 'ERROR' ? (
           <ErrorState
-            title="Lỗi tải danh mục sản phẩm"
-            message="Không thể kết nối đến nhà cung cấp SumiStore Partner API hoặc máy chủ backend (:3001). Vui lòng kiểm tra lại dịch vụ."
+            title="Không thể tải danh mục sản phẩm"
+            message="Không thể kết nối đến máy chủ quản trị. Vui lòng kiểm tra lại kết nối mạng và thử lại."
             onRetry={fetchProducts}
           />
         ) : viewMode === 'EMPTY' ? (

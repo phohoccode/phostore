@@ -46,8 +46,12 @@ export function OrderDetailDrawer({
     }
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = 'hidden';
     }
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
   }, [isOpen, onClose]);
 
   if (!isOpen || !order) return null;
@@ -88,15 +92,15 @@ export function OrderDetailDrawer({
       : 'NOT_STARTED');
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true">
       {/* Backdrop */}
       <div
         role="presentation"
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
         onClick={onClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 animate-drawer-slide-right">
         <div className="w-screen max-w-lg bg-white shadow-2xl flex flex-col border-l border-slate-200">
           {/* Header */}
           <div className="p-5 border-b border-slate-100 flex items-start justify-between bg-slate-50/50">
@@ -109,7 +113,7 @@ export function OrderDetailDrawer({
                   type="button"
                   onClick={handleCopyCode}
                   title="Sao chép mã đơn"
-                  className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-200/60"
+                  className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
@@ -131,7 +135,7 @@ export function OrderDetailDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Đóng chi tiết đơn hàng"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
               >
                 <X className="w-5 h-5" />
               </button>

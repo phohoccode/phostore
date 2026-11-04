@@ -274,7 +274,7 @@ export function createSupplierAdapter(
   env: NodeJS.ProcessEnv = process.env,
   fetchImpl?: FetchLike,
 ): SumistoreClient {
-  if (env.LIVE_READ_ONLY_CONSENT !== 'true')
+  if (env.LIVE_READ_ONLY_CONSENT?.toLowerCase() !== 'true')
     throw new Error('Live read-only calls require LIVE_READ_ONLY_CONSENT=true');
   if (!env.SUMISTORE_PARTNER_API_KEY || /^replace_me/i.test(env.SUMISTORE_PARTNER_API_KEY))
     throw new Error('SUMISTORE_PARTNER_API_KEY is missing');

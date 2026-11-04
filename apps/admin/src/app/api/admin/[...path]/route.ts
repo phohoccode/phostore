@@ -98,22 +98,26 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
 
   // 3. Auth session route (cho phép kiểm tra trạng thái session và nạp CSRF token)
   if (routeKey === 'auth/session') {
-    const session = await getSession(request);
-    if (!session) {
-      return successResponse({ authenticated: false }, requestId);
-    }
-    const csrfToken = await getSessionCsrfToken(request);
-    return successResponse(
-      {
-        authenticated: true,
-        csrfToken: csrfToken || undefined,
-        user: {
-          subject: session.subject,
-          role: session.role,
+    try {
+      const session = await getSession(request);
+      if (!session) {
+        return successResponse({ authenticated: false }, requestId);
+      }
+      const csrfToken = await getSessionCsrfToken(request);
+      return successResponse(
+        {
+          authenticated: true,
+          csrfToken: csrfToken || undefined,
+          user: {
+            subject: session.subject,
+            role: session.role,
+          },
         },
-      },
-      requestId
-    );
+        requestId
+      );
+    } catch {
+      return errorResponse(503, 'AUTH_DATABASE_UNAVAILABLE', requestId);
+    }
   }
 
   // 4. Các route dữ liệu yêu cầu xác thực phiên server
@@ -145,7 +149,6 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       return successResponse(data, requestId);
     }
 
-    // G-04: GET catalog/sync-runs: No synthetic empty list. Only specific run by ID is supported.
     if (path[0] === 'catalog' && path[1] === 'sync-runs' && path.length === 3) {
       const id = path[2];
       if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_SYNC_ID', requestId);

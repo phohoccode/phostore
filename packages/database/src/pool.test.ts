@@ -3,46 +3,50 @@ import assert from 'node:assert/strict';
 import { databaseTarget, localDatabaseUrl, runtimeDatabaseUrl } from './pool.js';
 import { retryBackoffMs } from './queue.js';
 
-test('local DB guard never falls back to production DATABASE_URL', () => {
+test('local DB guard accepts the explicit local DATABASE_URL and rejects remote targets', () => {
   assert.throws(
     () =>
       localDatabaseUrl({
         DATABASE_URL: 'postgresql://user:password@remote.example.com/production',
       }),
-    /refusing DATABASE_URL/,
+    /Refusing non-local/,
   );
   assert.throws(
     () =>
       localDatabaseUrl({
         LOCAL_DATABASE_URL: 'postgresql://user:password@remote.example.com/production',
       }),
-    /Refusing non-local/,
+    /DATABASE_URL/,
   );
   assert.equal(
-    localDatabaseUrl({ LOCAL_DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/dev' }),
+    localDatabaseUrl({ DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/dev' }),
     'postgresql://user:password@127.0.0.1:54329/dev',
   );
   assert.equal(
     localDatabaseUrl({
       TEST_DATABASE_URL: '',
-      LOCAL_DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/dev',
+      DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/dev',
     }),
     'postgresql://user:password@127.0.0.1:54329/dev',
   );
   assert.throws(
-    () => localDatabaseUrl({ LOCAL_DATABASE_URL: 'postgresql://user:password@postgres:5432/dev' }),
+    () => localDatabaseUrl({ DATABASE_URL: 'postgresql://user:password@postgres:5432/dev' }),
     /Refusing non-local/,
   );
   assert.equal(
     localDatabaseUrl({
-      LOCAL_DATABASE_URL: 'postgresql://user:password@postgres:5432/dev',
+      DATABASE_URL: 'postgresql://user:password@postgres:5432/dev',
       LOCAL_DATABASE_ALLOW_NONLOOPBACK: 'true',
     }),
     'postgresql://user:password@postgres:5432/dev',
   );
   assert.throws(
-    () => localDatabaseUrl({ LOCAL_DATABASE_URL: 'not-a-database-url-with-secret' }),
+    () => localDatabaseUrl({ DATABASE_URL: 'not-a-database-url-with-secret' }),
     /DB_CONFIG_INVALID/,
+  );
+  assert.throws(
+    () => localDatabaseUrl({ LOCAL_DATABASE_URL: 'postgresql://user:password@127.0.0.1/dev' }),
+    /DATABASE_URL/,
   );
 });
 test('retry backoff is bounded and attempts validated', () => {

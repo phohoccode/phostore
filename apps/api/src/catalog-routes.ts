@@ -1,6 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { CatalogError, type CatalogRepository, type CatalogSync } from '@sumistore/catalog';
+import {
+  CatalogError,
+  listQuerySchema,
+  type CatalogRepository,
+  type CatalogSync,
+} from '@sumistore/catalog';
 export type CatalogApi = { repository: CatalogRepository; sync?: CatalogSync | undefined };
 const uuid = z.object({ id: z.string().uuid() });
 const trigger = z.discriminatedUnion('kind', [
@@ -39,7 +44,27 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     requestId: request.id,
   }));
   app.get('/catalog/products', async (request) => ({
-    data: await api.repository.list(request.query),
+    data: await (async () => {
+      const parsed = listQuerySchema.safeParse(request.query);
+      if (!parsed.success) {
+        request.log.warn(
+          {
+            event: 'invalid_admin_query',
+            requestId: request.id,
+            route: request.routeOptions.url,
+            queryKeys: Object.keys(request.query as Record<string, unknown>).sort(),
+            issues: parsed.error.issues.map((issue) => ({
+              path: issue.path.map(String),
+              code: issue.code,
+              message: issue.message,
+            })),
+          },
+          'admin query rejected',
+        );
+        throw new CatalogError('INVALID_QUERY', 400);
+      }
+      return api.repository.list(parsed.data);
+    })(),
     requestId: request.id,
   }));
   app.get('/catalog/products/:id', async (request) => ({

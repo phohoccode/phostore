@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { loadEnvFile } from '@sumistore/config';
 import { createLocalPool } from './pool.js';
 import { claimJob, completeJob, enqueueJob, heartbeat, recoverExpiredJobs } from './queue.js';
 
-const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.LOCAL_DATABASE_URL);
+loadEnvFile();
+const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
 if (!hasDb) {
   console.error(
-    'DATABASE_TEST_BLOCKED: TEST_DATABASE_URL or LOCAL_DATABASE_URL is required for real PostgreSQL tests',
+    'DATABASE_TEST_BLOCKED: DATABASE_URL or TEST_DATABASE_URL is required for real PostgreSQL tests',
   );
   process.exitCode = 2;
 }

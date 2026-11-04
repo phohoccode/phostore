@@ -27,7 +27,7 @@ import {
   ComplianceBadge,
 } from '@/components/StatusBadge';
 import { FulfillmentDetailDrawer } from '@/components/FulfillmentDetailDrawer';
-import { LoadingSkeletonCard, LoadingSkeletonTable } from '@/components/LoadingSkeleton';
+import { FulfillmentLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import {
@@ -37,6 +37,7 @@ import {
 } from '@/lib/formatters';
 import { FulfillmentUiRow, PurchaseUiState, DeliveryUiState, FulfillmentSummary } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 function FulfillmentContent() {
   const { handleAuthError } = useAdminAuth();
@@ -59,6 +60,7 @@ function FulfillmentContent() {
 
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState(orderParam || '');
+  const debouncedSearchQuery = useDebouncedValue(searchQuery);
   const [selectedRow, setSelectedRow] = useState<FulfillmentUiRow | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -77,7 +79,7 @@ function FulfillmentContent() {
           },
           { signal }
         ),
-        dataProvider.getFulfillmentMetrics({ signal }).catch(() => null),
+        dataProvider.getFulfillmentMetrics({ signal }),
       ]);
 
       const mapped: FulfillmentUiRow[] = pageRes.items.map((i) => ({
@@ -104,21 +106,19 @@ function FulfillmentContent() {
       setRows(mapped);
       setTotalCount(pageRes.total);
 
-      if (metricsRes) {
-        setSummary({
-          queuedCount: 0,
-          purchasingCount: 0,
-          deliveredCount: metricsRes.deliveredCount,
-          attentionCount: metricsRes.reviewCount,
-          totalProcessedCount: metricsRes.purchasedCount,
-        });
-      }
+      setSummary({
+        queuedCount: 0,
+        purchasingCount: 0,
+        deliveredCount: metricsRes.deliveredCount,
+        attentionCount: metricsRes.reviewCount,
+        totalProcessedCount: metricsRes.purchasedCount,
+      });
+      setIsLoading(false);
     } catch (err: unknown) {
-      if (err instanceof Error && err.name === 'AbortError') return;
+      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
       if (handleAuthError(err)) return;
       const message = err instanceof Error ? err.message : 'Không thể tải danh sách thực hiện đơn. Thử lại.';
       setError(message);
-    } finally {
       setIsLoading(false);
     }
   }, [dataProvider, currentPage, pageSize, statusFilter, handleAuthError]);
@@ -132,15 +132,15 @@ function FulfillmentContent() {
   }, [fetchFulfillments]);
 
   const displayedRows = useMemo(() => {
-    if (!searchQuery.trim()) return rows;
-    const q = searchQuery.toLowerCase();
+    if (!debouncedSearchQuery.trim()) return rows;
+    const q = debouncedSearchQuery.toLowerCase();
     return rows.filter(
       (r) =>
         r.publicCode.toLowerCase().includes(q) ||
         r.productTitle.toLowerCase().includes(q) ||
         (r.supplierRef && r.supplierRef.toLowerCase().includes(q))
     );
-  }, [rows, searchQuery]);
+  }, [rows, debouncedSearchQuery]);
 
   const handleOpenDetail = (row: FulfillmentUiRow) => {
     setSelectedRow(row);
@@ -154,118 +154,13 @@ function FulfillmentContent() {
       title="Mua hàng SumiStore & Giao tin Bot"
       subtitle="Quản lý chu trình mua sỉ đối tác và gửi mã thẻ qua Telegram (Real Data)"
       fulfillmentAttentionCount={summary.attentionCount}
+      isLoading={isLoading}
     >
       <div className="space-y-6">
-        {/* Compliance & Operational Policy Banner */}
-        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 sm:p-5 text-amber-900 shadow-subtle">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-800 shrink-0 mt-0.5">
-                <Truck className="w-5 h-5" />
-              </div>
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-bold text-sm tracking-tight text-amber-950">
-                    Quy tắc Vận hành An toàn & Chặn Mua Trùng (Idempotency)
-                  </span>
-                  <span className="text-[10px] font-semibold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">
-                    PURCHASE_LIVE_DISABLED
-                  </span>
-                </div>
-                <p className="text-xs text-amber-800/90 leading-relaxed">
-                  Đơn hàng ở trạng thái <strong>RECONCILING (Chờ đối soát)</strong> tuyệt đối bị cấm mua lại tự động qua API để bảo vệ số dư ví.
-                  Nếu giao tin nhắn Telegram thất bại (`DELIVERY_FAILED`), chỉ cho phép gửi lại tin mã thẻ (`retry delivery`), không mua mới sản phẩm.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+        {/* Loading State */}
+        {isLoading && <FulfillmentLoadingSkeleton />}
 
-        {/* 4 KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <KpiCard
-            title="Đã mua thành công"
-            value={summary.totalProcessedCount.toString()}
-            subtext="Giao dịch đối tác SumiStore"
-            icon={Package}
-            variant="default"
-          />
-          <KpiCard
-            title="Đã giao tin bot"
-            value={summary.deliveredCount.toString()}
-            subtext="Mã thẻ đã chuyển tới khách"
-            icon={CheckCircle2}
-            variant="success"
-          />
-          <KpiCard
-            title="Cần can thiệp"
-            value={summary.attentionCount.toString()}
-            subtext="Lỗi đối soát hoặc gửi tin"
-            icon={AlertTriangle}
-            variant={summary.attentionCount > 0 ? 'warning' : 'default'}
-          />
-          <KpiCard
-            title="Chế độ Mua hàng"
-            value="TEST SIMULATION"
-            subtext="Môi trường Sandbox Nội bộ"
-            icon={Clock}
-            variant="default"
-          />
-        </div>
-
-        {/* Controls: Search, Filter, Refresh */}
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 flex-1">
-            <div className="relative min-w-[240px] max-w-sm flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm mã đơn, tên sản phẩm..."
-                className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
-              />
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Filter className="w-4 h-4 text-slate-400" />
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors"
-              >
-                <option value="ALL">Tất cả trạng thái</option>
-                <option value="PURCHASED">Đã mua đối tác</option>
-                <option value="DELIVERED">Đã giao khách</option>
-                <option value="RECONCILING">Cần đối soát</option>
-                <option value="PURCHASE_FAILED">Mua thất bại</option>
-                <option value="DELIVERY_FAILED">Giao thất bại</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-500 font-medium">
-              Tổng: <strong className="text-slate-800">{totalCount}</strong> bản ghi
-            </span>
-            <button
-              type="button"
-              onClick={() => fetchFulfillments()}
-              disabled={isLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Loading / Error / Empty States */}
-        {isLoading && <LoadingSkeletonTable rows={6} />}
-
+        {/* Error State */}
         {!isLoading && error && (
           <ErrorState
             title="Lỗi tải dữ liệu thực hiện đơn"
@@ -274,12 +169,98 @@ function FulfillmentContent() {
           />
         )}
 
-        {!isLoading && !error && displayedRows.length === 0 && (
-          <EmptyState
-            title="Chưa có dữ liệu thực hiện đơn nào"
-            description="Hệ thống chưa ghi nhận đơn hàng nào ở bước mua đối tác hoặc giao tin nhắn."
-          />
-        )}
+        {/* Loaded Content */}
+        {!isLoading && !error && (
+          <>
+            {/* 4 KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <KpiCard
+                title="Đã mua thành công"
+                value={summary.totalProcessedCount.toString()}
+                subtext="Giao dịch đối tác SumiStore"
+                icon={Package}
+                variant="default"
+              />
+              <KpiCard
+                title="Đã giao tin bot"
+                value={summary.deliveredCount.toString()}
+                subtext="Mã thẻ đã chuyển tới khách"
+                icon={CheckCircle2}
+                variant="success"
+              />
+              <KpiCard
+                title="Cần can thiệp"
+                value={summary.attentionCount.toString()}
+                subtext="Lỗi đối soát hoặc gửi tin"
+                icon={AlertTriangle}
+                variant={summary.attentionCount > 0 ? 'warning' : 'default'}
+              />
+              <KpiCard
+                title="Chế độ Mua hàng"
+                value="TEST SIMULATION"
+                subtext="Môi trường Sandbox Nội bộ"
+                icon={Clock}
+                variant="default"
+              />
+            </div>
+
+            {/* Controls: Search, Filter, Refresh */}
+            <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 flex-1">
+                <div className="relative min-w-[240px] max-w-sm flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Tìm mã đơn, tên sản phẩm..."
+                    className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
+                  />
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Filter className="w-4 h-4 text-slate-400" />
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors"
+                  >
+                    <option value="ALL">Tất cả trạng thái</option>
+                    <option value="READY_TO_DELIVER">Đã mua đối tác</option>
+                    <option value="DELIVERED">Đã giao khách</option>
+                    <option value="RECONCILING">Cần đối soát</option>
+                    <option value="PURCHASE_FAILED">Mua thất bại</option>
+                    <option value="DELIVERY_FAILED">Giao thất bại</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-slate-500 font-medium">
+                  Tổng: <strong className="text-slate-800">{totalCount}</strong> bản ghi
+                </span>
+                <button
+                  type="button"
+                  onClick={() => fetchFulfillments()}
+                  disabled={isLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+                  <span>Làm mới</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Empty State */}
+            {displayedRows.length === 0 && (
+              <EmptyState
+                title="Chưa có dữ liệu thực hiện đơn nào"
+                description="Hệ thống chưa ghi nhận đơn hàng nào ở bước mua đối tác hoặc giao tin nhắn."
+              />
+            )}
 
         {/* Fulfillment Table */}
         {!isLoading && !error && displayedRows.length > 0 && (
@@ -362,6 +343,8 @@ function FulfillmentContent() {
             )}
           </div>
         )}
+      </>
+    )}
 
         {/* Drawer Detail */}
         {selectedRow && (
@@ -378,7 +361,7 @@ function FulfillmentContent() {
 
 export default function FulfillmentPage() {
   return (
-    <Suspense fallback={<LoadingSkeletonTable rows={8} />}>
+    <Suspense fallback={<FulfillmentLoadingSkeleton />}>
       <FulfillmentContent />
     </Suspense>
   );

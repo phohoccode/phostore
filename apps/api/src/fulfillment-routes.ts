@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { FulfillmentError, type FulfillmentReadRepository } from '@sumistore/fulfillment';
 const query = z
@@ -21,6 +21,24 @@ const query = z
       .optional(),
   })
   .strict();
+
+function invalidQuery(request: FastifyRequest, reply: FastifyReply, issues: z.ZodIssue[]) {
+  request.log.warn(
+    {
+      event: 'invalid_admin_query',
+      requestId: request.id,
+      route: request.routeOptions.url,
+      queryKeys: Object.keys(request.query as Record<string, unknown>).sort(),
+      issues: issues.map((issue) => ({
+        path: issue.path.map(String),
+        code: issue.code,
+        message: issue.message,
+      })),
+    },
+    'admin query rejected',
+  );
+  return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+}
 export function registerFulfillmentRoutes(app: FastifyInstance, repo: FulfillmentReadRepository) {
   app.setErrorHandler((e, req, reply) =>
     reply.code(e instanceof FulfillmentError ? e.statusCode : 500).send({
@@ -30,8 +48,7 @@ export function registerFulfillmentRoutes(app: FastifyInstance, repo: Fulfillmen
   );
   app.get('/fulfillment', async (req, reply) => {
     const q = query.safeParse(req.query);
-    if (!q.success)
-      return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: req.id });
+    if (!q.success) return invalidQuery(req, reply, q.error.issues);
     return {
       data: await repo.list({
         page: q.data.page,
@@ -43,8 +60,7 @@ export function registerFulfillmentRoutes(app: FastifyInstance, repo: Fulfillmen
   });
   app.get('/fulfillment/reconciliation', async (req, reply) => {
     const q = query.omit({ status: true }).safeParse(req.query);
-    if (!q.success)
-      return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: req.id });
+    if (!q.success) return invalidQuery(req, reply, q.error.issues);
     return { data: await repo.list({ ...q.data, attentionOnly: true }), requestId: req.id };
   });
   app.get('/fulfillment/health', async (req) => ({ data: await repo.health(), requestId: req.id }));

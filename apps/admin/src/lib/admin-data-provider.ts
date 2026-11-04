@@ -59,8 +59,20 @@ export class AdminConflictError extends AdminApiError {
   }
 }
 
+export class AdminSupplierConsentMissingError extends AdminApiError {
+  constructor(requestId?: string) {
+    super(
+      'Chưa cấu hình API Key nhà cung cấp hoặc chưa kích hoạt quyền đồng bộ (LIVE_READ_ONLY_CONSENT). Vui lòng cấu hình hệ thống hoặc liên hệ quản trị viên.',
+      503,
+      'SUPPLIER_CONFIG_OR_CONSENT_MISSING',
+      requestId
+    );
+    this.name = 'AdminSupplierConsentMissingError';
+  }
+}
+
 export class AdminBackendUnavailableError extends AdminApiError {
-  constructor(message = 'Không thể kết nối tới máy chủ backend (:3001). Vui lòng kiểm tra dịch vụ.') {
+  constructor(message = 'Không thể kết nối tới máy chủ quản trị backend. Vui lòng kiểm tra dịch vụ.') {
     super(message, 503, 'BACKEND_UNAVAILABLE');
     this.name = 'AdminBackendUnavailableError';
   }
@@ -236,8 +248,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
             : 'Xung đột dữ liệu phiên bản (409 Conflict).';
         throw new AdminConflictError(code, msg, reqId);
       }
+      if (code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING') {
+        throw new AdminSupplierConsentMissingError(reqId);
+      }
       if (
-        res.status === 503 ||
         code === 'BACKEND_UNAVAILABLE' ||
         code === 'ADMIN_GATEWAY_ERROR' ||
         code === 'ADMIN_NETWORK_ERROR' ||
@@ -245,12 +259,12 @@ export class LiveAdminDataProvider implements AdminDataProvider {
         code === 'ADMIN_READ_FAILED'
       ) {
         throw new AdminBackendUnavailableError(
-          json?.error?.message || 'Dịch vụ backend hoặc cơ sở dữ liệu hiện không sẵn sàng (503). Vui lòng thử lại.'
+          json?.error?.message || 'Dịch vụ backend hoặc cơ sở dữ liệu hiện không sẵn sàng. Vui lòng thử lại.'
         );
       }
 
       throw new AdminApiError(
-        json?.error?.message || `API lỗi mã ${res.status}: ${code}`,
+        json?.error?.message || (res.status === 503 ? `Dịch vụ tạm thời không sẵn sàng: ${code}` : `API lỗi mã ${res.status}: ${code}`),
         res.status,
         code,
         reqId

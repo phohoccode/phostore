@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PaymentEngine } from '@sumistore/payments';
 import { PaymentError } from '@sumistore/payments';
 import { z } from 'zod';
@@ -19,6 +19,24 @@ const query = z
     status: z.enum(statuses).optional(),
   })
   .strict();
+
+function invalidQuery(request: FastifyRequest, reply: FastifyReply, issues: z.ZodIssue[]) {
+  request.log.warn(
+    {
+      event: 'invalid_admin_query',
+      requestId: request.id,
+      route: request.routeOptions.url,
+      queryKeys: Object.keys(request.query as Record<string, unknown>).sort(),
+      issues: issues.map((issue) => ({
+        path: issue.path.map(String),
+        code: issue.code,
+        message: issue.message,
+      })),
+    },
+    'admin query rejected',
+  );
+  return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+}
 export function registerPaymentRoutes(app: FastifyInstance, engine: PaymentEngine) {
   app.setErrorHandler((error, request, reply) => {
     const payment = error instanceof PaymentError;
@@ -29,8 +47,7 @@ export function registerPaymentRoutes(app: FastifyInstance, engine: PaymentEngin
   });
   app.get('/payments', async (request, reply) => {
     const parsed = query.safeParse(request.query);
-    if (!parsed.success)
-      return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+    if (!parsed.success) return invalidQuery(request, reply, parsed.error.issues);
     return {
       data: await engine.list({
         page: parsed.data.page,
@@ -50,8 +67,7 @@ export function registerPaymentRoutes(app: FastifyInstance, engine: PaymentEngin
   }));
   app.get('/payments/reconciliation', async (request, reply) => {
     const parsed = query.omit({ status: true }).safeParse(request.query);
-    if (!parsed.success)
-      return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+    if (!parsed.success) return invalidQuery(request, reply, parsed.error.issues);
     const page = await engine.list({ ...parsed.data, status: 'PAYMENT_REVIEW' });
     return { data: page, requestId: request.id };
   });

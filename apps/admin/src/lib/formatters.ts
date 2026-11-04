@@ -261,10 +261,10 @@ export const BOT_HEALTH_META: Record<BotHealth, StatusMeta> = {
     description: 'Thời gian phản hồi > 3s hoặc có lỗi hàng đợi',
   },
   UNKNOWN: {
-    label: 'Chưa xác định (Demo)',
+    label: 'Chưa có dữ liệu',
     badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
     dotClass: 'bg-slate-400',
-    description: 'Chưa kết nối dịch vụ giám sát bot thật',
+    description: 'Chưa nhận được tín hiệu đo lường trạng thái từ worker',
   },
 };
 
@@ -330,6 +330,12 @@ export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
     dotClass: 'bg-rose-500',
     description: 'Không thể kết nối đến máy chủ ví SumiStore',
     isAttention: true,
+  },
+  unknown: {
+    label: 'Chưa xác minh',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Chưa có bản ghi đồng bộ số dư với đối tác',
   },
 };
 

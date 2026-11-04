@@ -228,6 +228,43 @@ export const envSchema = z
         });
       }
     }
+    for (const name of ['SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL'] as const) {
+      const value = env[name];
+      if (!value) continue;
+      try {
+        const parsed = new URL(value);
+        const local = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+        if (
+          (!local && (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.supabase.co'))) ||
+          parsed.username ||
+          parsed.password ||
+          (parsed.pathname !== '' && parsed.pathname !== '/') ||
+          parsed.search ||
+          parsed.hash
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'must be the Supabase Auth project origin without a REST path or credentials',
+          });
+        }
+      } catch {
+        // URL syntax is already checked by zod; retain a field-specific issue
+        // if this refinement is ever called with a non-string input.
+        ctx.addIssue({ code: 'custom', path: [name], message: 'invalid Supabase Auth URL' });
+      }
+    }
+    if (
+      env.SUPABASE_URL &&
+      env.NEXT_PUBLIC_SUPABASE_URL &&
+      new URL(env.SUPABASE_URL).origin !== new URL(env.NEXT_PUBLIC_SUPABASE_URL).origin
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['NEXT_PUBLIC_SUPABASE_URL'],
+        message: 'must use the same Supabase Auth project origin as SUPABASE_URL',
+      });
+    }
   });
 
 export type AppEnv = z.infer<typeof envSchema>;

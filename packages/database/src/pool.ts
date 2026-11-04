@@ -89,10 +89,14 @@ export function createRuntimePool(
 }
 
 export function localDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const url = env.TEST_DATABASE_URL || env.LOCAL_DATABASE_URL;
+  // Runtime, migrations and the local smoke environment share one explicit
+  // DATABASE_URL. TEST_DATABASE_URL is an optional isolated override for
+  // integration tests; LOCAL_DATABASE_URL is intentionally unsupported so a
+  // stale variable cannot silently select a different database.
+  const url = env.TEST_DATABASE_URL || env.DATABASE_URL;
   if (!url)
     throw new Error(
-      'TEST_DATABASE_URL or LOCAL_DATABASE_URL is required; refusing DATABASE_URL for migrations/tests',
+      'DATABASE_URL (or TEST_DATABASE_URL for an isolated test database) is required',
     );
   const parsed = parsePostgresUrl(url);
   const localLoopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);

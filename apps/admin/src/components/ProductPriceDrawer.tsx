@@ -125,8 +125,12 @@ export function ProductPriceDrawer({
     }
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = 'hidden';
     }
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
   }, [isOpen, showDiscardConfirm, handleRequestClose]);
 
   if (!isOpen || !product) return null;
@@ -192,15 +196,15 @@ export function ProductPriceDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true">
       {/* Backdrop */}
       <div
         role="presentation"
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
         onClick={handleRequestClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 animate-drawer-slide-right">
         <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col border-l border-slate-200 relative">
           {/* Header */}
           <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
@@ -209,9 +213,6 @@ export function ProductPriceDrawer({
                 <h3 className="text-base font-bold text-slate-900">
                   {isUnpriced ? 'Thiết lập sản phẩm mới' : 'Chỉnh sửa sản phẩm'}
                 </h3>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                  Demo local state
-                </span>
               </div>
               <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
                 Kho gốc: {product.title}
@@ -221,7 +222,7 @@ export function ProductPriceDrawer({
               type="button"
               onClick={handleRequestClose}
               aria-label="Đóng form chỉnh sửa"
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
             >
               <X className="w-5 h-5" />
             </button>
@@ -234,7 +235,7 @@ export function ProductPriceDrawer({
               <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 ring-1 ring-rose-200 space-y-2 text-xs text-rose-950 animate-fade-in">
                 <div className="flex items-center gap-1.5 font-bold text-rose-900">
                   <AlertTriangle className="w-4 h-4 text-rose-600" />
-                  <span>Xung đột phiên bản dữ liệu (HTTP 409)</span>
+                  <span>Xung đột phiên bản dữ liệu</span>
                 </div>
                 <p className="text-rose-800 text-[11px] leading-relaxed">
                   {conflictError}
@@ -524,8 +525,8 @@ export function ProductPriceDrawer({
 
           {/* Confirm Discard Modal Overlay */}
           {showDiscardConfirm && (
-            <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-fade-in">
-              <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xl max-w-sm w-full space-y-3">
+            <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-dialog-backdrop">
+              <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xl max-w-sm w-full space-y-3 animate-dialog-modal">
                 <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
