@@ -35,12 +35,18 @@ importers:
 
   apps/admin:
     dependencies:
+      '@sumistore/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      dotenv:
+        specifier: ^16.6.1
+        version: 16.6.1
       framer-motion:
         specifier: ^11.18.2
         version: 11.18.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -328,6 +334,9 @@ importers:
 
   packages/database:
     dependencies:
+      '@sumistore/config':
+        specifier: workspace:*
+        version: link:../config
       pg:
         specifier: ^8.13.1
         version: 8.23.1

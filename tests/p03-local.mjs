@@ -1,8 +1,10 @@
 // Read-only P03 check against the actual loopback P02 catalog; no seeds or provider calls.
 import assert from 'node:assert/strict';
+import { loadEnvFile } from '../packages/config/dist/index.js';
 import { createLocalPool } from '../packages/database/dist/index.js';
 import { CustomerRepository, createPreview } from '../packages/customer/dist/index.js';
 import { CatalogRepository } from '../packages/catalog/dist/index.js';
+loadEnvFile();
 const pool = createLocalPool();
 const policy = { minMarginBps: 1000, maxAgeSeconds: 60, lowBalanceVnd: 100000 };
 const repository = new CustomerRepository(pool, {

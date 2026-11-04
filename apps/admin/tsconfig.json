@@ -20,6 +20,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@sumistore/contracts": ["../../packages/contracts/src/index.ts"],
+      "@sumistore/database/pool": ["../../packages/database/dist/pool.js"],
       "@sumistore/admin-server": ["../../packages/admin-server/dist/index.js"]
     }
   },

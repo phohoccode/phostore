@@ -11,7 +11,7 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: 'SumiStore AutoSales — Admin Dashboard (P06)',
+  title: 'SumiStore AutoSales — Hệ thống Quản trị Bán hàng',
   description: 'Giao diện quản trị hệ thống bot bán hàng tự động SumiStore qua Telegram',
 };
 

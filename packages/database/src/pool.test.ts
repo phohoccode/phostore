@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localDatabaseUrl } from './pool.js';
+import { databaseTarget, localDatabaseUrl, runtimeDatabaseUrl } from './pool.js';
 import { retryBackoffMs } from './queue.js';
 
 test('local DB guard never falls back to production DATABASE_URL', () => {
@@ -40,9 +40,70 @@ test('local DB guard never falls back to production DATABASE_URL', () => {
     }),
     'postgresql://user:password@postgres:5432/dev',
   );
+  assert.throws(
+    () => localDatabaseUrl({ LOCAL_DATABASE_URL: 'not-a-database-url-with-secret' }),
+    /DB_CONFIG_INVALID/,
+  );
 });
 test('retry backoff is bounded and attempts validated', () => {
   assert.equal(retryBackoffMs(0), 1000);
   assert.equal(retryBackoffMs(50), 60000);
   assert.throws(() => retryBackoffMs(-1));
+});
+
+test('runtime always uses DATABASE_URL and never local/test overrides', () => {
+  assert.equal(
+    runtimeDatabaseUrl({
+      APP_ENV: 'development',
+      DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/runtime',
+      LOCAL_DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/other',
+      TEST_DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/test',
+    }),
+    'postgresql://user:password@127.0.0.1:54329/runtime',
+  );
+  assert.throws(() => runtimeDatabaseUrl({ APP_ENV: 'development' }), /DB_CONFIG_INVALID/);
+});
+
+test('runtime environment guard rejects the wrong database target and remote TLS disable', () => {
+  assert.throws(
+    () => databaseTarget('postgresql://user:password@pooler.supabase.com:5432/prod', 'development'),
+    /DB_CONFIG_INVALID/,
+  );
+  assert.throws(
+    () => databaseTarget('postgresql://user:password@127.0.0.1:54329/prod', 'production'),
+    /DB_CONFIG_INVALID/,
+  );
+  assert.throws(
+    () => databaseTarget('postgresql://user:password@host.docker.internal:5432/prod', 'production'),
+    /DB_CONFIG_INVALID/,
+  );
+  assert.throws(
+    () =>
+      databaseTarget(
+        'postgresql://user:password@pooler.supabase.com:5432/prod?sslmode=disable',
+        'production',
+      ),
+    /DB_CONFIG_INVALID/,
+  );
+  assert.throws(
+    () =>
+      databaseTarget(
+        'postgresql://user:password@pooler.supabase.com:5432/prod?sslmode=prefer',
+        'production',
+      ),
+    /DB_CONFIG_INVALID/,
+  );
+  assert.deepEqual(
+    databaseTarget(
+      'postgresql://user:password@pooler.supabase.com:5432/prod?sslmode=require',
+      'production',
+    ),
+    {
+      kind: 'supabase_postgres',
+      host: 'pooler.supabase.com',
+      port: 5432,
+      database: 'prod',
+      sslMode: 'require',
+    },
+  );
 });

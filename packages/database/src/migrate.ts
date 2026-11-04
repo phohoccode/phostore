@@ -1,7 +1,9 @@
 import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { loadEnvFile } from '@sumistore/config';
 import { createLocalPool } from './pool.js';
 
+loadEnvFile();
 const pool = createLocalPool();
 const migrationsDir = new URL('../../../supabase/migrations/', import.meta.url);
 const client = await pool.connect();

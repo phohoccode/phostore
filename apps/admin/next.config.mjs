@@ -10,6 +10,7 @@ const nextConfig = {
     config.resolve.alias = {
       ...config.resolve.alias,
       '@sumistore/admin-server': path.resolve(__dirname, '../../packages/admin-server/dist/index.js'),
+      '@sumistore/database/pool': path.resolve(__dirname, '../../packages/database/dist/pool.js'),
     };
     return config;
   },

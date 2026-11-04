@@ -13,6 +13,7 @@
     "seed:local": "tsx src/seed.ts"
   },
   "dependencies": {
+    "@sumistore/config": "workspace:*",
     "pg": "^8.13.1"
   },
   "devDependencies": {
@@ -26,6 +27,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./pool": {
+      "types": "./dist/pool.d.ts",
+      "import": "./dist/pool.js"
     }
   }
 }

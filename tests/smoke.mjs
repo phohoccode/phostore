@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { loadEnvFile } from '../packages/config/dist/index.js';
 import { createApi } from '../apps/api/dist/server.js';
 import { localDatabaseUrl } from '../packages/database/dist/index.js';
 import { createLocalPool } from '../packages/database/dist/index.js';
 import { CatalogRepository } from '../packages/catalog/dist/index.js';
 import { FulfillmentReadRepository } from '../packages/fulfillment/dist/index.js';
 
+loadEnvFile();
 const pool = createLocalPool();
 const app = createApi({
   databaseUrl: localDatabaseUrl(),

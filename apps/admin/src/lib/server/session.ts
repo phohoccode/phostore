@@ -8,11 +8,27 @@ import {
   AdminSessionSecurityError,
   createAdminServerClient,
 } from '@sumistore/admin-server';
+import { createRuntimePool } from '@sumistore/database/pool';
+import { config as loadDotenv } from 'dotenv';
 import { NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
-const require = createRequire(import.meta.url);
+// Next.js resolves .env relative to apps/admin. Load the workspace-root
+// environment before any module-level env values are read.
+function loadWorkspaceEnv(): void {
+  let root = process.cwd();
+  while (!existsSync(join(root, 'pnpm-workspace.yaml')) && dirname(root) !== root) {
+    root = dirname(root);
+  }
+  loadDotenv({
+    path: resolve(process.env.ENV_FILE || join(root, '.env')),
+    override: false,
+  });
+}
+
+loadWorkspaceEnv();
 
 /* -------------------------------------------------------------------------- */
 /*                               TEST HOOKS / IN-MEMORY                       */
@@ -65,7 +81,7 @@ export class DevMemorySessionStore implements AdminSessionStore {
 /* -------------------------------------------------------------------------- */
 
 let cachedStore: AdminSessionStore | null = null;
-let cachedPool: any = null;
+let cachedPool: ReturnType<typeof createRuntimePool> | null = null;
 
 function getEncryptionKey(): Buffer {
   const envKey = process.env.ADMIN_SESSION_ENCRYPTION_KEY_BASE64;
@@ -88,16 +104,14 @@ function getEncryptionKey(): Buffer {
   throw new Error('ADMIN_SESSION_KEY_INVALID: A 32-byte base64 encryption key is required in production.');
 }
 
-function getDatabasePool(): any {
+function getDatabasePool(): ReturnType<typeof createRuntimePool> | null {
   if (cachedPool) return cachedPool;
 
-  const dbUrl = process.env.LOCAL_DATABASE_URL || process.env.DATABASE_URL;
+  const dbUrl = process.env.DATABASE_URL;
   if (!dbUrl) return null;
 
   try {
-    const { Pool } = require('pg');
-    cachedPool = new Pool({
-      connectionString: dbUrl,
+    cachedPool = createRuntimePool(process.env, {
       max: 5,
       connectionTimeoutMillis: 2000,
     });
@@ -111,7 +125,7 @@ function getSessionStore(): AdminSessionStore {
   if (testSessionStore) return testSessionStore;
   if (cachedStore) return cachedStore;
 
-  const dbUrl = process.env.LOCAL_DATABASE_URL || process.env.DATABASE_URL;
+  const dbUrl = process.env.DATABASE_URL;
   if (dbUrl) {
     const pool = getDatabasePool();
     if (pool) {
@@ -262,6 +276,51 @@ const API_ORIGIN =
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function isOpaqueAuthToken(value: unknown, minimumLength: number): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length >= minimumLength &&
+    value.length <= 8192 &&
+    !/[\u0000-\u001f\u007f\s]/.test(value)
+  );
+}
+
+export function parseSupabasePasswordGrant(value: unknown): {
+  accessToken: string;
+  refreshToken: string;
+  subject: string;
+  expiresInSec: number;
+} {
+  if (!value || typeof value !== 'object') {
+    throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
+  }
+  const tokenData = value as Record<string, unknown>;
+  const user = tokenData.user;
+  const subject =
+    user && typeof user === 'object' && typeof (user as { id?: unknown }).id === 'string'
+      ? (user as { id: string }).id
+      : '';
+  if (
+    !isOpaqueAuthToken(tokenData.access_token, 20) ||
+    !isOpaqueAuthToken(tokenData.refresh_token, 1) ||
+    !uuidPattern.test(subject)
+  ) {
+    throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
+  }
+  const expiresInSec =
+    typeof tokenData.expires_in === 'number' &&
+    Number.isFinite(tokenData.expires_in) &&
+    tokenData.expires_in > 0
+      ? Math.min(tokenData.expires_in, 86400)
+      : 3600;
+  return {
+    accessToken: tokenData.access_token,
+    refreshToken: tokenData.refresh_token,
+    subject,
+    expiresInSec,
+  };
+}
+
 export async function authenticateAndEstablishSession(credentials: {
   email: string;
   password?: string;
@@ -292,9 +351,10 @@ export async function authenticateAndEstablishSession(credentials: {
     // 2. Real Supabase Authentication
     const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey =
+      process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
       process.env.SUPABASE_ANON_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-      process.env.SUPABASE_SERVICE_ROLE_KEY;
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
     // Fail closed: reject placeholder or unconfigured Supabase
     if (
@@ -302,7 +362,7 @@ export async function authenticateAndEstablishSession(credentials: {
       !supabaseKey ||
       supabaseUrl === 'https://example.supabase.co' ||
       supabaseUrl.includes('placeholder') ||
-      supabaseKey.startsWith('replace_me')
+      /^(replace_me|placeholder)/i.test(supabaseKey)
     ) {
       throw new Error('AUTH_PROVIDER_UNCONFIGURED');
     }
@@ -330,25 +390,11 @@ export async function authenticateAndEstablishSession(credentials: {
       throw new Error('INVALID_CREDENTIALS');
     }
 
-    const tokenData = await tokenRes.json().catch(() => null);
-    if (
-      !tokenData ||
-      typeof tokenData.access_token !== 'string' ||
-      tokenData.access_token.length < 20 ||
-      typeof tokenData.refresh_token !== 'string' ||
-      tokenData.refresh_token.length < 20 ||
-      !tokenData.user?.id ||
-      !uuidPattern.test(tokenData.user.id)
-    ) {
-      throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
-    }
-
-    accessToken = tokenData.access_token;
-    refreshToken = tokenData.refresh_token;
-    subject = tokenData.user.id;
-
-    const expiresInSec = typeof tokenData.expires_in === 'number' ? tokenData.expires_in : 3600;
-    expiresAt = Date.now() + expiresInSec * 1000;
+    const tokenGrant = parseSupabasePasswordGrant(await tokenRes.json().catch(() => null));
+    accessToken = tokenGrant.accessToken;
+    refreshToken = tokenGrant.refreshToken;
+    subject = tokenGrant.subject;
+    expiresAt = Date.now() + tokenGrant.expiresInSec * 1000;
 
     // 3. Authoritative Role Verification from DB admin_users
     const authoritativeRole = await getAuthoritativeRole(subject);

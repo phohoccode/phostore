@@ -1,17 +1,106 @@
 import { Pool, type PoolConfig, type QueryResultRow } from 'pg';
 
+export type RuntimeAppEnv = 'development' | 'test' | 'production';
+export type DatabaseKind = 'local_docker' | 'supabase_postgres';
+export type DatabaseTarget = {
+  kind: DatabaseKind;
+  host: string;
+  port: number;
+  database: string;
+  sslMode: 'disable' | 'require';
+};
+
+const localHosts = new Set([
+  'localhost',
+  '127.0.0.1',
+  '[::1]',
+  '::1',
+  'postgres',
+  'db',
+  'database',
+  'host.docker.internal',
+  'gateway.docker.internal',
+]);
+
+function parsePostgresUrl(url: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('DB_CONFIG_INVALID');
+  }
+  if (
+    !['postgres:', 'postgresql:'].includes(parsed.protocol) ||
+    !parsed.hostname ||
+    !parsed.pathname.slice(1)
+  )
+    throw new Error('DB_CONFIG_INVALID');
+  if (!parsed.username || !parsed.password) throw new Error('DB_CONFIG_INVALID');
+  return parsed;
+}
+
+export function databaseTarget(url: string, appEnv: RuntimeAppEnv): DatabaseTarget {
+  const parsed = parsePostgresUrl(url);
+  const isLocal = localHosts.has(parsed.hostname);
+  if (appEnv === 'production' && isLocal) throw new Error('DB_CONFIG_INVALID');
+  if (appEnv !== 'production' && !isLocal) throw new Error('DB_CONFIG_INVALID');
+  const sslMode = isLocal ? 'disable' : 'require';
+  const requestedSsl = parsed.searchParams.get('sslmode')?.toLowerCase();
+  if (!isLocal && requestedSsl && !['require', 'verify-ca', 'verify-full'].includes(requestedSsl))
+    throw new Error('DB_CONFIG_INVALID');
+  return {
+    kind: isLocal ? 'local_docker' : 'supabase_postgres',
+    host: parsed.hostname,
+    port: parsed.port ? Number(parsed.port) : 5432,
+    database: decodeURIComponent(parsed.pathname.slice(1)),
+    sslMode,
+  };
+}
+
+export function runtimeDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const url = env.DATABASE_URL?.trim();
+  if (!url) throw new Error('DB_CONFIG_INVALID');
+  const appEnv = (env.APP_ENV || 'development') as RuntimeAppEnv;
+  if (!['development', 'test', 'production'].includes(appEnv)) throw new Error('DB_CONFIG_INVALID');
+  databaseTarget(url, appEnv);
+  return url;
+}
+
+export function describeDatabase(url: string, appEnv: RuntimeAppEnv): DatabaseTarget {
+  return databaseTarget(url, appEnv);
+}
+
+export function createRuntimePool(
+  env: NodeJS.ProcessEnv = process.env,
+  extra: PoolConfig = {},
+): Pool {
+  const url = runtimeDatabaseUrl(env);
+  const target = databaseTarget(url, (env.APP_ENV || 'development') as RuntimeAppEnv);
+  return new Pool({
+    ...extra,
+    connectionString: url,
+    max: extra.max ?? 8,
+    connectionTimeoutMillis: extra.connectionTimeoutMillis ?? 3000,
+    idleTimeoutMillis: extra.idleTimeoutMillis ?? 30000,
+    query_timeout: extra.query_timeout ?? 10000,
+    statement_timeout: extra.statement_timeout ?? 10000,
+    ...(target.sslMode === 'require' ? { ssl: { rejectUnauthorized: true } } : {}),
+  });
+}
+
 export function localDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
   const url = env.TEST_DATABASE_URL || env.LOCAL_DATABASE_URL;
   if (!url)
     throw new Error(
       'TEST_DATABASE_URL or LOCAL_DATABASE_URL is required; refusing DATABASE_URL for migrations/tests',
     );
-  const parsed = new URL(url);
-  const localHosts = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+  const parsed = parsePostgresUrl(url);
+  const localLoopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
   const containerHosts = new Set(['postgres', 'db', 'database']);
   const allowContainerHost = env.LOCAL_DATABASE_ALLOW_NONLOOPBACK === 'true';
   const validHost =
-    localHosts.has(parsed.hostname) || (allowContainerHost && containerHosts.has(parsed.hostname));
+    localLoopbackHosts.has(parsed.hostname) ||
+    (allowContainerHost && containerHosts.has(parsed.hostname));
   if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || !validHost)
     throw new Error('Refusing non-local PostgreSQL target');
   return url;

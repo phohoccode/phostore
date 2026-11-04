@@ -28,14 +28,22 @@ const intFromEnv = (fallback: number) =>
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    APP_ENV: z.string().default('development'),
+    APP_ENV: z.enum(['development', 'test', 'production']).default('development'),
     INTEGRATION_MODE: z.enum(['live', 'offline']).default('live'),
     API_HOST: z.string().default('127.0.0.1'),
     DATABASE_URL: optionalUrl,
+    ADMIN_API_ORIGIN: optionalUrl,
+    INTERNAL_API_BASE_URL: optionalUrl,
     LOCAL_DATABASE_ALLOW_NONLOOPBACK: boolFromEnv(false),
     SUPABASE_URL: optionalUrl,
     NEXT_PUBLIC_SUPABASE_URL: optionalUrl,
+    SUPABASE_SECRET_KEY: optionalString,
     SUPABASE_SERVICE_ROLE_KEY: optionalString,
+    ADMIN_BOOTSTRAP_ENABLED: boolFromEnv(false),
+    ADMIN_BOOTSTRAP_EMAIL: optionalString,
+    ADMIN_BOOTSTRAP_PASSWORD: optionalString,
+    ADMIN_BOOTSTRAP_INSTANCE_ID: optionalString,
+    ADMIN_BOOTSTRAP_TIMEOUT_MS: intFromEnv(5000),
     TELEGRAM_BOT_TOKEN: optionalString,
     TELEGRAM_WEBHOOK_SECRET: optionalString,
     TELEGRAM_UPDATE_MODE: z.enum(['polling', 'webhook']).default('polling'),
@@ -113,6 +121,7 @@ export const envSchema = z
       ['CATALOG_MAX_MISSING_BPS', env.CATALOG_MAX_MISSING_BPS, 0, 10000],
       ['MIN_GROSS_MARGIN_BPS', env.MIN_GROSS_MARGIN_BPS, 0, 10000],
       ['ADMIN_SESSION_TTL_SECONDS', env.ADMIN_SESSION_TTL_SECONDS, 60, 86400],
+      ['ADMIN_BOOTSTRAP_TIMEOUT_MS', env.ADMIN_BOOTSTRAP_TIMEOUT_MS, 1000, 30000],
     ];
     for (const [name, value, min, max] of bounds)
       if (value < min || value > max)
@@ -169,6 +178,56 @@ export const envSchema = z
         path: ['SALES_ENABLED'],
         message: 'P01 keeps live sales and purchase disabled',
       });
+    if (env.ADMIN_BOOTSTRAP_ENABLED) {
+      if (!env.DATABASE_URL) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ADMIN_BOOTSTRAP_ENABLED'],
+          message: 'DATABASE_URL is required',
+        });
+      }
+      if (!env.SUPABASE_URL || env.SUPABASE_URL === 'https://example.supabase.co') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SUPABASE_URL'],
+          message: 'a real Supabase Auth URL is required',
+        });
+      }
+      if (!env.SUPABASE_SECRET_KEY && !env.SUPABASE_SERVICE_ROLE_KEY) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['SUPABASE_SECRET_KEY'],
+          message: 'an Auth Admin secret is required',
+        });
+      }
+      if (
+        !env.ADMIN_BOOTSTRAP_EMAIL ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.ADMIN_BOOTSTRAP_EMAIL)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ADMIN_BOOTSTRAP_EMAIL'],
+          message: 'a valid email is required',
+        });
+      }
+      if (!env.ADMIN_BOOTSTRAP_PASSWORD || env.ADMIN_BOOTSTRAP_PASSWORD.length < 16) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ADMIN_BOOTSTRAP_PASSWORD'],
+          message: 'must be at least 16 characters',
+        });
+      }
+      if (
+        !env.ADMIN_BOOTSTRAP_INSTANCE_ID ||
+        !/^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$/.test(env.ADMIN_BOOTSTRAP_INSTANCE_ID)
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ADMIN_BOOTSTRAP_INSTANCE_ID'],
+          message: 'a stable deployment identifier is required',
+        });
+      }
+    }
   });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -192,6 +251,7 @@ export function presenceReport(
 ): Record<string, 'present' | 'missing'> {
   const names = [
     'DATABASE_URL',
+    'SUPABASE_SECRET_KEY',
     'SUPABASE_SERVICE_ROLE_KEY',
     'TELEGRAM_BOT_TOKEN',
     'SUMISTORE_PARTNER_API_KEY',

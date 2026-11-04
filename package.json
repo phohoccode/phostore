@@ -25,6 +25,7 @@
     "dev:admin": "pnpm --filter @sumistore/admin dev",
     "db:migrate": "pnpm --filter @sumistore/database migrate:local",
     "db:seed": "pnpm --filter @sumistore/database seed:local",
+    "db:where": "pnpm --filter @sumistore/database exec tsx src/where.ts",
     "test:smoke": "node tests/smoke.mjs"
   },
   "devDependencies": {

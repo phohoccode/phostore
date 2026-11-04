@@ -6,19 +6,23 @@ import { PaymentEngine } from '@sumistore/payments';
 import { SdkQrTestAdapter, testSdk } from '@sumistore/payos';
 import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { AdminReadRepository } from './admin-read-model.js';
+import { describeDatabase } from '@sumistore/database';
+import { bootstrapAdminOwner } from './admin-bootstrap.js';
 
 loadEnvFile();
 const env = parseEnv();
-// Local override wins for development. The API never runs migrations automatically.
-const catalog =
-  process.env.LOCAL_DATABASE_URL || process.env.TEST_DATABASE_URL
-    ? createCatalogRuntime()
-    : env.DATABASE_URL
-      ? createCatalogRuntime(process.env, env.DATABASE_URL)
-      : undefined;
+// Runtime uses exactly one PostgreSQL setting. The API never runs migrations automatically.
+const catalog = env.DATABASE_URL ? createCatalogRuntime(process.env) : undefined;
+const databaseTarget = env.DATABASE_URL
+  ? describeDatabase(env.DATABASE_URL, env.APP_ENV)
+  : undefined;
+const supabaseAdminKey =
+  env.SUPABASE_SECRET_KEY && !/^replace_me|^placeholder/i.test(env.SUPABASE_SECRET_KEY)
+    ? env.SUPABASE_SECRET_KEY
+    : env.SUPABASE_SERVICE_ROLE_KEY;
 const port = env.API_PORT;
-// P04 payment writes are restricted to the explicit loopback DB, even if catalog uses remote DB.
-const paymentLocal = Boolean(process.env.LOCAL_DATABASE_URL || process.env.TEST_DATABASE_URL);
+// P04 synthetic payment writes remain restricted to non-production local runtime.
+const paymentLocal = Boolean(catalog && env.APP_ENV !== 'production');
 if (env.BOT_QR_CHECKOUT_ENABLED && (!paymentLocal || env.API_HOST !== '127.0.0.1'))
   throw new Error('P04_PAYMENTS_REQUIRE_LOOPBACK_TEST_ENVIRONMENT');
 const payments =
@@ -49,6 +53,25 @@ const payments =
     : undefined;
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
   throw new Error('API_PORT must be 1..65535');
+const checkDatabase = catalog
+  ? async () => {
+      await catalog.pool.query('SELECT 1');
+      const schema = await catalog.pool.query<{
+        migrationVersion: string | null;
+        migrations: string | null;
+        adminUsers: string | null;
+        storeProducts: string | null;
+      }>(
+        `SELECT (SELECT version FROM public.schema_migrations ORDER BY applied_at DESC LIMIT 1) AS "migrationVersion",
+                to_regclass('public.schema_migrations')::text AS migrations,
+                to_regclass('public.admin_users')::text AS "adminUsers",
+                to_regclass('public.store_products')::text AS "storeProducts"`,
+      );
+      const row = schema.rows[0];
+      if (!row?.migrationVersion || !row.migrations || !row.adminUsers || !row.storeProducts)
+        throw new Error('DB_SCHEMA_NOT_READY');
+    }
+  : undefined;
 const app = createApi({
   ...(catalog && paymentLocal ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
   ...(catalog
@@ -74,7 +97,7 @@ const app = createApi({
     ? {
         verifyAdmin: createSupabaseAdminVerifier({
           supabaseUrl: env.SUPABASE_URL,
-          serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
+          serviceKey: supabaseAdminKey,
           pool: catalog.pool,
           allowlist: env.ADMIN_AUTH_SUBJECT_ALLOWLIST,
           distinguishForbidden: true,
@@ -84,13 +107,7 @@ const app = createApi({
   ...(env.DATABASE_URL ? { databaseUrl: env.DATABASE_URL } : {}),
   ...(env.TELEGRAM_WEBHOOK_SECRET ? { telegramSecret: env.TELEGRAM_WEBHOOK_SECRET } : {}),
   readyTimeoutMs: env.READY_TIMEOUT_MS,
-  ...(catalog
-    ? {
-        checkDatabase: async () => {
-          await catalog.pool.query('SELECT 1');
-        },
-      }
-    : {}),
+  ...(checkDatabase ? { checkDatabase } : {}),
 });
 app.addHook('onClose', async () => {
   await catalog?.close();
@@ -99,10 +116,48 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
   process.once(signal, () => {
     void app.close();
   });
+let startupFailureCode = 'API_STARTUP_FAILED';
 try {
+  if (env.ADMIN_BOOTSTRAP_ENABLED) {
+    if (!catalog || !checkDatabase) {
+      startupFailureCode = 'ADMIN_BOOTSTRAP_DATABASE_NOT_CONFIGURED';
+      throw new Error(startupFailureCode);
+    }
+    await checkDatabase();
+    const bootstrap = await bootstrapAdminOwner({ env, pool: catalog.pool });
+    if (bootstrap.status === 'BLOCKED' || bootstrap.status === 'ERROR') {
+      startupFailureCode = `ADMIN_BOOTSTRAP_${bootstrap.code}`;
+      throw new Error(startupFailureCode);
+    }
+    console.log(
+      JSON.stringify({
+        service: 'api',
+        status: 'admin_bootstrap',
+        result: bootstrap.status,
+        code: bootstrap.code,
+        ...(bootstrap.subject ? { subject: bootstrap.subject } : {}),
+        ...(bootstrap.email ? { email: bootstrap.email } : {}),
+      }),
+    );
+  }
+  console.log(
+    JSON.stringify({
+      service: 'api',
+      status: 'starting',
+      appEnv: env.APP_ENV,
+      db: databaseTarget
+        ? {
+            kind: databaseTarget.kind,
+            host: databaseTarget.host,
+            database: databaseTarget.database,
+            sslMode: databaseTarget.sslMode,
+          }
+        : { kind: 'unconfigured' },
+    }),
+  );
   await app.listen({ port, host: env.API_HOST });
 } catch {
-  app.log.error('API startup failed');
+  app.log.error({ code: startupFailureCode }, 'API startup failed');
   await app.close();
   process.exitCode = 1;
 }

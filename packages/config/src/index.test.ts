@@ -46,6 +46,28 @@ describe('configuration', () => {
   it('accepts blank optional credentials and URLs', () => {
     expect(parseEnv({ PAYOS_WEBHOOK_URL: '', DATABASE_URL: '' }).DATABASE_URL).toBeUndefined();
   });
+  it('validates the opt-in OWNER bootstrap contract', () => {
+    const env = parseEnv({
+      ADMIN_BOOTSTRAP_ENABLED: 'true',
+      ADMIN_BOOTSTRAP_EMAIL: 'owner@example.com',
+      ADMIN_BOOTSTRAP_PASSWORD: 'Strong-Owner-Password-123!',
+      ADMIN_BOOTSTRAP_INSTANCE_ID: 'local-owner-bootstrap',
+      DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/sumistore',
+      SUPABASE_URL: 'https://project.supabase.co',
+      SUPABASE_SECRET_KEY: 'server-only-secret',
+    });
+    expect(env.ADMIN_BOOTSTRAP_ENABLED).toBe(true);
+    expect(() =>
+      parseEnv({
+        ADMIN_BOOTSTRAP_ENABLED: 'true',
+        ADMIN_BOOTSTRAP_EMAIL: 'owner@example.com',
+        ADMIN_BOOTSTRAP_PASSWORD: 'short',
+        ADMIN_BOOTSTRAP_INSTANCE_ID: 'local-owner-bootstrap',
+        DATABASE_URL: 'postgresql://user:password@127.0.0.1:54329/sumistore',
+        SUPABASE_URL: 'https://example.supabase.co',
+      }),
+    ).toThrow();
+  });
   it('bounds sync rate, pagination and scheduler configuration', () => {
     expect(parseEnv({}).CATALOG_SYNC_INTERVAL_SECONDS).toBe(0);
     for (const input of [

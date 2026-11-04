@@ -1,16 +1,14 @@
 import { loadEnvFile, parseEnv } from '@sumistore/config';
 import { CustomerRepository } from '@sumistore/customer';
-import { createLocalPool } from '@sumistore/database';
+import { createRuntimePool, describeDatabase } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
 import { pollingLock } from './polling-lock.js';
 import { PaymentEngine } from '@sumistore/payments';
 import { SyntheticQrProvider } from '@sumistore/payos';
 
-// P03 customer IDs and dedupe hashes stay in local PostgreSQL.
-// Remote rollout and webhook processing require a later deployment gate.
 loadEnvFile();
-let pool: ReturnType<typeof createLocalPool> | undefined;
+let pool: ReturnType<typeof createRuntimePool> | undefined;
 try {
   const env = parseEnv();
   const customerOptions = {
@@ -22,7 +20,9 @@ try {
     costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
   };
   if (env.BOT_POLLING_ENABLED) {
-    pool = createLocalPool(process.env, {
+    if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
+    const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
+    pool = createRuntimePool(process.env, {
       connectionTimeoutMillis: 3000,
       query_timeout: 5000,
       statement_timeout: 5000,
@@ -33,6 +33,19 @@ try {
       process.exit(1);
     });
     await pool.query('SELECT 1');
+    console.log(
+      JSON.stringify({
+        service: 'bot',
+        status: 'database_ready',
+        appEnv: env.APP_ENV,
+        db: {
+          kind: target.kind,
+          host: target.host,
+          database: target.database,
+          sslMode: target.sslMode,
+        },
+      }),
+    );
   }
   await runBot({
     token: env.TELEGRAM_BOT_TOKEN ?? '',

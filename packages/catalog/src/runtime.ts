@@ -1,25 +1,16 @@
-import { createLocalPool } from '@sumistore/database';
-import { Pool } from 'pg';
+import { createRuntimePool } from '@sumistore/database';
 import { parseEnv } from '@sumistore/config';
 import { createSupplierAdapter, LiveCatalogSource } from '@sumistore/sumistore';
 import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
 
-export function createCatalogRuntime(input: NodeJS.ProcessEnv = process.env, databaseUrl?: string) {
+export function createCatalogRuntime(input: NodeJS.ProcessEnv = process.env) {
   const env = parseEnv(input);
-  const pool = databaseUrl
-    ? new Pool({
-        connectionString: databaseUrl,
-        max: 8,
-        connectionTimeoutMillis: 3000,
-        query_timeout: 10000,
-        statement_timeout: 10000,
-      })
-    : createLocalPool(input, {
-        connectionTimeoutMillis: 3000,
-        query_timeout: 10000,
-        statement_timeout: 10000,
-      });
+  const pool = createRuntimePool(input, {
+    connectionTimeoutMillis: 3000,
+    query_timeout: 10000,
+    statement_timeout: 10000,
+  });
   const repository = new CatalogRepository(pool, {
     minMarginBps: env.MIN_GROSS_MARGIN_BPS,
     maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,

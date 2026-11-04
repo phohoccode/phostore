@@ -259,7 +259,7 @@ export function OrderDetailDrawer({
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                   <Truck className="w-4 h-4 text-brand-600" />
-                  Tiến trình Vận hành Đơn (P05)
+                  Tiến trình Vận hành Đơn
                 </h4>
                 <Link
                   href={`/fulfillment?order=${order.publicCode}`}

@@ -1,4 +1,13 @@
-export { createLocalPool, localDatabaseUrl, one } from './pool.js';
+export {
+  createLocalPool,
+  createRuntimePool,
+  databaseTarget,
+  describeDatabase,
+  localDatabaseUrl,
+  runtimeDatabaseUrl,
+  one,
+} from './pool.js';
+export type { DatabaseKind, DatabaseTarget, RuntimeAppEnv } from './pool.js';
 export {
   enqueueJob,
   claimJob,
