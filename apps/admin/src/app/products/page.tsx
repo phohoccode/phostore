@@ -365,7 +365,13 @@ export default function ProductsPage() {
         title: data.customTitle,
         description: data.description,
         salePriceVnd: data.salePriceVnd,
-        isPublished: data.status === 'ACTIVE',
+        // Only send a publish mutation when the operator actually changed
+        // the publish toggle. Re-saving price/text on an already published
+        // product must not re-run the activation gate just because supplier
+        // freshness changed between reads.
+        ...(data.status !== undefined && data.status !== target?.status
+          ? { isPublished: data.status === 'ACTIVE' }
+          : {}),
       });
 
       // Update local state

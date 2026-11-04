@@ -121,14 +121,21 @@ test('shop overrides survive supplier rename, category and cost update; margin w
     repo().update(row.id, { version: 2, isPublished: true }, 'test:admin'),
     /PUBLISH_VALIDATION_FAILED/,
   );
+  const editedWhileStale = await repo().update(
+    row.id,
+    { version: 2, title: 'Shop custom name edited' },
+    'test:admin-edit',
+  );
+  assert.equal(editedWhileStale.title, 'Shop custom name edited');
+  assert.equal(editedWhileStale.isPublished, true);
   const audit = (
     await db.pool.query(
       "SELECT actor_subject,metadata FROM audit_logs WHERE action='STORE_PRODUCT_UPDATED' AND aggregate_id=$1",
       [row.id],
     )
   ).rows;
-  assert.equal(audit.length, 1);
-  assert.equal(audit[0].actor_subject, 'test:admin');
+  assert.equal(audit.length, 2);
+  assert.ok(audit.some((entry) => entry.actor_subject === 'test:admin'));
 });
 test('failed mid-page full sync never disables or partly updates prior catalog; safe failure details', async () => {
   const before = (

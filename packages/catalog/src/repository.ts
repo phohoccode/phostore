@@ -207,7 +207,11 @@ export class CatalogRepository {
         reviewed_cost_price_vnd: r.cost_price_vnd,
       };
       const dto = this.dto(next);
-      if (next.sellable && !dto.effectiveSellable)
+      // Validate only an explicit activation request. Editing price/title/
+      // description on an already published row must remain possible when a
+      // later supplier refresh makes the row temporarily ineligible; the
+      // product is still fail-closed by effectiveSellable until revalidated.
+      if (p.isPublished === true && !dto.effectiveSellable)
         throw new CatalogError('PUBLISH_VALIDATION_FAILED', 422);
       await client.query(
         'UPDATE store_products SET display_name=$2,display_description=$3,sale_price_vnd=$4,sellable=$5,sort_order=COALESCE($6,sort_order),margin_floor_bps=$7,version=version+1,overrides_updated_at=now(),reviewed_cost_price_vnd=$8 WHERE id=$1',
