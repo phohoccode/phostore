@@ -224,7 +224,7 @@ test('BFF Security: Mutation without matching Origin or CSRF token is rejected (
   assert.equal(badCsrfBody.error?.code, 'CSRF_INVALID');
 });
 
-test('BFF Security: GET catalog/sync-runs returns 404 (No synthetic empty array)', async () => {
+test('BFF Security: GET catalog/sync-runs forwards the real collection route', async () => {
   const { req: loginReq, params: loginParams } = makeRequest('POST', 'auth/login', {
     body: { email: 'owner@sumistore.me', password: 'valid_secret_123' },
   });
@@ -235,7 +235,7 @@ test('BFF Security: GET catalog/sync-runs returns 404 (No synthetic empty array)
 
   const { req, params } = makeRequest('GET', 'catalog/sync-runs', { cookie });
   const res = await GET(req, { params });
-  assert.equal(res.status, 404);
+  assert.notEqual(res.status, 404);
   const body = await res.json();
-  assert.equal(body.error?.code, 'ADMIN_ROUTE_NOT_FOUND');
+  assert.ok(body.requestId);
 });

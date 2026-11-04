@@ -45,6 +45,14 @@ export type CatalogProductPage = {
   limit: number;
   total: number;
 };
+export type CatalogProductStatsDto = {
+  total: number;
+  active: number;
+  disabled: number;
+  outOfStock: number;
+  unpriced: number;
+  attention: number;
+};
 export type CatalogHealthDto = {
   botHealth: 'UNKNOWN' | 'ONLINE' | 'OFFLINE' | 'DEGRADED';
   supplierHealth: 'UNKNOWN' | 'ONLINE' | 'DEGRADED';

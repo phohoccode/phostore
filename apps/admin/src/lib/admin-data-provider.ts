@@ -4,6 +4,7 @@ import type {
   CatalogProductDto,
   CatalogWalletDto,
   CatalogSyncRunDto,
+  CatalogProductStatsDto,
   PaymentPage,
   PaymentMetrics,
   PaymentHealth,
@@ -131,13 +132,16 @@ export interface AdminDataProvider {
       search?: string;
       categoryId?: string;
       status?: string;
+      sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
     },
     options?: RequestOptions
   ): Promise<CatalogProductPage>;
+  getCatalogProductStats(options?: RequestOptions): Promise<CatalogProductStatsDto>;
   getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto>;
   updateCatalogProduct(id: string, patch: CatalogProductPatch, options?: RequestOptions): Promise<CatalogProductDto>;
   getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
+  getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]>;
   triggerCatalogSync(input: CatalogSyncInput, options?: RequestOptions): Promise<{ id: string; status: 'RUNNING' }>;
   getCatalogHealth(options?: RequestOptions): Promise<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null }>;
 
@@ -286,6 +290,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       search?: string;
       categoryId?: string;
       status?: string;
+      sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
     },
     options?: RequestOptions
   ): Promise<CatalogProductPage> {
@@ -295,9 +300,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.search) sp.set('search', query.search);
     if (query?.categoryId) sp.set('categoryId', query.categoryId);
     if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
+    if (query?.sort && query.sort !== 'default') sp.set('sort', query.sort);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<CatalogProductPage>(`catalog/products${q}`, { signal: options?.signal });
+  }
+
+  async getCatalogProductStats(options?: RequestOptions): Promise<CatalogProductStatsDto> {
+    return this.fetchApi<CatalogProductStatsDto>('catalog/products/stats', { signal: options?.signal });
   }
 
   async getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto> {
@@ -318,6 +328,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   async getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto> {
     return this.fetchApi<CatalogSyncRunDto>(`catalog/sync-runs/${id}`, { signal: options?.signal });
+  }
+  async getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]> {
+    return this.fetchApi<CatalogSyncRunDto[]>('catalog/sync-runs', { signal: options?.signal });
   }
 
   async triggerCatalogSync(input: CatalogSyncInput, options?: RequestOptions): Promise<{ id: string; status: 'RUNNING' }> {

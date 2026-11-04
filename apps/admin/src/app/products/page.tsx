@@ -60,6 +60,14 @@ export default function ProductsPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('LOADING');
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [totalCount, setTotalCount] = useState(0);
+  const [productStats, setProductStats] = useState<{
+    total: number;
+    active: number;
+    disabled: number;
+    outOfStock: number;
+    unpriced: number;
+    attention: number;
+  } | null>(null);
   const [page, setPage] = useState(1);
   const [limit] = useState(25);
   const [categoriesList, setCategoriesList] = useState<CatalogCategory[]>([]);
@@ -102,7 +110,8 @@ export default function ProductsPage() {
           limit,
           search: debouncedSearch.trim() || undefined,
           categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
-          status: statusFilter === 'ALL' || statusFilter === 'UNPRICED' || statusFilter === 'ATTENTION' ? undefined : statusFilter,
+          status: statusFilter === 'ALL' ? undefined : statusFilter,
+          sort: sortField,
         },
         { signal }
       );
@@ -131,14 +140,6 @@ export default function ProductsPage() {
       setTotalCount(res.total);
       hasLoadedProductsRef.current = true;
 
-      // Also update syncInfo item counts
-      setSyncInfo((prev) => ({
-        ...prev,
-        totalItems: res.total,
-        activeItems: mapped.filter((p) => p.status === 'ACTIVE').length,
-        outOfStockItems: mapped.filter((p) => p.status === 'OUT_OF_STOCK' || p.availableStock === 0).length,
-      }));
-
       if (res.total === 0 && !debouncedSearch && selectedCategory === 'ALL' && statusFilter === 'ALL') {
         setViewMode('EMPTY');
       } else {
@@ -149,7 +150,27 @@ export default function ProductsPage() {
       if (handleAuthError(err)) return;
       setViewMode('ERROR');
     }
-  }, [dataProvider, page, limit, debouncedSearch, selectedCategory, statusFilter, handleAuthError]);
+  }, [dataProvider, page, limit, debouncedSearch, selectedCategory, statusFilter, sortField, handleAuthError]);
+
+  const refreshProductStats = useCallback(async (signal?: AbortSignal) => {
+    const stats = await dataProvider.getCatalogProductStats({ signal });
+    setProductStats(stats);
+    setSyncInfo((prev) => ({ ...prev, totalItems: stats.total, activeItems: stats.active, outOfStockItems: stats.outOfStock, attentionItems: stats.attention }));
+    return stats;
+  }, [dataProvider]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    refreshProductStats(controller.signal).catch((err) => {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      handleAuthError(err);
+    });
+    return () => controller.abort();
+  }, [refreshProductStats, handleAuthError]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, selectedCategory, sortField]);
 
   // Load categories once with cleanup
   useEffect(() => {
@@ -193,19 +214,10 @@ export default function ProductsPage() {
   }, []);
 
   // Derived KPI calculations
-  const totalProducts = totalCount || products.length;
-  const activeProducts = products.filter((p) => p.status === 'ACTIVE').length;
-  const outOfStockProducts = products.filter(
-    (p) => p.status === 'OUT_OF_STOCK' || p.availableStock === 0
-  ).length;
-  const attentionProducts = products.filter(
-    (p) =>
-      p.isPriceConfigured === false ||
-      p.salePriceVnd === null ||
-      p.salePriceVnd === 0 ||
-      p.supplierPriceChangeNote ||
-      (p.salePriceVnd !== null && p.salePriceVnd > 0 && p.supplierCostVnd && p.salePriceVnd <= p.supplierCostVnd)
-  ).length;
+  const totalProducts = productStats?.total ?? null;
+  const activeProducts = productStats?.active ?? null;
+  const outOfStockProducts = productStats?.outOfStock ?? null;
+  const attentionProducts = productStats?.attention ?? null;
 
   // Categories list names
   const categoryNames = ['ALL', ...categoriesList.map((c) => c.name)];
@@ -250,14 +262,15 @@ export default function ProductsPage() {
               status: 'success',
               lastSyncedAt: nowIso,
               totalItems: run.productsWritten,
-              activeItems: activeProducts,
-              outOfStockItems: outOfStockProducts,
-              attentionItems: attentionProducts,
+              activeItems: productStats?.active ?? 0,
+              outOfStockItems: productStats?.outOfStock ?? 0,
+              attentionItems: productStats?.attention ?? 0,
               message: `Đồng bộ hoàn tất thành công: ${run.productsWritten} sản phẩm đã cập nhật.`,
             });
             setToastMessage(`Đồng bộ danh mục thành công (${run.productsWritten} sản phẩm đã ghi nhận).`);
             setTimeout(() => setToastMessage(null), 4000);
             fetchProducts();
+            refreshProductStats().catch(() => undefined);
           } else {
             setSyncInfo((prev) => ({
               ...prev,
@@ -317,6 +330,7 @@ export default function ProductsPage() {
       setProducts((prev) =>
         prev.map((p) => (p.id === productId ? { ...p, status: nextStatus } : p))
       );
+      refreshProductStats().catch(() => undefined);
       const nextStatusText = nextStatus === 'ACTIVE' ? 'Đang bán' : 'Tạm ẩn';
       setToastMessage(`Đã chuyển trạng thái sản phẩm sang "${nextStatusText}".`);
       setTimeout(() => setToastMessage(null), 3000);
@@ -368,6 +382,7 @@ export default function ProductsPage() {
           };
         })
       );
+      refreshProductStats().catch(() => undefined);
 
       setToastMessage(
         data.salePriceVnd !== null
@@ -393,35 +408,7 @@ export default function ProductsPage() {
   };
 
   // Filtered & Sorted products list
-  const filteredProducts = products.filter((p) => {
-    if (statusFilter === 'UNPRICED') {
-      return p.isPriceConfigured === false || p.salePriceVnd === null || p.salePriceVnd === 0;
-    }
-    if (statusFilter === 'ATTENTION') {
-      return (
-        p.isPriceConfigured === false ||
-        p.salePriceVnd === null ||
-        p.salePriceVnd === 0 ||
-        p.supplierPriceChangeNote ||
-        (p.salePriceVnd !== null && p.salePriceVnd > 0 && p.supplierCostVnd && p.salePriceVnd <= p.supplierCostVnd)
-      );
-    }
-    return true;
-  });
-
-  const sortedProducts = [...filteredProducts].sort((a, b) => {
-    if (sortField === 'price_desc') return (b.salePriceVnd ?? 0) - (a.salePriceVnd ?? 0);
-    if (sortField === 'price_asc') return (a.salePriceVnd ?? 0) - (b.salePriceVnd ?? 0);
-    if (sortField === 'profit_desc') {
-      const profitA = (a.salePriceVnd ?? 0) - (a.supplierCostVnd || 0);
-      const profitB = (b.salePriceVnd ?? 0) - (b.supplierCostVnd || 0);
-      return profitB - profitA;
-    }
-    if (sortField === 'stock_desc') {
-      return (b.availableStock ?? 0) - (a.availableStock ?? 0);
-    }
-    return 0;
-  });
+  const sortedProducts = products;
 
   const syncMeta = SYNC_STATE_META[syncInfo.status];
   const totalPages = Math.ceil(totalCount / limit) || 1;
@@ -519,31 +506,31 @@ export default function ProductsPage() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <KpiCard
                 title="Tổng sản phẩm từ kho"
-                value={`${totalProducts} gói`}
+                value={totalProducts === null ? '—' : `${totalProducts} gói`}
                 subValue="Danh mục đối tác SumiStore"
                 icon={Layers}
                 variant="default"
               />
               <KpiCard
                 title="Đang bật bán"
-                value={`${activeProducts} gói`}
+                value={activeProducts === null ? '—' : `${activeProducts} gói`}
                 subValue="Hiển thị cho khách mua"
                 icon={Package}
                 variant="success"
               />
               <KpiCard
                 title="Hết hàng kho gốc"
-                value={`${outOfStockProducts} gói`}
+                value={outOfStockProducts === null ? '—' : `${outOfStockProducts} gói`}
                 subValue="Tạm dừng bán tự động"
                 icon={AlertCircle}
-                variant={outOfStockProducts > 0 ? 'warning' : 'default'}
+                variant={outOfStockProducts !== null && outOfStockProducts > 0 ? 'warning' : 'default'}
               />
               <KpiCard
                 title="Cần thiết lập / Chú ý"
-                value={`${attentionProducts} gói`}
+                value={attentionProducts === null ? '—' : `${attentionProducts} gói`}
                 subValue="Chưa đặt giá / Lãi mỏng"
                 icon={Sparkles}
-                variant={attentionProducts > 0 ? 'warning' : 'default'}
+                variant={attentionProducts !== null && attentionProducts > 0 ? 'warning' : 'default'}
               />
             </div>
 
@@ -608,20 +595,20 @@ export default function ProductsPage() {
               {/* Status Tabs */}
               <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
                 {[
-                  { id: 'ALL' as FilterTab, label: 'Tất cả', count: totalProducts },
-                  { id: 'ACTIVE' as FilterTab, label: 'Đang bán', count: activeProducts },
-                  { id: 'DISABLED' as FilterTab, label: 'Tạm ẩn', count: totalProducts - activeProducts },
-                  { id: 'OUT_OF_STOCK' as FilterTab, label: 'Hết hàng', count: outOfStockProducts },
+                  { id: 'ALL' as FilterTab, label: 'Tất cả', count: totalProducts ?? '—' },
+                  { id: 'ACTIVE' as FilterTab, label: 'Đang bán', count: activeProducts ?? '—' },
+                  { id: 'DISABLED' as FilterTab, label: 'Tạm ẩn', count: productStats?.disabled ?? '—' },
+                  { id: 'OUT_OF_STOCK' as FilterTab, label: 'Hết hàng', count: outOfStockProducts ?? '—' },
                   {
                     id: 'UNPRICED' as FilterTab,
                     label: 'Chưa đặt giá',
-                    count: products.filter((p) => p.isPriceConfigured === false || p.salePriceVnd === 0).length,
+                    count: productStats?.unpriced ?? '—',
                     badgeColor: 'bg-amber-100 text-amber-800',
                   },
                   {
                     id: 'ATTENTION' as FilterTab,
                     label: 'Cần chú ý',
-                    count: attentionProducts,
+                    count: attentionProducts ?? '—',
                     badgeColor: 'bg-rose-100 text-rose-800',
                   },
                 ].map((tab) => {
@@ -656,7 +643,7 @@ export default function ProductsPage() {
             {/* Results counter & pagination indicators */}
             <div className="flex items-center justify-between text-xs text-slate-500 px-1">
               <span>
-                Hiển thị <strong>{sortedProducts.length}</strong> / {totalProducts} sản phẩm (Trang {page} / {totalPages})
+                Hiển thị <strong>{sortedProducts.length}</strong> / {totalCount} sản phẩm (Trang {page} / {totalPages})
               </span>
               {(search || selectedCategory !== 'ALL' || statusFilter !== 'ALL') && (
                 <button

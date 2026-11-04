@@ -21,7 +21,12 @@ export const listQuerySchema = z
     limit: z.coerce.number().int().min(1).max(100).default(25),
     search: z.string().max(200).default(''),
     categoryId: z.string().uuid().optional(),
-    status: z.enum(['ACTIVE', 'DISABLED', 'OUT_OF_STOCK', 'UNKNOWN']).optional(),
+    status: z
+      .enum(['ACTIVE', 'DISABLED', 'OUT_OF_STOCK', 'UNKNOWN', 'UNPRICED', 'ATTENTION'])
+      .optional(),
+    sort: z
+      .enum(['default', 'price_desc', 'price_asc', 'profit_desc', 'stock_desc'])
+      .default('default'),
   })
   .strict();
 type Row = QueryResultRow;
@@ -117,12 +122,52 @@ export class CatalogRepository {
       [q.search, q.categoryId ?? null],
     );
     if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
-    const all = rows.rows.map((r) => this.dto(r)).filter((r) => !q.status || r.status === q.status);
+    const all = rows.rows
+      .map((r) => this.dto(r))
+      .filter((r) => {
+        if (!q.status) return true;
+        if (q.status === 'UNPRICED') return r.salePriceVnd === null || r.salePriceVnd === 0;
+        if (q.status === 'ATTENTION')
+          return (
+            r.warnings.length > 0 ||
+            (r.salePriceVnd !== null &&
+              r.supplierCostVnd !== null &&
+              r.salePriceVnd <= r.supplierCostVnd)
+          );
+        return r.status === q.status;
+      });
+    if (q.sort !== 'default') {
+      all.sort((a, b) => {
+        if (q.sort === 'price_desc') return (b.salePriceVnd ?? 0) - (a.salePriceVnd ?? 0);
+        if (q.sort === 'price_asc') return (a.salePriceVnd ?? 0) - (b.salePriceVnd ?? 0);
+        if (q.sort === 'profit_desc') return (b.marginVnd ?? 0) - (a.marginVnd ?? 0);
+        return (b.availableStock ?? 0) - (a.availableStock ?? 0);
+      });
+    }
     return {
       items: all.slice((q.page - 1) * q.limit, q.page * q.limit),
       page: q.page,
       limit: q.limit,
       total: all.length,
+    };
+  }
+  async stats() {
+    const rows = await this.pool.query(`${select} ORDER BY s.id LIMIT 10001`);
+    if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
+    const all = rows.rows.map((r) => this.dto(r));
+    return {
+      total: all.length,
+      active: all.filter((r) => r.status === 'ACTIVE').length,
+      disabled: all.filter((r) => r.status === 'DISABLED').length,
+      outOfStock: all.filter((r) => r.status === 'OUT_OF_STOCK').length,
+      unpriced: all.filter((r) => r.salePriceVnd === null || r.salePriceVnd === 0).length,
+      attention: all.filter(
+        (r) =>
+          r.warnings.length > 0 ||
+          (r.salePriceVnd !== null &&
+            r.supplierCostVnd !== null &&
+            r.salePriceVnd <= r.supplierCostVnd),
+      ).length,
     };
   }
   async detail(id: string): Promise<CatalogProductDto> {

@@ -106,6 +106,19 @@ test('authenticated API validates inputs, returns envelopes, protects versions a
     assert.equal(response.statusCode, 200);
     assert.equal(response.json().data.page, 1);
     assert.equal(response.json().data.limit, 25);
+    response = await app.inject({ url: '/admin/catalog/products/stats' });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json().data, {
+      total: 1,
+      active: 0,
+      disabled: 1,
+      outOfStock: 0,
+      unpriced: 1,
+      attention: 1,
+    });
+    response = await app.inject({ url: '/admin/catalog/products?status=UNPRICED&sort=price_desc' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.total, 1);
     response = await app.inject({
       method: 'PATCH',
       url: `/admin/catalog/products/${product.id}`,

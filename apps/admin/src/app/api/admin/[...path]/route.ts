@@ -137,8 +137,14 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       const search = searchParams.get('search') || undefined;
       const categoryId = searchParams.get('categoryId') || undefined;
       const status = searchParams.get('status') as any;
+      const sort = searchParams.get('sort') as any;
 
-      const data = await client.getCatalogProducts({ page, limit, search, categoryId, status });
+      const data = await client.getCatalogProducts({ page, limit, search, categoryId, status, sort });
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'catalog/products/stats') {
+      const data = await client.getCatalogProductStats();
       return successResponse(data, requestId);
     }
 
@@ -146,6 +152,11 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       const id = path[2];
       if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_PRODUCT_ID', requestId);
       const data = await client.getCatalogProduct(id);
+      return successResponse(data, requestId);
+    }
+
+    if (routeKey === 'catalog/sync-runs') {
+      const data = await client.getCatalogSyncRuns();
       return successResponse(data, requestId);
     }
 

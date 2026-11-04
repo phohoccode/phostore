@@ -11,6 +11,7 @@ import type {
   CatalogHealthDto,
   CatalogProductDto,
   CatalogProductPage,
+  CatalogProductStatsDto,
   CatalogSyncRunDto,
   CatalogWalletDto,
   FulfillmentDetail,
@@ -63,7 +64,8 @@ export type CatalogProductQuery = {
   limit?: number;
   search?: string;
   categoryId?: string;
-  status?: CatalogProductDto['status'];
+  status?: CatalogProductDto['status'] | 'UNPRICED' | 'ATTENTION';
+  sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
 };
 export type CatalogProductPatch = {
   version: number;
@@ -295,6 +297,9 @@ export class AdminServerClient {
   async getCatalogProducts(input: CatalogProductQuery = {}): Promise<CatalogProductPage> {
     return this.get(`/admin/catalog/products${queryString(input)}`);
   }
+  async getCatalogProductStats(): Promise<CatalogProductStatsDto> {
+    return this.get('/admin/catalog/products/stats');
+  }
   async getCatalogProduct(id: string): Promise<CatalogProductDto> {
     return this.get(`/admin/catalog/products/${safePathSegment(id, 'PRODUCT_ID')}`);
   }
@@ -315,6 +320,9 @@ export class AdminServerClient {
     return this.get<CatalogSyncRunDto>(
       `/admin/catalog/sync-runs/${safePathSegment(id, 'SYNC_ID')}`,
     );
+  }
+  async getCatalogSyncRuns(): Promise<CatalogSyncRunDto[]> {
+    return this.get('/admin/catalog/sync-runs');
   }
   async getWallet(): Promise<CatalogWalletDto> {
     return this.get('/admin/supplier/wallet');

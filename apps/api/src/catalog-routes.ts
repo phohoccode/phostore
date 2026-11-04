@@ -67,6 +67,10 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     })(),
     requestId: request.id,
   }));
+  app.get('/catalog/products/stats', async (request) => ({
+    data: await api.repository.stats(),
+    requestId: request.id,
+  }));
   app.get('/catalog/products/:id', async (request) => ({
     data: await api.repository.detail(id(request.params)),
     requestId: request.id,
