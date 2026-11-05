@@ -75,7 +75,7 @@ export function ProductPriceDrawer({
       const pPrice = product.salePriceVnd || 0;
       const pTitle = product.customTitle || product.title || '';
       const pDesc = product.description || '';
-      const pStatus = product.status;
+      const pStatus: ProductStatus = product.isPublished ? 'ACTIVE' : 'DISABLED';
 
       setPriceInput(pPrice > 0 ? formatThousandSeparated(pPrice) : '');
       setCustomTitle(pTitle);
@@ -105,12 +105,13 @@ export function ProductPriceDrawer({
 
   // Handle request to close
   const handleRequestClose = React.useCallback(() => {
+    if (isSaving) return;
     if (isDirty) {
       setShowDiscardConfirm(true);
     } else {
       onClose();
     }
-  }, [isDirty, onClose]);
+  }, [isDirty, isSaving, onClose]);
 
   // Keyboard Escape listener
   useEffect(() => {
@@ -135,15 +136,15 @@ export function ProductPriceDrawer({
 
   if (!isOpen || !product) return null;
 
-  const cost = product.supplierCostVnd || 0;
-  const isUnpriced = !product.isPriceConfigured && product.salePriceVnd === 0;
-  const isValidNumber = currentNumericPrice > 0;
-  const profitMargin = isValidNumber ? currentNumericPrice - cost : 0;
+  const cost = product.supplierCostVnd;
+  const isUnpriced = product.salePriceVnd === null;
+  const isValidNumber = Number.isSafeInteger(currentNumericPrice) && currentNumericPrice > 0;
+  const profitMargin = isValidNumber && cost !== null ? currentNumericPrice - cost : null;
   const profitMarginPercent =
-    isValidNumber && currentNumericPrice > 0
+    profitMargin !== null && currentNumericPrice > 0
       ? ((profitMargin / currentNumericPrice) * 100).toFixed(1)
-      : '0';
-  const isLossMaking = isValidNumber && currentNumericPrice <= cost;
+      : null;
+  const isLossMaking = isValidNumber && cost !== null && currentNumericPrice <= cost;
 
   const handlePriceChange = (raw: string) => {
     // Only accept numeric digits
@@ -165,6 +166,12 @@ export function ProductPriceDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
+    setFeedback(null);
+    if (!customTitle.trim()) {
+      setError('Vui lòng nhập tên sản phẩm.');
+      return;
+    }
     if (!isValidNumber && priceInput.trim() !== '') {
       setError('Giá bán không hợp lệ. Vui lòng nhập số nguyên dương lớn hơn 0 hoặc để trống để chuyển về Chưa đặt giá.');
       return;
@@ -191,7 +198,7 @@ export function ProductPriceDrawer({
           : 'Đã chuyển trạng thái sản phẩm sang Chưa đặt giá (Tạm ẩn).'
       );
     } catch (err: unknown) {
-      // Error handled by parent conflict banner or local alert
+      setError('Chưa lưu được thay đổi. Kiểm tra thông báo và thử lại.');
     }
   };
 
@@ -294,7 +301,7 @@ export function ProductPriceDrawer({
                   Giá vốn nhập từ SumiStore:
                 </span>
                 <span className="font-bold text-slate-900">
-                  {formatCurrencyVnd(cost)}
+                  {formatCurrencyVnd(cost, 'Chưa xác định')}
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
@@ -350,14 +357,14 @@ export function ProductPriceDrawer({
                   <span className="text-slate-400 text-[11px]">Lợi nhuận gộp/đơn:</span>
                   <div
                     className={`text-sm font-bold mt-0.5 ${
-                      profitMargin > 0
+                      profitMargin !== null && profitMargin > 0
                         ? 'text-brand-700'
                         : profitMargin === 0
                         ? 'text-slate-700'
                         : 'text-rose-600'
                     }`}
                   >
-                    {formatCurrencyVnd(profitMargin)}
+                    {formatCurrencyVnd(profitMargin, 'Chưa xác định')}
                   </div>
                 </div>
 
@@ -370,7 +377,7 @@ export function ProductPriceDrawer({
                         : 'text-rose-600'
                     }`}
                   >
-                    {profitMarginPercent}%
+                    {profitMarginPercent === null ? 'Chưa xác định' : `${profitMarginPercent}%`}
                   </div>
                 </div>
               </div>
@@ -390,15 +397,16 @@ export function ProductPriceDrawer({
               <span className="text-[11px] text-slate-400 font-medium">Gợi ý tỷ suất:</span>
               <div className="flex flex-wrap gap-2">
                 {[15, 20, 25, 30].map((margin) => {
-                  const targetPrice = Math.round(cost / (1 - margin / 100) / 1000) * 1000;
+                  const targetPrice = cost === null ? null : Math.ceil(cost / (1 - margin / 100) / 1000) * 1000;
                   return (
                     <button
                       key={margin}
                       type="button"
-                      onClick={() => handlePriceChange(targetPrice.toString())}
+                      disabled={targetPrice === null || isSaving}
+                      onClick={() => { if (targetPrice !== null) handlePriceChange(targetPrice.toString()); }}
                       className="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
                     >
-                      +{margin}% ({formatCurrencyVnd(targetPrice)})
+                      +{margin}% ({formatCurrencyVnd(targetPrice, 'Chưa xác định')})
                     </button>
                   );
                 })}
@@ -416,6 +424,7 @@ export function ProductPriceDrawer({
               </label>
               <input
                 id="custom-title-input"
+                maxLength={300}
                 type="text"
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
@@ -438,6 +447,7 @@ export function ProductPriceDrawer({
               </label>
               <textarea
                 id="desc-input"
+                maxLength={10000}
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}

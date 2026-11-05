@@ -316,6 +316,7 @@ export function parseSupabasePasswordGrant(value: unknown): {
 export async function authenticateAndEstablishSession(credentials: {
   email: string;
   password?: string;
+  rememberMe?: boolean;
 }) {
   const { email, password } = credentials;
   if (!email || !email.includes('@') || email.length > 200) {
@@ -376,9 +377,12 @@ export async function authenticateAndEstablishSession(credentials: {
         apikey: supabaseKey,
       },
       body: JSON.stringify({ email, password }),
-    });
+      signal: AbortSignal.timeout(10000),
+      redirect: 'error',
+    }).catch(() => { throw new Error('AUTH_PROVIDER_UNAVAILABLE'); });
 
     if (!tokenRes.ok) {
+      if (tokenRes.status === 429 || tokenRes.status >= 500) throw new Error('AUTH_PROVIDER_UNAVAILABLE');
       throw new Error('INVALID_CREDENTIALS');
     }
 
@@ -431,10 +435,11 @@ export async function authenticateAndEstablishSession(credentials: {
   // Set companion CSRF cookie (HttpOnly; SameSite=Lax; Path=/) to persist CSRF across reloads
   const secureCookie = process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
   const maxAgeSec = Math.max(1, Math.floor((sessionExpiresAt - Date.now()) / 1000));
-  const csrfCookieHeader = `${CSRF_COOKIE_NAME}=${established.csrfToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSec}${secureCookie ? '; Secure' : ''}`;
+  const persistent = credentials.rememberMe !== false;
+  const csrfCookieHeader = `${CSRF_COOKIE_NAME}=${established.csrfToken}; Path=/; HttpOnly; SameSite=Lax${persistent ? `; Max-Age=${maxAgeSec}` : ''}${secureCookie ? '; Secure' : ''}`;
 
   return {
-    sessionCookie: established.cookie,
+    sessionCookie: persistent ? established.cookie : established.cookie.replace(/; Max-Age=\d+/, ''),
     csrfCookie: csrfCookieHeader,
     csrfToken: established.csrfToken,
     sessionId: established.sessionId,
@@ -449,12 +454,11 @@ export async function authenticateAndEstablishSession(credentials: {
 }
 
 export async function revokeSession(request: NextRequest | Request): Promise<string[]> {
-  try {
+  const cookieHeader = extractCookieHeader(request);
+  const sessionCookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
+  if (extractCookieValue(cookieHeader, sessionCookieName)) {
     const manager = getAdminSessionManager();
-    const cookieHeader = extractCookieHeader(request);
     await manager.revoke(cookieHeader);
-  } catch {
-    // Ignore revoke errors on sign-out to ensure cookies are cleared regardless
   }
 
   const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';

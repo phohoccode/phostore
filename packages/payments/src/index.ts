@@ -548,7 +548,12 @@ export class PaymentEngine {
       });
   }
   async list(
-    query: { page?: number; limit?: number; status?: PaymentStatus } = {},
+    query: {
+      page?: number;
+      limit?: number;
+      status?: PaymentStatus;
+      search?: string | undefined;
+    } = {},
   ): Promise<PaymentPage> {
     const page = query.page ?? 1,
       limit = query.limit ?? 25;
@@ -561,18 +566,20 @@ export class PaymentEngine {
       limit > 100
     )
       throw new PaymentError('INVALID_QUERY', 400);
+    const search = query.search?.trim() || null;
+    const pattern = search ? `%${search}%` : null;
     const total = Number(
       (
         await this.pool.query(
-          'SELECT count(*) FROM payment_intents WHERE ($1::text IS NULL OR status=$1)',
-          [query.status ?? null],
+          "SELECT count(*) FROM payment_intents i JOIN orders o ON o.id=i.order_id WHERE ($1::text IS NULL OR i.status=$1) AND ($2::text IS NULL OR o.public_code ILIKE $2 OR COALESCE(o.product_title_snapshot,'') ILIKE $2)",
+          [query.status ?? null, pattern],
         )
       ).rows[0]!.count,
     );
     const rows = (
       await this.pool.query(
-        `${select} WHERE ($1::text IS NULL OR i.status=$1) ORDER BY i.created_at DESC,i.id LIMIT $2 OFFSET $3`,
-        [query.status ?? null, limit, (page - 1) * limit],
+        `${select} WHERE ($1::text IS NULL OR i.status=$1) AND ($2::text IS NULL OR o.public_code ILIKE $2 OR COALESCE(o.product_title_snapshot,'') ILIKE $2) ORDER BY i.created_at DESC,i.id LIMIT $3 OFFSET $4`,
+        [query.status ?? null, pattern, limit, (page - 1) * limit],
       )
     ).rows;
     return {

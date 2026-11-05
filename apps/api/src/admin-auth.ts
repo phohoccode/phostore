@@ -47,11 +47,13 @@ export function createSupabaseAdminVerifier(options: {
         signal: AbortSignal.timeout(3000),
         headers: { authorization: auth, apikey: options.serviceKey },
       });
-      if (!response.ok) return null;
+      if (response.status === 401 || response.status === 403) return null;
+      if (!response.ok) return { denied: 'UNAVAILABLE' };
       const text = await response.text();
-      if (text.length > 65536) return null;
+      if (text.length > 65536) return { denied: 'UNAVAILABLE' };
       const user = JSON.parse(text) as { id?: unknown };
-      if (typeof user.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(user.id)) return null;
+      if (typeof user.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(user.id))
+        return { denied: 'UNAVAILABLE' };
       if (allowed.size > 0 && !allowed.has(user.id))
         return options.distinguishForbidden ? { denied: 'FORBIDDEN' } : null;
       const admin = (
@@ -63,7 +65,7 @@ export function createSupabaseAdminVerifier(options: {
       if (!admin) return options.distinguishForbidden ? { denied: 'FORBIDDEN' } : null;
       return { subject: user.id, role: admin.role === 'OWNER' ? 'owner' : 'admin' };
     } catch {
-      return null;
+      return { denied: 'UNAVAILABLE' };
     }
   };
 }

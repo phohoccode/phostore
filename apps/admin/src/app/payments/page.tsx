@@ -53,6 +53,7 @@ function PaymentsContent() {
     totalCollectedVnd: 0,
     pendingAmountVnd: 0,
   });
+  const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | null>(null);
 
   const [activeTab, setActiveTab] = useState<'all' | 'reconciliation'>(initialTab);
   const [statusFilter, setStatusFilter] = useState<PaymentState | 'ALL'>('ALL');
@@ -63,41 +64,48 @@ function PaymentsContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
 
+  const mapPayment = useCallback((i: any): AdminPayment => ({
+    id: i.id,
+    orderCode: i.publicCode,
+    customerTg: 'Chưa cung cấp',
+    productTitle: i.title,
+    amountVnd: i.amountVnd,
+    status: i.status,
+    createdAt: i.createdAt,
+    expiresAt: i.expiresAt ?? null,
+    paidAt: i.status === 'PAID' ? i.updatedAt : null,
+    payosOrderCode: null,
+    payosPaymentLinkId: i.token || null,
+    safeTransactionRef: null,
+    isChecksumVerified: null,
+    isIdempotentProcessed: null,
+    complianceStatus: i.policy,
+    isTestMode: i.mode === 'TEST',
+    timeline: [],
+  }), []);
+
   const fetchPayments = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
     setError(null);
     try {
-      const [pageRes, metricsRes] = await Promise.all([
-        dataProvider.getPayments(
-          {
+      const [pageRes, metricsRes, healthRes] = await Promise.all([
+        activeTab === 'reconciliation' ? dataProvider.getPaymentReconciliation(
+          { page: currentPage, limit: pageSize, search: debouncedSearchQuery.trim() || undefined },
+          { signal }
+        ) : dataProvider.getPayments(
+            {
             page: currentPage,
             limit: pageSize,
             status: statusFilter === 'ALL' ? undefined : statusFilter,
+              search: debouncedSearchQuery.trim() || undefined,
           },
           { signal }
         ),
         dataProvider.getPaymentSummary({ signal }),
+        dataProvider.getPaymentHealth({ signal }),
       ]);
 
-      const mapped: AdminPayment[] = pageRes.items.map((i) => ({
-        id: i.id,
-        orderCode: i.publicCode,
-        customerTg: 'Khách Telegram',
-        productTitle: i.title,
-        amountVnd: i.amountVnd,
-        status: (i.status as any) || 'PENDING',
-        createdAt: i.createdAt,
-        expiresAt: i.expiresAt,
-        paidAt: i.status === 'PAID' ? i.updatedAt : null,
-        payosOrderCode: i.publicCode,
-        payosPaymentLinkId: i.token,
-        safeTransactionRef: `TX-${i.id.slice(0, 8)}`,
-        isChecksumVerified: true,
-        isIdempotentProcessed: true,
-        complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED',
-        isTestMode: true,
-        timeline: [],
-      }));
+      const mapped: AdminPayment[] = pageRes.items.map(mapPayment);
 
       setPayments(mapped);
       setTotalCount(pageRes.total);
@@ -110,6 +118,7 @@ function PaymentsContent() {
         totalCollectedVnd: metricsRes.paidAmountVnd,
         pendingAmountVnd: 0,
       });
+      setHealthMode(healthRes.mode);
       setIsLoading(false);
     } catch (err: unknown) {
       if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -118,7 +127,7 @@ function PaymentsContent() {
       setError(message);
       setIsLoading(false);
     }
-  }, [dataProvider, currentPage, pageSize, statusFilter, handleAuthError]);
+  }, [dataProvider, currentPage, pageSize, statusFilter, activeTab, debouncedSearchQuery, handleAuthError, mapPayment]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -128,34 +137,23 @@ function PaymentsContent() {
     };
   }, [fetchPayments]);
 
-  const displayedPayments = useMemo(() => {
-    let result = [...payments];
+  const displayedPayments = useMemo(() => payments, [payments]);
 
-    if (activeTab === 'reconciliation') {
-      result = result.filter(
-        (p) =>
-          p.status === 'EXPIRED' ||
-          p.status === 'CANCELED' ||
-          p.complianceStatus === 'PLATFORM_COMPLIANCE_BLOCKED'
-      );
-    }
-
-    if (debouncedSearchQuery.trim()) {
-      const q = debouncedSearchQuery.toLowerCase();
-      result = result.filter(
-        (p) =>
-          p.orderCode.toLowerCase().includes(q) ||
-          p.productTitle.toLowerCase().includes(q) ||
-          p.safeTransactionRef.toLowerCase().includes(q)
-      );
-    }
-
-    return result;
-  }, [payments, activeTab, debouncedSearchQuery]);
-
-  const handleOpenDetail = (payment: AdminPayment) => {
-    setSelectedPayment(payment);
+  const handleOpenDetail = async (payment: AdminPayment) => {
+    setSelectedPayment({ ...payment, detailLoading: true, detailError: null });
     setIsDrawerOpen(true);
+    try {
+      const detail = await dataProvider.getPayment(payment.id);
+      setSelectedPayment({ ...mapPayment(detail), timeline: detail.events.map((event: any) => ({
+        step: event.kind,
+        time: event.createdAt,
+        status: event.nextStatus === 'FAILED' ? 'failed' : event.nextStatus === detail.status ? 'completed' : 'pending',
+        note: event.reasonCode ?? undefined,
+      })), detailLoading: false });
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      setSelectedPayment(current => current?.id === payment.id ? { ...current, detailLoading: false, detailError: 'Không thể tải chi tiết thanh toán.' } : current);
+    }
   };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -163,7 +161,7 @@ function PaymentsContent() {
   return (
     <AdminShell
       title="Thanh toán payOS & Đối soát"
-      subtitle="Quản lý giao dịch VietQR payOS và trạng thái tuân thủ chính sách nền tảng (Real Data)"
+      subtitle="Quản lý giao dịch VietQR payOS và trạng thái tuân thủ chính sách nền tảng "
       paymentReviewCount={summary.reconciliationCount}
       isLoading={isLoading}
     >
@@ -208,8 +206,8 @@ function PaymentsContent() {
               />
               <KpiCard
                 title="Chế độ thanh toán"
-                value="TEST MODE"
-                subtext="payOS Test Environment"
+                value={healthMode === 'TEST' ? 'Kiểm thử' : healthMode === 'DISABLED' ? 'Đã tắt' : 'Chưa xác minh'}
+                subtext={healthMode === 'TEST' ? 'Chưa bật thanh toán thật' : 'Chưa nhận thanh toán mới'}
                 icon={Clock}
                 variant="default"
               />
@@ -222,7 +220,7 @@ function PaymentsContent() {
                 <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
                   <button
                     type="button"
-                    onClick={() => setActiveTab('all')}
+                    onClick={() => { setActiveTab('all'); setCurrentPage(1); }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === 'all'
                         ? 'bg-white text-slate-900 shadow-xs'
@@ -233,7 +231,7 @@ function PaymentsContent() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('reconciliation')}
+                    onClick={() => { setActiveTab('reconciliation'); setCurrentPage(1); }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
                         ? 'bg-white text-amber-800 shadow-xs'

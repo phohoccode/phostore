@@ -22,6 +22,9 @@ export default function SettingsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AdminSettingsDto | null>(null);
+  const [salesMaintenance, setSalesMaintenance] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
   const fetchSettings = useCallback(
     async (signal?: AbortSignal) => {
@@ -31,6 +34,7 @@ export default function SettingsPage() {
         const data = await dataProvider.getSettings({ signal });
         if (signal?.aborted) return;
         setSettings(data);
+        if (data.values) setSalesMaintenance(data.values.salesMaintenance);
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -52,6 +56,20 @@ export default function SettingsPage() {
   }, [fetchSettings]);
 
   const flags = settings?.values;
+  const saveMaintenance = async () => {
+    setIsSaving(true);
+    setSaveMessage(null);
+    try {
+      const updated = await dataProvider.updateSettings({ salesMaintenance });
+      setSettings(updated);
+      setSaveMessage('Đã lưu cấu hình.');
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      setSaveMessage(err instanceof Error ? err.message : 'Không thể lưu cấu hình.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   return (
     <AdminShell
@@ -67,7 +85,7 @@ export default function SettingsPage() {
               Cờ Vận hành & Cấu hình Runtime
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Các cờ bật/tắt được kiểm soát bởi biến môi trường server (Read-Only Projection)
+              Các cờ bên dưới phản ánh cấu hình runtime hiện tại của máy chủ.
             </p>
           </div>
 
@@ -148,7 +166,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  {flags.salesMaintenance ? (
+                  {salesMaintenance ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
                       Đang bảo trì
@@ -160,6 +178,9 @@ export default function SettingsPage() {
                     </span>
                   )}
                 </div>
+                <button type="button" role="switch" aria-checked={salesMaintenance} onClick={() => setSalesMaintenance((value) => !value)} disabled={isSaving} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${salesMaintenance ? 'bg-amber-500' : 'bg-slate-300'}`} aria-label="Bật tắt bảo trì bán hàng">
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${salesMaintenance ? 'translate-x-6' : 'translate-x-1'}`} />
+                </button>
               </div>
 
               {/* Live Purchase Enabled */}
@@ -182,7 +203,7 @@ export default function SettingsPage() {
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                       <Lock className="w-3.5 h-3.5 text-rose-600" />
-                      Chặn an toàn (Sandbox Only)
+                      Chưa bật mua hàng thật
                     </span>
                   )}
                 </div>
@@ -207,7 +228,7 @@ export default function SettingsPage() {
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
                       <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                      Tắt (Test Mode)
+                      Chưa bật thanh toán thật
                     </span>
                   )}
                 </div>
@@ -272,6 +293,13 @@ export default function SettingsPage() {
                   {flags.supplierDataMaxAgeSeconds} giây
                 </div>
               </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3">
+              {saveMessage && <span className="text-xs text-slate-600" role="status">{saveMessage}</span>}
+              <button type="button" onClick={saveMaintenance} disabled={isSaving || salesMaintenance === flags.salesMaintenance} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold disabled:opacity-50">
+                {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
+              </button>
             </div>
 
             {/* Last Updated Timestamp */}

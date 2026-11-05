@@ -5,6 +5,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  distDir: process.env.ADMIN_BUILD_DIR || '.next',
   reactStrictMode: true,
   webpack: (config) => {
     config.resolve.alias = {

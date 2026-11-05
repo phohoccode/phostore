@@ -17,14 +17,15 @@ import {
   Check,
 } from 'lucide-react';
 import { useAdminAuth } from '@/lib/auth-context';
+import { safeAdminRedirect } from '@/lib/auth-navigation';
+import { ErrorState } from '@/components/ErrorState';
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectParam = searchParams.get('redirect') || '/';
-  const redirectPath = redirectParam.startsWith('/login') ? '/' : redirectParam;
+  const redirectPath = safeAdminRedirect(searchParams.get('redirect'));
 
-  const { login, status } = useAdminAuth();
+  const { login, status, retrySession } = useAdminAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -65,6 +66,7 @@ function LoginForm() {
       const res = await login({
         email: email.trim(),
         password: password,
+        rememberMe,
       });
 
       if (!res.success) {
@@ -76,6 +78,10 @@ function LoginForm() {
       setIsSubmitting(false);
     }
   };
+
+  if (status === 'error') {
+    return <ErrorState title="Không thể kiểm tra phiên đăng nhập" description="Kết nối đang gián đoạn. Vui lòng thử lại." onRetry={retrySession} />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center px-4 py-12 sm:px-6 lg:px-8 font-sans selection:bg-brand-500 selection:text-white relative overflow-hidden">

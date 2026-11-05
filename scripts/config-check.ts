@@ -170,15 +170,13 @@ if (env.LIVE_READ_ONLY_CONSENT?.toLowerCase() === 'true') {
     'LIVE_READ_ONLY_CONSENT is not true; no provider calls will run',
   );
 
-for (const name of [
-  'SALES_ENABLED',
-  'LIVE_PURCHASE_ENABLED',
-  'PAYOS_LIVE_ENABLED',
-  'BOT_QR_CHECKOUT_ENABLED',
-])
-  if (env[name]?.toLowerCase() === 'true')
-    add(name, 'INVALID', 'live operation is safety-blocked', true);
+for (const name of ['SALES_ENABLED', 'LIVE_PURCHASE_ENABLED', 'PAYOS_LIVE_ENABLED'])
+  if (env[name]?.toLowerCase() === 'true') add(name, 'INVALID', 'live operation is safety-blocked', true);
   else add(name, 'CONFIGURED', 'false');
+if (env.BOT_QR_CHECKOUT_ENABLED?.toLowerCase() === 'true') {
+  const testOnly = env.NODE_ENV !== 'production' && env.PAYMENT_TEST_MODE && env.BOT_TEST_MODE && Boolean(env.BOT_TEST_USER_IDS);
+  add('BOT_QR_CHECKOUT_ENABLED', testOnly ? 'CONFIGURED' : 'INVALID', testOnly ? 'TEST_ONLY private allowlist' : 'unsafe checkout configuration', !testOnly);
+} else add('BOT_QR_CHECKOUT_ENABLED', 'CONFIGURED', 'false');
 
 console.log('SumiStore configuration check (no secrets or raw URLs)');
 console.log('NAME                             STATE        DETAIL');

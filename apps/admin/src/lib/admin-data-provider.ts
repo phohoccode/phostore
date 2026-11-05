@@ -19,6 +19,7 @@ import type {
   AdminCustomerDetail,
   AdminOverviewDto,
   AdminSettingsDto,
+  AdminSettingsPatch,
 } from '@sumistore/contracts';
 
 import type { AdminOverview } from '@/types/dashboard-view';
@@ -143,14 +144,14 @@ export interface AdminDataProvider {
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
   getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]>;
   triggerCatalogSync(input: CatalogSyncInput, options?: RequestOptions): Promise<{ id: string; status: 'RUNNING' }>;
-  getCatalogHealth(options?: RequestOptions): Promise<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null }>;
+  getCatalogHealth(options?: RequestOptions): Promise<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null; latestRun?: CatalogSyncRunDto | null }>;
 
   // Payments
-  getPayments(query?: { page?: number; limit?: number; status?: string }, options?: RequestOptions): Promise<PaymentPage>;
+  getPayments(query?: { page?: number; limit?: number; status?: string; search?: string }, options?: RequestOptions): Promise<PaymentPage>;
   getPayment(id: string, options?: RequestOptions): Promise<AdminPaymentDetail>;
   getPaymentSummary(options?: RequestOptions): Promise<PaymentMetrics>;
   getPaymentHealth(options?: RequestOptions): Promise<PaymentHealth>;
-  getPaymentReconciliation(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<PaymentPage>;
+  getPaymentReconciliation(query?: { page?: number; limit?: number; search?: string }, options?: RequestOptions): Promise<PaymentPage>;
 
   // Fulfillment
   getFulfillments(query?: { page?: number; limit?: number; status?: string }, options?: RequestOptions): Promise<FulfillmentPage>;
@@ -159,7 +160,7 @@ export interface AdminDataProvider {
   getFulfillmentMetrics(options?: RequestOptions): Promise<FulfillmentMetrics>;
   getFulfillmentReconciliation(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<FulfillmentPage>;
 
-  // Orders & Dashboard (P07 Real Data)
+  // Orders & Dashboard ()
   getOrders(
     query?: {
       page?: number;
@@ -168,12 +169,14 @@ export interface AdminDataProvider {
       search?: string;
       from?: string;
       to?: string;
+      sort?: 'createdAt' | 'amountVnd';
+      direction?: 'asc' | 'desc';
     },
     options?: RequestOptions
   ): Promise<AdminOrderPage>;
   getOrder(id: string, options?: RequestOptions): Promise<AdminOrderDetail>;
 
-  // Customers (P07 Real Data)
+  // Customers ()
   getCustomers(
     query?: {
       page?: number;
@@ -186,13 +189,14 @@ export interface AdminDataProvider {
   ): Promise<AdminCustomerPage>;
   getCustomer(id: string, options?: RequestOptions): Promise<AdminCustomerDetail>;
 
-  // Overview & Settings (P07 Real Data)
+  // Overview & Settings ()
   getOverview(query?: { from?: string; to?: string }, options?: RequestOptions): Promise<AdminOverview>;
   getSettings(options?: RequestOptions): Promise<AdminSettingsDto>;
+  updateSettings(patch: AdminSettingsPatch, options?: RequestOptions): Promise<AdminSettingsDto>;
 }
 
 /* -------------------------------------------------------------------------- */
-/*                    100% REAL BACKEND DATA PROVIDER (P07)                   */
+/*                    BACKEND DATA PROVIDER                   */
 /* -------------------------------------------------------------------------- */
 
 export class LiveAdminDataProvider implements AdminDataProvider {
@@ -341,16 +345,17 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     });
   }
 
-  async getCatalogHealth(options?: RequestOptions): Promise<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null }> {
-    return this.fetchApi<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null }>('catalog/health', { signal: options?.signal });
+  async getCatalogHealth(options?: RequestOptions): Promise<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null; latestRun?: CatalogSyncRunDto | null }> {
+    return this.fetchApi<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null; latestRun?: CatalogSyncRunDto | null }>('catalog/health', { signal: options?.signal });
   }
 
   // Payments
-  async getPayments(query?: { page?: number; limit?: number; status?: string }, options?: RequestOptions): Promise<PaymentPage> {
+  async getPayments(query?: { page?: number; limit?: number; status?: string; search?: string }, options?: RequestOptions): Promise<PaymentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
     if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
+    if (query?.search) sp.set('search', query.search);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<PaymentPage>(`payments${q}`, { signal: options?.signal });
@@ -368,10 +373,11 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<PaymentHealth>('payments/health', { signal: options?.signal });
   }
 
-  async getPaymentReconciliation(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<PaymentPage> {
+  async getPaymentReconciliation(query?: { page?: number; limit?: number; search?: string }, options?: RequestOptions): Promise<PaymentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
+    if (query?.search) sp.set('search', query.search);
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<PaymentPage>(`payments/reconciliation${q}`, { signal: options?.signal });
   }
@@ -407,7 +413,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<FulfillmentPage>(`fulfillment/reconciliation${q}`, { signal: options?.signal });
   }
 
-  // Orders (P07 Real PostgreSQL Data)
+  // Orders ()
   async getOrders(
     query?: {
       page?: number;
@@ -416,6 +422,8 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       search?: string;
       from?: string;
       to?: string;
+      sort?: 'createdAt' | 'amountVnd';
+      direction?: 'asc' | 'desc';
     },
     options?: RequestOptions
   ): Promise<AdminOrderPage> {
@@ -426,6 +434,8 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.search) sp.set('search', query.search);
     if (query?.from) sp.set('from', query.from);
     if (query?.to) sp.set('to', query.to);
+    if (query?.sort) sp.set('sort', query.sort);
+    if (query?.direction) sp.set('direction', query.direction);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<AdminOrderPage>(`orders${q}`, { signal: options?.signal });
@@ -435,7 +445,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<AdminOrderDetail>(`orders/${id}`, { signal: options?.signal });
   }
 
-  // Customers (P07 Real PostgreSQL Data)
+  // Customers ()
   async getCustomers(
     query?: {
       page?: number;
@@ -461,7 +471,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<AdminCustomerDetail>(`customers/${id}`, { signal: options?.signal });
   }
 
-  // Overview (P07 Real Data)
+  // Overview ()
   async getOverview(query?: { from?: string; to?: string }, options?: RequestOptions): Promise<AdminOverview> {
     const sp = new URLSearchParams();
     if (query?.from) sp.set('from', query.from);
@@ -469,27 +479,38 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     const q = sp.toString() ? `?${sp.toString()}` : '';
 
     const dto = await this.fetchApi<AdminOverviewDto>(`overview${q}`, { signal: options?.signal });
+    const counts = [dto.orders?.total, dto.orders?.paid, dto.orders?.delivered, dto.orders?.attention, dto.paidAmountVnd?.live];
+    if (counts.some(value => !Number.isSafeInteger(value) || value < 0) ||
+      ![dto.estimatedSupplierCostVnd, dto.estimatedGrossProfitVnd].every(value => value === null || Number.isSafeInteger(value)) ||
+      !dto.supplierBalance || !['UNKNOWN', 'ONLINE', 'OFFLINE', 'DEGRADED'].includes(dto.workerState) ||
+      !dto.dataUpdatedAt || !Number.isFinite(Date.parse(dto.dataUpdatedAt))) {
+      throw new AdminApiError('Không thể đọc số liệu tổng quan. Vui lòng thử lại.', 502, 'ADMIN_INVALID_RESPONSE');
+    }
 
     // Live revenue only per contract (test amounts are never added to live revenue)
-    const liveRev = dto.paidAmountVnd?.live ?? 0;
+    const liveRev = dto.paidAmountVnd.live;
     return {
-      ordersToday: dto.orders?.total ?? 0,
-      paidOrdersToday: dto.orders?.paid ?? 0,
-      deliveredOrdersToday: dto.orders?.delivered ?? 0,
-      attentionOrders: dto.orders?.attention ?? 0,
+      ordersToday: dto.orders.total,
+      paidOrdersToday: dto.orders.paid,
+      deliveredOrdersToday: dto.orders.delivered,
+      attentionOrders: dto.orders.attention,
       revenueVnd: liveRev,
-      supplierCostVnd: 0,
-      grossProfitVnd: liveRev,
-      supplierBalanceVnd: dto.supplierBalance?.supplierBalanceVnd ?? null,
-      supplierBalanceCheckedAt: dto.supplierBalance?.supplierBalanceCheckedAt ?? null,
-      botHealth: dto.workerState === 'ONLINE' ? 'ONLINE' : dto.workerState === 'OFFLINE' ? 'OFFLINE' : 'UNKNOWN',
-      dataUpdatedAt: dto.dataUpdatedAt || new Date().toISOString(),
+      supplierCostVnd: dto.estimatedSupplierCostVnd,
+      grossProfitVnd: dto.estimatedGrossProfitVnd,
+      supplierBalanceVnd: dto.supplierBalance.supplierBalanceVnd,
+      supplierBalanceCheckedAt: dto.supplierBalance.supplierBalanceCheckedAt,
+      isLowBalance: dto.supplierBalance.isLowBalance,
+      botHealth: dto.workerState,
+      dataUpdatedAt: dto.dataUpdatedAt,
     };
   }
 
-  // Settings (P07 Real Data)
+  // Settings ()
   async getSettings(options?: RequestOptions): Promise<AdminSettingsDto> {
     return this.fetchApi<AdminSettingsDto>('settings', { signal: options?.signal });
+  }
+  async updateSettings(patch: AdminSettingsPatch, options?: RequestOptions): Promise<AdminSettingsDto> {
+    return this.fetchApi<AdminSettingsDto>('settings', { method: 'PATCH', body: JSON.stringify(patch), signal: options?.signal });
   }
 }
 
@@ -498,6 +519,6 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 /* -------------------------------------------------------------------------- */
 
 export function getAdminDataProvider(_ignoredMode?: string, csrfToken?: string | null): AdminDataProvider {
-  // P07 Directive: 100% Real Backend Data, zero mock runtime selection
+  // Runtime always uses the live backend provider.
   return new LiveAdminDataProvider(csrfToken);
 }

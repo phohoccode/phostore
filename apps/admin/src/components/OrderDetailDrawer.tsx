@@ -20,7 +20,7 @@ import {
   Send,
 } from 'lucide-react';
 import { AdminOrder, PurchaseUiState, DeliveryUiState } from '@/types/dashboard-view';
-import { formatCurrencyVnd, formatDateTimeVi } from '@/lib/formatters';
+import { formatCurrencyVnd, formatDateTimeVi, PAYMENT_STATE_META } from '@/lib/formatters';
 import {
   OrderStatusBadge,
   PurchaseStatusBadge,
@@ -39,6 +39,7 @@ export function OrderDetailDrawer({
   onClose,
 }: OrderDetailDrawerProps) {
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -56,10 +57,15 @@ export function OrderDetailDrawer({
 
   if (!isOpen || !order) return null;
 
-  const handleCopyCode = () => {
-    navigator.clipboard?.writeText(order.publicCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleCopyCode = async () => {
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(order.publicCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopyError(true);
+    }
   };
 
   const isReconciling = order.status === 'RECONCILING';
@@ -79,7 +85,7 @@ export function OrderDetailDrawer({
       ? 'QUEUED'
       : order.status === 'PURCHASING'
       ? 'PURCHASING'
-      : 'CONFIRMED');
+      : order.status === 'PURCHASED' || order.status === 'DELIVERED' || order.status === 'DELIVERING' ? 'CONFIRMED' : 'UNKNOWN');
 
   const computedDeliveryState: DeliveryUiState =
     order.deliveryState ||
@@ -122,6 +128,7 @@ export function OrderDetailDrawer({
                     Đã chép!
                   </span>
                 )}
+                {copyError && <span role="status">Không thể sao chép</span>}
               </div>
               <p className="text-xs text-slate-400 flex items-center gap-1">
                 <Clock className="w-3 h-3" />
@@ -144,16 +151,18 @@ export function OrderDetailDrawer({
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
+            {order.detailLoading && <p role="status">Đang tải chi tiết...</p>}
+            {order.detailError && <p role="alert">{order.detailError}</p>}
 
             {/* RECONCILING Special Attention Banner */}
             {isReconciling && (
               <div className="rounded-2xl p-4 bg-amber-50/80 border border-amber-300 ring-1 ring-amber-200 space-y-2.5">
                 <div className="flex items-center gap-2 text-amber-900 font-bold text-sm">
                   <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
-                  <span>Đơn hàng đang ở trạng thái Cần đối soát (RECONCILING)</span>
+                  <span>Đơn hàng cần đối soát</span>
                 </div>
                 <p className="text-xs text-amber-800/90 leading-relaxed">
-                  <strong>Nguyên tắc bất biến (P00 ARCHITECTURE):</strong> Worker không được tự ý retry lệnh POST sang nhà cung cấp SumiStore khi gặp lỗi timeout hoặc không chắc chắn về kết quả, để tránh trừ tiền kép (double debit).
+                  Kiểm tra kết quả mua trước khi thử lại để tránh bị trừ tiền hai lần.
                 </p>
                 <div className="p-3 rounded-xl bg-white/80 border border-amber-200 text-xs text-slate-700 space-y-1.5">
                   <div className="font-semibold text-slate-800 flex items-center gap-1.5">
@@ -161,7 +170,7 @@ export function OrderDetailDrawer({
                     Hướng dẫn xử lý cho quản trị viên:
                   </div>
                   <ol className="list-decimal pl-4 space-y-1 text-slate-600">
-                    <li>Đăng nhập cổng đối tác SumiStore và tra cứu theo mã đối tác: <code className="bg-amber-100/70 px-1 py-0.5 rounded font-mono text-[11px]">{order.supplierOrderId || order.publicCode}</code>.</li>
+                    <li>Đăng nhập cổng đối tác SumiStore và kiểm tra giao dịch tương ứng.</li>
                     <li>Kiểm tra trạng thái đơn hàng trên portal SumiStore.</li>
                   </ol>
                 </div>
@@ -173,10 +182,10 @@ export function OrderDetailDrawer({
               <div className="rounded-2xl p-4 bg-rose-50/90 border border-rose-300 ring-1 ring-rose-200 space-y-2.5">
                 <div className="flex items-center gap-2 text-rose-950 font-bold text-sm">
                   <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
-                  <span>Sự cố Giao hàng: Khách chặn bot Telegram (DELIVERY_FAILED)</span>
+                  <span>Chưa gửi được hàng cho khách</span>
                 </div>
                 <p className="text-xs text-rose-900 leading-relaxed">
-                  Key bản quyền đã được mua từ SumiStore và đã lưu mã hóa trong cơ sở dữ liệu. Không mua lại đơn mới từ nhà cung cấp. Gửi lại tin nhắn bot sau khi khách đã mở chặn.
+                  Kiểm tra kết quả gửi và khả năng nhận tin của khách. Không mua lại hàng để xử lý lỗi gửi tin.
                 </p>
               </div>
             )}
@@ -208,7 +217,7 @@ export function OrderDetailDrawer({
                   </div>
                   <div className="text-right">
                     <span className="font-bold text-sm text-slate-900">
-                      {formatCurrencyVnd(order.amountVnd)}
+                      {formatCurrencyVnd(order.amountVnd, 'Chưa xác định')}
                     </span>
                   </div>
                 </div>
@@ -218,22 +227,22 @@ export function OrderDetailDrawer({
                     <span className="text-slate-400">Phương thức thanh toán:</span>
                     <p className="font-medium text-slate-800 flex items-center gap-1 mt-0.5">
                       <QrCode className="w-3.5 h-3.5 text-brand-600" />
-                      payOS VietQR (Trong Bot)
+                      {order.paymentChannel || 'Chưa xác định'}
                     </p>
                     <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-1 rounded border border-amber-200">
-                      Test-only
+                      {order.paymentMode === 'TEST' ? 'Kiểm thử' : order.paymentMode === 'LIVE' ? 'Giao dịch thật' : 'Chưa xác định'}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-400">Mã tham chiếu thanh toán:</span>
                     <p className="font-mono font-medium text-slate-800 mt-0.5">
-                      {order.safePaymentRef || `PAYOS-TX-${order.publicCode.slice(-6)}`}
+                      {order.safePaymentRef || 'Chưa có mã tham chiếu'}
                     </p>
                   </div>
                   <div>
                     <span className="text-slate-400">Trạng thái thanh toán:</span>
                     <p className="font-medium text-slate-700 mt-0.5">
-                      {order.status === 'PENDING_PAYMENT' ? 'Chờ quét mã' : 'Đã nhận Webhook'}
+                      {PAYMENT_STATE_META[order.paymentStatus ?? 'UNKNOWN'].label}
                     </p>
                   </div>
                   <div>
@@ -245,7 +254,7 @@ export function OrderDetailDrawer({
                 {/* Direct link to /payments */}
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                   <span className="text-[11px] text-slate-400">
-                    Đối soát tín hiệu Webhook & Chữ ký SHA-256:
+                    Xem chi tiết thanh toán:
                   </span>
                   <Link
                     href={`/payments?search=${order.publicCode}`}
@@ -319,20 +328,14 @@ export function OrderDetailDrawer({
               </div>
             )}
 
-            {/* Simulation Timeline */}
+            {/* Persisted order events */}
             <div className="space-y-3">
               <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                 Quy trình xử lý đơn hàng
               </h4>
               <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                {(order.timeline && order.timeline.length > 0
-                  ? order.timeline
-                  : [
-                      { step: 'Tạo đơn hàng', time: '19:00', status: 'completed' as const, note: undefined },
-                      { step: 'Thanh toán VietQR', time: '19:01', status: 'completed' as const, note: undefined },
-                      { step: 'Worker gọi SumiStore', time: '19:02', status: order.status === 'RECONCILING' ? ('failed' as const) : ('completed' as const), note: undefined },
-                    ]
-                ).map((tl, idx) => {
+                {!order.detailLoading && !order.detailError && !order.timeline?.length && <p className="text-xs text-slate-500">Chưa có sự kiện xử lý</p>}
+                {(order.timeline ?? []).map((tl, idx) => {
                   const isDone = tl.status === 'completed';
                   const isFail = tl.status === 'failed';
                   const isCurr = tl.status === 'current';
@@ -383,7 +386,7 @@ export function OrderDetailDrawer({
           {/* Footer note */}
           <div className="p-4 border-t border-slate-100 bg-slate-50/60 text-center">
             <p className="text-[11px] text-slate-400">
-              Chế độ P04 UI Prototype • Kênh thanh toán payOS VietQR trong Bot (Test-Only)
+              Kiểm tra trạng thái thanh toán và giao hàng trước khi xử lý đơn.
             </p>
           </div>
         </div>

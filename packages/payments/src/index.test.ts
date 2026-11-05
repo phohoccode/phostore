@@ -383,6 +383,9 @@ test('customer/admin DTOs omit private values and TEST metrics never advertise l
   const { token: t } = await token(),
     p = await engine.checkout(t, '101', 'dto');
   const page = await engine.list({ limit: 1 });
+  const filtered = await engine.list({ search: p.publicCode });
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.items[0]?.publicCode, p.publicCode);
   const detail = await engine.detail(page.items[0]!.id);
   const serialized = JSON.stringify({
     p,

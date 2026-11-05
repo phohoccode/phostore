@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { getAdminDataProvider, AdminDataProvider, AdminAuthRequiredError } from './admin-data-provider';
+import { ErrorState } from '@/components/ErrorState';
 
 export type AdminRole = 'OWNER' | 'ADMIN';
 export type DataMode = 'LOCAL_REAL_READ';
@@ -17,12 +18,14 @@ export interface AdminUser {
 
 export interface AdminAuthContextType {
   user: AdminUser | null;
-  status: 'loading' | 'authenticated' | 'unauthenticated';
+  status: 'loading' | 'authenticated' | 'unauthenticated' | 'error';
+  retrySession: () => void;
   dataMode: DataMode;
   csrfToken: string | null;
   login: (credentials: {
     email: string;
     password?: string;
+    rememberMe?: boolean;
   }) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   setCsrfToken: (token: string | null) => void;
@@ -34,7 +37,9 @@ const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefin
 export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [csrfToken, setCsrfTokenState] = useState<string | null>(null);
-  const [status, setStatus] = useState<'loading' | 'authenticated' | 'unauthenticated'>('loading');
+  const [status, setStatus] = useState<AdminAuthContextType['status']>('loading');
+  const [sessionAttempt, setSessionAttempt] = useState(0);
+  const retrySession = useCallback(() => { setStatus('loading'); setSessionAttempt(value => value + 1); }, []);
   const router = useRouter();
   const pathname = usePathname();
   const authRedirectingRef = useRef(false);
@@ -42,6 +47,8 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   // Restore session on mount via server cookie check (No tokens stored in localStorage/sessionStorage)
   useEffect(() => {
     let isMounted = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
 
     async function checkSession() {
       try {
@@ -52,9 +59,15 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
             accept: 'application/json',
           },
           cache: 'no-store',
+          signal: controller.signal,
         });
 
         if (!isMounted) return;
+
+        if (!res.ok && res.status !== 401) {
+          setStatus('error');
+          return;
+        }
 
         if (res.ok) {
           const body = await res.json();
@@ -76,8 +89,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         setStatus('unauthenticated');
       } catch {
         if (!isMounted) return;
-        setUser(null);
-        setStatus('unauthenticated');
+        setStatus('error');
       }
     }
 
@@ -85,8 +97,10 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       isMounted = false;
+      clearTimeout(timeout);
+      controller.abort();
     };
-  }, []);
+  }, [sessionAttempt]);
 
   const handleAuthError = useCallback(
     (err: unknown): boolean => {
@@ -97,7 +111,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         // During the initial cookie bootstrap, a data request can race the
         // session probe. Let the probe establish the authoritative state;
         // redirecting here would create a false login loop.
-        if (status === 'loading') return true;
+        if (status === 'loading' || status === 'error') return true;
         if (authRedirectingRef.current) return true;
         authRedirectingRef.current = true;
         setUser(null);
@@ -118,9 +132,11 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     async ({
       email,
       password,
+      rememberMe,
     }: {
       email: string;
       password?: string;
+      rememberMe?: boolean;
     }): Promise<{ success: boolean; error?: string }> => {
       if (!email.trim()) {
         return { success: false, error: 'Vui lòng nhập địa chỉ email quản trị.' };
@@ -138,8 +154,9 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
             'content-type': 'application/json',
             accept: 'application/json',
           },
-          body: JSON.stringify({ email: email.trim(), password }),
+          body: JSON.stringify({ email: email.trim(), password, rememberMe }),
           cache: 'no-store',
+          signal: AbortSignal.timeout(20000),
         });
 
         const body = await res.json().catch(() => ({}));
@@ -157,7 +174,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
               ? 'Cơ sở dữ liệu xác thực phiên hiện không khả dụng.'
               : code === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
               ? 'Không thể xác thực quyền quản trị viên với hệ thống quản trị.'
-              : `Xác thực thất bại (${code}).`;
+              : 'Chưa thể đăng nhập. Vui lòng thử lại sau.';
           return { success: false, error: errorMsg };
         }
 
@@ -180,19 +197,18 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
-    try {
-      await fetch('/api/admin/auth/logout', {
+      const response = await fetch('/api/admin/auth/logout', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
       });
-    } finally {
+      if (!response.ok) throw new Error('LOGOUT_UNAVAILABLE');
       authRedirectingRef.current = true;
       setUser(null);
       setCsrfTokenState(null);
       setStatus('unauthenticated');
       router.push('/login');
-    }
   }, [router]);
 
   const setCsrfToken = useCallback((newToken: string | null) => {
@@ -204,6 +220,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         status,
+        retrySession,
         dataMode: 'LOCAL_REAL_READ',
         csrfToken,
         login,
@@ -243,7 +260,7 @@ export function useAdminDataProvider(): AdminDataProvider {
  * Displays clean loading skeleton while verifying, redirects to /login if unauthenticated.
  */
 export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
-  const { status } = useAdminAuth();
+  const { status, retrySession } = useAdminAuth();
   const router = useRouter();
   const pathname = usePathname();
   const redirectingRef = useRef(false);
@@ -257,6 +274,10 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
       }
     }
   }, [status, router, pathname]);
+
+  if (status === 'error') {
+    return <ErrorState title="Không thể kiểm tra phiên đăng nhập" description="Kết nối đang gián đoạn. Vui lòng thử lại." onRetry={retrySession} />;
+  }
 
   if (status === 'unauthenticated') {
     return (

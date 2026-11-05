@@ -32,7 +32,12 @@ export default tseslint.config(
   {
     files: ['tests/**/*.mjs'],
     languageOptions: {
-      globals: { console: 'readonly', fetch: 'readonly', URL: 'readonly', process: 'readonly' },
+      globals: {
+        console: 'readonly', fetch: 'readonly', URL: 'readonly', process: 'readonly',
+        setTimeout: 'readonly', clearTimeout: 'readonly', AbortSignal: 'readonly',
+        document: 'readonly', window: 'readonly', localStorage: 'readonly', sessionStorage: 'readonly',
+      },
     },
+    rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }] },
   },
 );

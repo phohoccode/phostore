@@ -24,6 +24,10 @@ interface OrdersTableProps {
   initialFilter?: string;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
+  onStatusChange?: (value: string) => void;
+  sortField?: 'createdAt' | 'amountVnd';
+  sortAsc?: boolean;
+  onSortChange?: (field: 'createdAt' | 'amountVnd', asc: boolean) => void;
 }
 
 export function OrdersTable({
@@ -32,13 +36,20 @@ export function OrdersTable({
   initialFilter = 'ALL',
   searchValue,
   onSearchChange,
+  onStatusChange,
+  sortField: externalSortField,
+  sortAsc: externalSortAsc,
+  onSortChange,
 }: OrdersTableProps) {
   const [localSearch, setLocalSearch] = useState('');
   const search = searchValue ?? localSearch;
   const debouncedSearch = useDebouncedValue(search);
-  const [statusFilter, setStatusFilter] = useState<string>(initialFilter);
-  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>('createdAt');
-  const [sortAsc, setSortAsc] = useState(false);
+  const [localStatusFilter, setStatusFilter] = useState<string>(initialFilter);
+  const statusFilter = onStatusChange ? initialFilter : localStatusFilter;
+  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>(externalSortField ?? 'createdAt');
+  const [sortAsc, setSortAsc] = useState(externalSortAsc ?? false);
+  const activeSortField = externalSortField ?? sortField;
+  const activeSortAsc = externalSortAsc ?? sortAsc;
 
   // Filter options
   const filterTabs = [
@@ -52,6 +63,7 @@ export function OrdersTable({
   ];
 
   const filteredOrders = orders.filter((order) => {
+    if (onStatusChange) return true;
     // Search match
     const matchSearch =
       !debouncedSearch.trim() ||
@@ -75,16 +87,16 @@ export function OrdersTable({
   });
 
   // Sort
-  const sortedOrders = [...filteredOrders].sort((a, b) => {
-    if (sortField === 'amountVnd') {
+  const sortedOrders = onSortChange ? filteredOrders : [...filteredOrders].sort((a, b) => {
+    if (activeSortField === 'amountVnd') {
       const amtA = a.amountVnd ?? 0;
       const amtB = b.amountVnd ?? 0;
-      return sortAsc ? amtA - amtB : amtB - amtA;
+      return activeSortAsc ? amtA - amtB : amtB - amtA;
     }
     // Default by date
     const dateA = new Date(a.createdAt).getTime();
     const dateB = new Date(b.createdAt).getTime();
-    return sortAsc ? dateA - dateB : dateB - dateA;
+    return activeSortAsc ? dateA - dateB : dateB - dateA;
   });
 
   return (
@@ -115,7 +127,8 @@ export function OrdersTable({
               <button
                 key={tab.key}
                 type="button"
-                onClick={() => setStatusFilter(tab.key)}
+                aria-pressed={isActive}
+                onClick={() => { setStatusFilter(tab.key); onStatusChange?.(tab.key); }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
                   isActive
                     ? 'bg-slate-900 text-white shadow-xs'
@@ -152,6 +165,7 @@ export function OrdersTable({
             if (onSearchChange) onSearchChange('');
             else setLocalSearch('');
             setStatusFilter('ALL');
+            onStatusChange?.('ALL');
           }}
         />
       ) : (
@@ -168,36 +182,30 @@ export function OrdersTable({
                     <th scope="col" className="py-3 px-4 text-center">SL</th>
                     <th
                       scope="col"
+                      aria-sort={activeSortField === 'amountVnd' ? (activeSortAsc ? 'ascending' : 'descending') : 'none'}
                       className="py-3 px-4 cursor-pointer hover:text-slate-800"
-                      onClick={() => {
-                        if (sortField === 'amountVnd') setSortAsc(!sortAsc);
-                        else {
-                          setSortField('amountVnd');
-                          setSortAsc(false);
-                        }
-                      }}
                     >
-                      <div className="flex items-center gap-1">
+                      <button type="button" className="flex items-center gap-1 uppercase" onClick={() => {
+                        const nextAsc = activeSortField === 'amountVnd' ? !activeSortAsc : false;
+                        setSortField('amountVnd'); setSortAsc(nextAsc); onSortChange?.('amountVnd', nextAsc);
+                      }}>
                         <span>Số tiền</span>
                         <ArrowUpDown className="w-3 h-3" />
-                      </div>
+                      </button>
                     </th>
                     <th scope="col" className="py-3 px-4">Trạng thái</th>
                     <th
                       scope="col"
+                      aria-sort={activeSortField === 'createdAt' ? (activeSortAsc ? 'ascending' : 'descending') : 'none'}
                       className="py-3 px-4 cursor-pointer hover:text-slate-800"
-                      onClick={() => {
-                        if (sortField === 'createdAt') setSortAsc(!sortAsc);
-                        else {
-                          setSortField('createdAt');
-                          setSortAsc(false);
-                        }
-                      }}
                     >
-                      <div className="flex items-center gap-1">
+                      <button type="button" className="flex items-center gap-1 uppercase" onClick={() => {
+                        const nextAsc = activeSortField === 'createdAt' ? !activeSortAsc : false;
+                        setSortField('createdAt'); setSortAsc(nextAsc); onSortChange?.('createdAt', nextAsc);
+                      }}>
                         <span>Thời gian</span>
                         <ArrowUpDown className="w-3 h-3" />
-                      </div>
+                      </button>
                     </th>
                     <th scope="col" className="py-3 px-4 text-right">Chi tiết</th>
                   </tr>
@@ -224,7 +232,7 @@ export function OrdersTable({
                             {order.publicCode}
                           </div>
                           <div className="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
-                            <span>payOS VietQR</span>
+                            <span>{order.paymentChannel || 'Chưa xác định'}{order.paymentMode === 'TEST' ? ' (Kiểm thử)' : ''}</span>
                             <span className="text-slate-300">•</span>
                             <Link
                               href={`/fulfillment?order=${order.publicCode}`}
@@ -232,7 +240,7 @@ export function OrdersTable({
                               className="text-brand-600 hover:text-brand-700 hover:underline font-medium"
                               title="Mở tiến trình vận hành mua & giao"
                             >
-                              Vận hành P05
+                              Vận hành
                             </Link>
                           </div>
                         </td>
@@ -254,7 +262,7 @@ export function OrdersTable({
 
                         {/* Amount */}
                         <td className="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">
-                          {formatCurrencyVnd(order.amountVnd)}
+                          {formatCurrencyVnd(order.amountVnd, 'Chưa xác định')}
                         </td>
 
                         {/* Status Badge */}
@@ -307,7 +315,7 @@ export function OrdersTable({
                       {order.publicCode}
                     </span>
                     <span className="ml-2 text-[10px] text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">
-                      payOS QR (Test)
+                      {order.paymentChannel || 'Chưa xác định'}{order.paymentMode === 'TEST' ? ' (Kiểm thử)' : ''}
                     </span>
                   </div>
                   <OrderStatusBadge status={order.status} />
@@ -325,14 +333,14 @@ export function OrdersTable({
                 <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-slate-900 text-sm">
-                      {formatCurrencyVnd(order.amountVnd)}
+                      {formatCurrencyVnd(order.amountVnd, 'Chưa xác định')}
                     </span>
                     <Link
                       href={`/fulfillment?order=${order.publicCode}`}
                       onClick={(e) => e.stopPropagation()}
                       className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 hover:underline"
                     >
-                      Vận hành P05 →
+                      Vận hành →
                     </Link>
                   </div>
                   <span className="text-slate-400 text-[11px] flex items-center gap-1">

@@ -33,6 +33,9 @@ export default function CustomersPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedCustomer, setSelectedCustomer] = useState<AdminCustomer | null>(null);
+  const [customerDetail, setCustomerDetail] = useState<Awaited<ReturnType<typeof dataProvider.getCustomer>> | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const hasLoadedCustomersRef = React.useRef(false);
   const previousSearchRef = React.useRef(debouncedSearch);
 
@@ -56,8 +59,8 @@ export default function CustomersPage() {
           customerLabel: c.customerRef,
           username: c.customerRef,
           totalOrders: c.orderCount,
-          totalSpentVnd: c.liveSpendVnd ?? 0,
-          lastOrderAt: c.createdAt || new Date().toISOString(),
+          totalSpentVnd: c.liveSpendVnd,
+          lastOrderAt: c.createdAt,
           status: 'ACTIVE',
         }));
 
@@ -93,8 +96,22 @@ export default function CustomersPage() {
     };
   }, [fetchCustomers, debouncedSearch, page]);
 
-  const totalSpentAll = customers.reduce((acc, c) => acc + (c.totalSpentVnd || 0), 0);
+  const knownSpent = customers.every((customer) => customer.totalSpentVnd !== null);
+  const totalSpentAll = knownSpent ? customers.reduce((acc, c) => acc + (c.totalSpentVnd ?? 0), 0) : null;
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
+  const openCustomer = async (customer: AdminCustomer) => {
+    setSelectedCustomer(customer);
+    setCustomerDetail(null);
+    setDetailLoading(true);
+    try {
+      setCustomerDetail(await dataProvider.getCustomer(customer.id));
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      setError('Không thể tải chi tiết khách hàng.');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
 
   return (
     <AdminShell
@@ -178,7 +195,7 @@ export default function CustomersPage() {
                 <div>
                   <p className="text-xs text-slate-500 font-medium">Tổng chi tiêu trang này</p>
                   <p className="text-xl font-bold text-emerald-700 mt-1">
-                    {formatCurrencyVnd(totalSpentAll)}
+                    {formatCurrencyVnd(totalSpentAll, 'Chưa xác định')}
                   </p>
                 </div>
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -196,12 +213,12 @@ export default function CustomersPage() {
                     <th className="py-3 px-4">Bảo mật</th>
                     <th className="py-3 px-4 text-center">Số đơn</th>
                     <th className="py-3 px-4 text-right">Tổng chi tiêu</th>
-                    <th className="py-3 px-4">Đơn gần nhất</th>
+                    <th className="py-3 px-4">Ngày tạo hồ sơ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {customers.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={c.id} onClick={() => void openCustomer(c)} className="hover:bg-slate-50/60 transition-colors cursor-pointer">
                       <td className="py-3.5 px-4 font-medium text-slate-900">
                         {c.customerLabel}
                       </td>
@@ -215,7 +232,7 @@ export default function CustomersPage() {
                         {c.totalOrders}
                       </td>
                       <td className="py-3.5 px-4 text-right font-semibold text-emerald-700">
-                        {formatCurrencyVnd(c.totalSpentVnd)}
+                        {formatCurrencyVnd(c.totalSpentVnd, 'Chưa xác định')}
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 text-[11px]">
                         <span className="inline-flex items-center gap-1">
@@ -255,6 +272,26 @@ export default function CustomersPage() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+        {selectedCustomer && (
+          <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Chi tiết khách hàng">
+            <button type="button" aria-label="Đóng chi tiết khách hàng" className="absolute inset-0 bg-slate-900/40" onClick={() => setSelectedCustomer(null)} />
+            <aside className="relative w-full max-w-lg bg-white shadow-2xl p-6 overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+                <h2 className="text-base font-bold text-slate-900">Chi tiết khách hàng</h2>
+                <button type="button" aria-label="Đóng chi tiết khách hàng" onClick={() => setSelectedCustomer(null)} className="text-slate-500">Đóng</button>
+              </div>
+              {detailLoading && <p className="py-6 text-sm text-slate-500">Đang tải chi tiết...</p>}
+              {!detailLoading && customerDetail && <div className="space-y-4 py-5 text-sm">
+                <p className="font-mono text-slate-800">{customerDetail.customerRef}</p>
+                <p>Số đơn: <strong>{customerDetail.orderCount}</strong></p>
+                <p>Đơn đã thanh toán: <strong>{customerDetail.paidOrderCount}</strong></p>
+                <p>Chi tiêu live: <strong>{formatCurrencyVnd(customerDetail.liveSpendVnd, 'Chưa xác định')}</strong></p>
+                <h3 className="font-semibold text-slate-800">Đơn gần đây</h3>
+                {customerDetail.recentOrders.length === 0 ? <p className="text-slate-500">Chưa có đơn hàng.</p> : customerDetail.recentOrders.map((order) => <p key={order.id} className="font-mono text-xs">{order.publicCode}</p>)}
+              </div>}
+            </aside>
           </div>
         )}
       </div>

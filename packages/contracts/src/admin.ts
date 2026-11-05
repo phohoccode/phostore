@@ -108,6 +108,8 @@ export type AdminOverviewDto = {
   range: { from: string; to: string; timeZone: 'Asia/Ho_Chi_Minh' };
   orders: { total: number; paid: number; delivered: number; attention: number };
   paidAmountVnd: { test: number; live: number; unknown: number | null };
+  estimatedSupplierCostVnd: number | null;
+  estimatedGrossProfitVnd: number | null;
   supplierBalance: CatalogWalletDto;
   workerState: 'UNKNOWN' | 'ONLINE' | 'OFFLINE' | 'DEGRADED';
   dataUpdatedAt: string;
@@ -126,6 +128,10 @@ export type AdminSettingsDto = {
     supplierDataMaxAgeSeconds: number;
   } | null;
   updatedAt: string | null;
+};
+
+export type AdminSettingsPatch = {
+  salesMaintenance: boolean;
 };
 
 export type AdminRangeQuery = { from?: string; to?: string };

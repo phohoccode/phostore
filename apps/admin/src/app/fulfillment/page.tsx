@@ -57,6 +57,7 @@ function FulfillmentContent() {
     attentionCount: 0,
     totalProcessedCount: 0,
   });
+  const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState(orderParam || '');
@@ -70,7 +71,7 @@ function FulfillmentContent() {
     setIsLoading(true);
     setError(null);
     try {
-      const [pageRes, metricsRes] = await Promise.all([
+      const [pageRes, metricsRes, healthRes] = await Promise.all([
         dataProvider.getFulfillments(
           {
             page: currentPage,
@@ -80,6 +81,7 @@ function FulfillmentContent() {
           { signal }
         ),
         dataProvider.getFulfillmentMetrics({ signal }),
+        dataProvider.getFulfillmentHealth({ signal }),
       ]);
 
       const mapped: FulfillmentUiRow[] = pageRes.items.map((i) => ({
@@ -87,13 +89,13 @@ function FulfillmentContent() {
         orderId: i.orderId,
         publicCode: i.publicCode,
         productTitle: i.productTitle,
-        customerTg: 'Khách hàng',
+        customerTg: 'Chưa cung cấp',
         quantity: i.quantity,
-        amountVnd: 0,
+        amountVnd: null,
         paymentState: i.paymentStatus,
-        purchaseState: (i.purchaseStatus as any) || 'NOT_STARTED',
-        deliveryState: i.purchaseStatus === 'DELIVERED' ? 'DELIVERED' : i.purchaseStatus === 'DELIVERY_FAILED' ? 'DELIVERY_FAILED' : 'NOT_STARTED',
-        mode: (i.mode as any) || 'TEST',
+        purchaseState: ['NOT_STARTED','QUEUED','PURCHASING','RECONCILING','PURCHASE_FAILED'].includes(i.purchaseStatus) ? i.purchaseStatus as any : 'CONFIRMED',
+        deliveryState: i.purchaseStatus === 'DELIVERING' ? 'DELIVERING' : i.purchaseStatus === 'DELIVERED' ? 'DELIVERED' : i.purchaseStatus === 'DELIVERY_FAILED' ? 'DELIVERY_FAILED' : i.purchaseStatus === 'DELIVERY_UNCERTAIN' ? 'DELIVERY_UNCERTAIN' : i.purchaseStatus === 'READY_TO_DELIVER' ? 'READY' : 'NOT_STARTED',
+        mode: i.mode,
         needsAttention: i.needsAttention,
         safeReasonCode: i.safeReasonCode,
         supplierRef: i.supplierOrderRefRedacted,
@@ -107,12 +109,13 @@ function FulfillmentContent() {
       setTotalCount(pageRes.total);
 
       setSummary({
-        queuedCount: 0,
-        purchasingCount: 0,
+        queuedCount: healthRes.purchaseQueued,
+        purchasingCount: healthRes.purchaseReconciling,
         deliveredCount: metricsRes.deliveredCount,
         attentionCount: metricsRes.reviewCount,
         totalProcessedCount: metricsRes.purchasedCount,
       });
+      setHealthMode(healthRes.mode);
       setIsLoading(false);
     } catch (err: unknown) {
       if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -142,9 +145,24 @@ function FulfillmentContent() {
     );
   }, [rows, debouncedSearchQuery]);
 
-  const handleOpenDetail = (row: FulfillmentUiRow) => {
+  const handleOpenDetail = async (row: FulfillmentUiRow) => {
     setSelectedRow(row);
     setIsDrawerOpen(true);
+    try {
+      const detail = await dataProvider.getFulfillment(row.orderId);
+      setSelectedRow(current => current?.id === row.id ? {
+        ...current,
+        timeline: detail.events.map((event) => ({
+          step: event.kind,
+          time: event.createdAt,
+          status: event.nextState?.includes('FAILED') ? 'failed' : event.nextState === detail.purchaseStatus ? 'completed' : 'pending',
+          note: event.reasonCode ?? undefined,
+        })),
+      } : current);
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      setSelectedRow(current => current?.id === row.id ? { ...current, safeReasonCode: 'DETAIL_UNAVAILABLE', safeReasonMessage: 'Không thể tải chi tiết vận hành.' } : current);
+    }
   };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
@@ -152,7 +170,7 @@ function FulfillmentContent() {
   return (
     <AdminShell
       title="Mua hàng SumiStore & Giao tin Bot"
-      subtitle="Quản lý chu trình mua sỉ đối tác và gửi mã thẻ qua Telegram (Real Data)"
+      subtitle="Quản lý chu trình mua sỉ đối tác và gửi mã thẻ qua Telegram "
       fulfillmentAttentionCount={summary.attentionCount}
       isLoading={isLoading}
     >
@@ -197,8 +215,8 @@ function FulfillmentContent() {
               />
               <KpiCard
                 title="Chế độ Mua hàng"
-                value="TEST SIMULATION"
-                subtext="Môi trường Sandbox Nội bộ"
+                value={healthMode === 'TEST' ? 'Kiểm thử' : healthMode === 'DISABLED' ? 'Đã tắt' : 'Chưa xác minh'}
+                subtext={healthMode === 'TEST' ? 'Chưa bật mua hàng thật' : 'Chưa xử lý mua hàng mới'}
                 icon={Clock}
                 variant="default"
               />

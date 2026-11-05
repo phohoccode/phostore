@@ -8,6 +8,7 @@ import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { AdminReadRepository } from './admin-read-model.js';
 import { describeDatabase } from '@sumistore/database';
 import { bootstrapAdminOwner } from './admin-bootstrap.js';
+import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 
 loadEnvFile();
 const env = parseEnv();
@@ -77,20 +78,67 @@ const app = createApi({
   ...(catalog
     ? { adminRead: new AdminReadRepository(catalog.pool, env.SUPPLIER_DATA_MAX_AGE_SECONDS) }
     : {}),
-  adminSettings: () => ({
-    available: true,
-    values: {
-      integrationMode: env.INTEGRATION_MODE,
-      salesMaintenance: env.SALES_MAINTENANCE,
-      salesEnabled: env.SALES_ENABLED,
-      livePurchaseEnabled: env.LIVE_PURCHASE_ENABLED,
-      payosLiveEnabled: env.PAYOS_LIVE_ENABLED,
-      botPollingEnabled: env.BOT_POLLING_ENABLED,
-      catalogSyncIntervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
-      supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
-    },
-    updatedAt: new Date().toISOString(),
-  }),
+  adminSettings: async (): Promise<AdminSettingsDto> => {
+    const override = catalog
+      ? (
+          await catalog.pool.query(
+            "SELECT value,updated_at FROM settings WHERE key='sales_maintenance' LIMIT 1",
+          )
+        ).rows[0]
+      : undefined;
+    const salesMaintenance =
+      override?.value && typeof override.value === 'object' && 'enabled' in override.value
+        ? Boolean((override.value as { enabled: unknown }).enabled)
+        : env.SALES_MAINTENANCE;
+    return {
+      available: true,
+      values: {
+        integrationMode: env.INTEGRATION_MODE,
+        salesMaintenance,
+        salesEnabled: env.SALES_ENABLED,
+        livePurchaseEnabled: env.LIVE_PURCHASE_ENABLED,
+        payosLiveEnabled: env.PAYOS_LIVE_ENABLED,
+        botPollingEnabled: env.BOT_POLLING_ENABLED,
+        catalogSyncIntervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
+        supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+      },
+      updatedAt: override?.updated_at ? new Date(override.updated_at).toISOString() : null,
+    };
+  },
+  updateAdminSettings: async (
+    patch: AdminSettingsPatch,
+    subject: string,
+  ): Promise<AdminSettingsDto> => {
+    if (!catalog) throw new Error('SETTINGS_WRITE_UNAVAILABLE');
+    await catalog.pool.query(
+      `INSERT INTO settings(key,value,updated_by) SELECT 'sales_maintenance',jsonb_build_object('enabled',$1::boolean),id FROM admin_users WHERE auth_subject=$2 AND active=true
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()`,
+      [patch.salesMaintenance, subject],
+    );
+    await catalog.pool.query(
+      `INSERT INTO audit_logs(admin_user_id,action,aggregate_type,metadata) SELECT id,'ADMIN_SETTINGS_UPDATED','settings',jsonb_build_object('key','sales_maintenance') FROM admin_users WHERE auth_subject=$1 AND active=true`,
+      [subject],
+    );
+    const override = (
+      await catalog.pool.query(
+        "SELECT value,updated_at FROM settings WHERE key='sales_maintenance' LIMIT 1",
+      )
+    ).rows[0];
+    return {
+      available: true,
+      values: {
+        integrationMode: env.INTEGRATION_MODE,
+        salesMaintenance: Boolean((override.value as { enabled: unknown }).enabled),
+        salesEnabled: env.SALES_ENABLED,
+        livePurchaseEnabled: env.LIVE_PURCHASE_ENABLED,
+        payosLiveEnabled: env.PAYOS_LIVE_ENABLED,
+        botPollingEnabled: env.BOT_POLLING_ENABLED,
+        catalogSyncIntervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
+        supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+      },
+      updatedAt: new Date(override.updated_at).toISOString(),
+    };
+  },
   ...(payments ? { payments } : {}),
   catalog: catalog ? { repository: catalog.repository, sync: catalog.sync } : undefined,
   ...(catalog

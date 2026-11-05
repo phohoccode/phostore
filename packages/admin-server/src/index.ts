@@ -7,6 +7,7 @@ import type {
   AdminOrderPage,
   AdminOverviewDto,
   AdminSettingsDto,
+  AdminSettingsPatch,
   CatalogCategoryDto,
   CatalogHealthDto,
   CatalogProductDto,
@@ -82,7 +83,12 @@ export type CatalogSyncInput =
   | { kind: 'PRODUCT'; productId: string }
   | { kind: 'PARTIAL'; search?: string; categoryId?: string; inStockOnly?: boolean };
 export type CatalogSyncStart = { id: string; status: 'RUNNING' };
-export type PaymentQuery = { page?: number; limit?: number; status?: PaymentStatus };
+export type PaymentQuery = {
+  page?: number;
+  limit?: number;
+  status?: PaymentStatus;
+  search?: string;
+};
 export type FulfillmentQuery = {
   page?: number;
   limit?: number;
@@ -96,6 +102,8 @@ export type AdminOrderListQuery = {
   search?: string;
   from?: string;
   to?: string;
+  sort?: 'createdAt' | 'amountVnd';
+  direction?: 'asc' | 'desc';
 };
 export type AdminCustomerListQuery = {
   page?: number;
@@ -377,6 +385,11 @@ export class AdminServerClient {
   }
   async getSettings(): Promise<AdminSettingsDto> {
     return this.get('/admin/settings');
+  }
+  async updateSettings(patch: AdminSettingsPatch): Promise<AdminSettingsDto> {
+    if (typeof patch.salesMaintenance !== 'boolean')
+      throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
+    return this.request('PATCH', '/admin/settings', undefined, patch);
   }
 }
 

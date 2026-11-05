@@ -1,6 +1,7 @@
 node_modules/
 .pnpm-store/
 .next/
+.next-qa/
 dist/
 build/
 coverage/
@@ -14,3 +15,6 @@ coverage/
 secrets/
 *.tsbuildinfo
 .turbo/
+.qa-artifacts/
+test-results/
+playwright-report/

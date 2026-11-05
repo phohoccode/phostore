@@ -70,6 +70,7 @@ export function PaymentDetailDrawer({
   };
 
   const handleCopyRef = () => {
+    if (!payment.safeTransactionRef) return;
     navigator.clipboard?.writeText(payment.safeTransactionRef);
     setCopiedRef(true);
     setTimeout(() => setCopiedRef(false), 2000);
@@ -116,7 +117,7 @@ export function PaymentDetailDrawer({
                   </span>
                 )}
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wider">
-                  Test-Only
+                  {payment.isTestMode ? 'Kiểm thử' : 'Live'}
                 </span>
               </div>
               <p className="text-xs text-slate-400 flex items-center gap-1">
@@ -171,7 +172,7 @@ export function PaymentDetailDrawer({
                 <div className="p-3 rounded-xl bg-white/90 border border-rose-200 text-xs text-slate-800 space-y-2">
                   <div className="font-semibold text-rose-900 flex items-center gap-1.5">
                     <Info className="w-4 h-4 text-rose-600" />
-                    Nguyên tắc bất biến P00 ARCHITECTURE:
+                    Nguyên tắc an toàn giao dịch:
                   </div>
                   <p className="text-slate-700 leading-relaxed text-[11px]">
                     <strong>Không thử mua lại mù quáng:</strong> Khi giao dịch chưa xác định rõ ràng trạng thái thanh toán hoặc có sự sai lệch số tiền/chữ ký, hệ thống <em>tuyệt đối không gửi lại lệnh POST sang SumiStore</em> để ngăn ngừa rủi ro trừ tiền kép (double debit).
@@ -218,7 +219,7 @@ export function PaymentDetailDrawer({
                   <span className="text-slate-400 text-[11px]">Mã tham chiếu rút gọn:</span>
                   <div className="flex items-center gap-1.5 mt-0.5">
                     <code className="font-mono text-xs text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded">
-                      {payment.safeTransactionRef}
+                      {payment.safeTransactionRef || 'Chưa có mã tham chiếu'}
                     </code>
                     <button
                       type="button"
@@ -234,13 +235,13 @@ export function PaymentDetailDrawer({
                 <div>
                   <span className="text-slate-400 text-[11px]">payOS Order Code:</span>
                   <p className="font-mono text-slate-700 mt-0.5">
-                    {payment.payosOrderCode}
+                      {payment.payosOrderCode ?? 'Chưa cung cấp'}
                   </p>
                 </div>
                 <div>
                   <span className="text-slate-400 text-[11px]">payOS Payment Link ID:</span>
                   <p className="font-mono text-slate-700 mt-0.5 truncate">
-                    {payment.payosPaymentLinkId}
+                      {payment.payosPaymentLinkId ?? 'Chưa cung cấp'}
                   </p>
                 </div>
               </div>
@@ -252,7 +253,7 @@ export function PaymentDetailDrawer({
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                     <Truck className="w-4 h-4 text-brand-600" />
-                    Trạng thái Vận hành P05 (Onward Fulfillment)
+                    Trạng thái vận hành đơn
                   </span>
                   <Link
                     href={`/fulfillment?order=${payment.orderCode}`}
@@ -263,7 +264,7 @@ export function PaymentDetailDrawer({
                   </Link>
                 </div>
                 <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Đơn hàng đã được xác minh thanh toán thành công (TEST mode). Tác vụ mua hàng và gửi key đang được quản lý tại trang Vận hành đơn.
+                  Đơn hàng đã được xác minh thanh toán theo trạng thái backend. Tác vụ mua hàng và giao tin được quản lý tại trang Vận hành đơn.
                 </p>
               </div>
             )}
@@ -279,11 +280,11 @@ export function PaymentDetailDrawer({
                 {/* SHA-256 HMAC Checksum */}
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
                   <div className="flex items-center gap-2">
-                    <FileCheck2 className={`w-4 h-4 ${payment.isChecksumVerified ? 'text-emerald-600' : 'text-amber-600'}`} />
+                    <FileCheck2 className={`w-4 h-4 ${payment.isChecksumVerified === true ? 'text-emerald-600' : 'text-slate-400'}`} />
                     <div>
                       <span className="font-semibold text-slate-800">Chữ ký số Webhook (HMAC SHA-256)</span>
                       <p className="text-[11px] text-slate-500">
-                        {payment.isChecksumVerified
+                        {payment.isChecksumVerified === true
                           ? 'Đã xác thực chữ ký SHA-256 hợp lệ với CHECKSUM_KEY'
                           : 'Chưa xác thực hoặc chữ ký webhook không trùng khớp'}
                       </p>
@@ -291,12 +292,12 @@ export function PaymentDetailDrawer({
                   </div>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      payment.isChecksumVerified
+                      payment.isChecksumVerified === true
                         ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
                         : 'bg-rose-100 text-rose-800 border-rose-200'
                     }`}
                   >
-                    {payment.isChecksumVerified ? 'Hợp lệ' : 'Chưa đạt'}
+                    {payment.isChecksumVerified === true ? 'Hợp lệ' : 'Chưa xác minh'}
                   </span>
                 </div>
 
@@ -311,8 +312,12 @@ export function PaymentDetailDrawer({
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
-                    Đã khóa 1-lần
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                    payment.isIdempotentProcessed === true
+                      ? 'bg-blue-100 text-blue-800 border-blue-200'
+                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}>
+                    {payment.isIdempotentProcessed === true ? 'Đã ghi nhận' : payment.isIdempotentProcessed === false ? 'Chưa ghi nhận' : 'Chưa xác minh'}
                   </span>
                 </div>
               </div>
@@ -322,12 +327,15 @@ export function PaymentDetailDrawer({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  Quy trình Thanh toán & Chuyển giao P05
+                  Quy trình thanh toán và chuyển giao
                 </h4>
                 <span className="text-[11px] text-slate-400 font-mono">Giờ ICT (UTC+7)</span>
               </div>
 
               <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                {payment.detailLoading && <p className="text-xs text-slate-500">Đang tải chi tiết...</p>}
+                {payment.detailError && <p className="text-xs text-rose-700">{payment.detailError}</p>}
+                {!payment.detailLoading && !payment.detailError && payment.timeline.length === 0 && <p className="text-xs text-slate-500">Chưa có sự kiện xử lý.</p>}
                 {payment.timeline.map((step, idx) => {
                   const isDone = step.status === 'completed';
                   const isFail = step.status === 'failed';
@@ -390,7 +398,7 @@ export function PaymentDetailDrawer({
                 Nguyên tắc Bảo mật Giao diện Admin:
               </div>
               <p>
-                Giao diện không hiển thị CHECKSUM_KEY, API_KEY hoặc raw webhook payload. Mọi hành động giả lập chỉ diễn ra trong bộ nhớ cục bộ UI (P04 Prototype).
+                Thông tin bí mật và raw webhook payload không hiển thị trong giao diện quản trị.
               </p>
             </div>
           </div>
@@ -398,7 +406,7 @@ export function PaymentDetailDrawer({
           {/* Footer */}
           <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-xs">
             <span className="text-slate-400 text-[11px]">
-              P04 UI Prototype • payOS Test Mode
+              {payment.isTestMode ? 'Thanh toán kiểm thử nội bộ' : 'Thanh toán live'}
             </span>
             <button
               type="button"
@@ -413,4 +421,3 @@ export function PaymentDetailDrawer({
     </div>
   );
 }
-

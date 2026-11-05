@@ -6,6 +6,7 @@ import {
   AdminSessionSecurityError,
 } from '@sumistore/admin-server';
 import type { CatalogSyncInput, CatalogProductPatch } from '@/lib/admin-data-provider';
+import type { AdminSettingsPatch } from '@sumistore/contracts';
 import {
   authenticateAndEstablishSession,
   getAdminSessionManager,
@@ -182,8 +183,9 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
       const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
       const status = searchParams.get('status') as any;
+      const search = searchParams.get('search') || undefined;
 
-      const data = await client.listPayments({ page, limit, status });
+      const data = await client.listPayments({ page, limit, status, search });
       return successResponse(data, requestId);
     }
 
@@ -200,8 +202,9 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
     if (routeKey === 'payments/reconciliation') {
       const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
       const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+      const search = searchParams.get('search') || undefined;
 
-      const data = await client.getPaymentReconciliation({ page, limit });
+      const data = await client.getPaymentReconciliation({ page, limit, search });
       return successResponse(data, requestId);
     }
 
@@ -255,8 +258,10 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       const search = searchParams.get('search') || undefined;
       const from = searchParams.get('from') || undefined;
       const to = searchParams.get('to') || undefined;
+      const sort = searchParams.get('sort') as 'createdAt' | 'amountVnd' | undefined;
+      const direction = searchParams.get('direction') as 'asc' | 'desc' | undefined;
 
-      const data = await client.listOrders({ page, limit, status, search, from, to });
+      const data = await client.listOrders({ page, limit, status, search, from, to, sort, direction });
       return successResponse(data, requestId);
     }
 
@@ -361,12 +366,15 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
         return errorResponse(400, 'TOKEN_INJECTION_PROHIBITED', requestId);
       }
 
-      const { email, password } = body as { email?: unknown; password?: unknown };
+      const { email, password, rememberMe } = body as { email?: unknown; password?: unknown; rememberMe?: unknown };
       if (typeof email !== 'string' || typeof password !== 'string') {
         return errorResponse(400, 'CREDENTIALS_REQUIRED', requestId);
       }
 
-      const loginResult = await authenticateAndEstablishSession({ email, password });
+      if (rememberMe !== undefined && typeof rememberMe !== 'boolean') {
+        return errorResponse(400, 'INVALID_SESSION_PREFERENCE', requestId);
+      }
+      const loginResult = await authenticateAndEstablishSession({ email, password, rememberMe });
 
       const responseHeaders = new Headers();
       responseHeaders.append('set-cookie', loginResult.sessionCookie);
@@ -388,7 +396,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
           ? 401
           : msg === 'ADMIN_ACCESS_DENIED'
           ? 403
-          : msg === 'AUTH_PROVIDER_UNCONFIGURED' || msg === 'AUTH_DATABASE_UNAVAILABLE' || msg === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
+          : msg === 'AUTH_PROVIDER_UNCONFIGURED' || msg === 'AUTH_PROVIDER_UNAVAILABLE' || msg === 'AUTH_PROVIDER_MALFORMED_RESPONSE' || msg === 'AUTH_DATABASE_UNAVAILABLE' || msg === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
           ? 503
           : 400;
       return errorResponse(status, msg, requestId);
@@ -401,12 +409,16 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       return errorResponse(403, 'ORIGIN_INVALID', requestId);
     }
 
-    const expiredCookies = await revokeSession(request);
-    const responseHeaders = new Headers();
-    for (const cookie of expiredCookies) {
-      responseHeaders.append('set-cookie', cookie);
+    try {
+      const expiredCookies = await revokeSession(request);
+      const responseHeaders = new Headers();
+      for (const cookie of expiredCookies) {
+        responseHeaders.append('set-cookie', cookie);
+      }
+      return successResponse({ success: true }, requestId, responseHeaders);
+    } catch {
+      return errorResponse(503, 'AUTH_DATABASE_UNAVAILABLE', requestId);
     }
-    return successResponse({ success: true }, requestId, responseHeaders);
   }
 
   // --- MUTATION PROTECTION CHO CÁC ROUTE POST DỮ LIỆU ---
@@ -478,7 +490,26 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
     return errorResponse(413, 'BODY_TOO_LARGE', requestId);
   }
 
-  // PATCH /catalog/products/:id
+    // PATCH /settings
+    if (path.length === 1 && path[0] === 'settings') {
+      const manager = getAdminSessionManager();
+      await manager.protectMutation({
+        cookieHeader: extractCookieHeader(request),
+        csrfToken: request.headers.get('x-csrf-token'),
+        origin: request.headers.get('origin'),
+        expectedOrigin: getExpectedOrigin(request),
+        method: 'PATCH',
+      });
+      const contentType = request.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const body = (await request.json().catch(() => ({}))) as AdminSettingsPatch;
+      if (!body || typeof body.salesMaintenance !== 'boolean') return errorResponse(400, 'INVALID_SETTINGS_PATCH', requestId);
+      const { client } = await getAuthenticatedServerClient(request);
+      const data = await client.updateSettings(body);
+      return successResponse(data, requestId);
+    }
+
+    // PATCH /catalog/products/:id
   if (path[0] === 'catalog' && path[1] === 'products' && path.length === 3) {
     const id = path[2];
     if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_PRODUCT_ID', requestId);

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { AdminSettingsDto } from '@sumistore/contracts';
+import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 import {
   AdminReadRepository,
   type AdminCustomerQuery,
@@ -35,7 +35,13 @@ const pageQuery = z.object({
   from: date.optional(),
   to: date.optional(),
 });
-const orderQuery = pageQuery.extend({ status: z.enum(statuses).optional() }).strict();
+const orderQuery = pageQuery
+  .extend({
+    status: z.enum(statuses).optional(),
+    sort: z.enum(['createdAt', 'amountVnd']).optional(),
+    direction: z.enum(['asc', 'desc']).optional(),
+  })
+  .strict();
 const customerQuery = pageQuery.strict();
 const overviewQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
 const idQuery = z.object({ id: z.string().uuid() });
@@ -70,7 +76,9 @@ function range(input: { from?: string | undefined; to?: string | undefined }): {
 
 export type AdminReadRouteOptions = {
   repository?: AdminReadRepository | undefined;
-  settings?: (() => AdminSettingsDto) | undefined;
+  settings?: (() => AdminSettingsDto | Promise<AdminSettingsDto>) | undefined;
+  updateSettings?:
+    ((patch: AdminSettingsPatch, subject: string) => Promise<AdminSettingsDto>) | undefined;
 };
 
 function unavailable(
@@ -159,7 +167,29 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
     }
   });
   app.get('/settings', async (request) => ({
-    data: options.settings?.() ?? { available: false, values: null, updatedAt: null },
+    data: (await options.settings?.()) ?? { available: false, values: null, updatedAt: null },
     requestId: request.id,
   }));
+  app.patch('/settings', async (request, reply) => {
+    if (request.adminIdentity?.role !== 'owner')
+      return reply
+        .code(403)
+        .send({ error: { code: 'ADMIN_OWNER_REQUIRED' }, requestId: request.id });
+    const parsed = z.object({ salesMaintenance: z.boolean() }).strict().safeParse(request.body);
+    if (!parsed.success || !options.updateSettings)
+      return reply.code(parsed.success ? 503 : 400).send({
+        error: { code: parsed.success ? 'SETTINGS_WRITE_UNAVAILABLE' : 'INVALID_SETTINGS_PATCH' },
+        requestId: request.id,
+      });
+    try {
+      return {
+        data: await options.updateSettings(parsed.data, request.adminIdentity.subject),
+        requestId: request.id,
+      };
+    } catch {
+      return reply
+        .code(503)
+        .send({ error: { code: 'SETTINGS_WRITE_FAILED' }, requestId: request.id });
+    }
+  });
 }

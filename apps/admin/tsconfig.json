@@ -1,6 +1,10 @@
 {
   "compilerOptions": {
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -18,13 +22,28 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"],
-      "@sumistore/contracts": ["../../packages/contracts/src/index.ts"],
-      "@sumistore/database/pool": ["../../packages/database/dist/pool.js"],
-      "@sumistore/admin-server": ["../../packages/admin-server/dist/index.js"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@sumistore/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@sumistore/database/pool": [
+        "../../packages/database/dist/pool.js"
+      ],
+      "@sumistore/admin-server": [
+        "../../packages/admin-server/dist/index.js"
+      ]
     }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next-qa/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }
-

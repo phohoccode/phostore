@@ -37,14 +37,18 @@ export function AdminHeader({
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
+    setLogoutError(null);
     try {
       await logout();
+      setShowUserMenu(false);
+    } catch {
+      setLogoutError('Chưa thể đăng xuất. Vui lòng thử lại.');
     } finally {
       setIsLoggingOut(false);
-      setShowUserMenu(false);
     }
   };
 
@@ -76,18 +80,12 @@ export function AdminHeader({
               <ChevronRight className="w-3 h-3 text-slate-300" />
               <span className="text-slate-600 truncate">{title}</span>
             </div>
-            {isLoading && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-brand-700 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-full animate-pulse shrink-0">
-                <Loader2 className="w-3 h-3 animate-spin text-brand-600" />
-                Đang tải...
-              </span>
-            )}
           </div>
-          {subtitle && (
+          {/* {subtitle && (
             <h1 className="text-sm font-semibold text-slate-800 truncate hidden sm:block">
               {subtitle}
             </h1>
-          )}
+          )} */}
         </div>
       </div>
 
@@ -183,6 +181,7 @@ export function AdminHeader({
               </div>
 
               <div className="pt-2">
+                {logoutError && <p role="alert" className="text-xs text-rose-600 px-3 py-2">{logoutError}</p>}
                 <button
                   type="button"
                   onClick={handleLogout}

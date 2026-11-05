@@ -16,10 +16,10 @@ import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { registerFulfillmentRoutes } from './fulfillment-routes.js';
 import { registerAdminReadRoutes } from './admin-read-routes.js';
 import type { AdminReadRepository } from './admin-read-model.js';
-import type { AdminSettingsDto } from '@sumistore/contracts';
+import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
-export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' } | null;
+export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
 declare module 'fastify' {
   interface FastifyRequest {
     adminIdentity: AdminIdentity | null;
@@ -36,7 +36,8 @@ export type ApiOptions = {
   payments?: PaymentEngine;
   fulfillment?: FulfillmentReadRepository;
   adminRead?: AdminReadRepository;
-  adminSettings?: () => AdminSettingsDto;
+  adminSettings?: () => AdminSettingsDto | Promise<AdminSettingsDto>;
+  updateAdminSettings?: (patch: AdminSettingsPatch, subject: string) => Promise<AdminSettingsDto>;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -203,6 +204,11 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
       admin.addHook('onRequest', async (request: FastifyRequest, reply) => {
         const identity = await options.verifyAdmin?.(request);
         if (identity && 'denied' in identity) {
+          if (identity.denied === 'UNAVAILABLE') {
+            return reply
+              .code(503)
+              .send({ error: { code: 'ADMIN_AUTH_UNAVAILABLE' }, requestId: request.id });
+          }
           return reply.code(403).send({ error: 'admin_permission_denied', requestId: request.id });
         }
         if (!identity || !['admin', 'owner'].includes(identity.role)) {
@@ -218,6 +224,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
       registerAdminReadRoutes(admin, {
         repository: options.adminRead,
         settings: options.adminSettings,
+        updateSettings: options.updateAdminSettings,
       });
       admin.get('/status', async (_request: FastifyRequest, reply) =>
         reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' }),

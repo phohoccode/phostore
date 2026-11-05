@@ -140,6 +140,28 @@ test('BFF Security: Real approved admin login sets HttpOnly session & CSRF cooki
   assert.doesNotMatch(rawBodyText, /refresh-token/i);
 });
 
+test('BFF Security: remember preference controls persistence without extending server expiry', async () => {
+  for (const rememberMe of [true, false]) {
+    const { req, params } = makeRequest('POST', 'auth/login', {
+      body: { email: 'owner@sumistore.me', password: 'valid_secret_123', rememberMe },
+    });
+    const res = await POST(req, { params });
+    assert.equal(res.status, 200);
+    const cookies = res.headers.get('set-cookie') || '';
+    assert.equal(cookies.includes('Max-Age='), rememberMe);
+    assert.match(cookies, /HttpOnly/);
+    assert.match(cookies, /SameSite=Lax/);
+    const body = await res.json();
+    assert.ok(body.data.expiresAt <= Date.now() + 3600000);
+  }
+  const { req, params } = makeRequest('POST', 'auth/login', {
+    body: { email: 'owner@sumistore.me', password: 'valid_secret_123', rememberMe: 'false' },
+  });
+  const res = await POST(req, { params });
+  assert.equal(res.status, 400);
+  assert.equal(res.headers.get('set-cookie'), null);
+});
+
 test('BFF Security: Wrong password fails with 401 and sets NO cookie', async () => {
   const { req, params } = makeRequest('POST', 'auth/login', {
     body: { email: 'owner@sumistore.me', password: 'wrong_password_xyz' },
@@ -173,6 +195,28 @@ test('BFF Security: Logout revokes session and clears cookies with Max-Age=0', a
   const { req: checkReq, params: checkParams } = makeRequest('GET', 'orders', { cookie });
   const checkRes = await GET(checkReq, { params: checkParams });
   assert.equal(checkRes.status, 401);
+});
+
+test('BFF Security: failed revocation is not acknowledged as a successful logout', async () => {
+  class UnavailableStore extends DevMemorySessionStore {
+    async revoke(): Promise<void> { throw new Error('offline'); }
+  }
+  setTestSessionStore(new UnavailableStore());
+  try {
+    const { req: loginReq, params: loginParams } = makeRequest('POST', 'auth/login', {
+      body: { email: 'owner@sumistore.me', password: 'valid_secret_123' },
+    });
+    const loginRes = await POST(loginReq, { params: loginParams });
+    const sid = loginRes.headers.get('set-cookie')?.match(/sumistore_admin_sid=([^;]+)/)?.[1];
+    assert.ok(sid);
+    const { req, params } = makeRequest('POST', 'auth/logout', { cookie: `sumistore_admin_sid=${sid}` });
+    const response = await POST(req, { params });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('set-cookie'), null);
+    assert.equal((await response.json()).error.code, 'AUTH_DATABASE_UNAVAILABLE');
+  } finally {
+    setTestSessionStore(new DevMemorySessionStore());
+  }
 });
 
 test('BFF Security: Mutation without matching Origin or CSRF token is rejected (403)', async () => {

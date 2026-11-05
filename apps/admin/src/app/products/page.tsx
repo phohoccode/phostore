@@ -41,6 +41,7 @@ import {
 import { AdminProduct, ProductStatus, SyncState, CatalogSyncInfo } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { productView } from '@/lib/product-view';
 import {
   CatalogCategory,
   AdminConflictError,
@@ -74,7 +75,7 @@ export default function ProductsPage() {
 
   const [syncInfo, setSyncInfo] = useState<CatalogSyncInfo>({
     status: 'idle',
-    lastSyncedAt: new Date().toISOString(),
+    lastSyncedAt: null,
     totalItems: 0,
     activeItems: 0,
     outOfStockItems: 0,
@@ -86,6 +87,9 @@ export default function ProductsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  const mutationLocks = useRef(new Set<string>());
+  const [mutatingId, setMutatingId] = useState<string | null>(null);
+  const [metadataError, setMetadataError] = useState<string | null>(null);
 
   // Filters & Search
   const [search, setSearch] = useState('');
@@ -97,8 +101,11 @@ export default function ProductsPage() {
 
   // Poll timer ref for sync run
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const syncAbortRef = useRef<AbortController | null>(null);
+  const syncStartingRef = useRef(false);
   const hasLoadedProductsRef = useRef(false);
-  const previousSearchRef = useRef(debouncedSearch);
+  const queryKey = JSON.stringify([debouncedSearch, selectedCategory, statusFilter, sortField]);
+  const previousQueryRef = useRef(queryKey);
 
   // Load products from data provider
   const fetchProducts = useCallback(async (signal?: AbortSignal) => {
@@ -119,22 +126,7 @@ export default function ProductsPage() {
       if (signal?.aborted) return;
 
       // Transform CatalogProductDto to AdminProduct
-      const mapped: AdminProduct[] = res.items.map((item) => ({
-        id: item.id,
-        title: item.title,
-        categoryName: item.categoryName,
-        salePriceVnd: item.salePriceVnd,
-        supplierCostVnd: item.supplierCostVnd,
-        availableStock: item.availableStock,
-        status: item.status,
-        lastSyncedAt: item.lastSyncedAt,
-        customTitle: item.title,
-        description: item.description || undefined,
-        isPriceConfigured: item.salePriceVnd !== null && item.salePriceVnd > 0,
-        supplierPriceChangeNote: null,
-        marginWarning: item.warnings.includes('MARGIN_BELOW_MINIMUM') ? 'Tỷ suất thấp < 15%' : null,
-        version: item.version,
-      }));
+      const mapped = res.items.map(productView);
 
       setProducts(mapped);
       setTotalCount(res.total);
@@ -154,6 +146,7 @@ export default function ProductsPage() {
 
   const refreshProductStats = useCallback(async (signal?: AbortSignal) => {
     const stats = await dataProvider.getCatalogProductStats({ signal });
+    if (signal?.aborted) return stats;
     setProductStats(stats);
     setSyncInfo((prev) => ({ ...prev, totalItems: stats.total, activeItems: stats.active, outOfStockItems: stats.outOfStock, attentionItems: stats.attention }));
     return stats;
@@ -161,16 +154,25 @@ export default function ProductsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    refreshProductStats(controller.signal).catch((err) => {
-      if (err instanceof Error && err.name === 'AbortError') return;
-      handleAuthError(err);
-    });
+    Promise.all([
+      refreshProductStats(controller.signal),
+      dataProvider.getCatalogHealth({ signal: controller.signal }),
+    ])
+      .then(([, health]) => {
+        if (controller.signal.aborted) return;
+        setSyncInfo((prev) => ({
+          ...prev,
+          lastSyncedAt: health.lastSuccessfulSyncAt,
+          status: health.latestRun?.status === 'FAILED' ? 'failed' : health.supplierHealth === 'DEGRADED' ? 'stale' : health.lastSuccessfulSyncAt ? 'success' : 'idle',
+        }));
+      })
+      .catch((err) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        handleAuthError(err);
+        setMetadataError('Không thể tải thống kê hoặc trạng thái đồng bộ. Tải lại trang để thử lại.');
+      });
     return () => controller.abort();
-  }, [refreshProductStats, handleAuthError]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [statusFilter, selectedCategory, sortField]);
+  }, [refreshProductStats, handleAuthError, dataProvider]);
 
   // Load categories once with cleanup
   useEffect(() => {
@@ -178,11 +180,13 @@ export default function ProductsPage() {
     dataProvider
       .getCatalogCategories({ signal: controller.signal })
       .then((cats) => {
+        if (controller.signal.aborted) return;
         setCategoriesList(cats);
       })
       .catch((err) => {
         if (err instanceof Error && err.name === 'AbortError') return;
         handleAuthError(err);
+        setMetadataError('Không thể tải danh mục phân loại. Tải lại trang để thử lại.');
       });
 
     return () => {
@@ -192,8 +196,8 @@ export default function ProductsPage() {
 
   // Reload products whenever query parameters change
   useEffect(() => {
-    if (previousSearchRef.current !== debouncedSearch) {
-      previousSearchRef.current = debouncedSearch;
+    if (previousQueryRef.current !== queryKey) {
+      previousQueryRef.current = queryKey;
       if (page !== 1) {
         setPage(1);
         return;
@@ -204,12 +208,13 @@ export default function ProductsPage() {
     return () => {
       controller.abort();
     };
-  }, [fetchProducts, debouncedSearch, page]);
+  }, [fetchProducts, queryKey, page]);
 
   // Cleanup polling timer on unmount
   useEffect(() => {
     return () => {
       if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+      syncAbortRef.current?.abort();
     };
   }, []);
 
@@ -224,11 +229,17 @@ export default function ProductsPage() {
 
   // Catalog sync trigger & polling implementation (Section 4A)
   const handleTriggerSync = async () => {
+    if (syncStartingRef.current) return;
+    syncStartingRef.current = true;
+    const controller = new AbortController();
+    syncAbortRef.current?.abort();
+    syncAbortRef.current = controller;
     try {
       setSyncInfo((prev) => ({ ...prev, status: 'running' }));
       setToastMessage('Đang khởi tạo tiến trình đồng bộ từ SumiStore Partner API...');
 
-      const triggerRes = await dataProvider.triggerCatalogSync({ kind: 'FULL' });
+      const triggerRes = await dataProvider.triggerCatalogSync({ kind: 'FULL' }, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       const runId = triggerRes.id;
 
       let pollCount = 0;
@@ -236,19 +247,22 @@ export default function ProductsPage() {
 
       // Start polling status
       const poll = async () => {
+        if (controller.signal.aborted) return;
         pollCount++;
         if (pollCount > MAX_POLLS) {
           setSyncInfo((prev) => ({
             ...prev,
-            status: 'failed',
-            message: 'Tiến trình đồng bộ phản hồi quá thời gian chờ (timeout).',
+            status: 'stale',
+            message: 'Chưa xác định kết quả đồng bộ. Tải lại trang để kiểm tra.',
           }));
           setToastMessage('Tiến trình đồng bộ quá thời gian chờ. Vui lòng kiểm tra lại sau.');
+          syncStartingRef.current = false;
           return;
         }
 
         try {
-          const run = await dataProvider.getCatalogSyncRun(runId);
+          const run = await dataProvider.getCatalogSyncRun(runId, { signal: controller.signal });
+          if (controller.signal.aborted) return;
           if (run.status === 'RUNNING') {
             setSyncInfo((prev) => ({
               ...prev,
@@ -257,10 +271,10 @@ export default function ProductsPage() {
             }));
             pollTimerRef.current = setTimeout(poll, 1500);
           } else if (run.status === 'SUCCEEDED') {
-            const nowIso = new Date().toISOString();
+            syncStartingRef.current = false;
             setSyncInfo({
               status: 'success',
-              lastSyncedAt: nowIso,
+              lastSyncedAt: run.completedAt,
               totalItems: run.productsWritten,
               activeItems: productStats?.active ?? 0,
               outOfStockItems: productStats?.outOfStock ?? 0,
@@ -269,24 +283,31 @@ export default function ProductsPage() {
             });
             setToastMessage(`Đồng bộ danh mục thành công (${run.productsWritten} sản phẩm đã ghi nhận).`);
             setTimeout(() => setToastMessage(null), 4000);
-            fetchProducts();
-            refreshProductStats().catch(() => undefined);
+            fetchProducts(controller.signal);
+            refreshProductStats(controller.signal).catch(() => setMetadataError('Đã đồng bộ nhưng chưa tải lại được thống kê.'));
           } else {
+            syncStartingRef.current = false;
             setSyncInfo((prev) => ({
               ...prev,
               status: 'failed',
-              message: `Tiến trình đồng bộ thất bại: ${run.errorCode || 'Lỗi không xác định'}`,
+              message: 'Chưa thể đồng bộ danh mục. Vui lòng thử lại.',
             }));
-            setToastMessage(`Đồng bộ thất bại: ${run.errorCode || 'Lỗi đối tác'}`);
+            setToastMessage('Chưa thể đồng bộ danh mục. Vui lòng thử lại.');
             setTimeout(() => setToastMessage(null), 4000);
           }
-        } catch {
-          setSyncInfo((prev) => ({ ...prev, status: 'failed', message: 'Lỗi truy vấn trạng thái đồng bộ.' }));
+        } catch (err) {
+          if (controller.signal.aborted) return;
+          syncStartingRef.current = false;
+          if (handleAuthError(err)) return;
+          setSyncInfo((prev) => ({ ...prev, status: 'stale', message: 'Chưa xác định kết quả đồng bộ. Tải lại trang để kiểm tra.' }));
         }
       };
 
       pollTimerRef.current = setTimeout(poll, 1000);
     } catch (err: unknown) {
+      if (controller.signal.aborted) return;
+      syncStartingRef.current = false;
+      if (handleAuthError(err)) return;
       if (err instanceof AdminConflictError) {
         setSyncInfo((prev) => ({ ...prev, status: 'idle' }));
         setToastMessage('Đang có tiến trình đồng bộ khác đang chạy. Vui lòng chờ tiến trình hoàn tất.');
@@ -297,9 +318,9 @@ export default function ProductsPage() {
         setSyncInfo((prev) => ({
           ...prev,
           status: 'failed',
-          message: 'Chưa cấu hình API Key đối tác hoặc chưa cấp quyền đồng bộ (LIVE_READ_ONLY_CONSENT).',
+          message: 'Chưa thiết lập kết nối với nhà cung cấp.',
         }));
-        setToastMessage('Chưa cấp quyền đồng bộ nhà cung cấp (thiếu cấu hình API Key hoặc Consent).');
+        setToastMessage('Chưa thiết lập kết nối với nhà cung cấp. Kiểm tra cấu hình để đồng bộ.');
       } else {
         setSyncInfo((prev) => ({ ...prev, status: 'failed' }));
         setToastMessage(err instanceof Error ? err.message : 'Không thể bắt đầu đồng bộ. Vui lòng thử lại.');
@@ -311,9 +332,9 @@ export default function ProductsPage() {
   // Toggle status
   const handleToggleStatus = async (productId: string) => {
     const target = products.find((p) => p.id === productId);
-    if (!target) return;
+    if (!target || mutationLocks.current.has(productId) || !target.version) return;
 
-    if (target.status !== 'ACTIVE' && (target.salePriceVnd === null || target.salePriceVnd <= 0 || target.isPriceConfigured === false)) {
+    if (!target.isPublished && (target.salePriceVnd === null || target.salePriceVnd <= 0 || target.isPriceConfigured === false)) {
       setToastMessage(
         'Không thể mở bán: Sản phẩm chưa được thiết lập giá bán (> 0 VND). Vui lòng đặt giá trước.'
       );
@@ -321,26 +342,32 @@ export default function ProductsPage() {
       return;
     }
 
-    const nextStatus: ProductStatus = target.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+    const nextPublished = !target.isPublished;
+    mutationLocks.current.add(productId);
+    setMutatingId(productId);
     try {
-      await dataProvider.updateCatalogProduct(productId, {
-        version: target.version ?? 1,
-        isPublished: nextStatus === 'ACTIVE',
+      const updated = await dataProvider.updateCatalogProduct(productId, {
+        version: target.version,
+        isPublished: nextPublished,
       });
       setProducts((prev) =>
-        prev.map((p) => (p.id === productId ? { ...p, status: nextStatus } : p))
+        prev.map((p) => (p.id === productId ? productView(updated) : p))
       );
-      refreshProductStats().catch(() => undefined);
-      const nextStatusText = nextStatus === 'ACTIVE' ? 'Đang bán' : 'Tạm ẩn';
+      refreshProductStats().catch(() => setMetadataError('Đã lưu nhưng chưa tải lại được thống kê.'));
+      const nextStatusText = updated.isPublished ? 'Đã bật bán' : 'Tạm ẩn';
       setToastMessage(`Đã chuyển trạng thái sản phẩm sang "${nextStatusText}".`);
       setTimeout(() => setToastMessage(null), 3000);
     } catch (err: unknown) {
+      if (handleAuthError(err)) return;
       if (err instanceof AdminConflictError) {
         setToastMessage('Xung đột phiên bản: Sản phẩm đã bị sửa đổi ở phiên khác. Vui lòng tải lại trang.');
       } else {
         setToastMessage('Không thể thay đổi trạng thái sản phẩm.');
       }
       setTimeout(() => setToastMessage(null), 4000);
+    } finally {
+      mutationLocks.current.delete(productId);
+      setMutatingId(null);
     }
   };
 
@@ -354,14 +381,17 @@ export default function ProductsPage() {
       status?: ProductStatus;
     }
   ) => {
+    if (mutationLocks.current.has(productId)) throw new Error('MUTATION_IN_PROGRESS');
+    mutationLocks.current.add(productId);
     setIsSaving(true);
     setConflictError(null);
 
     const target = products.find((p) => p.id === productId);
 
     try {
-      await dataProvider.updateCatalogProduct(productId, {
-        version: target?.version ?? 1,
+      if (!target?.version) throw new Error('PRODUCT_VERSION_REQUIRED');
+      const updated = await dataProvider.updateCatalogProduct(productId, {
+        version: target.version,
         title: data.customTitle,
         description: data.description,
         salePriceVnd: data.salePriceVnd,
@@ -369,26 +399,13 @@ export default function ProductsPage() {
         // the publish toggle. Re-saving price/text on an already published
         // product must not re-run the activation gate just because supplier
         // freshness changed between reads.
-        ...(data.status !== undefined && data.status !== target?.status
+        ...(data.status !== undefined && (data.status === 'ACTIVE') !== target.isPublished
           ? { isPublished: data.status === 'ACTIVE' }
           : {}),
       });
 
-      // Update local state
-      setProducts((prev) =>
-        prev.map((p) => {
-          if (p.id !== productId) return p;
-          return {
-            ...p,
-            salePriceVnd: data.salePriceVnd,
-            customTitle: data.customTitle !== undefined ? data.customTitle : p.customTitle,
-            description: data.description !== undefined ? data.description : p.description,
-            status: data.status !== undefined ? data.status : p.status,
-            isPriceConfigured: data.salePriceVnd !== null && data.salePriceVnd > 0,
-          };
-        })
-      );
-      refreshProductStats().catch(() => undefined);
+      setProducts((prev) => prev.map(p => p.id === productId ? productView(updated) : p));
+      refreshProductStats().catch(() => setMetadataError('Đã lưu nhưng chưa tải lại được thống kê.'));
 
       setToastMessage(
         data.salePriceVnd !== null
@@ -397,18 +414,19 @@ export default function ProductsPage() {
       );
       setTimeout(() => setToastMessage(null), 3500);
 
-      setTimeout(() => {
-        setDrawerOpen(false);
-        setSelectedProduct(null);
-      }, 800);
+      setDrawerOpen(false);
+      setSelectedProduct(null);
     } catch (err: unknown) {
       if (err instanceof AdminConflictError) {
         setConflictError(err.message);
       } else {
+        handleAuthError(err);
         setToastMessage('Lỗi khi lưu sản phẩm. Vui lòng kiểm tra lại dữ liệu.');
         setTimeout(() => setToastMessage(null), 3500);
       }
+      throw err;
     } finally {
+      mutationLocks.current.delete(productId);
       setIsSaving(false);
     }
   };
@@ -426,6 +444,7 @@ export default function ProductsPage() {
       isLoading={viewMode === 'LOADING'}
     >
       <div className="space-y-6">
+        {metadataError && <p role="alert" className="text-xs text-rose-700">{metadataError}</p>}
         {/* Global Toast Feedback */}
         {toastMessage && (
           <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-800 flex items-center justify-between shadow-xs animate-fade-in">
@@ -705,14 +724,14 @@ export default function ProductsPage() {
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {sortedProducts.map((product) => {
-                          const cost = product.supplierCostVnd || 0;
+                          const cost = product.supplierCostVnd;
                           const isUnpriced =
                             product.isPriceConfigured === false || product.salePriceVnd === null || product.salePriceVnd === 0;
-                          const profit = isUnpriced ? 0 : (product.salePriceVnd ?? 0) - cost;
+                          const profit = isUnpriced || cost === null ? null : (product.salePriceVnd ?? 0) - cost;
                           const marginPercent =
-                            !isUnpriced && (product.salePriceVnd ?? 0) > 0
+                            !isUnpriced && profit !== null && (product.salePriceVnd ?? 0) > 0
                               ? ((profit / (product.salePriceVnd ?? 1)) * 100).toFixed(0)
-                              : '0';
+                              : null;
 
                           return (
                             <tr
@@ -748,7 +767,7 @@ export default function ProductsPage() {
 
                               {/* Supplier Cost (Admin Only) */}
                               <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap font-medium">
-                                {formatCurrencyVnd(cost)}
+                                {formatCurrencyVnd(cost, 'Chưa xác định')}
                               </td>
 
                               {/* Sale Price */}
@@ -771,14 +790,14 @@ export default function ProductsPage() {
                                 ) : (
                                   <span
                                     className={`font-semibold text-xs ${
-                                      profit > 0
-                                        ? Number(marginPercent) < 15
+                                      profit !== null && profit > 0
+                                        ? marginPercent !== null && Number(marginPercent) < 15
                                           ? 'text-amber-700'
                                           : 'text-brand-700'
                                         : 'text-rose-600'
                                     }`}
                                   >
-                                    +{formatCurrencyVnd(profit)} ({marginPercent}%)
+                                    {profit === null ? 'Chưa xác định' : `${profit > 0 ? '+' : ''}${formatCurrencyVnd(profit)} (${marginPercent}%)`}
                                   </span>
                                 )}
                               </td>
@@ -815,9 +834,10 @@ export default function ProductsPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleToggleStatus(product.id)}
-                                    title={product.status === 'ACTIVE' ? 'Tạm ẩn gói khỏi bot' : 'Bật bán trên bot'}
+                                    disabled={mutatingId === product.id}
+                                    title={product.isPublished ? 'Tạm ẩn gói khỏi bot' : 'Bật bán trên bot'}
                                     className={`p-1.5 rounded-lg border transition-colors ${
-                                      product.status === 'ACTIVE'
+                                      product.isPublished
                                         ? 'border-slate-200 text-slate-500 hover:text-rose-600 hover:bg-rose-50'
                                         : 'border-slate-200 text-slate-500 hover:text-brand-600 hover:bg-brand-50'
                                     }`}
@@ -877,10 +897,10 @@ export default function ProductsPage() {
                 {/* Mobile Cards View */}
                 <div className="grid grid-cols-1 gap-3 md:hidden">
                   {sortedProducts.map((product) => {
-                    const cost = product.supplierCostVnd || 0;
+                    const cost = product.supplierCostVnd;
                     const isUnpriced =
                       product.isPriceConfigured === false || product.salePriceVnd === null || product.salePriceVnd === 0;
-                    const profit = isUnpriced ? 0 : (product.salePriceVnd ?? 0) - cost;
+                    const profit = isUnpriced || cost === null ? null : (product.salePriceVnd ?? 0) - cost;
 
                     return (
                       <div
@@ -924,7 +944,7 @@ export default function ProductsPage() {
                               <Lock className="w-3 h-3" /> Giá vốn:
                             </span>
                             <div className="font-semibold text-slate-700">
-                              {formatCurrencyVnd(cost)}
+                              {formatCurrencyVnd(cost, 'Chưa xác định')}
                             </div>
                           </div>
                           <div>
@@ -946,7 +966,7 @@ export default function ProductsPage() {
                           <div>
                             <span className="text-slate-400 text-[11px]">Lãi gộp:</span>
                             <div className="font-semibold text-slate-800">
-                              {isUnpriced ? '—' : `+${formatCurrencyVnd(profit)}`}
+                              {isUnpriced || profit === null ? 'Chưa xác định' : `${profit > 0 ? '+' : ''}${formatCurrencyVnd(profit)}`}
                             </div>
                           </div>
                         </div>
@@ -967,13 +987,14 @@ export default function ProductsPage() {
                           <button
                             type="button"
                             onClick={() => handleToggleStatus(product.id)}
+                            disabled={mutatingId === product.id}
                             className={`py-2 px-3 rounded-xl border text-xs font-semibold ${
-                              product.status === 'ACTIVE'
+                              product.isPublished
                                 ? 'border-slate-200 text-slate-600 hover:bg-slate-50'
                                 : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
                             }`}
                           >
-                            {product.status === 'ACTIVE' ? 'Tạm ẩn' : 'Bật bán'}
+                            {product.isPublished ? 'Tạm ẩn' : 'Bật bán'}
                           </button>
                         </div>
                       </div>
@@ -1015,7 +1036,17 @@ export default function ProductsPage() {
         isOpen={drawerOpen}
         isSaving={isSaving}
         conflictError={conflictError}
-        onRefetchLatest={fetchProducts}
+        onRefetchLatest={async () => {
+          if (!selectedProduct) return;
+          try {
+            const latest = productView(await dataProvider.getCatalogProduct(selectedProduct.id));
+            setSelectedProduct(latest);
+            setProducts(current => current.map(p => p.id === latest.id ? latest : p));
+            setConflictError(null);
+          } catch (err) {
+            if (!handleAuthError(err)) setConflictError('Không thể tải lại sản phẩm. Vui lòng thử lại.');
+          }
+        }}
         onClose={() => {
           setDrawerOpen(false);
           setSelectedProduct(null);

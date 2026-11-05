@@ -142,6 +142,9 @@ export interface StatusMeta {
 }
 
 export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
+  UNKNOWN: { label: 'Chưa xác định', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', description: 'Chưa xác định trạng thái đơn' },
+  PURCHASED: { label: 'Đã mua hàng', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200', dotClass: 'bg-emerald-500', description: 'Đã mua, chờ giao hàng' },
+  DELIVERY_UNCERTAIN: { label: 'Chưa xác nhận giao', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200', dotClass: 'bg-amber-500', description: 'Kiểm tra kết quả gửi trước khi thử lại', isAttention: true },
   PENDING_PAYMENT: {
     label: 'Chờ thanh toán',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -344,6 +347,7 @@ export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
 // ==========================================
 
 export const PAYMENT_STATE_META: Record<PaymentState, StatusMeta> = {
+  UNKNOWN: { label: 'Chưa xác định', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', description: 'Chưa xác định thanh toán' },
   PENDING_PAYMENT: {
     label: 'Chờ chuyển khoản',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -465,6 +469,7 @@ export const COMPLIANCE_STATUS_META = {
 // ==========================================
 
 export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
+  UNKNOWN: { label: 'Chưa xác định', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', description: 'Chưa xác định kết quả mua' },
   NOT_STARTED: {
     label: 'Chưa mua',
     badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
@@ -506,6 +511,7 @@ export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
 };
 
 export const DELIVERY_STATE_META: Record<DeliveryUiState, StatusMeta> = {
+  UNKNOWN: { label: 'Chưa xác định', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', description: 'Chưa xác định kết quả giao' },
   NOT_STARTED: {
     label: 'Chưa giao',
     badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',

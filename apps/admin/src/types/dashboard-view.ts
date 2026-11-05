@@ -7,11 +7,14 @@ export type OrderStatus =
   | 'PURCHASING'
   | 'RECONCILING'
   | 'PURCHASE_FAILED'
+  | 'PURCHASED'
   | 'DELIVERING'
   | 'DELIVERED'
   | 'DELIVERY_FAILED'
+  | 'DELIVERY_UNCERTAIN'
   | 'REFUND_PENDING'
-  | 'REFUNDED';
+  | 'REFUNDED'
+  | 'UNKNOWN';
 
 export type ProductStatus = 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNKNOWN';
 
@@ -23,8 +26,9 @@ export interface AdminOverview {
   deliveredOrdersToday: number;
   attentionOrders: number;
   revenueVnd: CurrencyVnd;
-  supplierCostVnd: CurrencyVnd;
-  grossProfitVnd: CurrencyVnd;
+  supplierCostVnd: CurrencyVnd | null;
+  grossProfitVnd: CurrencyVnd | null;
+  isLowBalance?: boolean | null;
   supplierBalanceVnd: CurrencyVnd | null;
   supplierBalanceCheckedAt: string | null;
   botHealth: BotHealth;
@@ -49,6 +53,7 @@ export interface AdminProduct {
   supplierCostVnd: CurrencyVnd | null;
   availableStock: number | null;
   status: ProductStatus;
+  isPublished?: boolean;
   lastSyncedAt: string | null;
   // P02 UI extensions
   customTitle?: string;
@@ -71,6 +76,9 @@ export interface AdminOrder {
   // Extended timeline info for drawer detail
   customerTgId?: string;
   paymentChannel?: string;
+  paymentMode?: 'TEST' | 'LIVE' | 'UNKNOWN';
+  detailError?: string;
+  detailLoading?: boolean;
   paymentId?: string;
   paymentStatus?: PaymentState;
   safePaymentRef?: string;
@@ -94,7 +102,7 @@ export interface AdminCustomer {
   customerLabel: string;
   username?: string;
   totalOrders: number;
-  totalSpentVnd: CurrencyVnd;
+  totalSpentVnd: CurrencyVnd | null;
   lastOrderAt: string;
   status: 'ACTIVE' | 'BLOCKED' | 'NEW';
 }
@@ -124,7 +132,7 @@ export type SyncState = 'idle' | 'running' | 'success' | 'partial_failure' | 'fa
 
 export interface CatalogSyncInfo {
   status: SyncState;
-  lastSyncedAt: string;
+  lastSyncedAt: string | null;
   totalItems: number;
   activeItems: number;
   outOfStockItems: number;
@@ -169,7 +177,8 @@ export type PaymentState =
   | 'EXPIRED'
   | 'CANCELED'
   | 'PAYMENT_REVIEW'
-  | 'FAILED';
+  | 'FAILED'
+  | 'UNKNOWN';
 
 export type PaymentChannel = 'PAYOS_VIETQR';
 
@@ -198,21 +207,23 @@ export interface AdminPayment {
   amountVnd: CurrencyVnd; // Số tiền giao dịch (VND)
   status: PaymentState; // Trạng thái thanh toán
   createdAt: string; // Thời gian khởi tạo đơn & QR
-  expiresAt: string; // Thời hạn thanh toán QR (e.g. +10-15 phút)
+  expiresAt: string | null; // Thời hạn thanh toán nếu provider cung cấp
   paidAt?: string | null; // Thời điểm nhận webhook thành công
-  payosOrderCode: number | string; // Mã đơn số định danh phía payOS (e.g. 1730559840)
-  payosPaymentLinkId: string; // Link ID rút gọn payOS (e.g. pl_9f82a17b...)
-  safeTransactionRef: string; // Mã tham chiếu an toàn (e.g. PAYOS-TX-849201)
+  payosOrderCode: number | string | null;
+  payosPaymentLinkId: string | null;
+  safeTransactionRef: string | null;
   webhookReceivedAt?: string | null; // Thời điểm nhận webhook HMAC
-  isChecksumVerified: boolean; // Đã xác thực chữ ký số HMAC SHA-256
-  isIdempotentProcessed: boolean; // Khóa Idempotency đã bảo vệ chống xử lý trùng lặp
+  isChecksumVerified: boolean | null;
+  isIdempotentProcessed: boolean | null;
   reconciliationReason?: ReconciliationReason | null; // Lý do đưa vào hàng chờ đối soát
   reconciliationPriority?: ReconciliationPriority; // Mức độ ưu tiên xử lý
   reconciliationAction?: string | null; // Hướng dẫn xử lý cho quản trị viên
   complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED'; // Cảnh báo bắt buộc: Bán hàng số trong Telegram Bot bằng QR vi phạm chính sách Stars
   isTestMode: boolean; // Cờ khẳng định chế độ kiểm thử nội bộ (Test-Only)
   fulfillmentStatus?: string; // P05 onward fulfillment status for verified paid orders
-  timeline: PaymentTimelineStep[]; // Quy trình 5 bước: Order -> QR created -> payOS webhook -> Verified -> Ready for P05
+  timeline: PaymentTimelineStep[];
+  detailLoading?: boolean;
+  detailError?: string | null;
 }
 
 export interface PaymentsSummary {
@@ -243,6 +254,7 @@ export interface PaymentConnectorStatus {
 // ==========================================
 
 export type PurchaseUiState =
+  | 'UNKNOWN'
   | 'NOT_STARTED'
   | 'QUEUED'
   | 'PURCHASING'
@@ -251,6 +263,7 @@ export type PurchaseUiState =
   | 'CONFIRMED';
 
 export type DeliveryUiState =
+  | 'UNKNOWN'
   | 'NOT_STARTED'
   | 'READY'
   | 'DELIVERING'
@@ -281,7 +294,7 @@ export interface FulfillmentUiRow {
   productTitle: string;
   customerTg: string; // Tên Telegram khách an toàn (ví dụ: @nam_tech hoặc tg_849...)
   quantity: number;
-  amountVnd: CurrencyVnd;
+  amountVnd: CurrencyVnd | null;
   paymentState: string; // ví dụ: "PAID (TEST)"
   purchaseState: PurchaseUiState;
   deliveryState: DeliveryUiState;

@@ -27,6 +27,7 @@ import {
 } from '@/lib/formatters';
 import { AdminOrder, AdminOverview } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { orderView } from '@/lib/order-view';
 
 export default function DashboardOverviewPage() {
   const { handleAuthError } = useAdminAuth();
@@ -38,32 +39,30 @@ export default function DashboardOverviewPage() {
   const [recentOrders, setRecentOrders] = useState<AdminOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [paymentMode, setPaymentMode] = useState<string | null>(null);
+  const [supplierHealth, setSupplierHealth] = useState<string | null>(null);
 
   const fetchData = useCallback(
     async (signal?: AbortSignal) => {
       setIsLoading(true);
       setError(null);
       try {
-        const [overviewData, ordersPage] = await Promise.all([
+        const [overviewData, ordersPage, health] = await Promise.all([
           dataProvider.getOverview(undefined, { signal }),
           dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
+          Promise.allSettled([
+            dataProvider.getPaymentHealth({ signal }),
+            dataProvider.getCatalogHealth({ signal }),
+          ]),
         ]);
 
         if (signal?.aborted) return;
 
         setOverview(overviewData);
+        setPaymentMode(health[0].status === 'fulfilled' ? health[0].value.mode : null);
+        setSupplierHealth(health[1].status === 'fulfilled' ? health[1].value.supplierHealth : null);
 
-        const mappedOrders: AdminOrder[] = ordersPage.items.map((o) => ({
-          id: o.id,
-          publicCode: o.publicCode,
-          customerLabel: 'Khách Telegram',
-          productTitle: o.productTitle || 'Sản phẩm số',
-          quantity: o.quantity,
-          amountVnd: o.amountVnd,
-          status: (o.orderState as any) || 'PENDING_PAYMENT',
-          createdAt: o.createdAt,
-          customerTgId: 'Khách Telegram',
-        }));
+        const mappedOrders = ordersPage.items.map(orderView);
 
         setRecentOrders(mappedOrders);
         setIsLoading(false);
@@ -86,9 +85,16 @@ export default function DashboardOverviewPage() {
     };
   }, [fetchData]);
 
-  const handleSelectOrder = (order: AdminOrder) => {
-    setSelectedOrder(order);
+  const handleSelectOrder = async (order: AdminOrder) => {
+    setSelectedOrder({ ...order, detailLoading: true });
     setDrawerOpen(true);
+    try {
+      const detail = await dataProvider.getOrder(order.id);
+      setSelectedOrder(current => current?.id === order.id ? orderView(detail) : current);
+    } catch (err) {
+      if (handleAuthError(err)) return;
+      setSelectedOrder(current => current?.id === order.id ? { ...current, detailLoading: false, detailError: 'Không thể tải chi tiết. Đóng và mở lại để thử lại.' } : current);
+    }
   };
 
   return (
@@ -96,7 +102,7 @@ export default function DashboardOverviewPage() {
       title="Tổng quan"
       subtitle="Số liệu kinh doanh và trạng thái vận hành hệ thống"
       attentionCount={overview?.attentionOrders || 0}
-      isLowBalance={overview?.supplierBalanceVnd !== null && (overview?.supplierBalanceVnd ?? 0) < 100000}
+      isLowBalance={overview?.isLowBalance === true}
       isLoading={isLoading}
     >
       <div className="space-y-6">
@@ -107,7 +113,7 @@ export default function DashboardOverviewPage() {
               Bảng điều khiển Vận hành
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Dữ liệu thời gian thực từ hệ thống quản trị
+              Số liệu hôm nay theo giờ Việt Nam
             </p>
           </div>
 
@@ -134,7 +140,7 @@ export default function DashboardOverviewPage() {
           />
         )}
 
-        {/* Real Data Rendered */}
+        {/* Loaded data */}
         {!isLoading && !error && overview && (
           <>
             {/* 4 Core KPI Cards */}
@@ -143,9 +149,9 @@ export default function DashboardOverviewPage() {
                 title="Doanh thu hôm nay"
                 value={formatCurrencyVnd(overview.revenueVnd)}
                 subtext={
-                  overview.grossProfitVnd > 0
-                    ? `Lãi gộp: ${formatCurrencyVnd(overview.grossProfitVnd)}`
-                    : 'Chưa có doanh thu'
+                  overview.grossProfitVnd === null
+                    ? 'Chưa xác định giá vốn'
+                    : `Lãi gộp ước tính: ${formatCurrencyVnd(overview.grossProfitVnd)}`
                 }
                 icon={DollarSign}
                 variant="default"
@@ -165,7 +171,7 @@ export default function DashboardOverviewPage() {
                 subtext={
                   overview.attentionOrders > 0
                     ? 'Cần đối soát hoặc kiểm tra lỗi'
-                    : 'Hệ thống ổn định, không có đơn kẹt'
+                    : 'Không có đơn cần xử lý hôm nay'
                 }
                 icon={AlertCircle}
                 variant={overview.attentionOrders > 0 ? 'warning' : 'default'}
@@ -181,7 +187,7 @@ export default function DashboardOverviewPage() {
                 }
                 icon={Wallet}
                 variant={
-                  overview.supplierBalanceVnd !== null && overview.supplierBalanceVnd < 100000
+                  overview.isLowBalance === true
                     ? 'warning'
                     : 'default'
                 }
@@ -196,11 +202,11 @@ export default function DashboardOverviewPage() {
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 text-brand-600" />
                     <h3 className="text-sm font-semibold text-slate-800">
-                      Báo cáo Tài chính & Đối soát Thực tế
+                      Doanh thu & Giá vốn hôm nay
                     </h3>
                   </div>
                   <span className="text-[11px] text-slate-400 font-medium">
-                    Hạch toán hệ thống
+                    Không gồm giao dịch thử nghiệm
                   </span>
                 </div>
 
@@ -214,20 +220,20 @@ export default function DashboardOverviewPage() {
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
-                    <p className="text-xs text-slate-500 font-medium">Giá vốn nhà cung cấp</p>
+                    <p className="text-xs text-slate-500 font-medium">Giá vốn ước tính</p>
                     <p className="text-base font-bold text-slate-900">
-                      {formatCurrencyVnd(overview.supplierCostVnd)}
+                      {formatCurrencyVnd(overview.supplierCostVnd, 'Chưa xác định')}
                     </p>
-                    <p className="text-[10px] text-slate-400">Đơn mua SumiStore</p>
+                    <p className="text-[10px] text-slate-400">Theo giá vốn khi đặt đơn</p>
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-1">
-                    <p className="text-xs text-emerald-800 font-medium">Lợi nhuận gộp</p>
+                    <p className="text-xs text-emerald-800 font-medium">Lợi nhuận gộp ước tính</p>
                     <p className="text-base font-bold text-emerald-700">
-                      {formatCurrencyVnd(overview.grossProfitVnd)}
+                      {formatCurrencyVnd(overview.grossProfitVnd, 'Chưa xác định')}
                     </p>
                     <p className="text-[10px] text-emerald-600">
-                      {overview.revenueVnd > 0
+                      {overview.grossProfitVnd === null ? 'Thiếu giá vốn của đơn hàng' : overview.revenueVnd > 0
                         ? `Biên lãi: ${Math.round((overview.grossProfitVnd / overview.revenueVnd) * 100)}%`
                         : 'Chưa có phát sinh'}
                     </p>
@@ -237,7 +243,7 @@ export default function DashboardOverviewPage() {
                 <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/60 text-xs text-slate-600 space-y-1">
                   <p className="font-semibold text-slate-700">Lưu ý số liệu:</p>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Hệ thống chỉ hiển thị các số liệu tài chính được tính toán chính xác từ các bản ghi đã xác thực trong cơ sở dữ liệu.
+                    Doanh thu gồm đơn đã thanh toán tạo hôm nay. Giá vốn là ước tính lúc đặt đơn, chưa phải chi phí quyết toán nhà cung cấp.
                   </p>
                 </div>
               </div>
@@ -263,14 +269,14 @@ export default function DashboardOverviewPage() {
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
                     <span className="text-slate-600 font-medium">Cổng thanh toán QR</span>
                     <span className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 text-[11px]">
-                      Thử nghiệm (Test)
+                      {paymentMode === 'TEST' ? 'Kiểm thử' : paymentMode === 'DISABLED' ? 'Đã tắt' : 'Chưa xác minh'}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
                     <span className="text-slate-600 font-medium">Đối tác SumiStore</span>
                     <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px]">
-                      Đọc dữ liệu (Read)
+                      {supplierHealth === 'ONLINE' ? 'Đã kết nối' : supplierHealth === 'DEGRADED' ? 'Cần cập nhật' : 'Chưa xác minh'}
                     </span>
                   </div>
                 </div>
@@ -280,7 +286,7 @@ export default function DashboardOverviewPage() {
                     href="/settings"
                     className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                   >
-                    <span>Xem cấu hình cờ vận hành</span>
+                    <span>Xem cài đặt vận hành</span>
                     <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                   </Link>
                 </div>

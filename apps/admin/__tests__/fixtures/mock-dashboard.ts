@@ -1082,7 +1082,7 @@ export class MockAdminPaymentDataProvider implements AdminPaymentDataProvider {
           p.orderCode.toLowerCase().includes(q) ||
           p.customerTg.toLowerCase().includes(q) ||
           p.productTitle.toLowerCase().includes(q) ||
-          p.safeTransactionRef.toLowerCase().includes(q)
+          (p.safeTransactionRef?.toLowerCase().includes(q) ?? false)
       );
     }
 

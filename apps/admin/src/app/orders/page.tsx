@@ -18,6 +18,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { AdminOrder } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { orderView } from '@/lib/order-view';
 
 function OrdersContent() {
   const searchParams = useSearchParams();
@@ -35,6 +36,8 @@ function OrdersContent() {
   const [search, setSearch] = useState(searchParam);
   const debouncedSearch = useDebouncedValue(search);
   const [selectedStatus, setSelectedStatus] = useState<string>(statusParam);
+  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>('createdAt');
+  const [sortAsc, setSortAsc] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,10 +46,17 @@ function OrdersContent() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const hasLoadedOrdersRef = React.useRef(false);
   const previousSearchRef = React.useRef(debouncedSearch);
+  const requestRef = React.useRef<AbortController | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchOrders = useCallback(
     async (signal?: AbortSignal) => {
+      requestRef.current?.abort();
+      const controller = new AbortController();
+      requestRef.current = controller;
+      const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
       if (!hasLoadedOrdersRef.current) setIsLoading(true);
+      setIsRefreshing(true);
       setError(null);
       try {
         const res = await dataProvider.getOrders(
@@ -55,37 +65,31 @@ function OrdersContent() {
             limit,
             status: selectedStatus === 'ALL' ? undefined : selectedStatus,
             search: debouncedSearch.trim() || undefined,
+            sort: sortField,
+            direction: sortAsc ? 'asc' : 'desc',
           },
-          { signal }
+          { signal: requestSignal }
         );
 
-        const mapped: AdminOrder[] = res.items.map((o) => ({
-          id: o.id,
-          publicCode: o.publicCode,
-          customerLabel: 'Khách Telegram',
-          productTitle: o.productTitle || 'Sản phẩm số',
-          quantity: o.quantity,
-          amountVnd: o.amountVnd,
-          status: (o.orderState as any) || 'PENDING_PAYMENT',
-          createdAt: o.createdAt,
-          customerTgId: 'Khách Telegram',
-        }));
+        const mapped = res.items.map(orderView);
 
-        if (signal?.aborted) return;
+        if (requestSignal.aborted) return;
 
         setOrders(mapped);
         setTotalCount(res.total);
         hasLoadedOrdersRef.current = true;
         setIsLoading(false);
       } catch (err: unknown) {
-        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (requestSignal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         const message = err instanceof Error ? err.message : 'Không thể tải danh sách đơn hàng. Thử lại.';
         setError(message);
         setIsLoading(false);
+      } finally {
+        if (requestRef.current === controller) setIsRefreshing(false);
       }
     },
-    [dataProvider, page, limit, selectedStatus, debouncedSearch, handleAuthError]
+    [dataProvider, page, limit, selectedStatus, debouncedSearch, sortField, sortAsc, handleAuthError]
   );
 
   useEffect(() => {
@@ -106,10 +110,13 @@ function OrdersContent() {
   useEffect(() => {
     setSearch(searchParam);
     setSelectedStatus(statusParam);
+    setPage(1);
   }, [searchParam, statusParam]);
 
+  useEffect(() => () => requestRef.current?.abort(), []);
+
   const handleSelectOrder = async (order: AdminOrder) => {
-    setSelectedOrder(order);
+    setSelectedOrder({ ...order, detailLoading: true });
     setDrawerOpen(true);
 
     // Fetch full order detail from server
@@ -117,24 +124,11 @@ function OrdersContent() {
       const detail = await dataProvider.getOrder(order.id);
       setSelectedOrder((prev) => {
         if (!prev || prev.id !== order.id) return prev;
-        return {
-          ...prev,
-          amountVnd: detail.amountVnd,
-          status: (detail.orderState as any) || prev.status,
-          purchaseState: (detail.purchaseStatus as any) || prev.purchaseState,
-          deliveryState: (detail.deliveryState as any) || prev.deliveryState,
-          supplierOrderId: detail.publicCode,
-          timeline: detail.timeline?.map((t) => ({
-            step: t.kind,
-            time: t.createdAt,
-            status: 'completed',
-            note: t.reasonCode || undefined,
-          })),
-        };
+        return orderView(detail);
       });
     } catch (err: unknown) {
-      handleAuthError(err);
-      // Keep basic order data
+      if (handleAuthError(err)) return;
+      setSelectedOrder(current => current?.id === order.id ? { ...current, detailLoading: false, detailError: 'Không thể tải chi tiết. Đóng và mở lại để thử lại.' } : current);
     }
   };
 
@@ -159,7 +153,7 @@ function OrdersContent() {
                 onChange={(e) => {
                   setSearch(e.target.value);
                 }}
-                placeholder="Tìm mã đơn (public_code)..."
+                placeholder="Tìm mã đơn, tên sản phẩm..."
                 className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
               />
             </div>
@@ -177,6 +171,7 @@ function OrdersContent() {
                 <option value="ALL">Tất cả trạng thái</option>
                 <option value="PENDING_PAYMENT">Chờ thanh toán</option>
                 <option value="PAID">Đã thanh toán</option>
+                <option value="ATTENTION">Cần chú ý</option>
                 <option value="QUEUED">Đang xếp hàng</option>
                 <option value="PURCHASING">Đang mua hàng</option>
                 <option value="RECONCILING">Cần đối soát</option>
@@ -184,6 +179,9 @@ function OrdersContent() {
                 <option value="DELIVERING">Đang giao tin nhắn</option>
                 <option value="DELIVERED">Đã giao thành công</option>
                 <option value="DELIVERY_FAILED">Giao tin thất bại</option>
+                <option value="DELIVERY_UNCERTAIN">Chưa xác nhận giao</option>
+                <option value="REFUND_PENDING">Chờ hoàn tiền</option>
+                <option value="REFUNDED">Đã hoàn tiền</option>
               </select>
             </div>
           </div>
@@ -199,10 +197,10 @@ function OrdersContent() {
             <button
               type="button"
               onClick={() => fetchOrders()}
-              disabled={isLoading}
+              disabled={isRefreshing}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`} />
               <span>Làm mới</span>
             </button>
           </div>
@@ -237,6 +235,11 @@ function OrdersContent() {
               onSelectOrder={handleSelectOrder}
               searchValue={search}
               onSearchChange={setSearch}
+              initialFilter={selectedStatus}
+              onStatusChange={(value) => { setSelectedStatus(value); setPage(1); }}
+              sortField={sortField}
+              sortAsc={sortAsc}
+              onSortChange={(field, asc) => { setSortField(field); setSortAsc(asc); setPage(1); }}
             />
 
             {/* Pagination */}
@@ -248,6 +251,7 @@ function OrdersContent() {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    aria-label="Trang trước"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1}
                     className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
@@ -256,6 +260,7 @@ function OrdersContent() {
                   </button>
                   <button
                     type="button"
+                    aria-label="Trang sau"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page >= totalPages}
                     className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"

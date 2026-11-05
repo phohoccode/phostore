@@ -129,7 +129,7 @@ export function FulfillmentDetailDrawer({
                   </span>
                 )}
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase">
-                  Mô phỏng TEST
+                  {fulfillment.mode === 'TEST' ? 'Kiểm thử' : 'Live'}
                 </span>
               </div>
               <p className="text-xs text-slate-400 flex items-center gap-1">
@@ -208,7 +208,7 @@ export function FulfillmentDetailDrawer({
                   Thông tin Sản phẩm & Vận hành
                 </span>
                 <span className="text-xs font-mono font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-200">
-                  {formatCurrencyVnd(fulfillment.amountVnd)}
+                    {formatCurrencyVnd(fulfillment.amountVnd, 'Chưa xác định')}
                 </span>
               </div>
 
@@ -394,7 +394,7 @@ export function FulfillmentDetailDrawer({
           {/* Footer */}
           <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-xs">
             <span className="text-slate-400 text-[11px]">
-              P05 UI Prototype • Mock Fulfillment Operations
+              Dữ liệu vận hành được hiển thị theo trạng thái đã ghi nhận.
             </span>
             <button
               type="button"

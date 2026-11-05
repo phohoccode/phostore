@@ -19,6 +19,8 @@ export type AdminOrderQuery = Page & {
   from?: string | undefined;
   to?: string | undefined;
   customerRef?: string | undefined;
+  sort?: 'createdAt' | 'amountVnd' | undefined;
+  direction?: 'asc' | 'desc' | undefined;
 };
 export type AdminCustomerQuery = Page & {
   search?: string | undefined;
@@ -234,8 +236,13 @@ export class AdminReadRepository {
     const offset = (query.page - 1) * query.limit;
     const limit = addParam(values, query.limit);
     const skip = addParam(values, offset);
+    const orderBy =
+      query.sort === 'amountVnd'
+        ? 'COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity)'
+        : 'o.created_at';
+    const direction = query.direction === 'asc' ? 'ASC' : 'DESC';
     const result = await this.pool.query({
-      text: `${orderSelect.replace('FROM orders', ', count(*) OVER() AS total_count FROM orders')} WHERE ${where} ORDER BY o.created_at DESC,o.id DESC LIMIT ${limit} OFFSET ${skip}`,
+      text: `${orderSelect.replace('FROM orders', ', count(*) OVER() AS total_count FROM orders')} WHERE ${where} ORDER BY ${orderBy} ${direction},o.id ${direction} LIMIT ${limit} OFFSET ${skip}`,
       values,
     });
     const items = result.rows.map(mapOrder);
@@ -370,11 +377,15 @@ export class AdminReadRepository {
           count(*) FILTER (WHERE o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING') OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR o.refund_state='REFUND_PENDING')::int AS attention,
           COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='TEST' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS test_amount,
           COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS live_amount,
+          CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' AND o.cost_price_snapshot_vnd IS NULL)>0 THEN NULL
+            ELSE COALESCE(sum(o.cost_price_snapshot_vnd::numeric*o.quantity) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE'),0) END AS estimated_live_cost,
           CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL)>0 THEN sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_amount
         FROM orders o LEFT JOIN payment_intents i ON i.order_id=o.id
         WHERE o.created_at >= $1::timestamptz AND o.created_at < $2::timestamptz`,
       values: [query.from, query.to],
     });
+    const liveAmount = requiredInteger(result.rows[0].live_amount);
+    const estimatedCost = nullableVnd(result.rows[0].estimated_live_cost);
     return {
       range: { from: iso(query.from), to: iso(query.to), timeZone: 'Asia/Ho_Chi_Minh' },
       orders: {
@@ -388,6 +399,8 @@ export class AdminReadRepository {
         live: requiredInteger(result.rows[0]?.live_amount ?? 0),
         unknown: nullableVnd(result.rows[0]?.unknown_amount),
       },
+      estimatedSupplierCostVnd: estimatedCost,
+      estimatedGrossProfitVnd: estimatedCost === null ? null : liveAmount - estimatedCost,
       supplierBalance: await this.wallet(),
       workerState: 'UNKNOWN',
       dataUpdatedAt: new Date().toISOString(),

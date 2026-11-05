@@ -62,6 +62,7 @@ export interface PaymentDataProvider {
     page?: number;
     limit?: number;
     status?: PaymentStatus;
+    search?: string;
   }): Promise<PaymentPage>;
   getPayment(id: string): Promise<AdminPaymentDetail>;
   getPaymentHealth(): Promise<PaymentHealth>;

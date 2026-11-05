@@ -17,6 +17,7 @@ const query = z
     page: z.coerce.number().int().min(1).max(100000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(25),
     status: z.enum(statuses).optional(),
+    search: z.string().trim().max(200).optional(),
   })
   .strict();
 
@@ -53,6 +54,7 @@ export function registerPaymentRoutes(app: FastifyInstance, engine: PaymentEngin
         page: parsed.data.page,
         limit: parsed.data.limit,
         ...(parsed.data.status ? { status: parsed.data.status } : {}),
+        ...(parsed.data.search ? { search: parsed.data.search } : {}),
       }),
       requestId: request.id,
     };
