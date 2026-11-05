@@ -134,7 +134,6 @@ export function AdminHeader({
                 <span className="text-xs font-semibold text-slate-800">
                   Thông báo cần chú ý ({attentionCount})
                 </span>
-                <span className="text-[10px] text-slate-400">Real-time DB</span>
               </div>
               <div className="py-2 text-xs text-slate-500">
                 {attentionCount === 0 ? (

@@ -162,7 +162,7 @@ export function FulfillmentDetailDrawer({
                   <span>Cảnh báo tuân thủ: Bán hàng số trong Telegram Bot</span>
                 </div>
                 <p className="text-xs text-amber-900/90 leading-relaxed">
-                  Đơn hàng thanh toán bằng payOS VietQR trong chat bot bị hệ thống gắn cờ <code className="font-mono bg-amber-100 px-1 py-0.5 rounded font-bold">PLATFORM_COMPLIANCE_BLOCKED</code> theo quy định Telegram Stars. Worker tự động bị khóa, không được gửi lệnh mua sang nhà cung cấp cho đến khi có xác nhận tuân thủ.
+                  Đơn hàng thanh toán bằng payOS VietQR trong chat bot đang bị tạm dừng vì quy định Telegram Stars. Worker không gửi lệnh mua sang nhà cung cấp cho đến khi kênh thanh toán được phê duyệt.
                 </p>
               </div>
             )}
@@ -279,13 +279,13 @@ export function FulfillmentDetailDrawer({
               {/* Safe Reason Code if failed/reconciling */}
               {fulfillment.safeReasonCode && (
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                  <span className="font-mono font-bold text-slate-700">
-                    Mã lỗi: {fulfillment.safeReasonCode}
-                  </span>
                   {fulfillment.safeReasonMessage && (
                     <p className="text-[11px] text-slate-600">
                       {fulfillment.safeReasonMessage}
                     </p>
+                  )}
+                  {!fulfillment.safeReasonMessage && (
+                    <p className="text-[11px] text-slate-600">Cần kiểm tra thêm trước khi tiếp tục xử lý.</p>
                   )}
                 </div>
               )}

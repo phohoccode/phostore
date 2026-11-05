@@ -133,7 +133,6 @@ export default function SettingsPage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">Bán hàng trên Bot Telegram</span>
-                    <span className="font-mono text-[10px] text-slate-400">SALES_ENABLED</span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Cho phép khách hàng tạo đơn và thanh toán trên Bot Telegram.
@@ -159,7 +158,6 @@ export default function SettingsPage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">Chế độ Bảo trì Bán hàng</span>
-                    <span className="font-mono text-[10px] text-slate-400">SALES_MAINTENANCE</span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Khi bật, bot sẽ thông báo bảo trì và tạm dừng nhận thanh toán mới.
@@ -188,7 +186,6 @@ export default function SettingsPage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">Mua sỉ thật qua SumiStore</span>
-                    <span className="font-mono text-[10px] text-slate-400">LIVE_PURCHASE_ENABLED</span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Gửi yêu cầu mua và trừ số dư ví thật đối tác SumiStore qua API POST.
@@ -214,7 +211,6 @@ export default function SettingsPage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">Thanh toán payOS Live</span>
-                    <span className="font-mono text-[10px] text-slate-400">PAYOS_LIVE_ENABLED</span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Thu tiền thật qua tài khoản ngân hàng thật (Hiện bị chặn bởi chính sách Telegram Stars).
@@ -239,7 +235,6 @@ export default function SettingsPage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">Telegram Bot Polling</span>
-                    <span className="font-mono text-[10px] text-slate-400">BOT_POLLING_ENABLED</span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Chế độ nhận tin nhắn từ Telegram qua long-polling nội bộ.
@@ -265,7 +260,6 @@ export default function SettingsPage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">Chu kỳ Đồng bộ Danh mục</span>
-                    <span className="font-mono text-[10px] text-slate-400">CATALOG_SYNC_INTERVAL_SECONDS</span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Khoảng thời gian tự động đồng bộ giá và tồn kho từ đối tác SumiStore.
@@ -283,7 +277,6 @@ export default function SettingsPage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-slate-900">Hạn Freshness Dữ liệu Đối tác</span>
-                    <span className="font-mono text-[10px] text-slate-400">SUPPLIER_DATA_MAX_AGE_SECONDS</span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Thời gian tối đa trước khi dữ liệu giá/tồn kho đối tác bị coi là cũ (stale).

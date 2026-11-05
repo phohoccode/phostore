@@ -1,12 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  RefreshCw,
-  Clock,
-  Info,
-  ExternalLink,
-} from 'lucide-react';
+import { Clock, Info, ExternalLink } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { WalletBalanceCard } from '@/components/WalletBalanceCard';
 import { WalletLoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -76,28 +71,6 @@ export default function WalletPage() {
       isLoading={isLoading}
     >
       <div className="space-y-6">
-        {/* Controls: Header & Refresh */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-800">
-              Số dư Tài khoản Đối tác SumiStore
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Dữ liệu truy xuất từ cổng API đối tác SumiStore
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => fetchWallet()}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
-            <span>Kiểm tra lại số dư</span>
-          </button>
-        </div>
-
         {/* Loading / Error States */}
         {isLoading && <WalletLoadingSkeleton />}
 

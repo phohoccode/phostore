@@ -457,10 +457,10 @@ export const COMPLIANCE_STATUS_META = {
   PLATFORM_COMPLIANCE_BLOCKED: {
     badge: 'Chưa tuân thủ Telegram Stars',
     badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 ring-1 ring-amber-300/60 font-semibold',
-    title: 'Cảnh báo Tuân thủ Nền tảng (Platform Compliance Notice)',
+    title: 'Cảnh báo tuân thủ nền tảng',
     description:
-      'Chính sách của Telegram bắt buộc các sản phẩm nội dung số bán bên trong Bot/Mini App phải sử dụng Telegram Stars (XTR). Việc gửi mã QR payOS (VND) trực tiếp trong chat bot đang ở chế độ THỬ NGHIỆM KỸ THUẬT (Test-Only / Sandbox) và bị gắn cờ PLATFORM_COMPLIANCE_BLOCKED đối với go-live thương mại.',
-    shortNotice: 'Test-only: Chưa đạt chuẩn Stars để mở thương mại chính thức',
+      'Sản phẩm nội dung số bán trong Bot hoặc Mini App cần dùng Telegram Stars. Thanh toán QR payOS trong chat bot đang chỉ được phép thử nghiệm và chưa thể mở bán chính thức.',
+    shortNotice: 'Chưa thể mở bán trong chat bot bằng kênh này',
   },
 };
 
@@ -581,7 +581,7 @@ export const FULFILLMENT_DECISION_META: Record<
     warningLevel: 'warning',
   },
   POLICY_BLOCKED_TEST_MODE: {
-    title: 'Bị khóa do tuân thủ chính sách nền tảng (PLATFORM_COMPLIANCE_BLOCKED)',
+    title: 'Tạm dừng do chính sách nền tảng',
     instruction:
       'Giao dịch được thanh toán bằng QR payOS trong chat bot vi phạm chính sách Telegram Stars đối với sản phẩm số. Hệ thống khóa tác vụ mua tự động ra ngoài để bảo vệ tài khoản bot.',
     warningLevel: 'warning',
