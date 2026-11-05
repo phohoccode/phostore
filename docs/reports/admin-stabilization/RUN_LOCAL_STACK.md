@@ -1,4 +1,4 @@
-﻿# RUN LOCAL STACK
+# RUN LOCAL STACK
 
 Commands below assume PowerShell at the repository root. Do not print `.env` or secret values.
 
@@ -7,7 +7,7 @@ Commands below assume PowerShell at the repository root. Do not print `.env` or 
 ```powershell
 Copy-Item .env.example .env
 # Fill local DATABASE_URL, Supabase server settings, and a random 32-byte session key in .env.
-# Keep SALES_ENABLED, LIVE_PURCHASE_ENABLED, PAYOS_LIVE_ENABLED and BOT_QR_CHECKOUT_ENABLED false.
+# Keep PAYMENT_RUNTIME_MODE=disabled and PURCHASE_RUNTIME_MODE=disabled for the local stack.
 ```
 
 ## PostgreSQL

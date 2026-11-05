@@ -53,7 +53,7 @@ function PaymentsContent() {
     totalCollectedVnd: 0,
     pendingAmountVnd: 0,
   });
-  const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | null>(null);
+  const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | 'LIVE' | null>(null);
 
   const [activeTab, setActiveTab] = useState<'all' | 'reconciliation'>(initialTab);
   const [statusFilter, setStatusFilter] = useState<PaymentState | 'ALL'>('ALL');

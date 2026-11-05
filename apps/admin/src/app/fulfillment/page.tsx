@@ -57,7 +57,7 @@ function FulfillmentContent() {
     attentionCount: 0,
     totalProcessedCount: 0,
   });
-  const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | null>(null);
+  const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | 'LIVE' | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState(orderParam || '');

@@ -65,14 +65,15 @@ try {
             costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
           }),
           acquirePolling: () => pollingLock(pool!, env.TELEGRAM_BOT_TOKEN ?? ''),
-          ...(env.BOT_QR_CHECKOUT_ENABLED
+          ...(env.PAYMENT_RUNTIME_MODE === 'test'
             ? {
                 payments: new PaymentEngine(pool, new SyntheticQrProvider(), {
                   enabled: true,
-                  testMode: env.PAYMENT_TEST_MODE,
+                  testMode: true,
                   botTestMode: env.BOT_TEST_MODE,
                   testUserIds: env.BOT_TEST_USER_IDS.split(','),
-                  liveEnabled: env.PAYOS_LIVE_ENABLED,
+                  mode: 'TEST',
+                  channel: 'TELEGRAM_QR',
                   customer: customerOptions,
                   ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
                 }),

@@ -120,9 +120,8 @@ export type AdminSettingsDto = {
   values: {
     integrationMode: 'live' | 'offline';
     salesMaintenance: boolean;
-    salesEnabled: boolean;
-    livePurchaseEnabled: boolean;
-    payosLiveEnabled: boolean;
+    paymentRuntimeMode: 'disabled' | 'test' | 'live';
+    purchaseRuntimeMode: 'disabled' | 'test' | 'live';
     botPollingEnabled: boolean;
     catalogSyncIntervalSeconds: number;
     supplierDataMaxAgeSeconds: number;

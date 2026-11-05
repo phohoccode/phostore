@@ -23,6 +23,8 @@ export class PaymentError extends Error {
 }
 type Row = QueryResultRow;
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+export const websiteCheckoutOwner = (checkoutKey: string) =>
+  `web:${hash(checkoutKey).slice(0, 48)}`;
 const select = `SELECT i.*,o.public_code,o.product_title_snapshot,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,p.payos_payment_link_id,p.provider_transaction_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
 export type PaymentOptions = {
   now?: () => Date;
@@ -30,7 +32,11 @@ export type PaymentOptions = {
   testMode: boolean;
   botTestMode: boolean;
   testUserIds: string[];
-  liveEnabled: boolean;
+  liveEnabled?: boolean;
+  mode?: 'TEST' | 'LIVE';
+  channel?: 'TELEGRAM_QR' | 'WEBSITE';
+  returnUrl?: string;
+  cancelUrl?: string;
   customer: CustomerRepositoryOptions;
   ttlSeconds?: number;
 };
@@ -43,12 +49,15 @@ export class PaymentEngine {
     private readonly provider: QrPayosPort,
     private readonly options: PaymentOptions,
   ) {
-    if (options.liveEnabled || provider.mode !== 'TEST')
+    const mode = options.mode ?? provider.mode;
+    const channel = options.channel ?? 'TELEGRAM_QR';
+    if (options.liveEnabled === true && mode !== 'LIVE')
       throw new PaymentError(PLATFORM_POLICY, 503);
-    if (process.env.NODE_ENV === 'production' && options.enabled)
-      throw new PaymentError('P04_SYNTHETIC_QR_NOT_ALLOWED_IN_PRODUCTION', 503);
+    if (provider.mode !== mode) throw new PaymentError('PAYMENT_PROVIDER_MODE_MISMATCH', 503);
+    if (mode === 'LIVE' && channel === 'TELEGRAM_QR') throw new PaymentError(PLATFORM_POLICY, 503);
     if (
       options.enabled &&
+      mode === 'TEST' &&
       (!options.testMode || !options.botTestMode || !options.testUserIds.length)
     )
       throw new PaymentError('PAYMENT_TEST_GATE_REQUIRED', 503);
@@ -62,10 +71,23 @@ export class PaymentEngine {
   get enabled() {
     return this.options.enabled;
   }
+  get publicWebsiteCheckoutEnabled() {
+    return this.enabled && this.mode() === 'LIVE' && this.channel() === 'WEBSITE';
+  }
+  private mode(): 'TEST' | 'LIVE' {
+    return this.options.mode ?? this.provider.mode;
+  }
+  private channel(): 'TELEGRAM_QR' | 'WEBSITE' {
+    return this.options.channel ?? 'TELEGRAM_QR';
+  }
   private allow(user: string) {
     if (!this.enabled) throw new PaymentError('QR_CHECKOUT_DISABLED', 503);
-    if (!/^[0-9]{1,16}$/.test(user) || !this.options.testUserIds.includes(user))
+    if (this.mode() === 'TEST') {
+      if (!/^[0-9]{1,16}$/.test(user) || !this.options.testUserIds.includes(user))
+        throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    } else if (!/^[A-Za-z0-9:_-]{1,128}$/.test(user)) {
       throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    }
   }
   private async tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
     const c = await this.pool.connect();
@@ -83,7 +105,7 @@ export class PaymentEngine {
     }
   }
   private view(r: Row): PaymentView {
-    return {
+    const result: PaymentView = {
       token: String(r.callback_token),
       publicCode: String(r.public_code),
       title: String(r.product_title_snapshot),
@@ -91,9 +113,14 @@ export class PaymentEngine {
       amountVnd: Number(r.total_snapshot_vnd),
       expiresAt: new Date(r.payment_expires_at).toISOString(),
       status: r.status as PaymentStatus,
-      mode: 'TEST',
-      policy: PLATFORM_POLICY,
+      mode: this.mode(),
+      policy: this.channel() === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
     };
+    if (this.channel() === 'WEBSITE') {
+      if (r.checkout_url) result.checkoutUrl = String(r.checkout_url);
+      if (r.qr_payload) result.qrPayload = String(r.qr_payload);
+    }
+    return result;
   }
   private async owned(
     token: string,
@@ -165,7 +192,7 @@ export class PaymentEngine {
         publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
         expires = new Date(this.now().getTime() + (this.options.ttlSeconds ?? 900) * 1000);
       await c.query(
-        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot) VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,true,$9,$5,$10,'TEST','TELEGRAM_QR','PAYOS','VND',$11)`,
+        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot) VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,true,$9,$5,$10,$12,$13,'PAYOS','VND',$11)`,
         [
           oid,
           publicCode,
@@ -178,6 +205,8 @@ export class PaymentEngine {
           user,
           expires,
           snapshot.supplierProductId,
+          this.mode(),
+          this.channel(),
         ],
       );
       const orderCode = (await c.query("SELECT nextval('payos_order_code_seq') AS n")).rows[0]!.n;
@@ -189,8 +218,17 @@ export class PaymentEngine {
       ).rows[0]!.id;
       const intent = (
         await c.query(
-          "INSERT INTO payment_intents(order_id,payment_id,idempotency_key,callback_token,product_token,status,mode,order_code) VALUES($1,$2,$3,$4,$5,'CREATE_UNKNOWN','TEST',$6) RETURNING id",
-          [oid, pid, idempotency, randomBytes(18).toString('base64url'), productToken, orderCode],
+          "INSERT INTO payment_intents(order_id,payment_id,idempotency_key,callback_token,product_token,status,mode,sales_channel,payment_provider,currency,order_code) VALUES($1,$2,$3,$4,$5,'CREATE_UNKNOWN',$7,$8,'PAYOS','VND',$6) RETURNING id",
+          [
+            oid,
+            pid,
+            idempotency,
+            randomBytes(18).toString('base64url'),
+            productToken,
+            orderCode,
+            this.mode(),
+            this.channel(),
+          ],
         )
       ).rows[0]!;
       await this.audit(
@@ -210,21 +248,25 @@ export class PaymentEngine {
           orderCode: Number(r.order_code),
           amount: Number(r.total_snapshot_vnd),
           description: String(r.public_code),
-          returnUrl: 'https://example.invalid/payment-return',
-          cancelUrl: 'https://example.invalid/payment-cancel',
+          returnUrl: this.options.returnUrl ?? 'https://example.invalid/payment-return',
+          cancelUrl: this.options.cancelUrl ?? 'https://example.invalid/payment-cancel',
           expiredAt: Math.floor(new Date(r.payment_expires_at).getTime() / 1000),
         });
         if (
           result.orderCode !== Number(r.order_code) ||
           result.amount !== Number(r.total_snapshot_vnd) ||
-          !result.qrCode.startsWith('TEST_ONLY|') ||
+          (this.mode() === 'TEST' && !result.qrCode.startsWith('TEST_ONLY|')) ||
           result.qrCode.length > 2048 ||
           !result.paymentLinkId ||
           result.paymentLinkId.length > 128
         )
           throw new Error('INVALID_LINK_RESPONSE');
         const linkUrl = new URL(result.checkoutUrl);
-        if (linkUrl.origin !== 'https://example.invalid' || linkUrl.username || linkUrl.password)
+        if (
+          (this.mode() === 'TEST' && linkUrl.origin !== 'https://example.invalid') ||
+          linkUrl.username ||
+          linkUrl.password
+        )
           throw new Error('INVALID_LINK_URL');
         await this.tx(async (c) => {
           const current = await this.owned(String(r.callback_token), user, c, true);
@@ -271,6 +313,19 @@ export class PaymentEngine {
     this.allow(user);
     await this.expireDue();
     return this.view(await this.owned(token, user));
+  }
+  async websiteStatus(token: string): Promise<PaymentView> {
+    if (!this.publicWebsiteCheckoutEnabled)
+      throw new PaymentError('WEBSITE_CHECKOUT_UNAVAILABLE', 503);
+    if (!/^[A-Za-z0-9_-]{24}$/.test(token)) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    await this.expireDue();
+    const row = (
+      await this.pool.query(`${select} WHERE i.callback_token=$1 AND i.sales_channel='WEBSITE'`, [
+        token,
+      ])
+    ).rows[0];
+    if (!row) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    return this.view(row);
   }
   async qr(token: string, user: string): Promise<string | null> {
     const r = await this.owned(token, user);
@@ -346,7 +401,7 @@ export class PaymentEngine {
     source: 'WEBHOOK' | 'RECONCILE',
     signatureVerified: boolean,
   ) {
-    if (!this.enabled || this.provider.mode !== 'TEST')
+    if (!this.enabled || this.provider.mode !== this.mode())
       throw new PaymentError('PAYMENT_PROCESSING_DISABLED', 503);
     if (
       !Number.isSafeInteger(fact.orderCode) ||
@@ -365,7 +420,7 @@ export class PaymentEngine {
     const eventKey = hash(`${source}:${fact.eventKey}`);
     // Durable verified projection: no account numbers, descriptions, raw response or signature retained.
     await this.pool.query(
-      "INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,currency,remote_status,mode,signature_verified) VALUES($1,$2,$3,$4,$5,$6,$7,$8,'TEST',$9) ON CONFLICT(event_key) DO NOTHING",
+      'INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,currency,remote_status,mode,signature_verified) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(event_key) DO NOTHING',
       [
         eventKey,
         source,
@@ -375,6 +430,7 @@ export class PaymentEngine {
         fact.amount,
         fact.currency,
         fact.status,
+        this.mode(),
         signatureVerified,
       ],
     );
@@ -479,7 +535,7 @@ export class PaymentEngine {
             [r.order_id],
           );
           await c.query(
-            'INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES(\'PURCHASE\',$1,$2,\'{"phase":"P05_BLOCKED","livePurchaseEnabled":false}\') ON CONFLICT DO NOTHING',
+            'INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES(\'PURCHASE\',$1,$2,\'{"source":"payment"}\') ON CONFLICT DO NOTHING',
             [r.order_id, `purchase:${r.order_id}`],
           );
           await this.notice(c, r.id, 'PAID');
@@ -627,9 +683,9 @@ export class PaymentEngine {
       )
     ).rows[0]!;
     return {
-      mode: this.enabled ? 'TEST' : 'DISABLED',
-      policy: PLATFORM_POLICY,
-      liveEnabled: false,
+      mode: this.enabled ? this.mode() : 'DISABLED',
+      policy: this.channel() === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
+      liveEnabled: this.enabled && this.mode() === 'LIVE',
       pendingInbox: r.pending,
       lastEventAt: r.last ? new Date(r.last).toISOString() : null,
     };
@@ -644,7 +700,7 @@ export class PaymentEngine {
     if (!Number.isSafeInteger(amount)) throw new PaymentError('METRICS_OUT_OF_RANGE', 500);
     return {
       currency: 'VND',
-      mode: 'TEST',
+      mode: this.mode(),
       paidCount: r.paid,
       paidAmountVnd: amount,
       reviewCount: r.review,

@@ -1,4 +1,4 @@
-# SumiStore Telegram Bot - P04 TEST foundation
+# SumiStore Telegram Bot and payOS website
 
 This workspace contains the P00 design, P01 foundation, P02 catalog backend, P03 Vietnamese customer bot and P04 TEST payment foundation for an independent VND payOS website plus a Telegram bot. The supplier runtime factory uses real GET requests after credentials and consent are configured, with no mock fallback. The bot reads the actual local PostgreSQL catalog. Live payOS, supplier purchase and delivery remain disabled; no live transaction has been made. Synthetic test data is isolated from runtime; the Gemini-owned Admin demo is separate.
 
@@ -15,8 +15,8 @@ P01 adds the pnpm workspace, strict TypeScript packages, API/Bot/Worker boundari
 Keep these flags disabled in `.env`:
 
 ```env
-SALES_ENABLED=false
-LIVE_PURCHASE_ENABLED=false
+PAYMENT_RUNTIME_MODE=disabled
+PURCHASE_RUNTIME_MODE=disabled
 BOT_POLLING_ENABLED=false
 LIVE_READ_ONLY_CONSENT=false
 ```

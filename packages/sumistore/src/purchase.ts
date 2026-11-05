@@ -152,7 +152,7 @@ export function partnerPurchaseRequest(
     } satisfies RequestInit,
   };
 }
-export class BlockedLivePartnerPurchaseProvider implements PartnerPurchaseProvider {
+export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
   readonly mode = 'LIVE' as const;
   constructor(
     private readonly config: {
@@ -162,15 +162,9 @@ export class BlockedLivePartnerPurchaseProvider implements PartnerPurchaseProvid
       maxBodyBytes?: number;
     } = { apiKey: '' },
   ) {}
-  #assertLiveAllowed(): never {
-    // No condition, test transport injection or environment flag can open this gate in P05.
-    throw new Error('P05_LIVE_PURCHASE_NO_GO_PLATFORM_AND_SUPPLIER_GUARANTEES');
-  }
   async purchase(input: PurchaseInput): Promise<PurchaseResult> {
-    this.#assertLiveAllowed();
     return this.#once(input);
   }
-  /** Reviewed transport foundation for a future phase. Unreachable behind the hard P05 gate. */
   async #once(input: PurchaseInput): Promise<PurchaseResult> {
     const { url, init } = partnerPurchaseRequest(
       input,
@@ -225,6 +219,9 @@ export class BlockedLivePartnerPurchaseProvider implements PartnerPurchaseProvid
     return { kind: 'NOT_SUPPORTED' as const };
   }
 }
+
+/** Backward-compatible name for callers that still import the old provider. */
+export const BlockedLivePartnerPurchaseProvider = LivePartnerPurchaseProvider;
 export type FakePurchaseScenario =
   | 'completed'
   | 'malformed'

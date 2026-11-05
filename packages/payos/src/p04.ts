@@ -13,7 +13,7 @@ export type PayosFact = {
   eventKey: string;
 };
 export interface QrPayosPort {
-  readonly mode: 'TEST';
+  readonly mode: 'TEST' | 'LIVE';
   create(input: CreateQrRequest): Promise<{
     orderCode: number;
     amount: number;
@@ -34,7 +34,7 @@ export type CreateQrRequest = {
   expiredAt: number;
 };
 const integer = z.number().int().safe().positive();
-const url = z
+const testUrl = z
   .string()
   .url()
   .refine((v) => {
@@ -48,8 +48,8 @@ const request = z
     orderCode: integer,
     amount: integer,
     description: z.string().min(1).max(25),
-    returnUrl: url,
-    cancelUrl: url,
+    returnUrl: testUrl,
+    cancelUrl: testUrl,
     expiredAt: integer,
   })
   .strict();
@@ -59,7 +59,7 @@ const link = z.object({
   currency: z.literal('VND'),
   paymentLinkId: z.string().min(1).max(128),
   qrCode: z.string().min(1).max(2048).startsWith('TEST_ONLY|'),
-  checkoutUrl: url,
+  checkoutUrl: testUrl,
 });
 const webhook = z.object({
   code: z.string().max(10),
@@ -202,6 +202,139 @@ export class SdkQrTestAdapter implements QrPayosPort {
     const data = await this.sdk.webhooks.verify(parsed);
     return fact(data, data.code === '00' ? 'PAID' : 'PAYMENT_REVIEW');
   }
+}
+
+const liveUrl = z
+  .string()
+  .url()
+  .superRefine((value, ctx) => {
+    const parsed = new URL(value);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'LIVE_URL_MUST_BE_HTTPS_ORIGIN' });
+  });
+const liveRequest = z
+  .object({
+    orderCode: integer,
+    amount: integer,
+    description: z.string().min(1).max(25),
+    returnUrl: liveUrl,
+    cancelUrl: liveUrl,
+    expiredAt: integer,
+  })
+  .strict();
+const liveLink = z.object({
+  orderCode: integer,
+  amount: integer,
+  currency: z.literal('VND'),
+  paymentLinkId: z.string().min(1).max(128),
+  status: z.string().min(1).max(32),
+  checkoutUrl: z.string().url(),
+  qrCode: z.string().min(1).max(4096),
+  expiredAt: z.number().int().positive().optional(),
+});
+
+/** Production payOS adapter. It never downgrades to the synthetic provider. */
+export class LiveQrPayosAdapter implements QrPayosPort {
+  readonly mode = 'LIVE' as const;
+  constructor(
+    private readonly sdk: PayOS,
+    private readonly limits: { timeoutMs: number; maxRetries: number },
+  ) {
+    if (
+      !sdk.clientId ||
+      !sdk.apiKey ||
+      !sdk.checksumKey ||
+      sdk.baseURL === 'https://example.invalid'
+    )
+      throw new Error('PAYOS_LIVE_CREDENTIALS_REQUIRED');
+  }
+  async create(input: CreateQrRequest) {
+    const req = liveRequest.parse(input);
+    const result = liveLink.parse(
+      await this.sdk.paymentRequests.create(req, {
+        maxRetries: this.limits.maxRetries,
+        timeout: this.limits.timeoutMs,
+      }),
+    );
+    if (result.orderCode !== req.orderCode || result.amount !== req.amount)
+      throw new Error('PAYOS_RESPONSE_MISMATCH');
+    return result;
+  }
+  async get(orderCode: number): Promise<PayosFact> {
+    integer.parse(orderCode);
+    const r = remoteLink.parse(
+      await this.sdk.paymentRequests.get(orderCode, {
+        maxRetries: this.limits.maxRetries,
+        timeout: this.limits.timeoutMs,
+      }),
+    );
+    if (r.orderCode !== orderCode) throw new Error('PAYOS_STATUS_INVALID');
+    const status =
+      r.status === 'PAID'
+        ? r.transactions.length === 1 && r.transactions[0]!.amount === r.amountPaid
+          ? 'PAID'
+          : 'PAYMENT_REVIEW'
+        : r.status === 'CANCELLED'
+          ? 'CANCELED'
+          : r.status === 'EXPIRED'
+            ? 'EXPIRED'
+            : r.status === 'PENDING'
+              ? 'PENDING'
+              : 'PAYMENT_REVIEW';
+    return fact(
+      {
+        orderCode: r.orderCode,
+        amount: r.amountPaid,
+        currency: 'VND',
+        paymentLinkId: r.id,
+        reference:
+          r.transactions.length === 1
+            ? r.transactions[0]!.reference
+            : `status:${r.id}:${r.amountPaid}`,
+      },
+      status,
+    );
+  }
+  async cancel(orderCode: number): Promise<PayosFact> {
+    integer.parse(orderCode);
+    const r = await this.sdk.paymentRequests.cancel(orderCode, 'Customer cancellation', {
+      maxRetries: this.limits.maxRetries,
+      timeout: this.limits.timeoutMs,
+    });
+    if (r.orderCode !== orderCode) throw new Error('PAYOS_STATUS_INVALID');
+    return this.get(orderCode);
+  }
+  async verify(body: unknown): Promise<PayosFact> {
+    const parsed = webhook.parse(body);
+    const data = await this.sdk.webhooks.verify(parsed);
+    return fact(data, data.code === '00' ? 'PAID' : 'PAYMENT_REVIEW');
+  }
+}
+
+export function liveSdk(input: {
+  clientId: string;
+  apiKey: string;
+  checksumKey: string;
+  baseURL: string;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+  maxRetries?: number;
+}) {
+  if (!input.clientId || !input.apiKey || !input.checksumKey)
+    throw new Error('PAYOS_LIVE_CREDENTIALS_REQUIRED');
+  const parsed = new URL(input.baseURL);
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password)
+    throw new Error('PAYOS_BASE_URL_INVALID');
+  return new PayOS({
+    clientId: input.clientId,
+    apiKey: input.apiKey,
+    checksumKey: input.checksumKey,
+    baseURL: parsed.origin,
+    ...(input.fetchImpl ? { fetch: input.fetchImpl } : {}),
+    maxRetries: input.maxRetries ?? 0,
+    timeout: input.timeoutMs ?? 10000,
+    logLevel: 'off',
+  });
 }
 /** Explicit synthetic provider. Never selected as fallback after a live integration failure. */
 export class SyntheticQrProvider implements QrPayosPort {

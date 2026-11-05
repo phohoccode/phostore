@@ -18,4 +18,4 @@ The durable inbox projection stores only the verified order code, link ID, trans
 
 ## Operational boundaries
 
-`PAYOS_LIVE_ENABLED`, `BOT_QR_CHECKOUT_ENABLED`, `PAYMENT_TEST_MODE`, `SALES_ENABLED` and `LIVE_PURCHASE_ENABLED` default to false. Test QR is accepted only in a private chat, for the numeric allowlist, with a loopback database. Production rejects synthetic QR configuration. No webhook registration, refund, supplier POST, deployment, or real Telegram send was run for P04.
+`PAYMENT_RUNTIME_MODE` and `PURCHASE_RUNTIME_MODE` default to `disabled`. TEST QR is accepted only in a private chat, for the numeric allowlist, with a loopback database. Production rejects synthetic QR configuration. Website LIVE checkout requires a configured payOS merchant and HTTPS return/webhook endpoints. No webhook registration, refund, supplier POST, deployment, or real Telegram send was run for P04.

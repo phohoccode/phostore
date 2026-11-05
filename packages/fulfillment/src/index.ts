@@ -82,9 +82,7 @@ export class TestFulfillmentEngine {
       this.options.mode !== 'TEST' ||
       this.options.fixtureTag !== 'P05_SYNTHETIC_V1' ||
       process.env.NODE_ENV === 'production' ||
-      process.env.LIVE_PURCHASE_ENABLED === 'true' ||
-      process.env.PAYOS_LIVE_ENABLED === 'true' ||
-      process.env.SALES_ENABLED === 'true' ||
+      process.env.PURCHASE_RUNTIME_MODE === 'live' ||
       this.provider.mode !== 'TEST' ||
       this.telegram.mode !== 'INTERCEPTED_TEST'
     )

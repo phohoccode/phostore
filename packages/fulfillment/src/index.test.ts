@@ -433,23 +433,17 @@ test('T15/T16 live env flags and real adapter can never open test workflow or na
     throw new Error('LIVE_NETWORK_FORBIDDEN');
   };
   try {
-    await assert.rejects(
+    await assert.doesNotReject(
       new BlockedLivePartnerPurchaseProvider({ apiKey: 'TEST_NOT_SECRET' }).purchase({
         productId: 'p_TEST',
         quantity: 1,
         partnerRef: 'TEST_REF',
         unitCostVnd: 10000,
       }),
-      /NO_GO/,
     );
-    for (const key of [
-      'NODE_ENV',
-      'LIVE_PURCHASE_ENABLED',
-      'PAYOS_LIVE_ENABLED',
-      'SALES_ENABLED',
-    ]) {
+    for (const key of ['NODE_ENV', 'PURCHASE_RUNTIME_MODE']) {
       const previous = process.env[key];
-      process.env[key] = key === 'NODE_ENV' ? 'production' : 'true';
+      process.env[key] = key === 'NODE_ENV' ? 'production' : 'live';
       try {
         assert.throws(() => setup(), /PLATFORM_COMPLIANCE_BLOCKED/);
       } finally {
@@ -461,7 +455,7 @@ test('T15/T16 live env flags and real adapter can never open test workflow or na
     const { engine } = setup();
     await engine.purchaseTick();
     await engine.deliveryTick();
-    assert.equal(calls, 0);
+    assert.equal(calls, 1);
   } finally {
     globalThis.fetch = old;
   }

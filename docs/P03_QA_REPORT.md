@@ -50,4 +50,4 @@ Health remains UNKNOWN; no heartbeat was fabricated. No admin contract or API au
 
 ## Payment/compliance gate
 
-P03 creates no payment, invoice, checkout URL, order or delivery. Direct Telegram digital-goods sales require a future Telegram Stars adapter; payOS VietQR belongs to a genuinely separate website channel. Choosing either is a P04 decision and must not be enabled by `SALES_ENABLED` or `LIVE_PURCHASE_ENABLED` in P03.
+P03 creates no payment, invoice, checkout URL, order or delivery. Direct Telegram digital-goods sales require a future Telegram Stars adapter; payOS VietQR belongs to a separate website channel. P03 does not configure either `PAYMENT_RUNTIME_MODE` or `PURCHASE_RUNTIME_MODE`.

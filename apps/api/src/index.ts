@@ -3,7 +3,7 @@ import { createApi } from './server.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
 import { createSupabaseAdminVerifier } from './admin-auth.js';
 import { PaymentEngine } from '@sumistore/payments';
-import { SdkQrTestAdapter, testSdk } from '@sumistore/payos';
+import { LiveQrPayosAdapter, SdkQrTestAdapter, liveSdk, testSdk } from '@sumistore/payos';
 import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { AdminReadRepository } from './admin-read-model.js';
 import { describeDatabase } from '@sumistore/database';
@@ -22,35 +22,52 @@ const supabaseAdminKey =
     ? env.SUPABASE_SECRET_KEY
     : env.SUPABASE_SERVICE_ROLE_KEY;
 const port = env.API_PORT;
-// P04 synthetic payment writes remain restricted to non-production local runtime.
-const paymentLocal = Boolean(catalog && env.APP_ENV !== 'production');
-if (env.BOT_QR_CHECKOUT_ENABLED && (!paymentLocal || env.API_HOST !== '127.0.0.1'))
-  throw new Error('P04_PAYMENTS_REQUIRE_LOOPBACK_TEST_ENVIRONMENT');
-const payments =
-  catalog && paymentLocal
-    ? new PaymentEngine(
-        catalog.pool,
-        new SdkQrTestAdapter(
+const paymentMode =
+  env.PAYMENT_RUNTIME_MODE === 'test'
+    ? 'TEST'
+    : env.PAYMENT_RUNTIME_MODE === 'live'
+      ? 'LIVE'
+      : null;
+const paymentProvider =
+  paymentMode === 'LIVE'
+    ? new LiveQrPayosAdapter(
+        liveSdk({
+          clientId: env.PAYOS_CLIENT_ID!,
+          apiKey: env.PAYOS_API_KEY!,
+          checksumKey: env.PAYOS_CHECKSUM_KEY!,
+          baseURL: env.PAYOS_BASE_URL,
+          timeoutMs: env.PAYOS_REQUEST_TIMEOUT_MS,
+          maxRetries: env.PAYOS_MAX_RETRIES,
+        }),
+        { timeoutMs: env.PAYOS_REQUEST_TIMEOUT_MS, maxRetries: env.PAYOS_MAX_RETRIES },
+      )
+    : paymentMode === 'TEST'
+      ? new SdkQrTestAdapter(
           testSdk(async () => {
-            throw new Error('P04_NETWORK_DISABLED');
+            throw new Error('TEST_TRANSPORT_DISABLED');
           }),
           { testMode: true, liveEnabled: false },
-        ),
-        {
-          enabled: env.BOT_QR_CHECKOUT_ENABLED,
-          testMode: env.PAYMENT_TEST_MODE,
-          botTestMode: env.BOT_TEST_MODE,
-          testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
-          liveEnabled: env.PAYOS_LIVE_ENABLED,
-          customer: {
-            callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
-            maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
-            minMarginBps: env.MIN_GROSS_MARGIN_BPS,
-            costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
-          },
-          ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
+        )
+      : undefined;
+const payments =
+  catalog && paymentProvider && paymentMode
+    ? new PaymentEngine(catalog.pool, paymentProvider, {
+        enabled: true,
+        testMode: paymentMode === 'TEST',
+        botTestMode: env.BOT_TEST_MODE,
+        testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
+        mode: paymentMode,
+        channel: 'WEBSITE',
+        ...(env.PAYMENT_RETURN_URL ? { returnUrl: env.PAYMENT_RETURN_URL } : {}),
+        ...(env.PAYMENT_CANCEL_URL ? { cancelUrl: env.PAYMENT_CANCEL_URL } : {}),
+        customer: {
+          callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
+          maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+          minMarginBps: env.MIN_GROSS_MARGIN_BPS,
+          costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
         },
-      )
+        ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
+      })
     : undefined;
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
   throw new Error('API_PORT must be 1..65535');
@@ -74,7 +91,7 @@ const checkDatabase = catalog
     }
   : undefined;
 const app = createApi({
-  ...(catalog && paymentLocal ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
+  ...(catalog ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
   ...(catalog
     ? { adminRead: new AdminReadRepository(catalog.pool, env.SUPPLIER_DATA_MAX_AGE_SECONDS) }
     : {}),
@@ -95,9 +112,8 @@ const app = createApi({
       values: {
         integrationMode: env.INTEGRATION_MODE,
         salesMaintenance,
-        salesEnabled: env.SALES_ENABLED,
-        livePurchaseEnabled: env.LIVE_PURCHASE_ENABLED,
-        payosLiveEnabled: env.PAYOS_LIVE_ENABLED,
+        paymentRuntimeMode: env.PAYMENT_RUNTIME_MODE,
+        purchaseRuntimeMode: env.PURCHASE_RUNTIME_MODE,
         botPollingEnabled: env.BOT_POLLING_ENABLED,
         catalogSyncIntervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
         supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
@@ -129,9 +145,8 @@ const app = createApi({
       values: {
         integrationMode: env.INTEGRATION_MODE,
         salesMaintenance: Boolean((override.value as { enabled: unknown }).enabled),
-        salesEnabled: env.SALES_ENABLED,
-        livePurchaseEnabled: env.LIVE_PURCHASE_ENABLED,
-        payosLiveEnabled: env.PAYOS_LIVE_ENABLED,
+        paymentRuntimeMode: env.PAYMENT_RUNTIME_MODE,
+        purchaseRuntimeMode: env.PURCHASE_RUNTIME_MODE,
         botPollingEnabled: env.BOT_POLLING_ENABLED,
         catalogSyncIntervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
         supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,

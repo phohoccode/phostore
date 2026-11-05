@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { SdkQrTestAdapter, testSdk, PLATFORM_POLICY } from './p04.js';
+import { LiveQrPayosAdapter, SdkQrTestAdapter, liveSdk, testSdk, PLATFORM_POLICY } from './p04.js';
 const key = 'p04-test-checksum-not-a-secret';
 const body = () => ({
   code: '00',
@@ -148,5 +148,60 @@ describe('P04 official payOS SDK 2.0.5 offline contract', () => {
     expect((await adapter.get(1000000000)).status).toBe('PAYMENT_REVIEW');
     amountPaid = -1;
     await expect(adapter.get(1000000000)).rejects.toThrow();
+  });
+  it('live adapter uses configured credentials and never accepts a synthetic QR', async () => {
+    const transport: typeof fetch = async (input, _init) => {
+      const url = String(input);
+      const data = url.endsWith('/payment-requests')
+        ? {
+            bin: '970415',
+            accountNumber: '123456789',
+            accountName: 'MERCHANT',
+            amount: 25000,
+            description: 'LIVE_ORDER',
+            orderCode: 1000000001,
+            currency: 'VND',
+            paymentLinkId: 'live-link-1',
+            status: 'PENDING',
+            checkoutUrl: 'https://payos.example/checkout/live-link-1',
+            qrCode: '00020101021238570010A000000727012700069704150113LIVE_ORDER6304ABCD',
+          }
+        : {
+            id: 'live-link-1',
+            orderCode: 1000000001,
+            amount: 25000,
+            amountPaid: 0,
+            amountRemaining: 25000,
+            status: 'PENDING',
+            createdAt: '2026-11-05T00:00:00Z',
+            transactions: [],
+            cancellationReason: null,
+            canceledAt: null,
+          };
+      const signature = await sdk.crypto.createSignatureFromObj(data, 'live-checksum');
+      return new Response(JSON.stringify({ code: '00', desc: 'success', data, signature }), {
+        status: 200,
+      });
+    };
+    const sdk = liveSdk({
+      clientId: 'live-client',
+      apiKey: 'live-api',
+      checksumKey: 'live-checksum',
+      baseURL: 'https://payos.example',
+      fetchImpl: transport,
+      timeoutMs: 1000,
+      maxRetries: 0,
+    });
+    const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
+    const created = await adapter.create({
+      orderCode: 1000000001,
+      amount: 25000,
+      description: 'LIVE_ORDER',
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+      expiredAt: 2000000000,
+    });
+    expect(created.qrCode).not.toContain('TEST_ONLY');
+    expect((await adapter.get(1000000001)).status).toBe('PENDING');
   });
 });

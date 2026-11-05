@@ -1,42 +1,32 @@
 import { describe, it, expect } from 'vitest';
 import { parseEnv, presenceReport } from './index.js';
 describe('configuration', () => {
-  it('P04 defaults OFF, blocks live QR irrespective of other flags and requires test allowlist', () => {
+  it('runtime modes default disabled and require explicit capabilities', () => {
     const env = parseEnv({});
-    expect(env.PAYOS_LIVE_ENABLED).toBe(false);
-    expect(env.BOT_QR_CHECKOUT_ENABLED).toBe(false);
-    expect(env.PAYMENT_TEST_MODE).toBe(false);
-    expect(() => parseEnv({ PAYOS_LIVE_ENABLED: 'true' })).toThrow(/PLATFORM_COMPLIANCE_BLOCKED/);
-    expect(() => parseEnv({ BOT_QR_CHECKOUT_ENABLED: 'true' })).toThrow(/test/);
-    expect(() =>
-      parseEnv({
-        NODE_ENV: 'production',
-        BOT_QR_CHECKOUT_ENABLED: 'true',
-        PAYMENT_TEST_MODE: 'true',
-        BOT_TEST_MODE: 'true',
-        BOT_TEST_USER_IDS: '101',
-      }),
-    ).toThrow(/NOT_ALLOWED_IN_PRODUCTION/);
+    expect(env.PAYMENT_RUNTIME_MODE).toBe('disabled');
+    expect(env.PURCHASE_RUNTIME_MODE).toBe('disabled');
     expect(
       parseEnv({
-        BOT_QR_CHECKOUT_ENABLED: 'true',
-        PAYMENT_TEST_MODE: 'true',
+        PAYMENT_RUNTIME_MODE: 'test',
         BOT_TEST_MODE: 'true',
         BOT_TEST_USER_IDS: '101',
-      }).BOT_QR_CHECKOUT_ENABLED,
-    ).toBe(true);
+      }).PAYMENT_RUNTIME_MODE,
+    ).toBe('test');
+    expect(() => parseEnv({ PAYMENT_RUNTIME_MODE: 'live' })).toThrow(/credentials/);
   });
   it('starts with absent provider secrets and fails closed', () => {
     const env = parseEnv({});
     expect(env.BOT_POLLING_ENABLED).toBe(false);
-    expect(env.SALES_ENABLED).toBe(false);
-    expect(env.LIVE_PURCHASE_ENABLED).toBe(false);
+    expect(env.PAYMENT_RUNTIME_MODE).toBe('disabled');
+    expect(env.PURCHASE_RUNTIME_MODE).toBe('disabled');
     expect(env.DATABASE_URL).toBeUndefined();
   });
-  it('parses booleans strictly and never makes false truthy', () => {
-    expect(parseEnv({ SALES_ENABLED: 'false' }).SALES_ENABLED).toBe(false);
-    expect(() => parseEnv({ SALES_ENABLED: 'yes' })).toThrow();
-    expect(() => parseEnv({ LIVE_PURCHASE_ENABLED: 'true' })).toThrow(/P01/);
+  it('validates runtime mode values strictly', () => {
+    expect(
+      parseEnv({ PAYMENT_RUNTIME_MODE: 'test', BOT_TEST_MODE: 'true', BOT_TEST_USER_IDS: '101' })
+        .PAYMENT_RUNTIME_MODE,
+    ).toBe('test');
+    expect(() => parseEnv({ PAYMENT_RUNTIME_MODE: 'invalid' })).toThrow();
   });
   it('does not echo secret values in diagnostics', () => {
     const secret = 'not-for-output';

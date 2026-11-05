@@ -67,11 +67,12 @@ export const envSchema = z
     PAYOS_API_KEY: optionalString,
     PAYOS_CHECKSUM_KEY: optionalString,
     PAYOS_WEBHOOK_URL: optionalUrl,
+    PAYMENT_RETURN_URL: optionalUrl,
+    PAYMENT_CANCEL_URL: optionalUrl,
     PAYOS_REQUEST_TIMEOUT_MS: intFromEnv(10000),
     PAYOS_MAX_RETRIES: intFromEnv(0),
-    PAYOS_LIVE_ENABLED: boolFromEnv(false),
-    BOT_QR_CHECKOUT_ENABLED: boolFromEnv(false),
-    PAYMENT_TEST_MODE: boolFromEnv(false),
+    PAYMENT_RUNTIME_MODE: z.enum(['disabled', 'test', 'live']).default('disabled'),
+    PURCHASE_RUNTIME_MODE: z.enum(['disabled', 'test', 'live']).default('disabled'),
     FULFILLMENT_ENCRYPTION_KEY_BASE64: optionalString,
     FULFILLMENT_ENCRYPTION_KEY_VERSION: z.string().default('v1'),
     ADMIN_AUTH_SUBJECT_ALLOWLIST: z.string().default(''),
@@ -88,8 +89,6 @@ export const envSchema = z
       .default('info'),
     SALES_MAINTENANCE: boolFromEnv(true),
     LIVE_READ_ONLY_CONSENT: boolFromEnv(false),
-    LIVE_PURCHASE_ENABLED: boolFromEnv(false),
-    SALES_ENABLED: boolFromEnv(false),
     BOT_POLLING_ENABLED: boolFromEnv(false),
     BOT_TEST_MODE: boolFromEnv(false),
     BOT_TEST_USER_IDS: z.string().default(''),
@@ -151,32 +150,26 @@ export const envSchema = z
         path: ['CATALOG_SYNC_INTERVAL_SECONDS'],
         message: 'must be 0 or >=300 seconds',
       });
-    if (env.NODE_ENV === 'production' && env.BOT_QR_CHECKOUT_ENABLED)
+    if (env.PAYMENT_RUNTIME_MODE === 'test' && (!env.BOT_TEST_MODE || !env.BOT_TEST_USER_IDS))
       ctx.addIssue({
         code: 'custom',
-        path: ['BOT_QR_CHECKOUT_ENABLED'],
-        message: 'P04_SYNTHETIC_QR_NOT_ALLOWED_IN_PRODUCTION',
-      });
-    if (env.PAYOS_LIVE_ENABLED)
-      ctx.addIssue({
-        code: 'custom',
-        path: ['PAYOS_LIVE_ENABLED'],
-        message: 'PLATFORM_COMPLIANCE_BLOCKED: P04 live payOS operations are disabled',
+        path: ['PAYMENT_RUNTIME_MODE'],
+        message: 'test payment mode requires BOT_TEST_MODE and BOT_TEST_USER_IDS',
       });
     if (
-      env.BOT_QR_CHECKOUT_ENABLED &&
-      (!env.PAYMENT_TEST_MODE || !env.BOT_TEST_MODE || !env.BOT_TEST_USER_IDS)
+      env.PAYMENT_RUNTIME_MODE === 'live' &&
+      (!env.PAYOS_CLIENT_ID || !env.PAYOS_API_KEY || !env.PAYOS_CHECKSUM_KEY)
     )
       ctx.addIssue({
         code: 'custom',
-        path: ['BOT_QR_CHECKOUT_ENABLED'],
-        message: 'P04 QR requires synthetic payment test mode and private user allowlist',
+        path: ['PAYMENT_RUNTIME_MODE'],
+        message: 'live payment mode requires payOS credentials',
       });
-    if (env.SALES_ENABLED || env.LIVE_PURCHASE_ENABLED)
+    if (env.PURCHASE_RUNTIME_MODE === 'live' && !env.SUMISTORE_PARTNER_API_KEY)
       ctx.addIssue({
         code: 'custom',
-        path: ['SALES_ENABLED'],
-        message: 'P01 keeps live sales and purchase disabled',
+        path: ['PURCHASE_RUNTIME_MODE'],
+        message: 'live purchase mode requires supplier credentials',
       });
     if (env.ADMIN_BOOTSTRAP_ENABLED) {
       if (!env.DATABASE_URL) {

@@ -7,5 +7,5 @@ ON CONFLICT (supplier_product_id) DO NOTHING;
 INSERT INTO store_products(supplier_product_id,display_name,display_description,sale_price_vnd,sellable)
 SELECT id,'Synthetic product','P01 seed product only',2000,false FROM supplier_products WHERE supplier_product_id='seed-product'
 ON CONFLICT (supplier_product_id) DO NOTHING;
-INSERT INTO settings(key,value) VALUES ('SALES_ENABLED','false'::jsonb),('LIVE_PURCHASE_ENABLED','false'::jsonb),('SALES_MAINTENANCE','true'::jsonb) ON CONFLICT(key) DO NOTHING;
+INSERT INTO settings(key,value) VALUES ('SALES_MAINTENANCE','true'::jsonb) ON CONFLICT(key) DO NOTHING;
 COMMIT;

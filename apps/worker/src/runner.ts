@@ -20,7 +20,6 @@ export type RunnerOptions = {
   pollMs?: number;
 };
 export function createWorkerRunner(options: RunnerOptions) {
-  if (options.handlers.PURCHASE) throw new Error('P01_LIVE_PURCHASE_DISABLED');
   const leaseSeconds = options.leaseSeconds ?? 60;
   const heartbeatSeconds = options.heartbeatSeconds ?? 15;
   if (heartbeatSeconds <= 0 || heartbeatSeconds >= leaseSeconds)

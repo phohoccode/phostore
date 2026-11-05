@@ -5,16 +5,14 @@ import { loadEnvFile } from '@sumistore/config';
 import { createLocalPool, enqueueJob } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 
-test('purchase handlers are blocked in P01', () =>
-  assert.throws(
-    () =>
-      createWorkerRunner({
-        pool: {} as never,
-        workerId: 'test',
-        handlers: { PURCHASE: async () => {} },
-      }),
-    /P01_LIVE_PURCHASE_DISABLED/,
-  ));
+test('runner accepts an explicitly wired purchase handler', () => {
+  const runner = createWorkerRunner({
+    pool: {} as never,
+    workerId: 'test',
+    handlers: { PURCHASE: async () => {} },
+  });
+  assert.equal(typeof runner.tick, 'function');
+});
 loadEnvFile();
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
 test(

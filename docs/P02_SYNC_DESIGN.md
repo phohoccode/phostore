@@ -19,7 +19,7 @@ Wallet sync is independent, uses only GET balance, strips account fields and app
 
 ## Pricing and safety
 
-- Store publish is administrative intent; `effectiveSellable` separately requires a positive configured price, known cost/stock, active supplier, fresh source data, minimum margin and completed cost review. It does not activate checkout: SALES_ENABLED and LIVE_PURCHASE_ENABLED remain false.
+- Store publish is administrative intent; `effectiveSellable` separately requires a positive configured price, known cost/stock, active supplier, fresh source data, minimum margin and completed cost review. It does not activate checkout: `PAYMENT_RUNTIME_MODE=disabled` and `PURCHASE_RUNTIME_MODE=disabled` remain separate capabilities.
 - Margin VND is sale minus cost; margin bps is truncated `(sale-cost)*10000/sale` using bigint arithmetic. Minimum is max(global floor, per-product floor). Losses remain negative.
 - A cost rise above COST_INCREASE_HALT_BPS relative to last reviewed cost yields COST_INCREASE_REVIEW_REQUIRED and prevents effective selling. Sync never changes the shop price/publish flag. Admin pricing/publication edits must validate current cost; reviewed cost is audited. Repeated syncs cannot clear a pending review.
 - Version checks + row locks serialize admin edits. A stale form receives 409. The supplier row is also locked while validating publication and writing the audit event; supplier updates cannot race that decision. Future checkout must independently recheck all source guards.

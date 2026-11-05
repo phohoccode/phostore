@@ -139,7 +139,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  {flags.salesEnabled ? (
+                  {flags.paymentRuntimeMode === 'test' || flags.paymentRuntimeMode === 'live' ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                       Đang bật (Active)
@@ -192,7 +192,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  {flags.livePurchaseEnabled ? (
+                  {flags.purchaseRuntimeMode === 'live' ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                       Bật (Live Mode)
@@ -217,7 +217,7 @@ export default function SettingsPage() {
                   </p>
                 </div>
                 <div>
-                  {flags.payosLiveEnabled ? (
+                  {flags.paymentRuntimeMode === 'live' ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       Live
                     </span>

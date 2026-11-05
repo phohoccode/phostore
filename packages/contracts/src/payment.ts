@@ -7,7 +7,8 @@ export type PaymentStatus =
   | 'CANCELED'
   | 'PAYMENT_REVIEW'
   | 'FAILED';
-export type PaymentMode = 'TEST';
+export type PaymentMode = 'TEST' | 'LIVE';
+export type PaymentPolicy = 'PLATFORM_COMPLIANCE_BLOCKED' | 'NONE';
 export type PaymentView = {
   token: string;
   publicCode: string;
@@ -17,7 +18,9 @@ export type PaymentView = {
   expiresAt: string;
   status: PaymentStatus;
   mode: PaymentMode;
-  policy: 'PLATFORM_COMPLIANCE_BLOCKED';
+  policy: PaymentPolicy;
+  checkoutUrl?: string;
+  qrPayload?: string;
 };
 export type AdminPaymentListItem = PaymentView & {
   id: string;
@@ -37,15 +40,15 @@ export type AdminPaymentDetail = AdminPaymentListItem & {
   purchaseBlocked: true;
 };
 export type PaymentHealth = {
-  mode: 'DISABLED' | 'TEST';
-  policy: 'PLATFORM_COMPLIANCE_BLOCKED';
-  liveEnabled: false;
+  mode: 'DISABLED' | 'TEST' | 'LIVE';
+  policy: PaymentPolicy;
+  liveEnabled: boolean;
   pendingInbox: number;
   lastEventAt: string | null;
 };
 export type PaymentMetrics = {
   currency: 'VND';
-  mode: 'TEST';
+  mode: 'TEST' | 'LIVE';
   paidCount: number;
   paidAmountVnd: number;
   reviewCount: number;

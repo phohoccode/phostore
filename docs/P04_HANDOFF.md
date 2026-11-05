@@ -22,20 +22,18 @@ pnpm test:smoke
 pnpm test:p03:local
 ```
 
-To exercise the bot with a real development bot, add local-only values to `.env`: `TELEGRAM_BOT_TOKEN`, `BOT_CALLBACK_SECRET` (at least 32 characters), `BOT_TEST_MODE=true`, `BOT_TEST_USER_IDS=<numeric Telegram ID>`, `PAYMENT_TEST_MODE=true`, `BOT_QR_CHECKOUT_ENABLED=true`, `BOT_POLLING_ENABLED=true`, and the loopback `LOCAL_DATABASE_URL`. The bot remains TEST-only and must be used in a private chat. A Telegram user ID is the numeric `id` returned by Telegram's `getUpdates` or an identity helper such as `@userinfobot`; never use the bot token as the user ID.
+To exercise the bot with a real development bot, add local-only values to `.env`: `TELEGRAM_BOT_TOKEN`, `BOT_CALLBACK_SECRET` (at least 32 characters), `BOT_TEST_MODE=true`, `BOT_TEST_USER_IDS=<numeric Telegram ID>`, `PAYMENT_RUNTIME_MODE=test`, `BOT_POLLING_ENABLED=true`, and the loopback `DATABASE_URL`. The bot remains TEST-only and must be used in a private chat. A Telegram user ID is the numeric `id` returned by Telegram's `getUpdates` or an identity helper such as `@userinfobot`; never use the bot token as the user ID.
 
 Run `pnpm dev:bot` only when you intend to send messages to that development bot. This handoff did not start polling. The catalog must already have a fresh, approved and published P02 product; there is no seed/fake catalog fallback and P04 publishes no products. At verification, all 505 persistent catalog rows remained unpublished.
 
 | Variable | Default / requirement |
 |---|---|
-| `PAYOS_LIVE_ENABLED` | false; true is always rejected with the compliance block |
-| `BOT_QR_CHECKOUT_ENABLED` | false; explicit opt-in, rejected under NODE_ENV=production |
-| `PAYMENT_TEST_MODE` | false; must be true for QR |
+| `PAYMENT_RUNTIME_MODE` | `disabled` by default; `test` requires the private allowlist; `live` is website-only |
 | `BOT_TEST_MODE`, `BOT_TEST_USER_IDS` | private allowlist required for QR/polling |
 | `PAYMENT_LINK_TTL_SECONDS` | 900; engine accepts 60–3600 |
-| `SALES_ENABLED`, `LIVE_PURCHASE_ENABLED` | false; true rejected |
+| `PURCHASE_RUNTIME_MODE` | `disabled` by default; live fulfillment requires the reviewed supplier contract |
 | `API_HOST` | 127.0.0.1 required when QR processing is enabled |
-| `PAYOS_*` credentials/URL | placeholders for later work; unused by the explicit P04 TEST adapters |
+| `PAYOS_*` credentials/URL | required only for the website `live` adapter; never used by the TEST adapter |
 
 The API test webhook and bot share local database records but use distinct adapters: API uses the SDK verifier with the public dummy checksum `p04-test-checksum-not-a-secret` and a network-rejecting transport; bot uses a synthetic in-memory provider for QR/pending/cancel UX. This is not an end-to-end payOS sandbox. The synthetic provider's remote map is intentionally not durable: after restart a prior link GET produces review and is never recreated. Manual provider-settlement simulation belongs in the automated signed-fixture suite, not a public manual-paid endpoint.
 
@@ -57,4 +55,4 @@ Do not pipe a binary custom dump through PowerShell text redirection. Restore in
 
 ## Gates for a later phase
 
-Resolve the Telegram Stars/commercial policy decision, perform an independent security/ops review, define a real payOS merchant and webhook deployment plan, and scope P05 purchase/delivery separately. Do not enable `PAYOS_LIVE_ENABLED`, sales, live purchase or production synthetic QR as a shortcut. P04 has no refund endpoint and no manual admin payment mutation.
+Resolve the Telegram Stars/commercial policy decision, perform an independent security/ops review, define a real payOS merchant and webhook deployment plan, and complete the reviewed P05 fulfillment contract. `PAYMENT_RUNTIME_MODE=live` is website-only; Telegram QR remains blocked by platform policy. P04 has no refund endpoint and no manual admin payment mutation.

@@ -28,12 +28,12 @@ Only variable names and redacted targets are recorded here. Secret values, passw
 | `SUMISTORE_REQUEST_TIMEOUT_MS`, `SUMISTORE_MAX_RETRIES`, `SUMISTORE_MIN_INTERVAL_MS` | provider | bounded timeout/retry/rate interval |
 | `CATALOG_SYNC_INTERVAL_SECONDS`, `CATALOG_SYNC_BATCH_SIZE`, `CATALOG_SYNC_MAX_PAGES`, `CATALOG_SYNC_TIMEOUT_MS`, `CATALOG_MAX_MISSING_BPS` | catalog | scheduler is opt-in and interval is 0 or at least 300 seconds |
 | `SUPPLIER_DATA_MAX_AGE_SECONDS`, `SUPPLIER_LOW_BALANCE_THRESHOLD_VND`, `MIN_GROSS_MARGIN_BPS`, `COST_INCREASE_HALT_BPS` | catalog/bot | freshness, wallet warning and sellability policy |
-| `SALES_ENABLED`, `LIVE_PURCHASE_ENABLED`, `PAYOS_LIVE_ENABLED`, `BOT_QR_CHECKOUT_ENABLED` | payment/sales | must remain false under current safety/compliance gate |
-| `PAYOS_BASE_URL`, `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_WEBHOOK_URL`, `PAYOS_REQUEST_TIMEOUT_MS`, `PAYOS_MAX_RETRIES` | payment adapter | schema/config placeholders for the disabled adapter; no live transaction was run |
+| `PAYMENT_RUNTIME_MODE`, `PURCHASE_RUNTIME_MODE` | payment/fulfillment | `disabled`, `test`, or `live`; Telegram QR cannot use payment `live` |
+| `PAYOS_BASE_URL`, `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_WEBHOOK_URL`, `PAYOS_REQUEST_TIMEOUT_MS`, `PAYOS_MAX_RETRIES` | payment adapter | validated credentials and bounded transport settings for website LIVE checkout |
 
 ## Bot, worker and content
 
-`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_UPDATE_MODE`, `TELEGRAM_WEBHOOK_URL` configure transport. `BOT_POLLING_ENABLED` additionally requires `BOT_TEST_MODE`, `BOT_TEST_USER_IDS` and a 32-character `BOT_CALLBACK_SECRET`; this prevents accidental broadcast. `BOT_RATE_LIMIT_PER_MINUTE`, `BOT_CATALOG_PAGE_SIZE`, `BOT_LOW_STOCK_THRESHOLD`, `STORE_DISPLAY_NAME`, `STORE_SUPPORT_TEXT`, `STORE_TERMS_TEXT` are bot presentation/policy values. `PAYMENT_TEST_MODE`, `PAYMENT_LINK_TTL_SECONDS`, `FULFILLMENT_ENCRYPTION_KEY_BASE64`, `FULFILLMENT_ENCRYPTION_KEY_VERSION`, `WORKER_LEASE_SECONDS`, `WORKER_HEARTBEAT_SECONDS`, and `CUSTOMER_LINK_TTL_SECONDS` are server-side worker/payment settings.
+`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_UPDATE_MODE`, `TELEGRAM_WEBHOOK_URL` configure transport. `BOT_POLLING_ENABLED` additionally requires `BOT_TEST_MODE`, `BOT_TEST_USER_IDS` and a 32-character `BOT_CALLBACK_SECRET`; this prevents accidental broadcast. `BOT_RATE_LIMIT_PER_MINUTE`, `BOT_CATALOG_PAGE_SIZE`, `BOT_LOW_STOCK_THRESHOLD`, `STORE_DISPLAY_NAME`, `STORE_SUPPORT_TEXT`, `STORE_TERMS_TEXT` are bot presentation/policy values. `PAYMENT_RUNTIME_MODE`, `PAYMENT_LINK_TTL_SECONDS`, `FULFILLMENT_ENCRYPTION_KEY_BASE64`, `FULFILLMENT_ENCRYPTION_KEY_VERSION`, `WORKER_LEASE_SECONDS`, `WORKER_HEARTBEAT_SECONDS`, and `CUSTOMER_LINK_TTL_SECONDS` are server-side worker/payment settings.
 
 ## Findings and synchronization
 

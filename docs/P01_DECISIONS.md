@@ -2,7 +2,7 @@
 
 1. The monorepo uses pnpm 10.34.5, Node 22.13.1 (LTS line, `.nvmrc` and engines), TypeScript strict and NodeNext modules. `apps/admin/**` remains outside Codex source ownership.
 2. PostgreSQL is the durable queue and source of truth. Worker claims use `FOR UPDATE SKIP LOCKED`, lease token fencing, heartbeat and compare-and-set. No Redis/Kafka.
-3. P01 keeps `SALES_ENABLED=false` and `LIVE_PURCHASE_ENABLED=false`; payOS writes, supplier POST, cancel and refund are disabled. A future write boundary must check these flags server-side.
+3. P01 defaults `PAYMENT_RUNTIME_MODE=disabled` and `PURCHASE_RUNTIME_MODE=disabled`; payOS writes, supplier POST, cancel and refund are disabled. Each write boundary checks its capability mode server-side.
 4. Live supplier integration is read-only and opt-in: `LOCAL_DATABASE_URL`/`TEST_DATABASE_URL` guard database tests; `LIVE_READ_ONLY_CONSENT=true` is required for the SumiStore diagnostic. Missing/invalid keys are not a PASS.
 5. Migration runner refuses `DATABASE_URL` and non-loopback hosts. It uses a PostgreSQL advisory lock and checks SHA-256 migration checksums.
 6. SQL uses `payments`, `supplier_purchases`, and `worker_jobs`; P00 names `payment_transactions` and `supplier_purchase_intents` are mapped in the handoff. Schema constraints protect provider IDs, order code, partner_ref, Telegram update IDs, money and transitions.

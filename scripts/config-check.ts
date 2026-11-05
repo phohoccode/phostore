@@ -170,13 +170,22 @@ if (env.LIVE_READ_ONLY_CONSENT?.toLowerCase() === 'true') {
     'LIVE_READ_ONLY_CONSENT is not true; no provider calls will run',
   );
 
-for (const name of ['SALES_ENABLED', 'LIVE_PURCHASE_ENABLED', 'PAYOS_LIVE_ENABLED'])
-  if (env[name]?.toLowerCase() === 'true') add(name, 'INVALID', 'live operation is safety-blocked', true);
-  else add(name, 'CONFIGURED', 'false');
-if (env.BOT_QR_CHECKOUT_ENABLED?.toLowerCase() === 'true') {
-  const testOnly = env.NODE_ENV !== 'production' && env.PAYMENT_TEST_MODE && env.BOT_TEST_MODE && Boolean(env.BOT_TEST_USER_IDS);
-  add('BOT_QR_CHECKOUT_ENABLED', testOnly ? 'CONFIGURED' : 'INVALID', testOnly ? 'TEST_ONLY private allowlist' : 'unsafe checkout configuration', !testOnly);
-} else add('BOT_QR_CHECKOUT_ENABLED', 'CONFIGURED', 'false');
+const paymentMode = env.PAYMENT_RUNTIME_MODE ?? 'disabled';
+if (!['disabled', 'test', 'live'].includes(paymentMode))
+  add('PAYMENT_RUNTIME_MODE', 'INVALID', 'must be disabled, test, or live', true);
+else if (paymentMode === 'live') {
+  configured('PAYOS_CLIENT_ID', { required: true, placeholder: true });
+  configured('PAYOS_API_KEY', { required: true, placeholder: true });
+  configured('PAYOS_CHECKSUM_KEY', { required: true, placeholder: true });
+  add('PAYMENT_RUNTIME_MODE', 'CONFIGURED', 'live website payment capability');
+} else add('PAYMENT_RUNTIME_MODE', 'CONFIGURED', paymentMode);
+const purchaseMode = env.PURCHASE_RUNTIME_MODE ?? 'disabled';
+if (!['disabled', 'test', 'live'].includes(purchaseMode))
+  add('PURCHASE_RUNTIME_MODE', 'INVALID', 'must be disabled, test, or live', true);
+else if (purchaseMode === 'live') {
+  configured('SUMISTORE_PARTNER_API_KEY', { required: true, placeholder: true });
+  add('PURCHASE_RUNTIME_MODE', 'CONFIGURED', 'live supplier purchase capability');
+} else add('PURCHASE_RUNTIME_MODE', 'CONFIGURED', purchaseMode);
 
 console.log('SumiStore configuration check (no secrets or raw URLs)');
 console.log('NAME                             STATE        DETAIL');

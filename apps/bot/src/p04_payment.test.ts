@@ -48,7 +48,7 @@ describe('P04 Telegram QR presentation', () => {
       if ('callback_data' in b) assert.ok(Buffer.byteLength(b.callback_data) <= 64);
   });
   it('rejects non-test/oversized QR payloads', async () => {
-    await assert.rejects(qrPng('VND|real-bank-account'), /P04_TEST_QR_ONLY/);
+    await assert.rejects(qrPng('VND|real-bank-account'), /NON_PAYMENT_QR_REJECTED/);
     await assert.rejects(qrPng('TEST_ONLY|' + 'x'.repeat(2048)));
   });
 });

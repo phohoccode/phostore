@@ -36,7 +36,7 @@ export function checkoutButton(productToken: string) {
 }
 export async function qrPng(payload: string) {
   if (!payload.startsWith('TEST_ONLY|') || payload.length > 2048)
-    throw new Error('P04_TEST_QR_ONLY');
+    throw new Error('NON_PAYMENT_QR_REJECTED');
   return QRCode.toBuffer(payload, {
     type: 'png',
     width: 384,

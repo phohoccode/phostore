@@ -12,7 +12,7 @@ Date: 2026-11-03
 ## Commerce release gates
 
 - Telegram digital-goods payment remains `PLATFORM_COMPLIANCE_BLOCKED` until the channel/payment decision is approved.
-- `PAYOS_LIVE_ENABLED`, `LIVE_PURCHASE_ENABLED` and live supplier POST remain disabled.
+- `PAYMENT_RUNTIME_MODE`, `PURCHASE_RUNTIME_MODE` and live supplier POST remain disabled.
 - A live GET is connectivity evidence only. It does not authorize payment, supplier purchase, refund or Telegram secret delivery.
 - Before a commercial launch, record a reviewed migration/backup/rollback plan, provider idempotency/history guarantees, resale rights, monitoring and an operator-approved transaction window.
 

@@ -28,7 +28,7 @@ export async function syntheticPaidFixture(
   owner = '101',
   status: 'PAID' | 'PENDING' | 'REVIEW' | 'EXPIRED' = 'PAID',
 ) {
-  if (process.env.NODE_ENV === 'production' || process.env.LIVE_PURCHASE_ENABLED === 'true')
+  if (process.env.NODE_ENV === 'production' || process.env.PURCHASE_RUNTIME_MODE === 'live')
     throw new Error('P05_FIXTURE_PRODUCTION_FORBIDDEN');
   await assertIsolatedTestPool(pool);
   const category = (

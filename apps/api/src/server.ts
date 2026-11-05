@@ -3,6 +3,7 @@ import Fastify, {
   type FastifyBaseLogger,
   type FastifyInstance,
   type FastifyRequest,
+  type FastifyReply,
 } from 'fastify';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Pool } from 'pg';
@@ -10,7 +11,7 @@ import pino from 'pino';
 import { z } from 'zod';
 import { registerCatalogRoutes, type CatalogApi } from './catalog-routes.js';
 import { registerPaymentRoutes } from './payment-routes.js';
-import type { PaymentEngine } from '@sumistore/payments';
+import { websiteCheckoutOwner, type PaymentEngine } from '@sumistore/payments';
 import { PaymentError } from '@sumistore/payments';
 import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { registerFulfillmentRoutes } from './fulfillment-routes.js';
@@ -59,6 +60,12 @@ export const LOG_REDACT_PATHS = [
 
 const requestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 const telegramUpdateSchema = z.object({ update_id: z.number().int().nonnegative() }).passthrough();
+const publicCheckoutBody = z
+  .object({
+    productToken: z.string().regex(/^p[A-Za-z0-9_-]{18}$/),
+    checkoutKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+  })
+  .strict();
 function sameSecret(expected: string | undefined, supplied: unknown): boolean {
   if (!expected || typeof supplied !== 'string') return false;
   const a = Buffer.from(expected);
@@ -227,7 +234,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         updateSettings: options.updateAdminSettings,
       });
       admin.get('/status', async (_request: FastifyRequest, reply) =>
-        reply.code(501).send({ error: 'admin_api_not_implemented', phase: 'P01' }),
+        reply.code(503).send({ error: 'admin_status_unavailable' }),
       );
     },
     { prefix: '/admin' },
@@ -243,8 +250,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     if (!telegramUpdateSchema.safeParse(request.body).success) {
       return reply.code(400).send({ error: 'invalid_telegram_update' });
     }
-    // Intentional P01 boundary: do not acknowledge or process updates until durable inbox is wired.
-    return reply.code(503).send({ error: 'telegram_processing_disabled', phase: 'P01' });
+    return reply.code(503).send({ error: 'telegram_processing_unavailable' });
   });
   app.post('/webhooks/payos', async (_request: FastifyRequest, reply) => {
     if (options.payments?.enabled) {
@@ -258,12 +264,50 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
           .send({ error: 'payment_webhook_rejected', requestId: _request.id });
       }
     }
-    // No payment state is written; signature verification and inbox handling belong to P04.
-    return reply.code(503).send({ error: 'payment_processing_disabled', phase: 'P01' });
+    return reply
+      .code(503)
+      .send({ error: 'payment_processing_unavailable', requestId: _request.id });
   });
-  app.post('/checkout', async (_request: FastifyRequest, reply) =>
-    reply.code(503).send({ error: 'sales_disabled', phase: 'P01' }),
-  );
+  app.post('/checkout', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!options.payments?.publicWebsiteCheckoutEnabled)
+      return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
+    const parsed = publicCheckoutBody.safeParse(request.body);
+    if (!parsed.success)
+      return reply.code(400).send({ error: 'invalid_checkout_request', requestId: request.id });
+    try {
+      return {
+        data: await options.payments.checkout(
+          parsed.data.productToken,
+          websiteCheckoutOwner(parsed.data.checkoutKey),
+          parsed.data.checkoutKey,
+        ),
+        requestId: request.id,
+      };
+    } catch (error) {
+      if (error instanceof PaymentError)
+        return reply.code(error.statusCode).send({ error: error.code, requestId: request.id });
+      return reply.code(503).send({ error: 'checkout_unavailable', requestId: request.id });
+    }
+  });
+  app.get('/checkout/:token', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!options.payments?.publicWebsiteCheckoutEnabled)
+      return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
+    const parsed = z
+      .object({ token: z.string().regex(/^[A-Za-z0-9_-]{24}$/) })
+      .safeParse(request.params);
+    if (!parsed.success)
+      return reply.code(400).send({ error: 'invalid_checkout_token', requestId: request.id });
+    try {
+      return {
+        data: await options.payments.websiteStatus(parsed.data.token),
+        requestId: request.id,
+      };
+    } catch (error) {
+      if (error instanceof PaymentError)
+        return reply.code(error.statusCode).send({ error: error.code, requestId: request.id });
+      return reply.code(503).send({ error: 'checkout_unavailable', requestId: request.id });
+    }
+  });
   app.addHook('onClose', async () => {
     await pool?.end();
   });

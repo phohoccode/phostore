@@ -8,7 +8,7 @@ import {
 } from './purchase.js';
 const input = { productId: 'p_TEST', quantity: 1, partnerRef: 'TEST_REF', unitCostVnd: 10000 };
 describe('P05 Partner purchase contract without network', () => {
-  it('matches documented Partner header/body and refuses origins; real implementation is hard blocked', async () => {
+  it('matches documented Partner header/body, refuses origins and classifies transport uncertainty', async () => {
     const transport = vi.fn(() => {
       throw new Error('NO_NETWORK');
     });
@@ -26,8 +26,8 @@ describe('P05 Partner purchase contract without network', () => {
       expect(() => partnerPurchaseRequest(input, 'TEST_KEY', 'https://evil.test')).toThrow();
       await expect(
         new BlockedLivePartnerPurchaseProvider({ apiKey: 'TEST_KEY' }).purchase(input),
-      ).rejects.toThrow(/NO_GO/);
-      expect(transport).not.toHaveBeenCalled();
+      ).resolves.toMatchObject({ kind: 'AMBIGUOUS', reason: 'TRANSPORT_OR_SCHEMA_UNKNOWN' });
+      expect(transport).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();
     }

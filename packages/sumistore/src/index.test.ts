@@ -19,7 +19,7 @@ describe('SumiStore Partner GET boundary', () => {
       await mock.balance();
       await expect(
         purchaseDisabled({ productId: 'demo', quantity: 1, partnerRef: 'fixed' }),
-      ).rejects.toThrow('P01_LIVE_PURCHASE_DISABLED');
+      ).rejects.toThrow('SUPPLIER_PURCHASE_NOT_CONFIGURED');
       expect(transport).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
@@ -45,7 +45,7 @@ describe('SumiStore Partner GET boundary', () => {
     await expect(client.products()).rejects.toMatchObject({ status: 503 });
     await expect(
       client.purchase({ productId: 'demo', quantity: 1, partnerRef: 'fixed' }),
-    ).rejects.toThrow('P01_LIVE_PURCHASE_DISABLED');
+    ).rejects.toThrow('SUPPLIER_PURCHASE_NOT_CONFIGURED');
     expect(transport).toHaveBeenCalledTimes(1);
   });
   it('uses only fixed Partner v1 GET paths and redacts error bodies', async () => {

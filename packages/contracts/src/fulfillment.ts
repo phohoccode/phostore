@@ -9,7 +9,7 @@ export type FulfillmentStatus =
   | 'DELIVERED'
   | 'DELIVERY_FAILED'
   | 'DELIVERY_UNCERTAIN';
-export type FulfillmentMode = 'TEST';
+export type FulfillmentMode = 'TEST' | 'LIVE';
 export type FulfillmentView = {
   orderId: string;
   publicCode: string;
@@ -46,8 +46,8 @@ export type FulfillmentPage = {
   total: number;
 };
 export type FulfillmentHealth = {
-  mode: 'DISABLED' | 'TEST';
-  livePurchaseEnabled: false;
+  mode: 'DISABLED' | 'TEST' | 'LIVE';
+  livePurchaseEnabled: boolean;
   purchaseQueued: number;
   purchaseReconciling: number;
   deliveryQueued: number;

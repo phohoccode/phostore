@@ -35,7 +35,7 @@ Migrations are explicit and application startup never runs them automatically. B
 - Run as non-root containers with healthchecks for `/health` and `/ready`, graceful SIGTERM, restart policy, bounded logs and alerting for queue/reconciliation/error rates.
 - Use PostgreSQL backup/restore drills, migration review, retention for `admin_sessions`/audit/event tables and a tested rollback procedure.
 - Configure sync cadence (>=300s) and supplier freshness deliberately. Stale supplier data must make `effectiveSellable=false`.
-- Keep `SALES_ENABLED=false`, `LIVE_PURCHASE_ENABLED=false`, `PAYOS_LIVE_ENABLED=false` and Telegram QR digital-goods policy blocked until separately approved.
+- Set `PAYMENT_RUNTIME_MODE=disabled` and `PURCHASE_RUNTIME_MODE=disabled` until the website payOS and supplier fulfillment reviews are complete; Telegram QR digital-goods policy remains blocked.
 - Do not enable supplier POST until official contract, resale rights, partner idempotency and ambiguous-response reconciliation are proven with a bounded operator-approved test.
 
 ## Incident actions

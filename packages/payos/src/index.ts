@@ -27,7 +27,7 @@ export interface PayosAdapter {
 }
 const mockWebhookSchema = z
   .object({
-    source: z.literal('P01_MOCK'),
+    source: z.literal('MOCK_PROVIDER'),
     orderCode: z.number().int().positive(),
     amount: z.number().int().nonnegative(),
     status: z.literal('PAID'),
@@ -42,7 +42,7 @@ const linkRequestSchema = z.object({
   expiredAt: z.number().int().positive().optional(),
 });
 export function assertLiveWritesDisabled(): never {
-  throw new Error('P01_PAYOS_LIVE_WRITES_DISABLED');
+  throw new Error('PAYOS_WRITE_NOT_CONFIGURED');
 }
 /** This mock never authenticates a real webhook and never communicates with payOS. */
 export class MockPayosAdapter implements PayosAdapter {
@@ -54,8 +54,8 @@ export class MockPayosAdapter implements PayosAdapter {
       amount: parsed.amount,
       paymentLinkId: `mock-${parsed.orderCode}`,
       status: 'PENDING',
-      checkoutUrl: `https://example.invalid/p01/mock-${parsed.orderCode}`,
-      qrCode: 'P01_MOCK_NOT_A_PAYMENT_QR',
+      checkoutUrl: `https://example.invalid/mock/${parsed.orderCode}`,
+      qrCode: 'MOCK_NOT_A_PAYMENT_QR',
       ...(parsed.expiredAt ? { expiredAt: parsed.expiredAt } : {}),
     };
   }
@@ -72,17 +72,17 @@ export class MockPayosAdapter implements PayosAdapter {
     return assertLiveWritesDisabled();
   }
 }
-/** Live operations are a deliberately closed boundary until P04. */
+/** Compatibility adapter used when no live provider is configured. */
 export class DisabledPayosAdapter implements PayosAdapter {
   readonly mode = 'disabled' as const;
   async createLink(_request: PaymentLinkRequest): Promise<never> {
     return assertLiveWritesDisabled();
   }
   async verifyWebhook(_payload: unknown): Promise<never> {
-    throw new Error('P01_PAYOS_WEBHOOK_PROCESSING_DISABLED');
+    throw new Error('PAYOS_WEBHOOK_NOT_CONFIGURED');
   }
   async reconcile(_orderCode: number): Promise<never> {
-    throw new Error('P01_PAYOS_LIVE_READS_NOT_IMPLEMENTED');
+    throw new Error('PAYOS_READ_NOT_CONFIGURED');
   }
   async cancel(_orderCode: number): Promise<never> {
     return assertLiveWritesDisabled();

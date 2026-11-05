@@ -23,10 +23,6 @@ services:
       ADMIN_AUTH_SUBJECT_ALLOWLIST: ${ADMIN_AUTH_SUBJECT_ALLOWLIST:-}
       ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:?set ADMIN_ALLOWED_ORIGINS}
       TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
-      SALES_ENABLED: "false"
-      LIVE_PURCHASE_ENABLED: "false"
-      PAYOS_LIVE_ENABLED: "false"
-      BOT_QR_CHECKOUT_ENABLED: "false"
     expose: ["3001"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -78,8 +74,6 @@ services:
       NODE_ENV: production
       APP_ENV: production
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
-      SALES_ENABLED: "false"
-      LIVE_PURCHASE_ENABLED: "false"
     networks: [internal]
 
   # Keep one active Telegram consumer per bot token. Enable only after operator review.
@@ -99,7 +93,6 @@ services:
       TELEGRAM_UPDATE_MODE: ${TELEGRAM_UPDATE_MODE:-webhook}
       TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
       BOT_POLLING_ENABLED: "false"
-      BOT_QR_CHECKOUT_ENABLED: "false"
     networks: [internal]
 
   nginx:

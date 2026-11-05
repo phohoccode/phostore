@@ -27,7 +27,7 @@ P03 customer bot is complete in Codex-owned areas: Vietnamese private-chat menu,
 
 ## P04 execution status (2026-11-02)
 
-P04 QR payment foundation is implemented in dry-run TEST mode only. It adds immutable payment snapshots, payOS link/inbox/event/payment-notification tables, owner-scoped checkout/status/cancel callbacks, verified SDK-backed test adapter, PNG QR rendering labelled TEST, idempotent payment transitions, read-only admin payment contracts/routes and bounded reconciliation. The requested payOS QR-in-Telegram commerce path remains `PLATFORM_COMPLIANCE_BLOCKED` under Telegram's digital-goods Stars policy. `PAYOS_LIVE_ENABLED`, live payment actions, real webhook registration, refunds, supplier POST and P05 purchase remain disabled.
+P04 QR payment foundation is implemented in dry-run TEST mode only. It adds immutable payment snapshots, payOS link/inbox/event/payment-notification tables, owner-scoped checkout/status/cancel callbacks, verified SDK-backed test adapter, PNG QR rendering labelled TEST, idempotent payment transitions, read-only admin payment contracts/routes and bounded reconciliation. The requested payOS QR-in-Telegram commerce path remains `PLATFORM_COMPLIANCE_BLOCKED` under Telegram's digital-goods Stars policy. `PAYMENT_RUNTIME_MODE=disabled` and `PURCHASE_RUNTIME_MODE=disabled` remain the default until their respective reviewed activation paths are configured.
 
 ## P05 execution status (2026-11-03)
 

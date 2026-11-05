@@ -1,4 +1,4 @@
-import test, { after, before } from 'node:test';
+﻿import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pino from 'pino';
@@ -41,9 +41,8 @@ test('real local orders/customers/overview/settings endpoints are authenticated,
       values: {
         integrationMode: 'live',
         salesMaintenance: true,
-        salesEnabled: false,
-        livePurchaseEnabled: false,
-        payosLiveEnabled: false,
+        paymentRuntimeMode: 'disabled',
+        purchaseRuntimeMode: 'disabled',
         botPollingEnabled: false,
         catalogSyncIntervalSeconds: 0,
         supplierDataMaxAgeSeconds: 60,
@@ -100,7 +99,7 @@ test('real local orders/customers/overview/settings endpoints are authenticated,
     assert.equal(overview.estimatedSupplierCostVnd, 0);
     assert.equal(overview.estimatedGrossProfitVnd, 0);
     const settings = (await app.inject({ url: '/admin/settings', headers })).json().data;
-    assert.equal(settings.values.salesEnabled, false);
+    assert.equal(settings.values.paymentRuntimeMode, 'disabled');
     for (const path of [
       '/admin/orders?limit=101',
       '/admin/orders?sort=invalid',
@@ -192,9 +191,8 @@ test('settings PATCH requires owner and returns the persisted runtime contract',
       values: {
         integrationMode: 'live',
         salesMaintenance: saved,
-        salesEnabled: true,
-        livePurchaseEnabled: false,
-        payosLiveEnabled: false,
+        paymentRuntimeMode: 'disabled',
+        purchaseRuntimeMode: 'disabled',
         botPollingEnabled: false,
         catalogSyncIntervalSeconds: 0,
         supplierDataMaxAgeSeconds: 60,
@@ -208,9 +206,8 @@ test('settings PATCH requires owner and returns the persisted runtime contract',
         values: {
           integrationMode: 'live',
           salesMaintenance: saved,
-          salesEnabled: true,
-          livePurchaseEnabled: false,
-          payosLiveEnabled: false,
+          paymentRuntimeMode: 'disabled',
+          purchaseRuntimeMode: 'disabled',
           botPollingEnabled: false,
           catalogSyncIntervalSeconds: 0,
           supplierDataMaxAgeSeconds: 60,

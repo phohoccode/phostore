@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+﻿import { describe, it, expect, vi } from 'vitest';
 import { createPayosAdapter, MockPayosAdapter } from './index.js';
 const request = {
   orderCode: 1,
@@ -7,7 +7,7 @@ const request = {
   returnUrl: 'https://example.invalid/return',
   cancelUrl: 'https://example.invalid/cancel',
 };
-describe('P01 payOS boundary', () => {
+describe('payOS compatibility boundary', () => {
   it('has zero outbound POST/network for mock links and webhook checks', async () => {
     const outbound = vi.fn(() => {
       throw new Error('network forbidden');
@@ -16,18 +16,18 @@ describe('P01 payOS boundary', () => {
     try {
       const adapter = new MockPayosAdapter();
       const link = await adapter.createLink(request);
-      expect(link.qrCode).toBe('P01_MOCK_NOT_A_PAYMENT_QR');
+      expect(link.qrCode).toBe('MOCK_NOT_A_PAYMENT_QR');
       expect(
         await adapter.verifyWebhook({
-          source: 'P01_MOCK',
+          source: 'MOCK_PROVIDER',
           orderCode: 1,
           amount: 1000,
           status: 'PAID',
         }),
       ).toMatchObject({ mock: true });
       await adapter.reconcile(1);
-      await expect(adapter.cancel(1)).rejects.toThrow('P01_PAYOS_LIVE_WRITES_DISABLED');
-      await expect(adapter.refund(1)).rejects.toThrow('P01_PAYOS_LIVE_WRITES_DISABLED');
+      await expect(adapter.cancel(1)).rejects.toThrow('PAYOS_WRITE_NOT_CONFIGURED');
+      await expect(adapter.refund(1)).rejects.toThrow('PAYOS_WRITE_NOT_CONFIGURED');
       expect(outbound).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
@@ -44,9 +44,9 @@ describe('P01 payOS boundary', () => {
     try {
       const adapter = createPayosAdapter();
       expect(adapter.mode).toBe('disabled');
-      await expect(adapter.createLink(request)).rejects.toThrow('P01_PAYOS_LIVE_WRITES_DISABLED');
-      await expect(adapter.cancel(1)).rejects.toThrow('P01_PAYOS_LIVE_WRITES_DISABLED');
-      await expect(adapter.refund(1)).rejects.toThrow('P01_PAYOS_LIVE_WRITES_DISABLED');
+      await expect(adapter.createLink(request)).rejects.toThrow('PAYOS_WRITE_NOT_CONFIGURED');
+      await expect(adapter.cancel(1)).rejects.toThrow('PAYOS_WRITE_NOT_CONFIGURED');
+      await expect(adapter.refund(1)).rejects.toThrow('PAYOS_WRITE_NOT_CONFIGURED');
       expect(outbound).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();

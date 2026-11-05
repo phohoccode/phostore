@@ -33,4 +33,4 @@ This is a source-and-execution audit. Existing PASS reports were checked against
 
 ## Safety boundaries preserved
 
-No remote migration, payOS transfer, supplier purchase, Telegram secret delivery or production deployment was performed. `PLATFORM_COMPLIANCE_BLOCKED`, `PAYOS_LIVE_ENABLED=false`, `LIVE_PURCHASE_ENABLED=false` and publish approval gates remain in force.
+No remote migration, payOS transfer, supplier purchase, Telegram secret delivery or production deployment was performed. `PLATFORM_COMPLIANCE_BLOCKED`, `PAYMENT_RUNTIME_MODE=disabled`, `PURCHASE_RUNTIME_MODE=disabled` and publish approval gates remain in force.
