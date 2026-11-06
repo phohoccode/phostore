@@ -1,0 +1,107 @@
+import { AdminApiError, AdminAuthRequiredError, AdminConflictError, AdminSupplierConsentMissingError, AdminBackendUnavailableError } from './admin-errors';
+import { catalogPublishReasonCodes } from './catalog-publish-message';
+
+export type FeedbackKind = 'success' | 'error' | 'info' | 'warning';
+export type AdminActionKey =
+  | 'login' | 'logout' | 'session'
+  | 'productSave' | 'productPublish' | 'catalogSync' | 'settingsSave'
+  | 'clipboard' | 'generic';
+
+export interface NormalizedAdminError {
+  code: string;
+  statusCode: number;
+  requestId?: string;
+  reasonCodes: string[];
+  message: string;
+  retryable: boolean;
+  uncertain: boolean;
+}
+
+const reasonText: Record<string, string> = {
+  PRICE_REQUIRED: 'Sản phẩm chưa có giá bán.',
+  COST_UNKNOWN: 'Chưa xác định được giá vốn.',
+  MARGIN_BELOW_MINIMUM: 'Giá bán chưa đạt biên lợi nhuận tối thiểu.',
+  COST_INCREASE_REVIEW_REQUIRED: 'Giá vốn đã thay đổi, cần kiểm tra lại giá bán.',
+  SUPPLIER_DATA_STALE: 'Dữ liệu nhà cung cấp đã cũ, hãy đồng bộ lại.',
+  SUPPLIER_UNAVAILABLE: 'Nhà cung cấp hiện không sẵn sàng.',
+  STOCK_UNKNOWN: 'Chưa xác định được tồn kho.',
+  OUT_OF_STOCK: 'Sản phẩm hiện đã hết hàng.',
+};
+
+export function normalizeApiError(error: unknown, statusCode?: number, requestId?: string): NormalizedAdminError {
+  if (error instanceof AdminApiError) {
+    return { code: error.sourceCode || error.code, statusCode: error.statusCode, requestId: error.requestId, reasonCodes: catalogPublishReasonCodes(error.reasonCodes), message: '', retryable: error.statusCode === 0 || error.statusCode >= 500 || error.statusCode === 429, uncertain: error.statusCode === 0 || error.statusCode >= 500 };
+  }
+  const object = error && typeof error === 'object' ? error as Record<string, unknown> : {};
+  const domain = object.error && typeof object.error === 'object' ? object.error as Record<string, unknown> : object;
+  const details = domain.details && typeof domain.details === 'object' ? domain.details as Record<string, unknown> : {};
+  const timeout = object.name === 'TimeoutError';
+  const network = statusCode === 0 || error instanceof TypeError || timeout;
+  const status = statusCode ?? (typeof object.statusCode === 'number' ? object.statusCode : 0);
+  const code = typeof domain.code === 'string' ? domain.code : typeof object.error === 'string' ? object.error : timeout ? 'TIMEOUT' : network ? 'NETWORK_ERROR' : object.name === 'AbortError' ? 'ABORTED' : 'UNKNOWN_ERROR';
+  return { code, statusCode: status, requestId: typeof object.requestId === 'string' ? object.requestId : requestId, reasonCodes: catalogPublishReasonCodes(domain.reasonCodes ?? details.reasonCodes), message: '', retryable: network || status >= 500 || status === 429, uncertain: network || status >= 500 };
+}
+
+/** Keep diagnostic codes/correlation on the error; UI text comes only from the allowlist. */
+export function errorFromResponse(body: unknown, statusCode: number, requestId?: string): AdminApiError {
+  const normalized = normalizeApiError(body, statusCode, requestId);
+  const { code, reasonCodes } = normalized;
+  const message = friendlyError(normalized);
+  let error: AdminApiError;
+  if (statusCode === 401 && !['INVALID_CREDENTIALS', 'ADMIN_ACCESS_DENIED'].includes(code)) error = new AdminAuthRequiredError(normalized.requestId);
+  else if (statusCode === 409) error = new AdminConflictError(code, message, normalized.requestId);
+  else if (code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING') error = new AdminSupplierConsentMissingError(normalized.requestId);
+  else if (statusCode === 0 || ['BACKEND_UNAVAILABLE', 'ADMIN_GATEWAY_ERROR', 'ADMIN_NETWORK_ERROR', 'ADMIN_DATA_UNAVAILABLE', 'ADMIN_READ_FAILED'].includes(code)) error = new AdminBackendUnavailableError(message);
+  else error = new AdminApiError(message, statusCode >= 200 && statusCode < 300 ? 422 : statusCode, code, normalized.requestId, reasonCodes);
+  if (!(error instanceof AdminBackendUnavailableError)) error.code = code;
+  error.sourceCode = code;
+  error.statusCode = statusCode >= 200 && statusCode < 300 ? 422 : statusCode;
+  error.reasonCodes = reasonCodes;
+  error.requestId = normalized.requestId;
+  return error;
+}
+
+export function friendlyError(error: unknown, action: AdminActionKey = 'generic'): string {
+  const e = normalizeApiError(error);
+  if (action === 'clipboard') return 'Không thể sao chép. Hãy kiểm tra quyền truy cập bảng nhớ tạm và thử lại.';
+  if (e.code === 'PUBLISH_VALIDATION_FAILED' && e.reasonCodes.length) return `Chưa thể bật bán sản phẩm. ${e.reasonCodes.map((r) => reasonText[r]).filter(Boolean).join(' ')}`;
+  if (e.code === 'PUBLISH_VALIDATION_FAILED') return 'Chưa thể bật bán sản phẩm. Kiểm tra giá bán và các trường được đánh dấu.';
+  if (e.code === 'INVALID_CREDENTIALS' || e.code === 'ADMIN_ACCESS_DENIED') return 'Thông tin đăng nhập không chính xác hoặc tài khoản chưa được cấp quyền.';
+  if (e.code === 'ADMIN_AUTH_REQUIRED' || e.code === 'UNAUTHORIZED' || e.statusCode === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.';
+  if (e.code === 'FORBIDDEN' || e.code === 'ADMIN_OWNER_REQUIRED' || e.statusCode === 403) return 'Bạn không có quyền thực hiện thao tác này. Liên hệ quản trị viên nếu cần được cấp quyền.';
+  if (e.code === 'STALE_PRODUCT_VERSION') return 'Dữ liệu sản phẩm đã thay đổi. Hãy tải lại trước khi lưu.';
+  if (e.code === 'SYNC_ALREADY_RUNNING') return 'Đang có một tiến trình đồng bộ khác. Hãy chờ tiến trình hoàn tất.';
+  if (e.code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING') return 'Chưa thiết lập kết nối với nhà cung cấp.';
+  if (e.code === 'AUTH_PROVIDER_MALFORMED_RESPONSE') return 'Tạm thời không thể xác minh đăng nhập. Hãy thử lại sau ít phút; nếu vẫn lỗi, liên hệ người quản trị.';
+  if (e.code === 'AUTH_PROVIDER_UNAVAILABLE' || e.code === 'AUTH_PROVIDER_UNCONFIGURED' || e.code === 'AUTH_DATABASE_UNAVAILABLE' || e.code === 'BACKEND_MEMBERSHIP_CHECK_FAILED') return 'Tạm thời không thể xác minh quyền quản trị. Hãy thử lại sau ít phút.';
+  if (e.code === 'payment_processing_disabled' || e.code === 'PAYMENT_RUNTIME_DISABLED') return 'Thanh toán hiện chưa sẵn sàng. Kiểm tra cấu hình trước khi thử lại.';
+  if (e.code === 'INVALID_QUERY') return 'Không thể tải kết quả theo bộ lọc này. Hãy kiểm tra điều kiện lọc.';
+  if (e.statusCode === 400) return 'Thông tin chưa hợp lệ. Hãy kiểm tra các trường đã nhập.';
+  if (e.code === 'SYNC_FAILED') return 'Chưa thể đồng bộ danh mục. Kiểm tra kết nối nhà cung cấp trước khi thử lại.';
+  if (e.code === 'SYNC_TIMEOUT' || e.code === 'SYNC_TRACKING_STOPPED') return 'Chưa xác định kết quả đồng bộ. Hãy tải lại trạng thái trước khi bắt đầu tiến trình mới.';
+  if (e.statusCode === 409) return action === 'catalogSync' ? 'Đồng bộ đang được xử lý hoặc đã thay đổi. Hãy kiểm tra trạng thái hiện tại.' : 'Dữ liệu đã thay đổi. Hãy tải lại trạng thái trước khi thử tiếp.';
+  if (e.statusCode === 422) return 'Thông tin chưa hợp lệ. Kiểm tra các trường được đánh dấu.';
+  if (e.statusCode === 429) return 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.';
+  if (e.code === 'NETWORK_ERROR' || e.code === 'TIMEOUT' || e.uncertain && e.statusCode === 0) return 'Không thể kết nối đến máy chủ. Hãy kiểm tra trạng thái hiện tại và kết nối trước khi thử lại.';
+  if (e.statusCode >= 500 || e.code === 'BACKEND_UNAVAILABLE') return 'Hệ thống đang gặp sự cố. Hãy kiểm tra trạng thái hiện tại và thử lại sau ít phút.';
+  return action === 'login' ? 'Chưa thể đăng nhập. Vui lòng thử lại sau.' : 'Thao tác chưa hoàn tất. Vui lòng kiểm tra lại và thử lần nữa.';
+}
+
+export function actionSuccess(action: AdminActionKey, context?: string): { title: string; description?: string } {
+  if (action === 'login') return { title: 'Đăng nhập thành công', description: 'Bạn có thể tiếp tục thao tác quản trị.' };
+  if (action === 'logout') return { title: 'Đã đăng xuất', description: 'Phiên làm việc đã được kết thúc.' };
+  if (action === 'productPublish') return { title: context === 'disabled' ? 'Đã ngừng bán sản phẩm' : 'Đã bật bán sản phẩm', description: context === 'disabled' ? 'Sản phẩm đã được tạm ẩn khỏi kênh bán.' : 'Sản phẩm có thể hiển thị tại các kênh bán khi đủ điều kiện.' };
+  if (action === 'productSave') return { title: 'Đã lưu thay đổi sản phẩm', description: context || 'Thông tin mới đã được lưu.' };
+  if (action === 'catalogSync') return { title: 'Đồng bộ danh mục hoàn tất', description: context };
+  if (action === 'settingsSave') return { title: 'Đã lưu cấu hình', description: 'Thiết lập mới đã được máy chủ xác nhận.' };
+  if (action === 'clipboard') return { title: 'Đã sao chép', description: 'Bạn có thể dán thông tin vào nơi cần dùng.' };
+  return { title: context || 'Đã hoàn tất thao tác' };
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard?.writeText) return false;
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { return false; }
+}

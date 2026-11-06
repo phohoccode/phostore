@@ -31,6 +31,7 @@ try {
     await page.locator('#desc-input').fill('QA saved description');
     await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('[data-toast="success"]')).toContainText('Đã lưu thay đổi sản phẩm');
     await expect(page.getByText('QA first saved title', { exact: true }).first()).toBeVisible();
     const row = (await db.pool.query('SELECT display_name,display_description,sale_price_vnd,version FROM store_products')).rows[0];
     expect(row.display_name).toBe('QA first saved title');
@@ -51,9 +52,11 @@ try {
   }, 'TEST_ONLY');
   await step('publish and unpublish persist without stale version', async () => {
     await page.getByTitle('Bật bán trên bot', { exact: true }).first().click();
+    await expect(page.locator('[data-toast="success"]').filter({ hasText: 'Đã bật bán sản phẩm' })).toHaveCount(1);
     await expect(page.getByTitle('Tạm ẩn gói khỏi bot', { exact: true }).first()).toBeVisible();
     expect((await db.pool.query('SELECT sellable FROM store_products')).rows[0].sellable).toBe(true);
     await page.getByTitle('Tạm ẩn gói khỏi bot', { exact: true }).first().click();
+    await expect(page.locator('[data-toast="success"]').filter({ hasText: 'Đã ngừng bán sản phẩm' })).toHaveCount(1);
     await expect(page.getByTitle('Bật bán trên bot', { exact: true }).first()).toBeVisible();
     expect((await db.pool.query('SELECT sellable FROM store_products')).rows[0].sellable).toBe(false);
     await qa.screenshot('products-persisted');

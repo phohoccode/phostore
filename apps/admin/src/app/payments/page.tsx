@@ -25,6 +25,7 @@ import { PaymentDetailDrawer } from '@/components/PaymentDetailDrawer';
 import { PaymentsLoadingSkeleton, PaymentsTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { friendlyError } from '@/lib/admin-feedback';
 import {
   formatCurrencyVnd,
   formatDateTimeVi,
@@ -125,7 +126,7 @@ function PaymentsContent() {
     } catch (err: unknown) {
       if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
       if (handleAuthError(err)) return;
-      const message = err instanceof Error ? err.message : 'Không thể tải danh sách thanh toán. Thử lại.';
+      const message = friendlyError(err);
       setError(message);
       setIsLoading(false);
     }
@@ -283,10 +284,10 @@ function PaymentsContent() {
                     className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors"
                   >
                     <option value="ALL">Tất cả trạng thái</option>
-                    <option value="PENDING">Chờ thanh toán (PENDING)</option>
-                    <option value="PAID">Đã thanh toán (PAID)</option>
-                    <option value="EXPIRED">Đã hết hạn (EXPIRED)</option>
-                    <option value="CANCELED">Đã hủy (CANCELLED)</option>
+                    <option value="PENDING">Chờ thanh toán</option>
+                    <option value="PAID">Đã thanh toán</option>
+                    <option value="EXPIRED">Đã hết hạn</option>
+                    <option value="CANCELED">Đã hủy</option>
                   </select>
                 </div>
               </div>

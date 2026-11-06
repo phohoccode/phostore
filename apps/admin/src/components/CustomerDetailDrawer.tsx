@@ -20,6 +20,7 @@ import { OrderStatusBadge } from './StatusBadge';
 import { AdminCustomer } from '@/types/dashboard-view';
 import type { AdminCustomerDetail, AdminOrderDto } from '@sumistore/contracts';
 import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
+import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 
 interface CustomerDetailDrawerProps {
   customer: AdminCustomer | null;
@@ -38,6 +39,7 @@ export function CustomerDetailDrawer({
 }: CustomerDetailDrawerProps) {
   const [copiedRef, setCopiedRef] = useState(false);
   const [copiedOrderCode, setCopiedOrderCode] = useState<string | null>(null);
+  const copy = useAdminClipboard();
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -55,19 +57,17 @@ export function CustomerDetailDrawer({
 
   if (!isOpen || !customer) return null;
 
-  const handleCopyRef = () => {
+  const handleCopyRef = async () => {
     const textToCopy = customerDetail?.customerRef || customer.id;
     if (textToCopy) {
-      navigator.clipboard?.writeText(textToCopy);
-      setCopiedRef(true);
-      setTimeout(() => setCopiedRef(false), 2000);
+      if (await copy(textToCopy)) { setCopiedRef(true); setTimeout(() => setCopiedRef(false), 2000); }
+
     }
   };
 
-  const handleCopyOrderCode = (code: string) => {
-    navigator.clipboard?.writeText(code);
-    setCopiedOrderCode(code);
-    setTimeout(() => setCopiedOrderCode(null), 2000);
+  const handleCopyOrderCode = async (code: string) => {
+    if (await copy(code)) { setCopiedOrderCode(code); setTimeout(() => setCopiedOrderCode(null), 2000); }
+
   };
 
   return (
@@ -80,46 +80,50 @@ export function CustomerDetailDrawer({
           onClick={onClose}
         />
 
-        <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 animate-drawer-slide-right">
-          <div className="w-screen max-w-lg bg-white shadow-2xl flex flex-col border-l border-slate-200 relative">
+        <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
+          <div className="w-full sm:w-screen sm:max-w-lg max-h-[90vh] sm:max-h-full sm:h-full bg-white shadow-2xl flex flex-col border-t border-slate-200 sm:border-t-0 sm:border-l sm:border-slate-200 rounded-t-2xl sm:rounded-none relative overflow-hidden">
             {/* Header */}
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-slate-900">Chi tiết khách hàng</h3>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                    <span>PII Đã ẩn</span>
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
-                  <span className="font-mono text-slate-700 truncate max-w-[240px]">
-                    {customer.customerLabel}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopyRef}
-                    title="Sao chép mã hồ sơ"
-                    className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                  {copiedRef && (
-                    <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
-                      Đã chép!
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col bg-slate-50/60 shrink-0">
+              {/* Mobile Drag Handle Indicator */}
+              <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+              <div className="flex items-center justify-between w-full">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900">Chi tiết khách hàng</h3>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                      <span>PII Đã ẩn</span>
                     </span>
-                  )}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+                    <span className="font-mono text-slate-700 truncate max-w-[240px]">
+                      {customer.customerLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyRef}
+                      title="Sao chép mã hồ sơ"
+                      className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    {copiedRef && (
+                      <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
+                        Đã chép!
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Đóng chi tiết khách hàng"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Đóng chi tiết khách hàng"
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             {/* Body */}

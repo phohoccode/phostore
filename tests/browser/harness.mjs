@@ -114,7 +114,9 @@ export async function startQa(slug) {
       await page.waitForTimeout(1000);
     }
     await expect(page).toHaveURL(origin + '/', { timeout: 30000 });
-    await settle();
+    // Leave the post-login success toast observable to the caller. Route data
+    // settles before the next QA step, so this check can verify redirect
+    // persistence without racing the toast's short success lifetime.
   }
   async function screenshot(name) {
     if (new URL(page.url()).pathname === '/login') throw new Error('AUTH_SCREENSHOT_DISABLED');

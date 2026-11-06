@@ -9,7 +9,7 @@ export default function SettingsLoading() {
       subtitle="Tham số vận hành và cờ kiểm soát hoạt động hệ thống"
       isLoading={true}
     >
-      <div className="max-w-4xl space-y-6">
+      <div className="max-w-6xl space-y-6 mx-auto">
         <SettingsLoadingSkeleton />
       </div>
     </AdminShell>

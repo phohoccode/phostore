@@ -1,6 +1,5 @@
 'use client';
 
-import { catalogPublishMessage, catalogPublishReasonCodes } from './catalog-publish-message';
 import type {
   CatalogProductDto,
   CatalogWalletDto,
@@ -29,65 +28,15 @@ import type { AdminOverview } from '@/types/dashboard-view';
 /*                                ERROR TYPES                                 */
 /* -------------------------------------------------------------------------- */
 
-export class AdminApiError extends Error {
-  public statusCode: number;
-  public code: string;
-  public requestId?: string;
-  public reasonCodes: string[];
-
-  constructor(
-    message: string,
-    statusCode = 500,
-    code = 'INTERNAL_ERROR',
-    requestId?: string,
-    reasonCodes: string[] = [],
-  ) {
-    super(message);
-    this.name = 'AdminApiError';
-    this.statusCode = statusCode;
-    this.code = code;
-    this.requestId = requestId;
-    this.reasonCodes = reasonCodes;
-  }
-}
-
-export class AdminAuthRequiredError extends AdminApiError {
-  constructor(requestId?: string) {
-    super(
-      'Phiên làm việc hết hạn hoặc chưa được xác thực (401). Vui lòng đăng nhập lại.',
-      401,
-      'ADMIN_AUTH_REQUIRED',
-      requestId
-    );
-    this.name = 'AdminAuthRequiredError';
-  }
-}
-
-export class AdminConflictError extends AdminApiError {
-  constructor(code: 'STALE_PRODUCT_VERSION' | 'SYNC_ALREADY_RUNNING' | string, message: string, requestId?: string) {
-    super(message, 409, code, requestId);
-    this.name = 'AdminConflictError';
-  }
-}
-
-export class AdminSupplierConsentMissingError extends AdminApiError {
-  constructor(requestId?: string) {
-    super(
-      'Chưa cấu hình API Key nhà cung cấp hoặc chưa kích hoạt quyền đồng bộ (LIVE_READ_ONLY_CONSENT). Vui lòng cấu hình hệ thống hoặc liên hệ quản trị viên.',
-      503,
-      'SUPPLIER_CONFIG_OR_CONSENT_MISSING',
-      requestId
-    );
-    this.name = 'AdminSupplierConsentMissingError';
-  }
-}
-
-export class AdminBackendUnavailableError extends AdminApiError {
-  constructor(message = 'Không thể kết nối tới máy chủ quản trị backend. Vui lòng kiểm tra dịch vụ.') {
-    super(message, 503, 'BACKEND_UNAVAILABLE');
-    this.name = 'AdminBackendUnavailableError';
-  }
-}
+export {
+  AdminApiError,
+  AdminAuthRequiredError,
+  AdminConflictError,
+  AdminSupplierConsentMissingError,
+  AdminBackendUnavailableError,
+} from './admin-errors';
+import { AdminApiError, AdminBackendUnavailableError } from './admin-errors';
+import { errorFromResponse } from './admin-feedback';
 
 /* -------------------------------------------------------------------------- */
 /*                               SHARED SCHEMAS                               */
@@ -144,30 +93,56 @@ export interface AdminDataProvider {
       status?: string;
       sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
     },
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<CatalogProductPage>;
   getCatalogProductStats(options?: RequestOptions): Promise<CatalogProductStatsDto>;
   getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto>;
-  updateCatalogProduct(id: string, patch: CatalogProductPatch, options?: RequestOptions): Promise<CatalogProductDto>;
+  updateCatalogProduct(
+    id: string,
+    patch: CatalogProductPatch,
+    options?: RequestOptions,
+  ): Promise<CatalogProductDto>;
   getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
   getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]>;
-  triggerCatalogSync(input: CatalogSyncInput, options?: RequestOptions): Promise<{ id: string; status: 'RUNNING' }>;
-  getCatalogHealth(options?: RequestOptions): Promise<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null; latestRun?: CatalogSyncRunDto | null }>;
+  triggerCatalogSync(
+    input: CatalogSyncInput,
+    options?: RequestOptions,
+  ): Promise<{ id: string; status: 'RUNNING' }>;
+  getCatalogHealth(
+    options?: RequestOptions,
+  ): Promise<{
+    botHealth: string;
+    supplierHealth: string;
+    lastSuccessfulSyncAt: string | null;
+    latestRun?: CatalogSyncRunDto | null;
+  }>;
 
   // Payments
-  getPayments(query?: { page?: number; limit?: number; status?: string; search?: string }, options?: RequestOptions): Promise<PaymentPage>;
+  getPayments(
+    query?: { page?: number; limit?: number; status?: string; search?: string },
+    options?: RequestOptions,
+  ): Promise<PaymentPage>;
   getPayment(id: string, options?: RequestOptions): Promise<AdminPaymentDetail>;
   getPaymentSummary(options?: RequestOptions): Promise<PaymentMetrics>;
   getPaymentHealth(options?: RequestOptions): Promise<PaymentHealth>;
-  getPaymentReconciliation(query?: { page?: number; limit?: number; search?: string }, options?: RequestOptions): Promise<PaymentPage>;
+  getPaymentReconciliation(
+    query?: { page?: number; limit?: number; search?: string },
+    options?: RequestOptions,
+  ): Promise<PaymentPage>;
 
   // Fulfillment
-  getFulfillments(query?: { page?: number; limit?: number; status?: string }, options?: RequestOptions): Promise<FulfillmentPage>;
+  getFulfillments(
+    query?: { page?: number; limit?: number; status?: string },
+    options?: RequestOptions,
+  ): Promise<FulfillmentPage>;
   getFulfillment(id: string, options?: RequestOptions): Promise<FulfillmentDetail>;
   getFulfillmentHealth(options?: RequestOptions): Promise<FulfillmentHealth>;
   getFulfillmentMetrics(options?: RequestOptions): Promise<FulfillmentMetrics>;
-  getFulfillmentReconciliation(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<FulfillmentPage>;
+  getFulfillmentReconciliation(
+    query?: { page?: number; limit?: number },
+    options?: RequestOptions,
+  ): Promise<FulfillmentPage>;
 
   // Orders & Dashboard ()
   getOrders(
@@ -181,7 +156,7 @@ export interface AdminDataProvider {
       sort?: 'createdAt' | 'amountVnd';
       direction?: 'asc' | 'desc';
     },
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<AdminOrderPage>;
   getOrder(id: string, options?: RequestOptions): Promise<AdminOrderDetail>;
 
@@ -194,12 +169,15 @@ export interface AdminDataProvider {
       from?: string;
       to?: string;
     },
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<AdminCustomerPage>;
   getCustomer(id: string, options?: RequestOptions): Promise<AdminCustomerDetail>;
 
   // Overview & Settings ()
-  getOverview(query?: { from?: string; to?: string }, options?: RequestOptions): Promise<AdminOverview>;
+  getOverview(
+    query?: { from?: string; to?: string },
+    options?: RequestOptions,
+  ): Promise<AdminOverview>;
   getSettings(options?: RequestOptions): Promise<AdminSettingsDto>;
   updateSettings(patch: AdminSettingsPatch, options?: RequestOptions): Promise<AdminSettingsDto>;
 }
@@ -222,26 +200,45 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     headers.set('accept', 'application/json');
 
     // Attach CSRF token on mutation requests (POST / PATCH / PUT / DELETE)
-    if (this.csrfToken && options.method && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(options.method.toUpperCase())) {
+    if (
+      this.csrfToken &&
+      options.method &&
+      ['POST', 'PATCH', 'PUT', 'DELETE'].includes(options.method.toUpperCase())
+    ) {
       headers.set('x-csrf-token', this.csrfToken);
     }
 
+    const requestController = new AbortController();
+    let timedOut = false;
+    const timeoutHandle = setTimeout(() => {
+      timedOut = true;
+      requestController.abort();
+    }, 30_000);
+    const abortRequest = () => requestController.abort();
+    options.signal?.addEventListener('abort', abortRequest, { once: true });
+    if (options.signal?.aborted) abortRequest();
     let res: Response;
+    let bodyText: string;
     try {
       res = await fetch(`${this.basePath}/${subPath}`, {
         ...options,
+        signal: requestController.signal,
         credentials: 'same-origin',
         headers,
         cache: 'no-store',
       });
+      bodyText = await res.text();
     } catch (err: unknown) {
+      if (timedOut) throw errorFromResponse(new DOMException('Request timed out', 'TimeoutError'), 0);
       if (err instanceof Error && err.name === 'AbortError') {
         throw err;
       }
-      throw new AdminBackendUnavailableError('Không thể kết nối tới máy chủ backend. Vui lòng kiểm tra dịch vụ.');
+      throw errorFromResponse(err, 0);
+    } finally {
+      clearTimeout(timeoutHandle);
+      options.signal?.removeEventListener('abort', abortRequest);
     }
 
-    const bodyText = await res.text();
     let json: any = null;
     try {
       json = bodyText ? JSON.parse(bodyText) : null;
@@ -249,48 +246,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       // Non-json response
     }
 
-    if (!res.ok) {
-      const code = json?.error?.code || json?.error || 'UNKNOWN_ERROR';
-      const reqId = json?.requestId;
-
-      if (res.status === 401) {
-        throw new AdminAuthRequiredError(reqId);
-      }
-      if (res.status === 409) {
-        const msg =
-          code === 'STALE_PRODUCT_VERSION'
-            ? 'Xung đột phiên bản: Sản phẩm đã bị sửa đổi ở phiên khác. Vui lòng tải lại dữ liệu mới nhất trước khi lưu.'
-            : code === 'SYNC_ALREADY_RUNNING'
-            ? 'Đang có một tiến trình đồng bộ khác đang chạy. Vui lòng đợi hoàn tất.'
-            : 'Xung đột dữ liệu phiên bản (409 Conflict).';
-        throw new AdminConflictError(code, msg, reqId);
-      }
-      if (code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING') {
-        throw new AdminSupplierConsentMissingError(reqId);
-      }
-      if (res.status === 422 && code === 'PUBLISH_VALIDATION_FAILED') {
-        const reasons = catalogPublishReasonCodes(json?.error?.reasonCodes);
-        throw new AdminApiError(catalogPublishMessage(reasons), res.status, code, reqId, reasons);
-      }
-      if (
-        code === 'BACKEND_UNAVAILABLE' ||
-        code === 'ADMIN_GATEWAY_ERROR' ||
-        code === 'ADMIN_NETWORK_ERROR' ||
-        code === 'ADMIN_DATA_UNAVAILABLE' ||
-        code === 'ADMIN_READ_FAILED'
-      ) {
-        throw new AdminBackendUnavailableError(
-          json?.error?.message || 'Dịch vụ backend hoặc cơ sở dữ liệu hiện không sẵn sàng. Vui lòng thử lại.'
-        );
-      }
-
-      throw new AdminApiError(
-        json?.error?.message || (res.status === 503 ? `Dịch vụ tạm thời không sẵn sàng: ${code}` : `API lỗi mã ${res.status}: ${code}`),
-        res.status,
-        code,
-        reqId,
-      );
-    }
+    if (!res.ok || json?.error)
+      throw errorFromResponse(json, res.status, res.headers.get('x-request-id') ?? undefined);
+    if (!json || typeof json !== 'object')
+      throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
 
     return json?.data !== undefined ? (json.data as T) : (json as T);
   }
@@ -309,7 +268,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       status?: string;
       sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
     },
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<CatalogProductPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
@@ -324,19 +283,29 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getCatalogProductStats(options?: RequestOptions): Promise<CatalogProductStatsDto> {
-    return this.fetchApi<CatalogProductStatsDto>('catalog/products/stats', { signal: options?.signal });
+    return this.fetchApi<CatalogProductStatsDto>('catalog/products/stats', {
+      signal: options?.signal,
+    });
   }
 
   async getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto> {
     return this.fetchApi<CatalogProductDto>(`catalog/products/${id}`, { signal: options?.signal });
   }
 
-  async updateCatalogProduct(id: string, patch: CatalogProductPatch, options?: RequestOptions): Promise<CatalogProductDto> {
-    return this.fetchApi<CatalogProductDto>(`catalog/products/${id}`, {
+  async updateCatalogProduct(
+    id: string,
+    patch: CatalogProductPatch,
+    options?: RequestOptions,
+  ): Promise<CatalogProductDto> {
+    const product = await this.fetchApi<CatalogProductDto>(`catalog/products/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
       signal: options?.signal,
     });
+    if (!product || product.id !== id || !Number.isSafeInteger(product.version) || typeof product.isPublished !== 'boolean' || typeof product.title !== 'string' || !(product.salePriceVnd === null || Number.isSafeInteger(product.salePriceVnd))) {
+      throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
+    }
+    return product;
   }
 
   async getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto> {
@@ -350,7 +319,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<CatalogSyncRunDto[]>('catalog/sync-runs', { signal: options?.signal });
   }
 
-  async triggerCatalogSync(input: CatalogSyncInput, options?: RequestOptions): Promise<{ id: string; status: 'RUNNING' }> {
+  async triggerCatalogSync(
+    input: CatalogSyncInput,
+    options?: RequestOptions,
+  ): Promise<{ id: string; status: 'RUNNING' }> {
     return this.fetchApi<{ id: string; status: 'RUNNING' }>('catalog/sync-runs', {
       method: 'POST',
       body: JSON.stringify(input),
@@ -358,12 +330,27 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     });
   }
 
-  async getCatalogHealth(options?: RequestOptions): Promise<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null; latestRun?: CatalogSyncRunDto | null }> {
-    return this.fetchApi<{ botHealth: string; supplierHealth: string; lastSuccessfulSyncAt: string | null; latestRun?: CatalogSyncRunDto | null }>('catalog/health', { signal: options?.signal });
+  async getCatalogHealth(
+    options?: RequestOptions,
+  ): Promise<{
+    botHealth: string;
+    supplierHealth: string;
+    lastSuccessfulSyncAt: string | null;
+    latestRun?: CatalogSyncRunDto | null;
+  }> {
+    return this.fetchApi<{
+      botHealth: string;
+      supplierHealth: string;
+      lastSuccessfulSyncAt: string | null;
+      latestRun?: CatalogSyncRunDto | null;
+    }>('catalog/health', { signal: options?.signal });
   }
 
   // Payments
-  async getPayments(query?: { page?: number; limit?: number; status?: string; search?: string }, options?: RequestOptions): Promise<PaymentPage> {
+  async getPayments(
+    query?: { page?: number; limit?: number; status?: string; search?: string },
+    options?: RequestOptions,
+  ): Promise<PaymentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
@@ -386,7 +373,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<PaymentHealth>('payments/health', { signal: options?.signal });
   }
 
-  async getPaymentReconciliation(query?: { page?: number; limit?: number; search?: string }, options?: RequestOptions): Promise<PaymentPage> {
+  async getPaymentReconciliation(
+    query?: { page?: number; limit?: number; search?: string },
+    options?: RequestOptions,
+  ): Promise<PaymentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
@@ -396,7 +386,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   // Fulfillment
-  async getFulfillments(query?: { page?: number; limit?: number; status?: string }, options?: RequestOptions): Promise<FulfillmentPage> {
+  async getFulfillments(
+    query?: { page?: number; limit?: number; status?: string },
+    options?: RequestOptions,
+  ): Promise<FulfillmentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
@@ -418,12 +411,17 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<FulfillmentMetrics>('fulfillment/metrics', { signal: options?.signal });
   }
 
-  async getFulfillmentReconciliation(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<FulfillmentPage> {
+  async getFulfillmentReconciliation(
+    query?: { page?: number; limit?: number },
+    options?: RequestOptions,
+  ): Promise<FulfillmentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<FulfillmentPage>(`fulfillment/reconciliation${q}`, { signal: options?.signal });
+    return this.fetchApi<FulfillmentPage>(`fulfillment/reconciliation${q}`, {
+      signal: options?.signal,
+    });
   }
 
   // Orders ()
@@ -438,7 +436,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       sort?: 'createdAt' | 'amountVnd';
       direction?: 'asc' | 'desc';
     },
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<AdminOrderPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
@@ -467,7 +465,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       from?: string;
       to?: string;
     },
-    options?: RequestOptions
+    options?: RequestOptions,
   ): Promise<AdminCustomerPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
@@ -485,19 +483,38 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   // Overview ()
-  async getOverview(query?: { from?: string; to?: string }, options?: RequestOptions): Promise<AdminOverview> {
+  async getOverview(
+    query?: { from?: string; to?: string },
+    options?: RequestOptions,
+  ): Promise<AdminOverview> {
     const sp = new URLSearchParams();
     if (query?.from) sp.set('from', query.from);
     if (query?.to) sp.set('to', query.to);
     const q = sp.toString() ? `?${sp.toString()}` : '';
 
     const dto = await this.fetchApi<AdminOverviewDto>(`overview${q}`, { signal: options?.signal });
-    const counts = [dto.orders?.total, dto.orders?.paid, dto.orders?.delivered, dto.orders?.attention, dto.paidAmountVnd?.live];
-    if (counts.some(value => !Number.isSafeInteger(value) || value < 0) ||
-      ![dto.estimatedSupplierCostVnd, dto.estimatedGrossProfitVnd].every(value => value === null || Number.isSafeInteger(value)) ||
-      !dto.supplierBalance || !['UNKNOWN', 'ONLINE', 'OFFLINE', 'DEGRADED'].includes(dto.workerState) ||
-      !dto.dataUpdatedAt || !Number.isFinite(Date.parse(dto.dataUpdatedAt))) {
-      throw new AdminApiError('Không thể đọc số liệu tổng quan. Vui lòng thử lại.', 502, 'ADMIN_INVALID_RESPONSE');
+    const counts = [
+      dto.orders?.total,
+      dto.orders?.paid,
+      dto.orders?.delivered,
+      dto.orders?.attention,
+      dto.paidAmountVnd?.live,
+    ];
+    if (
+      counts.some((value) => !Number.isSafeInteger(value) || value < 0) ||
+      ![dto.estimatedSupplierCostVnd, dto.estimatedGrossProfitVnd].every(
+        (value) => value === null || Number.isSafeInteger(value),
+      ) ||
+      !dto.supplierBalance ||
+      !['UNKNOWN', 'ONLINE', 'OFFLINE', 'DEGRADED'].includes(dto.workerState) ||
+      !dto.dataUpdatedAt ||
+      !Number.isFinite(Date.parse(dto.dataUpdatedAt))
+    ) {
+      throw new AdminApiError(
+        'Không thể đọc số liệu tổng quan. Vui lòng thử lại.',
+        502,
+        'ADMIN_INVALID_RESPONSE',
+      );
     }
 
     // Live revenue only per contract (test amounts are never added to live revenue)
@@ -522,8 +539,17 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   async getSettings(options?: RequestOptions): Promise<AdminSettingsDto> {
     return this.fetchApi<AdminSettingsDto>('settings', { signal: options?.signal });
   }
-  async updateSettings(patch: AdminSettingsPatch, options?: RequestOptions): Promise<AdminSettingsDto> {
-    return this.fetchApi<AdminSettingsDto>('settings', { method: 'PATCH', body: JSON.stringify(patch), signal: options?.signal });
+  async updateSettings(
+    patch: AdminSettingsPatch,
+    options?: RequestOptions,
+  ): Promise<AdminSettingsDto> {
+    const settings = await this.fetchApi<AdminSettingsDto>('settings', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+      signal: options?.signal,
+    });
+    if (!settings?.values || typeof settings.values.salesMaintenance !== 'boolean') throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
+    return settings;
   }
 }
 
@@ -531,7 +557,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 /*                               FACTORY HELPER                               */
 /* -------------------------------------------------------------------------- */
 
-export function getAdminDataProvider(_ignoredMode?: string, csrfToken?: string | null): AdminDataProvider {
+export function getAdminDataProvider(
+  _ignoredMode?: string,
+  csrfToken?: string | null,
+): AdminDataProvider {
   // Runtime always uses the live backend provider.
   return new LiveAdminDataProvider(csrfToken);
 }

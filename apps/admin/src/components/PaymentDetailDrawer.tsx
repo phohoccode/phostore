@@ -33,6 +33,8 @@ import {
 } from '@/lib/formatters';
 import { PaymentStatusBadge, ComplianceBadge } from './StatusBadge';
 import { Portal } from './Portal';
+import { timelineEventLabel, domainReasonLabel } from '@/lib/admin-display';
+import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 
 interface PaymentDetailDrawerProps {
   payment: AdminPayment | null;
@@ -47,6 +49,7 @@ export function PaymentDetailDrawer({
 }: PaymentDetailDrawerProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
+  const copy = useAdminClipboard();
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -64,17 +67,15 @@ export function PaymentDetailDrawer({
 
   if (!isOpen || !payment) return null;
 
-  const handleCopyCode = () => {
-    navigator.clipboard?.writeText(payment.orderCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
+  const handleCopyCode = async () => {
+    if (await copy(payment.orderCode)) { setCopiedCode(true); setTimeout(() => setCopiedCode(false), 2000); }
+
   };
 
-  const handleCopyRef = () => {
+  const handleCopyRef = async () => {
     if (!payment.safeTransactionRef) return;
-    navigator.clipboard?.writeText(payment.safeTransactionRef);
-    setCopiedRef(true);
-    setTimeout(() => setCopiedRef(false), 2000);
+    if (await copy(payment.safeTransactionRef)) { setCopiedRef(true); setTimeout(() => setCopiedRef(false), 2000); }
+
   };
 
   const isReconciling = payment.status === 'PAYMENT_REVIEW';
@@ -96,69 +97,57 @@ export function PaymentDetailDrawer({
           onClick={onClose}
         />
 
-        <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 animate-drawer-slide-right">
-          <div className="w-screen max-w-xl bg-white shadow-2xl flex flex-col border-l border-slate-200 relative">
+        <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
+          <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white shadow-2xl flex flex-col border-t border-slate-200 sm:border-t-0 sm:border-l sm:border-slate-200 rounded-t-2xl sm:rounded-none relative overflow-hidden">
             {/* Header */}
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-slate-900">Chi tiết thanh toán payOS</h3>
-                  <PaymentStatusBadge status={payment.status} />
-                </div>
-                <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
-                  <span className="font-mono font-medium text-slate-700">{payment.orderCode}</span>
-                  <button
-                    type="button"
-                    onClick={handleCopyCode}
-                    title="Sao chép mã đơn"
-                    className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                  </button>
-                  {copiedCode && (
-                    <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
-                      Đã sao chép!
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col bg-slate-50/60 shrink-0">
+              {/* Mobile Drag Handle Indicator */}
+              <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+              <div className="flex items-center justify-between w-full">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900">Chi tiết thanh toán payOS</h3>
+                    <PaymentStatusBadge status={payment.status} />
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+                    <span className="font-mono font-medium text-slate-700">{payment.orderCode}</span>
+                    <button
+                      type="button"
+                      onClick={handleCopyCode}
+                      title="Sao chép mã đơn"
+                      className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    {copiedCode && (
+                      <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
+                        Đã sao chép!
+                      </span>
+                    )}
+                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wider">
+                      {payment.isTestMode ? 'Kiểm thử' : 'Live'}
                     </span>
-                  )}
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wider">
-                    {payment.isTestMode ? 'Kiểm thử' : 'Live'}
-                  </span>
-                  <span>•</span>
-                  <span className="flex items-center gap-1 text-slate-400">
-                    <Clock className="w-3 h-3 text-slate-400" />
-                    {formatDateTimeVi(payment.createdAt)}
-                  </span>
+                    <span>•</span>
+                    <span className="flex items-center gap-1 text-slate-400">
+                      <Clock className="w-3 h-3 text-slate-400" />
+                      {formatDateTimeVi(payment.createdAt)}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Đóng chi tiết thanh toán"
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
-              >
-                <X className="w-5 h-5" />
-              </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Đóng chi tiết thanh toán"
+                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
-
-            {/* Platform Compliance Blocked Alert Banner */}
-            <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 ring-1 ring-amber-200 space-y-2">
-              <div className="flex items-center gap-2 text-amber-950 font-bold text-xs">
-                <AlertOctagon className="w-4 h-4 text-amber-700 shrink-0" />
-                <span>{COMPLIANCE_STATUS_META.PLATFORM_COMPLIANCE_BLOCKED.title}</span>
-              </div>
-              <p className="text-xs text-amber-900/90 leading-relaxed">
-                {COMPLIANCE_STATUS_META.PLATFORM_COMPLIANCE_BLOCKED.description}
-              </p>
-              <div className="pt-1 flex items-center gap-2 text-[11px] font-medium text-amber-800">
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                <span>Môi trường: payOS Thử nghiệm (Test Mode)</span>
-              </div>
-            </div>
-
             {/* Reconciliation Urgent Alert Banner if PAYMENT_REVIEW */}
             {isReconciling && reconMeta && (
               <div className="rounded-2xl p-4 bg-rose-50/80 border border-rose-300 ring-1 ring-rose-200 space-y-3">
@@ -369,7 +358,7 @@ export function PaymentDetailDrawer({
                                 : 'text-slate-400'
                             }`}
                           >
-                            {step.step}
+                            {timelineEventLabel(step.step)}
                           </span>
                           <span className="text-[11px] text-slate-400 font-mono">{step.time}</span>
                         </div>
@@ -383,7 +372,7 @@ export function PaymentDetailDrawer({
                                 : 'bg-slate-50 text-slate-500 border-slate-100'
                             }`}
                           >
-                            {step.note}
+                            {domainReasonLabel(step.note)}
                           </p>
                         )}
                       </div>

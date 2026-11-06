@@ -182,7 +182,7 @@ export function WalletBalanceCard({
               Cảnh báo: Số dư ví SumiStore đang ở mức thấp!
             </span>
             <p className="text-amber-800 leading-relaxed text-[11px]">
-              Số dư hiện tại ({formatCurrencyVnd(displayBalance)}) đã giảm xuống dưới hạn mức an toàn ({formatCurrencyVnd(wallet.lowBalanceThresholdVnd)}). Khi hết tiền ký quỹ, worker mua tự động sẽ báo lỗi <code>PURCHASE_FAILED</code> và đơn hàng phải chuyển sang chờ hoàn tiền. Vui lòng nạp tiền vào cổng đối tác SumiStore.
+              Số dư hiện tại ({formatCurrencyVnd(displayBalance)}) đã giảm xuống dưới hạn mức an toàn ({formatCurrencyVnd(wallet.lowBalanceThresholdVnd)}). Khi hết tiền ký quỹ, worker mua tự động có thể không xử lý được đơn và đơn hàng phải chuyển sang chờ hoàn tiền. Vui lòng nạp tiền vào cổng đối tác SumiStore.
             </p>
           </div>
         </div>

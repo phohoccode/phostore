@@ -11,7 +11,6 @@ import {
   AlertCircle,
   TrendingUp,
   Sparkles,
-  Info,
   Clock,
   Lock,
   ArrowUpDown,
@@ -49,6 +48,8 @@ import {
   AdminSupplierConsentMissingError,
   AdminApiError,
 } from '@/lib/admin-data-provider';
+import { useNotifications } from '@/lib/notifications';
+import { friendlyError } from '@/lib/admin-feedback';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 type FilterTab = 'ALL' | 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNPRICED' | 'ATTENTION';
@@ -57,6 +58,7 @@ type SortField = 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock
 export default function ProductsPage() {
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const notifications = useNotifications();
 
   const [viewMode, setViewMode] = useState<ViewMode>('LOADING');
   const [isTableLoading, setIsTableLoading] = useState(false);
@@ -91,6 +93,7 @@ export default function ProductsPage() {
   const mutationLocks = useRef(new Set<string>());
   const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [metadataError, setMetadataError] = useState<string | null>(null);
+  const [productsError, setProductsError] = useState<string | null>(null);
 
   // Filters & Search
   const [search, setSearch] = useState('');
@@ -98,12 +101,12 @@ export default function ProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<FilterTab>('ALL');
   const [sortField, setSortField] = useState<SortField>('default');
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Poll timer ref for sync run
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
   const syncAbortRef = useRef<AbortController | null>(null);
   const syncStartingRef = useRef(false);
+  const syncToastRef = useRef<string | null>(null);
   const hasLoadedProductsRef = useRef(false);
   const queryKey = JSON.stringify([debouncedSearch, selectedCategory, statusFilter, sortField]);
   const previousQueryRef = useRef(queryKey);
@@ -134,6 +137,7 @@ export default function ProductsPage() {
       const mapped = res.items.map(productView);
 
       setProducts(mapped);
+      setProductsError(null);
       setTotalCount(res.total);
       hasLoadedProductsRef.current = true;
       setIsTableLoading(false);
@@ -143,13 +147,19 @@ export default function ProductsPage() {
       } else {
         setViewMode('NORMAL');
       }
+      return true;
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
       if (handleAuthError(err)) return;
       setIsTableLoading(false);
+      setProductsError(friendlyError(err));
       setViewMode('ERROR');
+      return false;
     }
   }, [dataProvider, page, limit, debouncedSearch, selectedCategory, statusFilter, sortField, handleAuthError]);
+
+  const currentFetchProducts = useRef(fetchProducts);
+  currentFetchProducts.current = fetchProducts;
 
   const refreshProductStats = useCallback(async (signal?: AbortSignal) => {
     const stats = await dataProvider.getCatalogProductStats({ signal });
@@ -222,8 +232,12 @@ export default function ProductsPage() {
     return () => {
       if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
       syncAbortRef.current?.abort();
+      if (syncToastRef.current) {
+        notifications.dismiss(syncToastRef.current);
+        notifications.warning('Đã dừng theo dõi đồng bộ', 'Tiến trình trên máy chủ có thể vẫn đang chạy. Hãy kiểm tra trạng thái khi quay lại.');
+      }
     };
-  }, []);
+  }, [notifications]);
 
   // Derived KPI calculations
   const totalProducts = productStats?.total ?? null;
@@ -234,106 +248,54 @@ export default function ProductsPage() {
   // Categories list names
   const categoryNames = ['ALL', ...categoriesList.map((c) => c.name)];
 
-  // Catalog sync trigger & polling implementation (Section 4A)
+  // POST starts a job; only its terminal status confirms completion.
   const handleTriggerSync = async () => {
     if (syncStartingRef.current) return;
     syncStartingRef.current = true;
     const controller = new AbortController();
-    syncAbortRef.current?.abort();
     syncAbortRef.current = controller;
+    const toastId = notifications.pending('catalogSync', 'Đang bắt đầu đồng bộ danh mục.');
+    syncToastRef.current = toastId;
+    const finish = () => { syncStartingRef.current = false; syncToastRef.current = null; };
+    const fail = (error: unknown) => {
+      finish();
+      if (controller.signal.aborted) { notifications.dismiss(toastId); return; }
+      if (handleAuthError(error)) { notifications.dismiss(toastId); return; }
+      setSyncInfo((prev) => ({ ...prev, status: 'stale', message: friendlyError(error, 'catalogSync') }));
+      notifications.error(error, 'catalogSync', toastId);
+    };
+    setSyncInfo((prev) => ({ ...prev, status: 'running' }));
     try {
-      setSyncInfo((prev) => ({ ...prev, status: 'running' }));
-      setToastMessage('Đang khởi tạo tiến trình đồng bộ từ SumiStore Partner API...');
-
-      const triggerRes = await dataProvider.triggerCatalogSync({ kind: 'FULL' }, { signal: controller.signal });
-      if (controller.signal.aborted) return;
-      const runId = triggerRes.id;
-
-      let pollCount = 0;
-      const MAX_POLLS = 40; // Giới hạn tối đa ~60s để tránh lặp vô hạn
-
-      // Start polling status
+      const started = await dataProvider.triggerCatalogSync({ kind: 'FULL' }, { signal: controller.signal });
+      if (!started.id || started.status !== 'RUNNING') throw new AdminApiError('', 502, 'MALFORMED_RESPONSE');
+      let polls = 0;
       const poll = async () => {
         if (controller.signal.aborted) return;
-        pollCount++;
-        if (pollCount > MAX_POLLS) {
-          setSyncInfo((prev) => ({
-            ...prev,
-            status: 'stale',
-            message: 'Chưa xác định kết quả đồng bộ. Tải lại trang để kiểm tra.',
-          }));
-          setToastMessage('Tiến trình đồng bộ quá thời gian chờ. Vui lòng kiểm tra lại sau.');
-          syncStartingRef.current = false;
-          return;
-        }
-
+        if (++polls > 40) { fail(new AdminApiError('', 0, 'SYNC_TIMEOUT')); return; }
         try {
-          const run = await dataProvider.getCatalogSyncRun(runId, { signal: controller.signal });
+          const run = await dataProvider.getCatalogSyncRun(started.id, { signal: controller.signal });
           if (controller.signal.aborted) return;
           if (run.status === 'RUNNING') {
-            setSyncInfo((prev) => ({
-              ...prev,
-              status: 'running',
-              message: `Đang quét trang ${run.pages}, đã đọc ${run.productsSeen} sản phẩm...`,
-            }));
+            setSyncInfo((prev) => ({ ...prev, status: 'running', message: `Đã bắt đầu đồng bộ. Đang đọc trang ${run.pages}, đã thấy ${run.productsSeen} sản phẩm.` }));
             pollTimerRef.current = setTimeout(poll, 1500);
-          } else if (run.status === 'SUCCEEDED') {
-            syncStartingRef.current = false;
-            setSyncInfo({
-              status: 'success',
-              lastSyncedAt: run.completedAt,
-              totalItems: run.productsWritten,
-              activeItems: productStats?.active ?? 0,
-              outOfStockItems: productStats?.outOfStock ?? 0,
-              attentionItems: productStats?.attention ?? 0,
-              message: `Đồng bộ hoàn tất thành công: ${run.productsWritten} sản phẩm đã cập nhật.`,
-            });
-            setToastMessage(`Đồng bộ danh mục thành công (${run.productsWritten} sản phẩm đã ghi nhận).`);
-            setTimeout(() => setToastMessage(null), 4000);
-            fetchProducts(controller.signal);
-            refreshProductStats(controller.signal).catch(() => setMetadataError('Đã đồng bộ nhưng chưa tải lại được thống kê.'));
-          } else {
-            syncStartingRef.current = false;
-            setSyncInfo((prev) => ({
-              ...prev,
-              status: 'failed',
-              message: 'Chưa thể đồng bộ danh mục. Vui lòng thử lại.',
-            }));
-            setToastMessage('Chưa thể đồng bộ danh mục. Vui lòng thử lại.');
-            setTimeout(() => setToastMessage(null), 4000);
+            return;
           }
-        } catch (err) {
+          if (run.status !== 'SUCCEEDED') { fail(new AdminApiError('', 422, 'SYNC_FAILED')); return; }
+          if (!Number.isSafeInteger(run.productsWritten) || run.productsWritten < 0 || !run.completedAt) throw new AdminApiError('', 502, 'MALFORMED_RESPONSE');
+          const [loaded, stats] = await Promise.all([currentFetchProducts.current(controller.signal), refreshProductStats(controller.signal).then(() => true).catch(() => false)]);
           if (controller.signal.aborted) return;
-          syncStartingRef.current = false;
-          if (handleAuthError(err)) return;
-          setSyncInfo((prev) => ({ ...prev, status: 'stale', message: 'Chưa xác định kết quả đồng bộ. Tải lại trang để kiểm tra.' }));
-        }
+          finish();
+          setSyncInfo((prev) => ({ ...prev, status: 'success', lastSyncedAt: run.completedAt, totalItems: run.productsWritten, message: `Đồng bộ hoàn tất: ${run.productsWritten} sản phẩm đã cập nhật.` }));
+          if (loaded && stats) notifications.success('catalogSync', `${run.productsWritten} sản phẩm đã được cập nhật.`, toastId);
+          else {
+            notifications.dismiss(toastId);
+            notifications.warning('Đồng bộ đã hoàn tất', 'Chưa tải lại được đầy đủ dữ liệu màn hình. Hãy tải lại trang để kiểm tra.');
+            setMetadataError('Đã đồng bộ nhưng chưa tải lại được đầy đủ dữ liệu.');
+          }
+        } catch (error) { fail(error); }
       };
-
-      pollTimerRef.current = setTimeout(poll, 1000);
-    } catch (err: unknown) {
-      if (controller.signal.aborted) return;
-      syncStartingRef.current = false;
-      if (handleAuthError(err)) return;
-      if (err instanceof AdminConflictError) {
-        setSyncInfo((prev) => ({ ...prev, status: 'idle' }));
-        setToastMessage('Đang có tiến trình đồng bộ khác đang chạy. Vui lòng chờ tiến trình hoàn tất.');
-      } else if (
-        err instanceof AdminSupplierConsentMissingError ||
-        (err instanceof AdminApiError && err.code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING')
-      ) {
-        setSyncInfo((prev) => ({
-          ...prev,
-          status: 'failed',
-          message: 'Chưa thiết lập kết nối với nhà cung cấp.',
-        }));
-        setToastMessage('Chưa thiết lập kết nối với nhà cung cấp. Kiểm tra cấu hình để đồng bộ.');
-      } else {
-        setSyncInfo((prev) => ({ ...prev, status: 'failed' }));
-        setToastMessage(err instanceof Error ? err.message : 'Không thể bắt đầu đồng bộ. Vui lòng thử lại.');
-      }
-      setTimeout(() => setToastMessage(null), 5000);
-    }
+      if (!controller.signal.aborted) pollTimerRef.current = setTimeout(poll, 1000);
+    } catch (error) { fail(error); }
   };
 
   // Toggle status
@@ -342,10 +304,7 @@ export default function ProductsPage() {
     if (!target || mutationLocks.current.has(productId) || !target.version) return;
 
     if (!target.isPublished && (target.salePriceVnd === null || target.salePriceVnd <= 0 || target.isPriceConfigured === false)) {
-      setToastMessage(
-        'Không thể mở bán: Sản phẩm chưa được thiết lập giá bán (> 0 VND). Vui lòng đặt giá trước.'
-      );
-      setTimeout(() => setToastMessage(null), 4000);
+      notifications.info('Chưa thể bật bán sản phẩm', 'Hãy đặt giá bán hợp lệ trước khi bật.');
       return;
     }
 
@@ -360,20 +319,11 @@ export default function ProductsPage() {
       setProducts((prev) =>
         prev.map((p) => (p.id === productId ? productView(updated) : p))
       );
-      refreshProductStats().catch(() => setMetadataError('Đã lưu nhưng chưa tải lại được thống kê.'));
-      const nextStatusText = updated.isPublished ? 'Đã bật bán' : 'Tạm ẩn';
-      setToastMessage(`Đã chuyển trạng thái sản phẩm sang "${nextStatusText}".`);
-      setTimeout(() => setToastMessage(null), 3000);
+      await refreshProductStats().catch(() => setMetadataError('Đã lưu nhưng chưa tải lại được thống kê.'));
+      notifications.success('productPublish', updated.isPublished ? undefined : 'disabled');
     } catch (err: unknown) {
       if (handleAuthError(err)) return;
-      if (err instanceof AdminConflictError) {
-        setToastMessage('Xung đột phiên bản: Sản phẩm đã bị sửa đổi ở phiên khác. Vui lòng tải lại trang.');
-      } else if (err instanceof AdminApiError && err.code === 'PUBLISH_VALIDATION_FAILED') {
-        setToastMessage(err.message);
-      } else {
-        setToastMessage('Không thể thay đổi trạng thái sản phẩm.');
-      }
-      setTimeout(() => setToastMessage(null), 4000);
+      notifications.error(err, 'productPublish');
     } finally {
       mutationLocks.current.delete(productId);
       setMutatingId(null);
@@ -414,28 +364,17 @@ export default function ProductsPage() {
       });
 
       setProducts((prev) => prev.map(p => p.id === productId ? productView(updated) : p));
-      refreshProductStats().catch(() => setMetadataError('Đã lưu nhưng chưa tải lại được thống kê.'));
+      await refreshProductStats().catch(() => setMetadataError('Đã lưu nhưng chưa tải lại được thống kê.'));
 
-      setToastMessage(
-        data.salePriceVnd !== null
-          ? `Đã lưu cập nhật giá bán thành công: ${formatCurrencyVnd(data.salePriceVnd)}.`
-          : 'Đã lưu sản phẩm với trạng thái Chưa đặt giá.'
-      );
-      setTimeout(() => setToastMessage(null), 3500);
+      notifications.success('productSave', data.salePriceVnd !== null ? `Giá bán ${formatCurrencyVnd(data.salePriceVnd)} đã được lưu.` : undefined);
 
       setDrawerOpen(false);
       setSelectedProduct(null);
     } catch (err: unknown) {
       if (err instanceof AdminConflictError) {
-        setConflictError(err.message);
-      } else if (err instanceof AdminApiError && err.code === 'PUBLISH_VALIDATION_FAILED') {
-        setToastMessage(err.message);
-        setTimeout(() => setToastMessage(null), 5000);
-      } else {
-        handleAuthError(err);
-        setToastMessage('Lỗi khi lưu sản phẩm. Vui lòng kiểm tra lại dữ liệu.');
-        setTimeout(() => setToastMessage(null), 3500);
+        setConflictError(friendlyError(err, 'productSave'));
       }
+      if (!handleAuthError(err)) notifications.error(err, 'productSave');
       throw err;
     } finally {
       mutationLocks.current.delete(productId);
@@ -457,23 +396,6 @@ export default function ProductsPage() {
     >
       <div className="space-y-6">
         {metadataError && <p role="alert" className="text-xs text-rose-700">{metadataError}</p>}
-        {/* Global Toast Feedback */}
-        {toastMessage && (
-          <div className="p-3.5 rounded-xl bg-brand-50 border border-brand-200 text-xs text-brand-800 flex items-center justify-between shadow-xs animate-fade-in">
-            <div className="flex items-center gap-2">
-              <Info className="w-4 h-4 text-brand-600 shrink-0" />
-              <span>{toastMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="text-brand-600 hover:text-brand-800 text-xs font-semibold"
-            >
-              Đóng
-            </button>
-          </div>
-        )}
-
         {/* Header Section with Sync Bar */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
           <div>
@@ -527,7 +449,7 @@ export default function ProductsPage() {
         ) : viewMode === 'ERROR' ? (
           <ErrorState
             title="Không thể tải danh mục sản phẩm"
-            message="Không thể kết nối đến máy chủ quản trị. Vui lòng kiểm tra lại kết nối mạng và thử lại."
+            message={productsError || 'Thao tác chưa hoàn tất. Vui lòng thử lại.'}
             onRetry={fetchProducts}
           />
         ) : viewMode === 'EMPTY' ? (

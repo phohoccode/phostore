@@ -15,6 +15,7 @@ import { AdminShell } from '@/components/AdminShell';
 import { CustomersLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { friendlyError } from '@/lib/admin-feedback';
 import { CustomerDetailDrawer } from '@/components/CustomerDetailDrawer';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminCustomer } from '@/types/dashboard-view';
@@ -74,7 +75,7 @@ export default function CustomersPage() {
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
-        const message = err instanceof Error ? err.message : 'Không thể tải danh sách khách hàng. Thử lại.';
+        const message = friendlyError(err);
         setError(message);
         setIsLoading(false);
       }
@@ -219,7 +220,18 @@ export default function CustomersPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {customers.map((c) => (
-                    <tr key={c.id} onClick={() => void openCustomer(c)} className="hover:bg-slate-50/60 transition-colors cursor-pointer">
+                    <tr
+                      key={c.id}
+                      onClick={() => void openCustomer(c)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          void openCustomer(c);
+                        }
+                      }}
+                      tabIndex={0}
+                      className="hover:bg-slate-50/60 focus-visible:bg-slate-50/80 transition-colors cursor-pointer"
+                    >
                       <td className="py-3.5 px-4 font-medium text-slate-900">
                         {c.customerLabel}
                       </td>

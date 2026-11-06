@@ -19,6 +19,7 @@ import { BotHealthBadge } from '@/components/StatusBadge';
 import { DashboardLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { friendlyError } from '@/lib/admin-feedback';
 import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
 import {
   formatCurrencyVnd,
@@ -69,7 +70,7 @@ export default function DashboardOverviewPage() {
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
-        const message = err instanceof Error ? err.message : 'Không thể tải dữ liệu tổng quan. Thử lại.';
+        const message = friendlyError(err);
         setError(message);
         setIsLoading(false);
       }
@@ -205,9 +206,6 @@ export default function DashboardOverviewPage() {
                       Doanh thu & Giá vốn hôm nay
                     </h3>
                   </div>
-                  <span className="text-[11px] text-slate-400 font-medium">
-                    Không gồm giao dịch thử nghiệm
-                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-2">

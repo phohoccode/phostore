@@ -15,6 +15,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useAdminAuth } from '@/lib/auth-context';
+import { useNotifications } from '@/lib/notifications';
 
 interface AdminHeaderProps {
   title: string;
@@ -32,22 +33,29 @@ export function AdminHeader({
   isLoading = false,
 }: AdminHeaderProps) {
   const { user, logout } = useAdminAuth();
+  const notifications = useNotifications();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const logoutLock = React.useRef(false);
 
   const handleLogout = async () => {
+    if (logoutLock.current) return;
+    logoutLock.current = true;
     setIsLoggingOut(true);
     setLogoutError(null);
     try {
       await logout();
+      notifications.success('logout');
       setShowUserMenu(false);
-    } catch {
+    } catch (error) {
       setLogoutError('Chưa thể đăng xuất. Vui lòng thử lại.');
+      notifications.error(error, 'logout');
     } finally {
+      logoutLock.current = false;
       setIsLoggingOut(false);
     }
   };
@@ -192,7 +200,7 @@ export function AdminHeader({
                   ) : (
                     <LogOut className="w-4 h-4" />
                   )}
-                  <span>Đăng xuất phiên an toàn</span>
+                  <span>Đăng xuất</span>
                 </button>
               </div>
             </div>

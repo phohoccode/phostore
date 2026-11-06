@@ -47,7 +47,7 @@ export function OrderStatusBadge({
   className = '',
 }: OrderStatusBadgeProps) {
   const meta = ORDER_STATUS_META[status] || {
-    label: status,
+    label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
     description: '',
@@ -81,7 +81,7 @@ export function ProductStatusBadge({
   className = '',
 }: ProductStatusBadgeProps) {
   const meta = PRODUCT_STATUS_META[status] || {
-    label: status,
+    label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
     description: '',
@@ -115,7 +115,7 @@ export function BotHealthBadge({
   className = '',
 }: BotHealthBadgeProps) {
   const meta = BOT_HEALTH_META[status] || {
-    label: status,
+    label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
     description: '',
@@ -149,7 +149,7 @@ export function PaymentStatusBadge({
   className = '',
 }: PaymentStatusBadgeProps) {
   const meta = PAYMENT_STATE_META[status] || {
-    label: status,
+    label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
     description: '',
@@ -221,7 +221,7 @@ export function PurchaseStatusBadge({
   className = '',
 }: PurchaseStatusBadgeProps) {
   const meta = PURCHASE_STATE_META[status] || {
-    label: status,
+    label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
     description: '',
@@ -268,7 +268,7 @@ export function DeliveryStatusBadge({
   className = '',
 }: DeliveryStatusBadgeProps) {
   const meta = DELIVERY_STATE_META[status] || {
-    label: status,
+    label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
     description: '',

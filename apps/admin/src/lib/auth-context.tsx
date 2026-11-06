@@ -1,9 +1,24 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { getAdminDataProvider, AdminDataProvider, AdminAuthRequiredError } from './admin-data-provider';
+import {
+  getAdminDataProvider,
+  AdminDataProvider,
+  AdminAuthRequiredError,
+  AdminApiError,
+} from './admin-data-provider';
 import { ErrorState } from '@/components/ErrorState';
+import { friendlyError, errorFromResponse } from './admin-feedback';
+import { useNotifications } from './notifications';
 
 export type AdminRole = 'OWNER' | 'ADMIN';
 export type DataMode = 'LOCAL_REAL_READ';
@@ -26,7 +41,7 @@ export interface AdminAuthContextType {
     email: string;
     password?: string;
     rememberMe?: boolean;
-  }) => Promise<{ success: boolean; error?: string }>;
+  }) => Promise<{ success: boolean; error?: string; cause?: AdminApiError }>;
   logout: () => Promise<void>;
   setCsrfToken: (token: string | null) => void;
   handleAuthError: (err: unknown) => boolean;
@@ -35,11 +50,15 @@ export interface AdminAuthContextType {
 const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefined);
 
 export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
+  const notifications = useNotifications();
   const [user, setUser] = useState<AdminUser | null>(null);
   const [csrfToken, setCsrfTokenState] = useState<string | null>(null);
   const [status, setStatus] = useState<AdminAuthContextType['status']>('loading');
   const [sessionAttempt, setSessionAttempt] = useState(0);
-  const retrySession = useCallback(() => { setStatus('loading'); setSessionAttempt(value => value + 1); }, []);
+  const retrySession = useCallback(() => {
+    setStatus('loading');
+    setSessionAttempt((value) => value + 1);
+  }, []);
   const router = useRouter();
   const pathname = usePathname();
   const authRedirectingRef = useRef(false);
@@ -106,7 +125,10 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     (err: unknown): boolean => {
       if (
         err instanceof AdminAuthRequiredError ||
-        (err && typeof err === 'object' && 'statusCode' in err && (err as { statusCode: number }).statusCode === 401)
+        (err &&
+          typeof err === 'object' &&
+          'statusCode' in err &&
+          (err as { statusCode: number }).statusCode === 401)
       ) {
         // During the initial cookie bootstrap, a data request can race the
         // session probe. Let the probe establish the authoritative state;
@@ -114,6 +136,11 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         if (status === 'loading' || status === 'error') return true;
         if (authRedirectingRef.current) return true;
         authRedirectingRef.current = true;
+        notifications.warning(
+          'Phiên đăng nhập đã hết hạn',
+          'Vui lòng đăng nhập lại để tiếp tục.',
+          'session-expired',
+        );
         setUser(null);
         setStatus('unauthenticated');
         if (pathname && pathname !== '/login') {
@@ -125,7 +152,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       }
       return false;
     },
-    [router, pathname, status]
+    [router, pathname, status, notifications],
   );
 
   const login = useCallback(
@@ -137,7 +164,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       email: string;
       password?: string;
       rememberMe?: boolean;
-    }): Promise<{ success: boolean; error?: string }> => {
+    }): Promise<{ success: boolean; error?: string; cause?: AdminApiError }> => {
       if (!email.trim()) {
         return { success: false, error: 'Vui lòng nhập địa chỉ email quản trị.' };
       }
@@ -161,21 +188,9 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
 
         const body = await res.json().catch(() => ({}));
 
-        if (!res.ok) {
-          const code = body?.error?.code || 'AUTH_FAILED';
-          const errorMsg =
-            code === 'INVALID_CREDENTIALS'
-              ? 'Mật khẩu hoặc thông tin xác thực không chính xác.'
-              : code === 'ADMIN_ACCESS_DENIED'
-              ? 'Tài khoản không thuộc danh sách quản trị viên hợp lệ (OWNER/ADMIN).'
-              : code === 'AUTH_PROVIDER_UNCONFIGURED'
-              ? 'Máy chủ xác thực Supabase chưa được cấu hình hợp lệ.'
-              : code === 'AUTH_DATABASE_UNAVAILABLE'
-              ? 'Cơ sở dữ liệu xác thực phiên hiện không khả dụng.'
-              : code === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
-              ? 'Không thể xác thực quyền quản trị viên với hệ thống quản trị.'
-              : 'Chưa thể đăng nhập. Vui lòng thử lại sau.';
-          return { success: false, error: errorMsg };
+        if (!res.ok || body?.error) {
+          const cause = errorFromResponse(body, res.status);
+          return { success: false, error: friendlyError(cause, 'login'), cause };
         }
 
         if (body.data?.user) {
@@ -188,27 +203,35 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
           return { success: true };
         }
 
-        return { success: false, error: 'Phản hồi xác thực không hợp lệ từ server.' };
-      } catch {
-        return { success: false, error: 'Lỗi mạng khi kết nối tới máy chủ xác thực.' };
+        const cause = errorFromResponse({ code: 'AUTH_PROVIDER_MALFORMED_RESPONSE' }, 502);
+        return { success: false, error: friendlyError(cause, 'login'), cause };
+      } catch (error) {
+        const cause = errorFromResponse(error, 0);
+        return { success: false, error: friendlyError(cause, 'login'), cause };
       }
     },
-    []
+    [],
   );
 
   const logout = useCallback(async () => {
+    try {
       const response = await fetch('/api/admin/auth/logout', {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         signal: AbortSignal.timeout(10000),
       });
-      if (!response.ok) throw new Error('LOGOUT_UNAVAILABLE');
+      const body = await response.json().catch(() => null);
+      if (!response.ok || body?.error) throw errorFromResponse(body, response.status);
+      if (!body?.data?.success) throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
       authRedirectingRef.current = true;
       setUser(null);
       setCsrfTokenState(null);
       setStatus('unauthenticated');
       router.push('/login');
+    } catch (error) {
+      throw error instanceof AdminApiError ? error : errorFromResponse(error, 0);
+    }
   }, [router]);
 
   const setCsrfToken = useCallback((newToken: string | null) => {
@@ -276,7 +299,13 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
   }, [status, router, pathname]);
 
   if (status === 'error') {
-    return <ErrorState title="Không thể kiểm tra phiên đăng nhập" description="Kết nối đang gián đoạn. Vui lòng thử lại." onRetry={retrySession} />;
+    return (
+      <ErrorState
+        title="Không thể kiểm tra phiên đăng nhập"
+        description="Kết nối đang gián đoạn. Vui lòng thử lại."
+        onRetry={retrySession}
+      />
+    );
   }
 
   if (status === 'unauthenticated') {

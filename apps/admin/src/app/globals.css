@@ -91,6 +91,15 @@ body {
   }
 }
 
+@keyframes drawerSlideInBottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 @keyframes dialogModalZoomIn {
   from {
     opacity: 0;
@@ -116,6 +125,23 @@ body {
   will-change: transform;
 }
 
+.animate-drawer-slide-bottom {
+  animation: drawerSlideInBottom 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform;
+}
+
+/* Responsive drawer animation: Slide up from bottom on mobile (<640px), slide from right on desktop (>=640px) */
+.animate-drawer-responsive {
+  animation: drawerSlideInBottom 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform;
+}
+
+@media (min-width: 640px) {
+  .animate-drawer-responsive {
+    animation: drawerSlideInRight 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+}
+
 .animate-dialog-modal {
   animation: dialogModalZoomIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
@@ -132,6 +158,8 @@ body {
   .animate-dialog-backdrop,
   .animate-drawer-slide-right,
   .animate-drawer-slide-left,
+  .animate-drawer-slide-bottom,
+  .animate-drawer-responsive,
   .animate-dialog-modal {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

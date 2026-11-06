@@ -19,6 +19,7 @@ import {
 import { useAdminAuth } from '@/lib/auth-context';
 import { safeAdminRedirect } from '@/lib/auth-navigation';
 import { ErrorState } from '@/components/ErrorState';
+import { useNotifications } from '@/lib/notifications';
 
 function LoginForm() {
   const router = useRouter();
@@ -26,6 +27,8 @@ function LoginForm() {
   const redirectPath = safeAdminRedirect(searchParams.get('redirect'));
 
   const { login, status, retrySession } = useAdminAuth();
+  const notifications = useNotifications();
+  const submitLock = React.useRef(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,6 +62,8 @@ function LoginForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLock.current) return;
+    submitLock.current = true;
     setErrorMessage(null);
     setIsSubmitting(true);
 
@@ -71,10 +76,15 @@ function LoginForm() {
 
       if (!res.success) {
         setErrorMessage(res.error || 'Thông tin đăng nhập không hợp lệ. Vui lòng thử lại.');
+        notifications.error(res.cause || new Error(), 'login');
+      } else {
+        notifications.success('login');
       }
     } catch {
       setErrorMessage('Không thể kết nối tới máy chủ xác thực. Vui lòng thử lại sau.');
+      notifications.error(new Error('AUTH_NETWORK_ERROR'), 'login');
     } finally {
+      submitLock.current = false;
       setIsSubmitting(false);
     }
   };

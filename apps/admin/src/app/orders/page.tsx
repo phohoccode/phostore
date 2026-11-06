@@ -15,6 +15,7 @@ import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
 import { OrdersLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { friendlyError } from '@/lib/admin-feedback';
 import { AdminOrder } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -82,7 +83,7 @@ function OrdersContent() {
       } catch (err: unknown) {
         if (requestSignal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
-        const message = err instanceof Error ? err.message : 'Không thể tải danh sách đơn hàng. Thử lại.';
+        const message = friendlyError(err);
         setError(message);
         setIsLoading(false);
       } finally {

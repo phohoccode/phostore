@@ -6,6 +6,7 @@ import { AdminShell } from '@/components/AdminShell';
 import { WalletBalanceCard } from '@/components/WalletBalanceCard';
 import { WalletLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
+import { friendlyError } from '@/lib/admin-feedback';
 import { AdminWalletInfo, BalanceFreshness } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 
@@ -40,14 +41,14 @@ export default function WalletPage() {
           isLowBalance: dto.isLowBalance ?? false,
           balanceFreshness,
           lastKnownGoodBalanceVnd: dto.supplierBalanceVnd,
-          errorNote: dto.lastErrorCode,
+          errorNote: dto.lastErrorCode ? 'Chưa thể cập nhật số dư từ nhà cung cấp. Hãy kiểm tra kết nối và thử lại sau.' : null,
           recentTransactions: [],
         });
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
-        const message = err instanceof Error ? err.message : 'Không thể kết nối ví đối tác SumiStore. Thử lại.';
+        const message = friendlyError(err);
         setError(message);
         setIsLoading(false);
       }

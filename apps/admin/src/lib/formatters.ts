@@ -305,7 +305,7 @@ export const SYNC_STATE_META: Record<SyncState, StatusMeta> = {
     isAttention: true,
   },
   stale: {
-    label: 'Dữ liệu cũ (Stale)',
+    label: 'Dữ liệu cũ',
     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
     dotClass: 'bg-amber-400',
     description: 'Lần đồng bộ thành công gần nhất đã quá 60 phút',
@@ -321,7 +321,7 @@ export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
     description: 'Dữ liệu số dư vừa được xác thực qua API đối tác',
   },
   stale: {
-    label: 'Dữ liệu cũ (Stale)',
+    label: 'Dữ liệu cũ',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     dotClass: 'bg-amber-500',
     description: 'Chưa cập nhật được số dư mới, hiển thị giá trị lần kiểm tra cuối',
@@ -416,7 +416,7 @@ export interface ReconciliationMeta {
 
 export const RECONCILIATION_REASON_META: Record<ReconciliationReason, ReconciliationMeta> = {
   WEBHOOK_SIGNATURE_MISMATCH: {
-    label: 'Sai lệch chữ ký Webhook (HMAC)',
+    label: 'Chưa xác minh chữ ký thanh toán',
     description: 'Chữ ký số SHA-256 trong header webhook không khớp với CHECKSUM_KEY cấu hình server.',
     actionGuidance: 'Tuyệt đối không xử lý đơn. Kiểm tra CHECKSUM_KEY và đối soát mã giao dịch trên cổng payOS.',
     priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
@@ -477,32 +477,32 @@ export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
     description: 'Chưa khởi tạo tác vụ mua hàng từ nhà cung cấp SumiStore',
   },
   QUEUED: {
-    label: 'Chờ mua (Queued)',
+    label: 'Chờ mua',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200 font-medium',
     dotClass: 'bg-blue-500 animate-pulse',
-    description: 'Đã nhận thanh toán hợp lệ (TEST), đang xếp hàng chờ worker mua',
+    description: 'Đã nhận thanh toán kiểm thử hợp lệ, đang xếp hàng chờ xử lý',
   },
   PURCHASING: {
-    label: 'Đang mua (Purchasing)',
+    label: 'Đang mua',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 font-medium',
     dotClass: 'bg-amber-500 animate-spin',
     description: 'Worker đang giữ lease job và đang gọi API SumiStore',
   },
   CONFIRMED: {
-    label: 'Đã mua (Confirmed)',
+    label: 'Đã mua',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold',
     dotClass: 'bg-emerald-500',
     description: 'SumiStore đã xác nhận trừ tiền và xuất key bản quyền thành công',
   },
   RECONCILING: {
-    label: 'Cần đối soát (Reconciling)',
+    label: 'Cần đối soát',
     badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 font-bold ring-1 ring-amber-400/60',
     dotClass: 'bg-amber-600 animate-pulse',
     description: 'Timeout mạng hoặc phản hồi không rõ ràng từ SumiStore. Không tự ý mua lại!',
     isAttention: true,
   },
   PURCHASE_FAILED: {
-    label: 'Mua thất bại (Failed)',
+    label: 'Mua thất bại',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 font-semibold',
     dotClass: 'bg-rose-500',
     description: 'Nhà cung cấp báo lỗi dứt khoát (Hết hàng / Lỗi mã SKU). Chuẩn bị hoàn tiền',
@@ -519,32 +519,32 @@ export const DELIVERY_STATE_META: Record<DeliveryUiState, StatusMeta> = {
     description: 'Chưa kích hoạt luồng gửi key cho khách',
   },
   READY: {
-    label: 'Sẵn sàng giao (Ready)',
+    label: 'Sẵn sàng giao',
     badgeClass: 'bg-sky-50 text-sky-700 border-sky-200 font-medium',
     dotClass: 'bg-sky-500 animate-pulse',
     description: 'Key đã mã hóa xong, đang xếp hàng gửi qua Telegram bot',
   },
   DELIVERING: {
-    label: 'Đang gửi bot (Delivering)',
+    label: 'Đang gửi bot',
     badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 font-medium',
     dotClass: 'bg-indigo-500 animate-pulse',
     description: 'Bot Telegram đang thực hiện lệnh gửi tin nhắn cho khách hàng',
   },
   DELIVERED: {
-    label: 'Đã giao (Delivered)',
+    label: 'Đã giao',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold',
     dotClass: 'bg-emerald-500',
     description: 'Khách hàng đã nhận được tin nhắn chứa nội dung sản phẩm trong bot',
   },
   DELIVERY_FAILED: {
-    label: 'Gửi thất bại (Failed)',
+    label: 'Gửi thất bại',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 font-semibold',
     dotClass: 'bg-rose-500',
     description: 'Bot không gửi được (Khách đã chặn bot hoặc chat bị xóa). Chỉ retry giao!',
     isAttention: true,
   },
   DELIVERY_UNCERTAIN: {
-    label: 'Gửi bất định (Uncertain)',
+    label: 'Gửi bất định',
     badgeClass: 'bg-amber-100 text-amber-900 border-amber-300 font-bold ring-1 ring-amber-400/60',
     dotClass: 'bg-amber-600 animate-pulse',
     description: 'Mất kết nối với Telegram API. Chưa rõ khách đã nhận key chưa, nguy cơ gửi trùng!',

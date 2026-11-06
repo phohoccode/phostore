@@ -16,7 +16,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AdminProduct, ProductStatus } from '@/types/dashboard-view';
-import { AdminApiError } from '@/lib/admin-data-provider';
+import { friendlyError } from '@/lib/admin-feedback';
 import {
   formatCurrencyVnd,
   formatThousandSeparated,
@@ -68,7 +68,9 @@ export function ProductPriceDrawer({
 
   // UI state
   const [error, setError] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const submitLock = React.useRef(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   // Initialize form when product opens
@@ -92,7 +94,8 @@ export function ProductPriceDrawer({
       });
 
       setError(null);
-      setFeedback(null);
+      setTitleError(null);
+      setSubmitError(null);
       setShowDiscardConfirm(false);
     }
   }, [product]);
@@ -153,7 +156,7 @@ export function ProductPriceDrawer({
     const cleaned = raw.replace(/\D/g, '');
     if (!cleaned) {
       setPriceInput('');
-      setError('Vui lòng nhập giá bán');
+      setError(null);
       return;
     }
     const num = parseInt(cleaned, 10);
@@ -168,10 +171,11 @@ export function ProductPriceDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSaving) return;
-    setFeedback(null);
+    if (isSaving || submitLock.current) return;
+    setTitleError(null);
+    setSubmitError(null);
     if (!customTitle.trim()) {
-      setError('Vui lòng nhập tên sản phẩm.');
+      setTitleError('Vui lòng nhập tên sản phẩm.');
       return;
     }
     if (!isValidNumber && priceInput.trim() !== '') {
@@ -186,6 +190,7 @@ export function ProductPriceDrawer({
 
     const finalPrice = isValidNumber && currentNumericPrice > 0 ? currentNumericPrice : null;
 
+    submitLock.current = true;
     try {
       await onSave(product.id, {
         salePriceVnd: finalPrice,
@@ -194,14 +199,9 @@ export function ProductPriceDrawer({
         status,
       });
 
-      setFeedback(
-        finalPrice !== null
-          ? `Đã cập nhật giá bán thành công: ${formatCurrencyVnd(finalPrice)}`
-          : 'Đã chuyển trạng thái sản phẩm sang Chưa đặt giá (Tạm ẩn).'
-      );
     } catch (err: unknown) {
-      setError(err instanceof AdminApiError ? err.message : 'Chưa lưu được thay đổi. Kiểm tra thông báo và thử lại.');
-    }
+      setSubmitError(friendlyError(err, 'productSave'));
+    } finally { submitLock.current = false; }
   };
 
   return (
@@ -214,28 +214,32 @@ export function ProductPriceDrawer({
         onClick={handleRequestClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 animate-drawer-slide-right">
-        <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col border-l border-slate-200 relative">
+      <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
+        <div className="w-full sm:w-screen sm:max-w-md max-h-[90vh] sm:max-h-full sm:h-full bg-white shadow-2xl flex flex-col border-t border-slate-200 sm:border-t-0 sm:border-l sm:border-slate-200 rounded-t-2xl sm:rounded-none relative overflow-hidden">
           {/* Header */}
-          <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-bold text-slate-900">
-                  {isUnpriced ? 'Thiết lập sản phẩm mới' : 'Chỉnh sửa sản phẩm'}
-                </h3>
+          <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col bg-slate-50/60 shrink-0">
+            {/* Mobile Drag Handle Indicator */}
+            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+            <div className="flex items-center justify-between w-full">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900">
+                    {isUnpriced ? 'Thiết lập sản phẩm mới' : 'Chỉnh sửa sản phẩm'}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
+                  Kho gốc: {product.title}
+                </p>
               </div>
-              <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
-                Kho gốc: {product.title}
-              </p>
+              <button
+                type="button"
+                onClick={handleRequestClose}
+                aria-label="Đóng form chỉnh sửa"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleRequestClose}
-              aria-label="Đóng form chỉnh sửa"
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
-            >
-              <X className="w-5 h-5" />
-            </button>
           </div>
 
           {/* Body */}
@@ -262,13 +266,7 @@ export function ProductPriceDrawer({
               </div>
             )}
 
-            {/* Success feedback toast */}
-            {feedback && (
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2 animate-fade-in">
-                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <span>{feedback}</span>
-              </div>
-            )}
+            {submitError && <p role="alert" className="text-xs text-rose-700">{submitError}</p>}
 
             {/* Onboarding State Banner for newly synced unpriced products */}
             {isUnpriced && (
@@ -326,6 +324,8 @@ export function ProductPriceDrawer({
               <div className="relative">
                 <input
                   id="sale-price-input"
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'sale-price-error' : undefined}
                   type="text"
                   inputMode="numeric"
                   value={priceInput}
@@ -340,7 +340,7 @@ export function ProductPriceDrawer({
                 </span>
               </div>
               {error ? (
-                <p className="text-[11px] text-rose-600 font-medium">{error}</p>
+                <p id="sale-price-error" role="alert" className="text-[11px] text-rose-600 font-medium">{error}</p>
               ) : (
                 <p className="text-[11px] text-slate-400">
                   Số tiền thực thu: {formatCurrencyVnd(currentNumericPrice)}
@@ -352,7 +352,7 @@ export function ProductPriceDrawer({
             <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-white shadow-xs">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
                 <TrendingUp className="w-4 h-4 text-brand-600" />
-                Dự phóng biên lợi nhuận
+                Dự kiến lợi nhuận
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-xs">
@@ -427,13 +427,16 @@ export function ProductPriceDrawer({
               </label>
               <input
                 id="custom-title-input"
+                aria-invalid={!!titleError}
+                aria-describedby={titleError ? 'product-title-error' : undefined}
                 maxLength={300}
                 type="text"
                 value={customTitle}
-                onChange={(e) => setCustomTitle(e.target.value)}
+                onChange={(e) => { setCustomTitle(e.target.value); setTitleError(null); }}
                 placeholder="Nhập tên thân thiện cho khách..."
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
               />
+              {titleError && <p id="product-title-error" role="alert" className="text-xs text-rose-600">{titleError}</p>}
               <p className="text-[11px] text-slate-400">
                 Tên ngắn gọn giúp khách hàng dễ chọn gói trong menu bot.
               </p>
@@ -500,6 +503,8 @@ export function ProductPriceDrawer({
                     setDescription(initialState.description);
                     setStatus(initialState.status);
                     setError(null);
+                    setTitleError(null);
+                    setSubmitError(null);
                   }}
                   className="text-brand-700 hover:underline inline-flex items-center gap-1 font-medium"
                 >

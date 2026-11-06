@@ -30,6 +30,7 @@ import { FulfillmentDetailDrawer } from '@/components/FulfillmentDetailDrawer';
 import { FulfillmentLoadingSkeleton, FulfillmentTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { friendlyError } from '@/lib/admin-feedback';
 import {
   formatCurrencyVnd,
   formatDateTimeVi,
@@ -122,7 +123,7 @@ function FulfillmentContent() {
     } catch (err: unknown) {
       if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
       if (handleAuthError(err)) return;
-      const message = err instanceof Error ? err.message : 'Không thể tải danh sách thực hiện đơn. Thử lại.';
+      const message = friendlyError(err);
       setError(message);
       setIsLoading(false);
     }
