@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import type { ClaimedJob } from '@sumistore/database';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { CustomerRepository, type CustomerRepositoryOptions } from '@sumistore/customer';
 import { encryptUtf8, decryptUtf8 } from '@sumistore/security';
 import {
   FakePartnerPurchaseProvider,
+  normalizePurchase,
   type PartnerPurchaseProvider,
   type PurchaseInput,
 } from '@sumistore/sumistore';
 import {
   InterceptedTelegramTransport,
   formatDelivery,
+  planDeliveryParts,
   type PrivateDeliveryTransport,
 } from './delivery.js';
 import { digest, FulfillmentError } from './read.js';
@@ -18,16 +22,20 @@ export * from './delivery.js';
 export * from './read.js';
 
 type Row = QueryResultRow;
-export type TestFulfillmentOptions = {
+export type FulfillmentOptions = {
   enabled: true;
-  mode: 'TEST';
-  fixtureTag: 'P05_SYNTHETIC_V1';
+  mode: 'TEST' | 'LIVE';
+  fixtureTag: 'P05_SYNTHETIC_V1' | 'P08_LIVE';
   testOwnerIds: string[];
   keyring: Readonly<Record<string, string>>;
   currentKeyVersion: string;
   customer: CustomerRepositoryOptions;
   leaseSeconds?: number;
   maxDeliveryAttempts?: number;
+};
+export type TestFulfillmentOptions = FulfillmentOptions & {
+  mode: 'TEST';
+  fixtureTag: 'P05_SYNTHETIC_V1';
 };
 type Claim = {
   jobId: string;
@@ -40,21 +48,26 @@ type Claim = {
   publicCode: string;
   title: string;
   fulfillmentId?: string;
+  partNo?: number;
 };
-export class TestFulfillmentEngine {
+export class FulfillmentEngine {
   constructor(
     private readonly pool: Pool,
     private readonly provider: PartnerPurchaseProvider,
     private readonly telegram: PrivateDeliveryTransport,
-    private readonly options: TestFulfillmentOptions,
+    private readonly options: FulfillmentOptions,
   ) {
     this.runtimeGate();
     if (
-      !(provider instanceof FakePartnerPurchaseProvider) ||
-      !(telegram instanceof InterceptedTelegramTransport)
+      options.mode === 'TEST' &&
+      (!(provider instanceof FakePartnerPurchaseProvider) ||
+        !(telegram instanceof InterceptedTelegramTransport))
     )
       throw new FulfillmentError('P05_INTERCEPTED_PROVIDERS_REQUIRED');
-    if (!options.testOwnerIds.length || options.testOwnerIds.some((id) => !/^\d{1,16}$/.test(id)))
+    if (
+      options.mode === 'TEST' &&
+      (!options.testOwnerIds?.length || options.testOwnerIds.some((id) => !/^\d{1,16}$/.test(id)))
+    )
       throw new FulfillmentError('P05_TEST_OWNER_REQUIRED');
     if (
       !/^[A-Za-z0-9_-]{1,64}$/.test(options.currentKeyVersion) ||
@@ -79,18 +92,25 @@ export class TestFulfillmentEngine {
   private runtimeGate() {
     if (
       !this.options.enabled ||
-      this.options.mode !== 'TEST' ||
-      this.options.fixtureTag !== 'P05_SYNTHETIC_V1' ||
-      process.env.NODE_ENV === 'production' ||
-      process.env.PURCHASE_RUNTIME_MODE === 'live' ||
-      this.provider.mode !== 'TEST' ||
-      this.telegram.mode !== 'INTERCEPTED_TEST'
+      (this.options.mode === 'TEST' &&
+        (this.options.fixtureTag !== 'P05_SYNTHETIC_V1' ||
+          process.env.NODE_ENV === 'production' ||
+          process.env.PURCHASE_RUNTIME_MODE === 'live')) ||
+      (this.options.mode === 'LIVE' &&
+        (this.options.fixtureTag !== 'P08_LIVE' || process.env.PURCHASE_RUNTIME_MODE !== 'live')) ||
+      this.provider.mode !== this.options.mode ||
+      (this.options.mode === 'TEST'
+        ? this.telegram.mode !== 'INTERCEPTED_TEST'
+        : this.telegram.mode !== 'LIVE')
     )
       throw new FulfillmentError('P05_LIVE_NO_GO_PLATFORM_COMPLIANCE_BLOCKED', 503);
   }
   private async context(c: Pick<Pool, 'query'> = this.pool) {
     this.runtimeGate();
-    await assertIsolatedTestPool(this.pool, c);
+    if (this.options.mode === 'TEST') await assertIsolatedTestPool(this.pool, c);
+  }
+  private get phase() {
+    return this.options.mode === 'TEST' ? 'P05_TEST' : 'P08_LIVE';
   }
   private async tx<T>(fn: (c: PoolClient) => Promise<T>) {
     const c = await this.pool.connect();
@@ -139,16 +159,22 @@ export class TestFulfillmentEngine {
   }
   /** Audited eligibility. A PAID string or environment toggle is never sufficient. */
   private async canStartPurchase(c: PoolClient, orderId: string): Promise<Row> {
+    const authJoin =
+      this.options.mode === 'TEST'
+        ? `JOIN synthetic_purchase_authorizations a ON a.order_id=o.id AND a.fixture_tag='P05_SYNTHETIC_V1'`
+        : '';
     const r = (
       await c.query(
-        `SELECT o.*,i.product_token,i.status intent_status,i.order_code,p.id payment_id,p.amount_vnd,p.status provider_status,p.currency,p.provider_transaction_id,p.provider_event_id,p.payos_payment_link_id,c.telegram_user_id FROM orders o JOIN payment_intents i ON i.order_id=o.id JOIN payments p ON p.id=i.payment_id AND p.order_id=o.id JOIN customers c ON c.id=o.customer_id JOIN synthetic_purchase_authorizations a ON a.order_id=o.id AND a.fixture_tag='P05_SYNTHETIC_V1' WHERE o.id=$1 FOR UPDATE OF o,i,p`,
+        `SELECT o.*,i.product_token,i.status intent_status,i.order_code,i.mode intent_mode,p.id payment_id,p.amount_vnd,p.status provider_status,p.currency,p.provider_transaction_id,p.provider_event_id,p.payos_payment_link_id,c.telegram_user_id FROM orders o JOIN payment_intents i ON i.order_id=o.id JOIN payments p ON p.id=i.payment_id AND p.order_id=o.id JOIN customers c ON c.id=o.customer_id ${authJoin} WHERE o.id=$1 FOR UPDATE OF o,i,p`,
         [orderId],
       )
     ).rows[0];
     if (
       !r ||
-      r.payment_mode !== 'TEST' ||
-      r.sales_channel !== 'TELEGRAM_QR' ||
+      r.payment_mode !== this.options.mode ||
+      (this.options.mode === 'TEST'
+        ? r.sales_channel !== 'TELEGRAM_QR'
+        : !['TELEGRAM_QR', 'WEBSITE'].includes(r.sales_channel)) ||
       r.payment_currency !== 'VND' ||
       r.payment_state !== 'PAID' ||
       r.intent_status !== 'PAID' ||
@@ -157,14 +183,35 @@ export class TestFulfillmentEngine {
       r.refund_state !== 'NONE' ||
       r.purchase_state !== 'NOT_QUEUED' ||
       r.owner_telegram_snapshot !== r.telegram_user_id ||
-      !this.options.testOwnerIds.includes(r.owner_telegram_snapshot) ||
+      (this.options.mode === 'TEST' &&
+        !this.options.testOwnerIds!.includes(r.owner_telegram_snapshot)) ||
       String(r.amount_vnd) !== String(r.total_snapshot_vnd) ||
-      r.quantity !== 1
+      r.quantity < 1 ||
+      r.quantity > 100 ||
+      r.intent_mode !== this.options.mode
     )
       throw new FulfillmentError('PURCHASE_INELIGIBLE');
+    if (
+      !/^[1-9][0-9]{0,15}$/.test(r.owner_telegram_snapshot) ||
+      !/^[A-Za-z0-9_-]{1,200}$/.test(r.supplier_product_snapshot ?? '') ||
+      !Number.isSafeInteger(Number(r.cost_price_snapshot_vnd)) ||
+      Number(r.cost_price_snapshot_vnd) <= 0 ||
+      !Number.isSafeInteger(Number(r.cost_price_snapshot_vnd) * r.quantity)
+    )
+      throw new FulfillmentError('INVALID_PURCHASE_SNAPSHOT');
+    if (
+      this.options.mode === 'LIVE' &&
+      !(
+        await c.query(
+          `SELECT 1 FROM fulfillment_runtime_control WHERE singleton AND ($2::timestamptz>=cutover_at OR EXISTS(SELECT 1 FROM fulfillment_backlog_authorizations WHERE order_id=$1)) AND NOT EXISTS(SELECT 1 FROM synthetic_purchase_authorizations WHERE order_id=$1)`,
+          [orderId, r.created_at],
+        )
+      ).rowCount
+    )
+      throw new FulfillmentError('BACKLOG_NOT_AUTHORIZED');
     const receipt = (
       await c.query(
-        `SELECT e.id FROM payment_event_inbox e JOIN payment_events a ON a.event_key=e.event_key AND a.kind='WEBHOOK_PAID' AND a.reference_hash=$5 WHERE e.event_key=$1 AND e.source='WEBHOOK' AND e.signature_verified=true AND e.remote_status='PAID' AND e.result='PAID' AND e.processed_at IS NOT NULL AND e.order_code=$2 AND e.link_id=$3 AND e.reference=$4 AND e.amount=$6 AND e.currency='VND' AND e.mode='TEST'`,
+        `SELECT e.id FROM payment_event_inbox e JOIN payment_events a ON a.event_key=e.event_key AND a.kind='WEBHOOK_PAID' AND a.reference_hash=$5 WHERE e.event_key=$1 AND e.source='WEBHOOK' AND e.signature_verified=true AND e.remote_status='PAID' AND e.result='PAID' AND e.processed_at IS NOT NULL AND e.order_code=$2 AND e.link_id=$3 AND e.reference=$4 AND e.amount=$6 AND e.currency='VND' AND e.mode=$7`,
         [
           r.provider_event_id,
           r.order_code,
@@ -172,6 +219,7 @@ export class TestFulfillmentEngine {
           r.provider_transaction_id,
           digest(String(r.provider_transaction_id)),
           r.total_snapshot_vnd,
+          this.options.mode,
         ],
       )
     ).rows[0];
@@ -185,27 +233,30 @@ export class TestFulfillmentEngine {
       ).rowCount
     )
       throw new FulfillmentError('PRIOR_OR_UNRESOLVED_PURCHASE');
-    const snapshot = await new CustomerRepository(c, this.options.customer).checkoutSnapshot(
-      r.product_token,
-    );
+    const snapshot =
+      this.options.mode === 'TEST'
+        ? await new CustomerRepository(c, this.options.customer).checkoutSnapshot(r.product_token)
+        : null;
     if (
-      !snapshot ||
-      snapshot.supplierProductId !== r.supplier_product_snapshot ||
-      snapshot.title !== r.product_title_snapshot ||
-      snapshot.version !== r.product_version_snapshot ||
-      String(snapshot.unitPriceVnd) !== String(r.sale_price_snapshot_vnd) ||
-      String(snapshot.costVnd) !== String(r.cost_price_snapshot_vnd) ||
-      snapshot.costVnd <= 0
+      this.options.mode === 'TEST' &&
+      (!snapshot ||
+        snapshot.supplierProductId !== r.supplier_product_snapshot ||
+        snapshot.title !== r.product_title_snapshot ||
+        snapshot.version !== r.product_version_snapshot ||
+        String(snapshot.unitPriceVnd) !== String(r.sale_price_snapshot_vnd) ||
+        String(snapshot.costVnd) !== String(r.cost_price_snapshot_vnd) ||
+        snapshot.costVnd <= 0)
     )
       throw new FulfillmentError('PRODUCT_GUARD_CHANGED');
     return r;
   }
-  async claimPurchase(): Promise<Claim | null> {
+  async claimPurchase(job?: ClaimedJob): Promise<Claim | null> {
     await this.context();
     return this.tx(async (c) => {
       const j = (
         await c.query(
-          `SELECT j.* FROM worker_jobs j JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id WHERE j.kind='PURCHASE' AND j.state='QUEUED' AND j.next_run_at<=now() ORDER BY j.created_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1`,
+          `SELECT j.* FROM worker_jobs j ${this.options.mode === 'TEST' ? "JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id AND a.fixture_tag='P05_SYNTHETIC_V1'" : "JOIN orders eligible ON eligible.id=j.aggregate_id AND eligible.payment_mode='LIVE' AND (eligible.created_at>=(SELECT cutover_at FROM fulfillment_runtime_control WHERE singleton) OR EXISTS(SELECT 1 FROM fulfillment_backlog_authorizations WHERE order_id=eligible.id))"} WHERE j.kind='PURCHASE' AND ${job ? "j.id=$1 AND j.state='RUNNING' AND j.lease_token=$2 AND j.lease_expires_at>now()" : "j.state='QUEUED' AND j.next_run_at<=now()"} ORDER BY j.created_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1`,
+          job ? [job.id, job.leaseToken] : [],
         )
       ).rows[0];
       if (!j) return null;
@@ -214,24 +265,25 @@ export class TestFulfillmentEngine {
         o = await this.canStartPurchase(c, j.aggregate_id);
       } catch (e) {
         const reason = e instanceof FulfillmentError ? e.code : 'ELIGIBILITY_ERROR';
-        await c.query("UPDATE worker_jobs SET state='FAILED',last_error_code=$2 WHERE id=$1", [
-          j.id,
-          reason,
-        ]);
+        await c.query(
+          "UPDATE worker_jobs SET state='FAILED',last_error_code=$2,locked_by=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1",
+          [j.id, reason],
+        );
         await this.review(c, j.aggregate_id, null, reason);
         await this.audit(c, j.aggregate_id, null, 'ELIGIBILITY_REJECTED', null, null, reason);
         return null;
       }
-      const ref = `P05_${String(o.id).replaceAll('-', '')}`,
-        token = randomUUID();
+      const ref = `${this.options.mode === 'LIVE' ? 'SS' : 'P05'}_${String(o.id).replaceAll('-', '')}`,
+        token = job?.leaseToken ?? randomUUID();
       const p = (
         await c.query(
-          `INSERT INTO supplier_purchases(order_id,supplier_product_id,partner_ref,state,quantity,mode,product_title_snapshot,unit_price_snapshot_vnd,total_estimate_vnd,customer_owner_snapshot,attempt_count,lease_generation,lease_token,lease_expires_at,started_at) VALUES($1,$2,$3,'QUEUED',$4,'TEST',$5,$6,$7,$8,1,1,$9,now()+make_interval(secs=>$10),now()) RETURNING id`,
+          `INSERT INTO supplier_purchases(order_id,supplier_product_id,partner_ref,state,quantity,mode,product_title_snapshot,unit_price_snapshot_vnd,total_estimate_vnd,customer_owner_snapshot,attempt_count,lease_generation,lease_token,lease_expires_at,started_at) VALUES($1,$2,$3,'QUEUED',$4,$5,$6,$7,$8,$9,1,1,$10,now()+make_interval(secs=>$11),now()) RETURNING id`,
           [
             o.id,
             o.supplier_product_snapshot,
             ref,
             o.quantity,
+            this.options.mode,
             o.product_title_snapshot,
             o.cost_price_snapshot_vnd,
             Number(o.cost_price_snapshot_vnd) * o.quantity,
@@ -256,10 +308,16 @@ export class TestFulfillmentEngine {
           [p.id, digest(JSON.stringify(input))],
         )
       ).rows[0]!;
-      await c.query(
-        'UPDATE worker_jobs SET state=\'RUNNING\',locked_by=\'P05_TEST_WORKER\',lease_token=$2,lease_expires_at=now()+make_interval(secs=>$3),attempts=attempts+1,payload=\'{"phase":"P05_TEST","livePurchaseEnabled":false}\' WHERE id=$1',
-        [j.id, token, this.options.leaseSeconds ?? 60],
-      );
+      if (!job)
+        await c.query(
+          "UPDATE worker_jobs SET state='RUNNING',locked_by=$4,lease_token=$2,lease_expires_at=now()+make_interval(secs=>$3),attempts=attempts+1,payload=jsonb_build_object('phase',$5::text) WHERE id=$1",
+          [j.id, token, this.options.leaseSeconds ?? 60, 'P05_TEST_WORKER', this.phase],
+        );
+      else
+        await c.query(
+          "UPDATE worker_jobs SET payload=jsonb_build_object('phase',$2::text) WHERE id=$1",
+          [j.id, this.phase],
+        );
       await this.audit(c, o.id, p.id, 'PURCHASE_STARTED', 'QUEUED', 'PURCHASING');
       return {
         jobId: j.id,
@@ -315,8 +373,14 @@ export class TestFulfillmentEngine {
       if (
         !(
           await c.query(
-            'SELECT 1 FROM delivery_attempts d JOIN fulfillments f ON f.id=d.fulfillment_id WHERE d.id=$1 AND f.id=$2 AND f.order_id=$3 AND f.owner_telegram_snapshot=$4',
-            [claim.attemptId, claim.fulfillmentId, claim.orderId, claim.ownerId],
+            'SELECT 1 FROM delivery_attempts d JOIN fulfillments f ON f.id=d.fulfillment_id WHERE d.id=$1 AND f.id=$2 AND f.order_id=$3 AND f.owner_telegram_snapshot=$4 AND ($5::int IS NULL OR d.delivery_part=$5)',
+            [
+              claim.attemptId,
+              claim.fulfillmentId,
+              claim.orderId,
+              claim.ownerId,
+              claim.partNo ?? null,
+            ],
           )
         ).rowCount
       )
@@ -373,6 +437,31 @@ export class TestFulfillmentEngine {
       response = { kind: 'AMBIGUOUS' as const, httpStatus: null, reason: 'TRANSPORT_UNKNOWN' };
     }
     const result = response;
+    // Persist evidence before presentation/dedupe can fail. This is not PURCHASED.
+    // A database outage at this point remains uncertain and is never re-POSTed.
+    if (this.options.mode === 'LIVE') {
+      const evidence = result.kind === 'CONFIRMED' ? result : result.evidence;
+      if (evidence !== undefined)
+        await this.tx(async (c) => {
+          await this.locked(c, claim);
+          const sealed = encryptUtf8(
+            JSON.stringify(evidence),
+            this.options.keyring[this.options.currentKeyVersion]!,
+            this.options.currentKeyVersion,
+            `${claim.orderId}:${claim.ownerId}`,
+          );
+          await c.query(
+            'UPDATE purchase_attempts SET evidence_ciphertext=$2,evidence_nonce=$3,evidence_auth_tag=$4,evidence_key_version=$5 WHERE id=$1',
+            [
+              claim.attemptId,
+              Buffer.from(sealed.ciphertext, 'base64'),
+              Buffer.from(sealed.nonce, 'base64'),
+              Buffer.from(sealed.authTag, 'base64'),
+              sealed.keyVersion,
+            ],
+          );
+        });
+    }
     // No SQL transaction is open during purchase(). A failed commit is recovered as ambiguous.
     await this.tx(async (c) => {
       await this.locked(c, claim);
@@ -396,28 +485,56 @@ export class TestFulfillmentEngine {
         if (o.payment_state !== 'PAID' || o.refund_state !== 'NONE')
           throw new FulfillmentError('PAYMENT_CHANGED_AFTER_PURCHASE');
         // Validate the final presentation before persisting or dispatching a secret.
-        formatDelivery(claim.publicCode, claim.title, result.items);
+        if (this.options.mode === 'LIVE') {
+          // Keyed fingerprints, not plaintext or dictionary-attackable hashes.
+          for (const item of result.items) {
+            const fingerprint = createHmac(
+              'sha256',
+              Buffer.from(this.options.keyring[this.options.currentKeyVersion]!, 'base64'),
+            )
+              .update(item)
+              .digest('hex');
+            const inserted = await c.query(
+              'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING order_id',
+              [fingerprint, claim.orderId],
+            );
+            if (!inserted.rowCount) throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
+          }
+        }
+        const parts =
+          this.options.mode === 'LIVE'
+            ? planDeliveryParts(claim.publicCode, claim.title, result.items)
+            : [formatDelivery(claim.publicCode, claim.title, result.items)];
         const sealed = encryptUtf8(
           JSON.stringify(result.items),
           this.options.keyring[this.options.currentKeyVersion]!,
           this.options.currentKeyVersion,
           `${claim.orderId}:${claim.ownerId}`,
         );
+        const fulfillment = (
+          await c.query(
+            'INSERT INTO fulfillments(order_id,ciphertext,nonce,auth_tag,key_version,owner_telegram_snapshot,supplier_order_code_private) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+            [
+              claim.orderId,
+              Buffer.from(sealed.ciphertext, 'base64'),
+              Buffer.from(sealed.nonce, 'base64'),
+              Buffer.from(sealed.authTag, 'base64'),
+              sealed.keyVersion,
+              claim.ownerId,
+              result.supplierOrderCode,
+            ],
+          )
+        ).rows[0]!;
+        if (this.options.mode === 'LIVE') {
+          for (let index = 0; index < parts.length; index++)
+            await c.query(
+              'INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no) VALUES($1,$2)',
+              [fulfillment.id, index + 1],
+            );
+        }
         await c.query(
-          'INSERT INTO fulfillments(order_id,ciphertext,nonce,auth_tag,key_version,owner_telegram_snapshot,supplier_order_code_private) VALUES($1,$2,$3,$4,$5,$6,$7)',
-          [
-            claim.orderId,
-            Buffer.from(sealed.ciphertext, 'base64'),
-            Buffer.from(sealed.nonce, 'base64'),
-            Buffer.from(sealed.authTag, 'base64'),
-            sealed.keyVersion,
-            claim.ownerId,
-            result.supplierOrderCode,
-          ],
-        );
-        await c.query(
-          'INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES(\'DELIVERY\',$1,$2,\'{"phase":"P05_TEST"}\') ON CONFLICT DO NOTHING',
-          [claim.orderId, `delivery:${claim.orderId}`],
+          "INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES('DELIVERY',$1,$2,jsonb_build_object('phase',$3::text)) ON CONFLICT DO NOTHING",
+          [claim.orderId, `delivery:${claim.orderId}`, this.phase],
         );
       }
       await c.query(
@@ -466,47 +583,64 @@ export class TestFulfillmentEngine {
     return true;
   }
 
-  async claimDelivery(): Promise<Claim | null> {
+  async claimDelivery(job?: ClaimedJob): Promise<Claim | null> {
     await this.context();
     return this.tx(async (c) => {
       const j = (
         await c.query(
-          `SELECT j.* FROM worker_jobs j JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id WHERE j.kind='DELIVERY' AND j.payload->>'phase'='P05_TEST' AND j.state='QUEUED' AND j.next_run_at<=now() ORDER BY j.created_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1`,
+          `SELECT j.* FROM worker_jobs j ${this.options.mode === 'TEST' ? 'JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id' : ''} WHERE j.kind='DELIVERY' AND j.payload->>'phase'=$1 AND ${job ? "j.id=$2 AND j.state='RUNNING' AND j.lease_token=$3 AND j.lease_expires_at>now()" : "j.state='QUEUED' AND j.next_run_at<=now()"} ORDER BY j.created_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1`,
+          job ? [this.phase, job.id, job.leaseToken] : [this.phase],
         )
       ).rows[0];
       if (!j) return null;
       const r = (
         await c.query(
-          "SELECT o.*,f.id fulfillment_id,f.owner_telegram_snapshot fulfillment_owner,s.id purchase_id,s.partner_ref,s.supplier_product_id,s.unit_price_snapshot_vnd FROM orders o JOIN fulfillments f ON f.order_id=o.id JOIN supplier_purchases s ON s.order_id=o.id WHERE o.id=$1 AND s.state='PURCHASED' AND s.mode='TEST' FOR UPDATE OF o,f,s",
-          [j.aggregate_id],
+          "SELECT o.*,f.id fulfillment_id,f.owner_telegram_snapshot fulfillment_owner,s.id purchase_id,s.partner_ref,s.supplier_product_id,s.unit_price_snapshot_vnd FROM orders o JOIN fulfillments f ON f.order_id=o.id JOIN supplier_purchases s ON s.order_id=o.id WHERE o.id=$1 AND s.state='PURCHASED' AND s.mode=$2 FOR UPDATE OF o,f,s",
+          [j.aggregate_id, this.options.mode],
         )
       ).rows[0];
       if (
         !r ||
         r.payment_state !== 'PAID' ||
         r.refund_state !== 'NONE' ||
-        !['NOT_READY', 'DELIVERY_FAILED'].includes(r.fulfillment_state) ||
+        !(
+          this.options.mode === 'LIVE'
+            ? ['NOT_READY', 'DELIVERY_FAILED', 'DELIVERING']
+            : ['NOT_READY', 'DELIVERY_FAILED']
+        ).includes(r.fulfillment_state) ||
         r.owner_telegram_snapshot !== r.fulfillment_owner ||
-        !this.options.testOwnerIds.includes(r.fulfillment_owner)
+        (this.options.mode === 'TEST' && !this.options.testOwnerIds.includes(r.fulfillment_owner))
       ) {
         await c.query(
-          "UPDATE worker_jobs SET state='FAILED',last_error_code='DELIVERY_INELIGIBLE' WHERE id=$1",
+          "UPDATE worker_jobs SET state='FAILED',last_error_code='DELIVERY_INELIGIBLE',locked_by=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1",
           [j.id],
         );
         await this.review(c, j.aggregate_id, r?.purchase_id ?? null, 'DELIVERY_INELIGIBLE');
         return null;
       }
-      const token = randomUUID();
+      const part =
+        this.options.mode === 'LIVE'
+          ? (
+              await c.query(
+                "SELECT * FROM fulfillment_delivery_parts WHERE fulfillment_id=$1 AND state='PENDING' ORDER BY part_no FOR UPDATE LIMIT 1",
+                [r.fulfillment_id],
+              )
+            ).rows[0]
+          : null;
+      if (this.options.mode === 'LIVE' && !part)
+        throw new FulfillmentError('NO_DELIVERY_PART_PENDING');
+      const token = job?.leaseToken ?? randomUUID();
       const attempt = (
         await c.query(
-          "INSERT INTO delivery_attempts(fulfillment_id,channel,attempt_no,outcome) VALUES($1,'TELEGRAM',$2,'STARTED') RETURNING id",
-          [r.fulfillment_id, j.attempts + 1],
+          "INSERT INTO delivery_attempts(fulfillment_id,channel,attempt_no,outcome,delivery_part) VALUES($1,'TELEGRAM',$2,'STARTED',$3) RETURNING id",
+          [r.fulfillment_id, j.attempts + (job ? 0 : 1), part?.part_no ?? null],
         )
       ).rows[0]!;
-      await c.query(
-        "UPDATE worker_jobs SET state='RUNNING',locked_by='P05_TEST_WORKER',lease_token=$2,lease_expires_at=now()+make_interval(secs=>$3),attempts=attempts+1 WHERE id=$1",
-        [j.id, token, this.options.leaseSeconds ?? 60],
-      );
+      if (!job)
+        await c.query(
+          "UPDATE worker_jobs SET state='RUNNING',locked_by=$4,lease_token=$2,lease_expires_at=now()+make_interval(secs=>$3),attempts=attempts+1 WHERE id=$1",
+          [j.id, token, this.options.leaseSeconds ?? 60, 'P05_TEST_WORKER'],
+        );
       await c.query("UPDATE orders SET fulfillment_state='DELIVERING' WHERE id=$1", [r.id]);
       await c.query("UPDATE fulfillments SET state='DELIVERING' WHERE id=$1", [r.fulfillment_id]);
       await this.audit(
@@ -524,6 +658,7 @@ export class TestFulfillmentEngine {
         purchaseId: r.purchase_id,
         attemptId: attempt.id,
         fulfillmentId: r.fulfillment_id,
+        ...(part ? { partNo: Number(part.part_no) } : {}),
         ownerId: r.fulfillment_owner,
         publicCode: r.public_code,
         title: r.product_title_snapshot,
@@ -538,7 +673,7 @@ export class TestFulfillmentEngine {
   }
   async processDelivery(claim: Claim) {
     await this.context();
-    const text = await this.tx(async (c) => {
+    const delivery = await this.tx(async (c) => {
       await this.locked(c, claim);
       const r = (
         await c.query(
@@ -561,7 +696,21 @@ export class TestFulfillmentEngine {
           `${claim.orderId}:${claim.ownerId}`,
         ),
       ) as unknown;
-      const text = formatDelivery(claim.publicCode, claim.title, items);
+      const part =
+        this.options.mode === 'LIVE'
+          ? planDeliveryParts(claim.publicCode, claim.title, items)[claim.partNo! - 1]
+          : { text: formatDelivery(claim.publicCode, claim.title, items) };
+      if (!part) throw new FulfillmentError('DELIVERY_PART_MISMATCH');
+      if (
+        this.options.mode === 'LIVE' &&
+        (
+          await c.query(
+            "UPDATE fulfillment_delivery_parts SET state='SENDING',dispatch_started_at=now(),attempts=attempts+1 WHERE fulfillment_id=$1 AND part_no=$2 AND state='PENDING' RETURNING part_no",
+            [claim.fulfillmentId, claim.partNo],
+          )
+        ).rowCount !== 1
+      )
+        throw new FulfillmentError('DELIVERY_ALREADY_DISPATCHED');
       if (
         (
           await c.query(
@@ -571,13 +720,13 @@ export class TestFulfillmentEngine {
         ).rowCount !== 1
       )
         throw new FulfillmentError('DELIVERY_ALREADY_DISPATCHED');
-      return text;
+      return part;
     });
     let response;
     try {
       response = await this.telegram.sendPrivate({
         ownerId: claim.ownerId,
-        text,
+        ...delivery,
         dedupeMarker: `delivery:${claim.orderId}`,
         disableLinkPreviews: true,
       });
@@ -587,9 +736,37 @@ export class TestFulfillmentEngine {
     const result = response;
     await this.tx(async (c) => {
       const j = await this.locked(c, claim);
+      if (this.options.mode === 'LIVE')
+        await c.query(
+          "UPDATE fulfillment_delivery_parts SET state=$3,message_id=$4,last_error_code=$5 WHERE fulfillment_id=$1 AND part_no=$2 AND state='SENDING'",
+          [
+            claim.fulfillmentId,
+            claim.partNo,
+            result.kind === 'SENT'
+              ? 'SENT'
+              : result.kind === 'UNCERTAIN'
+                ? 'SEND_UNKNOWN'
+                : 'PENDING',
+            result.kind === 'SENT' ? result.messageId : null,
+            result.kind === 'SENT' ? null : result.reason,
+          ],
+        );
+      const remaining =
+        this.options.mode === 'LIVE' && result.kind === 'SENT'
+          ? Number(
+              (
+                await c.query(
+                  "SELECT count(*)::int n FROM fulfillment_delivery_parts WHERE fulfillment_id=$1 AND state<>'SENT'",
+                  [claim.fulfillmentId],
+                )
+              ).rows[0]!.n,
+            )
+          : 0;
       const next =
         result.kind === 'SENT'
-          ? 'DELIVERED'
+          ? remaining
+            ? 'DELIVERING'
+            : 'DELIVERED'
           : result.kind === 'UNCERTAIN'
             ? 'DELIVERY_UNCERTAIN'
             : 'DELIVERY_FAILED';
@@ -597,7 +774,16 @@ export class TestFulfillmentEngine {
       const retry =
         result.kind === 'NOT_SENT' &&
         result.reason === 'RATE_LIMITED' &&
-        j.attempts < (this.options.maxDeliveryAttempts ?? 3) &&
+        (this.options.mode === 'LIVE'
+          ? Number(
+              (
+                await c.query(
+                  'SELECT attempts FROM fulfillment_delivery_parts WHERE fulfillment_id=$1 AND part_no=$2',
+                  [claim.fulfillmentId, claim.partNo],
+                )
+              ).rows[0]!.attempts,
+            )
+          : j.attempts) < (this.options.maxDeliveryAttempts ?? 3) &&
         Number.isInteger(result.retryAfterSeconds) &&
         result.retryAfterSeconds! >= 1 &&
         result.retryAfterSeconds! <= 300;
@@ -606,11 +792,16 @@ export class TestFulfillmentEngine {
         claim.fulfillmentId,
         next === 'DELIVERY_UNCERTAIN' ? 'DELIVERY_FAILED' : next,
       ]);
-      await c.query('UPDATE delivery_attempts SET outcome=$2,error_code=$3 WHERE id=$1', [
-        claim.attemptId,
-        result.kind === 'SENT' ? 'SENT' : result.kind === 'UNCERTAIN' ? 'UNCERTAIN' : 'FAILED',
-        reason,
-      ]);
+      await c.query(
+        'UPDATE delivery_attempts SET outcome=$2,error_code=$3,telegram_message_id=$4,delivery_part=$5 WHERE id=$1',
+        [
+          claim.attemptId,
+          result.kind === 'SENT' ? 'SENT' : result.kind === 'UNCERTAIN' ? 'UNCERTAIN' : 'FAILED',
+          reason,
+          result.kind === 'SENT' ? result.messageId : null,
+          claim.partNo ?? 1,
+        ],
+      );
       if (!retry && reason) await this.review(c, claim.orderId, claim.purchaseId, reason);
       await this.audit(
         c,
@@ -626,14 +817,18 @@ export class TestFulfillmentEngine {
         c,
         claim,
         result.kind === 'SENT'
-          ? 'SUCCEEDED'
+          ? remaining
+            ? 'QUEUED'
+            : 'SUCCEEDED'
           : retry
             ? 'QUEUED'
             : result.kind === 'UNCERTAIN'
               ? 'RECONCILING'
               : 'FAILED',
         reason,
-        retry && result.kind === 'NOT_SENT' ? result.retryAfterSeconds : undefined,
+        retry && result.kind === 'NOT_SENT'
+          ? result.retryAfterSeconds! + Math.floor(Math.random() * 3)
+          : undefined,
       );
     });
   }
@@ -643,6 +838,194 @@ export class TestFulfillmentEngine {
     if (!c) return false;
     await this.withHeartbeat(c, () => this.processDelivery(c));
     return true;
+  }
+
+  /** Reconcile a bounded, encrypted supplier response without issuing another POST. */
+  async reconcilePurchaseEvidence(orderId: string, actor: string, dryRun = true) {
+    await this.context();
+    if (
+      this.options.mode !== 'LIVE' ||
+      !/^[a-f0-9-]{36}$/i.test(orderId) ||
+      !actor ||
+      actor.length > 200
+    )
+      throw new FulfillmentError('EVIDENCE_RECOVERY_INVALID');
+    return this.tx(async (c) => {
+      const rows = (
+        await c.query(
+          `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,s.mode,a.id AS attempt_id,a.http_status,a.evidence_ciphertext,a.evidence_nonce,a.evidence_auth_tag,a.evidence_key_version,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
+           FROM worker_jobs j
+           JOIN supplier_purchases s ON s.order_id=j.aggregate_id
+           JOIN purchase_attempts a ON a.supplier_purchase_id=s.id AND a.outcome='UNKNOWN'
+           JOIN orders o ON o.id=s.order_id
+           JOIN customers c ON c.id=o.customer_id
+           WHERE j.kind='PURCHASE' AND j.state='RECONCILING' AND j.payload->>'phase'=$1
+             AND s.state='RECONCILING' AND s.mode='LIVE' AND o.payment_mode='LIVE' AND a.evidence_ciphertext IS NOT NULL
+             AND o.id=$2 AND j.attempts=1 AND s.attempt_count=1 AND a.attempt_no=1
+             AND a.dispatch_started_at IS NOT NULL
+             AND NOT EXISTS(SELECT 1 FROM purchase_attempts other WHERE other.supplier_purchase_id=s.id AND other.id<>a.id)
+             AND NOT EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id)
+             AND NOT EXISTS(SELECT 1 FROM worker_jobs d WHERE d.aggregate_id=o.id AND d.kind='DELIVERY')
+             AND NOT EXISTS(SELECT 1 FROM synthetic_purchase_authorizations x WHERE x.order_id=o.id)
+             AND o.purchase_state='RECONCILING'
+             AND o.fulfillment_state='NOT_READY' AND o.payment_currency='VND'
+             AND s.supplier_product_id=o.supplier_product_snapshot AND s.quantity=o.quantity
+             AND s.unit_price_snapshot_vnd=o.cost_price_snapshot_vnd
+             AND s.product_title_snapshot=o.product_title_snapshot
+             AND EXISTS(
+               SELECT 1 FROM payment_intents i JOIN payments p ON p.id=i.payment_id AND p.order_id=i.order_id
+               JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
+               JOIN payment_events audit ON audit.intent_id=i.id AND audit.event_key=e.event_key AND audit.kind='WEBHOOK_PAID'
+                 AND audit.reference_hash=encode(sha256(convert_to(p.provider_transaction_id,'UTF8')),'hex')
+               WHERE i.order_id=o.id AND i.mode='LIVE' AND i.status='PAID' AND p.status='PAID'
+                 AND p.currency='VND' AND p.amount_vnd=o.total_snapshot_vnd
+                 AND e.source='WEBHOOK' AND e.signature_verified AND e.remote_status='PAID'
+                 AND e.result='PAID' AND e.processed_at IS NOT NULL AND e.mode='LIVE'
+                 AND e.currency='VND' AND e.amount=o.total_snapshot_vnd AND e.order_code=i.order_code
+                 AND e.link_id=p.payos_payment_link_id AND e.reference=p.provider_transaction_id
+             )
+           FOR UPDATE OF j,s,a,o NOWAIT`,
+          [this.phase, orderId],
+        )
+      ).rows;
+      if (rows.length !== 1) throw new FulfillmentError('EVIDENCE_RECOVERY_UNAVAILABLE');
+      for (const row of rows) {
+        if (
+          row.payment_state !== 'PAID' ||
+          row.refund_state !== 'NONE' ||
+          row.owner_telegram_snapshot !== row.customer_owner_snapshot ||
+          row.owner_telegram_snapshot !== row.telegram_user_id ||
+          row.evidence_key_version !== this.options.currentKeyVersion
+        )
+          throw new FulfillmentError('EVIDENCE_RECOVERY_INELIGIBLE');
+        let body: unknown;
+        try {
+          const key = this.options.keyring[row.evidence_key_version];
+          if (!key) throw new FulfillmentError('ENCRYPTION_KEY_UNAVAILABLE');
+          body = JSON.parse(
+            decryptUtf8(
+              {
+                ciphertext: row.evidence_ciphertext.toString('base64'),
+                nonce: row.evidence_nonce.toString('base64'),
+                authTag: row.evidence_auth_tag.toString('base64'),
+                keyVersion: row.evidence_key_version,
+              },
+              key,
+              `${row.order_id}:${row.owner_telegram_snapshot}`,
+            ),
+          );
+        } catch {
+          throw new FulfillmentError('EVIDENCE_RECOVERY_INVALID');
+        }
+        const input: PurchaseInput = {
+          productId: row.supplier_product_id,
+          quantity: Number(row.quantity),
+          partnerRef: row.partner_ref,
+          unitCostVnd: Number(row.unit_price_snapshot_vnd),
+        };
+        const result = normalizePurchase(input, Number(row.http_status), body);
+        if (result.kind !== 'CONFIRMED') throw new FulfillmentError('EVIDENCE_NOT_CONFIRMED');
+        const parts = planDeliveryParts(row.public_code, row.product_title_snapshot, result.items);
+        const fingerprints = result.items.map((item) =>
+          createHmac(
+            'sha256',
+            Buffer.from(this.options.keyring[this.options.currentKeyVersion]!, 'base64'),
+          )
+            .update(item)
+            .digest('hex'),
+        );
+        if (
+          (
+            await c.query(
+              'SELECT 1 FROM fulfillment_entitlement_claims WHERE fingerprint=ANY($1::text[]) LIMIT 1',
+              [fingerprints],
+            )
+          ).rowCount
+        )
+          throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
+        const summary = {
+          ready: true,
+          publicCode: row.public_code as string,
+          quantity: result.items.length,
+          parts: parts.length,
+          attachments: parts.filter((p) => p.document).length,
+          supplierPosts: 0,
+          reconciled: !dryRun,
+        };
+        if (dryRun) return summary;
+        for (const fingerprint of fingerprints) {
+          if (
+            !(
+              await c.query(
+                'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING order_id',
+                [fingerprint, row.order_id],
+              )
+            ).rowCount
+          )
+            throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
+        }
+        const sealed = encryptUtf8(
+          JSON.stringify(result.items),
+          this.options.keyring[this.options.currentKeyVersion]!,
+          this.options.currentKeyVersion,
+          `${row.order_id}:${row.owner_telegram_snapshot}`,
+        );
+        const fulfillment = (
+          await c.query(
+            'INSERT INTO fulfillments(order_id,ciphertext,nonce,auth_tag,key_version,owner_telegram_snapshot,supplier_order_code_private) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+            [
+              row.order_id,
+              Buffer.from(sealed.ciphertext, 'base64'),
+              Buffer.from(sealed.nonce, 'base64'),
+              Buffer.from(sealed.authTag, 'base64'),
+              sealed.keyVersion,
+              row.owner_telegram_snapshot,
+              result.supplierOrderCode,
+            ],
+          )
+        ).rows[0]!;
+        for (let index = 0; index < parts.length; index++)
+          await c.query(
+            'INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no) VALUES($1,$2)',
+            [fulfillment.id, index + 1],
+          );
+        await c.query(
+          "INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES('DELIVERY',$1,$2,jsonb_build_object('phase',$3::text)) ON CONFLICT DO NOTHING",
+          [row.order_id, `delivery:${row.order_id}`, this.phase],
+        );
+        await c.query(
+          "UPDATE supplier_purchases SET state='PURCHASED',supplier_order_code=$2,last_error_code=NULL,finished_at=now(),lease_token=NULL,lease_expires_at=NULL WHERE id=$1",
+          [row.purchase_id, result.supplierOrderCode],
+        );
+        await c.query("UPDATE orders SET purchase_state='PURCHASED' WHERE id=$1", [row.order_id]);
+        await c.query(
+          "UPDATE purchase_attempts SET outcome='COMPLETED',normalized_outcome='CONFIRMED',supplier_order_code=$2,finished_at=now(),response_metadata='{}'::jsonb WHERE id=$1",
+          [row.attempt_id, result.supplierOrderCode],
+        );
+        await c.query(
+          "UPDATE worker_jobs SET state='SUCCEEDED',last_error_code=NULL,locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,next_run_at=now() WHERE id=$1",
+          [row.job_id],
+        );
+        await c.query(
+          "UPDATE reconciliation_cases SET status='RESOLVED',updated_at=now(),action_audit=jsonb_build_object('action','RECONCILED_ENCRYPTED_EVIDENCE','actor',$2::text) WHERE order_id=$1",
+          [row.order_id, actor],
+        );
+        await c.query(
+          "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('FULFILLMENT_RECONCILE_EVIDENCE','order',$1,jsonb_build_object('actor',$2::text))",
+          [row.order_id, actor],
+        );
+        await this.audit(
+          c,
+          row.order_id,
+          row.purchase_id,
+          'PURCHASE_RECONCILED',
+          'RECONCILING',
+          'PURCHASED',
+        );
+        return summary;
+      }
+      throw new FulfillmentError('EVIDENCE_RECOVERY_UNAVAILABLE');
+    });
   }
   private async withHeartbeat<T>(claim: Claim, work: () => Promise<T>) {
     const timer = setInterval(
@@ -662,7 +1045,8 @@ export class TestFulfillmentEngine {
     return this.tx(async (c) => {
       const rows = (
         await c.query(
-          "SELECT * FROM worker_jobs WHERE payload->>'phase'='P05_TEST' AND state='RUNNING' AND lease_expires_at<=now() FOR UPDATE SKIP LOCKED LIMIT 100",
+          "SELECT * FROM worker_jobs WHERE payload->>'phase'=$1 AND state='RUNNING' AND lease_expires_at<=now() FOR UPDATE SKIP LOCKED LIMIT 100",
+          [this.phase],
         )
       ).rows;
       for (const j of rows) {
@@ -671,7 +1055,25 @@ export class TestFulfillmentEngine {
             j.aggregate_id,
           ])
         ).rows[0];
-        if (!p) continue;
+        if (!p) {
+          if (this.options.mode === 'LIVE') {
+            await c.query(
+              "UPDATE worker_jobs SET state='RECONCILING',locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code='PURCHASE_CLAIM_LOST' WHERE id=$1",
+              [j.id],
+            );
+            await this.review(c, j.aggregate_id, null, 'PURCHASE_CLAIM_LOST');
+            await this.audit(
+              c,
+              j.aggregate_id,
+              null,
+              'LEASE_RECOVERY',
+              null,
+              'RECONCILING',
+              'PURCHASE_CLAIM_LOST',
+            );
+          }
+          continue;
+        }
         const purchase = j.kind === 'PURCHASE',
           reason = purchase ? 'PURCHASE_LEASE_LOST' : 'DELIVERY_SEND_UNCERTAIN';
         if (purchase) {
@@ -688,6 +1090,11 @@ export class TestFulfillmentEngine {
             [p.id],
           );
         } else {
+          if (this.options.mode === 'LIVE')
+            await c.query(
+              "UPDATE fulfillment_delivery_parts SET state='SEND_UNKNOWN',last_error_code=$2 WHERE fulfillment_id IN (SELECT id FROM fulfillments WHERE order_id=$1) AND state='SENDING'",
+              [j.aggregate_id, reason],
+            );
           await c.query(
             "UPDATE orders SET fulfillment_state='DELIVERY_UNCERTAIN' WHERE id=$1 AND fulfillment_state='DELIVERING'",
             [j.aggregate_id],
@@ -718,5 +1125,18 @@ export class TestFulfillmentEngine {
       }
       return rows.length;
     });
+  }
+}
+
+/** Legacy TEST facade cannot be used to activate the production orchestrator. */
+export class TestFulfillmentEngine extends FulfillmentEngine {
+  constructor(
+    pool: Pool,
+    provider: PartnerPurchaseProvider,
+    telegram: PrivateDeliveryTransport,
+    options: TestFulfillmentOptions,
+  ) {
+    if (options.mode !== 'TEST') throw new FulfillmentError('P05_TEST_REQUIRED');
+    super(pool, provider, telegram, options);
   }
 }

@@ -74,4 +74,21 @@ export function registerFulfillmentRoutes(app: FastifyInstance, repo: Fulfillmen
       return reply.code(400).send({ error: { code: 'INVALID_ID' }, requestId: req.id });
     return { data: await repo.detail(p.data.id), requestId: req.id };
   });
+  for (const action of ['retry-delivery', 'manual-review'] as const) {
+    app.post(`/fulfillment/:id/${action}`, async (req, reply) => {
+      const p = z.object({ id: z.string().uuid() }).safeParse(req.params);
+      if (!p.success)
+        return reply.code(400).send({ error: { code: 'INVALID_ID' }, requestId: req.id });
+      if (req.adminIdentity?.role !== 'owner')
+        return reply.code(403).send({ error: { code: 'OWNER_REQUIRED' }, requestId: req.id });
+      // Never accept keys, recipient overrides, supplier references or retry-purchase.
+      if (req.body !== undefined && !z.object({}).strict().safeParse(req.body).success)
+        return reply.code(400).send({ error: { code: 'INVALID_BODY' }, requestId: req.id });
+      const data =
+        action === 'retry-delivery'
+          ? await repo.retryDelivery(p.data.id, req.adminIdentity.subject)
+          : await repo.manualReview(p.data.id, req.adminIdentity.subject);
+      return { data, requestId: req.id };
+    });
+  }
 }

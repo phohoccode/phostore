@@ -53,14 +53,15 @@ export async function claimJob(
   workerId: string,
   kinds: JobKind[],
   leaseSeconds = 60,
+  liveFulfillmentOnly = false,
 ): Promise<ClaimedJob | null> {
   positive(leaseSeconds);
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const result = await client.query<ClaimedJob>(
-      `WITH candidate AS (SELECT id FROM worker_jobs WHERE kind=ANY($1::text[]) AND (state='QUEUED' OR (state='RECONCILING' AND kind='RECONCILIATION')) AND next_run_at<=now() AND (lease_expires_at IS NULL OR lease_expires_at<now()) ORDER BY next_run_at,id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE worker_jobs j SET state='RUNNING',locked_by=$2,lease_token=gen_random_uuid(),lease_expires_at=now()+make_interval(secs=>$3),attempts=j.attempts+1,updated_at=now() FROM candidate WHERE j.id=candidate.id RETURNING j.id,j.kind,j.aggregate_id AS "aggregateId",j.dedupe_key AS "dedupeKey",j.attempts,j.lease_expires_at AS "leaseExpiresAt",j.locked_by AS "lockedBy",j.lease_token AS "leaseToken",j.payload`,
-      [kinds, workerId, leaseSeconds],
+      `WITH candidate AS (SELECT id FROM worker_jobs WHERE kind=ANY($1::text[]) AND ${liveFulfillmentOnly ? "(kind NOT IN ('PURCHASE','DELIVERY') OR (kind='DELIVERY' AND payload->>'phase'='P08_LIVE') OR (kind='PURCHASE' AND EXISTS(SELECT 1 FROM orders o WHERE o.id=aggregate_id AND o.payment_mode='LIVE' AND (o.created_at>=(SELECT cutover_at FROM fulfillment_runtime_control WHERE singleton) OR EXISTS(SELECT 1 FROM fulfillment_backlog_authorizations a WHERE a.order_id=o.id)))))" : 'true'} AND (state='QUEUED' OR (state='RECONCILING' AND kind='RECONCILIATION')) AND next_run_at<=now() AND (lease_expires_at IS NULL OR lease_expires_at<now()) ORDER BY next_run_at,id FOR UPDATE SKIP LOCKED LIMIT 1) UPDATE worker_jobs j SET state='RUNNING',locked_by=$2,lease_token=gen_random_uuid(),lease_expires_at=now()+make_interval(secs=>$3),attempts=j.attempts+1,payload=CASE WHEN j.kind IN ('PURCHASE','DELIVERY') AND COALESCE($4,false) THEN jsonb_build_object('phase','P08_LIVE') ELSE j.payload END,updated_at=now() FROM candidate WHERE j.id=candidate.id RETURNING j.id,j.kind,j.aggregate_id AS "aggregateId",j.dedupe_key AS "dedupeKey",j.attempts,j.lease_expires_at AS "leaseExpiresAt",j.locked_by AS "lockedBy",j.lease_token AS "leaseToken",j.payload`,
+      [kinds, workerId, leaseSeconds, liveFulfillmentOnly],
     );
     await client.query('COMMIT');
     return result.rows[0] ?? null;
@@ -115,7 +116,7 @@ export async function recoverExpiredJobs(pool: Pool): Promise<number> {
   try {
     await client.query('BEGIN');
     const r = await client.query<{ kind: JobKind; aggregate_id: string | null }>(
-      `UPDATE worker_jobs SET state=CASE WHEN kind='PURCHASE' THEN 'RECONCILING' ELSE 'QUEUED' END,locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=CASE WHEN kind='PURCHASE' THEN 'LEASE_EXPIRED_RECONCILE' ELSE 'LEASE_EXPIRED_REQUEUE' END,next_run_at=now(),updated_at=now() WHERE state='RUNNING' AND lease_expires_at<now() AND COALESCE(payload->>'phase','')<>'P05_TEST' RETURNING kind,aggregate_id`,
+      `UPDATE worker_jobs SET state=CASE WHEN kind='PURCHASE' THEN 'RECONCILING' ELSE 'QUEUED' END,locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=CASE WHEN kind='PURCHASE' THEN 'LEASE_EXPIRED_RECONCILE' ELSE 'LEASE_EXPIRED_REQUEUE' END,next_run_at=now(),updated_at=now() WHERE state='RUNNING' AND lease_expires_at<now() AND COALESCE(payload->>'phase','') NOT IN ('P05_TEST','P08_LIVE') RETURNING kind,aggregate_id`,
     );
     for (const row of r.rows) {
       if (row.kind === 'PURCHASE' && row.aggregate_id) {

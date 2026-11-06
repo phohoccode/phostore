@@ -53,6 +53,11 @@ export type FulfillmentHealth = {
   deliveryQueued: number;
   deliveryUncertain: number;
   lastEventAt: string | null;
+  oldestPendingSeconds?: number;
+  retryAttempts?: number;
+  deadLetterCount?: number;
+  undeliveredCount?: number;
+  supplierFailureCount?: number;
 };
 export type FulfillmentMetrics = {
   mode: FulfillmentMode;

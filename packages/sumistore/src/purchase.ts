@@ -1,10 +1,20 @@
 import { z } from 'zod';
-import { SUPPLIER_ORIGIN, SUPPLIER_PATHS, type SupplierPurchaseRequest } from './index.js';
+import {
+  SumistoreClient,
+  SUPPLIER_ORIGIN,
+  SUPPLIER_PATHS,
+  type SupplierPurchaseRequest,
+} from './index.js';
 
 export type PurchaseInput = SupplierPurchaseRequest & { unitCostVnd: number };
 export type PurchaseResult =
-  | { kind: 'CONFIRMED'; httpStatus: 201; supplierOrderCode: string; items: string[] }
-  | { kind: 'DEFINITIVE_FAILURE' | 'AMBIGUOUS'; httpStatus: number | null; reason: string };
+  | { kind: 'CONFIRMED'; httpStatus: 200 | 201; supplierOrderCode: string; items: string[] }
+  | {
+      kind: 'DEFINITIVE_FAILURE' | 'AMBIGUOUS';
+      httpStatus: number | null;
+      reason: string;
+      evidence?: unknown;
+    };
 export interface PartnerPurchaseProvider {
   readonly mode: 'TEST' | 'LIVE';
   purchase(input: PurchaseInput): Promise<PurchaseResult>;
@@ -19,7 +29,14 @@ const request = z
     unitCostVnd: money.positive(),
   })
   .strict();
-const text = z.string().min(1).max(1500);
+const entitlement = z.string().min(1).max(65536);
+const productItem = z.object({
+  raw: z.string().max(65536).nullish(),
+  key: z.string().max(65536).nullish(),
+  email: z.string().max(1500).nullish(),
+  password: z.string().max(1500).nullish(),
+  two_factor: z.string().max(1500).nullish(),
+});
 const completed = z.object({
   success: z.literal(true),
   code: z.literal('ORDER_COMPLETED'),
@@ -31,20 +48,67 @@ const completed = z.object({
     quantity: z.number().int().positive(),
     unit_price: money,
     total_amount: money,
-    accounts: z.array(text).max(100).optional(),
-    account_items: z
-      .array(
-        z.object({
-          raw: text.optional(),
-          email: text.optional(),
-          password: text.optional(),
-          two_factor: text.optional(),
-        }),
-      )
-      .max(100)
-      .optional(),
+    accounts: z.array(entitlement).max(100).optional(),
+    account_items: z.array(productItem).max(100).optional(),
   }),
 });
+// Partner items vary by product. Only purchase identity/count/amount are common;
+// raw/key and structured account fields are alternative entitlement representations.
+const completedData = z.object({
+  success: z.literal(true),
+  code: z.literal('ORDER_COMPLETED'),
+  data: z.object({
+    order_code: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+    partner_ref: z.string(),
+    product_id: z.string(),
+    quantity: z.number().int().min(1).max(100),
+    currency: z.literal('VND'),
+    total_amount: money,
+    plain_accounts: z.string().nullish(),
+    items: z
+      .array(
+        productItem.extend({
+          index: z.number().int().positive().optional(),
+        }),
+      )
+      .min(1)
+      .max(100),
+  }),
+});
+
+export function isJsonEntitlement(value: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return typeof parsed === 'object' && parsed !== null && Object.keys(parsed).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Preserve bounded product text/JSON; presentation chooses a message or file. */
+export function safeEntitlement(value: string): string {
+  const json = isJsonEntitlement(value);
+  const unsafe = [...value].some((char) => {
+    const code = char.codePointAt(0)!;
+    return (
+      (code <= 0x1f && ![9, 10, 13].includes(code)) ||
+      (code >= 0x7f && code <= 0x9f) ||
+      (code >= 0x200b && code <= 0x200f) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2066 && code <= 0x2069) ||
+      (!json && (char === '<' || char === '>'))
+    );
+  });
+  if (
+    !value.trim() ||
+    Buffer.byteLength(value, 'utf8') > 65536 ||
+    unsafe ||
+    /sumistore|supplier_source|source_sentinel/i.test(value) ||
+    (!json && /https?:|www\./i.test(value))
+  )
+    throw new Error('UNSAFE_ENTITLEMENT');
+  return value;
+}
 /** Reject unsafe material rather than silently altering account/password bytes. */
 export function safeCredential(value: string): string {
   const unsafe = [...value].some((char) => {
@@ -68,6 +132,24 @@ export function safeCredential(value: string): string {
     throw new Error('UNSAFE_ENTITLEMENT');
   return value;
 }
+
+type EntitlementItem = Partial<
+  Record<'raw' | 'key' | 'email' | 'password' | 'two_factor', string | null | undefined>
+>;
+
+/** Prefer exact supplier bytes, validating any redundant nonempty representation. */
+function normalizeEntitlementItem(item: EntitlementItem): string {
+  if (item.raw && item.key && item.raw !== item.key) throw new Error('INCONSISTENT_ENTITLEMENT');
+  const raw = item.raw || item.key || undefined;
+  if (!item.email && !item.password && !item.two_factor) return safeEntitlement(raw ?? '');
+  if (!item.email || !item.password) throw new Error('INCONSISTENT_ENTITLEMENT');
+  const fields = [item.email, item.password, ...(item.two_factor ? [item.two_factor] : [])].map(
+    safeCredential,
+  );
+  const structured = fields.join('|');
+  if (raw !== undefined && raw !== structured) throw new Error('INCONSISTENT_ENTITLEMENT');
+  return safeEntitlement(raw ?? structured);
+}
 export function normalizePurchase(
   input: PurchaseInput,
   status: number,
@@ -79,7 +161,36 @@ export function normalizePurchase(
     httpStatus: status,
     reason,
   });
-  if (status !== 201) return unclear(status === 202 ? 'UNSUPPORTED_ASYNC' : `HTTP_${status}`);
+  if (status !== 200 && status !== 201)
+    return unclear(status === 202 ? 'UNSUPPORTED_ASYNC' : `HTTP_${status}`);
+  if (typeof body === 'object' && body !== null && 'data' in body) {
+    const parsed = completedData.safeParse(body);
+    if (!parsed.success) return unclear('INVALID_RESPONSE');
+    const d = parsed.data.data;
+    if (
+      d.partner_ref !== input.partnerRef ||
+      d.product_id !== input.productId ||
+      d.quantity !== input.quantity
+    )
+      return unclear('IDENTITY_MISMATCH');
+    if (
+      !Number.isSafeInteger(input.unitCostVnd * input.quantity) ||
+      d.total_amount !== input.unitCostVnd * input.quantity
+    )
+      return unclear('COST_MISMATCH');
+    if (d.items.length !== input.quantity) return unclear('PARTIAL_ITEMS');
+    if (d.items.some((item, i) => item.index !== undefined && item.index !== i + 1))
+      return unclear('CONFLICTING_ITEMS');
+    try {
+      const items = d.items.map((item) => normalizeEntitlementItem(item));
+      if (input.quantity === 1 && d.plain_accounts && d.plain_accounts !== items[0])
+        return unclear('CONFLICTING_ITEMS');
+      if (new Set(items).size !== items.length) return unclear('MISSING_ITEMS');
+      return { kind: 'CONFIRMED', httpStatus: status, supplierOrderCode: d.order_code, items };
+    } catch {
+      return unclear('UNSAFE_ENTITLEMENT');
+    }
+  }
   const parsed = completed.safeParse(body);
   if (!parsed.success) return unclear('INVALID_RESPONSE');
   const o = parsed.data.order;
@@ -99,27 +210,15 @@ export function normalizePurchase(
     const structured = o.account_items;
     if (structured && structured.length !== input.quantity) return unclear('PARTIAL_ITEMS');
     if (o.accounts && o.accounts.length !== input.quantity) return unclear('PARTIAL_ITEMS');
-    if (structured && o.accounts && structured.some((a, i) => !a.raw || a.raw !== o.accounts![i]))
+    if (structured && o.accounts && structured.some((a, i) => a.raw && a.raw !== o.accounts![i]))
       return unclear('CONFLICTING_ITEMS');
-    const items = structured
-      ? structured.map((a) => {
-          const raw = a.raw === undefined ? undefined : safeCredential(a.raw);
-          const hasFields =
-            a.email !== undefined || a.password !== undefined || a.two_factor !== undefined;
-          if (!hasFields) return safeCredential(raw ?? '');
-          // A partial or contradictory representation cannot be repaired by falling back to raw.
-          if (!a.email || !a.password) throw new Error('INCONSISTENT_ENTITLEMENT');
-          const fields = [a.email, a.password, ...(a.two_factor ? [a.two_factor] : [])].map(
-            safeCredential,
-          );
-          if (raw !== undefined && raw !== fields.join('|'))
-            throw new Error('INCONSISTENT_ENTITLEMENT');
-          return raw ?? fields.join('|');
-        })
-      : o.accounts?.map(safeCredential);
+    const accounts = o.accounts?.map(safeEntitlement);
+    const items = structured ? structured.map((a) => normalizeEntitlementItem(a)) : accounts;
+    if (items && accounts && items.some((item, i) => item !== accounts[i]))
+      return unclear('CONFLICTING_ITEMS');
     if (!items || items.length !== input.quantity || new Set(items).size !== items.length)
       return unclear('MISSING_ITEMS');
-    return { kind: 'CONFIRMED', httpStatus: 201, supplierOrderCode: o.order_code, items };
+    return { kind: 'CONFIRMED', httpStatus: status, supplierOrderCode: o.order_code, items };
   } catch {
     return unclear('UNSAFE_ENTITLEMENT');
   }
@@ -160,12 +259,28 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
       origin?: string;
       timeoutMs?: number;
       maxBodyBytes?: number;
+      client?: SumistoreClient;
     } = { apiKey: '' },
   ) {}
   async purchase(input: PurchaseInput): Promise<PurchaseResult> {
     return this.#once(input);
   }
   async #once(input: PurchaseInput): Promise<PurchaseResult> {
+    if (this.config.client) {
+      request.parse(input);
+      try {
+        const response = await this.config.client.purchaseOnce(input);
+        const result = normalizePurchase(input, response.status, response.body);
+        if (result.kind === 'CONFIRMED') return result;
+        return {
+          ...result,
+          reason: supplierReason(result.reason, response.status, response.body),
+          evidence: response.body,
+        };
+      } catch {
+        return { kind: 'AMBIGUOUS', httpStatus: null, reason: 'PURCHASE_TIMEOUT_UNKNOWN' };
+      }
+    }
     const { url, init } = partnerPurchaseRequest(
       input,
       this.config.apiKey,
@@ -184,7 +299,7 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
       throw new Error('INVALID_PARTNER_LIMITS');
     try {
       const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeout) });
-      if (response.status !== 201)
+      if (response.status !== 200 && response.status !== 201)
         return {
           kind: 'AMBIGUOUS',
           httpStatus: response.status,
@@ -210,7 +325,9 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
         reader.releaseLock();
       }
       const raw = Buffer.concat(chunks).toString('utf8');
-      return normalizePurchase(input, response.status, JSON.parse(raw));
+      const body: unknown = JSON.parse(raw);
+      const result = normalizePurchase(input, response.status, body);
+      return result.kind === 'CONFIRMED' ? result : { ...result, evidence: body };
     } catch {
       return { kind: 'AMBIGUOUS', httpStatus: null, reason: 'TRANSPORT_OR_SCHEMA_UNKNOWN' };
     }
@@ -218,6 +335,22 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
   async findHistoricalPurchase(_ref: string) {
     return { kind: 'NOT_SUPPORTED' as const };
   }
+}
+
+function supplierReason(reason: string, status: number, body?: unknown): string {
+  const code =
+    typeof body === 'object' && body !== null && 'code' in body
+      ? String((body as { code?: unknown }).code).toUpperCase()
+      : '';
+  if (code.includes('BALANCE')) return 'INSUFFICIENT_SUPPLIER_BALANCE';
+  if (code.includes('STOCK') || code.includes('SOLD_OUT')) return 'SUPPLIER_STOCK_UNAVAILABLE';
+  if (status === 429) return 'SUPPLIER_RATE_LIMIT';
+  if (status === 401 || status === 403) return 'SUPPLIER_AUTH_ERROR';
+  if (status === 202) return 'SUPPLIER_PENDING';
+  if (reason === 'MISSING_ITEMS') return 'FULFILLMENT_PAYLOAD_MISSING';
+  if (reason === 'PARTIAL_ITEMS' || reason === 'IDENTITY_MISMATCH')
+    return 'SUPPLIER_QUANTITY_OR_IDENTITY';
+  return 'SUPPLIER_INVALID_RESPONSE';
 }
 
 /** Backward-compatible name for callers that still import the old provider. */

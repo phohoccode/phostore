@@ -18,6 +18,8 @@ export type RunnerOptions = {
   leaseSeconds?: number;
   heartbeatSeconds?: number;
   pollMs?: number;
+  liveFulfillmentOnly?: boolean;
+  beforeTick?: () => Promise<unknown>;
 };
 export function createWorkerRunner(options: RunnerOptions) {
   const leaseSeconds = options.leaseSeconds ?? 60;
@@ -28,9 +30,16 @@ export function createWorkerRunner(options: RunnerOptions) {
   let running: Promise<void> | undefined;
   const kinds = Object.keys(options.handlers) as JobKind[];
   async function tick(): Promise<boolean> {
+    await options.beforeTick?.();
     await recoverExpiredJobs(options.pool);
     if (!kinds.length || controller.signal.aborted) return false;
-    const job = await claimJob(options.pool, options.workerId, kinds, leaseSeconds);
+    const job = await claimJob(
+      options.pool,
+      options.workerId,
+      kinds,
+      leaseSeconds,
+      options.liveFulfillmentOnly,
+    );
     if (!job) return false;
     let fenceLost = false;
     const timer = setInterval(() => {
@@ -50,7 +59,10 @@ export function createWorkerRunner(options: RunnerOptions) {
         await failJob(options.pool, job, 'SHUTDOWN_RELEASE', new Date());
       else if (!fenceLost) await completeJob(options.pool, job);
     } catch {
-      if (!fenceLost)
+      if (job.kind === 'DELIVERY' || job.kind === 'PURCHASE') {
+        // Keep STARTED dispatch records leased for the fulfillment recovery path.
+        // Never generically requeue an ambiguous external side effect.
+      } else if (!fenceLost)
         await failJob(
           options.pool,
           job,

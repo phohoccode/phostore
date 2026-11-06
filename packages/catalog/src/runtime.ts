@@ -21,9 +21,11 @@ export function createCatalogRuntime(
     costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
   });
   let sync: CatalogSync | undefined;
+  let supplierClient: ReturnType<typeof createSupplierAdapter> | undefined;
   let syncDisabledReason: string | null = null;
   try {
-    const source = new LiveCatalogSource(createSupplierAdapter(input));
+    supplierClient = createSupplierAdapter(input);
+    const source = new LiveCatalogSource(supplierClient);
     sync = new CatalogSync(
       pool,
       source,
@@ -43,6 +45,7 @@ export function createCatalogRuntime(
     pool,
     repository,
     sync,
+    supplierClient,
     syncDisabledReason,
     async close() {
       await sync?.close();

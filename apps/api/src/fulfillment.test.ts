@@ -40,7 +40,9 @@ test('P05 admin routes require inherited bearer/member auth; expose bounded safe
     verifyAdmin: async (req) =>
       req.headers.authorization === 'Bearer test-owner'
         ? { subject: 'test:owner', role: 'owner' }
-        : null,
+        : req.headers.authorization === 'Bearer test-admin'
+          ? { subject: 'test:admin', role: 'admin' }
+          : null,
   });
   try {
     for (const path of [
@@ -131,6 +133,27 @@ test('P05 admin routes require inherited bearer/member auth; expose bounded safe
         404,
       );
     assert.equal((await app.inject({ url: '/fulfillment' })).statusCode, 404);
+    for (const action of ['retry-delivery', 'manual-review']) {
+      const url = `/admin/fulfillment/${f.orderId}/${action}`;
+      assert.equal((await app.inject({ method: 'POST', url })).statusCode, 401);
+      assert.equal(
+        (await app.inject({ method: 'POST', url, headers: { authorization: 'Bearer test-admin' } }))
+          .statusCode,
+        403,
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: 'POST',
+            url,
+            headers,
+            payload: { recipient: '202', retryPurchase: true },
+          })
+        ).statusCode,
+        400,
+      );
+      assert.equal((await app.inject({ method: 'POST', url, headers })).statusCode, 409);
+    }
   } finally {
     await app.close();
   }

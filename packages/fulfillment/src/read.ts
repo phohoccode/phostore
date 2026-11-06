@@ -58,6 +58,54 @@ function view(r: QueryResultRow): FulfillmentView {
 }
 export class FulfillmentReadRepository {
   constructor(private readonly pool: Pick<Pool, 'query'>) {}
+  async retryDelivery(orderId: string, actor: string) {
+    const result = await this.pool.query(
+      `WITH candidate AS (
+        SELECT j.id,o.id order_id FROM worker_jobs j JOIN orders o ON o.id=j.aggregate_id
+        JOIN supplier_purchases s ON s.order_id=o.id JOIN fulfillments f ON f.order_id=o.id
+        WHERE o.id=$1 AND o.payment_state='PAID' AND o.refund_state='NONE'
+          AND o.fulfillment_state='DELIVERY_FAILED' AND s.state='PURCHASED'
+          AND j.kind='DELIVERY' AND j.state='FAILED' AND j.payload->>'phase'='P08_LIVE'
+          AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='PENDING')
+          AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state IN ('SENDING','SEND_UNKNOWN'))
+          AND NOT EXISTS(SELECT 1 FROM delivery_attempts a WHERE a.fulfillment_id=f.id AND a.outcome IN ('STARTED','UNCERTAIN'))
+        FOR UPDATE OF j,o SKIP LOCKED
+      ), changed AS (
+        UPDATE worker_jobs j SET state='QUEUED',next_run_at=now(),last_error_code=NULL FROM candidate c WHERE j.id=c.id RETURNING c.order_id
+      ), audit AS (
+        INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) SELECT 'FULFILLMENT_RETRY_DELIVERY','order',order_id,jsonb_build_object('actor',$2::text) FROM changed
+      ), cases AS (
+        UPDATE reconciliation_cases r SET status='ACKNOWLEDGED',action_audit=jsonb_build_object('actor',$2::text,'action','RETRY_DELIVERY') FROM changed c WHERE r.order_id=c.order_id
+      ) SELECT order_id FROM changed`,
+      [orderId, actor],
+    );
+    if (!result.rowCount) throw new FulfillmentError('DELIVERY_RETRY_UNSAFE', 409);
+    return { queued: true };
+  }
+  async manualReview(orderId: string, actor: string) {
+    const result = await this.pool.query(
+      `WITH locked_jobs AS MATERIALIZED (
+        SELECT id,state FROM worker_jobs WHERE aggregate_id=$1 AND kind IN ('PURCHASE','DELIVERY') ORDER BY id FOR UPDATE NOWAIT
+      ), candidate AS (
+        SELECT o.id,s.id purchase_id FROM orders o LEFT JOIN supplier_purchases s ON s.order_id=o.id
+        WHERE o.id=$1 AND o.payment_mode='LIVE' AND o.fulfillment_state<>'DELIVERED'
+          AND EXISTS(SELECT 1 FROM locked_jobs) AND NOT EXISTS(SELECT 1 FROM locked_jobs WHERE state='RUNNING')
+        FOR UPDATE OF o
+      ), paused AS (
+        UPDATE worker_jobs j SET state='FAILED',last_error_code='ADMIN_MANUAL_REVIEW'
+        FROM candidate c WHERE j.aggregate_id=c.id AND j.kind IN ('PURCHASE','DELIVERY') AND j.state='QUEUED'
+      ), cases AS (
+        INSERT INTO reconciliation_cases(order_id,supplier_purchase_id,reason_code,action_audit)
+        SELECT id,purchase_id,'ADMIN_MANUAL_REVIEW',jsonb_build_object('actor',$2::text) FROM candidate
+        ON CONFLICT(order_id) DO UPDATE SET status='OPEN',reason_code='ADMIN_MANUAL_REVIEW',action_audit=EXCLUDED.action_audit RETURNING order_id
+      ), audit AS (
+        INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) SELECT 'FULFILLMENT_MANUAL_REVIEW','order',order_id,jsonb_build_object('actor',$2::text) FROM cases
+      ) SELECT order_id FROM cases`,
+      [orderId, actor],
+    );
+    if (!result.rowCount) throw new FulfillmentError('MANUAL_REVIEW_UNAVAILABLE', 409);
+    return { review: true };
+  }
   async list(
     query: {
       page?: number;
@@ -119,14 +167,35 @@ export class FulfillmentReadRepository {
     ).rows[0]!;
     const last = (await this.pool.query('SELECT max(created_at) last FROM purchase_events'))
       .rows[0]!.last;
+    const queue = (
+      await this.pool.query(
+        `SELECT COALESCE(extract(epoch FROM now()-min(created_at) FILTER(WHERE state IN ('QUEUED','RUNNING'))),0)::int oldest,COALESCE(sum(GREATEST(attempts-1,0)),0)::int retries,count(*) FILTER(WHERE state='FAILED')::int dead FROM worker_jobs WHERE kind IN ('PURCHASE','DELIVERY')`,
+      )
+    ).rows[0]!;
+    const operations = (
+      await this.pool.query(
+        "SELECT count(*) FILTER(WHERE purchase_state='PURCHASED' AND fulfillment_state<>'DELIVERED')::int undelivered,count(*) FILTER(WHERE purchase_state IN ('PURCHASE_FAILED','RECONCILING'))::int failures FROM orders",
+      )
+    ).rows[0]!;
     return {
       mode: Number(r.live_count ?? 0) > 0 ? 'LIVE' : 'TEST',
-      livePurchaseEnabled: Number(r.live_count ?? 0) > 0,
+      livePurchaseEnabled: Boolean(
+        (
+          await this.pool.query(
+            'SELECT worker_ready_until>now() ready FROM fulfillment_runtime_control WHERE singleton',
+          )
+        ).rows[0]?.ready,
+      ),
       purchaseQueued: r.queued,
       purchaseReconciling: r.reconciling,
       deliveryQueued: r.delivery,
       deliveryUncertain: r.uncertain,
       lastEventAt: last ? new Date(last).toISOString() : null,
+      oldestPendingSeconds: Number(queue.oldest),
+      retryAttempts: Number(queue.retries),
+      deadLetterCount: Number(queue.dead),
+      undeliveredCount: Number(operations.undelivered),
+      supplierFailureCount: Number(operations.failures),
     };
   }
   async metrics(): Promise<FulfillmentMetrics> {

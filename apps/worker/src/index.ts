@@ -4,6 +4,7 @@ import { createRuntimePool, describeDatabase } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
 import { catalogJobHandler, createCatalogScheduler } from './catalog-scheduler.js';
+import { createFulfillmentRuntime } from './fulfillment-runtime.js';
 
 loadEnvFile();
 let pool: ReturnType<typeof createRuntimePool> | undefined;
@@ -12,16 +13,46 @@ let catalogScheduler: ReturnType<typeof createCatalogScheduler> | undefined;
 try {
   const env = parseEnv();
   if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
+  if (
+    env.PURCHASE_RUNTIME_MODE === 'live' &&
+    (!env.SUMISTORE_PARTNER_API_KEY ||
+      !env.TELEGRAM_BOT_TOKEN ||
+      !env.FULFILLMENT_ENCRYPTION_KEY_BASE64)
+  )
+    throw new Error('FULFILLMENT_LIVE_CONFIG_INVALID');
   const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
   catalogRuntime = createCatalogRuntime(process.env, { durable: true });
   pool = catalogRuntime.pool;
   await pool.query('SELECT 1');
+  const live = env.PURCHASE_RUNTIME_MODE === 'live';
+  const fulfillment = await createFulfillmentRuntime(pool, env, catalogRuntime.supplierClient);
+  const handlers = {
+    ...(catalogRuntime.sync
+      ? {
+          CATALOG_SYNC: catalogJobHandler({
+            pool,
+            sync: catalogRuntime.sync,
+            repository: catalogRuntime.repository,
+          }),
+        }
+      : {}),
+    ...fulfillment?.handlers,
+  };
   const runner = createWorkerRunner({
     pool,
     workerId: randomUUID(),
-    handlers: catalogRuntime.sync ? { CATALOG_SYNC: catalogJobHandler({ pool, sync: catalogRuntime.sync, repository: catalogRuntime.repository }) } : {},
+    handlers,
     leaseSeconds: env.WORKER_LEASE_SECONDS,
     heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
+    liveFulfillmentOnly: live,
+    ...(fulfillment
+      ? {
+          beforeTick: async () => {
+            await fulfillment.heartbeat();
+            await fulfillment.engine.recover();
+          },
+        }
+      : {}),
   });
   catalogScheduler = createCatalogScheduler({
     pool,
@@ -40,8 +71,8 @@ try {
         database: target.database,
         sslMode: target.sslMode,
       },
-      purchaseEnabled: false,
-      handlers: catalogRuntime.sync ? 1 : 0,
+      purchaseEnabled: Boolean(fulfillment),
+      handlers: Object.keys(handlers).length,
       catalogScheduler: catalogRuntime.sync ? 'db-backed' : 'unavailable',
     }),
   );
@@ -59,12 +90,23 @@ try {
     });
     await Promise.all([runner.start(), catalogScheduler.start()]);
   }
-} catch {
+} catch (error) {
   console.error(
     JSON.stringify({
       service: 'worker',
       status: 'startup_failed',
-      reason: 'DB_CONFIG_INVALID_OR_UNAVAILABLE',
+      reason:
+        error instanceof Error &&
+        [
+          'FULFILLMENT_LIVE_CONFIG_INVALID',
+          'FULFILLMENT_SCHEMA_OUTDATED',
+          'FULFILLMENT_PREVIOUS_KEY_REQUIRED',
+          'INVALID_ENCRYPTION_KEYRING',
+          'TELEGRAM_CONFIG_INVALID',
+          'INVALID_WORKER_LIMITS',
+        ].includes(error.message)
+          ? error.message
+          : 'DB_CONFIG_INVALID_OR_UNAVAILABLE',
     }),
   );
   process.exitCode = 1;

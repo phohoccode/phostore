@@ -93,13 +93,20 @@ async function readBounded(response: Response, maxBytes: number): Promise<string
   return new TextDecoder().decode(merged);
 }
 
-/** Partner v1 GET client. It deliberately has no POST method. */
+/** Shared Partner transport. The reviewed purchase provider alone uses purchaseOnce. */
 export class SumistoreClient {
   private readonly fetchImpl: FetchLike;
   private readonly timeoutMs: number;
   private readonly maxBodyBytes: number;
   private gate: Promise<void> = Promise.resolve();
   private lastRequestAt = 0;
+  private consecutiveFailures = 0;
+  private circuitUntil = 0;
+  private recordStatus(status: number) {
+    if (status === 429 || status >= 500 || status === 0) {
+      if (++this.consecutiveFailures >= 3) this.circuitUntil = Date.now() + 30000;
+    } else this.consecutiveFailures = 0;
+  }
   constructor(private readonly options: SupplierClientOptions) {
     if (options.liveReadOnly !== true) throw new Error('live read-only consent is required');
     this.fetchImpl = options.fetchImpl ?? fetch;
@@ -161,6 +168,7 @@ export class SumistoreClient {
     }
   }
   private async once(path: string, signal?: AbortSignal): Promise<unknown> {
+    if (this.circuitUntil > Date.now()) throw new SupplierHttpError(503, 'circuit_open');
     await this.throttle(signal);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
@@ -172,6 +180,7 @@ export class SumistoreClient {
         headers: { 'X-Partner-API-Key': this.options.apiKey, accept: 'application/json' },
       });
       const body = await readBounded(response, this.maxBodyBytes);
+      this.recordStatus(response.status);
       if (!response.ok)
         throw new SupplierHttpError(
           response.status,
@@ -185,6 +194,7 @@ export class SumistoreClient {
       }
     } catch (error) {
       if (error instanceof SupplierHttpError) throw error;
+      this.recordStatus(0);
       if (error instanceof Error && error.name === 'AbortError')
         throw new SupplierHttpError(0, 'timeout');
       throw new SupplierHttpError(0, 'network_error');
@@ -223,6 +233,41 @@ export class SumistoreClient {
   }
   purchase(request: SupplierPurchaseRequest): Promise<never> {
     return purchaseDisabled(request);
+  }
+  /** Single dispatch only; shares GET authentication, throttling and bounded I/O. */
+  async purchaseOnce(request: SupplierPurchaseRequest): Promise<{ status: number; body: unknown }> {
+    if (this.circuitUntil > Date.now()) throw new SupplierHttpError(503, 'circuit_open');
+    await this.throttle();
+    let response: Response;
+    try {
+      response = await this.fetchImpl(new URL(SUPPLIER_PATHS.orders, SUPPLIER_ORIGIN), {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(this.timeoutMs),
+        headers: {
+          'X-Partner-API-Key': this.options.apiKey,
+          accept: 'application/json',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          product_id: request.productId,
+          quantity: request.quantity,
+          partner_ref: request.partnerRef,
+        }),
+      });
+    } catch {
+      this.recordStatus(0);
+      throw new SupplierHttpError(0, 'purchase_unknown');
+    }
+    this.recordStatus(response.status);
+    const raw = await readBounded(response, Math.min(this.maxBodyBytes, 262144));
+    let body: unknown;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      body = null;
+    }
+    return { status: response.status, body };
   }
   async diagnostics(): Promise<ReadOnlySummary[]> {
     const output: ReadOnlySummary[] = [];

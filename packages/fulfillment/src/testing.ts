@@ -4,7 +4,14 @@ import type { Pool } from 'pg';
 import { CatalogRepository } from '@sumistore/catalog';
 import { CustomerRepository } from '@sumistore/customer';
 import { PaymentEngine } from '@sumistore/payments';
-import { SyntheticQrProvider, SdkQrTestAdapter, testSdk } from '@sumistore/payos';
+import {
+  SyntheticQrProvider,
+  SdkQrTestAdapter,
+  testSdk,
+  LiveQrPayosAdapter,
+  liveSdk,
+  type CreateQrRequest,
+} from '@sumistore/payos';
 import type { TestFulfillmentOptions } from './index.js';
 import { assertIsolatedTestPool } from './boundary.js';
 export function syntheticOptions(): TestFulfillmentOptions {
@@ -20,6 +27,131 @@ export function syntheticOptions(): TestFulfillmentOptions {
       maxAgeSeconds: 3600,
       minMarginBps: 1000,
     },
+  };
+}
+
+/** Real LIVE-mode payment contract, isolated DB and intercepted SDK HTTP only. */
+export async function isolatedLivePaidFixture(pool: Pool, quantity: number, paid = true) {
+  if (process.env.NODE_ENV !== 'test') throw new Error('ISOLATED_TEST_REQUIRED');
+  await assertIsolatedTestPool(pool);
+  const id = randomUUID().replaceAll('-', '');
+  const category = (
+    await pool.query(
+      "INSERT INTO categories(supplier_category_id,name) VALUES($1,'Fixture') RETURNING id",
+      [id],
+    )
+  ).rows[0]!.id;
+  const source = (
+    await pool.query(
+      "INSERT INTO supplier_products(supplier_product_id,category_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES($1,$2,'Private',10000,100,'IN_STOCK',true) RETURNING id",
+      [`sku_${id}`, category],
+    )
+  ).rows[0]!.id;
+  const shop = (
+    await pool.query(
+      "INSERT INTO store_products(supplier_product_id,display_name) VALUES($1,'Approved') RETURNING id",
+      [source],
+    )
+  ).rows[0]!.id;
+  await new CatalogRepository(pool, {
+    minMarginBps: 1000,
+    maxAgeSeconds: 3600,
+    lowBalanceVnd: 1,
+  }).update(
+    shop,
+    {
+      version: 1,
+      title: `Approved ${id}`,
+      description: 'Isolated contract fixture',
+      salePriceVnd: 25000,
+      isPublished: true,
+    },
+    'test:owner',
+  );
+  const customer = {
+    callbackSecret: 'p08-isolated-callback-secret-32-characters',
+    maxAgeSeconds: 3600,
+    minMarginBps: 1000,
+    quantityMax: 100,
+    pageSize: 20,
+  };
+  const repository = new CustomerRepository(pool, customer);
+  const product = (await repository.products(null, 1)).items.find(
+    (p) => p.title === `Approved ${id}`,
+  )!;
+  let request: CreateQrRequest;
+  const sdk = liveSdk({
+    clientId: 'isolated-client',
+    apiKey: 'isolated-api',
+    checksumKey: 'isolated-checksum',
+    baseURL: 'https://payment.example',
+    fetchImpl: async (_url, init) => {
+      request = JSON.parse(String(init?.body)) as CreateQrRequest;
+      const data = {
+        ...request,
+        currency: 'VND',
+        status: 'PENDING',
+        paymentLinkId: `link-${id}`,
+        checkoutUrl: 'https://payment.example/checkout',
+        qrCode: `FIXTURE_QR_${id}`,
+      };
+      return new Response(
+        JSON.stringify({
+          code: '00',
+          desc: 'isolated',
+          data,
+          signature: await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+        }),
+      );
+    },
+  });
+  const payment = new PaymentEngine(
+    pool,
+    new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 }),
+    {
+      enabled: true,
+      mode: 'LIVE',
+      channel: 'TELEGRAM_QR',
+      testMode: false,
+      botTestMode: false,
+      testUserIds: [],
+      customer,
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+    },
+  );
+  const view = await payment.checkout(product.id, '101', id, quantity);
+  const data = {
+    orderCode: request!.orderCode,
+    amount: view.amountVnd,
+    paymentLinkId: `link-${id}`,
+    reference: `REF_${id}`,
+    currency: 'VND',
+    description: view.publicCode,
+    accountNumber: 'ISOLATED',
+    transactionDateTime: '2026-11-06 00:00:00',
+    code: '00',
+    desc: 'isolated',
+  };
+  const body = {
+    code: '00',
+    desc: 'isolated',
+    success: true,
+    data,
+    signature: await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+  };
+  if (paid) await payment.webhook(body);
+  const orderId = (
+    await pool.query('SELECT id FROM orders WHERE public_code=$1', [view.publicCode])
+  ).rows[0]!.id as string;
+  return {
+    orderId,
+    payment,
+    body,
+    view,
+    sku: `sku_${id}`,
+    customer,
+    sign: (value: typeof data) => sdk.crypto.createSignatureFromObj(value, sdk.checksumKey),
   };
 }
 export async function syntheticPaidFixture(

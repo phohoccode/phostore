@@ -246,11 +246,12 @@ export class PaymentEngine {
             throw new PaymentError('ACTIVE_ORDER_DIFFERENT_QUANTITY');
           return { r: active, create: false };
         }
-        // const setting = (await c.query("SELECT value FROM settings WHERE key='sales_maintenance'"))
-        //   .rows[0];
 
-        // if (setting?.value?.enabled ?? this.options.salesMaintenance ?? false)
-        //   throw new PaymentError('SALES_MAINTENANCE', 503);
+        const setting = (await c.query("SELECT value FROM settings WHERE key='sales_maintenance'"))
+          .rows[0];
+
+        if (setting?.value?.enabled ?? this.options.salesMaintenance ?? false)
+          throw new PaymentError('SALES_MAINTENANCE', 503);
       }
       const snapshot = await new CustomerRepository(c, this.options.customer).checkoutSnapshot(
         productToken,
