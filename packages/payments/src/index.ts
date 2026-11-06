@@ -33,7 +33,7 @@ type Row = QueryResultRow;
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 export const websiteCheckoutOwner = (checkoutKey: string) =>
   `web:${hash(checkoutKey).slice(0, 48)}`;
-const select = `SELECT i.*,o.public_code,o.product_title_snapshot,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,p.payos_payment_link_id,p.provider_transaction_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
+const select = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,p.payos_payment_link_id,p.provider_transaction_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
 export type PaymentOptions = {
   now?: () => Date;
   enabled: boolean;
@@ -138,6 +138,7 @@ export class PaymentEngine {
       token: String(r.callback_token),
       publicCode: String(r.public_code),
       title: String(r.product_title_snapshot),
+      unitPriceVnd: Number(r.sale_price_snapshot_vnd),
       quantity: Number(r.quantity),
       amountVnd: Number(r.total_snapshot_vnd),
       expiresAt: new Date(r.payment_expires_at).toISOString(),
@@ -192,9 +193,13 @@ export class PaymentEngine {
     productToken: string,
     user: string,
     checkoutKey = 'default',
+    quantity = 1,
+    expected?: { token: string; revision: number; chat: string },
   ): Promise<PaymentView> {
     this.allow(user);
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(checkoutKey)) throw new PaymentError('INVALID_CHECKOUT_KEY');
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100)
+      throw new PaymentError('INVALID_QUANTITY');
     const idempotency = hash(
       `checkout:${this.mode()}:${this.channel()}:${user}:${productToken}:${checkoutKey}`,
     );
@@ -208,7 +213,24 @@ export class PaymentEngine {
           [user, idempotency],
         )
       ).rows[0];
-      if (existing) return { r: existing, create: false };
+      if (existing) {
+        if (existing.quantity !== quantity) throw new PaymentError('CHECKOUT_CONFLICT');
+        return { r: existing, create: false };
+      }
+      const draft = expected
+        ? (
+            await c.query(
+              `SELECT * FROM bot_quantity_drafts WHERE token=$1 AND owner_telegram_id=$2 AND chat_id=$3
+         AND revision=$4 AND stage='CONFIRM' AND expires_at>now() FOR UPDATE`,
+              [expected.token, user, expected.chat, expected.revision],
+            )
+          ).rows[0]
+        : null;
+      if (
+        expected &&
+        (!draft || draft.quantity !== quantity || draft.product_token !== productToken)
+      )
+        throw new PaymentError('DRAFT_EXPIRED');
       if (this.mode() === 'LIVE') {
         const active = (
           await c.query(
@@ -216,7 +238,11 @@ export class PaymentEngine {
             [user, productToken, this.mode(), this.channel(), this.now()],
           )
         ).rows[0];
-        if (active) return { r: active, create: false };
+        if (active) {
+          if (active.quantity !== quantity)
+            throw new PaymentError('ACTIVE_ORDER_DIFFERENT_QUANTITY');
+          return { r: active, create: false };
+        }
         const setting = (await c.query("SELECT value FROM settings WHERE key='sales_maintenance'"))
           .rows[0];
         if (setting?.value?.enabled ?? this.options.salesMaintenance ?? false)
@@ -226,6 +252,17 @@ export class PaymentEngine {
         productToken,
       );
       if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE');
+      if (
+        draft &&
+        (Number(draft.unit_price_vnd) !== snapshot.unitPriceVnd ||
+          draft.stock_snapshot !== snapshot.stockQty ||
+          draft.version_snapshot !== snapshot.version)
+      )
+        throw new PaymentError('QUOTE_CHANGED');
+      if (quantity > (this.options.customer.quantityMax ?? 100) || quantity > snapshot.stockQty)
+        throw new PaymentError('QUANTITY_UNAVAILABLE');
+      const total = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
+      if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE');
       const cid =
         (
           await c.query(
@@ -238,28 +275,30 @@ export class PaymentEngine {
         publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
         expires = new Date(this.now().getTime() + (this.options.ttlSeconds ?? 900) * 1000);
       await c.query(
-        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot) VALUES($1,$2,$3,$4,1,$5,$6,$7,$8,true,$9,$5,$10,$12,$13,'PAYOS','VND',$11)`,
+        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11,$12,$13,$14,'PAYOS','VND',$15)`,
         [
           oid,
           publicCode,
           cid,
           snapshot.shopId,
+          quantity,
           snapshot.unitPriceVnd,
           snapshot.costVnd,
           snapshot.title,
           snapshot.version,
           user,
+          Number(total),
           expires,
-          snapshot.supplierProductId,
           this.mode(),
           this.channel(),
+          snapshot.supplierProductId,
         ],
       );
       const orderCode = (await c.query("SELECT nextval('payos_order_code_seq') AS n")).rows[0]!.n;
       const pid = (
         await c.query(
           "INSERT INTO payments(order_id,provider,payos_order_code,amount_vnd,currency,status) VALUES($1,'PAYOS',$2,$3,'VND','PENDING') RETURNING id",
-          [oid, orderCode, snapshot.unitPriceVnd],
+          [oid, orderCode, Number(total)],
         )
       ).rows[0]!.id;
       const intent = (
@@ -638,11 +677,7 @@ export class PaymentEngine {
     const ids = (
       await this.pool.query(
         "SELECT n.id FROM payment_notifications n JOIN payment_intents i ON i.id=n.intent_id JOIN orders o ON o.id=i.order_id WHERE n.sent_at IS NULL AND i.sales_channel='TELEGRAM_QR' AND i.mode=$1 AND ($2::boolean=false OR o.owner_telegram_snapshot=ANY($3::text[])) ORDER BY n.created_at LIMIT 50",
-        [
-          this.mode(),
-          this.mode() === 'TEST' || this.options.botTestMode,
-          this.options.testUserIds,
-        ],
+        [this.mode(), this.mode() === 'TEST' || this.options.botTestMode, this.options.testUserIds],
       )
     ).rows;
     for (const item of ids)
@@ -810,6 +845,17 @@ export function createPaymentRuntime(
     };
   let reason = 'PAYMENT_DISABLED';
   if (env.PAYMENT_RUNTIME_MODE === 'live') {
+    if (options.channel === 'TELEGRAM_QR') {
+      return {
+        engine: new PaymentEngine(pool, new DisabledQrPayosPort(), {
+          ...common,
+          enabled: false,
+          mode: 'LIVE',
+          testMode: false,
+        }),
+        reason: PLATFORM_POLICY,
+      };
+    }
     try {
       const credentials = [env.PAYOS_CLIENT_ID, env.PAYOS_API_KEY, env.PAYOS_CHECKSUM_KEY];
       if (credentials.some((value) => !value || /^(replace_me|placeholder|<)/i.test(value)))

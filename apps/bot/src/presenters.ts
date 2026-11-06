@@ -1,18 +1,25 @@
 import { InlineKeyboard } from 'grammy';
+import type { MessageEntity } from 'grammy/types';
 import type {
   CustomerCategory,
   CustomerProduct,
   CustomerProductPage,
   CustomerOrder,
   CustomerPreview,
+  ShoppingDraft,
 } from '@sumistore/customer';
-export type Screen = { text: string; keyboard: InlineKeyboard };
+export type Screen = {
+  text: string;
+  keyboard: InlineKeyboard;
+  entities?: MessageEntity[];
+};
 export type StoreContent = { name: string; support: string; terms: string };
 const clip = (text: string, n: number) =>
   text
     // eslint-disable-next-line no-control-regex -- intentionally strip control/bidi characters from text
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '')
-    .slice(0, n);
+    .slice(0, n)
+    .replace(/[\uD800-\uDBFF]$/, '');
 export const vnd = (n: number) =>
   new Intl.NumberFormat('vi-VN', {
     style: 'currency',
@@ -31,7 +38,7 @@ export function navigation(back = 'cats:1') {
   return new InlineKeyboard().text('⬅️ Quay lại', back).text('🏠 Menu chính', 'home');
 }
 export const home = (content: StoreContent): Screen => ({
-  text: `👋 Chào mừng đến ${clip(content.name, 80)}!\n\nChọn sản phẩm đã được cửa hàng duyệt hoặc tra cứu đơn hàng của bạn.\nℹ️ Thanh toán chưa được kích hoạt.`,
+  text: `👋 Chào mừng đến ${clip(content.name, 80)}!\n\nChọn danh mục để xem sản phẩm, số lượng và tổng tiền hoặc tra cứu đơn hàng của bạn.`,
   keyboard: homeKeyboard(),
 });
 export const empty = (): Screen => ({
@@ -85,14 +92,66 @@ const stockText = {
 };
 export function detail(p: CustomerProduct): Screen {
   const keyboard = new InlineKeyboard();
-  if (p.canPreview && p.priceVnd !== null)
-    keyboard.text('🛒 Mua ngay · Xem trước', `preview:${p.id}:1`).row();
+  if (p.canPreview && p.priceVnd !== null) keyboard.text('🛒 Mua ngay', `qty:${p.id}`).row();
   keyboard.text('⬅️ Quay lại', `list:${p.categoryId ?? 'all'}:1`).text('🏠 Menu chính', 'home');
+  const description = clip(
+    p.description?.trim() || 'Thông tin sản phẩm đang được cửa hàng cập nhật.',
+    2200,
+  );
+  const prefix = `🛍 ${clip(p.title, 200)}\n\n`;
+  const truncated =
+    (p.description?.length ?? 0) > 2200
+      ? '\n… Mô tả đã rút gọn. Liên hệ hỗ trợ để xem đầy đủ trước khi mua.'
+      : '';
+  const text = `${prefix}${description}${truncated}\n\n💵 Giá: ${p.priceVnd === null ? 'Chưa được cấu hình' : vnd(p.priceVnd)}\n📦 ${stockText[p.stockLabel]}${p.availableStock == null ? '' : ` · ${p.availableStock} sản phẩm`}\n${p.canPreview ? 'Đọc kỹ mô tả và điều kiện bảo hành trước khi mua. Hàng được giao trong chat riêng sau khi thanh toán được xác nhận.' : 'Sản phẩm hiện chưa sẵn sàng. Vui lòng quay lại sau.'}`;
+  const start = prefix.length;
   return {
-    text: `🛍 ${clip(p.title, 200)}\n\n${clip(p.description ?? 'Thông tin sản phẩm đang được cửa hàng cập nhật.', 2200)}\n\n💵 Giá: ${p.priceVnd === null ? 'Chưa được cấu hình' : vnd(p.priceVnd)}\n📦 ${stockText[p.stockLabel]}\n${p.canPreview ? 'Bạn có thể xem trước số lượng và tổng tiền.' : 'Sản phẩm hiện chưa sẵn sàng. Vui lòng quay lại sau.'}\nℹ️ Thanh toán chưa được kích hoạt.`,
+    text,
+    keyboard,
+    ...(start >= 0
+      ? { entities: [{ type: 'blockquote', offset: start, length: description.length }] }
+      : {}),
+  };
+}
+export function quantity(p: CustomerProduct, draft: ShoppingDraft, message?: string): Screen {
+  const keyboard = new InlineKeyboard();
+  for (const value of [1, 2, 3, 4, 5]) {
+    keyboard.text(`📌 ${value}`, `q:${draft.token}:${draft.revision}:${value}`);
+    if (value % 2 === 0 || value === 5) keyboard.row();
+  }
+  keyboard.text('📌 Số khác', `q:${draft.token}:${draft.revision}:custom`).row();
+  keyboard.text('⬅️ Quay lại', `detail:${p.id}`).text('🏠 Menu chính', 'home');
+  return {
+    text: `${message ? `⚠️ ${message}\n\n` : ''}🛒 Chọn số lượng\n\n${clip(p.title, 200)}\nGiá mỗi sản phẩm: ${p.priceVnd === null ? 'Chưa cấu hình' : vnd(p.priceVnd)}\n${draft.stage === 'CUSTOM' ? 'Nhập số lượng bằng tin nhắn, ví dụ: 6 hoặc 10.' : 'Chọn nhanh 1–5 hoặc bấm Số khác rồi nhập số nguyên dương.'}\nHiện có thể chọn từ 1 đến ${p.quantityMax}. Phiên có hiệu lực 10 phút.\n\nChưa tạo đơn hàng và chưa thu tiền.`,
     keyboard,
   };
 }
+export function confirmation(
+  p: CustomerPreview,
+  draft: ShoppingDraft,
+  paymentEnabled: boolean,
+  message?: string,
+): Screen {
+  const keyboard = new InlineKeyboard();
+  if (paymentEnabled) keyboard.text('Thanh toán', `q:${draft.token}:${draft.revision}:pay`).row();
+  keyboard
+    .text('Đổi số lượng', `q:${draft.token}:${draft.revision}:change`)
+    .text('Quay lại', `detail:${p.productId}`)
+    .row()
+    .text('🏠 Menu chính', 'home');
+  return {
+    text: `${message ? `⚠️ ${message}\n\n` : ''}🧾 Xác nhận đơn hàng\n\n${clip(p.title, 200)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.totalVnd)}\n\nChưa tạo đơn hàng, chưa thu tiền. Giá và tồn kho sẽ được kiểm tra lại.\n${paymentEnabled ? '' : 'Thanh toán hàng số trong Telegram sử dụng Stars. Cửa hàng chưa cấu hình giá Stars cho bước thanh toán.'}`,
+    keyboard,
+  };
+}
+export const expiredDraft = (): Screen => ({
+  text: 'Phiên chọn số lượng đã hết hạn hoặc nút đã cũ. Vui lòng chọn lại sản phẩm.',
+  keyboard: navigation(),
+});
+export const wallet = (): Screen => ({
+  text: 'Cửa hàng chưa hỗ trợ ví VNĐ hoặc nạp tiền trong Bot. Hàng số trong Telegram được thanh toán bằng Stars tại từng đơn. Bạn có thể xem số dư Stars trong cài đặt Telegram.',
+  keyboard: navigation('home'),
+});
 export function preview(p: CustomerPreview, testQr = false): Screen {
   return {
     text: `🛒 Xem trước đơn hàng\n\n${clip(p.title, 200)}\nSố lượng: ${p.quantity}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nTổng dự kiến: ${vnd(p.totalVnd)}\n\n${testQr ? '🧪 Có thể tạo đơn và ảnh QR TEST ở bước tiếp theo. Chưa tạo đơn, chưa thu tiền. QR không dùng để chuyển khoản; chưa mở thanh toán và giao hàng thật.' : 'ℹ️ Thanh toán chưa được kích hoạt.\nChưa tạo đơn hàng, chưa thu tiền. Giá và tình trạng hàng sẽ được kiểm tra lại khi cửa hàng mở thanh toán.'}`,

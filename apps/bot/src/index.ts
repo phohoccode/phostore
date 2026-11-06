@@ -14,6 +14,7 @@ try {
     callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
     maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
     pageSize: env.BOT_CATALOG_PAGE_SIZE,
+    quantityMax: 100,
     lowStockThreshold: env.BOT_LOW_STOCK_THRESHOLD,
     minMarginBps: env.MIN_GROSS_MARGIN_BPS,
     costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
@@ -32,6 +33,10 @@ try {
       process.exit(1);
     });
     await pool.query('SELECT 1');
+    const schema = (
+      await pool.query("SELECT to_regclass('bot_quantity_drafts') IS NOT NULL AS ready")
+    ).rows[0]?.ready;
+    if (!schema) throw new Error('DB_SCHEMA_OUTDATED');
     console.log(
       JSON.stringify({
         service: 'bot',
@@ -59,6 +64,7 @@ try {
             callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
             maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
             pageSize: env.BOT_CATALOG_PAGE_SIZE,
+            quantityMax: 100,
             lowStockThreshold: env.BOT_LOW_STOCK_THRESHOLD,
             minMarginBps: env.MIN_GROSS_MARGIN_BPS,
             costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
@@ -77,13 +83,15 @@ try {
     },
     rateLimit: new UserRateLimit(env.BOT_RATE_LIMIT_PER_MINUTE),
   });
-} catch {
+} catch (error) {
   console.error(
     JSON.stringify({
       service: 'bot',
       status: 'startup_failed',
       reason:
-        'Check local DB, test allowlist, callback secret, polling mode and credentials locally',
+        error instanceof Error && error.message === 'DB_SCHEMA_OUTDATED'
+          ? 'DB_SCHEMA_OUTDATED: run pnpm db:where, then pnpm db:migrate before starting the Bot'
+          : 'Check local DB, test allowlist, callback secret, polling mode and credentials locally',
     }),
   );
   process.exitCode = 1;

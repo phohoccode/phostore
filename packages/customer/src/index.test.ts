@@ -172,17 +172,37 @@ test('stable bounded pagination traverses all products and rejects invalid categ
 test('published edits cannot make an unavailable supplier buyable; stock recovery and unpublish are reflected by bot reads', async () => {
   const { shop, supplier } = await product();
   const token = (await repo.products(null, 1)).items[0]!.id;
-  await db.pool.query("UPDATE supplier_products SET supplier_active=false,stock_qty=0,stock_status='OUT_OF_STOCK' WHERE id=$1", [supplier]);
-  const edited = await admin.update(shop, { version: 2, title: 'Edited while unavailable', salePriceVnd: 27000, description: '', isPublished: true }, 'test:admin');
+  await db.pool.query(
+    "UPDATE supplier_products SET supplier_active=false,stock_qty=0,stock_status='OUT_OF_STOCK' WHERE id=$1",
+    [supplier],
+  );
+  const edited = await admin.update(
+    shop,
+    {
+      version: 2,
+      title: 'Edited while unavailable',
+      salePriceVnd: 27000,
+      description: '',
+      isPublished: true,
+    },
+    'test:admin',
+  );
   assert.equal(edited.isPublished, true);
   assert.equal(edited.effectiveSellable, false);
   assert.equal((await repo.products(null, 1)).total, 0);
   assert.equal((await repo.product(token))?.canPreview, false);
   assert.equal(createPreview((await repo.product(token))!, 1), null);
-  await db.pool.query("UPDATE supplier_products SET supplier_active=true,stock_qty=8,stock_status='IN_STOCK',synced_at=now() WHERE id=$1", [supplier]);
+  await db.pool.query(
+    "UPDATE supplier_products SET supplier_active=true,stock_qty=8,stock_status='IN_STOCK',synced_at=now() WHERE id=$1",
+    [supplier],
+  );
   assert.equal((await repo.products(null, 1)).items[0]?.id, token);
   assert.equal((await repo.product(token))?.canPreview, true);
-  const disabled = await admin.update(shop, { version: edited.version, isPublished: false }, 'test:admin');
+  const disabled = await admin.update(
+    shop,
+    { version: edited.version, isPublished: false },
+    'test:admin',
+  );
   assert.equal(disabled.isPublished, false);
   assert.equal((await repo.products(null, 1)).total, 0);
   assert.equal(await repo.product(token), null);
@@ -237,7 +257,7 @@ test('preview validates quantity, overflow and creates no transaction rows', asy
   const p = (await repo.products(null, 1)).items[0]!;
   assert.equal(createPreview(p, 1)?.totalVnd, 25000);
   assert.equal(createPreview(p, 1)?.paymentEnabled, false);
-  for (const q of [0, -1, 2, 1.5, NaN, Infinity]) assert.equal(createPreview(p, q), null);
+  for (const q of [0, -1, 9, 101, 1.5, NaN, Infinity]) assert.equal(createPreview(p, q), null);
   assert.equal(createPreview({ ...p, priceVnd: Number.MAX_SAFE_INTEGER, quantityMax: 2 }, 2), null);
   for (const table of [
     'orders',

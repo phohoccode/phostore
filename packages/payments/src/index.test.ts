@@ -362,6 +362,51 @@ test('20 simultaneous buy clicks reserve one order and one provider POST', async
   assert.equal(calls, 1);
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
 });
+
+test('quantity snapshots multiply correctly, reject stock and overflow, and bind idempotency to one quantity', async () => {
+  const { token: t } = await token();
+  const views = await Promise.all(
+    Array.from({ length: 12 }, () => engine.checkout(t, '101', 'quantity-three', 3)),
+  );
+  assert.equal(new Set(views.map((v) => v.token)).size, 1);
+  assert.equal(views[0]!.quantity, 3);
+  assert.equal(views[0]!.amountVnd, 75000);
+  const row = (
+    await db.pool.query(
+      'SELECT o.quantity,o.total_snapshot_vnd,p.amount_vnd FROM orders o JOIN payments p ON p.order_id=o.id',
+    )
+  ).rows[0];
+  assert.deepEqual(
+    [row.quantity, Number(row.total_snapshot_vnd), Number(row.amount_vnd)],
+    [3, 75000, 75000],
+  );
+  await assert.rejects(engine.checkout(t, '101', 'quantity-three', 2), /CHECKOUT_CONFLICT/);
+  for (const q of [0, -1, 1.1, 101, Number.MAX_SAFE_INTEGER])
+    await assert.rejects(engine.checkout(t, '101', 'invalid', q), /INVALID_QUANTITY/);
+  await assert.rejects(engine.checkout(t, '101', 'stock', 5), /QUANTITY_UNAVAILABLE/);
+  await db.pool.query('UPDATE store_products SET sale_price_vnd=9007199254740991');
+  await assert.rejects(engine.checkout(t, '101', 'overflow', 2), /AMOUNT_OUT_OF_RANGE/);
+});
+
+test('checkout revalidates confirmed draft price, stock, ownership, expiry and revision under lock', async () => {
+  const { token: t, repo } = await token();
+  const p = (await repo.product(t))!;
+  const draft = await repo.drafts.start('101', '101', p);
+  const confirmed = (await repo.drafts.change('101', '101', draft, 'CONFIRM', p, 2))!;
+  const expected = { token: confirmed.token, revision: confirmed.revision, chat: '101' };
+  await db.pool.query('UPDATE store_products SET sale_price_vnd=30000');
+  await assert.rejects(engine.checkout(t, '101', 'draft', 2, expected), /QUOTE_CHANGED/);
+  await db.pool.query('UPDATE store_products SET sale_price_vnd=25000');
+  await db.pool.query('UPDATE supplier_products SET stock_qty=3');
+  await assert.rejects(engine.checkout(t, '101', 'draft', 2, expected), /QUOTE_CHANGED/);
+  await assert.rejects(
+    engine.checkout(t, '101', 'draft', 2, { ...expected, chat: '202' }),
+    /DRAFT_EXPIRED/,
+  );
+  await db.pool.query("UPDATE bot_quantity_drafts SET expires_at=now()-interval '1 second'");
+  await assert.rejects(engine.checkout(t, '101', 'draft', 2, expected), /DRAFT_EXPIRED/);
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0].n, 0);
+});
 test('create timeout remains UNKNOWN, repeated click never repeats POST, GET reconciliation repairs missed webhook', async () => {
   const { token: t } = await token();
   let calls = 0;

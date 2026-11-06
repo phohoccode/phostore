@@ -64,6 +64,7 @@ const publicCheckoutBody = z
   .object({
     productToken: z.string().regex(/^p[A-Za-z0-9_-]{18}$/),
     checkoutKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    quantity: z.number().int().min(1).max(100).default(1),
   })
   .strict();
 function sameSecret(expected: string | undefined, supplied: unknown): boolean {
@@ -280,6 +281,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
           parsed.data.productToken,
           websiteCheckoutOwner(parsed.data.checkoutKey),
           parsed.data.checkoutKey,
+          parsed.data.quantity,
         ),
         requestId: request.id,
       };

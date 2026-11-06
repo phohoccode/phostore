@@ -1,5 +1,12 @@
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 import type { Pool, QueryResultRow } from 'pg';
+import { ShoppingDraftRepository, MAX_PURCHASE_QUANTITY } from './shopping.js';
+export {
+  ShoppingDraftRepository,
+  MAX_PURCHASE_QUANTITY,
+  parseQuantity,
+  type ShoppingDraft,
+} from './shopping.js';
 
 import type {
   CustomerStockLabel,
@@ -23,6 +30,7 @@ export type CustomerReadRepository = {
   products(categoryToken: string | null, page: number): Promise<CustomerProductPage>;
   product(token: string): Promise<CustomerProduct | null>;
   orders(telegramUserId: string): Promise<CustomerOrder[]>;
+  drafts?: ShoppingDraftRepository;
 };
 export type CustomerRepositoryOptions = {
   callbackSecret: string;
@@ -66,8 +74,9 @@ const orderState = (r: Row): CustomerOrder['state'] =>
 // P02 copies source text on initial sync. Only explicit admin text edits approve it for customers.
 const titleApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title')`;
 const descriptionApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description')`;
-const safeProductSql = `SELECT s.id,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+const safeProductSql = `SELECT s.id,s.version,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
 export class CustomerRepository implements CustomerReadRepository {
+  readonly drafts: ShoppingDraftRepository;
   private readonly pageSize: number;
   private readonly lowStock: number;
   private readonly quantityMax: number;
@@ -75,18 +84,19 @@ export class CustomerRepository implements CustomerReadRepository {
     private readonly pool: Pick<Pool, 'query'>,
     private readonly options: CustomerRepositoryOptions,
   ) {
+    this.drafts = new ShoppingDraftRepository(pool);
     if (!options.callbackSecret || options.callbackSecret.length < 32)
       throw new Error('BOT_CALLBACK_SECRET is required');
     this.pageSize = options.pageSize ?? 6;
     this.lowStock = options.lowStockThreshold ?? 5;
-    this.quantityMax = options.quantityMax ?? 1;
+    this.quantityMax = options.quantityMax ?? MAX_PURCHASE_QUANTITY;
     if (
       !Number.isInteger(this.pageSize) ||
       this.pageSize < 1 ||
       this.pageSize > 20 ||
       !Number.isInteger(this.quantityMax) ||
       this.quantityMax < 1 ||
-      this.quantityMax > 10
+      this.quantityMax > 100
     )
       throw new Error('Invalid customer catalog limits');
   }
@@ -161,6 +171,8 @@ export class CustomerRepository implements CustomerReadRepository {
       priceVnd: price,
       stockLabel,
       canPreview,
+      availableStock: fresh ? stock : null,
+      version: Number(r.version),
       quantityMax: canPreview ? Math.min(this.quantityMax, stock ?? 1) : 1,
     };
   }
@@ -258,6 +270,7 @@ export class CustomerRepository implements CustomerReadRepository {
       version,
       unitPriceVnd: money(r.sale_price_vnd)!,
       costVnd: money(r.cost_price_vnd, true)!,
+      stockQty: Number(r.stock_qty),
     };
   }
   async orders(telegramUserId: string): Promise<CustomerOrder[]> {

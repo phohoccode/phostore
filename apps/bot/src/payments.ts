@@ -1,6 +1,5 @@
 import QRCode from 'qrcode';
 import { InputFile, InlineKeyboard, type Context } from 'grammy';
-import { randomBytes } from 'node:crypto';
 import type { PaymentEngine, PaymentView } from '@sumistore/payments';
 import { vnd } from './presenters.js';
 
@@ -16,9 +15,10 @@ const labels = {
 };
 const clean = (s: string) => s.replace(/[\r\n]/g, ' ').slice(0, 180);
 export function paymentCaption(p: PaymentView) {
+  const summary = `${clean(p.title)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.amountVnd)}`;
   if (p.mode === 'LIVE')
-    return `${clean(p.title)}\nSố tiền: ${vnd(p.amountVnd)}\nMã đơn: ${p.publicCode}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}`;
-  return `🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: ${p.publicCode}\n${clean(p.title)}\nSố lượng: ${p.quantity}\nSố tiền thử: ${vnd(p.amountVnd)}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}\n\nQR chỉ chứa dữ liệu tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không quét để chuyển tiền. Chưa mở mua/giao hàng thật.`;
+    return `${summary}\nMã đơn: ${p.publicCode}\nNội dung chuyển khoản: ${p.publicCode}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}`;
+  return `🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: ${p.publicCode}\n${summary}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}\n\nQR chỉ chứa dữ liệu tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không quét để chuyển tiền. Chưa mở mua/giao hàng thật.`;
 }
 export function paymentKeyboard(p: PaymentView) {
   const k = new InlineKeyboard();
@@ -28,16 +28,6 @@ export function paymentKeyboard(p: PaymentView) {
       .text('✖️ Hủy', `paycancel:${p.token}`)
       .row();
   return k.text('📦 Đơn hàng', 'orders').text('🏠 Menu chính', 'home');
-}
-export function checkoutButton(productToken: string, mode: 'TEST' | 'LIVE' = 'TEST') {
-  return new InlineKeyboard()
-    .text(
-      mode === 'LIVE' ? 'Thanh toán bằng QR payOS' : '🧪 Mua ngay · TEST QR',
-      `buy:${productToken}:${randomBytes(8).toString('base64url')}`,
-    )
-    .row()
-    .text('⬅️ Quay lại', `detail:${productToken}`)
-    .text('🏠 Menu chính', 'home');
 }
 export async function qrPng(payload: string, mode: 'TEST' | 'LIVE' = 'TEST') {
   if (

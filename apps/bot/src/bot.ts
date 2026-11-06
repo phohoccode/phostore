@@ -1,11 +1,18 @@
 import { Bot, GrammyError, InlineKeyboard, type Context } from 'grammy';
 import { setTimeout as delay } from 'node:timers/promises';
+import { randomUUID } from 'node:crypto';
 import type { CustomerReadRepository } from '@sumistore/customer';
-import { createPreview, updateHash } from '@sumistore/customer';
+import {
+  createPreview,
+  parseQuantity,
+  updateHash,
+  type ShoppingDraft,
+  type CustomerProduct,
+} from '@sumistore/customer';
 import * as ui from './presenters.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
-import type { PaymentEngine } from '@sumistore/payments';
-import { checkoutButton, showPayment, paymentCaption, paymentKeyboard } from './payments.js';
+import { PaymentError, type PaymentEngine } from '@sumistore/payments';
+import { showPayment, paymentCaption, paymentKeyboard } from './payments.js';
 
 export type BotRuntimeOptions = {
   token: string;
@@ -28,8 +35,26 @@ export const defaultContent: ui.StoreContent = {
   terms:
     'Chỉ chọn sản phẩm phù hợp nhu cầu và đọc kỹ mô tả, thời hạn sử dụng, điều kiện bảo hành. Không chia sẻ thông tin tài khoản nhạy cảm. Chính sách xử lý lỗi và hoàn tiền được hỗ trợ xem xét theo từng đơn; không cam kết hoàn tiền tự động.',
 };
+export const BOT_COMMANDS = [
+  { command: 'start', description: 'Trang chủ' },
+  { command: 'menu', description: 'Menu cửa hàng' },
+  { command: 'danhmuc', description: 'Danh mục sản phẩm' },
+  { command: 'nap', description: 'Nạp tiền / thanh toán' },
+  { command: 'sodu', description: 'Xem số dư' },
+  { command: 'donhang', description: 'Đơn hàng của tôi' },
+  { command: 'orders', description: 'Tra cứu đơn hàng' },
+  { command: 'support', description: 'Hỗ trợ khách hàng' },
+  { command: 'paysupport', description: 'Hỗ trợ thanh toán' },
+  { command: 'help', description: 'Hướng dẫn sử dụng' },
+  { command: 'terms', description: 'Điều khoản cửa hàng' },
+];
+export async function registerMenu(bot: Bot): Promise<void> {
+  await telegramCall(() => bot.api.setMyCommands(BOT_COMMANDS));
+  await telegramCall(() => bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }));
+}
 const callbacks =
-  /^(home|orders|support|help|terms|paysupport|cats:([1-9][0-9]{0,4})|list:(all|c[A-Za-z0-9_-]{18}):([1-9][0-9]{0,4})|detail:p[A-Za-z0-9_-]{18}|preview:p[A-Za-z0-9_-]{18}:([1-9]|10)|buy:p[A-Za-z0-9_-]{18}:[A-Za-z0-9_-]{11}|pay(check|cancel):[A-Za-z0-9_-]{24})$/;
+  /^(home|orders|support|help|terms|paysupport|cats:[1-9][0-9]{0,3}|list:(all|c[A-Za-z0-9_-]{18}):[1-9][0-9]{0,3}|(detail|qty):p[A-Za-z0-9_-]{18}|q:[A-Za-z0-9_-]{24}:[1-9][0-9]{0,6}:([1-5]|custom|change|pay)|pay(check|cancel):[A-Za-z0-9_-]{24})$/;
+
 async function render(
   ctx: Context,
   screen: ui.Screen,
@@ -44,6 +69,7 @@ async function render(
       await telegramCall(() =>
         ctx.editMessageText(screen.text, {
           reply_markup: screen.keyboard,
+          ...(screen.entities ? { entities: screen.entities } : {}),
           link_preview_options: { is_disabled: true },
         }),
       );
@@ -61,6 +87,7 @@ async function render(
   await telegramCall(() =>
     ctx.reply(screen.text, {
       reply_markup: screen.keyboard,
+      ...(screen.entities ? { entities: screen.entities } : {}),
       link_preview_options: { is_disabled: true },
     }),
   );
@@ -78,6 +105,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   const content = options.content ?? defaultContent;
   const rate = options.rateLimit ?? new UserRateLimit();
   const allowed = new Set(options.testUserIds ?? []);
+  const drafts = options.repository?.drafts;
   if (
     options.payments?.enabled &&
     options.payments.paymentMode === 'TEST' &&
@@ -107,8 +135,18 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         updateHash(ctx.update),
       );
       if (!claimed) return;
+      if (ctx.message?.text?.startsWith('/'))
+        await drafts?.clear(String(ctx.from.id), String(ctx.chat.id));
       await next();
     } catch {
+      console.error(
+        JSON.stringify({
+          service: 'bot',
+          code: 'UPDATE_FAILED',
+          correlationId: randomUUID(),
+          updateId: ctx.update.update_id,
+        }),
+      );
       await show(ctx, ui.errorScreen()).catch(() => {});
     }
   });
@@ -132,103 +170,202 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     }
     await show(ctx, ui.orders(await options.repository.orders(String(ctx.from!.id))));
   };
-  bot.command('start', async (ctx) => {
+  const confirm = async (
+    ctx: Context,
+    product: CustomerProduct,
+    draft: ShoppingDraft,
+    quantity: number,
+    message?: string,
+  ) => {
+    const preview = createPreview(product, quantity);
+    if (!preview) {
+      await show(
+        ctx,
+        ui.quantity(
+          product,
+          draft,
+          `Nhập số nguyên từ 1 đến ${product.quantityMax}, không vượt số hàng hiện có.`,
+        ),
+      );
+      return;
+    }
+    const changed = await drafts?.change(
+      String(ctx.from!.id),
+      String(ctx.chat!.id),
+      draft,
+      'CONFIRM',
+      product,
+      quantity,
+    );
+    await show(
+      ctx,
+      changed
+        ? ui.confirmation(preview, changed, Boolean(options.payments?.enabled), message)
+        : ui.expiredDraft(),
+    );
+  };
+  const begin = async (ctx: Context, product: CustomerProduct) => {
+    if (!drafts || !product.canPreview) return show(ctx, ui.unavailable());
+    const draft = await drafts.start(String(ctx.from!.id), String(ctx.chat!.id), product);
+    await show(ctx, ui.quantity(product, draft));
+  };
+  bot.command(['start', 'menu'], async (ctx) => {
     await options.repository?.ensureCustomer(String(ctx.from!.id));
     await show(ctx, ui.home(content));
   });
-  bot.command('products', (ctx) => catalog(ctx));
-  bot.command('orders', (ctx) => myOrders(ctx));
-  bot.command('help', (ctx) =>
-    show(
-      ctx,
-      ui.help(options.payments?.enabled === true && options.payments.paymentMode === 'TEST'),
-    ),
-  );
+  bot.command(['products', 'danhmuc'], (ctx) => catalog(ctx));
+  bot.command(['orders', 'donhang'], (ctx) => myOrders(ctx));
+  bot.command(['nap', 'sodu'], (ctx) => show(ctx, ui.wallet()));
+  bot.command('help', (ctx) => show(ctx, ui.help()));
   bot.command('support', (ctx) => show(ctx, ui.support(content)));
   bot.command('terms', (ctx) => show(ctx, ui.terms(content)));
   bot.command('paysupport', (ctx) => show(ctx, ui.support(content, true)));
+  bot.command('cancel', (ctx) => show(ctx, ui.home(content)));
+  bot.on('message:text', async (ctx) => {
+    const draft = await drafts?.current(String(ctx.from.id), String(ctx.chat.id));
+    // Ignore ordinary chat text outside a custom-quantity session; commands have
+    // already been handled above and must not produce an expiry message.
+    if (ctx.message.text.startsWith('/')) return;
+    if (!draft) {
+      if (await drafts?.consumeExpiredCustom(String(ctx.from.id), String(ctx.chat.id)))
+        await show(ctx, ui.expiredDraft());
+      return;
+    }
+    if (draft.stage !== 'CUSTOM') return;
+    const product = await options.repository?.product(draft.productToken);
+    if (!product?.canPreview) return show(ctx, ui.unavailable());
+    const quantity = parseQuantity(ctx.message.text);
+    if (quantity === null)
+      return show(
+        ctx,
+        ui.quantity(product, draft, `Chỉ nhập số nguyên từ 1 đến ${product.quantityMax}.`),
+      );
+    await confirm(ctx, product, draft, quantity);
+  });
   bot.on('callback_query:data', async (ctx) => {
     const data = ctx.callbackQuery.data;
-    if (Buffer.byteLength(data, 'utf8') > 64 || !callbacks.test(data)) {
-      await show(ctx, ui.unavailable());
-      return;
-    }
-    if (data === 'home') {
-      await show(ctx, ui.home(content));
-      return;
-    }
-    if (data === 'orders') {
-      await myOrders(ctx);
-      return;
-    }
-    if (data === 'support' || data === 'help' || data === 'terms' || data === 'paysupport') {
-      await show(
+    if (Buffer.byteLength(data, 'utf8') > 64 || !callbacks.test(data))
+      return show(ctx, ui.unavailable());
+    const owner = String(ctx.from.id),
+      chat = String(ctx.chat!.id);
+    if (!data.startsWith('q:') && !data.startsWith('pay')) await drafts?.clear(owner, chat);
+    if (data === 'home') return show(ctx, ui.home(content));
+    if (data === 'orders') return myOrders(ctx);
+    if (['support', 'help', 'terms', 'paysupport'].includes(data))
+      return show(
         ctx,
         data === 'help'
-          ? ui.help(options.payments?.enabled === true && options.payments.paymentMode === 'TEST')
+          ? ui.help()
           : data === 'terms'
             ? ui.terms(content)
             : ui.support(content, data === 'paysupport'),
       );
-      return;
+    const [action, id, page, operation] = data.split(':');
+    if (action === 'paycheck' || action === 'paycancel') {
+      if (!options.payments?.enabled) return show(ctx, ui.errorScreen());
+      const payment =
+        action === 'paycheck'
+          ? await options.payments.check(id!, owner)
+          : await options.payments.cancel(id!, owner);
+      return showPayment(ctx, options.payments, payment);
     }
-    const [action, id, page] = data.split(':');
-    if (action === 'buy' || action === 'paycheck' || action === 'paycancel') {
-      if (!options.payments?.enabled) {
-        await show(ctx, { text: 'Thanh toán chưa được kích hoạt.', keyboard: ui.navigation() });
-        return;
-      }
-      const owner = String(ctx.from.id);
-      try {
-        const view =
-          action === 'buy'
-            ? await options.payments.checkout(id!, owner, page!)
-            : action === 'paycheck'
-              ? await options.payments.check(id!, owner)
-              : await options.payments.cancel(id!, owner);
-        await showPayment(ctx, options.payments, view);
-      } catch {
-        await show(ctx, {
-          text: 'Chưa thể xử lý thanh toán. Dùng /orders hoặc /support để kiểm tra đơn trước khi thử lại.',
-          keyboard: ui.navigation(),
-        });
-      }
-      return;
-    }
-    if (action === 'cats') {
-      await catalog(ctx, Number(id));
-      return;
-    }
-    if (!options.repository) {
-      await show(ctx, ui.errorScreen());
-      return;
-    }
-    if (action === 'list') {
-      await show(
+    if (action === 'cats') return catalog(ctx, Number(id));
+    if (!options.repository) return show(ctx, ui.errorScreen());
+    if (action === 'list')
+      return show(
         ctx,
         ui.products(await options.repository.products(id === 'all' ? null : id!, Number(page))),
       );
+    if (action === 'q') {
+      const draft = await drafts?.current(owner, chat, id!);
+      if (!draft || draft.revision !== Number(page)) return show(ctx, ui.expiredDraft());
+      const product = await options.repository.product(draft.productToken);
+      if (!product?.canPreview) return show(ctx, ui.unavailable());
+      if (operation === 'custom' || operation === 'change') {
+        const changed = await drafts!.change(
+          owner,
+          chat,
+          draft,
+          operation === 'custom' ? 'CUSTOM' : 'QUANTITY',
+          product,
+        );
+        return show(ctx, changed ? ui.quantity(product, changed) : ui.expiredDraft());
+      }
+      if (operation !== 'pay') return confirm(ctx, product, draft, Number(operation));
+      if (draft.stage !== 'CONFIRM' || !draft.quantity) return show(ctx, ui.expiredDraft());
+      const preview = createPreview(product, draft.quantity);
+      if (!preview)
+        return show(
+          ctx,
+          ui.quantity(product, draft, 'Số lượng đã vượt tồn kho. Vui lòng chọn lại.'),
+        );
+      if (
+        product.priceVnd !== draft.unitPriceVnd ||
+        product.availableStock !== draft.stock ||
+        product.version !== draft.version
+      )
+        return confirm(
+          ctx,
+          product,
+          draft,
+          draft.quantity,
+          'Giá hoặc tồn kho vừa thay đổi. Vui lòng kiểm tra và xác nhận lại.',
+        );
+      if (!options.payments?.enabled)
+        return show(
+          ctx,
+          ui.confirmation(
+            preview,
+            draft,
+            false,
+            'Thanh toán chưa sẵn sàng. Vui lòng liên hệ hỗ trợ.',
+          ),
+        );
+      try {
+        const payment = await options.payments.checkout(
+          product.id,
+          owner,
+          `${draft.token}_${draft.revision}`,
+          draft.quantity,
+          { token: draft.token, revision: draft.revision, chat },
+        );
+        await showPayment(ctx, options.payments, payment);
+      } catch (error) {
+        if (error instanceof PaymentError && error.code === 'QUOTE_CHANGED') {
+          const latest = await options.repository.product(product.id);
+          if (latest?.canPreview)
+            return confirm(
+              ctx,
+              latest,
+              draft,
+              draft.quantity,
+              'Giá hoặc tồn kho vừa thay đổi. Vui lòng xác nhận lại.',
+            );
+        }
+        const message =
+          error instanceof PaymentError && error.code === 'ACTIVE_ORDER_DIFFERENT_QUANTITY'
+            ? 'Bạn đã có đơn chờ thanh toán với số lượng khác. Kiểm tra hoặc hủy đơn đó trước khi tạo đơn mới.'
+            : error instanceof PaymentError && error.code === 'SALES_MAINTENANCE'
+              ? 'Cửa hàng đang bảo trì thanh toán. Vui lòng quay lại sau.'
+              : 'Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.';
+        console.error(
+          JSON.stringify({
+            service: 'bot',
+            code: error instanceof PaymentError ? error.code : 'CHECKOUT_FAILED',
+            correlationId: randomUUID(),
+          }),
+        );
+        await show(
+          ctx,
+          ui.confirmation(preview, draft, Boolean(options.payments?.enabled), message),
+        );
+      }
       return;
     }
     const product = await options.repository.product(id!);
-    if (!product) {
-      await show(ctx, ui.unavailable());
-      return;
-    }
-    if (action === 'detail') {
-      await show(ctx, ui.detail(product));
-      return;
-    }
-    const preview = createPreview(product, Number(page));
-    const screen = preview
-      ? ui.preview(preview, Boolean(options.payments?.enabled))
-      : ui.unavailable();
-    if (preview && options.payments?.enabled) {
-      screen.keyboard = checkoutButton(product.id, options.payments.paymentMode);
-      if (options.payments.paymentMode === 'LIVE')
-        screen.text = `${preview.title}\nSố lượng: ${preview.quantity}\nTổng: ${ui.vnd(preview.totalVnd)}\nChọn thanh toán để tạo mã QR payOS. Giá và tồn kho sẽ được kiểm tra lại.`;
-    }
-    await show(ctx, screen);
+    if (!product) return show(ctx, ui.unavailable());
+    if (action === 'detail') return show(ctx, ui.detail(product));
+    return begin(ctx, product);
   });
   bot.on('callback_query', (ctx) => show(ctx, ui.unavailable()));
   let controller: AbortController | undefined;
@@ -249,6 +386,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         await bot.init();
         const webhook = await bot.api.getWebhookInfo();
         if (webhook.url) throw new Error('Telegram webhook is active; refusing to start polling');
+        await registerMenu(bot);
         controller = new AbortController();
         let offset: number | undefined;
         let failures = 0;

@@ -150,9 +150,9 @@ try {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.getByTitle('Sao chép mã đơn', { exact: true }).click();
     await expect(page.locator('[data-toast="success"]')).toHaveCount(1);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('QA-TOAST-ORDER');
+    expect(await page.evaluate(() => globalThis.navigator.clipboard.readText())).toBe('QA-TOAST-ORDER');
     await clearToasts();
-    await page.evaluate(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('QA_DENIED'); } } }); });
+    await page.evaluate(() => { Object.defineProperty(globalThis.navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('QA_DENIED'); } } }); });
     await page.getByTitle('Sao chép mã đơn', { exact: true }).click();
     await errorToast('Không thể sao chép');
     await page.getByRole('button', { name: 'Đóng chi tiết đơn hàng' }).click();

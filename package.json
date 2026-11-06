@@ -21,7 +21,7 @@
     "dev:worker": "pnpm --filter @sumistore/worker dev",
     "live:read-only": "pnpm --filter @sumistore/sumistore live:read-only",
     "format:check": "prettier --check \"packages/*/src/**/*.ts\" \"apps/api/src/**/*.ts\" \"apps/bot/src/**/*.ts\" \"apps/worker/src/**/*.ts\"",
-    "dev": "pnpm dev:api",
+    "dev": "pnpm -r --parallel --filter @sumistore/api --filter @sumistore/admin --filter @sumistore/bot --filter @sumistore/worker run dev",
     "dev:admin": "pnpm --filter @sumistore/admin dev",
     "db:migrate": "pnpm --filter @sumistore/database migrate:local",
     "db:seed": "pnpm --filter @sumistore/database seed:local",

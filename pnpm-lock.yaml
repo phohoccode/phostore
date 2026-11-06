@@ -148,6 +148,9 @@ importers:
         specifier: ^3.24.1
         version: 3.25.76
     devDependencies:
+      '@sumistore/customer':
+        specifier: workspace:*
+        version: link:../../packages/customer
       '@sumistore/sumistore':
         specifier: workspace:*
         version: link:../../packages/sumistore

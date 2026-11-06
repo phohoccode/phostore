@@ -7,7 +7,7 @@ import type { Update } from 'grammy/types';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository } from '@sumistore/catalog';
 import { CustomerRepository } from '@sumistore/customer';
-import { createBot, type BotRuntimeOptions } from './bot.js';
+import { createBot, registerMenu, BOT_COMMANDS, type BotRuntimeOptions } from './bot.js';
 import { pollingLock } from './polling-lock.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
 import * as ui from './presenters.js';
@@ -26,7 +26,9 @@ before(async () => {
   });
 });
 beforeEach(async () => {
-  await db.pool.query('TRUNCATE customers,categories,audit_logs,telegram_updates CASCADE');
+  await db.pool.query(
+    'TRUNCATE customers,categories,audit_logs,telegram_updates,bot_quantity_drafts CASCADE',
+  );
 });
 after(async () => {
   await db?.close();
@@ -138,7 +140,7 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
   runtime.bot.api.config.use(async (_prev, method, payload) => {
     calls.push({ method, payload: payload as unknown as Record<string, unknown> });
     if (method === 'editMessageText' && editError) throw editError;
-    if (method === 'answerCallbackQuery')
+    if (['answerCallbackQuery', 'setMyCommands', 'setChatMenuButton'].includes(method))
       return { ok: true, result: true } as Awaited<ReturnType<typeof _prev>>;
     if (method === 'sendMessage' || method === 'editMessageText' || method === 'sendPhoto')
       return {
@@ -162,6 +164,166 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
 const error400 = (text: string) =>
   new GrammyError('test', { ok: false, error_code: 400, description: text }, 'editMessageText', {});
 const buttons = (call: Call) => JSON.stringify(call.payload.reply_markup ?? {});
+function textMessage(text: string, user = 101): Update {
+  const update = command(text, user);
+  if ('message' in update && update.message) delete update.message.entities;
+  return update;
+}
+async function draftAction(s: ReturnType<typeof setup>, action: string, user = 101) {
+  const d = (await repo.drafts.current(String(user), String(user)))!;
+  assert.ok(d);
+  await s.bot.handleUpdate(callback(`q:${d.token}:${d.revision}:${action}`, user));
+  return d;
+}
+
+test('registered command menu matches handlers, aliases work and unsupported wallet is truthful', async () => {
+  const s = setup();
+  await registerMenu(s.bot);
+  assert.deepEqual(
+    s.calls.find((c) => c.method === 'setMyCommands')?.payload.commands,
+    BOT_COMMANDS,
+  );
+  assert.deepEqual(s.calls.find((c) => c.method === 'setChatMenuButton')?.payload.menu_button, {
+    type: 'commands',
+  });
+  for (const item of BOT_COMMANDS) await s.bot.handleUpdate(command(`/${item.command}`));
+  for (const name of ['nap', 'sodu', 'danhmuc', 'cancel'])
+    await s.bot.handleUpdate(command(`/${name}`));
+  assert.equal(s.texts().length, BOT_COMMANDS.length + 4);
+  assert.ok(s.texts().some((t) => t.includes('chưa hỗ trợ ví')));
+});
+
+test('ordinary text outside quantity entry is ignored and unavailable payment has no dead button', async () => {
+  const s = setup();
+  await s.bot.handleUpdate(textMessage('xin chào'));
+  assert.equal(s.texts().length, 0);
+  const draft = {
+    token: 't'.repeat(24),
+    productToken: 'pAAAAAAAAAAAAAAAAAA',
+    revision: 1,
+    stage: 'CONFIRM' as const,
+    quantity: 1,
+    unitPriceVnd: 25000,
+    stock: 8,
+    version: 1,
+  };
+  const preview = {
+    productId: draft.productToken,
+    title: 'Gói đã duyệt',
+    quantity: 1,
+    unitPriceVnd: 25000,
+    totalVnd: 25000,
+    paymentEnabled: false as const,
+  };
+  const screen = ui.confirmation(preview, draft, false);
+  assert.doesNotMatch(JSON.stringify(screen.keyboard), /:pay/);
+  assert.match(screen.text, /Stars/);
+});
+
+test('all presets create only confirmations and server totals, with two buttons per row', async () => {
+  await approved();
+  const p = (await repo.products(null, 1)).items[0]!;
+  const s = setup();
+  for (const q of [1, 2, 3, 4, 5]) {
+    await s.bot.handleUpdate(callback(`qty:${p.id}`));
+    const screen = s.calls.filter((c) => c.method === 'editMessageText').at(-1)!;
+    const markup = screen.payload.reply_markup as {
+      inline_keyboard: { callback_data?: string }[][];
+    };
+    assert.ok(markup.inline_keyboard.every((row) => row.length <= 2));
+    assert.ok(
+      markup.inline_keyboard.flat().every((b) => Buffer.byteLength(b.callback_data ?? '') <= 64),
+    );
+    await draftAction(s, String(q));
+    assert.match(s.texts().at(-1)!, new RegExp(`Số lượng: ${q}`));
+    assert.ok(
+      s
+        .texts()
+        .at(-1)!
+        .includes(ui.vnd(25000 * q)),
+    );
+  }
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0].n, 0);
+});
+
+test('custom quantity survives restart, validates strict integers, and isolates concurrent users', async () => {
+  await approved();
+  const p = (await repo.products(null, 1)).items[0]!;
+  const first = setup();
+  await first.bot.handleUpdate(callback(`qty:${p.id}`));
+  await draftAction(first, 'custom');
+  const restarted = setup();
+  for (const value of [
+    '0',
+    '-1',
+    '1.2',
+    '1e1',
+    '0x10',
+    'abc',
+    '99999999999999999999',
+    '101',
+    '9',
+  ]) {
+    await restarted.bot.handleUpdate(textMessage(value));
+    assert.equal((await repo.drafts.current('101', '101'))!.stage, 'CUSTOM');
+  }
+  await restarted.bot.handleUpdate(callback(`qty:${p.id}`, 202));
+  await draftAction(restarted, 'custom', 202);
+  await Promise.all([
+    restarted.bot.handleUpdate(textMessage('6', 101)),
+    restarted.bot.handleUpdate(textMessage('7', 202)),
+  ]);
+  assert.equal((await repo.drafts.current('101', '101'))!.quantity, 6);
+  assert.equal((await repo.drafts.current('202', '202'))!.quantity, 7);
+});
+
+test('stale/foreign buttons, expiry, command interruption and back cannot revive drafts', async () => {
+  await approved(2);
+  const [p, other] = (await repo.products(null, 1)).items;
+  const s = setup();
+  await s.bot.handleUpdate(callback(`qty:${p!.id}`));
+  const old = (await repo.drafts.current('101', '101'))!;
+  await s.bot.handleUpdate(callback(`q:${old.token}:${old.revision}:1`, 202));
+  assert.match(s.texts().at(-1)!, /hết hạn|đã cũ/);
+  await s.bot.handleUpdate(callback(`qty:${other!.id}`));
+  await s.bot.handleUpdate(callback(`q:${old.token}:${old.revision}:1`));
+  assert.equal((await repo.drafts.current('101', '101'))!.productToken, other!.id);
+  await draftAction(s, 'custom');
+  await s.bot.handleUpdate(command('/menu'));
+  assert.equal(await repo.drafts.current('101', '101'), null);
+  await s.bot.handleUpdate(callback(`qty:${p!.id}`));
+  await draftAction(s, 'custom');
+  await db.pool.query("UPDATE bot_quantity_drafts SET expires_at=now()-interval '1 second'");
+  await s.bot.handleUpdate(textMessage('2'));
+  assert.match(s.texts().at(-1)!, /hết hạn|đã cũ/);
+  await s.bot.handleUpdate(callback(`qty:${p!.id}`));
+  await s.bot.handleUpdate(callback(`detail:${p!.id}`));
+  assert.equal(await repo.drafts.current('101', '101'), null);
+});
+
+test('price/stock changes require a new confirmation and rapid selection has one winner', async () => {
+  await approved();
+  const p = (await repo.products(null, 1)).items[0]!;
+  const s = setup();
+  await s.bot.handleUpdate(callback(`qty:${p.id}`));
+  const d = (await repo.drafts.current('101', '101'))!;
+  await Promise.all(
+    [1, 2].map((q) => s.bot.handleUpdate(callback(`q:${d.token}:${d.revision}:${q}`))),
+  );
+  const chosen = (await repo.drafts.current('101', '101'))!;
+  assert.equal(chosen.revision, d.revision + 1);
+  await db.pool.query('UPDATE store_products SET sale_price_vnd=30000');
+  await draftAction(s, 'pay');
+  assert.match(s.texts().at(-1)!, /thay đổi/);
+  assert.equal((await repo.drafts.current('101', '101'))!.unitPriceVnd, 30000);
+  await db.pool.query('UPDATE supplier_products SET stock_qty=7');
+  await draftAction(s, 'pay');
+  assert.match(s.texts().at(-1)!, /thay đổi/);
+  await db.pool.query("UPDATE supplier_products SET stock_qty=0,stock_status='OUT_OF_STOCK'");
+  await draftAction(s, 'pay');
+  assert.match(s.texts().at(-1)!, /không còn sẵn sàng/);
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0].n, 0);
+});
 
 test('foundation refuses missing token, mixed modes and disabled polling without network', async () => {
   assert.throws(
@@ -256,7 +418,7 @@ test('commands and callbacks navigate category/list/detail/preview/back/home usi
   for (const data of [
     `list:${c.id}:1`,
     `detail:${p.id}`,
-    `preview:${p.id}:1`,
+    `qty:${p.id}`,
     `detail:${p.id}`,
     `list:${c.id}:1`,
     'cats:1',
@@ -265,7 +427,7 @@ test('commands and callbacks navigate category/list/detail/preview/back/home usi
     await s.bot.handleUpdate(callback(data));
   assert.match(s.texts()[0]!, /Danh mục/);
   assert.match(s.texts()[2]!, /25\.000/);
-  assert.match(s.texts()[3]!, /Chưa tạo đơn hàng, chưa thu tiền/);
+  assert.match(s.texts()[3]!, /Chưa tạo đơn hàng và chưa thu tiền/);
   assert.equal(s.calls.filter((c) => c.method === 'answerCallbackQuery').length, 7);
   assert.equal(s.calls.filter((c) => c.method === 'editMessageText').length, 7);
   for (const call of s.calls) {
@@ -477,10 +639,17 @@ test('runtime has no supplier purchase, live payOS SDK calls or Stars invoice ca
     );
   }
 });
-test('P04 preview -> TEST QR sendPhoto -> double buy -> owner-check -> captured status', async () => {
+test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -> captured status', async () => {
   await approved();
   const p = (await repo.products(null, 1)).items[0]!;
   const provider = new SyntheticQrProvider();
+  let creates = 0;
+  const create = provider.create.bind(provider);
+  provider.create = async (input) => {
+    creates++;
+    assert.equal(input.amount, 75000);
+    return create(input);
+  };
   const payments = new PaymentEngine(db.pool, provider, {
     enabled: true,
     testMode: true,
@@ -490,22 +659,31 @@ test('P04 preview -> TEST QR sendPhoto -> double buy -> owner-check -> captured 
     customer: { callbackSecret: 'test-only-secret-at-least-32-characters', maxAgeSeconds: 60 },
   });
   const s = setup({ payments, testMode: true, testUserIds: ['101', '202'] });
-  await s.bot.handleUpdate(callback(`preview:${p.id}:1`));
-  const preview = s.calls.find((c) => c.method === 'editMessageText')!;
-  const keyboard = preview.payload.reply_markup as {
-    inline_keyboard: { callback_data: string }[][];
-  };
-  const buy = keyboard.inline_keyboard
-    .flat()
-    .find((b) => b.callback_data?.startsWith('buy:'))!.callback_data;
+  await s.bot.handleUpdate(command('/start'));
+  await s.bot.handleUpdate(callback('cats:1'));
+  await s.bot.handleUpdate(callback('list:all:1'));
+  await s.bot.handleUpdate(callback(`detail:${p.id}`));
+  const detail = s.calls.filter((c) => c.method === 'editMessageText').at(-1)!;
+  assert.equal((detail.payload.entities as { type: string }[])[0]!.type, 'blockquote');
+  await s.bot.handleUpdate(callback(`qty:${p.id}`));
+  const draft = (await repo.drafts.current('101', '101'))!;
+  await s.bot.handleUpdate(callback(`q:${draft.token}:${draft.revision}:3`));
+  const confirmed = (await repo.drafts.current('101', '101'))!;
+  const buy = `q:${confirmed.token}:${confirmed.revision}:pay`;
   await s.bot.handleUpdate(callback(buy));
   await s.bot.handleUpdate(callback(buy));
   const photos = s.calls.filter((c) => c.method === 'sendPhoto');
   assert.equal(photos.length, 2);
   assert.match(String(photos[0]!.payload.caption), /TEST — KHÔNG CHUYỂN KHOẢN/);
-  assert.match(String(photos[0]!.payload.caption), /25\.000/);
+  assert.match(String(photos[0]!.payload.caption), /Đơn giá: 25\.000/);
+  assert.match(String(photos[0]!.payload.caption), /Số lượng: 3/);
+  assert.match(String(photos[0]!.payload.caption), /Tổng tiền: 75\.000/);
+  assert.equal(creates, 1);
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
   const payment = (await payments.list()).items[0]!;
+  assert.equal(payment.quantity, 3);
+  assert.equal(payment.amountVnd, 75000);
+  assert.match((await payments.qr(payment.token, '101'))!, /\|75000$/);
   const before = s.calls.length;
   await s.bot.handleUpdate(callback(`paycheck:${payment.token}`, 202));
   assert.doesNotMatch(

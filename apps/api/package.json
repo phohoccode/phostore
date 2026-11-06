@@ -28,6 +28,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@sumistore/customer": "workspace:*",
     "@sumistore/sumistore": "workspace:*",
     "tsx": "^4.19.2",
     "@types/pg": "^8.11.11",

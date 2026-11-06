@@ -58,12 +58,20 @@ See [P01 handoff contract](docs/P01_HANDOFF_CONTRACT.md), [decisions](docs/P01_D
 
 ### Run the foundation processes
 
-Use separate PowerShell terminals from the repository root:
+Start API, Admin, Bot, and Worker together from the repository root:
+
+```powershell
+pnpm dev
+```
+
+Logs are prefixed with each app's name. Press `Ctrl+C` to stop all four processes.
+API, Bot, Worker, and catalog runtime use `DATABASE_URL` from the local DB setup above.
+
+To run an app individually, use its existing command:
 
 ```powershell
 pnpm dev:api
 pnpm dev:bot
-# API, Bot, Worker, and catalog runtime use DATABASE_URL from the local DB setup above.
 pnpm dev:worker
 # Gemini's dashboard uses synthetic data only.
 pnpm dev:admin

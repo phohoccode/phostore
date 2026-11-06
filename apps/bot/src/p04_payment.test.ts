@@ -9,13 +9,14 @@ const decodeQr = jsQR as unknown as (
   width: number,
   height: number,
 ) => { data: string } | null;
-import { paymentCaption, qrPng, paymentKeyboard, checkoutButton, showPayment } from './payments.js';
+import { paymentCaption, qrPng, paymentKeyboard, showPayment } from './payments.js';
 
 const view = {
   token: 'abcdefghijklmnopqrstuvwx',
   publicCode: 'SSTEST01',
   orderId: '00000000-0000-4000-8000-000000000001',
   title: 'Tên shop đã duyệt',
+  unitPriceVnd: 25000,
   quantity: 1,
   amountVnd: 25000,
   expiresAt: '2026-11-02T12:00:00.000Z',
@@ -33,6 +34,10 @@ describe('P04 Telegram QR presentation', () => {
     assert.equal(decodeQr(new Uint8ClampedArray(png.data), png.width, png.height)?.data, payload);
     const live = { ...view, mode: 'LIVE' as const };
     assert.doesNotMatch(paymentCaption(live), /KHÔNG CHUYỂN KHOẢN/);
+    assert.match(paymentCaption(live), /Đơn giá: 25\.000/);
+    assert.match(paymentCaption(live), /Số lượng: 1/);
+    assert.match(paymentCaption(live), /Tổng tiền: 25\.000/);
+    assert.ok(paymentCaption(live).includes(`Nội dung chuyển khoản: ${view.publicCode}`));
     await assert.rejects(qrPng(view.qrPayload, 'LIVE'));
     let photoCalls = 0;
     let fallback = '';
@@ -77,7 +82,7 @@ describe('P04 Telegram QR presentation', () => {
   it('does not render external payment bypass and callback data remains compact', () => {
     const markup = JSON.stringify(paymentKeyboard(view));
     assert.doesNotMatch(markup, /checkoutUrl|example.invalid/);
-    for (const b of checkoutButton('p' + 'A'.repeat(18)).inline_keyboard.flat())
+    for (const b of paymentKeyboard(view).inline_keyboard.flat())
       if ('callback_data' in b) assert.ok(Buffer.byteLength(b.callback_data) <= 64);
   });
   it('rejects non-test/oversized QR payloads', async () => {

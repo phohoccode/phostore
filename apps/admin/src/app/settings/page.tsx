@@ -207,11 +207,16 @@ export default function SettingsPage() {
                   aria-checked={salesMaintenance}
                   onClick={() => setSalesMaintenance((value) => !value)}
                   disabled={isSaving}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${salesMaintenance ? 'bg-amber-500' : 'bg-slate-300'}`}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                    salesMaintenance ? 'bg-brand-500' : 'bg-slate-300'
+                  }`}
                   aria-label="Bật tắt bảo trì bán hàng"
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${salesMaintenance ? 'translate-x-6' : 'translate-x-1'}`}
+                    aria-hidden="true"
+                    className={`pointer-events-none inline-block h-4 w-4 shrink-0 aspect-square rounded-full bg-white shadow-sm ring-0 transition-transform duration-200 ease-in-out ${
+                      salesMaintenance ? 'translate-x-6' : 'translate-x-1'
+                    }`}
                   />
                 </button>
               </div>
@@ -308,22 +313,20 @@ export default function SettingsPage() {
                     Khoảng thời gian tự động đồng bộ giá và tồn kho từ đối tác SumiStore.
                   </p>
                 </div>
-                <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-xl">
-                  <select
-                    aria-label="Chu kỳ tự đồng bộ danh mục"
-                    value={catalogInterval}
-                    onChange={(event) => setCatalogInterval(Number(event.target.value))}
-                    disabled={isSaving}
-                    className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-xl border-0"
-                  >
-                    <option value={0}>Tắt tự động</option>
-                    <option value={300}>Mỗi 5 phút</option>
-                    <option value={600}>Mỗi 10 phút</option>
-                    <option value={900}>Mỗi 15 phút</option>
-                    <option value={1800}>Mỗi 30 phút</option>
-                    <option value={3600}>Mỗi 60 phút</option>
-                  </select>
-                </div>
+                <select
+                  aria-label="Chu kỳ tự đồng bộ danh mục"
+                  value={catalogInterval}
+                  onChange={(event) => setCatalogInterval(Number(event.target.value))}
+                  disabled={isSaving}
+                  className="font-semibold text-xs text-slate-800 bg-slate-100 hover:bg-slate-200/70 border border-slate-200 rounded-xl px-3 py-1.5 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <option value={0}>Tắt tự động</option>
+                  <option value={300}>Mỗi 5 phút</option>
+                  <option value={600}>Mỗi 10 phút</option>
+                  <option value={900}>Mỗi 15 phút</option>
+                  <option value={1800}>Mỗi 30 phút</option>
+                  <option value={3600}>Mỗi 60 phút</option>
+                </select>
               </div>
 
               {/* Supplier Data Max Age */}
@@ -376,7 +379,7 @@ export default function SettingsPage() {
                   (salesMaintenance === flags.salesMaintenance &&
                     catalogInterval === flags.catalogSyncIntervalSeconds)
                 }
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
               >
                 {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
               </button>

@@ -9,6 +9,8 @@ export type CustomerProduct = {
   stockLabel: CustomerStockLabel;
   canPreview: boolean;
   quantityMax: number;
+  availableStock?: number | null;
+  version?: number;
 };
 export type CustomerProductPage = {
   items: CustomerProduct[];

@@ -13,6 +13,7 @@ export type PaymentView = {
   token: string;
   publicCode: string;
   title: string;
+  unitPriceVnd: number;
   quantity: number;
   amountVnd: number;
   expiresAt: string;
