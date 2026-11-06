@@ -31,7 +31,12 @@ export function syntheticOptions(): TestFulfillmentOptions {
 }
 
 /** Real LIVE-mode payment contract, isolated DB and intercepted SDK HTTP only. */
-export async function isolatedLivePaidFixture(pool: Pool, quantity: number, paid = true) {
+export async function isolatedLivePaidFixture(
+  pool: Pool,
+  quantity: number,
+  paid = true,
+  metadata: { description?: string; usageInstructions?: string; warrantyPolicy?: string } = {},
+) {
   if (process.env.NODE_ENV !== 'test') throw new Error('ISOLATED_TEST_REQUIRED');
   await assertIsolatedTestPool(pool);
   const id = randomUUID().replaceAll('-', '');
@@ -63,6 +68,7 @@ export async function isolatedLivePaidFixture(pool: Pool, quantity: number, paid
       version: 1,
       title: `Approved ${id}`,
       description: 'Isolated contract fixture',
+      ...metadata,
       salePriceVnd: 25000,
       isPublished: true,
     },

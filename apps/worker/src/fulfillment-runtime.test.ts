@@ -256,6 +256,7 @@ after(async () => {
   await db?.close();
 });
 beforeEach(async () => {
+  await db.pool.query("ALTER TABLE orders ALTER COLUMN delivery_format SET DEFAULT 'P08'");
   posts = 0;
   sends = 0;
   sent = [];

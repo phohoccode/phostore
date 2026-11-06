@@ -15,7 +15,10 @@ import {
   formatDelivery,
   planDeliveryParts,
   type PrivateDeliveryTransport,
+  type DeliveryPart,
 } from './delivery.js';
+import { planZipDelivery, type DeliverySnapshot } from './zip-delivery.js';
+export * from './zip-delivery.js';
 import { digest, FulfillmentError } from './read.js';
 import { assertIsolatedTestPool } from './boundary.js';
 export * from './delivery.js';
@@ -436,7 +439,7 @@ export class FulfillmentEngine {
     } catch {
       response = { kind: 'AMBIGUOUS' as const, httpStatus: null, reason: 'TRANSPORT_UNKNOWN' };
     }
-    const result = response;
+    let result = response;
     // Persist evidence before presentation/dedupe can fail. This is not PURCHASED.
     // A database outage at this point remains uncertain and is never re-POSTed.
     if (this.options.mode === 'LIVE') {
@@ -463,7 +466,22 @@ export class FulfillmentEngine {
         });
     }
     // No SQL transaction is open during purchase(). A failed commit is recovered as ambiguous.
+    if (this.options.mode === 'LIVE' && result.kind === 'CONFIRMED') {
+      const order = (await this.pool.query('SELECT * FROM orders WHERE id=$1', [claim.orderId]))
+        .rows[0]!;
+      try {
+        this.liveParts(order, result.items, false);
+      } catch {
+        result = {
+          kind: 'AMBIGUOUS',
+          httpStatus: result.httpStatus,
+          reason: 'DELIVERY_PACKAGING_INVALID',
+        };
+      }
+    }
+    const outcome = result;
     await this.tx(async (c) => {
+      const result = outcome;
       await this.locked(c, claim);
       const s = (
         await c.query(
@@ -501,10 +519,10 @@ export class FulfillmentEngine {
             if (!inserted.rowCount) throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
           }
         }
-        const parts =
+        const parts: DeliveryPart[] =
           this.options.mode === 'LIVE'
-            ? planDeliveryParts(claim.publicCode, claim.title, result.items)
-            : [formatDelivery(claim.publicCode, claim.title, result.items)];
+            ? this.liveParts(o, result.items, false)
+            : [{ text: formatDelivery(claim.publicCode, claim.title, result.items) }];
         const sealed = encryptUtf8(
           JSON.stringify(result.items),
           this.options.keyring[this.options.currentKeyVersion]!,
@@ -528,8 +546,8 @@ export class FulfillmentEngine {
         if (this.options.mode === 'LIVE') {
           for (let index = 0; index < parts.length; index++)
             await c.query(
-              'INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no) VALUES($1,$2)',
-              [fulfillment.id, index + 1],
+              'INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no,part_kind) VALUES($1,$2,$3)',
+              [fulfillment.id, index + 1, parts[index]!.kind ?? 'LEGACY'],
             );
         }
         await c.query(
@@ -671,6 +689,11 @@ export class FulfillmentEngine {
       };
     });
   }
+  private liveParts(order: Row, items: unknown, buildZip = true) {
+    return order.delivery_format === 'ZIP_V1'
+      ? planZipDelivery(order as DeliverySnapshot, items, buildZip)
+      : planDeliveryParts(order.public_code, order.product_title_snapshot, items);
+  }
   async processDelivery(claim: Claim) {
     await this.context();
     const delivery = await this.tx(async (c) => {
@@ -696,11 +719,26 @@ export class FulfillmentEngine {
           `${claim.orderId}:${claim.ownerId}`,
         ),
       ) as unknown;
-      const part =
+      const storedPart =
         this.options.mode === 'LIVE'
-          ? planDeliveryParts(claim.publicCode, claim.title, items)[claim.partNo! - 1]
+          ? (
+              await c.query(
+                'SELECT part_kind FROM fulfillment_delivery_parts WHERE fulfillment_id=$1 AND part_no=$2',
+                [claim.fulfillmentId, claim.partNo],
+              )
+            ).rows[0]
+          : null;
+      const part: DeliveryPart | undefined =
+        this.options.mode === 'LIVE'
+          ? this.liveParts(
+              (await c.query('SELECT * FROM orders WHERE id=$1', [claim.orderId])).rows[0]!,
+              items,
+              storedPart?.part_kind === 'CREDENTIAL_ZIP_DOCUMENT',
+            )[claim.partNo! - 1]
           : { text: formatDelivery(claim.publicCode, claim.title, items) };
       if (!part) throw new FulfillmentError('DELIVERY_PART_MISMATCH');
+      if (this.options.mode === 'LIVE' && storedPart?.part_kind !== (part.kind ?? 'LEGACY'))
+        throw new FulfillmentError('DELIVERY_PART_MISMATCH');
       if (
         this.options.mode === 'LIVE' &&
         (
@@ -925,7 +963,11 @@ export class FulfillmentEngine {
         };
         const result = normalizePurchase(input, Number(row.http_status), body);
         if (result.kind !== 'CONFIRMED') throw new FulfillmentError('EVIDENCE_NOT_CONFIRMED');
-        const parts = planDeliveryParts(row.public_code, row.product_title_snapshot, result.items);
+        const parts = this.liveParts(
+          (await c.query('SELECT * FROM orders WHERE id=$1', [row.order_id])).rows[0]!,
+          result.items,
+          false,
+        );
         const fingerprints = result.items.map((item) =>
           createHmac(
             'sha256',
@@ -986,8 +1028,8 @@ export class FulfillmentEngine {
         ).rows[0]!;
         for (let index = 0; index < parts.length; index++)
           await c.query(
-            'INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no) VALUES($1,$2)',
-            [fulfillment.id, index + 1],
+            'INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no,part_kind) VALUES($1,$2,$3)',
+            [fulfillment.id, index + 1, parts[index]!.kind ?? 'LEGACY'],
           );
         await c.query(
           "INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES('DELIVERY',$1,$2,jsonb_build_object('phase',$3::text)) ON CONFLICT DO NOTHING",

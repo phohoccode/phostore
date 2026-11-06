@@ -23,19 +23,20 @@
   },
   "dependencies": {
     "@sumistore/contracts": "workspace:*",
+    "@sumistore/customer": "workspace:*",
     "@sumistore/database": "workspace:*",
     "@sumistore/security": "workspace:*",
     "@sumistore/sumistore": "workspace:*",
-    "@sumistore/customer": "workspace:*",
+    "fflate": "0.8.3",
     "pg": "^8.13.1",
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@sumistore/catalog": "workspace:*",
     "@sumistore/payments": "workspace:*",
     "@sumistore/payos": "workspace:*",
-    "@sumistore/catalog": "workspace:*",
-    "@types/pg": "^8.11.11",
     "@types/node": "^22.10.5",
+    "@types/pg": "^8.11.11",
     "tsx": "^4.19.2"
   }
 }

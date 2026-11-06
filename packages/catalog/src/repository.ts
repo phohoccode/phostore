@@ -13,6 +13,8 @@ export const productPatchSchema = z
     version: z.number().int().positive(),
     title: z.string().trim().min(1).max(300).optional(),
     description: z.string().max(10000).nullable().optional(),
+    usageInstructions: z.string().max(10000).nullable().optional(),
+    warrantyPolicy: z.string().max(10000).nullable().optional(),
     salePriceVnd: z.number().int().positive().safe().nullable().optional(),
     isPublished: z.boolean().optional(),
     sortOrder: z.number().int().min(-100000).max(100000).optional(),
@@ -35,7 +37,7 @@ export const listQuerySchema = z
   })
   .strict();
 type Row = QueryResultRow;
-const select = `SELECT s.id,s.display_name,s.display_description,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+const select = `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
 function safeMoney(value: unknown): number | null {
   if (value == null) return null;
   const number = Number(value);
@@ -116,6 +118,8 @@ export class CatalogRepository {
       id: r.id,
       title: r.display_name,
       description: r.display_description,
+      usageInstructions: r.usage_instructions,
+      warrantyPolicy: r.warranty_policy,
       categoryId: r.category_id,
       categoryName: r.category_name ?? 'Chưa phân loại',
       salePriceVnd: price,
@@ -262,7 +266,7 @@ export class CatalogRepository {
         });
       const acknowledgedCost = safeMoney(r.cost_price_vnd);
       await client.query(
-        'UPDATE store_products SET display_name=$2,display_description=$3,sale_price_vnd=$4,sellable=$5,sort_order=COALESCE($6,sort_order),margin_floor_bps=$7,version=version+1,overrides_updated_at=now(),reviewed_cost_price_vnd=$8 WHERE id=$1',
+        'UPDATE store_products SET display_name=$2,display_description=$3,sale_price_vnd=$4,sellable=$5,sort_order=COALESCE($6,sort_order),margin_floor_bps=$7,version=version+1,overrides_updated_at=now(),reviewed_cost_price_vnd=$8,usage_instructions=$9,warranty_policy=$10 WHERE id=$1',
         [
           id,
           next.display_name,
@@ -272,6 +276,8 @@ export class CatalogRepository {
           p.sortOrder ?? null,
           next.margin_floor_bps,
           acknowledgedCost,
+          p.usageInstructions !== undefined ? p.usageInstructions : r.usage_instructions,
+          p.warrantyPolicy !== undefined ? p.warrantyPolicy : r.warranty_policy,
         ],
       );
       await client.query(

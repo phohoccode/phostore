@@ -16,7 +16,7 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
     throw new Error('FULFILLMENT_LIVE_CONFIG_INVALID');
   const schema = (
     await pool.query(
-      "SELECT to_regclass('fulfillment_delivery_parts') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('fulfillment_runtime_control') AND attname='worker_ready_until' AND NOT attisdropped) AS ready",
+      "SELECT to_regclass('fulfillment_delivery_parts') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('fulfillment_runtime_control') AND attname='worker_ready_until' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('orders') AND attname='delivery_format' AND NOT attisdropped) AS ready",
     )
   ).rows[0];
   if (!schema?.ready) throw new Error('FULFILLMENT_SCHEMA_OUTDATED');

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ZIP_MAX_BYTES } from './zip-delivery.js';
 import { isJsonEntitlement, safeCredential, safeEntitlement } from '@sumistore/sumistore';
 
 export type DeliveryResult =
@@ -14,7 +15,9 @@ export type PrivateDelivery = {
   text: string;
   dedupeMarker: string;
   disableLinkPreviews: true;
-  document?: { filename: string; content: string; mimeType: 'application/json' | 'text/plain' };
+  document?:
+    | { filename: string; content: string; mimeType: 'application/json' | 'text/plain' }
+    | { filename: string; content: Uint8Array; mimeType: 'application/zip' };
 };
 export interface PrivateDeliveryTransport {
   readonly mode: 'INTERCEPTED_TEST' | 'LIVE';
@@ -88,7 +91,9 @@ export function formatDeliveryParts(publicCode: string, title: string, payload: 
   return parts;
 }
 
-export type DeliveryPart = Pick<PrivateDelivery, 'text' | 'document'>;
+export type DeliveryPart = Pick<PrivateDelivery, 'text' | 'document'> & {
+  kind?: 'PRODUCT_INFO_MESSAGE' | 'CREDENTIAL_ZIP_DOCUMENT';
+};
 
 /** Preserve each product intact; long/multiline text and JSON become memory-only files. */
 export function planDeliveryParts(
@@ -136,18 +141,27 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
     try {
       let body: string | FormData;
       if (value.document) {
-        const json = value.document.mimeType === 'application/json';
-        if (
-          !/^SS[A-Z0-9]{1,32}-[1-9][0-9]{0,2}\.(json|txt)$/.test(value.document.filename) ||
-          !value.document.filename.endsWith(json ? '.json' : '.txt') ||
-          !['application/json', 'text/plain'].includes(value.document.mimeType) ||
-          json !== isJsonEntitlement(value.document.content)
-        )
-          return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
-        try {
-          safeEntitlement(value.document.content);
-        } catch {
-          return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+        if (value.document.mimeType === 'application/zip') {
+          if (
+            !/^SumiStore_SS[A-Z0-9]{1,32}\.zip$/.test(value.document.filename) ||
+            value.document.content.length < 22 ||
+            value.document.content.length > ZIP_MAX_BYTES
+          )
+            return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+        } else {
+          const json = value.document.mimeType === 'application/json';
+          if (
+            !/^SS[A-Z0-9]{1,32}-[1-9][0-9]{0,2}\.(json|txt)$/.test(value.document.filename) ||
+            !value.document.filename.endsWith(json ? '.json' : '.txt') ||
+            !['application/json', 'text/plain'].includes(value.document.mimeType) ||
+            json !== isJsonEntitlement(value.document.content)
+          )
+            return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+          try {
+            safeEntitlement(value.document.content);
+          } catch {
+            return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+          }
         }
         body = new FormData();
         body.set('chat_id', value.ownerId);
@@ -155,7 +169,14 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
         body.set('protect_content', 'true');
         body.set(
           'document',
-          new Blob([value.document.content], { type: value.document.mimeType }),
+          new Blob(
+            [
+              typeof value.document.content === 'string'
+                ? value.document.content
+                : new Uint8Array(value.document.content),
+            ],
+            { type: value.document.mimeType },
+          ),
           value.document.filename,
         );
       } else {
