@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 
-export type JobKind = 'PURCHASE' | 'DELIVERY' | 'RECONCILIATION';
+export type JobKind = 'PURCHASE' | 'DELIVERY' | 'RECONCILIATION' | 'CATALOG_SYNC';
 export type JobState = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'RECONCILING';
 export type ClaimedJob = {
   id: string;

@@ -68,7 +68,13 @@ export function createWorkerRunner(options: RunnerOptions) {
       if (running) return running;
       running = (async () => {
         while (!controller.signal.aborted) {
-          await tick();
+          try {
+            await tick();
+          } catch {
+            // Retry the next poll across transient database outages, without
+            // exposing connection strings or the original error message.
+            console.error(JSON.stringify({ service: 'worker', code: 'WORKER_DB_UNAVAILABLE' }));
+          }
           if (!controller.signal.aborted)
             await new Promise<void>((resolve) => {
               const finish = () => {

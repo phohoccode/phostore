@@ -7,12 +7,12 @@ import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { AdminReadRepository } from './admin-read-model.js';
 import { describeDatabase } from '@sumistore/database';
 import { bootstrapAdminOwner } from './admin-bootstrap.js';
-import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
+import { createAdminSettingsStore } from './admin-settings.js';
 
 loadEnvFile();
 const env = parseEnv();
 // Runtime uses exactly one PostgreSQL setting. The API never runs migrations automatically.
-const catalog = env.DATABASE_URL ? createCatalogRuntime(process.env) : undefined;
+const catalog = env.DATABASE_URL ? createCatalogRuntime(process.env, { durable: true }) : undefined;
 const databaseTarget = env.DATABASE_URL
   ? describeDatabase(env.DATABASE_URL, env.APP_ENV)
   : undefined;
@@ -56,70 +56,14 @@ const checkDatabase = catalog
         throw new Error('DB_SCHEMA_NOT_READY');
     }
   : undefined;
+const settings = createAdminSettingsStore(catalog?.pool, env);
 const app = createApi({
   ...(catalog ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
   ...(catalog
     ? { adminRead: new AdminReadRepository(catalog.pool, env.SUPPLIER_DATA_MAX_AGE_SECONDS) }
     : {}),
-  adminSettings: async (): Promise<AdminSettingsDto> => {
-    const override = catalog
-      ? (
-          await catalog.pool.query(
-            "SELECT value,updated_at FROM settings WHERE key='sales_maintenance' LIMIT 1",
-          )
-        ).rows[0]
-      : undefined;
-    const salesMaintenance =
-      override?.value && typeof override.value === 'object' && 'enabled' in override.value
-        ? Boolean((override.value as { enabled: unknown }).enabled)
-        : env.SALES_MAINTENANCE;
-    return {
-      available: true,
-      values: {
-        integrationMode: env.INTEGRATION_MODE,
-        salesMaintenance,
-        paymentRuntimeMode: env.PAYMENT_RUNTIME_MODE,
-        purchaseRuntimeMode: env.PURCHASE_RUNTIME_MODE,
-        botPollingEnabled: env.BOT_POLLING_ENABLED,
-        catalogSyncIntervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
-        supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
-      },
-      updatedAt: override?.updated_at ? new Date(override.updated_at).toISOString() : null,
-    };
-  },
-  updateAdminSettings: async (
-    patch: AdminSettingsPatch,
-    subject: string,
-  ): Promise<AdminSettingsDto> => {
-    if (!catalog) throw new Error('SETTINGS_WRITE_UNAVAILABLE');
-    await catalog.pool.query(
-      `INSERT INTO settings(key,value,updated_by) SELECT 'sales_maintenance',jsonb_build_object('enabled',$1::boolean),id FROM admin_users WHERE auth_subject=$2 AND active=true
-      ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()`,
-      [patch.salesMaintenance, subject],
-    );
-    await catalog.pool.query(
-      `INSERT INTO audit_logs(admin_user_id,action,aggregate_type,metadata) SELECT id,'ADMIN_SETTINGS_UPDATED','settings',jsonb_build_object('key','sales_maintenance') FROM admin_users WHERE auth_subject=$1 AND active=true`,
-      [subject],
-    );
-    const override = (
-      await catalog.pool.query(
-        "SELECT value,updated_at FROM settings WHERE key='sales_maintenance' LIMIT 1",
-      )
-    ).rows[0];
-    return {
-      available: true,
-      values: {
-        integrationMode: env.INTEGRATION_MODE,
-        salesMaintenance: Boolean((override.value as { enabled: unknown }).enabled),
-        paymentRuntimeMode: env.PAYMENT_RUNTIME_MODE,
-        purchaseRuntimeMode: env.PURCHASE_RUNTIME_MODE,
-        botPollingEnabled: env.BOT_POLLING_ENABLED,
-        catalogSyncIntervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
-        supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
-      },
-      updatedAt: new Date(override.updated_at).toISOString(),
-    };
-  },
+  adminSettings: settings.read,
+  updateAdminSettings: settings.update,
   ...(payments ? { payments } : {}),
   catalog: catalog ? { repository: catalog.repository, sync: catalog.sync } : undefined,
   ...(catalog

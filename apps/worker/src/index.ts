@@ -2,22 +2,31 @@ import { randomUUID } from 'node:crypto';
 import { loadEnvFile, parseEnv } from '@sumistore/config';
 import { createRuntimePool, describeDatabase } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
+import { createCatalogRuntime } from '@sumistore/catalog';
+import { catalogJobHandler, createCatalogScheduler } from './catalog-scheduler.js';
 
 loadEnvFile();
 let pool: ReturnType<typeof createRuntimePool> | undefined;
+let catalogRuntime: ReturnType<typeof createCatalogRuntime> | undefined;
+let catalogScheduler: ReturnType<typeof createCatalogScheduler> | undefined;
 try {
   const env = parseEnv();
   if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
   const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
-  const runtimePool = createRuntimePool(process.env);
-  pool = runtimePool;
-  await runtimePool.query('SELECT 1');
+  catalogRuntime = createCatalogRuntime(process.env, { durable: true });
+  pool = catalogRuntime.pool;
+  await pool.query('SELECT 1');
   const runner = createWorkerRunner({
-    pool: runtimePool,
+    pool,
     workerId: randomUUID(),
-    handlers: {},
+    handlers: catalogRuntime.sync ? { CATALOG_SYNC: catalogJobHandler({ pool, sync: catalogRuntime.sync, repository: catalogRuntime.repository }) } : {},
     leaseSeconds: env.WORKER_LEASE_SECONDS,
     heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
+  });
+  catalogScheduler = createCatalogScheduler({
+    pool,
+    sync: catalogRuntime.sync,
+    repository: catalogRuntime.repository,
   });
   console.log(
     JSON.stringify({
@@ -32,19 +41,23 @@ try {
         sslMode: target.sslMode,
       },
       purchaseEnabled: false,
-      handlers: 0,
+      handlers: catalogRuntime.sync ? 1 : 0,
+      catalogScheduler: catalogRuntime.sync ? 'db-backed' : 'unavailable',
     }),
   );
   if (process.argv.includes('--once')) {
+    await catalogScheduler.tick();
     await runner.tick();
   } else {
     process.once('SIGINT', () => {
+      void catalogScheduler?.stop();
       void runner.stop();
     });
     process.once('SIGTERM', () => {
+      void catalogScheduler?.stop();
       void runner.stop();
     });
-    await runner.start();
+    await Promise.all([runner.start(), catalogScheduler.start()]);
   }
 } catch {
   console.error(
@@ -56,5 +69,7 @@ try {
   );
   process.exitCode = 1;
 } finally {
-  await pool?.end();
+  await catalogScheduler?.stop();
+  await catalogRuntime?.close();
+  if (!catalogRuntime) await pool?.end();
 }

@@ -508,7 +508,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
       const contentType = request.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = (await request.json().catch(() => ({}))) as AdminSettingsPatch;
-      if (!body || typeof body.salesMaintenance !== 'boolean') return errorResponse(400, 'INVALID_SETTINGS_PATCH', requestId);
+      if (!body || typeof body.salesMaintenance !== 'boolean' || (body.catalogSyncIntervalSeconds !== undefined && (!Number.isInteger(body.catalogSyncIntervalSeconds) || ![0, 300, 600, 900, 1800, 3600].includes(body.catalogSyncIntervalSeconds)))) return errorResponse(400, 'INVALID_SETTINGS_PATCH', requestId);
       const { client } = await getAuthenticatedServerClient(request, requestId);
       const data = await client.updateSettings(body);
       return successResponse(data, requestId);

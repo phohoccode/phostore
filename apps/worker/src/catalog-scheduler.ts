@@ -1,0 +1,184 @@
+import cron, { type ScheduledTask } from 'node-cron';
+import { failJob, type ClaimedJob, type Pool } from '@sumistore/database';
+import {
+  CatalogError,
+  type CatalogRepository,
+  type CatalogSync,
+  type SyncInput,
+} from '@sumistore/catalog';
+
+// One minute remains unavailable until the supplier's quota is verified.
+export const CATALOG_INTERVALS = [0, 300, 600, 900, 1800, 3600] as const;
+export type SchedulerOptions = {
+  pool: Pool;
+  sync: CatalogSync | undefined;
+  repository: CatalogRepository;
+  now?: () => number;
+};
+
+/** Cron is only a wakeup. The schedule, job and singleton execution live in PostgreSQL. */
+export function createCatalogScheduler(options: SchedulerOptions) {
+  let task: ScheduledTask | undefined;
+  let stopped = false;
+  let active: Promise<void> | undefined;
+  let finish!: () => void;
+  let lifetime: Promise<void> | undefined;
+  async function tick() {
+    if (stopped) return;
+    const client = await options.pool.connect();
+    let locked = false;
+    try {
+      locked = (
+        await client.query(
+          'SELECT pg_try_advisory_lock(73100003,hashtext(current_schema())) AS locked',
+        )
+      ).rows[0].locked as boolean;
+      if (!locked) return;
+      const now = options.now?.() ?? Date.now();
+      const rows = (
+        await client.query(
+          "SELECT key,value,updated_at FROM settings WHERE key IN ('catalog_sync_interval_seconds','catalog_sync_scheduler')",
+        )
+      ).rows;
+      const config = rows.find((r) => r.key === 'catalog_sync_interval_seconds');
+      const previous = rows.find((r) => r.key === 'catalog_sync_scheduler')?.value ?? {};
+      const seconds = Number(config?.value?.seconds ?? 0);
+      const supported = CATALOG_INTERVALS.includes(seconds as (typeof CATALOG_INTERVALS)[number]);
+      const latest = (
+        await client.query(
+          "SELECT status,error_code,completed_at FROM catalog_sync_runs WHERE kind='FULL' ORDER BY started_at DESC LIMIT 1",
+        )
+      ).rows[0];
+      const lastSuccess = (
+        await client.query(
+          "SELECT max(completed_at) AS at FROM catalog_sync_runs WHERE kind='FULL' AND status='SUCCEEDED'",
+        )
+      ).rows[0]?.at;
+      const lastSuccessAt = lastSuccess ? new Date(lastSuccess).toISOString() : null;
+      let next = previous.nextRunAt ? new Date(previous.nextRunAt).getTime() : 0;
+      const changed = previous.appliedIntervalSeconds !== seconds;
+      let status =
+        seconds === 0
+          ? 'DISABLED'
+          : !supported || !options.sync
+            ? 'UNAVAILABLE'
+            : latest?.status === 'RUNNING'
+              ? 'RUNNING'
+              : latest?.status === 'FAILED'
+                ? 'ERROR'
+                : 'IDLE';
+      let lastError = !supported
+        ? 'SCHEDULE_INTERVAL_UNSUPPORTED'
+        : seconds && !options.sync
+          ? 'SUPPLIER_CONFIG_OR_CONSENT_MISSING'
+          : latest?.status === 'FAILED'
+            ? latest.error_code
+            : null;
+      if (seconds && supported && options.sync) {
+        if (!next || changed)
+          next = lastSuccess
+            ? Math.max(now, new Date(lastSuccess).getTime() + seconds * 1000)
+            : now;
+        if (now >= next) {
+          try {
+            await options.sync.start(
+              {
+                kind: 'FULL',
+                trigger: !lastSuccessAt && !previous.lastEnqueuedAt ? 'startup' : 'scheduled',
+              },
+              'system:catalog-scheduler',
+            );
+            previous.lastEnqueuedAt = new Date(now).toISOString();
+            status = 'RUNNING';
+            lastError = null;
+          } catch (error) {
+            if (!(error instanceof CatalogError && error.code === 'SYNC_ALREADY_RUNNING'))
+              throw error;
+            status = 'RUNNING';
+          }
+          // Coalesce missed slots; even failures wait one complete interval.
+          next = now + seconds * 1000;
+        }
+      } else next = 0;
+      await client.query(
+        `INSERT INTO settings(key,value) VALUES('catalog_sync_scheduler',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()`,
+        [
+          JSON.stringify({
+            status,
+            lastError,
+            nextRunAt: next ? new Date(next).toISOString() : null,
+            lastHeartbeatAt: new Date(now).toISOString(),
+            lastSuccessAt,
+            lastRunStatus: latest?.status ?? null,
+            appliedIntervalSeconds: seconds,
+            lastEnqueuedAt: previous.lastEnqueuedAt ?? null,
+          }),
+        ],
+      );
+    } finally {
+      if (locked)
+        await client
+          .query('SELECT pg_advisory_unlock(73100003,hashtext(current_schema()))')
+          .catch(() => {});
+      client.release();
+    }
+  }
+  async function safeTick() {
+    try {
+      await tick();
+    } catch {
+      // A DB outage must not terminate Worker or expose connection/credential text.
+      console.error(
+        JSON.stringify({ service: 'catalog-scheduler', code: 'SCHEDULER_DB_UNAVAILABLE' }),
+      );
+    }
+  }
+  return {
+    tick,
+    start(): Promise<void> {
+      if (lifetime) return lifetime;
+      lifetime = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      active = safeTick();
+      task = cron.schedule(
+        '*/10 * * * * *',
+        async () => {
+          active = safeTick();
+          await active;
+        },
+        { noOverlap: true },
+      );
+      return lifetime;
+    },
+    async stop() {
+      stopped = true;
+      await task?.destroy();
+      await active;
+      finish?.();
+    },
+  };
+}
+
+export function catalogJobHandler(options: SchedulerOptions) {
+  return async (job: ClaimedJob) => {
+    if (!options.sync) {
+      await failJob(options.pool, job, 'SUPPLIER_CONFIG_OR_CONSENT_MISSING');
+      return;
+    }
+    const runId = job.payload.runId;
+    const input = job.payload.input as SyncInput;
+    if (
+      typeof runId !== 'string' ||
+      !input ||
+      !['FULL', 'PARTIAL', 'PRODUCT', 'BALANCE'].includes(input.kind)
+    ) {
+      await failJob(options.pool, job, 'INVALID_CATALOG_JOB');
+      return;
+    }
+    await options.sync.executeQueued(runId, input);
+    const run = (await options.repository.runs(runId))[0];
+    if (run?.status !== 'SUCCEEDED')
+      await failJob(options.pool, job, run?.errorCode ?? 'CATALOG_SYNC_FAILED');
+  };
+}

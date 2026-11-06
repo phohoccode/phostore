@@ -548,7 +548,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       body: JSON.stringify(patch),
       signal: options?.signal,
     });
-    if (!settings?.values || typeof settings.values.salesMaintenance !== 'boolean') throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
+    if (!settings?.values || typeof settings.values.salesMaintenance !== 'boolean' || typeof settings.values.catalogSyncIntervalSeconds !== 'number') throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
     return settings;
   }
 }

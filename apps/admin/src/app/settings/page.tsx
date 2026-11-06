@@ -1,13 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  RefreshCw,
-  CheckCircle2,
-  XCircle,
-  AlertTriangle,
-  Lock,
-} from 'lucide-react';
+import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Lock } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { SettingsLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
@@ -26,6 +20,7 @@ export default function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AdminSettingsDto | null>(null);
   const [salesMaintenance, setSalesMaintenance] = useState(false);
+  const [catalogInterval, setCatalogInterval] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const saveLock = React.useRef(false);
 
@@ -38,6 +33,7 @@ export default function SettingsPage() {
         if (signal?.aborted) return;
         setSettings(data);
         if (data.values) setSalesMaintenance(data.values.salesMaintenance);
+        if (data.values) setCatalogInterval(data.values.catalogSyncIntervalSeconds);
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -47,7 +43,7 @@ export default function SettingsPage() {
         setIsLoading(false);
       }
     },
-    [dataProvider, handleAuthError]
+    [dataProvider, handleAuthError],
   );
 
   useEffect(() => {
@@ -59,14 +55,42 @@ export default function SettingsPage() {
   }, [fetchSettings]);
 
   const flags = settings?.values;
+  const scheduler = flags?.catalogScheduler;
+  const schedulerStale =
+    !scheduler?.lastHeartbeatAt || Date.now() - Date.parse(scheduler.lastHeartbeatAt) > 45000;
+  const schedulePending =
+    Boolean(flags?.catalogSyncIntervalSeconds) &&
+    scheduler?.appliedIntervalSeconds !== flags?.catalogSyncIntervalSeconds;
+  const schedulerText =
+    flags?.catalogSyncIntervalSeconds === 0
+      ? 'Đã tắt'
+      : schedulerStale && flags?.catalogSyncIntervalSeconds
+        ? 'Chưa thể tự đồng bộ. Kiểm tra dịch vụ Worker.'
+        : schedulePending
+          ? 'Chờ Worker xác nhận cấu hình mới.'
+          : scheduler?.status === 'RUNNING'
+            ? 'Đang đồng bộ'
+            : scheduler?.status === 'IDLE'
+              ? 'Sẵn sàng'
+              : scheduler?.status === 'DISABLED'
+                ? 'Đã tắt'
+                : scheduler?.status === 'ERROR'
+                  ? 'Có lỗi đồng bộ. Kiểm tra kết nối nhà cung cấp.'
+                  : scheduler?.status === 'UNAVAILABLE'
+                    ? 'Chưa thể tự đồng bộ. Kiểm tra kết nối nhà cung cấp và dịch vụ Worker.'
+                    : 'Chưa xác định';
   const saveMaintenance = async () => {
     if (saveLock.current) return;
     saveLock.current = true;
     setIsSaving(true);
     try {
-      const updated = await dataProvider.updateSettings({ salesMaintenance });
+      const updated = await dataProvider.updateSettings({
+        salesMaintenance,
+        catalogSyncIntervalSeconds: catalogInterval,
+      });
       setSettings(updated);
       setSalesMaintenance(Boolean(updated.values?.salesMaintenance));
+      setCatalogInterval(updated.values?.catalogSyncIntervalSeconds ?? 0);
       notifications.success('settingsSave');
     } catch (err) {
       if (handleAuthError(err)) return;
@@ -87,9 +111,7 @@ export default function SettingsPage() {
         {/* Header & Refresh */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
           <div>
-            <h3 className="text-sm font-semibold text-slate-800">
-              Cờ Vận hành & Cấu hình Runtime
-            </h3>
+            <h3 className="text-sm font-semibold text-slate-800">Cờ Vận hành & Cấu hình Runtime</h3>
             <p className="text-xs text-slate-400 mt-0.5">
               Các cờ bên dưới phản ánh cấu hình runtime hiện tại của máy chủ.
             </p>
@@ -101,7 +123,9 @@ export default function SettingsPage() {
             disabled={isLoading}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+            />
             <span>Làm mới</span>
           </button>
         </div>
@@ -124,10 +148,13 @@ export default function SettingsPage() {
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-3">
               <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <p className="font-semibold text-slate-800">Chính sách Bảo mật & Tính toàn vẹn Cấu hình:</p>
+                <p className="font-semibold text-slate-800">
+                  Chính sách Bảo mật & Tính toàn vẹn Cấu hình:
+                </p>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Để đảm bảo an toàn, Dashboard Admin không hiển thị và không sửa đổi các bí mật bảo mật (API keys, Telegram bot tokens, database credentials, payOS keys).
-                  Các cờ bên dưới phản ánh trạng thái runtime hiện tại của hệ thống.
+                  Để đảm bảo an toàn, Dashboard Admin không hiển thị và không sửa đổi các bí mật bảo
+                  mật (API keys, Telegram bot tokens, database credentials, payOS keys). Các cờ bên
+                  dưới phản ánh trạng thái runtime hiện tại của hệ thống.
                 </p>
               </div>
             </div>
@@ -138,7 +165,9 @@ export default function SettingsPage() {
               <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">Bán hàng trên Bot Telegram</span>
+                    <span className="text-xs font-semibold text-slate-900">
+                      Bán hàng trên Bot Telegram
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Cho phép khách hàng tạo đơn và thanh toán trên Bot Telegram.
@@ -163,15 +192,27 @@ export default function SettingsPage() {
               <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">Chế độ Bảo trì Bán hàng</span>
+                    <span className="text-xs font-semibold text-slate-900">
+                      Chế độ Bảo trì Bán hàng
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Khi bật, bot sẽ thông báo bảo trì và tạm dừng nhận thanh toán mới.
                   </p>
                 </div>
 
-                <button type="button" role="switch" aria-checked={salesMaintenance} onClick={() => setSalesMaintenance((value) => !value)} disabled={isSaving} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${salesMaintenance ? 'bg-amber-500' : 'bg-slate-300'}`} aria-label="Bật tắt bảo trì bán hàng">
-                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${salesMaintenance ? 'translate-x-6' : 'translate-x-1'}`} />
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={salesMaintenance}
+                  onClick={() => setSalesMaintenance((value) => !value)}
+                  disabled={isSaving}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${salesMaintenance ? 'bg-amber-500' : 'bg-slate-300'}`}
+                  aria-label="Bật tắt bảo trì bán hàng"
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${salesMaintenance ? 'translate-x-6' : 'translate-x-1'}`}
+                  />
                 </button>
               </div>
 
@@ -179,7 +220,9 @@ export default function SettingsPage() {
               <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">Mua sỉ thật qua SumiStore</span>
+                    <span className="text-xs font-semibold text-slate-900">
+                      Mua sỉ thật qua SumiStore
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Gửi yêu cầu mua và trừ số dư ví thật đối tác SumiStore qua API POST.
@@ -207,7 +250,8 @@ export default function SettingsPage() {
                     <span className="text-xs font-semibold text-slate-900">Thanh toán payOS</span>
                   </div>
                   <p className="text-xs text-slate-500">
-                    Thu tiền thật qua tài khoản ngân hàng thật (Hiện bị chặn bởi chính sách Telegram Stars).
+                    Thu tiền thật qua tài khoản ngân hàng thật (Hiện bị chặn bởi chính sách Telegram
+                    Stars).
                   </p>
                 </div>
                 <div>
@@ -229,7 +273,9 @@ export default function SettingsPage() {
               <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">Telegram Bot Polling</span>
+                    <span className="text-xs font-semibold text-slate-900">
+                      Telegram Bot Polling
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Chế độ nhận tin nhắn từ Telegram qua long-polling nội bộ.
@@ -239,7 +285,7 @@ export default function SettingsPage() {
                   {flags.botPollingEnabled ? (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                     Đang bật
+                      Đang bật
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
@@ -254,24 +300,62 @@ export default function SettingsPage() {
               <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">Chu kỳ Đồng bộ Danh mục</span>
+                    <span className="text-xs font-semibold text-slate-900">
+                      Chu kỳ Đồng bộ Danh mục
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Khoảng thời gian tự động đồng bộ giá và tồn kho từ đối tác SumiStore.
                   </p>
                 </div>
                 <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-xl">
-                  {flags.catalogSyncIntervalSeconds > 0
-                    ? `${flags.catalogSyncIntervalSeconds} giây`
-                    : 'Tắt tự động (Chỉ đồng bộ thủ công)'}
+                  <select
+                    aria-label="Chu kỳ tự đồng bộ danh mục"
+                    value={catalogInterval}
+                    onChange={(event) => setCatalogInterval(Number(event.target.value))}
+                    disabled={isSaving}
+                    className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-xl border-0"
+                  >
+                    <option value={0}>Tắt tự động</option>
+                    <option value={300}>Mỗi 5 phút</option>
+                    <option value={600}>Mỗi 10 phút</option>
+                    <option value={900}>Mỗi 15 phút</option>
+                    <option value={1800}>Mỗi 30 phút</option>
+                    <option value={3600}>Mỗi 60 phút</option>
+                  </select>
                 </div>
               </div>
 
               {/* Supplier Data Max Age */}
+              <div
+                className="p-2 sm:px-5 sm:pb-5 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1"
+                aria-label="Trạng thái tự đồng bộ"
+              >
+                <span>Trạng thái Worker: {schedulerText}</span>
+                {scheduler?.lastSuccessAt && (
+                  <span>Thành công gần nhất: {formatShortDateTimeVi(scheduler.lastSuccessAt)}</span>
+                )}
+                {scheduler?.lastRunStatus && (
+                  <span>
+                    Kết quả lần cuối:{' '}
+                    {scheduler.lastRunStatus === 'SUCCEEDED'
+                      ? 'Thành công'
+                      : scheduler.lastRunStatus === 'FAILED'
+                        ? 'Có lỗi'
+                        : 'Đang xử lý'}
+                  </span>
+                )}
+                {!schedulerStale && !schedulePending && scheduler?.nextRunAt && (
+                  <span>Lần tiếp theo: {formatShortDateTimeVi(scheduler.nextRunAt)}</span>
+                )}
+              </div>
+
               <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">Hạn Freshness Dữ liệu Đối tác</span>
+                    <span className="text-xs font-semibold text-slate-900">
+                      Hạn Freshness Dữ liệu Đối tác
+                    </span>
                   </div>
                   <p className="text-xs text-slate-500">
                     Thời gian tối đa trước khi dữ liệu giá/tồn kho đối tác bị coi là cũ (stale).
@@ -284,7 +368,16 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex items-center justify-end gap-3">
-              <button type="button" onClick={saveMaintenance} disabled={isSaving || salesMaintenance === flags.salesMaintenance} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold disabled:opacity-50">
+              <button
+                type="button"
+                onClick={saveMaintenance}
+                disabled={
+                  isSaving ||
+                  (salesMaintenance === flags.salesMaintenance &&
+                    catalogInterval === flags.catalogSyncIntervalSeconds)
+                }
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold disabled:opacity-50"
+              >
                 {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
               </button>
             </div>

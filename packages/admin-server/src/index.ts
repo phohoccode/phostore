@@ -416,6 +416,8 @@ export class AdminServerClient {
   async updateSettings(patch: AdminSettingsPatch): Promise<AdminSettingsDto> {
     if (typeof patch.salesMaintenance !== 'boolean')
       throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
+    if (patch.catalogSyncIntervalSeconds !== undefined && ![0, 300, 600, 900, 1800, 3600].includes(patch.catalogSyncIntervalSeconds))
+      throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
     return this.request('PATCH', '/admin/settings', undefined, patch);
   }
 }

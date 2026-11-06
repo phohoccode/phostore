@@ -4,7 +4,10 @@ import { createSupplierAdapter, LiveCatalogSource } from '@sumistore/sumistore';
 import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
 
-export function createCatalogRuntime(input: NodeJS.ProcessEnv = process.env) {
+export function createCatalogRuntime(
+  input: NodeJS.ProcessEnv = process.env,
+  options: { durable?: boolean } = {},
+) {
   const env = parseEnv(input);
   const pool = createRuntimePool(input, {
     connectionTimeoutMillis: 3000,
@@ -21,13 +24,18 @@ export function createCatalogRuntime(input: NodeJS.ProcessEnv = process.env) {
   let syncDisabledReason: string | null = null;
   try {
     const source = new LiveCatalogSource(createSupplierAdapter(input));
-    sync = new CatalogSync(pool, source, {
-      batchSize: env.CATALOG_SYNC_BATCH_SIZE,
-      maxPages: env.CATALOG_SYNC_MAX_PAGES,
-      timeoutMs: env.CATALOG_SYNC_TIMEOUT_MS,
-      lowBalanceVnd: env.SUPPLIER_LOW_BALANCE_THRESHOLD_VND,
-      maxMissingBps: env.CATALOG_MAX_MISSING_BPS,
-    });
+    sync = new CatalogSync(
+      pool,
+      source,
+      {
+        batchSize: env.CATALOG_SYNC_BATCH_SIZE,
+        maxPages: env.CATALOG_SYNC_MAX_PAGES,
+        timeoutMs: env.CATALOG_SYNC_TIMEOUT_MS,
+        lowBalanceVnd: env.SUPPLIER_LOW_BALANCE_THRESHOLD_VND,
+        maxMissingBps: env.CATALOG_MAX_MISSING_BPS,
+      },
+      options.durable === true,
+    );
   } catch {
     syncDisabledReason = 'SUPPLIER_CONFIG_OR_CONSENT_MISSING';
   }

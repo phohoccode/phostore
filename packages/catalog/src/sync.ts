@@ -22,6 +22,7 @@ export type SyncInput = {
   search?: string | undefined;
   categoryId?: string | undefined;
   inStockOnly?: boolean | undefined;
+  trigger?: 'manual' | 'scheduled' | 'startup' | undefined;
 };
 export type SyncPolicy = {
   batchSize: number;
@@ -38,6 +39,7 @@ export class CatalogSync {
     private readonly pool: Pool,
     private readonly source: CatalogSource,
     private readonly policy: SyncPolicy,
+    private readonly durable = false,
   ) {
     if (
       !Number.isInteger(policy.batchSize) ||
@@ -62,6 +64,7 @@ export class CatalogSync {
     if (input.kind === 'PRODUCT' && !input.productId)
       throw new CatalogError('PRODUCT_ID_REQUIRED', 400);
     if (this.abort.signal.aborted) throw new CatalogError('SYNC_SHUTTING_DOWN', 503);
+    if (this.durable) return this.enqueue(input, actor);
     const client = await this.pool.connect();
     let locked = false;
     try {
@@ -71,13 +74,21 @@ export class CatalogSync {
         ])
       ).rows[0].locked as boolean;
       if (!locked) throw new CatalogError('SYNC_ALREADY_RUNNING');
+      if (
+        (
+          await client.query(
+            "SELECT 1 FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING') LIMIT 1",
+          )
+        ).rowCount
+      )
+        throw new CatalogError('SYNC_ALREADY_RUNNING');
       await client.query(
         "UPDATE catalog_sync_runs SET status='FAILED',error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
       );
       const row = (
         await client.query(
-          'INSERT INTO catalog_sync_runs(kind,actor_subject) VALUES($1,$2) RETURNING id',
-          [input.kind, actor],
+          'INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES($1,$2,$3) RETURNING id',
+          [input.kind, actor, input.trigger ?? 'manual'],
         )
       ).rows[0];
       const id = row.id as string;
@@ -99,6 +110,76 @@ export class CatalogSync {
         await client.query('SELECT pg_advisory_unlock($1,hashtext(current_schema()))', [lockId]);
       client.release();
       throw error;
+    }
+  }
+  private async enqueue(input: SyncInput, actor: string): Promise<string> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const locked = (
+        await client.query(
+          'SELECT pg_try_advisory_xact_lock($1,hashtext(current_schema())) AS locked',
+          [lockId],
+        )
+      ).rows[0].locked;
+      if (
+        !locked ||
+        (
+          await client.query(
+            "SELECT 1 FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING') LIMIT 1",
+          )
+        ).rowCount
+      )
+        throw new CatalogError('SYNC_ALREADY_RUNNING');
+      // The advisory lock proves no direct executor is alive. Preserve durable
+      // jobs above, and recover only an orphan left by the former API process.
+      await client.query(
+        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp() WHERE status='RUNNING'",
+      );
+      const id = (
+        await client.query(
+          'INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES($1,$2,$3) RETURNING id',
+          [input.kind, actor, input.trigger ?? 'manual'],
+        )
+      ).rows[0].id as string;
+      await client.query(
+        "INSERT INTO worker_jobs(kind,dedupe_key,payload) VALUES('CATALOG_SYNC',$1,$2::jsonb)",
+        [`catalog:${id}`, JSON.stringify({ runId: id, input })],
+      );
+      await client.query(
+        "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('CATALOG_SYNC_REQUESTED','catalog_sync_run',$1,$2,jsonb_build_object('kind',$3::text))",
+        [id, actor, input.kind],
+      );
+      await client.query('COMMIT');
+      return id;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  /** Worker executes an already persisted job. A committed snapshot is never replayed. */
+  async executeQueued(id: string, input: SyncInput): Promise<void> {
+    const client = await this.pool.connect();
+    let locked = false;
+    try {
+      locked = (
+        await client.query('SELECT pg_try_advisory_lock($1,hashtext(current_schema())) AS locked', [
+          lockId,
+        ])
+      ).rows[0].locked as boolean;
+      if (!locked) throw new CatalogError('SYNC_ALREADY_RUNNING');
+      const row = (await client.query('SELECT status FROM catalog_sync_runs WHERE id=$1', [id]))
+        .rows[0];
+      if (!row) throw new CatalogError('SYNC_RUN_NOT_FOUND', 404);
+      if (row.status === 'RUNNING') await this.execute(client, id, input);
+    } finally {
+      if (locked)
+        await client
+          .query('SELECT pg_advisory_unlock($1,hashtext(current_schema()))', [lockId])
+          .catch(() => {});
+      client.release();
     }
   }
   async drain(): Promise<void> {
@@ -190,7 +271,7 @@ export class CatalogSync {
               : 'SYNC_INTERNAL_ERROR';
       await client
         .query(
-          "UPDATE catalog_sync_runs SET status='FAILED',error_code=$2,completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1",
+          "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code=$2,completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1",
           [id, code],
         )
         .catch(() => {});
@@ -214,9 +295,21 @@ export class CatalogSync {
         [externalId, name],
       );
     }
+    let inserted = 0,
+      updated = 0,
+      unchanged = 0;
     for (const p of products) {
       signal.throwIfAborted();
       const fingerprint = createHash('sha256').update(JSON.stringify(p)).digest('hex');
+      const prior = (
+        await client.query(
+          'SELECT payload_fingerprint FROM supplier_products WHERE supplier_product_id=$1',
+          [p.externalId],
+        )
+      ).rows[0];
+      if (!prior) inserted++;
+      else if (prior.payload_fingerprint === fingerprint) unchanged++;
+      else updated++;
       const result = await client.query(
         `INSERT INTO supplier_products(supplier_product_id,external_category_id,category_id,name,description,cost_price_vnd,stock_qty,stock_status,supplier_active,payload_fingerprint,last_seen_run_id,synced_at,raw_metadata)
         VALUES($1,$2,(SELECT id FROM categories WHERE supplier_category_id=$2),$3,$4,$5,$6,$7,$8,$9,$10,now(),'{}')
@@ -274,6 +367,10 @@ export class CatalogSync {
     await client.query(
       'UPDATE catalog_sync_runs SET products_seen=$2,products_written=$2,categories_seen=$3,unavailable_count=$4 WHERE id=$1',
       [id, products.length, categoryMap.size, unavailable],
+    );
+    await client.query(
+      'UPDATE catalog_sync_runs SET inserted_count=$2,updated_count=$3,unchanged_count=$4 WHERE id=$1',
+      [id, inserted, updated, unchanged],
     );
   }
 }

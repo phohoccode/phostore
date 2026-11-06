@@ -88,5 +88,10 @@ export type CatalogSyncRunDto = {
   unavailableCount: number;
   errorCode: string | null;
   durationMs: number | null;
+  trigger?: 'manual' | 'scheduled' | 'startup';
+  insertedCount?: number;
+  updatedCount?: number;
+  unchangedCount?: number;
+  failedCount?: number;
 };
 export type AdminEnvelope<T> = { data: T; requestId: string };

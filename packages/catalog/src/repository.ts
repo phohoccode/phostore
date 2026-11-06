@@ -344,6 +344,11 @@ export class CatalogRepository {
       unavailableCount: r.unavailable_count,
       errorCode: r.error_code,
       durationMs: r.duration_ms,
+      trigger: r.trigger_source ?? 'manual',
+      insertedCount: r.inserted_count ?? 0,
+      updatedCount: r.updated_count ?? 0,
+      unchangedCount: r.unchanged_count ?? 0,
+      failedCount: r.failed_count ?? 0,
     }));
   }
   async health() {

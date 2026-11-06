@@ -115,6 +115,15 @@ export type AdminOverviewDto = {
   dataUpdatedAt: string;
 };
 
+export type CatalogSchedulerDto = {
+  status: 'UNKNOWN' | 'DISABLED' | 'RUNNING' | 'IDLE' | 'ERROR' | 'UNAVAILABLE';
+  lastHeartbeatAt: string | null;
+  nextRunAt: string | null;
+  lastError: string | null;
+  lastSuccessAt?: string | null;
+  lastRunStatus?: string | null;
+  appliedIntervalSeconds?: number;
+};
 export type AdminSettingsDto = {
   available: boolean;
   values: {
@@ -125,12 +134,14 @@ export type AdminSettingsDto = {
     botPollingEnabled: boolean;
     catalogSyncIntervalSeconds: number;
     supplierDataMaxAgeSeconds: number;
+    catalogScheduler?: CatalogSchedulerDto;
   } | null;
   updatedAt: string | null;
 };
 
 export type AdminSettingsPatch = {
   salesMaintenance: boolean;
+  catalogSyncIntervalSeconds?: number;
 };
 
 export type AdminRangeQuery = { from?: string; to?: string };

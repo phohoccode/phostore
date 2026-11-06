@@ -175,15 +175,31 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
       return reply
         .code(403)
         .send({ error: { code: 'ADMIN_OWNER_REQUIRED' }, requestId: request.id });
-    const parsed = z.object({ salesMaintenance: z.boolean() }).strict().safeParse(request.body);
+    const parsed = z
+      .object({
+        salesMaintenance: z.boolean(),
+        catalogSyncIntervalSeconds: z
+          .number()
+          .int()
+          .refine((value) => [0, 300, 600, 900, 1800, 3600].includes(value)),
+      })
+      .partial({ catalogSyncIntervalSeconds: true })
+      .strict()
+      .safeParse(request.body);
     if (!parsed.success || !options.updateSettings)
       return reply.code(parsed.success ? 503 : 400).send({
         error: { code: parsed.success ? 'SETTINGS_WRITE_UNAVAILABLE' : 'INVALID_SETTINGS_PATCH' },
         requestId: request.id,
       });
     try {
+      const patch: AdminSettingsPatch = {
+        salesMaintenance: parsed.data.salesMaintenance,
+        ...(parsed.data.catalogSyncIntervalSeconds === undefined
+          ? {}
+          : { catalogSyncIntervalSeconds: parsed.data.catalogSyncIntervalSeconds }),
+      };
       return {
-        data: await options.updateSettings(parsed.data, request.adminIdentity.subject),
+        data: await options.updateSettings(patch, request.adminIdentity.subject),
         requestId: request.id,
       };
     } catch {
