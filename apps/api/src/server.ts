@@ -253,6 +253,20 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     }
     return reply.code(503).send({ error: 'telegram_processing_unavailable' });
   });
+  // payOS redirects are informational only. They never confirm payment; the
+  // signed webhook remains the sole source of PAID state.
+  app.get('/payment/success', async (_request: FastifyRequest, reply) =>
+    reply
+      .type('text/plain; charset=utf-8')
+      .send('Bạn đã quay lại cửa hàng. Hãy mở Bot để kiểm tra trạng thái đơn hàng.'),
+  );
+  app.get('/payment/cancel', async (_request: FastifyRequest, reply) =>
+    reply
+      .type('text/plain; charset=utf-8')
+      .send(
+        'Thanh toán chưa được xác nhận. Hãy kiểm tra trạng thái đơn trong Bot trước khi thanh toán lại.',
+      ),
+  );
   app.post('/webhooks/payos', async (_request: FastifyRequest, reply) => {
     if (options.payments?.enabled) {
       try {

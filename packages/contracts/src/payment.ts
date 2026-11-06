@@ -22,6 +22,7 @@ export type PaymentView = {
   policy: PaymentPolicy;
   checkoutUrl?: string;
   qrPayload?: string;
+  transferDescription?: string;
 };
 export type AdminPaymentListItem = PaymentView & {
   id: string;

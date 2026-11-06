@@ -140,7 +140,7 @@ export function confirmation(
     .row()
     .text('🏠 Menu chính', 'home');
   return {
-    text: `${message ? `⚠️ ${message}\n\n` : ''}🧾 Xác nhận đơn hàng\n\n${clip(p.title, 200)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.totalVnd)}\n\nChưa tạo đơn hàng, chưa thu tiền. Giá và tồn kho sẽ được kiểm tra lại.\n${paymentEnabled ? '' : 'Thanh toán hàng số trong Telegram sử dụng Stars. Cửa hàng chưa cấu hình giá Stars cho bước thanh toán.'}`,
+    text: `${message ? `⚠️ ${message}\n\n` : ''}🧾 Xác nhận đơn hàng\n\n${clip(p.title, 200)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.totalVnd)}\n\nChưa tạo đơn hàng, chưa thu tiền. Giá và tồn kho sẽ được kiểm tra lại.\n${paymentEnabled ? '' : 'Thanh toán tạm thời chưa sẵn sàng. Vui lòng quay lại sau hoặc liên hệ hỗ trợ.'}`,
     keyboard,
   };
 }
@@ -149,7 +149,7 @@ export const expiredDraft = (): Screen => ({
   keyboard: navigation(),
 });
 export const wallet = (): Screen => ({
-  text: 'Cửa hàng chưa hỗ trợ ví VNĐ hoặc nạp tiền trong Bot. Hàng số trong Telegram được thanh toán bằng Stars tại từng đơn. Bạn có thể xem số dư Stars trong cài đặt Telegram.',
+  text: 'Cửa hàng chưa hỗ trợ ví VNĐ hoặc nạp tiền trong Bot. Vui lòng chọn sản phẩm và thanh toán theo từng đơn khi có hướng dẫn.',
   keyboard: navigation('home'),
 });
 export function preview(p: CustomerPreview, testQr = false): Screen {
@@ -163,15 +163,15 @@ export const unavailable = (): Screen => ({
   keyboard: navigation('cats:1'),
 });
 export const help = (testQr = false): Screen => ({
-  text: `ℹ️ Hướng dẫn\n\n1. Chọn 🛍 Sản phẩm và danh mục.\n2. Xem thông tin, giá bán và tình trạng hàng.\n3. Nút Mua ngay mở bản xem trước.${testQr ? '\n4. Tại bản xem trước, Mua ngay · TEST QR tạo đơn thử và QR không dùng để chuyển khoản.' : ''}\n\nThanh toán và giao hàng thật chưa được kích hoạt. Không chuyển khoản theo yêu cầu từ tin nhắn lạ.\nDùng /orders để xem đơn của bạn, /support để được hỗ trợ, /terms để đọc điều khoản.`,
+  text: `ℹ️ Hướng dẫn\n\n1. Chọn 🛍 Sản phẩm và danh mục.\n2. Xem thông tin, giá bán và tình trạng hàng.\n3. Bấm Mua ngay, chọn số lượng và kiểm tra tổng tiền.\n4. Khi nút Thanh toán sẵn sàng, làm theo hướng dẫn trên đơn.${testQr ? '\n🧪 QR TEST không dùng để chuyển khoản.' : ''}\n\nChỉ thanh toán QR của đúng đơn và trong thời hạn. Đơn được cập nhật sau khi xác nhận thanh toán. Không chuyển khoản theo yêu cầu từ tin nhắn lạ.\nDùng /orders để xem đơn của bạn, /support để được hỗ trợ, /terms để đọc điều khoản.`,
   keyboard: navigation('home'),
 });
 export const support = (content: StoreContent, payment = false): Screen => ({
-  text: `${payment ? '💬 Hỗ trợ thanh toán' : '💬 Hỗ trợ khách hàng'}\n\n${clip(content.support, 300)}\n${payment ? 'Thanh toán chưa được kích hoạt. Nếu có vấn đề với giao dịch trước đây, hãy cung cấp mã đơn cho hỗ trợ; không gửi mật khẩu, OTP hay thông tin thẻ.' : 'Vui lòng mô tả vấn đề và mã đơn nếu có. Không gửi mật khẩu, OTP hay thông tin thẻ.'}`,
+  text: `${payment ? '💬 Hỗ trợ thanh toán' : '💬 Hỗ trợ khách hàng'}\n\n${clip(content.support, 300)}\n${payment ? 'Nếu đã chuyển khoản nhưng đơn chưa cập nhật, hãy cung cấp mã đơn cho hỗ trợ và không thanh toán lại; không gửi mật khẩu, OTP hay thông tin thẻ.' : 'Vui lòng mô tả vấn đề và mã đơn nếu có. Không gửi mật khẩu, OTP hay thông tin thẻ.'}`,
   keyboard: navigation('home'),
 });
 export const terms = (content: StoreContent): Screen => ({
-  text: `📋 Điều khoản cửa hàng\n\n${clip(content.terms, 2600)}\n\nThanh toán và giao hàng chưa được kích hoạt trong phiên bản hiện tại.`,
+  text: `📋 Điều khoản cửa hàng\n\n${clip(content.terms, 2600)}\n\nTheo dõi trạng thái thanh toán và xử lý tại Đơn hàng. Liên hệ hỗ trợ kèm mã đơn nếu cần.`,
   keyboard: navigation('home'),
 });
 const stateText = {
@@ -192,7 +192,7 @@ export function orders(items: CustomerOrder[]): Screen {
               `${clip(o.publicCode, 60)} · ${stateText[o.state]}\n${clip(o.productTitle, 100)} · SL ${o.quantity} · ${vnd(o.amountVnd)}`,
           )
           .join('\n\n')}\n\nHiển thị tối đa 10 đơn gần nhất. Liên hệ /support nếu cần tra cứu thêm.`
-      : '📦 Bạn chưa có đơn hàng được ghi nhận.\nThanh toán chưa được kích hoạt. Cửa hàng không tạo đơn từ màn hình xem trước.',
+      : '📦 Bạn chưa có đơn hàng được ghi nhận.\nChọn sản phẩm và số lượng để bắt đầu. Cửa hàng không tạo đơn từ màn hình xem trước.',
     keyboard: navigation('home'),
   };
 }

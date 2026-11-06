@@ -3,6 +3,21 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 export const PLATFORM_POLICY = 'PLATFORM_COMPLIANCE_BLOCKED' as const;
+// Banks can prepend a routing reference (e.g. "CS31LXTMV75 ") to the
+// merchant's description. Only accept a separate prefix and the exact order text.
+export function payosDescriptionMatches(actual: string, requested: string) {
+  if (actual === requested) return true;
+  const suffix = ` ${requested}`;
+  return actual.endsWith(suffix) && /^[A-Za-z0-9]{1,32}$/.test(actual.slice(0, -suffix.length));
+}
+export class PayosCreateError extends Error {
+  constructor(
+    readonly stage:
+      'REQUEST_VALIDATION' | 'PROVIDER_REQUEST' | 'RESPONSE_VALIDATION' | 'RESPONSE_MISMATCH',
+  ) {
+    super(`PAYOS_CREATE_${stage}`);
+  }
+}
 export type PayosFact = {
   orderCode: number;
   linkId: string;
@@ -18,6 +33,7 @@ export interface QrPayosPort {
     orderCode: number;
     amount: number;
     paymentLinkId: string;
+    description: string;
     qrCode: string;
     checkoutUrl: string;
   }>;
@@ -82,6 +98,7 @@ const link = z.object({
   amount: integer,
   currency: z.literal('VND'),
   paymentLinkId: z.string().min(1).max(128),
+  description: z.string().min(1).max(25),
   qrCode: z.string().min(1).max(2048).startsWith('TEST_ONLY|'),
   checkoutUrl: testUrl,
 });
@@ -176,7 +193,11 @@ export class SdkQrTestAdapter implements QrPayosPort {
     const result = link.parse(
       await this.sdk.paymentRequests.create(req, { maxRetries: 0, timeout: 3000 }),
     );
-    if (result.orderCode !== req.orderCode || result.amount !== req.amount)
+    if (
+      result.orderCode !== req.orderCode ||
+      result.amount !== req.amount ||
+      result.description !== req.description
+    )
       throw new Error('PAYOS_RESPONSE_MISMATCH');
     return result;
   }
@@ -251,8 +272,10 @@ const liveLink = z.object({
   amount: integer,
   currency: z.literal('VND'),
   paymentLinkId: z.string().min(1).max(128),
+  // The 25-character limit applies to the request, before the bank adds its prefix.
+  description: z.string().min(1).max(100),
   status: z.string().min(1).max(32),
-  checkoutUrl: z.string().url(),
+  checkoutUrl: liveUrl,
   qrCode: z
     .string()
     .min(1)
@@ -277,15 +300,27 @@ export class LiveQrPayosAdapter implements QrPayosPort {
       throw new Error('PAYOS_LIVE_CREDENTIALS_REQUIRED');
   }
   async create(input: CreateQrRequest) {
-    const req = liveRequest.parse(input);
-    const result = liveLink.parse(
-      await this.sdk.paymentRequests.create(req, {
+    const parsed = liveRequest.safeParse(input);
+    if (!parsed.success) throw new PayosCreateError('REQUEST_VALIDATION');
+    const req = parsed.data;
+    let response: unknown;
+    try {
+      response = await this.sdk.paymentRequests.create(req, {
         maxRetries: 0,
         timeout: this.limits.timeoutMs,
-      }),
-    );
-    if (result.orderCode !== req.orderCode || result.amount !== req.amount)
-      throw new Error('PAYOS_RESPONSE_MISMATCH');
+      });
+    } catch {
+      throw new PayosCreateError('PROVIDER_REQUEST');
+    }
+    const validated = liveLink.safeParse(response);
+    if (!validated.success) throw new PayosCreateError('RESPONSE_VALIDATION');
+    const result = validated.data;
+    if (
+      result.orderCode !== req.orderCode ||
+      result.amount !== req.amount ||
+      !payosDescriptionMatches(result.description, req.description)
+    )
+      throw new PayosCreateError('RESPONSE_MISMATCH');
     return result;
   }
   async get(orderCode: number): Promise<PayosFact> {
@@ -380,6 +415,7 @@ export class SyntheticQrProvider implements QrPayosPort {
       orderCode: input.orderCode,
       amount: input.amount,
       paymentLinkId: id,
+      description: input.description,
       qrCode: `TEST_ONLY|NOT_A_BANK_PAYMENT|${input.orderCode}|${input.amount}`,
       checkoutUrl: `https://example.invalid/test/${input.orderCode}`,
     };

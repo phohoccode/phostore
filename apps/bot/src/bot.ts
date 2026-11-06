@@ -53,7 +53,7 @@ export async function registerMenu(bot: Bot): Promise<void> {
   await telegramCall(() => bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }));
 }
 const callbacks =
-  /^(home|orders|support|help|terms|paysupport|cats:[1-9][0-9]{0,3}|list:(all|c[A-Za-z0-9_-]{18}):[1-9][0-9]{0,3}|(detail|qty):p[A-Za-z0-9_-]{18}|q:[A-Za-z0-9_-]{24}:[1-9][0-9]{0,6}:([1-5]|custom|change|pay)|pay(check|cancel):[A-Za-z0-9_-]{24})$/;
+  /^(home|orders|support|help|terms|paysupport|cats:[1-9][0-9]{0,3}|list:(all|c[A-Za-z0-9_-]{18}):[1-9][0-9]{0,3}|(detail|qty):p[A-Za-z0-9_-]{18}|q:[A-Za-z0-9_-]{24}:[1-9][0-9]{0,6}:([1-5]|custom|change|pay)|pay(check|cancel|qr):[A-Za-z0-9_-]{24})$/;
 
 async function render(
   ctx: Context,
@@ -261,12 +261,14 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             : ui.support(content, data === 'paysupport'),
       );
     const [action, id, page, operation] = data.split(':');
-    if (action === 'paycheck' || action === 'paycancel') {
+    if (action === 'paycheck' || action === 'paycancel' || action === 'payqr') {
       if (!options.payments?.enabled) return show(ctx, ui.errorScreen());
       const payment =
-        action === 'paycheck'
-          ? await options.payments.check(id!, owner)
-          : await options.payments.cancel(id!, owner);
+        action === 'payqr'
+          ? await options.payments.status(id!, owner)
+          : action === 'paycheck'
+            ? await options.payments.check(id!, owner)
+            : await options.payments.cancel(id!, owner);
       return showPayment(ctx, options.payments, payment);
     }
     if (action === 'cats') return catalog(ctx, Number(id));
@@ -348,13 +350,6 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             : error instanceof PaymentError && error.code === 'SALES_MAINTENANCE'
               ? 'Cửa hàng đang bảo trì thanh toán. Vui lòng quay lại sau.'
               : 'Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.';
-        console.error(
-          JSON.stringify({
-            service: 'bot',
-            code: error instanceof PaymentError ? error.code : 'CHECKOUT_FAILED',
-            correlationId: randomUUID(),
-          }),
-        );
         await show(
           ctx,
           ui.confirmation(preview, draft, Boolean(options.payments?.enabled), message),

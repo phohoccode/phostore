@@ -32,12 +32,17 @@ describe('P04 Telegram QR presentation', () => {
     const payload = '00020101021238570010A000000727012700069704150113ENCODING_TEST6304ABCD';
     const png = PNG.sync.read(await qrPng(payload, 'LIVE'));
     assert.equal(decodeQr(new Uint8ClampedArray(png.data), png.width, png.height)?.data, payload);
-    const live = { ...view, mode: 'LIVE' as const };
+    const live = {
+      ...view,
+      mode: 'LIVE' as const,
+      transferDescription: `CS31LXTMV75 ${view.publicCode}`,
+    };
     assert.doesNotMatch(paymentCaption(live), /KHÔNG CHUYỂN KHOẢN/);
     assert.match(paymentCaption(live), /Đơn giá: 25\.000/);
     assert.match(paymentCaption(live), /Số lượng: 1/);
     assert.match(paymentCaption(live), /Tổng tiền: 25\.000/);
-    assert.ok(paymentCaption(live).includes(`Nội dung chuyển khoản: ${view.publicCode}`));
+    assert.ok(paymentCaption(live).includes(`Nội dung chuyển khoản: ${live.transferDescription}`));
+    assert.doesNotMatch(paymentCaption({ ...view, mode: 'LIVE' }), /Nội dung chuyển khoản:/);
     await assert.rejects(qrPng(view.qrPayload, 'LIVE'));
     let photoCalls = 0;
     let fallback = '';

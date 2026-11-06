@@ -1,8 +1,8 @@
-import test from 'node:test';
+import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { loadEnvFile } from '@sumistore/config';
-import { createLocalPool } from './pool.js';
+import { isolatedTestDatabase } from './testing.js';
 import { claimJob, completeJob, enqueueJob, heartbeat, recoverExpiredJobs } from './queue.js';
 
 loadEnvFile();
@@ -14,8 +14,15 @@ if (!hasDb) {
   process.exitCode = 2;
 }
 if (hasDb) {
+  let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
+  before(async () => {
+    db = await isolatedTestDatabase();
+  });
+  after(async () => {
+    await db?.close();
+  });
   test('queue dedupe and two concurrent claims yield one owner', async () => {
-    const pool = createLocalPool();
+    const pool = db.pool;
     const key = randomUUID();
     try {
       const first = await enqueueJob(pool, { kind: 'DELIVERY', dedupeKey: key });
@@ -32,11 +39,10 @@ if (hasDb) {
       assert.equal(await completeJob(pool, winner), true);
     } finally {
       await pool.query('DELETE FROM worker_jobs WHERE dedupe_key=$1', [key]);
-      await pool.end();
     }
   });
   test('expired purchase lease enters reconciliation and cannot be claimed for purchase again', async () => {
-    const pool = createLocalPool();
+    const pool = db.pool;
     const key = randomUUID();
     try {
       const job = await enqueueJob(pool, { kind: 'PURCHASE', dedupeKey: key });
@@ -54,11 +60,10 @@ if (hasDb) {
       assert.equal(await claimJob(pool, 'next', ['PURCHASE'], 60), null);
     } finally {
       await pool.query('DELETE FROM worker_jobs WHERE dedupe_key=$1', [key]);
-      await pool.end();
     }
   });
   test('lease fencing prevents heartbeat and completion from a different generation', async () => {
-    const pool = createLocalPool();
+    const pool = db.pool;
     const key = randomUUID();
     try {
       await enqueueJob(pool, { kind: 'DELIVERY', dedupeKey: key });
@@ -80,11 +85,10 @@ if (hasDb) {
       assert.equal(await completeJob(pool, reclaimed), true);
     } finally {
       await pool.query('DELETE FROM worker_jobs WHERE dedupe_key=$1', [key]);
-      await pool.end();
     }
   });
   test('real database enforces identity, money, transition and RLS constraints', async () => {
-    const pool = createLocalPool();
+    const pool = db.pool;
     const client = await pool.connect();
     const key = randomUUID();
     await client.query('BEGIN');
@@ -184,7 +188,7 @@ if (hasDb) {
         '23514',
       );
       await client.query('CREATE ROLE p01_rls_test_reader NOLOGIN');
-      await client.query('GRANT USAGE ON SCHEMA public TO p01_rls_test_reader');
+      await client.query(`GRANT USAGE ON SCHEMA ${db.schema} TO p01_rls_test_reader`);
       await client.query('GRANT SELECT ON orders,payments,fulfillments TO p01_rls_test_reader');
       await client.query('SET LOCAL ROLE p01_rls_test_reader');
       const rows = await client.query('SELECT * FROM orders');
@@ -197,7 +201,6 @@ if (hasDb) {
     } finally {
       await client.query('ROLLBACK');
       client.release();
-      await pool.end();
     }
   });
 }

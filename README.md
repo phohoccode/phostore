@@ -64,6 +64,8 @@ Start API, Admin, Bot, and Worker together from the repository root:
 pnpm dev
 ```
 
+`pnpm dev` first removes every workspace's `dist` and TypeScript build cache plus the Admin build directory (`.next`, or `ADMIN_BUILD_DIR=.next-<name>` when set), then rebuilds the entire workspace. The four development processes start only after the build succeeds. Use `pnpm run rebuild` to run just the clean build.
+
 Logs are prefixed with each app's name. Press `Ctrl+C` to stop all four processes.
 API, Bot, Worker, and catalog runtime use `DATABASE_URL` from the local DB setup above.
 

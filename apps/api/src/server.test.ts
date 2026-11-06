@@ -167,6 +167,12 @@ test('webhooks and checkout remain disabled; Telegram secret is checked', async 
       (await app.inject({ method: 'POST', url: '/checkout', payload: {} })).statusCode,
       503,
     );
+    const returned = await app.inject({ url: '/payment/success?code=00&id=provider-reference' });
+    assert.equal(returned.statusCode, 200);
+    assert.match(returned.body, /mở Bot để kiểm tra/);
+    const canceled = await app.inject({ url: '/payment/cancel?code=01' });
+    assert.equal(canceled.statusCode, 200);
+    assert.match(canceled.body, /chưa được xác nhận/);
   } finally {
     await app.close();
   }

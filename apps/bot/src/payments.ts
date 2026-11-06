@@ -17,17 +17,18 @@ const clean = (s: string) => s.replace(/[\r\n]/g, ' ').slice(0, 180);
 export function paymentCaption(p: PaymentView) {
   const summary = `${clean(p.title)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.amountVnd)}`;
   if (p.mode === 'LIVE')
-    return `${summary}\nMã đơn: ${p.publicCode}\nNội dung chuyển khoản: ${p.publicCode}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}`;
+    return `${summary}\nMã đơn: ${p.publicCode}${p.transferDescription ? `\nNội dung chuyển khoản: ${clean(p.transferDescription)}` : ''}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}`;
   return `🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: ${p.publicCode}\n${summary}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}\n\nQR chỉ chứa dữ liệu tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không quét để chuyển tiền. Chưa mở mua/giao hàng thật.`;
 }
 export function paymentKeyboard(p: PaymentView) {
   const k = new InlineKeyboard();
+  if (p.status === 'PENDING') k.text('📷 Gửi lại QR', `payqr:${p.token}`).row();
   if (['PENDING', 'CREATE_UNKNOWN', 'CREATE_PENDING'].includes(p.status))
     k.text('🔄 Kiểm tra thanh toán', `paycheck:${p.token}`)
       .row()
       .text('✖️ Hủy', `paycancel:${p.token}`)
       .row();
-  return k.text('📦 Đơn hàng', 'orders').text('🏠 Menu chính', 'home');
+  return k.text('📦 Quay lại đơn hàng', 'orders').text('🏠 Menu chính', 'home');
 }
 export async function qrPng(payload: string, mode: 'TEST' | 'LIVE' = 'TEST') {
   if (
@@ -57,7 +58,7 @@ export async function showPayment(ctx: Context, engine: PaymentEngine, p: Paymen
     } catch {
       // Reuse this intent on retry; a photo transport error must never recreate checkout.
       await ctx.reply(
-        `${paymentCaption(p)}\n\nChưa gửi được ảnh QR. Nhấn kiểm tra thanh toán để thử lại.`,
+        `${paymentCaption(p)}\n\nChưa gửi được ảnh QR. Nhấn Gửi lại QR để thử lại với cùng đơn thanh toán.`,
         { reply_markup: options.reply_markup },
       );
     }

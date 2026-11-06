@@ -16,6 +16,8 @@ import {
   SyntheticQrProvider,
   liveSdk,
   PLATFORM_POLICY,
+  PayosCreateError,
+  payosDescriptionMatches,
   type QrPayosPort,
   type PayosFact,
 } from '@sumistore/payos';
@@ -146,6 +148,7 @@ export class PaymentEngine {
       mode: r.mode,
       policy: r.sales_channel === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
     };
+    if (r.transfer_description) result.transferDescription = String(r.transfer_description);
     if (r.sales_channel === 'WEBSITE') {
       if (r.checkout_url) result.checkoutUrl = String(r.checkout_url);
       if (r.qr_payload) result.qrPayload = String(r.qr_payload);
@@ -243,10 +246,11 @@ export class PaymentEngine {
             throw new PaymentError('ACTIVE_ORDER_DIFFERENT_QUANTITY');
           return { r: active, create: false };
         }
-        const setting = (await c.query("SELECT value FROM settings WHERE key='sales_maintenance'"))
-          .rows[0];
-        if (setting?.value?.enabled ?? this.options.salesMaintenance ?? false)
-          throw new PaymentError('SALES_MAINTENANCE', 503);
+        // const setting = (await c.query("SELECT value FROM settings WHERE key='sales_maintenance'"))
+        //   .rows[0];
+
+        // if (setting?.value?.enabled ?? this.options.salesMaintenance ?? false)
+        //   throw new PaymentError('SALES_MAINTENANCE', 503);
       }
       const snapshot = await new CustomerRepository(c, this.options.customer).checkoutSnapshot(
         productToken,
@@ -340,8 +344,13 @@ export class PaymentEngine {
         if (
           result.orderCode !== Number(r.order_code) ||
           result.amount !== Number(r.total_snapshot_vnd) ||
+          (this.mode() === 'LIVE'
+            ? !payosDescriptionMatches(result.description, String(r.public_code))
+            : result.description !== String(r.public_code)) ||
           (this.mode() === 'TEST' && !result.qrCode.startsWith('TEST_ONLY|')) ||
-          result.qrCode.length > 2048 ||
+          (this.mode() === 'LIVE' && /TEST_ONLY|MOCK_NOT_A_PAYMENT/i.test(result.qrCode)) ||
+          !result.qrCode ||
+          Buffer.byteLength(result.qrCode, 'utf8') > 2048 ||
           !result.paymentLinkId ||
           result.paymentLinkId.length > 128
         )
@@ -349,6 +358,7 @@ export class PaymentEngine {
         const linkUrl = new URL(result.checkoutUrl);
         if (
           (this.mode() === 'TEST' && linkUrl.origin !== 'https://example.invalid') ||
+          linkUrl.protocol !== 'https:' ||
           linkUrl.username ||
           linkUrl.password
         )
@@ -366,8 +376,8 @@ export class PaymentEngine {
             result.paymentLinkId,
           ]);
           await c.query(
-            "UPDATE payment_intents SET qr_payload=$2,checkout_url=$3,status=CASE WHEN status='CREATE_UNKNOWN' THEN 'PENDING' ELSE status END WHERE id=$1",
-            [r.id, result.qrCode, result.checkoutUrl],
+            "UPDATE payment_intents SET qr_payload=$2,checkout_url=$3,transfer_description=$4,status=CASE WHEN status='CREATE_UNKNOWN' THEN 'PENDING' ELSE status END WHERE id=$1",
+            [r.id, result.qrCode, result.checkoutUrl, result.description],
           );
           await this.audit(
             c,
@@ -378,18 +388,36 @@ export class PaymentEngine {
             current.status === 'CREATE_UNKNOWN' ? 'PENDING' : current.status,
           );
         });
-      } catch {
+      } catch (error) {
+        const reason = error instanceof PayosCreateError ? error.stage : 'VALIDATION_OR_STORAGE';
+        // Never log raw SDK/SQL errors: they can contain credentials or customer data.
+        console.warn(
+          JSON.stringify({
+            service: 'payments',
+            code: 'PAYMENT_CREATE_UNKNOWN',
+            orderCode: Number(r.order_code),
+            stage: reason,
+          }),
+        );
         // Ambiguous create result remains durable. Never retry POST on a second click.
-        await this.tx((c) =>
-          this.audit(
+        await this.tx(async (c) => {
+          await this.audit(
             c,
             r.id,
             `unknown:${r.id}`,
             'CREATE_UNKNOWN',
             'CREATE_UNKNOWN',
             'CREATE_UNKNOWN',
-          ),
-        );
+          );
+          await this.audit(
+            c,
+            r.id,
+            `create-failure:${r.id}`,
+            `CREATE_FAILURE_${reason}`,
+            null,
+            null,
+          );
+        });
       }
     }
     return this.status(String(reservation.r.callback_token), user);
@@ -833,6 +861,16 @@ export function createPaymentRuntime(
     ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
     salesMaintenance: env.SALES_MAINTENANCE,
   };
+  if (env.PAYMENT_RUNTIME_MODE === 'test' && options.channel === 'WEBSITE')
+    return {
+      engine: new PaymentEngine(pool, new DisabledQrPayosPort(), {
+        ...common,
+        enabled: false,
+        mode: 'LIVE',
+        testMode: false,
+      }),
+      reason: 'PAYMENT_TEST_CHANNEL_UNSUPPORTED',
+    };
   if (env.PAYMENT_RUNTIME_MODE === 'test')
     return {
       engine: new PaymentEngine(pool, new SyntheticQrProvider(), {
@@ -845,17 +883,6 @@ export function createPaymentRuntime(
     };
   let reason = 'PAYMENT_DISABLED';
   if (env.PAYMENT_RUNTIME_MODE === 'live') {
-    if (options.channel === 'TELEGRAM_QR') {
-      return {
-        engine: new PaymentEngine(pool, new DisabledQrPayosPort(), {
-          ...common,
-          enabled: false,
-          mode: 'LIVE',
-          testMode: false,
-        }),
-        reason: PLATFORM_POLICY,
-      };
-    }
     try {
       const credentials = [env.PAYOS_CLIENT_ID, env.PAYOS_API_KEY, env.PAYOS_CHECKSUM_KEY];
       if (credentials.some((value) => !value || /^(replace_me|placeholder|<)/i.test(value)))

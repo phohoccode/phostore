@@ -214,6 +214,12 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
       400,
     );
     assert.equal((await payments.websiteStatus(views[2]!.token)).status, 'PENDING');
+    assert.equal(
+      (await app.inject({ url: '/payment/success?status=PAID&code=00' })).statusCode,
+      200,
+    );
+    assert.equal((await app.inject({ url: '/payment/cancel?status=CANCELLED' })).statusCode, 200);
+    assert.equal((await payments.websiteStatus(views[2]!.token)).status, 'PENDING');
     for (const response of await Promise.all(
       Array.from({ length: 12 }, () =>
         app.inject({ method: 'POST', url: '/webhooks/payos', payload: body }),
@@ -264,12 +270,80 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
       );
       assert.equal(Number(row.amount_vnd), Number(row.total_snapshot_vnd));
     }
+
+    // Production API uses a WEBSITE engine, but verified Telegram receipts share
+    // the same order-code space/inbox. They must reach Telegram's durable outbox.
+    const telegram = new PaymentEngine(
+      db.pool,
+      new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 }),
+      {
+        enabled: true,
+        mode: 'LIVE',
+        channel: 'TELEGRAM_QR',
+        testMode: false,
+        botTestMode: false,
+        testUserIds: [],
+        returnUrl: 'https://shop.example/return',
+        cancelUrl: 'https://shop.example/cancel',
+        customer,
+        now: () => now,
+      },
+    );
+    const repo = new CustomerRepository(db.pool, customer);
+    const currentProduct = (await repo.product(product.id))!;
+    const draft = await repo.drafts.start('101', '101', currentProduct);
+    const confirmed = (await repo.drafts.change(
+      '101',
+      '101',
+      draft,
+      'CONFIRM',
+      currentProduct,
+      3,
+    ))!;
+    const payment = await telegram.checkout(product.id, '101', 'telegram-api-fixture', 3, {
+      token: confirmed.token,
+      revision: confirmed.revision,
+      chat: '101',
+    });
+    assert.equal(payment.amountVnd, 36000);
+    const receipt = await signed(requests.length - 1, payment.amountVnd);
+    // signed() receives the explicit amount for this extra Telegram request.
+    const response = await app.inject({ method: 'POST', url: '/webhooks/payos', payload: receipt });
+    assert.equal(response.statusCode, 200);
+    assert.equal((await telegram.status(payment.token, '101')).status, 'PAID');
+    const delivered: string[] = [];
+    await telegram.notifications(async (owner, view) => {
+      delivered.push(`${owner}:${view.status}`);
+    });
+    assert.deepEqual(delivered, ['101:PAID']);
+    assert.equal(
+      (
+        await db.pool.query(
+          "SELECT count(*)::int n FROM payment_notifications WHERE status='PAID' AND sent_at IS NOT NULL",
+        )
+      ).rows[0]!.n,
+      1,
+    );
+    console.log(
+      JSON.stringify({
+        check: 'ISOLATED_TELEGRAM_WEBHOOK_VIA_WEBSITE_API',
+        requestId: response.headers['x-request-id'],
+        httpStatus: response.statusCode,
+        unitPriceVnd: payment.unitPriceVnd,
+        quantity: payment.quantity,
+        amountVnd: payment.amountVnd,
+        status: 'PAID',
+        telegramNotices: delivered.length,
+        providerPosts: requests.length,
+        externalProviderPosts: 0,
+      }),
+    );
   } finally {
     await app.close();
   }
 });
 
-test('runtime factory keeps website payOS independent of the blocked Telegram channel', async () => {
+test('runtime factory wires live payOS for both channels while preserving Telegram policy metadata', async () => {
   const env = {
     PAYMENT_RUNTIME_MODE: 'live' as const,
     PAYOS_CLIENT_ID: 'isolated-client',
@@ -293,7 +367,8 @@ test('runtime factory keeps website payOS independent of the blocked Telegram ch
   const telegram = createPaymentRuntime(db.pool, env, { channel: 'TELEGRAM_QR', customer });
   assert.equal(website.reason, null);
   assert.equal(website.engine.publicWebsiteCheckoutEnabled, true);
-  assert.equal(telegram.reason, 'PLATFORM_COMPLIANCE_BLOCKED');
-  assert.equal(telegram.engine.enabled, false);
+  assert.equal(telegram.reason, null);
+  assert.equal(telegram.engine.enabled, true);
   assert.equal(telegram.engine.publicWebsiteCheckoutEnabled, false);
+  assert.equal((await telegram.engine.health()).policy, 'PLATFORM_COMPLIANCE_BLOCKED');
 });

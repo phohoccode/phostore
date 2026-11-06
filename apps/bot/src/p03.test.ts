@@ -2,7 +2,9 @@ import test, { before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { GrammyError } from 'grammy';
+import { GrammyError, type InputFile } from 'grammy';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 import type { Update } from 'grammy/types';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository } from '@sumistore/catalog';
@@ -10,9 +12,15 @@ import { CustomerRepository } from '@sumistore/customer';
 import { createBot, registerMenu, BOT_COMMANDS, type BotRuntimeOptions } from './bot.js';
 import { pollingLock } from './polling-lock.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
+import { paymentCaption, paymentKeyboard } from './payments.js';
 import * as ui from './presenters.js';
 import { PaymentEngine } from '@sumistore/payments';
-import { SyntheticQrProvider } from '@sumistore/payos';
+import {
+  SyntheticQrProvider,
+  LiveQrPayosAdapter,
+  liveSdk,
+  type CreateQrRequest,
+} from '@sumistore/payos';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 let repo: CustomerRepository;
@@ -112,6 +120,7 @@ type Call = { method: string; payload: Record<string, unknown> };
 function setup(extra: Partial<BotRuntimeOptions> = {}) {
   const calls: Call[] = [];
   let editError: GrammyError | undefined;
+  let failPhoto = false;
   const options: BotRuntimeOptions = {
     token: '123456:LOCAL_TEST_ONLY',
     pollingEnabled: false,
@@ -140,6 +149,10 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
   runtime.bot.api.config.use(async (_prev, method, payload) => {
     calls.push({ method, payload: payload as unknown as Record<string, unknown> });
     if (method === 'editMessageText' && editError) throw editError;
+    if (method === 'sendPhoto' && failPhoto) {
+      failPhoto = false;
+      throw new Error('ISOLATED_PHOTO_TIMEOUT');
+    }
     if (['answerCallbackQuery', 'setMyCommands', 'setChatMenuButton'].includes(method))
       return { ok: true, result: true } as Awaited<ReturnType<typeof _prev>>;
     if (method === 'sendMessage' || method === 'editMessageText' || method === 'sendPhoto')
@@ -154,6 +167,9 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
     calls,
     setEditError(error: GrammyError) {
       editError = error;
+    },
+    failNextPhoto() {
+      failPhoto = true;
     },
     texts: () =>
       calls
@@ -217,7 +233,7 @@ test('ordinary text outside quantity entry is ignored and unavailable payment ha
   };
   const screen = ui.confirmation(preview, draft, false);
   assert.doesNotMatch(JSON.stringify(screen.keyboard), /:pay/);
-  assert.match(screen.text, /Stars/);
+  assert.match(screen.text, /Thanh toán tạm thời chưa sẵn sàng/);
 });
 
 test('all presets create only confirmations and server totals, with two buttons per row', async () => {
@@ -397,7 +413,7 @@ test('/start and informational commands render complete Vietnamese menus and tru
   assert.equal(s.texts().length, 6);
   assert.match(s.texts()[0]!, /Chào mừng/);
   assert.match(buttons(s.calls[0]!), /cats:1/);
-  assert.match(s.texts()[4]!, /Thanh toán chưa được kích hoạt/);
+  assert.match(s.texts()[4]!, /không thanh toán lại/);
   assert.match(s.texts()[5]!, /chưa có đơn hàng/);
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM customers')).rows[0].n, 1);
 });
@@ -718,4 +734,213 @@ test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -
     JSON.stringify(s.calls.map((c) => ({ ...c, payload: { ...c.payload, photo: undefined } }))),
     /PRIVATE_SOURCE|PRIVATE_DESCRIPTION|supplierCostVnd|payos_order_code/,
   );
+});
+
+test('LIVE adapter fixture: quantity → signed intent → photo retry → verified receipt → notification (no external I/O)', async () => {
+  await approved();
+  await db.pool.query('UPDATE supplier_products SET cost_price_vnd=1000,stock_qty=20');
+  await db.pool.query('UPDATE store_products SET sale_price_vnd=10000');
+  const requests: CreateQrRequest[] = [];
+  const canceled = new Set<number>();
+  let remotePaid = false;
+  let gets = 0;
+  const sdk = liveSdk({
+    clientId: 'isolated-client',
+    apiKey: 'isolated-api',
+    checksumKey: 'isolated-signature',
+    baseURL: 'https://provider.example',
+    fetchImpl: async (url, init) => {
+      let data: Record<string, unknown>;
+      if (String(url).endsWith('/payment-requests')) {
+        const request = JSON.parse(String(init?.body)) as CreateQrRequest;
+        requests.push(request);
+        data = {
+          ...request,
+          currency: 'VND',
+          status: 'PENDING',
+          paymentLinkId: `fixture-${request.orderCode}`,
+          checkoutUrl: `https://provider.example/${request.orderCode}`,
+          qrCode: `ISOLATED_QR_FIXTURE|${request.orderCode}|${request.amount}|${request.description}`,
+        };
+      } else {
+        gets++;
+        const orderCode = Number(String(url).match(/payment-requests\/(\d+)/)?.[1]);
+        const request = requests.find((r) => r.orderCode === orderCode)!;
+        assert.ok(request, 'unexpected provider access');
+        if (String(url).endsWith('/cancel')) canceled.add(orderCode);
+        data = {
+          id: `fixture-${orderCode}`,
+          orderCode,
+          amount: request.amount,
+          amountPaid: remotePaid ? request.amount : 0,
+          amountRemaining: remotePaid ? 0 : request.amount,
+          status: remotePaid ? 'PAID' : canceled.has(orderCode) ? 'CANCELLED' : 'PENDING',
+          transactions: remotePaid
+            ? [{ reference: 'isolated-bank-ref', amount: request.amount }]
+            : [],
+        };
+      }
+      return new Response(
+        JSON.stringify({
+          code: '00',
+          desc: 'fixture',
+          data,
+          signature: await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+        }),
+      );
+    },
+  });
+  const payments = new PaymentEngine(
+    db.pool,
+    new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 }),
+    {
+      enabled: true,
+      mode: 'LIVE',
+      channel: 'TELEGRAM_QR',
+      testMode: false,
+      botTestMode: false,
+      testUserIds: [],
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+      customer: {
+        callbackSecret: 'test-only-secret-at-least-32-characters',
+        maxAgeSeconds: 60,
+        quantityMax: 10,
+      },
+    },
+  );
+  const s = setup({ payments });
+  const product = (await repo.products(null, 1)).items[0]!;
+  for (const quantity of [1, 2, 3, 5, 10]) {
+    const owner = 1000 + quantity;
+    await s.bot.handleUpdate(callback(`qty:${product.id}`, owner));
+    await draftAction(s, 'custom', owner);
+    await s.bot.handleUpdate(textMessage(String(quantity), owner));
+    const draft = (await repo.drafts.current(String(owner), String(owner)))!;
+    const buy = `q:${draft.token}:${draft.revision}:pay`;
+    if (quantity === 3) s.failNextPhoto();
+    await Promise.all(Array.from({ length: 12 }, () => s.bot.handleUpdate(callback(buy, owner))));
+    const row = (
+      await db.pool.query(
+        'SELECT i.*,o.public_code,o.total_snapshot_vnd,o.sale_price_snapshot_vnd,o.quantity,o.payment_expires_at,p.amount_vnd,p.payos_payment_link_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id WHERE o.owner_telegram_snapshot=$1',
+        [String(owner)],
+      )
+    ).rows[0]!;
+    const request = requests.find((r) => r.orderCode === Number(row.order_code))!;
+    assert.equal(request.amount, 10000 * quantity);
+    assert.equal(request.description, row.public_code);
+    assert.equal(request.expiredAt, Math.floor(new Date(row.payment_expires_at).getTime() / 1000));
+    assert.equal(Number(row.amount_vnd), Number(row.total_snapshot_vnd));
+    assert.equal(row.quantity, quantity);
+    assert.equal(row.payos_payment_link_id, `fixture-${request.orderCode}`);
+    assert.equal(requests.length, [1, 2, 3, 5, 10].indexOf(quantity) + 1);
+    if (quantity === 3)
+      await assert.rejects(
+        payments.checkout(product.id, String(owner), 'different-quantity', 2),
+        /ACTIVE_ORDER_DIFFERENT_QUANTITY/,
+      );
+    if (quantity === 3) assert.ok(s.texts().some((t) => t.includes('Chưa gửi được ảnh QR')));
+    const getsBefore = gets;
+    await s.bot.handleUpdate(callback(`payqr:${row.callback_token}`, owner));
+    assert.equal(gets, getsBefore, 'resend reads persisted QR without provider I/O');
+    const photo = s.calls.filter((c) => c.method === 'sendPhoto').at(-1)!;
+    const png = PNG.sync.read(
+      Buffer.from((await (photo.payload.photo as InputFile).toRaw()) as Uint8Array),
+    );
+    const decode = jsQR as unknown as (
+      data: Uint8ClampedArray,
+      width: number,
+      height: number,
+    ) => { data: string } | null;
+    assert.equal(
+      decode(new Uint8ClampedArray(png.data), png.width, png.height)?.data,
+      row.qr_payload,
+    );
+    assert.equal(
+      row.qr_payload,
+      `ISOLATED_QR_FIXTURE|${request.orderCode}|${request.amount}|${request.description}`,
+    );
+    assert.match(String(photo.payload.caption), new RegExp(`Số lượng: ${quantity}`));
+    assert.ok(String(photo.payload.caption).includes(ui.vnd(request.amount)));
+    assert.ok(
+      String(photo.payload.caption).includes(`Nội dung chuyển khoản: ${request.description}`),
+    );
+    assert.match(String(photo.payload.caption), /Chờ thanh toán/);
+    assert.doesNotMatch(String(photo.payload.caption), /PRIVATE|apiKey|supplier|TEST_ONLY/);
+    const beforeForeign = s.calls.length;
+    await s.bot.handleUpdate(callback(`payqr:${row.callback_token}`, 202));
+    assert.equal(s.calls.slice(beforeForeign).filter((c) => c.method === 'sendPhoto').length, 0);
+    if (quantity === 3) {
+      remotePaid = true;
+      await s.bot.handleUpdate(callback(`paycheck:${row.callback_token}`, owner));
+      assert.equal((await payments.status(row.callback_token, String(owner))).status, 'PENDING');
+      const data = {
+        orderCode: request.orderCode,
+        amount: request.amount,
+        description: request.description,
+        paymentLinkId: row.payos_payment_link_id,
+        currency: 'VND',
+        reference: 'isolated-bank-ref',
+        accountNumber: 'ISOLATED',
+        transactionDateTime: new Date().toISOString(),
+        code: '00',
+        desc: 'fixture',
+      };
+      const receipt = {
+        code: '00',
+        desc: 'fixture',
+        success: true,
+        data,
+        signature: await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+      };
+      await assert.rejects(
+        payments.webhook({ ...receipt, signature: '0'.repeat(64) }),
+        /INVALID_WEBHOOK_SIGNATURE/,
+      );
+      assert.equal((await payments.status(row.callback_token, String(owner))).status, 'PENDING');
+      await Promise.all(Array.from({ length: 12 }, () => payments.webhook(receipt)));
+      assert.equal((await payments.status(row.callback_token, String(owner))).status, 'PAID');
+      const notices: string[] = [];
+      const notify = async (user: string, view: Awaited<ReturnType<PaymentEngine['status']>>) => {
+        notices.push(`${user}:${view.status}`);
+        await s.bot.api.sendMessage(Number(user), paymentCaption(view), {
+          reply_markup: paymentKeyboard(view),
+        });
+      };
+      await payments.notifications(notify);
+      await payments.notifications(notify);
+      assert.equal(notices.filter((n) => n === `${owner}:PAID`).length, 1);
+      assert.ok(
+        s
+          .texts()
+          .some(
+            (text) =>
+              text.includes(row.public_code) && text.includes('Đã thanh toán, đang chờ xử lý'),
+          ),
+      );
+      assert.equal(
+        (await db.pool.query("SELECT count(*)::int n FROM worker_jobs WHERE kind='PURCHASE'"))
+          .rows[0]!.n,
+        1,
+      );
+      remotePaid = false;
+    } else {
+      await s.bot.handleUpdate(callback(`paycancel:${row.callback_token}`, owner));
+      assert.equal((await payments.status(row.callback_token, String(owner))).status, 'CANCELED');
+    }
+    console.log(
+      JSON.stringify({
+        check: 'ISOLATED_BOT_QR_PIPELINE',
+        quantity,
+        unitPriceVnd: 10000,
+        amountVnd: request.amount,
+        providerPostsForCheckout: 1,
+        qrDecodedMatchesPersisted: true,
+        externalProviderPosts: 0,
+        actualTelegramSends: 0,
+      }),
+    );
+  }
+  assert.equal(requests.length, 5);
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 5);
 });

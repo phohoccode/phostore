@@ -204,4 +204,104 @@ describe('P04 official payOS SDK 2.0.5 offline contract', () => {
     expect(created.qrCode).not.toContain('TEST_ONLY');
     expect((await adapter.get(1000000001)).status).toBe('PENDING');
   });
+  it('accepts a signed bank-prefixed description longer than the request limit and preserves it', async () => {
+    const sdk = liveSdk({
+      clientId: 'live-client',
+      apiKey: 'live-api',
+      checksumKey: 'live-checksum',
+      baseURL: 'https://payos.example',
+      fetchImpl: async () => {
+        const data = {
+          orderCode: 1000000002,
+          amount: 25000,
+          description: 'CS31LXTMV75 SS4DF3B8F2CE83E8F0',
+          currency: 'VND',
+          paymentLinkId: 'live-link-2',
+          status: 'PENDING',
+          checkoutUrl: 'https://pay.payos.vn/web/live-link-2',
+          qrCode: '000201SIGNED_BANK_QR',
+        };
+        return new Response(
+          JSON.stringify({
+            code: '00',
+            desc: 'success',
+            data,
+            signature: await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+          }),
+        );
+      },
+    });
+    const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
+    const result = await adapter.create({
+      orderCode: 1000000002,
+      amount: 25000,
+      description: 'SS4DF3B8F2CE83E8F0',
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+      expiredAt: 2000000000,
+    });
+    expect(result.description).toBe('CS31LXTMV75 SS4DF3B8F2CE83E8F0');
+    expect(result.qrCode).toBe('000201SIGNED_BANK_QR');
+  });
+  it('rejects signed create responses for another amount/order/description, synthetic QR, unsafe URL and invalid signature', async () => {
+    const req = {
+      orderCode: 1000000001,
+      amount: 30000,
+      description: 'SS_FIXTURE',
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+      expiredAt: 2000000000,
+    };
+    let changes: Record<string, unknown> = {};
+    let corruptSignature = false;
+    let calls = 0;
+    const sdk = liveSdk({
+      clientId: 'fixture',
+      apiKey: 'fixture',
+      checksumKey: 'fixture',
+      baseURL: 'https://provider.example',
+      fetchImpl: async () => {
+        calls++;
+        const data = {
+          ...req,
+          currency: 'VND',
+          status: 'PENDING',
+          paymentLinkId: 'fixture-link',
+          checkoutUrl: 'https://provider.example/checkout',
+          qrCode: 'ISOLATED_QR_FIXTURE',
+          ...changes,
+        };
+        return new Response(
+          JSON.stringify({
+            code: '00',
+            desc: 'fixture',
+            data,
+            signature: corruptSignature
+              ? '0'.repeat(64)
+              : await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+          }),
+        );
+      },
+    });
+    const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 3 });
+    for (const invalid of [
+      { amount: 1 },
+      { orderCode: 2 },
+      { description: 'OTHER_ORDER' },
+      { description: 'CS123 OTHER_ORDER' },
+      { description: 'CS123SS_FIXTURE' },
+      { description: 'CS123 SS_FIXTURE EXTRA' },
+      { qrCode: 'TEST_ONLY|30000' },
+      { qrCode: 'MOCK_NOT_A_PAYMENT' },
+      { checkoutUrl: 'http://provider.example/checkout' },
+      { currency: 'USD' },
+    ]) {
+      changes = invalid;
+      await expect(adapter.create(req)).rejects.toThrow();
+    }
+    changes = {};
+    corruptSignature = true;
+    await expect(adapter.create(req)).rejects.toThrow();
+    expect(calls).toBe(11); // A create failure never automatically repeats POST.
+  });
 });

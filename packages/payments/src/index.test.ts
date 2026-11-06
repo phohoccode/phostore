@@ -10,6 +10,7 @@ import {
   liveSdk,
   testSdk,
   type PayosFact,
+  type QrPayosPort,
 } from '@sumistore/payos';
 import { PaymentEngine, PaymentError, createPaymentRuntime, type PaymentOptions } from './index.js';
 
@@ -78,6 +79,66 @@ beforeEach(async () => {
 after(async () => {
   await db?.close();
 });
+test('LIVE maintenance uses DB override then ENV fallback and never posts when blocked', async () => {
+  let creates = 0;
+  const provider: QrPayosPort = {
+    mode: 'LIVE',
+    create: async (request) => {
+      creates++;
+      return {
+        ...request,
+        paymentLinkId: `fixture-${request.orderCode}`,
+        checkoutUrl: 'https://provider.example/checkout',
+        qrCode: 'ISOLATED_QR_FIXTURE',
+      };
+    },
+    get: async () => {
+      throw new Error('UNEXPECTED_GET');
+    },
+    cancel: async () => {
+      throw new Error('UNEXPECTED_CANCEL');
+    },
+    verify: async () => {
+      throw new Error('UNEXPECTED_VERIFY');
+    },
+  };
+  const live = (fallback: boolean) =>
+    new PaymentEngine(db.pool, provider, {
+      ...opts(),
+      mode: 'LIVE',
+      channel: 'TELEGRAM_QR',
+      testMode: false,
+      botTestMode: false,
+      salesMaintenance: fallback,
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+    });
+  const { token: product } = await token();
+  try {
+    await db.pool.query(
+      "INSERT INTO settings(key,value) VALUES('sales_maintenance','{\"enabled\":true}') ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    );
+    await assert.rejects(
+      live(false).checkout(product, '101', 'db-maintenance'),
+      /SALES_MAINTENANCE/,
+    );
+    await db.pool.query("DELETE FROM settings WHERE key='sales_maintenance'");
+    await assert.rejects(
+      live(true).checkout(product, '101', 'env-maintenance'),
+      /SALES_MAINTENANCE/,
+    );
+    assert.equal(creates, 0);
+    assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 0);
+    await db.pool.query(
+      "INSERT INTO settings(key,value) VALUES('sales_maintenance','{\"enabled\":false}')",
+    );
+    const payment = await live(true).checkout(product, '101', 'db-owner-override');
+    assert.equal(payment.status, 'PENDING');
+    assert.equal(creates, 1);
+  } finally {
+    await db.pool.query("DELETE FROM settings WHERE key='sales_maintenance'");
+  }
+});
 test('LIVE Telegram checkout reuses concurrent intents, verifies signed receipts and preserves owner/mode boundaries', async () => {
   let creates = 0;
   const sdk = liveSdk({
@@ -90,6 +151,7 @@ test('LIVE Telegram checkout reuses concurrent intents, verifies signed receipts
       const request = JSON.parse(String(init?.body));
       const data = {
         ...request,
+        description: `CS31LXTMV75 ${request.description}`,
         currency: 'VND',
         paymentLinkId: `link-${request.orderCode}`,
         status: 'PENDING',
@@ -129,6 +191,12 @@ test('LIVE Telegram checkout reuses concurrent intents, verifies signed receipts
   assert.equal(creates, 1);
   const payment = await live.status(views[0]!.token, '101');
   assert.equal(payment.status, 'PENDING');
+  assert.equal(payment.transferDescription, `CS31LXTMV75 ${payment.publicCode}`);
+  assert.equal(
+    (await db.pool.query('SELECT transfer_description FROM payment_intents')).rows[0]!
+      .transfer_description,
+    payment.transferDescription,
+  );
   assert.match((await live.qr(payment.token, '101'))!, /^000201/);
   await assert.rejects(live.qr(payment.token, '202'), /PAYMENT_NOT_FOUND/);
   await assert.rejects(engine.qr(payment.token, '101'), /PAYMENT_NOT_FOUND/);
