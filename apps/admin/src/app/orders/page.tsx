@@ -55,7 +55,7 @@ function OrdersContent() {
       const controller = new AbortController();
       requestRef.current = controller;
       const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-      if (!hasLoadedOrdersRef.current) setIsLoading(true);
+      setIsLoading(true);
       setIsRefreshing(true);
       setError(null);
       try {
@@ -207,9 +207,7 @@ function OrdersContent() {
         </div>
 
         {/* Content Loading / Error / Empty / Table */}
-        {isLoading && <OrdersLoadingSkeleton rows={8} />}
-
-        {!isLoading && error && (
+        {error && (
           <ErrorState
             title="Không thể tải danh sách đơn hàng"
             description={error}
@@ -217,21 +215,11 @@ function OrdersContent() {
           />
         )}
 
-        {!isLoading && !error && orders.length === 0 && (
-          <EmptyState
-            title="Chưa có đơn hàng nào"
-            description={
-              search || selectedStatus !== 'ALL'
-                ? 'Không tìm thấy đơn hàng nào khớp với điều kiện tìm kiếm/lọc hiện tại.'
-                : 'Hệ thống chưa ghi nhận đơn hàng nào. Các đơn hàng mới từ bot Telegram sẽ xuất hiện tại đây.'
-            }
-          />
-        )}
-
-        {!isLoading && !error && orders.length > 0 && (
+        {!error && (
           <div className="space-y-4">
             <OrdersTable
               orders={orders}
+              isLoading={isLoading}
               onSelectOrder={handleSelectOrder}
               searchValue={search}
               onSearchChange={setSearch}
@@ -243,7 +231,7 @@ function OrdersContent() {
             />
 
             {/* Pagination */}
-            {totalPages > 1 && (
+            {!isLoading && totalPages > 1 && (
               <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
                 <span>
                   Trang {page} / {totalPages} (hiển thị tối đa {limit} đơn/trang)

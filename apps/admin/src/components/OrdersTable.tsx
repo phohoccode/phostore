@@ -16,10 +16,12 @@ import { AdminOrder, OrderStatus } from '@/types/dashboard-view';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { OrderStatusBadge } from './StatusBadge';
 import { EmptyState } from './EmptyState';
+import { OrdersTableSkeleton } from './LoadingSkeleton';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 interface OrdersTableProps {
   orders: AdminOrder[];
+  isLoading?: boolean;
   onSelectOrder: (order: AdminOrder) => void;
   initialFilter?: string;
   searchValue?: string;
@@ -32,6 +34,7 @@ interface OrdersTableProps {
 
 export function OrdersTable({
   orders,
+  isLoading,
   onSelectOrder,
   initialFilter = 'ALL',
   searchValue,
@@ -152,7 +155,9 @@ export function OrdersTable({
       </div>
 
       {/* Main Content: Desktop Table & Mobile Cards */}
-      {sortedOrders.length === 0 ? (
+      {isLoading ? (
+        <OrdersTableSkeleton rows={8} />
+      ) : sortedOrders.length === 0 ? (
         <EmptyState
           title="Không tìm thấy đơn hàng"
           description={

@@ -6,6 +6,7 @@ import {
   AdminAuthRequiredError,
   AdminConflictError,
   AdminSupplierConsentMissingError,
+  AdminApiError,
 } from '../src/lib/admin-data-provider';
 
 test('Resilience: LiveAdminDataProvider handles 503 backend error cleanly with 0 storm retry', async () => {
@@ -86,6 +87,26 @@ test('Resilience: 409 Conflict version mismatch fails immediately without retry'
       (err: any) => err instanceof AdminConflictError && err.code === 'STALE_PRODUCT_VERSION'
     );
     assert.equal(callCount, 1, '409 Conflict must never be retried automatically');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+test('Catalog publish validation preserves safe reason codes without retry', async () => {
+  let callCount = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    callCount++;
+    return new Response(JSON.stringify({ error: { code: 'PUBLISH_VALIDATION_FAILED', reasonCodes: ['SUPPLIER_DATA_STALE'] }, requestId: 'req-publish-test' }), {
+      status: 422,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as any;
+  try {
+    await assert.rejects(
+      new LiveAdminDataProvider('csrf_test').updateCatalogProduct('00000000-0000-4000-8000-000000000001', { version: 1, isPublished: true }),
+      (err: any) => err instanceof AdminApiError && err.code === 'PUBLISH_VALIDATION_FAILED' && err.reasonCodes[0] === 'SUPPLIER_DATA_STALE' && err.requestId === 'req-publish-test',
+    );
+    assert.equal(callCount, 1);
   } finally {
     globalThis.fetch = originalFetch;
   }

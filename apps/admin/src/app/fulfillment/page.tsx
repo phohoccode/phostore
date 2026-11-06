@@ -27,7 +27,7 @@ import {
   ComplianceBadge,
 } from '@/components/StatusBadge';
 import { FulfillmentDetailDrawer } from '@/components/FulfillmentDetailDrawer';
-import { FulfillmentLoadingSkeleton } from '@/components/LoadingSkeleton';
+import { FulfillmentLoadingSkeleton, FulfillmentTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import {
@@ -66,6 +66,7 @@ function FulfillmentContent() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
+  const hasLoadedFulfillmentRef = React.useRef(false);
 
   const fetchFulfillments = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
@@ -107,6 +108,7 @@ function FulfillmentContent() {
 
       setRows(mapped);
       setTotalCount(pageRes.total);
+      hasLoadedFulfillmentRef.current = true;
 
       setSummary({
         queuedCount: healthRes.purchaseQueued,
@@ -175,11 +177,11 @@ function FulfillmentContent() {
       isLoading={isLoading}
     >
       <div className="space-y-6">
-        {/* Loading State */}
-        {isLoading && <FulfillmentLoadingSkeleton />}
+        {/* Initial Full Page Loading State */}
+        {!hasLoadedFulfillmentRef.current && isLoading && <FulfillmentLoadingSkeleton />}
 
-        {/* Error State */}
-        {!isLoading && error && (
+        {/* Initial Load Error State */}
+        {!hasLoadedFulfillmentRef.current && !isLoading && error && (
           <ErrorState
             title="Lỗi tải dữ liệu thực hiện đơn"
             description={error}
@@ -188,7 +190,7 @@ function FulfillmentContent() {
         )}
 
         {/* Loaded Content */}
-        {!isLoading && !error && (
+        {hasLoadedFulfillmentRef.current && (
           <>
             {/* 4 KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -272,17 +274,22 @@ function FulfillmentContent() {
               </div>
             </div>
 
-            {/* Empty State */}
-            {displayedRows.length === 0 && (
+            {/* Fulfillment Table Loading / Error / Empty / Content */}
+            {isLoading ? (
+              <FulfillmentTableSkeleton rows={8} />
+            ) : error ? (
+              <ErrorState
+                title="Lỗi tải dữ liệu thực hiện đơn"
+                description={error}
+                onRetry={() => fetchFulfillments()}
+              />
+            ) : displayedRows.length === 0 ? (
               <EmptyState
                 title="Chưa có dữ liệu thực hiện đơn nào"
                 description="Hệ thống chưa ghi nhận đơn hàng nào ở bước mua đối tác hoặc giao tin nhắn."
               />
-            )}
-
-        {/* Fulfillment Table */}
-        {!isLoading && !error && displayedRows.length > 0 && (
-          <div className="space-y-4">
+            ) : (
+              <div className="space-y-4">
             <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>

@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   CatalogError,
+  CatalogPublishValidationError,
   listQuerySchema,
   type CatalogRepository,
   type CatalogSync,
@@ -32,7 +34,28 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
         : error.statusCode && error.statusCode >= 400 && error.statusCode < 500
           ? error.statusCode
           : 500;
-    return reply.code(status).send({ error: { code }, requestId: request.id });
+    if (error instanceof CatalogPublishValidationError) {
+      const productId = uuid.safeParse(request.params);
+      request.log.warn(
+        {
+          event: 'catalog_publish_rejected',
+          requestId: request.id,
+          productRef: productId.success
+            ? createHash('sha256').update(productId.data.id).digest('hex').slice(0, 16)
+            : undefined,
+          reasonCodes: error.reasonCodes,
+          ...error.diagnostics,
+        },
+        'catalog publish validation rejected',
+      );
+    }
+    return reply.code(status).send({
+      error: {
+        code,
+        ...(error instanceof CatalogPublishValidationError ? { reasonCodes: error.reasonCodes } : {}),
+      },
+      requestId: request.id,
+    });
   });
   const id = (input: unknown) => {
     const parsed = uuid.safeParse(input);

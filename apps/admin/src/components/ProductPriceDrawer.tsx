@@ -16,11 +16,13 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AdminProduct, ProductStatus } from '@/types/dashboard-view';
+import { AdminApiError } from '@/lib/admin-data-provider';
 import {
   formatCurrencyVnd,
   formatThousandSeparated,
   parseNumberString,
 } from '@/lib/formatters';
+import { Portal } from './Portal';
 
 interface ProductPriceDrawerProps {
   product: AdminProduct | null;
@@ -198,12 +200,13 @@ export function ProductPriceDrawer({
           : 'Đã chuyển trạng thái sản phẩm sang Chưa đặt giá (Tạm ẩn).'
       );
     } catch (err: unknown) {
-      setError('Chưa lưu được thay đổi. Kiểm tra thông báo và thử lại.');
+      setError(err instanceof AdminApiError ? err.message : 'Chưa lưu được thay đổi. Kiểm tra thông báo và thử lại.');
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true">
+    <Portal>
+      <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true">
       {/* Backdrop */}
       <div
         role="presentation"
@@ -573,5 +576,6 @@ export function ProductPriceDrawer({
         </div>
       </div>
     </div>
+  </Portal>
   );
 }

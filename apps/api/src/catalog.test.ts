@@ -1,9 +1,11 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
+import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository, CatalogSync } from '@sumistore/catalog';
-import { createApi, type AdminIdentity } from './server.js';
+import { createApi, LOG_REDACT_PATHS, type AdminIdentity } from './server.js';
 import { createSupabaseAdminVerifier } from './admin-auth.js';
 import type { FastifyRequest } from 'fastify';
 import type { CatalogHealthDto, CatalogProductPage, CatalogWalletDto } from '@sumistore/contracts';
@@ -130,6 +132,25 @@ test('authenticated API validates inputs, returns envelopes, protects versions a
     response = await app.inject({
       method: 'PATCH',
       url: `/admin/catalog/products/${product.id}`,
+      payload: { version: 2, isPublished: false },
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.version, 3);
+    await db.pool.query(
+      "UPDATE supplier_products SET synced_at=now()-interval '2 hours' WHERE id=(SELECT supplier_product_id FROM store_products WHERE id=$1)",
+      [product.id],
+    );
+    response = await app.inject({
+      method: 'PATCH',
+      url: `/admin/catalog/products/${product.id}`,
+      payload: { version: 3, isPublished: true },
+    });
+    assert.equal(response.statusCode, 422);
+    assert.equal(response.json().error.code, 'PUBLISH_VALIDATION_FAILED');
+    assert.deepEqual(response.json().error.reasonCodes, ['SUPPLIER_DATA_STALE']);
+    response = await app.inject({
+      method: 'PATCH',
+      url: `/admin/catalog/products/${product.id}`,
       payload: { version: 1, salePriceVnd: 18000 },
     });
     assert.equal(response.statusCode, 409);
@@ -182,6 +203,48 @@ test('missing supplier consent keeps manual sync disabled even for authenticated
     });
     assert.equal(response.statusCode, 503);
     assert.equal(response.json().error.code, 'SUPPLIER_CONFIG_OR_CONSENT_MISSING');
+  } finally {
+    await app.close();
+  }
+});
+test('publish rejection logs the locked-row gates with a hash and never returns diagnostics or secrets', async () => {
+  const supplier = (await db.pool.query(
+    "INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active,synced_at) VALUES($1,'PRIVATE_SUPPLIER_TITLE',30000,13,'IN_STOCK',true,now()-interval '2 hours') RETURNING id", [randomUUID()],
+  )).rows[0].id;
+  const shop = (await db.pool.query(
+    "INSERT INTO store_products(supplier_product_id,display_name) VALUES($1,'PRIVATE_SHOP_TITLE') RETURNING id", [supplier],
+  )).rows[0].id as string;
+  let output = '';
+  const logger = pino({ level: 'info', redact: LOG_REDACT_PATHS }, new Writable({
+    write(chunk, _encoding, callback) { output += String(chunk); callback(); },
+  }));
+  const app = createApi({ logger, verifyAdmin: async () => identity, catalog: { repository: repository() } });
+  try {
+    const response = await app.inject({
+      method: 'PATCH', url: `/admin/catalog/products/${shop}`,
+      headers: { 'x-request-id': 'publish-gates-request-id', authorization: 'Bearer PRIVATE_ACCESS_TOKEN' },
+      payload: { version: 1, title: 'PRIVATE_EDIT', description: '', salePriceVnd: 38000, isPublished: true },
+    });
+    assert.equal(response.statusCode, 422);
+    assert.deepEqual(response.json(), { error: { code: 'PUBLISH_VALIDATION_FAILED', reasonCodes: ['SUPPLIER_DATA_STALE'] }, requestId: 'publish-gates-request-id' });
+    const entry = output.trim().split('\n').map((line) => JSON.parse(line)).find((value) => value.event === 'catalog_publish_rejected');
+    assert.ok(entry);
+    assert.equal(entry.requestId, response.json().requestId);
+    assert.match(entry.productRef, /^[a-f0-9]{16}$/);
+    assert.equal(entry.persistedPublished, false);
+    assert.equal(entry.requestedPublish, true);
+    assert.equal(entry.version, 1);
+    assert.equal(entry.supplierActive, true);
+    assert.equal(entry.availableStock, 13);
+    assert.equal(entry.stockStatus, 'IN_STOCK');
+    assert.equal(entry.salePriceVnd, 38000);
+    assert.equal(entry.supplierCostVnd, 30000);
+    assert.equal(entry.marginBps, 2105);
+    assert.equal(entry.minimumMarginBps, 1000);
+    assert.ok(Date.parse(entry.evaluatedAt) - Date.parse(entry.lastSyncedAt) > entry.maxAgeSeconds * 1000);
+    assert.doesNotMatch(output, /PRIVATE|authorization|supplier_product_id/);
+    assert.equal(output.includes(shop), false);
+    assert.equal((await repository().detail(shop)).version, 1);
   } finally {
     await app.close();
   }

@@ -1,4 +1,20 @@
 export type CatalogStockStatus = 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNKNOWN';
+export const CATALOG_PUBLISH_REASON_CODES = [
+  'PRICE_REQUIRED',
+  'COST_UNKNOWN',
+  'MARGIN_BELOW_MINIMUM',
+  'COST_INCREASE_REVIEW_REQUIRED',
+  'SUPPLIER_DATA_STALE',
+  'SUPPLIER_UNAVAILABLE',
+  'STOCK_UNKNOWN',
+  'OUT_OF_STOCK',
+] as const;
+export type CatalogPublishReasonCode = (typeof CATALOG_PUBLISH_REASON_CODES)[number];
+/** Only these operational codes may cross the admin error boundary. */
+export function catalogPublishReasonCodes(value: unknown): CatalogPublishReasonCode[] {
+  if (!Array.isArray(value)) return [];
+  return CATALOG_PUBLISH_REASON_CODES.filter((code) => value.includes(code));
+}
 export type CatalogProductStatus = 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNKNOWN';
 export type CatalogProductDto = {
   id: string;

@@ -122,6 +122,33 @@ test('API origin, IDs, errors and non-idempotent requests fail closed', async ()
   });
   await assert.rejects(client.getCatalogProduct('not-a-uuid'), /INVALID_PRODUCT_ID/);
 });
+test('catalog publish validation keeps safe reason codes for the admin UI', async () => {
+  let calls = 0;
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    requestId: 'publish-safe-id',
+    fetchImpl: async (_url, options) => {
+      calls++;
+      assert.equal(new Headers(options?.headers).get('x-request-id'), 'publish-safe-id');
+      return response(
+        {
+          error: { code: 'PUBLISH_VALIDATION_FAILED', reasonCodes: ['SUPPLIER_DATA_STALE', 'SECRET_LEAK'] },
+          requestId: 'publish-safe-id',
+        },
+        422,
+      );
+    },
+  });
+  await assert.rejects(client.updateCatalogProduct('00000000-0000-4000-8000-000000000001', { version: 1, isPublished: true }), (error: unknown) => {
+    assert.ok(error instanceof AdminServerApiError);
+    assert.deepEqual(error.reasonCodes, ['SUPPLIER_DATA_STALE']);
+    assert.equal(error.requestId, 'publish-safe-id');
+    return true;
+  });
+  assert.equal(calls, 1);
+  assert.throws(() => createAdminServerClient({ apiOrigin: 'http://localhost:3001', session, requestId: 'unsafe\r\nheader' }), /ADMIN_REQUEST_ID_INVALID/);
+});
 test('a GET may refresh an expired server session once; PATCH is never retried after auth failure', async () => {
   let tokenValue = 'initial.session.token_value_12345';
   let calls = 0;

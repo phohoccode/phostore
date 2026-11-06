@@ -283,3 +283,45 @@ test('BFF Security: GET catalog/sync-runs forwards the real collection route', a
   const body = await res.json();
   assert.ok(body.requestId);
 });
+test('BFF catalog errors preserve one correlation ID and only safe publish reasons without retry', async () => {
+  const login = makeRequest('POST', 'auth/login', {
+    body: { email: 'owner@sumistore.me', password: 'valid_secret_123' },
+  });
+  const session = await POST(login.req, { params: login.params });
+  assert.equal(session.status, 200);
+  const sid = session.headers.get('set-cookie')!.match(/sumistore_admin_sid=([^;]+)/)![1];
+  const csrfToken = (await session.json()).data.csrfToken;
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  let upstreamRequestId: string | null = null;
+  globalThis.fetch = async (_input, init) => {
+    calls++;
+    upstreamRequestId = new Headers(init?.headers).get('x-request-id');
+    assert.equal(init?.method, 'PATCH');
+    return new Response(JSON.stringify({
+      error: { code: 'PUBLISH_VALIDATION_FAILED', reasonCodes: ['SUPPLIER_DATA_STALE', 'PRIVATE_SUPPLIER_TEXT'], diagnostics: { secret: 'PRIVATE_PAYLOAD' } },
+      requestId: upstreamRequestId,
+    }), { status: 422, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const { req, params } = makeRequest('PATCH', 'catalog/products/00000000-0000-4000-8000-000000000001', {
+      cookie: `sumistore_admin_sid=${sid}`,
+      csrfToken,
+      origin: 'http://localhost:3000',
+      headers: { 'x-request-id': 'browser-controlled-request-id' },
+      body: { version: 1, salePriceVnd: 38000, isPublished: true },
+    });
+    const res = await PATCH(req, { params });
+    const body = await res.json();
+    assert.equal(res.status, 422);
+    assert.deepEqual(body.error, { code: 'PUBLISH_VALIDATION_FAILED', reasonCodes: ['SUPPLIER_DATA_STALE'] });
+    assert.equal(body.requestId, upstreamRequestId);
+    assert.equal(res.headers.get('x-request-id'), upstreamRequestId);
+    assert.notEqual(upstreamRequestId, 'browser-controlled-request-id');
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.equal(calls, 1);
+    assert.doesNotMatch(JSON.stringify(body), /PRIVATE|diagnostics|accessToken|secret/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

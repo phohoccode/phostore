@@ -1,5 +1,10 @@
 import type { Pool, QueryResultRow } from 'pg';
-import type { CatalogProductDto, CatalogSyncRunDto, CatalogWalletDto } from '@sumistore/contracts';
+import {
+  catalogPublishReasonCodes,
+  type CatalogProductDto,
+  type CatalogSyncRunDto,
+  type CatalogWalletDto,
+} from '@sumistore/contracts';
 import { z } from 'zod';
 import { CatalogError } from './sync.js';
 
@@ -39,6 +44,30 @@ function safeMoney(value: unknown): number | null {
   return number;
 }
 const iso = (value: Date | string): string => new Date(value).toISOString();
+export class CatalogPublishValidationError extends CatalogError {
+  constructor(
+    readonly reasonCodes: ReturnType<typeof catalogPublishReasonCodes>,
+    readonly diagnostics: {
+      persistedPublished: boolean;
+      requestedPublish: true;
+      version: number;
+      effectiveSellable: false;
+      evaluatedAt: string;
+      lastSyncedAt: string;
+      maxAgeSeconds: number;
+      supplierActive: boolean;
+      stockStatus: CatalogProductDto['stockStatus'];
+      availableStock: number | null;
+      salePriceVnd: number | null;
+      supplierCostVnd: number | null;
+      marginBps: number | null;
+      minimumMarginBps: number;
+      reviewedCostVnd: number | null;
+    },
+  ) {
+    super('PUBLISH_VALIDATION_FAILED', 422);
+  }
+}
 export class CatalogRepository {
   constructor(
     private readonly pool: Pool,
@@ -49,13 +78,13 @@ export class CatalogRepository {
       costIncreaseHaltBps?: number;
     },
   ) {}
-  private dto(r: Row): CatalogProductDto {
+  private dto(r: Row, evaluatedAt = Date.now()): CatalogProductDto {
     const price = safeMoney(r.sale_price_vnd),
       cost = safeMoney(r.cost_price_vnd);
     const margin = price !== null && cost !== null ? price - cost : null;
     const bps = margin !== null && price ? Number((BigInt(margin) * 10000n) / BigInt(price)) : null;
     const floor = Math.max(this.policy.minMarginBps, Number(r.margin_floor_bps));
-    const fresh = Date.now() - new Date(r.synced_at).getTime() <= this.policy.maxAgeSeconds * 1000;
+    const fresh = evaluatedAt - new Date(r.synced_at).getTime() <= this.policy.maxAgeSeconds * 1000;
     const warnings: string[] = [];
     if (price === null) warnings.push('PRICE_REQUIRED');
     if (cost === null) warnings.push('COST_UNKNOWN');
@@ -204,15 +233,34 @@ export class CatalogRepository {
         sale_price_vnd: p.salePriceVnd !== undefined ? p.salePriceVnd : r.sale_price_vnd,
         sellable: p.isPublished ?? r.sellable,
         margin_floor_bps: p.minimumMarginBps ?? r.margin_floor_bps,
-        reviewed_cost_price_vnd: r.cost_price_vnd,
+        // Validate activation against the last explicitly reviewed supplier
+        // cost. The current cost is acknowledged only after the write passes.
+        reviewed_cost_price_vnd: r.reviewed_cost_price_vnd,
       };
-      const dto = this.dto(next);
-      // Validate only an explicit activation request. Editing price/title/
-      // description on an already published row must remain possible when a
-      // later supplier refresh makes the row temporarily ineligible; the
-      // product is still fail-closed by effectiveSellable until revalidated.
-      if (p.isPublished === true && !dto.effectiveSellable)
-        throw new CatalogError('PUBLISH_VALIDATION_FAILED', 422);
+      const evaluatedAt = Date.now();
+      const dto = this.dto(next, evaluatedAt);
+      // Only false -> true activates the product. Repeated true on a published
+      // row is an edit; supplier/margin/freshness gates still control availability.
+      const activating = !r.sellable && p.isPublished === true;
+      if (activating && !dto.effectiveSellable)
+        throw new CatalogPublishValidationError(catalogPublishReasonCodes(dto.warnings), {
+          requestedPublish: true,
+          persistedPublished: Boolean(r.sellable),
+          version: p.version,
+          effectiveSellable: false,
+          evaluatedAt: new Date(evaluatedAt).toISOString(),
+          lastSyncedAt: dto.lastSyncedAt,
+          maxAgeSeconds: this.policy.maxAgeSeconds,
+          supplierActive: dto.supplier.active,
+          stockStatus: dto.stockStatus,
+          availableStock: dto.availableStock,
+          salePriceVnd: dto.salePriceVnd,
+          supplierCostVnd: dto.supplierCostVnd,
+          marginBps: dto.marginBps,
+          minimumMarginBps: dto.minimumMarginBps,
+          reviewedCostVnd: safeMoney(r.reviewed_cost_price_vnd),
+        });
+      const acknowledgedCost = safeMoney(r.cost_price_vnd);
       await client.query(
         'UPDATE store_products SET display_name=$2,display_description=$3,sale_price_vnd=$4,sellable=$5,sort_order=COALESCE($6,sort_order),margin_floor_bps=$7,version=version+1,overrides_updated_at=now(),reviewed_cost_price_vnd=$8 WHERE id=$1',
         [
@@ -223,7 +271,7 @@ export class CatalogRepository {
           next.sellable,
           p.sortOrder ?? null,
           next.margin_floor_bps,
-          next.reviewed_cost_price_vnd,
+          acknowledgedCost,
         ],
       );
       await client.query(

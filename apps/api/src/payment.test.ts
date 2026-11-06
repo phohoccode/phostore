@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { PaymentEngine } from '@sumistore/payments';
-import { DisabledQrPayosPort, SdkQrTestAdapter, testSdk } from '@sumistore/payos';
+import {
+  DisabledQrPayosPort,
+  LiveQrPayosAdapter,
+  SdkQrTestAdapter,
+  liveSdk,
+  testSdk,
+} from '@sumistore/payos';
 import type { PaymentHealth, PaymentPage } from '@sumistore/contracts';
 import { createApi } from './server.js';
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
@@ -200,6 +206,90 @@ test('signed payOS test confirmation commits before ack; invalid signature/body/
     await app.close();
   }
 });
+test('LIVE webhook confirmation accepts signed provider samples and replays without paid orders or purchase jobs', async () => {
+  const checksumKey = 'live-webhook-confirmation-test-checksum';
+  const live = liveSdk({
+    clientId: 'test-client',
+    apiKey: 'test-api',
+    checksumKey,
+    baseURL: 'https://payos.example',
+    fetchImpl: async () => {
+      throw new Error('NETWORK_FORBIDDEN');
+    },
+  });
+  const e = new PaymentEngine(
+    db.pool,
+    new LiveQrPayosAdapter(live, { timeoutMs: 1000, maxRetries: 0 }),
+    {
+      enabled: true,
+      mode: 'LIVE',
+      channel: 'WEBSITE',
+      testMode: false,
+      botTestMode: false,
+      testUserIds: [],
+      returnUrl: 'https://shop.example/payment/success',
+      cancelUrl: 'https://shop.example/payment/cancel',
+      customer: { callbackSecret: 'live-webhook-test-secret-at-least-32', maxAgeSeconds: 60 },
+    },
+  );
+  const app = createApi({ logger: pino({ level: 'silent' }), payments: e });
+  // Shape documented at https://payos.vn/docs/du-lieu-tra-ve/webhook/.
+  const data = {
+    orderCode: 123,
+    amount: 3000,
+    description: 'VQRIO123',
+    accountNumber: '12345678',
+    reference: 'TF230204212323',
+    transactionDateTime: '2023-02-04 18:25:00',
+    currency: 'VND',
+    paymentLinkId: '124c33293c43417ab7879e14c8d9eb18',
+    code: '00',
+    desc: 'Thành công',
+    counterAccountBankId: '',
+    counterAccountBankName: '',
+    counterAccountName: '',
+    counterAccountNumber: '',
+    virtualAccountName: '',
+    virtualAccountNumber: '',
+  };
+  const body = {
+    code: '00',
+    desc: 'success',
+    success: true,
+    data,
+    signature: await live.crypto.createSignatureFromObj(data, checksumKey),
+  };
+  try {
+    for (const payload of [
+      { ...body, signature: undefined },
+      { ...body, signature: '0'.repeat(64) },
+      { ...body, data: { ...data, amount: 5000 } },
+    ]) {
+      const rejected = await app.inject({ method: 'POST', url: '/webhooks/payos', payload });
+      assert.equal(rejected.statusCode, 400);
+    }
+    assert.equal(
+      (await db.pool.query("SELECT count(*)::int n FROM payment_event_inbox WHERE mode='LIVE'"))
+        .rows[0]!.n,
+      0,
+    );
+    for (let replay = 0; replay < 2; replay++) {
+      const accepted = await app.inject({ method: 'POST', url: '/webhooks/payos', payload: body });
+      assert.equal(accepted.statusCode, 200);
+      assert.deepEqual(accepted.json(), { code: '00', desc: 'success' });
+    }
+    const events = await db.pool.query(
+      "SELECT result,signature_verified FROM payment_event_inbox WHERE mode='LIVE'",
+    );
+    assert.deepEqual(events.rows, [{ result: 'UNKNOWN_ORDER', signature_verified: true }]);
+    for (const table of ['orders', 'payments', 'worker_jobs']) {
+      assert.equal((await db.pool.query(`SELECT count(*)::int n FROM ${table}`)).rows[0]!.n, 0);
+    }
+  } finally {
+    await app.close();
+  }
+});
+
 test('webhook rate limit rejects a burst before signature/DB processing', async () => {
   const app = createApi({ logger: pino({ level: 'silent' }) });
   try {

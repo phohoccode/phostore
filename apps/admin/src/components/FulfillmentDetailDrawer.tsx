@@ -42,6 +42,7 @@ import {
   DeliveryStatusBadge,
   ComplianceBadge,
 } from './StatusBadge';
+import { Portal } from './Portal';
 
 interface FulfillmentDetailDrawerProps {
   fulfillment: FulfillmentUiRow | null;
@@ -98,48 +99,50 @@ export function FulfillmentDetailDrawer({
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true">
-      {/* Backdrop */}
-      <div
-        role="presentation"
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
-        onClick={onClose}
-      />
+    <Portal>
+      <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Chi tiết vận hành đơn">
+        {/* Backdrop */}
+        <div
+          role="presentation"
+          className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
+          onClick={onClose}
+        />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 animate-drawer-slide-right">
-        <div className="w-screen max-w-xl bg-white shadow-2xl flex flex-col border-l border-slate-200">
-          {/* Header */}
-          <div className="p-5 border-b border-slate-100 flex items-start justify-between bg-slate-50/70">
-            <div>
-              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <span className="font-mono text-base font-bold text-slate-900">
-                  {fulfillment.publicCode}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyCode}
-                  title="Sao chép mã đơn"
-                  className="p-1 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
-                {copiedCode && (
-                  <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
-                    Đã sao chép!
+        <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 animate-drawer-slide-right">
+          <div className="w-screen max-w-xl bg-white shadow-2xl flex flex-col border-l border-slate-200 relative">
+            {/* Header */}
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900">Chi tiết vận hành đơn</h3>
+                  <PurchaseStatusBadge status={fulfillment.purchaseState} />
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+                  <span className="font-mono font-medium text-slate-700">{fulfillment.publicCode}</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyCode}
+                    title="Sao chép mã đơn"
+                    className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                  {copiedCode && (
+                    <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
+                      Đã sao chép!
+                    </span>
+                  )}
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase">
+                    {fulfillment.mode === 'TEST' ? 'Kiểm thử' : 'Live'}
                   </span>
-                )}
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase">
-                  {fulfillment.mode === 'TEST' ? 'Kiểm thử' : 'Live'}
-                </span>
+                  <span>•</span>
+                  <span className="flex items-center gap-1 text-slate-400">
+                    <Clock className="w-3 h-3 text-slate-400" />
+                    Cập nhật: {formatDateTimeVi(fulfillment.updatedAt)}
+                  </span>
+                </div>
               </div>
-              <p className="text-xs text-slate-400 flex items-center gap-1">
-                <Clock className="w-3 h-3 text-slate-400" />
-                Cập nhật (ICT): {formatDateTimeVi(fulfillment.updatedAt)}
-              </p>
-            </div>
 
-            <div className="flex items-center gap-2">
-              <PurchaseStatusBadge status={fulfillment.purchaseState} />
               <button
                 type="button"
                 onClick={onClose}
@@ -149,7 +152,6 @@ export function FulfillmentDetailDrawer({
                 <X className="w-5 h-5" />
               </button>
             </div>
-          </div>
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
@@ -407,6 +409,7 @@ export function FulfillmentDetailDrawer({
         </div>
       </div>
     </div>
+  </Portal>
   );
 }
 

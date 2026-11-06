@@ -56,6 +56,7 @@ export class AdminServerApiError extends Error {
     readonly code: string,
     readonly statusCode: number,
     readonly requestId: string | null,
+    readonly reasonCodes: string[] = [],
   ) {
     super(code);
   }
@@ -142,12 +143,31 @@ export async function signOutAdmin(source: AdminSessionSource): Promise<void> {
 export type AdminServerClientOptions = {
   apiOrigin: string;
   session: AdminSessionSource;
+  /** Correlation ID supplied by the BFF for a single request chain. */
+  requestId?: string | undefined;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
   maxGetRetries?: number;
 };
 type Envelope<T> = { data: T; requestId?: string };
-type ErrorBody = { error?: { code?: unknown } | string; requestId?: unknown };
+type ErrorBody = {
+  error?: { code?: unknown; reasonCodes?: unknown } | string;
+  requestId?: unknown;
+};
+const publishReasonCodes = new Set([
+  'PRICE_REQUIRED',
+  'COST_UNKNOWN',
+  'MARGIN_BELOW_MINIMUM',
+  'COST_INCREASE_REVIEW_REQUIRED',
+  'SUPPLIER_DATA_STALE',
+  'SUPPLIER_UNAVAILABLE',
+  'STOCK_UNKNOWN',
+  'OUT_OF_STOCK',
+]);
+function safePublishReasonCodes(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && publishReasonCodes.has(item));
+}
 
 function validateOrigin(origin: string): URL {
   let url: URL;
@@ -195,6 +215,8 @@ export class AdminServerClient {
       throw new Error('ADMIN_API_TIMEOUT_INVALID');
     if (!Number.isInteger(this.maxGetRetries) || this.maxGetRetries < 0 || this.maxGetRetries > 2)
       throw new Error('ADMIN_API_RETRY_INVALID');
+    if (options.requestId !== undefined && !/^[A-Za-z0-9_-]{8,64}$/.test(options.requestId))
+      throw new Error('ADMIN_REQUEST_ID_INVALID');
   }
   async getAdminSession() {
     return getAdminSession(this.options.session);
@@ -229,7 +251,7 @@ export class AdminServerClient {
           headers: {
             accept: 'application/json',
             authorization: `Bearer ${current.accessToken}`,
-            'x-request-id': randomUUID(),
+            'x-request-id': this.options.requestId ?? randomUUID(),
             ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -282,6 +304,10 @@ export class AdminServerClient {
         /* Safe generic error below. */
       }
       const error = typeof parsed.error === 'string' ? parsed.error : parsed.error?.code;
+      const reasonCodes =
+        error === 'PUBLISH_VALIDATION_FAILED' && typeof parsed.error === 'object' && parsed.error !== null
+          ? safePublishReasonCodes(parsed.error.reasonCodes)
+          : [];
       if (response.status === 401)
         throw new AdminServerAuthError(
           typeof parsed.requestId === 'string' ? parsed.requestId : null,
@@ -292,6 +318,7 @@ export class AdminServerClient {
           : 'ADMIN_REQUEST_FAILED',
         response.status,
         typeof parsed.requestId === 'string' ? parsed.requestId : null,
+        reasonCodes,
       );
     }
     throw new AdminServerApiError('ADMIN_REQUEST_FAILED', 503, null);

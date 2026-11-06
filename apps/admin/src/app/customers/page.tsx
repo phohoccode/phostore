@@ -15,6 +15,7 @@ import { AdminShell } from '@/components/AdminShell';
 import { CustomersLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { CustomerDetailDrawer } from '@/components/CustomerDetailDrawer';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminCustomer } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
@@ -41,7 +42,7 @@ export default function CustomersPage() {
 
   const fetchCustomers = useCallback(
     async (signal?: AbortSignal) => {
-      if (!hasLoadedCustomersRef.current) setIsLoading(true);
+      setIsLoading(true);
       setError(null);
       try {
         const res = await dataProvider.getCustomers(
@@ -274,26 +275,17 @@ export default function CustomersPage() {
             )}
           </div>
         )}
-        {selectedCustomer && (
-          <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Chi tiết khách hàng">
-            <button type="button" aria-label="Đóng chi tiết khách hàng" className="absolute inset-0 bg-slate-900/40" onClick={() => setSelectedCustomer(null)} />
-            <aside className="relative w-full max-w-lg bg-white shadow-2xl p-6 overflow-y-auto">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <h2 className="text-base font-bold text-slate-900">Chi tiết khách hàng</h2>
-                <button type="button" aria-label="Đóng chi tiết khách hàng" onClick={() => setSelectedCustomer(null)} className="text-slate-500">Đóng</button>
-              </div>
-              {detailLoading && <p className="py-6 text-sm text-slate-500">Đang tải chi tiết...</p>}
-              {!detailLoading && customerDetail && <div className="space-y-4 py-5 text-sm">
-                <p className="font-mono text-slate-800">{customerDetail.customerRef}</p>
-                <p>Số đơn: <strong>{customerDetail.orderCount}</strong></p>
-                <p>Đơn đã thanh toán: <strong>{customerDetail.paidOrderCount}</strong></p>
-                <p>Chi tiêu live: <strong>{formatCurrencyVnd(customerDetail.liveSpendVnd, 'Chưa xác định')}</strong></p>
-                <h3 className="font-semibold text-slate-800">Đơn gần đây</h3>
-                {customerDetail.recentOrders.length === 0 ? <p className="text-slate-500">Chưa có đơn hàng.</p> : customerDetail.recentOrders.map((order) => <p key={order.id} className="font-mono text-xs">{order.publicCode}</p>)}
-              </div>}
-            </aside>
-          </div>
-        )}
+        {/* Customer Detail Drawer */}
+        <CustomerDetailDrawer
+          customer={selectedCustomer}
+          customerDetail={customerDetail}
+          isLoadingDetail={detailLoading}
+          isOpen={Boolean(selectedCustomer)}
+          onClose={() => {
+            setSelectedCustomer(null);
+            setCustomerDetail(null);
+          }}
+        />
       </div>
     </AdminShell>
   );

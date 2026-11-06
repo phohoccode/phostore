@@ -22,7 +22,7 @@ import { AdminShell } from '@/components/AdminShell';
 import { KpiCard } from '@/components/KpiCard';
 import { PaymentStatusBadge, ComplianceBadge } from '@/components/StatusBadge';
 import { PaymentDetailDrawer } from '@/components/PaymentDetailDrawer';
-import { PaymentsLoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PaymentsLoadingSkeleton, PaymentsTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import {
@@ -63,6 +63,7 @@ function PaymentsContent() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
+  const hasLoadedPaymentsRef = React.useRef(false);
 
   const mapPayment = useCallback((i: any): AdminPayment => ({
     id: i.id,
@@ -109,6 +110,7 @@ function PaymentsContent() {
 
       setPayments(mapped);
       setTotalCount(pageRes.total);
+      hasLoadedPaymentsRef.current = true;
 
       setSummary({
         pendingCount: 0,
@@ -166,11 +168,11 @@ function PaymentsContent() {
       isLoading={isLoading}
     >
       <div className="space-y-6">
-        {/* Loading State */}
-        {isLoading && <PaymentsLoadingSkeleton />}
+        {/* Initial Full Page Loading State */}
+        {!hasLoadedPaymentsRef.current && isLoading && <PaymentsLoadingSkeleton />}
 
-        {/* Error State */}
-        {!isLoading && error && (
+        {/* Initial Load Error State */}
+        {!hasLoadedPaymentsRef.current && !isLoading && error && (
           <ErrorState
             title="Lỗi tải dữ liệu thanh toán"
             description={error}
@@ -179,7 +181,7 @@ function PaymentsContent() {
         )}
 
         {/* Loaded Content */}
-        {!isLoading && !error && (
+        {hasLoadedPaymentsRef.current && (
           <>
             {/* 4 KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -290,17 +292,22 @@ function PaymentsContent() {
               </div>
             </div>
 
-            {/* Empty State */}
-            {displayedPayments.length === 0 && (
+            {/* Payments Table Loading / Error / Empty / Content */}
+            {isLoading ? (
+              <PaymentsTableSkeleton rows={8} />
+            ) : error ? (
+              <ErrorState
+                title="Lỗi tải dữ liệu thanh toán"
+                description={error}
+                onRetry={() => fetchPayments()}
+              />
+            ) : displayedPayments.length === 0 ? (
               <EmptyState
                 title="Chưa có giao dịch thanh toán nào"
                 description="Hệ thống chưa ghi nhận lượt tạo mã QR payOS nào trong cơ sở dữ liệu."
               />
-            )}
-
-        {/* Payments Table */}
-        {!isLoading && !error && displayedPayments.length > 0 && (
-          <div className="space-y-4">
+            ) : (
+              <div className="space-y-4">
             <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>

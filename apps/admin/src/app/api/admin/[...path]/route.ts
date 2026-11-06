@@ -24,15 +24,20 @@ export const revalidate = 0;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_BODY_BYTES = 65536;
 
-function errorResponse(status: number, code: string, requestId: string, extraHeaders?: HeadersInit): NextResponse {
-  const headers = new Headers(extraHeaders);
+function errorResponse(
+  status: number,
+  code: string,
+  requestId: string,
+  extra?: { reasonCodes?: string[] },
+): NextResponse {
+  const headers = new Headers();
   headers.set('cache-control', 'no-store');
   headers.set('content-type', 'application/json');
   headers.set('x-request-id', requestId);
 
   return NextResponse.json(
     {
-      error: { code },
+      error: { code, ...(extra?.reasonCodes?.length ? { reasonCodes: extra.reasonCodes } : {}) },
       requestId,
     },
     { status, headers }
@@ -123,7 +128,7 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
 
   // 4. Các route dữ liệu yêu cầu xác thực phiên server
   try {
-    const { client } = await getAuthenticatedServerClient(request);
+    const { client } = await getAuthenticatedServerClient(request, requestId);
     const searchParams = request.nextUrl.searchParams;
 
     // --- CATALOG ROUTES ---
@@ -438,7 +443,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       method: 'POST',
     });
 
-    const { client } = await getAuthenticatedServerClient(request);
+    const { client } = await getAuthenticatedServerClient(request, requestId);
 
     // POST /catalog/sync-runs
     if (routeKey === 'catalog/sync-runs') {
@@ -504,7 +509,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
       if (!contentType.includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = (await request.json().catch(() => ({}))) as AdminSettingsPatch;
       if (!body || typeof body.salesMaintenance !== 'boolean') return errorResponse(400, 'INVALID_SETTINGS_PATCH', requestId);
-      const { client } = await getAuthenticatedServerClient(request);
+      const { client } = await getAuthenticatedServerClient(request, requestId);
       const data = await client.updateSettings(body);
       return successResponse(data, requestId);
     }
@@ -539,7 +544,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
         return errorResponse(400, 'INVALID_PRODUCT_PATCH_VERSION', requestId);
       }
 
-      const { client } = await getAuthenticatedServerClient(request);
+      const { client } = await getAuthenticatedServerClient(request, requestId);
       const data = await client.updateCatalogProduct(id, body);
       return successResponse(data, requestId);
     } catch (err: unknown) {
@@ -550,7 +555,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
         return errorResponse(403, err.code, requestId);
       }
       if (err instanceof AdminServerApiError) {
-        return errorResponse(err.statusCode, err.code, requestId);
+        return errorResponse(err.statusCode, err.code, requestId, {
+          reasonCodes: err.code === 'PUBLISH_VALIDATION_FAILED' ? err.reasonCodes : undefined,
+        });
       }
       return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
     }

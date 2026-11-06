@@ -1,5 +1,6 @@
 'use client';
 
+import { catalogPublishMessage, catalogPublishReasonCodes } from './catalog-publish-message';
 import type {
   CatalogProductDto,
   CatalogWalletDto,
@@ -32,13 +33,21 @@ export class AdminApiError extends Error {
   public statusCode: number;
   public code: string;
   public requestId?: string;
+  public reasonCodes: string[];
 
-  constructor(message: string, statusCode = 500, code = 'INTERNAL_ERROR', requestId?: string) {
+  constructor(
+    message: string,
+    statusCode = 500,
+    code = 'INTERNAL_ERROR',
+    requestId?: string,
+    reasonCodes: string[] = [],
+  ) {
     super(message);
     this.name = 'AdminApiError';
     this.statusCode = statusCode;
     this.code = code;
     this.requestId = requestId;
+    this.reasonCodes = reasonCodes;
   }
 }
 
@@ -259,6 +268,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       if (code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING') {
         throw new AdminSupplierConsentMissingError(reqId);
       }
+      if (res.status === 422 && code === 'PUBLISH_VALIDATION_FAILED') {
+        const reasons = catalogPublishReasonCodes(json?.error?.reasonCodes);
+        throw new AdminApiError(catalogPublishMessage(reasons), res.status, code, reqId, reasons);
+      }
       if (
         code === 'BACKEND_UNAVAILABLE' ||
         code === 'ADMIN_GATEWAY_ERROR' ||
@@ -275,7 +288,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
         json?.error?.message || (res.status === 503 ? `Dịch vụ tạm thời không sẵn sàng: ${code}` : `API lỗi mã ${res.status}: ${code}`),
         res.status,
         code,
-        reqId
+        reqId,
       );
     }
 

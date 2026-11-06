@@ -11,7 +11,10 @@ const API_ORIGIN =
   process.env.INTERNAL_API_BASE_URL ||
   'http://127.0.0.1:3001';
 
-export async function getAuthenticatedServerClient(request: NextRequest | Request): Promise<{
+export async function getAuthenticatedServerClient(
+  request: NextRequest | Request,
+  requestId?: string,
+): Promise<{
   client: AdminServerClient;
   session: AdminServerSession;
 }> {
@@ -21,6 +24,7 @@ export async function getAuthenticatedServerClient(request: NextRequest | Reques
     session: {
       getAccessToken: async () => session.accessToken,
     },
+    requestId,
     timeoutMs: 5000,
   });
   return { client, session };

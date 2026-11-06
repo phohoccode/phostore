@@ -1,10 +1,11 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { isolatedTestDatabase } from '@sumistore/database';
 import type { CatalogProduct, CatalogSource, CatalogCategory } from '@sumistore/sumistore';
 import { CatalogSync, type SyncPolicy } from './sync.js';
-import { CatalogRepository } from './repository.js';
+import { CatalogRepository, CatalogPublishValidationError } from './repository.js';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
@@ -61,6 +62,52 @@ const source: CatalogSource = {
 const sync = () => new CatalogSync(db.pool, source, policy);
 const repo = () =>
   new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 10000 });
+test('failed activation reports the exact gate and rolls back product, version and audit writes', async () => {
+  for (const [reason, supplierChange, price] of [
+    ['PRICE_REQUIRED', null, null],
+    ['COST_UNKNOWN', 'cost_price_vnd=NULL', 20000],
+    ['MARGIN_BELOW_MINIMUM', null, 10001],
+    ['COST_INCREASE_REVIEW_REQUIRED', 'cost_price_vnd=12000', 30000],
+    ['SUPPLIER_DATA_STALE', "synced_at=now()-interval '2 hours'", 20000],
+    ['SUPPLIER_UNAVAILABLE', 'supplier_active=false', 20000],
+    ['STOCK_UNKNOWN', "stock_qty=NULL,stock_status='UNKNOWN'", 20000],
+    ['OUT_OF_STOCK', "stock_qty=0,stock_status='OUT_OF_STOCK'", 20000],
+  ] as const) {
+    const supplier = (await db.pool.query(
+      "INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES($1,'fixture',10000,5,'IN_STOCK',true) RETURNING id",
+      [randomUUID()],
+    )).rows[0].id;
+    const shop = (await db.pool.query(
+      "INSERT INTO store_products(supplier_product_id,display_name) VALUES($1,'fixture') RETURNING id",
+      [supplier],
+    )).rows[0].id as string;
+    if (reason === 'COST_INCREASE_REVIEW_REQUIRED')
+      await db.pool.query('UPDATE store_products SET reviewed_cost_price_vnd=10000 WHERE id=$1', [shop]);
+    // All interpolated fragments above are fixed test constants in an isolated schema.
+    if (supplierChange) await db.pool.query(`UPDATE supplier_products SET ${supplierChange} WHERE id=$1`, [supplier]);
+    await assert.rejects(
+      repo().update(shop, { version: 1, title: 'edited', salePriceVnd: price, isPublished: true }, 'test:rejected'),
+      (error: unknown) => {
+        assert.ok(error instanceof CatalogPublishValidationError, reason);
+        assert.equal(error.httpStatus, 422);
+        assert.deepEqual(error.reasonCodes, [reason]);
+        assert.equal(error.diagnostics.persistedPublished, false);
+        assert.equal(error.diagnostics.effectiveSellable, false);
+        assert.equal(error.diagnostics.maxAgeSeconds, 3600);
+        return true;
+      },
+    );
+    const persisted = await repo().detail(shop);
+    assert.equal(persisted.version, 1, reason);
+    assert.equal(persisted.isPublished, false, reason);
+    assert.equal(persisted.salePriceVnd, null, reason);
+    assert.equal(persisted.title, 'fixture', reason);
+    assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM audit_logs WHERE aggregate_id=$1', [shop])).rows[0].n, 0);
+    // The remaining suite deliberately asserts exact catalog totals for its own source fixtures.
+    await db.pool.query('DELETE FROM store_products WHERE id=$1', [shop]);
+    await db.pool.query('DELETE FROM supplier_products WHERE id=$1', [supplier]);
+  }
+});
 async function run(kind: 'FULL' | 'BALANCE' = 'FULL') {
   const engine = sync();
   const id = await engine.start({ kind }, 'test:operator');
@@ -117,13 +164,13 @@ test('shop overrides survive supplier rename, category and cost update; margin w
     repo().update(row.id, { version: 1, salePriceVnd: 25000 }, 'test:admin'),
     /STALE_PRODUCT_VERSION/,
   );
-  await assert.rejects(
-    repo().update(row.id, { version: 2, isPublished: true }, 'test:admin'),
-    /PUBLISH_VALIDATION_FAILED/,
-  );
+  const republishedEdit = await repo().update(row.id, { version: 2, isPublished: true }, 'test:admin');
+  assert.equal(republishedEdit.version, 3);
+  assert.equal(republishedEdit.isPublished, true);
+  assert.equal(republishedEdit.effectiveSellable, false);
   const editedWhileStale = await repo().update(
     row.id,
-    { version: 2, title: 'Shop custom name edited' },
+    { version: 3, title: 'Shop custom name edited' },
     'test:admin-edit',
   );
   assert.equal(editedWhileStale.title, 'Shop custom name edited');
@@ -134,7 +181,7 @@ test('shop overrides survive supplier rename, category and cost update; margin w
       [row.id],
     )
   ).rows;
-  assert.equal(audit.length, 2);
+  assert.equal(audit.length, 3);
   assert.ok(audit.some((entry) => entry.actor_subject === 'test:admin'));
 });
 test('failed mid-page full sync never disables or partly updates prior catalog; safe failure details', async () => {
@@ -415,4 +462,49 @@ test('nonempty suspicious shrink and premature empty pages never commit source c
   const emptyId = await empty.start({ kind: 'FULL' }, 'test:empty');
   await empty.drain();
   assert.equal((await repo().runs(emptyId))[0]?.errorCode, 'INCOMPLETE_PAGE');
+});
+test('supplier refresh, published edits, disabling and recovery preserve the activation gate', async () => {
+  const externalId = randomUUID();
+  let current = item(externalId);
+  const engine = new CatalogSync(db.pool, {
+    ...source,
+    async categories() { return [{ externalId: '1', name: 'Fixture category' }]; },
+    async product() { return current; },
+  }, policy);
+  const refresh = async () => {
+    const id = await engine.start({ kind: 'PRODUCT', productId: externalId }, 'test:refresh');
+    await engine.drain();
+    assert.equal((await repo().runs(id))[0]?.status, 'SUCCEEDED');
+  };
+  try {
+    await refresh();
+    const shop = (await db.pool.query(
+      'SELECT s.id FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id WHERE p.supplier_product_id=$1', [externalId],
+    )).rows[0].id as string;
+    let saved = await repo().update(shop, { version: 1, title: 'Shop title', salePriceVnd: 20000, isPublished: true }, 'test:admin');
+    assert.equal(saved.effectiveSellable, true);
+    current = item(externalId, { active: false, stockCount: 0, stockStatus: 'OUT_OF_STOCK' });
+    await refresh();
+    saved = await repo().detail(shop);
+    assert.equal(saved.version, 2);
+    assert.equal(saved.isPublished, true);
+    assert.equal(saved.effectiveSellable, false);
+    saved = await repo().update(shop, { version: saved.version, isPublished: true, title: 'Edited', description: '', salePriceVnd: 22000 }, 'test:edit');
+    assert.equal(saved.effectiveSellable, false);
+    assert.equal(saved.version, 3);
+    saved = await repo().update(shop, { version: saved.version, description: 'Edited again' }, 'test:edit');
+    assert.equal(saved.isPublished, true);
+    assert.equal(saved.effectiveSellable, false);
+    saved = await repo().update(shop, { version: saved.version, isPublished: false }, 'test:disable');
+    await assert.rejects(repo().update(shop, { version: saved.version, isPublished: true }, 'test:activate'), CatalogPublishValidationError);
+    assert.equal((await repo().detail(shop)).version, saved.version);
+    current = item(externalId);
+    await refresh();
+    saved = await repo().update(shop, { version: saved.version, isPublished: true }, 'test:activate');
+    assert.equal(saved.title, 'Edited');
+    assert.equal(saved.salePriceVnd, 22000);
+    assert.equal(saved.effectiveSellable, true);
+  } finally {
+    await engine.close();
+  }
 });

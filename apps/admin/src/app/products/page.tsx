@@ -28,7 +28,7 @@ import { AdminShell } from '@/components/AdminShell';
 import { ProductStatusBadge } from '@/components/StatusBadge';
 import { ProductPriceDrawer } from '@/components/ProductPriceDrawer';
 import { KpiCard } from '@/components/KpiCard';
-import { ProductsLoadingSkeleton } from '@/components/LoadingSkeleton';
+import { ProductsLoadingSkeleton, ProductsTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import {
@@ -59,6 +59,7 @@ export default function ProductsPage() {
   const dataProvider = useAdminDataProvider();
 
   const [viewMode, setViewMode] = useState<ViewMode>('LOADING');
+  const [isTableLoading, setIsTableLoading] = useState(false);
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [productStats, setProductStats] = useState<{
@@ -109,7 +110,11 @@ export default function ProductsPage() {
 
   // Load products from data provider
   const fetchProducts = useCallback(async (signal?: AbortSignal) => {
-    if (!hasLoadedProductsRef.current) setViewMode('LOADING');
+    if (!hasLoadedProductsRef.current) {
+      setViewMode('LOADING');
+    } else {
+      setIsTableLoading(true);
+    }
     try {
       const res = await dataProvider.getCatalogProducts(
         {
@@ -131,6 +136,7 @@ export default function ProductsPage() {
       setProducts(mapped);
       setTotalCount(res.total);
       hasLoadedProductsRef.current = true;
+      setIsTableLoading(false);
 
       if (res.total === 0 && !debouncedSearch && selectedCategory === 'ALL' && statusFilter === 'ALL') {
         setViewMode('EMPTY');
@@ -140,6 +146,7 @@ export default function ProductsPage() {
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') return;
       if (handleAuthError(err)) return;
+      setIsTableLoading(false);
       setViewMode('ERROR');
     }
   }, [dataProvider, page, limit, debouncedSearch, selectedCategory, statusFilter, sortField, handleAuthError]);
@@ -361,6 +368,8 @@ export default function ProductsPage() {
       if (handleAuthError(err)) return;
       if (err instanceof AdminConflictError) {
         setToastMessage('Xung đột phiên bản: Sản phẩm đã bị sửa đổi ở phiên khác. Vui lòng tải lại trang.');
+      } else if (err instanceof AdminApiError && err.code === 'PUBLISH_VALIDATION_FAILED') {
+        setToastMessage(err.message);
       } else {
         setToastMessage('Không thể thay đổi trạng thái sản phẩm.');
       }
@@ -419,6 +428,9 @@ export default function ProductsPage() {
     } catch (err: unknown) {
       if (err instanceof AdminConflictError) {
         setConflictError(err.message);
+      } else if (err instanceof AdminApiError && err.code === 'PUBLISH_VALIDATION_FAILED') {
+        setToastMessage(err.message);
+        setTimeout(() => setToastMessage(null), 5000);
       } else {
         handleAuthError(err);
         setToastMessage('Lỗi khi lưu sản phẩm. Vui lòng kiểm tra lại dữ liệu.');
@@ -687,7 +699,9 @@ export default function ProductsPage() {
             </div>
 
             {/* Product Table & Mobile Cards */}
-            {sortedProducts.length === 0 ? (
+            {isTableLoading ? (
+              <ProductsTableSkeleton rows={8} />
+            ) : sortedProducts.length === 0 ? (
               <EmptyState
                 title="Không tìm thấy sản phẩm"
                 description="Không có sản phẩm nào khớp với tiêu chí tìm kiếm hoặc bộ lọc trạng thái hiện tại."
