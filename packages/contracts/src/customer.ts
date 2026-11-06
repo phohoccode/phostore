@@ -36,3 +36,52 @@ export type CustomerPreview = {
   totalVnd: number;
   paymentEnabled: false;
 };
+
+export const customerOrderStatusLabels: Record<CustomerOrder['state'], string> = {
+  PENDING_PAYMENT: 'Chờ thanh toán',
+  PAID: 'Đã thanh toán',
+  PROCESSING: 'Đang xử lý',
+  DELIVERED: 'Đã giao',
+  EXPIRED: 'Hết hạn thanh toán',
+  ATTENTION: 'Cần hỗ trợ',
+};
+export function customerOrderState(r: {
+  payment_state: string;
+  purchase_state: string;
+  fulfillment_state: string;
+}): CustomerOrder['state'] {
+  return r.payment_state === 'PAYMENT_EXPIRED'
+    ? 'EXPIRED'
+    : r.payment_state !== 'PAID' && r.payment_state !== 'PENDING_PAYMENT'
+      ? 'ATTENTION'
+      : r.fulfillment_state === 'DELIVERED'
+        ? 'DELIVERED'
+        : r.payment_state === 'PENDING_PAYMENT'
+          ? 'PENDING_PAYMENT'
+          : ['PURCHASE_FAILED', 'RECONCILING'].includes(r.purchase_state) ||
+              ['DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(r.fulfillment_state)
+            ? 'ATTENTION'
+            : r.purchase_state === 'NOT_QUEUED'
+              ? 'PAID'
+              : 'PROCESSING';
+}
+export type CustomerOrderWebView = {
+  publicCode: string;
+  title: string;
+  quantity: number;
+  unitPriceVnd: number;
+  totalVnd: number;
+  createdAt: string;
+  paymentState: string;
+  purchaseState: string;
+  fulfillmentState: string;
+  status: CustomerOrder['state'];
+  statusLabel: string;
+  expiresAt: string | null;
+  description: string | null;
+  usageGuide: string | null;
+  warranty: string | null;
+  deliveryFormat: 'P08' | 'ZIP_V1';
+  zipAvailable: boolean;
+  supportText: string;
+};

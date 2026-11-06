@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { Be_Vietnam_Pro } from 'next/font/google';
 import './globals.css';
-import { AdminAuthProvider } from '@/lib/auth-context';
+import { RouteProviders } from '@/components/RouteProviders';
 import NextTopLoader from 'nextjs-toploader';
-import { AdminNotificationsProvider, AdminToaster } from '@/lib/notifications';
 
 const beVietnamPro = Be_Vietnam_Pro({
   weight: ['400', '500', '600', '700'],
@@ -37,10 +36,7 @@ export default function RootLayout({
           shadow="0 0 12px rgba(53, 151, 125, 0.6), 0 0 6px rgba(16, 185, 129, 0.5)"
           zIndex={99999}
         />
-        <AdminNotificationsProvider>
-          <AdminToaster />
-          <AdminAuthProvider>{children}</AdminAuthProvider>
-        </AdminNotificationsProvider>
+        <RouteProviders>{children}</RouteProviders>
       </body>
     </html>
   );

@@ -13,6 +13,10 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js"
+    },
+    "./zip-delivery": {
+      "types": "./dist/zip-delivery.d.ts",
+      "import": "./dist/zip-delivery.js"
     }
   },
   "scripts": {

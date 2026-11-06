@@ -1,3 +1,6 @@
+export * from './order-access.js';
+export { customerOrderStatusLabels } from '@sumistore/contracts';
+import { customerOrderState } from '@sumistore/contracts';
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 import type { Pool, QueryResultRow } from 'pg';
 import { ShoppingDraftRepository, MAX_PURCHASE_QUANTITY } from './shopping.js';
@@ -55,22 +58,6 @@ const money = (value: unknown, allowZero = false): number | null => {
   return Number.isSafeInteger(n) && (allowZero ? n >= 0 : n > 0) ? n : null;
 };
 const iso = (value: Date | string) => new Date(value).toISOString();
-const orderState = (r: Row): CustomerOrder['state'] =>
-  r.payment_state === 'PAYMENT_EXPIRED'
-    ? 'EXPIRED'
-    : r.payment_state !== 'PAID' && r.payment_state !== 'PENDING_PAYMENT'
-      ? 'ATTENTION'
-      : r.fulfillment_state === 'DELIVERED'
-        ? 'DELIVERED'
-        : r.payment_state === 'PENDING_PAYMENT'
-          ? 'PENDING_PAYMENT'
-          : r.payment_state !== 'PAID' ||
-              ['PURCHASE_FAILED', 'RECONCILING'].includes(r.purchase_state) ||
-              ['DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(r.fulfillment_state)
-            ? 'ATTENTION'
-            : r.purchase_state === 'NOT_QUEUED'
-              ? 'PAID'
-              : 'PROCESSING';
 // P02 copies source text on initial sync. Only explicit admin text edits approve it for customers.
 const titleApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title')`;
 const descriptionApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description')`;
@@ -276,7 +263,7 @@ export class CustomerRepository implements CustomerReadRepository {
   async orders(telegramUserId: string): Promise<CustomerOrder[]> {
     if (!/^[0-9]{1,30}$/.test(telegramUserId)) return [];
     const rows = await this.pool.query(
-      `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.created_at,o.payment_mode,COALESCE(o.product_title_snapshot,CASE WHEN ${titleApproved} THEN s.display_name END) AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id WHERE c.telegram_user_id=$1 ORDER BY o.created_at DESC,o.id DESC LIMIT 10`,
+      `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.created_at,o.payment_mode,COALESCE(o.product_title_snapshot,CASE WHEN ${titleApproved} THEN s.display_name END) AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id WHERE c.telegram_user_id=$1 AND (o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot=$1) ORDER BY o.created_at DESC,o.id DESC LIMIT 10`,
       [telegramUserId],
     );
     return rows.rows.map((r) => {
@@ -290,7 +277,9 @@ export class CustomerRepository implements CustomerReadRepository {
           (r.payment_mode === 'TEST' ? '[TEST] ' : '') + String(r.display_name ?? 'Sản phẩm'),
         quantity: Number(r.quantity),
         amountVnd: Number(total),
-        state: orderState(r),
+        state: customerOrderState(
+          r as { payment_state: string; purchase_state: string; fulfillment_state: string },
+        ),
         createdAt: iso(r.created_at),
       };
     });

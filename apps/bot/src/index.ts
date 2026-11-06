@@ -1,5 +1,9 @@
 import { loadEnvFile, parseEnv } from '@sumistore/config';
-import { CustomerRepository } from '@sumistore/customer';
+import {
+  CustomerRepository,
+  CustomerOrderAccess,
+  customerFrontendOrigin,
+} from '@sumistore/customer';
 import { createRuntimePool, describeDatabase } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
@@ -70,6 +74,16 @@ try {
             costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
           }),
           acquirePolling: () => pollingLock(pool!, env.TELEGRAM_BOT_TOKEN ?? ''),
+          ...(env.CUSTOMER_WEB_BASE_URL ||
+          (env.NODE_ENV !== 'production' && env.APP_ENV !== 'production')
+            ? {
+                orderLinks: (owner: string, codes: string[]) =>
+                  new CustomerOrderAccess(
+                    pool!,
+                    customerFrontendOrigin(env.CUSTOMER_WEB_BASE_URL),
+                  ).issueLinks(owner, codes),
+              }
+            : {}),
           payments: createPaymentRuntime(pool, env, {
             channel: 'TELEGRAM_QR',
             customer: customerOptions,

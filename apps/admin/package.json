@@ -11,7 +11,10 @@
     "test": "tsx --tsconfig tsconfig.json --test \"__tests__/*.test.ts\""
   },
   "dependencies": {
+    "@sumistore/customer": "workspace:*",
     "@sumistore/database": "workspace:*",
+    "@sumistore/fulfillment": "workspace:*",
+    "@sumistore/security": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^16.6.1",

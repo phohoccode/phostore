@@ -1,3 +1,4 @@
+import { customerOrderStatusLabels, customerFrontendOrigin } from '@sumistore/customer';
 import { InlineKeyboard } from 'grammy';
 import type { MessageEntity } from 'grammy/types';
 import type {
@@ -174,27 +175,67 @@ export const terms = (content: StoreContent): Screen => ({
   text: `📋 Điều khoản cửa hàng\n\n${clip(content.terms, 2600)}\n\nTheo dõi trạng thái thanh toán và xử lý tại Đơn hàng. Liên hệ hỗ trợ kèm mã đơn nếu cần.`,
   keyboard: navigation('home'),
 });
-const stateText = {
-  EXPIRED: 'Hết hạn thanh toán',
-  PENDING_PAYMENT: 'Chờ thanh toán',
-  PAID: 'Đã thanh toán',
-  PROCESSING: 'Đang xử lý',
-  DELIVERED: 'Đã giao',
-  ATTENTION: 'Cần hỗ trợ',
-};
-export function orders(items: CustomerOrder[]): Screen {
-  return {
-    text: items.length
-      ? `📦 Đơn hàng của bạn\n\n${items
-          .slice(0, 10)
-          .map(
-            (o) =>
-              `${clip(o.publicCode, 60)} · ${stateText[o.state]}\n${clip(o.productTitle, 100)} · SL ${o.quantity} · ${vnd(o.amountVnd)}`,
-          )
-          .join('\n\n')}\n\nHiển thị tối đa 10 đơn gần nhất. Liên hệ /support nếu cần tra cứu thêm.`
-      : '📦 Bạn chưa có đơn hàng được ghi nhận.\nChọn sản phẩm và số lượng để bắt đầu. Cửa hàng không tạo đơn từ màn hình xem trước.',
-    keyboard: navigation('home'),
-  };
+export function orders(
+  items: CustomerOrder[],
+  links: Record<string, string> = {},
+  copyLinks = false,
+): Screen {
+  if (!items.length)
+    return {
+      text: '📦 Bạn chưa có đơn hàng được ghi nhận.\nChọn sản phẩm và số lượng để bắt đầu.',
+      keyboard: navigation('home'),
+    };
+  let text = '✨ ĐƠN MUA GẦN ĐÂY\n';
+  const entities: MessageEntity[] = [];
+  const date = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  for (const o of items.slice(0, 10)) {
+    text += `\n• Sản phẩm: ${clip(o.productTitle, copyLinks ? 60 : 90)}\n  Mã đơn: ${clip(o.publicCode, 40)}`;
+    const link = links[o.publicCode];
+    if (link) {
+      const url = new URL(link);
+      customerFrontendOrigin(url.origin);
+      if (
+        !['https:', 'http:'].includes(url.protocol) ||
+        url.pathname !== '/customer/orders/open' ||
+        !/^#token=[A-Za-z0-9_-]{43}$/.test(url.hash) ||
+        url.username ||
+        url.password
+      )
+        throw new Error('INVALID_ORDER_LINK');
+      if (copyLinks) {
+        text += '\n  Link mở đơn: ';
+        entities.push({ type: 'code', offset: text.length, length: link.length });
+        text += link;
+      } else {
+        text += ' | ';
+        entities.push({
+          type: 'text_link',
+          offset: text.length,
+          length: 'Mở đơn'.length,
+          url: link,
+        });
+        text += 'Mở đơn';
+      }
+    }
+    text += `\n  Trạng thái: ${customerOrderStatusLabels[o.state]}\n  Thành tiền: ${vnd(o.amountVnd)} · SL: ${o.quantity}\n  Thời gian: ${date.format(new Date(o.createdAt)).replace(',', '')}\n`;
+  }
+  text += copyLinks
+    ? '\nTelegram không nhận link này. Sao chép link để mở trong trình duyệt. Link localhost chỉ dùng trên máy chạy website.'
+    : '\nBấm Mở đơn để xem trạng thái và tải sản phẩm (nếu đã giao).';
+  if (!Object.keys(links).length)
+    text += '\nTrang xem đơn đang được cấu hình. Vui lòng dùng /support nếu cần hỗ trợ.';
+  else
+    text += '\nLink dùng một lần trong 10 phút. Lấy danh sách mới sẽ vô hiệu hóa link cũ.';
+  if (text.length > 4096) throw new Error('ORDER_LIST_TOO_LONG');
+  return { text, keyboard: navigation('home'), entities };
 }
 export const errorScreen = (): Screen => ({
   text: 'Cửa hàng tạm thời chưa tải được thông tin. Vui lòng thử lại sau hoặc dùng /support.',

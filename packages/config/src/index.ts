@@ -68,6 +68,7 @@ export const envSchema = z
     PAYOS_CHECKSUM_KEY: optionalString,
     PAYOS_WEBHOOK_URL: optionalUrl,
     PAYMENT_RETURN_URL: optionalUrl,
+    CUSTOMER_WEB_BASE_URL: optionalUrl,
     PAYMENT_CANCEL_URL: optionalUrl,
     PAYOS_REQUEST_TIMEOUT_MS: intFromEnv(10000),
     PAYOS_MAX_RETRIES: intFromEnv(0),

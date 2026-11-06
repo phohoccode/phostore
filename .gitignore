@@ -2,6 +2,8 @@ node_modules/
 .pnpm-store/
 .next/
 .next-qa/
+.next-p10/
+.next-p10-browser/
 dist/
 build/
 coverage/

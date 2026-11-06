@@ -34,10 +34,7 @@ loadWorkspaceEnv();
 /*                               TEST HOOKS / IN-MEMORY                       */
 /* -------------------------------------------------------------------------- */
 
-export type TestAuthProvider = (credentials: {
-  email: string;
-  password?: string;
-}) => Promise<{
+export type TestAuthProvider = (credentials: { email: string; password?: string }) => Promise<{
   subject: string;
   role: AdminSessionRole;
   accessToken: string;
@@ -101,7 +98,9 @@ function getEncryptionKey(): Buffer {
   if (process.env.NODE_ENV !== 'production') {
     return Buffer.from('sumistore_admin_session_key_32b!', 'utf8');
   }
-  throw new Error('ADMIN_SESSION_KEY_INVALID: A 32-byte base64 encryption key is required in production.');
+  throw new Error(
+    'ADMIN_SESSION_KEY_INVALID: A 32-byte base64 encryption key is required in production.',
+  );
 }
 
 function getDatabasePool(): ReturnType<typeof createRuntimePool> | null {
@@ -152,7 +151,8 @@ export function getAdminSessionManager() {
     ? Number(process.env.ADMIN_SESSION_TTL_SECONDS)
     : 3600;
   const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
-  const secureCookie = process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
+  const secureCookie =
+    process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
 
   return createAdminSessionManager({
     store,
@@ -186,7 +186,9 @@ export function extractCookieValue(header: string | null | undefined, name: stri
   return null;
 }
 
-export async function getSession(request: NextRequest | Request): Promise<AdminServerSession | null> {
+export async function getSession(
+  request: NextRequest | Request,
+): Promise<AdminServerSession | null> {
   const cookieHeader = extractCookieHeader(request);
   const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
   const sid = extractCookieValue(cookieHeader, cookieName);
@@ -242,7 +244,7 @@ async function getAuthoritativeRole(subject: string): Promise<AdminSessionRole |
     try {
       const res = await pool.query(
         "SELECT role FROM admin_users WHERE auth_subject = $1 AND active = true AND role IN ('OWNER', 'ADMIN')",
-        [subject]
+        [subject],
       );
       if (res.rows && res.rows[0]) {
         const roleStr = String(res.rows[0].role).toUpperCase();
@@ -262,9 +264,7 @@ async function getAuthoritativeRole(subject: string): Promise<AdminSessionRole |
 /* -------------------------------------------------------------------------- */
 
 const API_ORIGIN =
-  process.env.ADMIN_API_ORIGIN ||
-  process.env.INTERNAL_API_BASE_URL ||
-  'http://127.0.0.1:3001';
+  process.env.ADMIN_API_ORIGIN || process.env.INTERNAL_API_BASE_URL || 'http://127.0.0.1:3001';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -363,7 +363,11 @@ export async function authenticateAndEstablishSession(credentials: {
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(supabaseUrl);
-      if (parsedUrl.protocol !== 'https:' && parsedUrl.hostname !== 'localhost' && parsedUrl.hostname !== '127.0.0.1') {
+      if (
+        parsedUrl.protocol !== 'https:' &&
+        parsedUrl.hostname !== 'localhost' &&
+        parsedUrl.hostname !== '127.0.0.1'
+      ) {
         throw new Error('AUTH_PROVIDER_INVALID_URL');
       }
     } catch {
@@ -379,10 +383,13 @@ export async function authenticateAndEstablishSession(credentials: {
       body: JSON.stringify({ email, password }),
       signal: AbortSignal.timeout(10000),
       redirect: 'error',
-    }).catch(() => { throw new Error('AUTH_PROVIDER_UNAVAILABLE'); });
+    }).catch(() => {
+      throw new Error('AUTH_PROVIDER_UNAVAILABLE');
+    });
 
     if (!tokenRes.ok) {
-      if (tokenRes.status === 429 || tokenRes.status >= 500) throw new Error('AUTH_PROVIDER_UNAVAILABLE');
+      if (tokenRes.status === 429 || tokenRes.status >= 500)
+        throw new Error('AUTH_PROVIDER_UNAVAILABLE');
       throw new Error('INVALID_CREDENTIALS');
     }
 
@@ -421,7 +428,9 @@ export async function authenticateAndEstablishSession(credentials: {
 
   // 5. Establish server-owned session
   const manager = getAdminSessionManager();
-  const sessionTtlMs = (process.env.ADMIN_SESSION_TTL_SECONDS ? Number(process.env.ADMIN_SESSION_TTL_SECONDS) : 3600) * 1000;
+  const sessionTtlMs =
+    (process.env.ADMIN_SESSION_TTL_SECONDS ? Number(process.env.ADMIN_SESSION_TTL_SECONDS) : 3600) *
+    1000;
   const sessionExpiresAt = Math.min(expiresAt, Date.now() + sessionTtlMs);
 
   const established = await manager.establish({
@@ -433,13 +442,16 @@ export async function authenticateAndEstablishSession(credentials: {
   });
 
   // Set companion CSRF cookie (HttpOnly; SameSite=Lax; Path=/) to persist CSRF across reloads
-  const secureCookie = process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
+  const secureCookie =
+    process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
   const maxAgeSec = Math.max(1, Math.floor((sessionExpiresAt - Date.now()) / 1000));
   const persistent = credentials.rememberMe !== false;
   const csrfCookieHeader = `${CSRF_COOKIE_NAME}=${established.csrfToken}; Path=/; HttpOnly; SameSite=Lax${persistent ? `; Max-Age=${maxAgeSec}` : ''}${secureCookie ? '; Secure' : ''}`;
 
   return {
-    sessionCookie: persistent ? established.cookie : established.cookie.replace(/; Max-Age=\d+/, ''),
+    sessionCookie: persistent
+      ? established.cookie
+      : established.cookie.replace(/; Max-Age=\d+/, ''),
     csrfCookie: csrfCookieHeader,
     csrfToken: established.csrfToken,
     sessionId: established.sessionId,
@@ -462,7 +474,8 @@ export async function revokeSession(request: NextRequest | Request): Promise<str
   }
 
   const cookieName = process.env.ADMIN_SESSION_COOKIE_NAME || 'sumistore_admin_sid';
-  const secure = process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
+  const secure =
+    process.env.NODE_ENV === 'production' && process.env.ADMIN_SESSION_SECURE_COOKIE !== 'false';
   const expiredSessionCookie = `${cookieName}=deleted; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
   const expiredCsrfCookie = `${CSRF_COOKIE_NAME}=deleted; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
 

@@ -26,13 +26,34 @@
         "./src/*"
       ],
       "@sumistore/contracts": [
-        "../../packages/contracts/src/index.ts"
+        "../../packages/contracts/dist/index"
       ],
       "@sumistore/database/pool": [
         "../../packages/database/dist/pool.js"
       ],
       "@sumistore/admin-server": [
         "../../packages/admin-server/dist/index.js"
+      ],
+      "@sumistore/customer": [
+        "../../packages/customer/dist/index"
+      ],
+      "@sumistore/fulfillment": [
+        "../../packages/fulfillment/dist/index"
+      ],
+      "@sumistore/security": [
+        "../../packages/security/dist/index"
+      ],
+      "@sumistore/database": [
+        "../../packages/database/dist/index"
+      ],
+      "@sumistore/fulfillment/testing": [
+        "../../packages/fulfillment/dist/testing"
+      ],
+      "@sumistore/*": [
+        "../../packages/*/dist/index"
+      ],
+      "@sumistore/fulfillment/zip-delivery": [
+        "../../packages/fulfillment/dist/zip-delivery"
       ]
     }
   },
@@ -41,7 +62,9 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next-qa/types/**/*.ts"
+    ".next-qa/types/**/*.ts",
+    ".next-p10/types/**/*.ts",
+    ".next-p10-browser/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

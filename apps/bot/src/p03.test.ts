@@ -121,6 +121,7 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
   const calls: Call[] = [];
   let editError: GrammyError | undefined;
   let failPhoto = false;
+  let rejectLinks = false;
   const options: BotRuntimeOptions = {
     token: '123456:LOCAL_TEST_ONLY',
     pollingEnabled: false,
@@ -148,6 +149,19 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
   // Stop every API method here: no Telegram network requests or actual sends in tests.
   runtime.bot.api.config.use(async (_prev, method, payload) => {
     calls.push({ method, payload: payload as unknown as Record<string, unknown> });
+    if (
+      rejectLinks &&
+      method === 'sendMessage' &&
+      (payload as { entities?: Array<{ type: string }> }).entities?.some(
+        (e) => e.type === 'text_link',
+      )
+    )
+      throw new GrammyError(
+        'sendMessage failed',
+        { ok: false, error_code: 400, description: 'Bad Request: URL host is empty' },
+        method,
+        {},
+      );
     if (method === 'editMessageText' && editError) throw editError;
     if (method === 'sendPhoto' && failPhoto) {
       failPhoto = false;
@@ -165,6 +179,9 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
   return {
     ...runtime,
     calls,
+    rejectTextLinks() {
+      rejectLinks = true;
+    },
     setEditError(error: GrammyError) {
       editError = error;
     },
@@ -547,6 +564,60 @@ test('orders use from.id; callbacks cannot request another user and groups revea
   assert.match(s.texts()[0]!, /A-ONLY/);
   assert.doesNotMatch(JSON.stringify(s.calls), /B-SECRET/);
   assert.match(s.texts().at(-1)!, /trò chuyện riêng/);
+});
+test('P10 /orders and callback use verified sender for links; stale callback cannot override owner', async () => {
+  await repo.ensureCustomer('101');
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,owner_telegram_snapshot) SELECT 'SSP10BOT',id,1,25000,'101' FROM customers WHERE telegram_user_id='101'",
+  );
+  let issued = 0;
+  const s = setup({
+    orderLinks: async (owner, codes) => {
+      issued++;
+      assert.equal(owner, '101');
+      assert.deepEqual(codes, ['SSP10BOT']);
+      return { SSP10BOT: `https://shop.example.com/customer/orders/open#token=${'a'.repeat(43)}` };
+    },
+  });
+  await s.bot.handleUpdate(command('/orders', 101));
+  await s.bot.handleUpdate(callback('orders', 101));
+  await s.bot.handleUpdate(callback('orders:202', 101));
+  assert.equal(issued, 2);
+  const messages = s.calls.filter((c) => ['sendMessage', 'editMessageText'].includes(c.method));
+  for (const message of messages.slice(0, 2)) {
+    assert.match(String(message.payload.text), /Mở đơn/);
+    assert.equal((message.payload.entities as unknown[]).length, 1);
+    assert.equal(message.payload.parse_mode, undefined);
+    assert.deepEqual(message.payload.link_preview_options, { is_disabled: true });
+  }
+  const unavailable = setup({
+    orderLinks: async () => {
+      throw new Error('PRIVATE_TOKEN_MUST_NOT_LOG');
+    },
+  });
+  await unavailable.bot.handleUpdate(command('/orders', 101));
+  assert.match(unavailable.texts()[0]!, /SSP10BOT/);
+  assert.match(unavailable.texts()[0]!, /đang được cấu hình/);
+});
+test('P10 Telegram URL rejection preserves order list with copyable links, without leaking raw errors', async () => {
+  await repo.ensureCustomer('101');
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,owner_telegram_snapshot) SELECT 'SSP10LOCAL',id,1,25000,'101' FROM customers WHERE telegram_user_id='101'",
+  );
+  const s = setup({
+    orderLinks: async () => ({
+      SSP10LOCAL: `http://localhost:3000/customer/orders/open#token=${'a'.repeat(43)}`,
+    }),
+  });
+  s.rejectTextLinks();
+  await s.bot.handleUpdate(command('/orders'));
+  const messages = s.calls.filter((c) => c.method === 'sendMessage');
+  assert.equal(messages.length, 2);
+  assert.match(String(messages[1]!.payload.text), /SSP10LOCAL/);
+  assert.match(String(messages[1]!.payload.text), /Sao chép link/);
+  assert.ok(
+    (messages[1]!.payload.entities as Array<{ type: string }>).every((e) => e.type === 'code'),
+  );
 });
 test('test allowlist silently blocks unlisted users and group chat, including acknowledgements', async () => {
   const s = setup({ testMode: true, testUserIds: ['101'] });

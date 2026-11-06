@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { parseEnv, presenceReport } from './index.js';
 describe('configuration', () => {
+  it('customer frontend origin is explicit and never inferred from payment/API URL', () => {
+    expect(
+      parseEnv({ PAYMENT_RETURN_URL: 'https://api.example.com/return' }).CUSTOMER_WEB_BASE_URL,
+    ).toBeUndefined();
+    expect(
+      parseEnv({
+        PAYMENT_RETURN_URL: 'https://api.example.com/return',
+        CUSTOMER_WEB_BASE_URL: 'https://shop.example.com',
+      }).CUSTOMER_WEB_BASE_URL,
+    ).toBe('https://shop.example.com');
+  });
   it('runtime modes default disabled and require explicit capabilities', () => {
     const env = parseEnv({});
     expect(env.PAYMENT_RUNTIME_MODE).toBe('disabled');
