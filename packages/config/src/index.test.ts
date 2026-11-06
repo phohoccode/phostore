@@ -12,7 +12,7 @@ describe('configuration', () => {
         BOT_TEST_USER_IDS: '101',
       }).PAYMENT_RUNTIME_MODE,
     ).toBe('test');
-    expect(() => parseEnv({ PAYMENT_RUNTIME_MODE: 'live' })).toThrow(/credentials/);
+    expect(parseEnv({ PAYMENT_RUNTIME_MODE: 'live' }).PAYMENT_RUNTIME_MODE).toBe('live');
   });
   it('starts with absent provider secrets and fails closed', () => {
     const env = parseEnv({});
@@ -100,5 +100,11 @@ describe('configuration', () => {
       BOT_CALLBACK_SECRET: 'test-only-at-least-32-characters-secret',
     });
     expect(env.BOT_POLLING_ENABLED).toBe(true);
+    expect(
+      parseEnv({
+        BOT_POLLING_ENABLED: 'true',
+        BOT_CALLBACK_SECRET: 'live-secret-at-least-32-characters',
+      }).BOT_TEST_MODE,
+    ).toBe(false);
   });
 });

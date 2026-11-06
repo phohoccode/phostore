@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { PaymentEngine } from '@sumistore/payments';
-import { SdkQrTestAdapter, testSdk } from '@sumistore/payos';
+import { DisabledQrPayosPort, SdkQrTestAdapter, testSdk } from '@sumistore/payos';
 import type { PaymentHealth, PaymentPage } from '@sumistore/contracts';
 import { createApi } from './server.js';
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
@@ -77,6 +77,36 @@ test('payment admin reads require inherited auth, accept bounded filters and exp
     );
     assert.equal((await app.inject({ url: '/payments' })).statusCode, 404);
     assert.doesNotMatch(page.body, /checksum|accountNumber|supplierCost|owner_telegram|qr_payload/);
+  } finally {
+    await app.close();
+  }
+});
+test('disabled payment runtime keeps admin read routes available and reports capability state', async () => {
+  const e = new PaymentEngine(db.pool, new DisabledQrPayosPort(), {
+    enabled: false,
+    testMode: false,
+    botTestMode: false,
+    testUserIds: [],
+    mode: 'LIVE',
+    channel: 'WEBSITE',
+    customer: { callbackSecret: 'disabled-runtime-test-secret-at-least-32', maxAgeSeconds: 60 },
+  });
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    payments: e,
+    verifyAdmin: async (req) =>
+      req.headers.authorization === 'Bearer test-admin'
+        ? { subject: 'test:owner', role: 'owner' }
+        : null,
+  });
+  try {
+    const headers = { authorization: 'Bearer test-admin' };
+    const health = await app.inject({ url: '/admin/payments/health', headers });
+    assert.equal(health.statusCode, 200);
+    assert.equal(health.json().data.mode, 'DISABLED');
+    assert.equal(health.json().data.liveEnabled, false);
+    assert.equal((await app.inject({ url: '/admin/payments', headers })).statusCode, 200);
+    assert.equal((await app.inject({ url: '/admin/payments/summary', headers })).statusCode, 200);
   } finally {
     await app.close();
   }

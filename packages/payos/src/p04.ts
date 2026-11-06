@@ -25,6 +25,30 @@ export interface QrPayosPort {
   cancel(orderCode: number): Promise<PayosFact>;
   verify(body: unknown): Promise<PayosFact>;
 }
+
+/**
+ * Read-only provider used when payment processing is disabled. Keeping an
+ * explicit port lets admin read routes report the real database state without
+ * exposing a synthetic checkout implementation.
+ */
+export class DisabledQrPayosPort implements QrPayosPort {
+  readonly mode = 'LIVE' as const;
+  private unavailable(): never {
+    throw new Error('PAYMENT_PROCESSING_DISABLED');
+  }
+  async create(_input: CreateQrRequest): Promise<never> {
+    return this.unavailable();
+  }
+  async get(_orderCode: number): Promise<never> {
+    return this.unavailable();
+  }
+  async cancel(_orderCode: number): Promise<never> {
+    return this.unavailable();
+  }
+  async verify(_body: unknown): Promise<never> {
+    return this.unavailable();
+  }
+}
 export type CreateQrRequest = {
   orderCode: number;
   amount: number;
@@ -229,7 +253,11 @@ const liveLink = z.object({
   paymentLinkId: z.string().min(1).max(128),
   status: z.string().min(1).max(32),
   checkoutUrl: z.string().url(),
-  qrCode: z.string().min(1).max(4096),
+  qrCode: z
+    .string()
+    .min(1)
+    .max(2048)
+    .refine((value) => !/TEST_ONLY|MOCK_NOT_A_PAYMENT/i.test(value)),
   expiredAt: z.number().int().positive().optional(),
 });
 
@@ -252,7 +280,7 @@ export class LiveQrPayosAdapter implements QrPayosPort {
     const req = liveRequest.parse(input);
     const result = liveLink.parse(
       await this.sdk.paymentRequests.create(req, {
-        maxRetries: this.limits.maxRetries,
+        maxRetries: 0,
         timeout: this.limits.timeoutMs,
       }),
     );

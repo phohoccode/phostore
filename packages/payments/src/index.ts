@@ -10,7 +10,15 @@ import type {
   AdminPaymentDetail,
   PaymentEventSummary,
 } from '@sumistore/contracts';
-import { PLATFORM_POLICY, type QrPayosPort, type PayosFact } from '@sumistore/payos';
+import {
+  DisabledQrPayosPort,
+  LiveQrPayosAdapter,
+  SyntheticQrProvider,
+  liveSdk,
+  PLATFORM_POLICY,
+  type QrPayosPort,
+  type PayosFact,
+} from '@sumistore/payos';
 export type { PaymentView } from '@sumistore/contracts';
 export { PLATFORM_POLICY };
 export class PaymentError extends Error {
@@ -37,6 +45,7 @@ export type PaymentOptions = {
   channel?: 'TELEGRAM_QR' | 'WEBSITE';
   returnUrl?: string;
   cancelUrl?: string;
+  salesMaintenance?: boolean;
   customer: CustomerRepositoryOptions;
   ttlSeconds?: number;
 };
@@ -50,11 +59,26 @@ export class PaymentEngine {
     private readonly options: PaymentOptions,
   ) {
     const mode = options.mode ?? provider.mode;
-    const channel = options.channel ?? 'TELEGRAM_QR';
     if (options.liveEnabled === true && mode !== 'LIVE')
       throw new PaymentError(PLATFORM_POLICY, 503);
     if (provider.mode !== mode) throw new PaymentError('PAYMENT_PROVIDER_MODE_MISMATCH', 503);
-    if (mode === 'LIVE' && channel === 'TELEGRAM_QR') throw new PaymentError(PLATFORM_POLICY, 503);
+    if (options.enabled && mode === 'LIVE') {
+      for (const value of [options.returnUrl, options.cancelUrl]) {
+        let url: URL;
+        try {
+          url = new URL(value ?? '');
+        } catch {
+          throw new PaymentError('PAYMENT_REDIRECT_URL_REQUIRED', 503);
+        }
+        if (
+          url.protocol !== 'https:' ||
+          url.username ||
+          url.password ||
+          url.hostname.endsWith('.invalid')
+        )
+          throw new PaymentError('PAYMENT_REDIRECT_URL_REQUIRED', 503);
+      }
+    }
     if (
       options.enabled &&
       mode === 'TEST' &&
@@ -71,6 +95,9 @@ export class PaymentEngine {
   get enabled() {
     return this.options.enabled;
   }
+  get paymentMode() {
+    return this.mode();
+  }
   get publicWebsiteCheckoutEnabled() {
     return this.enabled && this.mode() === 'LIVE' && this.channel() === 'WEBSITE';
   }
@@ -85,7 +112,9 @@ export class PaymentEngine {
     if (this.mode() === 'TEST') {
       if (!/^[0-9]{1,16}$/.test(user) || !this.options.testUserIds.includes(user))
         throw new PaymentError('PAYMENT_NOT_FOUND', 404);
-    } else if (!/^[A-Za-z0-9:_-]{1,128}$/.test(user)) {
+    } else if (
+      !(this.channel() === 'TELEGRAM_QR' ? /^[0-9]{1,16}$/ : /^web:[a-f0-9]{48}$/).test(user)
+    ) {
       throw new PaymentError('PAYMENT_NOT_FOUND', 404);
     }
   }
@@ -113,10 +142,10 @@ export class PaymentEngine {
       amountVnd: Number(r.total_snapshot_vnd),
       expiresAt: new Date(r.payment_expires_at).toISOString(),
       status: r.status as PaymentStatus,
-      mode: this.mode(),
-      policy: this.channel() === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
+      mode: r.mode,
+      policy: r.sales_channel === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
     };
-    if (this.channel() === 'WEBSITE') {
+    if (r.sales_channel === 'WEBSITE') {
       if (r.checkout_url) result.checkoutUrl = String(r.checkout_url);
       if (r.qr_payload) result.qrPayload = String(r.qr_payload);
     }
@@ -132,8 +161,8 @@ export class PaymentEngine {
     if (!/^[A-Za-z0-9_-]{24}$/.test(token)) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
     const r = (
       await c.query(
-        `${select} WHERE i.callback_token=$1 AND o.owner_telegram_snapshot=$2${lock ? ' FOR UPDATE OF i,o,p' : ''}`,
-        [token, user],
+        `${select} WHERE i.callback_token=$1 AND o.owner_telegram_snapshot=$2 AND i.mode=$3 AND i.sales_channel=$4${lock ? ' FOR UPDATE OF i,o,p' : ''}`,
+        [token, user, this.mode(), this.channel()],
       )
     ).rows[0];
     if (!r) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
@@ -166,9 +195,13 @@ export class PaymentEngine {
   ): Promise<PaymentView> {
     this.allow(user);
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(checkoutKey)) throw new PaymentError('INVALID_CHECKOUT_KEY');
-    const idempotency = hash(`checkout:${user}:${productToken}:${checkoutKey}`);
+    const idempotency = hash(
+      `checkout:${this.mode()}:${this.channel()}:${user}:${productToken}:${checkoutKey}`,
+    );
     const reservation = await this.tx(async (c) => {
-      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [idempotency]);
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        `checkout:${this.mode()}:${this.channel()}:${user}:${productToken}`,
+      ]);
       const existing = (
         await c.query(
           `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 LIMIT 1`,
@@ -176,6 +209,19 @@ export class PaymentEngine {
         )
       ).rows[0];
       if (existing) return { r: existing, create: false };
+      if (this.mode() === 'LIVE') {
+        const active = (
+          await c.query(
+            `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND o.payment_expires_at>$5 ORDER BY i.created_at DESC LIMIT 1`,
+            [user, productToken, this.mode(), this.channel(), this.now()],
+          )
+        ).rows[0];
+        if (active) return { r: active, create: false };
+        const setting = (await c.query("SELECT value FROM settings WHERE key='sales_maintenance'"))
+          .rows[0];
+        if (setting?.value?.enabled ?? this.options.salesMaintenance ?? false)
+          throw new PaymentError('SALES_MAINTENANCE', 503);
+      }
       const snapshot = await new CustomerRepository(c, this.options.customer).checkoutSnapshot(
         productToken,
       );
@@ -367,7 +413,8 @@ export class PaymentEngine {
         if (attempt === 1) throw new PaymentError('PROVIDER_STATUS_UNAVAILABLE', 503);
       }
     }
-    if (fact) await this.ingest(fact, 'RECONCILE');
+    if (fact && !(this.mode() === 'LIVE' && fact.status === 'PAID'))
+      await this.ingest(fact, 'RECONCILE');
     return this.status(token, user);
   }
   async cancel(token: string, user: string): Promise<PaymentView> {
@@ -375,6 +422,7 @@ export class PaymentEngine {
     if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED'].includes(before.status))
       return this.view(before);
     const state = await this.provider.get(Number(before.order_code));
+    if (this.mode() === 'LIVE' && state.status === 'PAID') return this.status(token, user);
     await this.ingest(state, 'RECONCILE');
     const current = await this.owned(token, user);
     if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED'].includes(current.status))
@@ -403,6 +451,12 @@ export class PaymentEngine {
   ) {
     if (!this.enabled || this.provider.mode !== this.mode())
       throw new PaymentError('PAYMENT_PROCESSING_DISABLED', 503);
+    if (
+      this.mode() === 'LIVE' &&
+      fact.status === 'PAID' &&
+      (source !== 'WEBHOOK' || !signatureVerified)
+    )
+      throw new PaymentError('VERIFIED_PAYMENT_WEBHOOK_REQUIRED', 422);
     if (
       !Number.isSafeInteger(fact.orderCode) ||
       fact.orderCode <= 0 ||
@@ -455,7 +509,8 @@ export class PaymentEngine {
       const processed = await this.tx(async (c) => {
         const e = (
           await c.query(
-            'SELECT * FROM payment_event_inbox WHERE processed_at IS NULL ORDER BY received_at,id FOR UPDATE SKIP LOCKED LIMIT 1',
+            'SELECT * FROM payment_event_inbox WHERE processed_at IS NULL AND mode=$1 ORDER BY received_at,id FOR UPDATE SKIP LOCKED LIMIT 1',
+            [this.mode()],
           )
         ).rows[0];
         if (!e) return false;
@@ -480,6 +535,10 @@ export class PaymentEngine {
         }
         let reason: string | null = null;
         if (
+          e.mode !== r.mode ||
+          (r.mode === 'LIVE' &&
+            e.remote_status === 'PAID' &&
+            (!e.signature_verified || e.source !== 'WEBHOOK')) ||
           e.currency !== 'VND' ||
           (r.payos_payment_link_id && e.link_id !== r.payos_payment_link_id)
         )
@@ -578,7 +637,12 @@ export class PaymentEngine {
     // One consumer at a time; ambiguous send crash may repeat an informational notification, never a purchase.
     const ids = (
       await this.pool.query(
-        'SELECT id FROM payment_notifications WHERE sent_at IS NULL ORDER BY created_at LIMIT 50',
+        "SELECT n.id FROM payment_notifications n JOIN payment_intents i ON i.id=n.intent_id JOIN orders o ON o.id=i.order_id WHERE n.sent_at IS NULL AND i.sales_channel='TELEGRAM_QR' AND i.mode=$1 AND ($2::boolean=false OR o.owner_telegram_snapshot=ANY($3::text[])) ORDER BY n.created_at LIMIT 50",
+        [
+          this.mode(),
+          this.mode() === 'TEST' || this.options.botTestMode,
+          this.options.testUserIds,
+        ],
       )
     ).rows;
     for (const item of ids)
@@ -595,7 +659,7 @@ export class PaymentEngine {
           await c.query('UPDATE payment_notifications SET sent_at=now() WHERE id=$1', [n.id]);
           return;
         }
-        if (!this.options.testUserIds.includes(String(r.owner_telegram_snapshot))) return;
+        if (!/^[0-9]{1,16}$/.test(String(r.owner_telegram_snapshot))) return;
         await send(String(r.owner_telegram_snapshot), {
           ...this.view(r),
           status: n.status as PaymentStatus,
@@ -700,10 +764,89 @@ export class PaymentEngine {
     if (!Number.isSafeInteger(amount)) throw new PaymentError('METRICS_OUT_OF_RANGE', 500);
     return {
       currency: 'VND',
-      mode: this.mode(),
+      mode: this.enabled ? this.mode() : 'DISABLED',
       paidCount: r.paid,
       paidAmountVnd: amount,
       reviewCount: r.review,
     };
   }
+}
+
+export function createPaymentRuntime(
+  pool: Pool,
+  env: {
+    PAYMENT_RUNTIME_MODE: 'disabled' | 'test' | 'live';
+    PAYOS_CLIENT_ID?: string | undefined;
+    PAYOS_API_KEY?: string | undefined;
+    PAYOS_CHECKSUM_KEY?: string | undefined;
+    PAYOS_BASE_URL: string;
+    PAYOS_REQUEST_TIMEOUT_MS: number;
+    PAYOS_MAX_RETRIES: number;
+    PAYMENT_RETURN_URL?: string | undefined;
+    PAYMENT_CANCEL_URL?: string | undefined;
+    BOT_TEST_MODE: boolean;
+    BOT_TEST_USER_IDS: string;
+    PAYMENT_LINK_TTL_SECONDS: number;
+    SALES_MAINTENANCE: boolean;
+  },
+  options: { channel: 'TELEGRAM_QR' | 'WEBSITE'; customer: CustomerRepositoryOptions },
+) {
+  const common = {
+    ...options,
+    botTestMode: env.BOT_TEST_MODE,
+    testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
+    ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
+    salesMaintenance: env.SALES_MAINTENANCE,
+  };
+  if (env.PAYMENT_RUNTIME_MODE === 'test')
+    return {
+      engine: new PaymentEngine(pool, new SyntheticQrProvider(), {
+        ...common,
+        enabled: true,
+        mode: 'TEST',
+        testMode: true,
+      }),
+      reason: null,
+    };
+  let reason = 'PAYMENT_DISABLED';
+  if (env.PAYMENT_RUNTIME_MODE === 'live') {
+    try {
+      const credentials = [env.PAYOS_CLIENT_ID, env.PAYOS_API_KEY, env.PAYOS_CHECKSUM_KEY];
+      if (credentials.some((value) => !value || /^(replace_me|placeholder|<)/i.test(value)))
+        throw new Error('PAYOS_CREDENTIALS_UNAVAILABLE');
+      const provider = new LiveQrPayosAdapter(
+        liveSdk({
+          clientId: env.PAYOS_CLIENT_ID!,
+          apiKey: env.PAYOS_API_KEY!,
+          checksumKey: env.PAYOS_CHECKSUM_KEY!,
+          baseURL: env.PAYOS_BASE_URL,
+          timeoutMs: env.PAYOS_REQUEST_TIMEOUT_MS,
+          maxRetries: env.PAYOS_MAX_RETRIES,
+        }),
+        { timeoutMs: env.PAYOS_REQUEST_TIMEOUT_MS, maxRetries: env.PAYOS_MAX_RETRIES },
+      );
+      return {
+        engine: new PaymentEngine(pool, provider, {
+          ...common,
+          enabled: true,
+          mode: 'LIVE',
+          testMode: false,
+          ...(env.PAYMENT_RETURN_URL ? { returnUrl: env.PAYMENT_RETURN_URL } : {}),
+          ...(env.PAYMENT_CANCEL_URL ? { cancelUrl: env.PAYMENT_CANCEL_URL } : {}),
+        }),
+        reason: null,
+      };
+    } catch {
+      reason = 'PAYMENT_CONFIGURATION_UNAVAILABLE';
+    }
+  }
+  return {
+    engine: new PaymentEngine(pool, new DisabledQrPayosPort(), {
+      ...common,
+      enabled: false,
+      mode: 'LIVE',
+      testMode: false,
+    }),
+    reason,
+  };
 }

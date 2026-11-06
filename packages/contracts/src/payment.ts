@@ -48,7 +48,7 @@ export type PaymentHealth = {
 };
 export type PaymentMetrics = {
   currency: 'VND';
-  mode: 'TEST' | 'LIVE';
+  mode: 'DISABLED' | 'TEST' | 'LIVE';
   paidCount: number;
   paidAmountVnd: number;
   reviewCount: number;

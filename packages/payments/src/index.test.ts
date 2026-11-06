@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository } from '@sumistore/catalog';
-import { SyntheticQrProvider, SdkQrTestAdapter, testSdk, type PayosFact } from '@sumistore/payos';
-import { PaymentEngine, PaymentError, type PaymentOptions } from './index.js';
+import {
+  SyntheticQrProvider,
+  SdkQrTestAdapter,
+  LiveQrPayosAdapter,
+  liveSdk,
+  testSdk,
+  type PayosFact,
+} from '@sumistore/payos';
+import { PaymentEngine, PaymentError, createPaymentRuntime, type PaymentOptions } from './index.js';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 let engine: PaymentEngine;
@@ -70,6 +77,134 @@ beforeEach(async () => {
 });
 after(async () => {
   await db?.close();
+});
+test('LIVE Telegram checkout reuses concurrent intents, verifies signed receipts and preserves owner/mode boundaries', async () => {
+  let creates = 0;
+  const sdk = liveSdk({
+    clientId: 'test-client',
+    apiKey: 'test-api',
+    checksumKey: 'isolated-signature-key',
+    baseURL: 'https://provider.example',
+    fetchImpl: async (_url, init) => {
+      creates++;
+      const request = JSON.parse(String(init?.body));
+      const data = {
+        ...request,
+        currency: 'VND',
+        paymentLinkId: `link-${request.orderCode}`,
+        status: 'PENDING',
+        checkoutUrl: `https://provider.example/${request.orderCode}`,
+        qrCode: `000201010212TESTTRANSPORT${request.orderCode}6304ABCD`,
+      };
+      return new Response(
+        JSON.stringify({
+          code: '00',
+          desc: 'success',
+          data,
+          signature: await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      );
+    },
+  });
+  const live = new PaymentEngine(
+    db.pool,
+    new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 2 }),
+    {
+      ...opts(),
+      mode: 'LIVE',
+      channel: 'TELEGRAM_QR',
+      testMode: false,
+      botTestMode: false,
+      testUserIds: [],
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+    },
+  );
+  const { token: product } = await token();
+  const views = await Promise.all(
+    Array.from({ length: 12 }, (_, n) => live.checkout(product, '101', `key-${n}`)),
+  );
+  assert.equal(new Set(views.map((v) => v.token)).size, 1);
+  assert.equal(creates, 1);
+  const payment = await live.status(views[0]!.token, '101');
+  assert.equal(payment.status, 'PENDING');
+  assert.match((await live.qr(payment.token, '101'))!, /^000201/);
+  await assert.rejects(live.qr(payment.token, '202'), /PAYMENT_NOT_FOUND/);
+  await assert.rejects(engine.qr(payment.token, '101'), /PAYMENT_NOT_FOUND/);
+  const row = (await db.pool.query('SELECT * FROM payment_intents')).rows[0]!;
+  const data = {
+    orderCode: Number(row.order_code),
+    amount: payment.amountVnd,
+    paymentLinkId: `link-${row.order_code}`,
+    currency: 'VND',
+    reference: 'isolated-bank-reference',
+    description: 'isolated',
+    accountNumber: 'isolated',
+    transactionDateTime: new Date().toISOString(),
+    code: '00',
+    desc: 'success',
+  };
+  const body = {
+    code: '00',
+    desc: 'success',
+    success: true,
+    data,
+    signature: await sdk.crypto.createSignatureFromObj(data, sdk.checksumKey),
+  };
+  await assert.rejects(
+    live.webhook({ ...body, signature: '0'.repeat(64) }),
+    /INVALID_WEBHOOK_SIGNATURE/,
+  );
+  await assert.rejects(
+    live.ingest(
+      {
+        orderCode: data.orderCode,
+        amount: data.amount,
+        linkId: data.paymentLinkId,
+        currency: 'VND',
+        reference: data.reference,
+        status: 'PAID',
+        eventKey: 'unsigned',
+      },
+      'RECONCILE',
+    ),
+    /VERIFIED_PAYMENT_WEBHOOK_REQUIRED/,
+  );
+  assert.equal((await live.status(payment.token, '101')).status, 'PENDING');
+  await Promise.all(Array.from({ length: 12 }, () => live.webhook(body)));
+  assert.equal((await live.status(payment.token, '101')).status, 'PAID');
+  assert.equal(
+    (await db.pool.query("SELECT count(*)::int n FROM worker_jobs WHERE kind='PURCHASE'")).rows[0]!
+      .n,
+    1,
+  );
+  const sent: string[] = [];
+  await live.notifications(async (owner) => {
+    sent.push(owner);
+  });
+  await live.notifications(async (owner) => {
+    sent.push(owner);
+  });
+  assert.deepEqual(sent, ['101']);
+  const disabled = createPaymentRuntime(
+    db.pool,
+    {
+      PAYMENT_RUNTIME_MODE: 'live',
+      PAYOS_BASE_URL: 'https://provider.example',
+      PAYOS_REQUEST_TIMEOUT_MS: 1000,
+      PAYOS_MAX_RETRIES: 0,
+      BOT_TEST_MODE: false,
+      BOT_TEST_USER_IDS: '',
+      PAYMENT_LINK_TTL_SECONDS: 900,
+      SALES_MAINTENANCE: true,
+    },
+    { channel: 'WEBSITE', customer: opts().customer },
+  );
+  assert.equal(disabled.reason, 'PAYMENT_CONFIGURATION_UNAVAILABLE');
+  assert.equal((await disabled.engine.health()).mode, 'DISABLED');
+  assert.equal((await disabled.engine.list()).items[0]!.mode, 'LIVE');
+  assert.equal((await disabled.engine.metrics()).mode, 'DISABLED');
 });
 async function token() {
   const repo = new (await import('@sumistore/customer')).CustomerRepository(db.pool, {

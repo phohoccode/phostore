@@ -2,12 +2,14 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
+import type { Context } from 'grammy';
+import type { PaymentEngine } from '@sumistore/payments';
 const decodeQr = jsQR as unknown as (
   data: Uint8ClampedArray,
   width: number,
   height: number,
 ) => { data: string } | null;
-import { paymentCaption, qrPng, paymentKeyboard, checkoutButton } from './payments.js';
+import { paymentCaption, qrPng, paymentKeyboard, checkoutButton, showPayment } from './payments.js';
 
 const view = {
   token: 'abcdefghijklmnopqrstuvwx',
@@ -25,6 +27,37 @@ const view = {
 };
 
 describe('P04 Telegram QR presentation', () => {
+  it('encodes the LIVE provider payload unchanged and reports sendPhoto failure without creating an order', async () => {
+    const payload = '00020101021238570010A000000727012700069704150113ENCODING_TEST6304ABCD';
+    const png = PNG.sync.read(await qrPng(payload, 'LIVE'));
+    assert.equal(decodeQr(new Uint8ClampedArray(png.data), png.width, png.height)?.data, payload);
+    const live = { ...view, mode: 'LIVE' as const };
+    assert.doesNotMatch(paymentCaption(live), /KHÔNG CHUYỂN KHOẢN/);
+    await assert.rejects(qrPng(view.qrPayload, 'LIVE'));
+    let photoCalls = 0;
+    let fallback = '';
+    const ctx = {
+      from: { id: 101 },
+      replyWithPhoto: async () => {
+        photoCalls++;
+        throw new Error('transport timeout');
+      },
+      reply: async (text: string) => {
+        fallback = text;
+      },
+    } as unknown as Context;
+    const engine = {
+      qr: async (token: string, owner: string) => {
+        assert.equal(token, view.token);
+        assert.equal(owner, '101');
+        return payload;
+      },
+    } as unknown as PaymentEngine;
+    await showPayment(ctx, engine, live);
+    assert.equal(photoCalls, 1);
+    assert.match(fallback, /Chưa gửi được ảnh QR/);
+    assert.match(fallback, new RegExp(view.publicCode));
+  });
   it('renders a real PNG buffer from test provider QR payload and safe caption', async () => {
     const png = await qrPng(view.qrPayload);
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');

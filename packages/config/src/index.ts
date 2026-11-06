@@ -133,16 +133,12 @@ export const envSchema = z
       });
     if (
       env.BOT_POLLING_ENABLED &&
-      (!env.BOT_TEST_MODE ||
-        !env.BOT_TEST_USER_IDS ||
-        !env.BOT_CALLBACK_SECRET ||
-        env.BOT_CALLBACK_SECRET.length < 32)
+      (!env.BOT_CALLBACK_SECRET || env.BOT_CALLBACK_SECRET.length < 32)
     )
       ctx.addIssue({
         code: 'custom',
         path: ['BOT_POLLING_ENABLED'],
-        message:
-          'P03 requires test mode, allowlist and a callback secret of at least 32 characters',
+        message: 'polling requires a callback secret of at least 32 characters',
       });
     if (env.CATALOG_SYNC_INTERVAL_SECONDS !== 0 && env.CATALOG_SYNC_INTERVAL_SECONDS < 300)
       ctx.addIssue({
@@ -155,15 +151,6 @@ export const envSchema = z
         code: 'custom',
         path: ['PAYMENT_RUNTIME_MODE'],
         message: 'test payment mode requires BOT_TEST_MODE and BOT_TEST_USER_IDS',
-      });
-    if (
-      env.PAYMENT_RUNTIME_MODE === 'live' &&
-      (!env.PAYOS_CLIENT_ID || !env.PAYOS_API_KEY || !env.PAYOS_CHECKSUM_KEY)
-    )
-      ctx.addIssue({
-        code: 'custom',
-        path: ['PAYMENT_RUNTIME_MODE'],
-        message: 'live payment mode requires payOS credentials',
       });
     if (env.PURCHASE_RUNTIME_MODE === 'live' && !env.SUMISTORE_PARTNER_API_KEY)
       ctx.addIssue({

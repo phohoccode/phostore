@@ -2,8 +2,7 @@ import { loadEnvFile, parseEnv } from '@sumistore/config';
 import { createApi } from './server.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
 import { createSupabaseAdminVerifier } from './admin-auth.js';
-import { PaymentEngine } from '@sumistore/payments';
-import { LiveQrPayosAdapter, SdkQrTestAdapter, liveSdk, testSdk } from '@sumistore/payos';
+import { createPaymentRuntime } from '@sumistore/payments';
 import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { AdminReadRepository } from './admin-read-model.js';
 import { describeDatabase } from '@sumistore/database';
@@ -22,53 +21,20 @@ const supabaseAdminKey =
     ? env.SUPABASE_SECRET_KEY
     : env.SUPABASE_SERVICE_ROLE_KEY;
 const port = env.API_PORT;
-const paymentMode =
-  env.PAYMENT_RUNTIME_MODE === 'test'
-    ? 'TEST'
-    : env.PAYMENT_RUNTIME_MODE === 'live'
-      ? 'LIVE'
-      : null;
-const paymentProvider =
-  paymentMode === 'LIVE'
-    ? new LiveQrPayosAdapter(
-        liveSdk({
-          clientId: env.PAYOS_CLIENT_ID!,
-          apiKey: env.PAYOS_API_KEY!,
-          checksumKey: env.PAYOS_CHECKSUM_KEY!,
-          baseURL: env.PAYOS_BASE_URL,
-          timeoutMs: env.PAYOS_REQUEST_TIMEOUT_MS,
-          maxRetries: env.PAYOS_MAX_RETRIES,
-        }),
-        { timeoutMs: env.PAYOS_REQUEST_TIMEOUT_MS, maxRetries: env.PAYOS_MAX_RETRIES },
-      )
-    : paymentMode === 'TEST'
-      ? new SdkQrTestAdapter(
-          testSdk(async () => {
-            throw new Error('TEST_TRANSPORT_DISABLED');
-          }),
-          { testMode: true, liveEnabled: false },
-        )
-      : undefined;
-const payments =
-  catalog && paymentProvider && paymentMode
-    ? new PaymentEngine(catalog.pool, paymentProvider, {
-        enabled: true,
-        testMode: paymentMode === 'TEST',
-        botTestMode: env.BOT_TEST_MODE,
-        testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
-        mode: paymentMode,
-        channel: 'WEBSITE',
-        ...(env.PAYMENT_RETURN_URL ? { returnUrl: env.PAYMENT_RETURN_URL } : {}),
-        ...(env.PAYMENT_CANCEL_URL ? { cancelUrl: env.PAYMENT_CANCEL_URL } : {}),
-        customer: {
-          callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
-          maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
-          minMarginBps: env.MIN_GROSS_MARGIN_BPS,
-          costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
-        },
-        ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
-      })
-    : undefined;
+const paymentRuntime = catalog
+  ? createPaymentRuntime(catalog.pool, env, {
+      channel: 'WEBSITE',
+      customer: {
+        callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
+        maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+        minMarginBps: env.MIN_GROSS_MARGIN_BPS,
+        costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
+      },
+    })
+  : undefined;
+const payments = paymentRuntime?.engine;
+if (paymentRuntime?.reason)
+  console.log(JSON.stringify({ service: 'api', paymentStatus: paymentRuntime.reason }));
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
   throw new Error('API_PORT must be 1..65535');
 const checkDatabase = catalog

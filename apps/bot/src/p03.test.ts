@@ -186,9 +186,9 @@ test('foundation refuses missing token, mixed modes and disabled polling without
   await assert.rejects(s.startPolling, /BOT_POLLING_ENABLED=false/);
   assert.equal(s.calls.length, 0);
 });
-test('real-token polling requires explicit test mode, allowlist, real repository and lock', async () => {
+test('real-token polling requires a real repository and consumer lock', async () => {
   const a = setup({ pollingEnabled: true });
-  await assert.rejects(a.startPolling, /BOT_TEST_MODE/);
+  await assert.rejects(a.startPolling, /repository and consumer lock/);
   const b = createBot({
     token: 'local',
     pollingEnabled: true,

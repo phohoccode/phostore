@@ -78,7 +78,11 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   const content = options.content ?? defaultContent;
   const rate = options.rateLimit ?? new UserRateLimit();
   const allowed = new Set(options.testUserIds ?? []);
-  if (options.payments?.enabled && (!options.testMode || !allowed.size))
+  if (
+    options.payments?.enabled &&
+    options.payments.paymentMode === 'TEST' &&
+    (!options.testMode || !allowed.size)
+  )
     throw new Error('PAYMENT_TEST_GATE_REQUIRED');
   const show = (ctx: Context, s: ui.Screen) => render(ctx, s, options.reply);
   bot.use(async (ctx, next) => {
@@ -134,7 +138,12 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   });
   bot.command('products', (ctx) => catalog(ctx));
   bot.command('orders', (ctx) => myOrders(ctx));
-  bot.command('help', (ctx) => show(ctx, ui.help(Boolean(options.payments?.enabled))));
+  bot.command('help', (ctx) =>
+    show(
+      ctx,
+      ui.help(options.payments?.enabled === true && options.payments.paymentMode === 'TEST'),
+    ),
+  );
   bot.command('support', (ctx) => show(ctx, ui.support(content)));
   bot.command('terms', (ctx) => show(ctx, ui.terms(content)));
   bot.command('paysupport', (ctx) => show(ctx, ui.support(content, true)));
@@ -156,7 +165,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       await show(
         ctx,
         data === 'help'
-          ? ui.help(Boolean(options.payments?.enabled))
+          ? ui.help(options.payments?.enabled === true && options.payments.paymentMode === 'TEST')
           : data === 'terms'
             ? ui.terms(content)
             : ui.support(content, data === 'paysupport'),
@@ -180,7 +189,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         await showPayment(ctx, options.payments, view);
       } catch {
         await show(ctx, {
-          text: 'Chưa thể xử lý thanh toán TEST. Đơn có thể cần kiểm tra; dùng /orders hoặc /support. Không chuyển khoản.',
+          text: 'Chưa thể xử lý thanh toán. Dùng /orders hoặc /support để kiểm tra đơn trước khi thử lại.',
           keyboard: ui.navigation(),
         });
       }
@@ -214,7 +223,11 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     const screen = preview
       ? ui.preview(preview, Boolean(options.payments?.enabled))
       : ui.unavailable();
-    if (preview && options.payments?.enabled) screen.keyboard = checkoutButton(product.id);
+    if (preview && options.payments?.enabled) {
+      screen.keyboard = checkoutButton(product.id, options.payments.paymentMode);
+      if (options.payments.paymentMode === 'LIVE')
+        screen.text = `${preview.title}\nSố lượng: ${preview.quantity}\nTổng: ${ui.vnd(preview.totalVnd)}\nChọn thanh toán để tạo mã QR payOS. Giá và tồn kho sẽ được kiểm tra lại.`;
+    }
     await show(ctx, screen);
   });
   bot.on('callback_query', (ctx) => show(ctx, ui.unavailable()));
@@ -226,10 +239,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       if (!options.pollingEnabled) throw new Error('BOT_POLLING_ENABLED=false');
       if (options.updateMode !== 'polling')
         throw new Error('Polling requires TELEGRAM_UPDATE_MODE=polling');
-      if (!options.testMode || allowed.size === 0)
-        throw new Error('P03 polling requires BOT_TEST_MODE and BOT_TEST_USER_IDS');
       if (!options.repository || !options.acquirePolling)
-        throw new Error('P03 polling requires database repository and consumer lock');
+        throw new Error('Polling requires database repository and consumer lock');
       if (running) throw new Error('Polling is already running');
       running = true;
       let release: (() => Promise<void>) | undefined;
@@ -241,14 +252,19 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         controller = new AbortController();
         let offset: number | undefined;
         let failures = 0;
-        console.log(JSON.stringify({ service: 'bot', status: 'polling_test_mode' }));
+        console.log(
+          JSON.stringify({
+            service: 'bot',
+            status: options.testMode ? 'polling_test_mode' : 'polling',
+          }),
+        );
         while (!controller.signal.aborted) {
           try {
             if (options.payments?.enabled) {
               await options.payments.expireDue();
               await options.payments.drain();
               await options.payments.notifications(async (user, view) => {
-                if (allowed.has(user))
+                if (!options.testMode || allowed.has(user))
                   await bot.api.sendMessage(Number(user), paymentCaption(view), {
                     reply_markup: paymentKeyboard(view),
                   });
