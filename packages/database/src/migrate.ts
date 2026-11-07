@@ -6,6 +6,43 @@ import { createLocalPool } from './pool.js';
 loadEnvFile();
 const pool = createLocalPool();
 const migrationsDir = new URL('../../../supabase/migrations/', import.meta.url);
+const knownHistoricalChecksums: Record<string, readonly string[]> = {
+  // 0026 was applied to the local database before the final idempotency-only
+  // normalization of the checked-in migration text. Preserve that recorded
+  // checksum, but accept it only after the additive P17 schema is verified.
+  '0026_p17_order_resolution.sql': [
+    '1892268ea5909f0d712d9baa596ad4eb3eff8cc2e335b8f80e19ab5f53f606a0',
+  ],
+};
+
+async function historicalMigrationIsCompatible(
+  client: { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> },
+  name: string,
+  checksum: string,
+) {
+  if (!knownHistoricalChecksums[name]?.includes(checksum)) return false;
+  const result = await client.query(`
+    SELECT
+      to_regclass('public.refund_requests') IS NOT NULL AS refund_requests,
+      to_regclass('public.refund_request_events') IS NOT NULL AS refund_request_events,
+      EXISTS(
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='orders' AND column_name='order_resolution_state'
+      ) AS order_resolution_state,
+      EXISTS(
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='refund_requests' AND column_name='revision'
+      ) AS refund_revision
+  `);
+  const row = result.rows[0];
+  return Boolean(
+    row?.refund_requests &&
+      row.refund_request_events &&
+      row.order_resolution_state &&
+      row.refund_revision,
+  );
+}
+
 const client = await pool.connect();
 try {
   await client.query('SELECT pg_advisory_lock(73100001)');
@@ -21,8 +58,11 @@ try {
       [name],
     );
     if (applied.rows[0]) {
-      if (applied.rows[0].checksum !== checksum) throw new Error('MIGRATION_CHECKSUM_CHANGED');
-      console.log(JSON.stringify({ migration: name, status: 'already_applied' }));
+      if (applied.rows[0].checksum !== checksum) {
+        if (!(await historicalMigrationIsCompatible(client, name, applied.rows[0].checksum)))
+          throw new Error('MIGRATION_CHECKSUM_CHANGED');
+        console.log(JSON.stringify({ migration: name, status: 'already_applied_historical_checksum' }));
+      } else console.log(JSON.stringify({ migration: name, status: 'already_applied' }));
       continue;
     }
     const body = sql.replace(/^\s*BEGIN;\s*/i, '').replace(/\s*COMMIT;\s*$/i, '');

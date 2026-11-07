@@ -63,6 +63,19 @@ test('PAID recovery sends once and records a Telegram message id without changin
   });
 });
 
+test('P17 refund request reuses the existing recovery notification consumer exactly once', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1);
+  await db.pool.query("INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd) SELECT $1,owner_telegram_snapshot,total_snapshot_vnd FROM orders WHERE id=$1", [fixture.orderId]);
+  await db.pool.query("INSERT INTO recovery_notifications(order_id,event,reason_code) VALUES($1,'P17_REFUND_REQUESTED','REFUND_REQUESTED')", [fixture.orderId]);
+  const transport = new InterceptedTelegramTransport('success');
+  const consumer = new RecoveryNotificationConsumer(db.pool, transport);
+  assert.equal(await consumer.tick(), true);
+  assert.equal(transport.sent.length, 1);
+  assert.match(transport.sent[0]!.text, /Đã tiếp nhận yêu cầu hoàn tiền/);
+  assert.equal((await db.pool.query("SELECT state FROM recovery_notifications WHERE event='P17_REFUND_REQUESTED'")).rows[0]!.state, 'SENT');
+  assert.equal(await consumer.tick(), false);
+});
+
 test('ambiguous recovery uses neutral language', () => {
   const text = recoveryNotificationText({
     publicCode: 'SSABC',
@@ -74,6 +87,51 @@ test('ambiguous recovery uses neutral language', () => {
   for (const title of ['password=SECRET', 'https://supplier.invalid/private', '<b>unsafe</b>', 'api_key=SECRET']) {
     assert.doesNotMatch(recoveryNotificationText({ publicCode: 'SSABC', title, reasonCode: 'TIMEOUT' }), /SECRET|supplier.invalid|<b>/);
   }
+});
+
+test('P17 review, pending confirmation and rejection reuse the outbox without duplicate sends', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1);
+  await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd)
+    SELECT id,owner_telegram_snapshot,total_snapshot_vnd FROM orders WHERE id=$1`, [fixture.orderId]);
+  const transport = new InterceptedTelegramTransport();
+  const consumer = new RecoveryNotificationConsumer(db.pool, transport);
+  for (const [status, expected] of [
+    ['REVIEW', /Shop đang xác minh yêu cầu hoàn tiền/],
+    ['PENDING_CONFIRMATION', /Chưa xác nhận hoàn tiền thành công/],
+  ] as const) {
+    if (status === 'PENDING_CONFIRMATION')
+      await db.pool.query("UPDATE refund_requests SET evidence_reference='isolated',evidence_hash=$2,status=$3 WHERE order_id=$1", [fixture.orderId, 'a'.repeat(64), status]);
+    else
+      await db.pool.query('UPDATE refund_requests SET status=$2 WHERE order_id=$1', [fixture.orderId, status]);
+    await db.pool.query(`INSERT INTO recovery_notifications(order_id,event,reason_code)
+      VALUES($1,$2,$3) ON CONFLICT(order_id,event) DO NOTHING`,
+    [fixture.orderId, `P17_REFUND_${status}`, `REFUND_${status}`]);
+    assert.equal(await consumer.tick(), true);
+    assert.match(transport.sent.at(-1)!.text, expected);
+    assert.equal(await consumer.tick(), false);
+  }
+  const rejectedFixture = await isolatedLivePaidFixture(db.pool, 1);
+  await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd,status)
+    SELECT id,owner_telegram_snapshot,total_snapshot_vnd,'REJECTED' FROM orders WHERE id=$1`, [rejectedFixture.orderId]);
+  await db.pool.query(`INSERT INTO recovery_notifications(order_id,event,reason_code) VALUES($1,'P17_REFUND_REJECTED','REFUND_REJECTED')`, [rejectedFixture.orderId]);
+  assert.equal(await consumer.tick(), true);
+  assert.match(transport.sent.at(-1)!.text, /chưa được chấp thuận/);
+  assert.equal(transport.calls, 3);
+  assert.equal((await db.pool.query('SELECT refund_state FROM orders WHERE id=$1', [fixture.orderId])).rows[0]!.refund_state, 'NONE');
+});
+
+test('P17 request notification is quarantined when the request already advanced to review', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1);
+  await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd,status)
+    SELECT id,owner_telegram_snapshot,total_snapshot_vnd,'REVIEW' FROM orders WHERE id=$1`, [fixture.orderId]);
+  await db.pool.query(`INSERT INTO recovery_notifications(order_id,event,reason_code)
+    VALUES($1,'P17_REFUND_REQUESTED','REFUND_REQUESTED')`, [fixture.orderId]);
+  const transport = new InterceptedTelegramTransport();
+  assert.equal(await new RecoveryNotificationConsumer(db.pool, transport).tick(), false);
+  assert.equal(transport.calls, 0);
+  assert.deepEqual((await db.pool.query("SELECT state,last_error_code FROM recovery_notifications WHERE event='P17_REFUND_REQUESTED'")).rows[0], {
+    state: 'FAILED', last_error_code: 'STALE_REFUND_STATUS',
+  });
 });
 
 test('forward migration preserves SENT and quarantines legacy attempted pending/sending', async () => {

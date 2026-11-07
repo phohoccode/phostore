@@ -87,4 +87,8 @@ export type CustomerOrderWebView = {
   deliveryFormat: 'P08' | 'ZIP_V1';
   zipAvailable: boolean;
   supportText: string;
+  resolutionState: import('./admin.js').OrderResolutionState;
+  refundStatus: import('./admin.js').RefundRequestStatus | null;
+  refundConsiderationAmountVnd: number | null;
+  canRequestRefund: boolean;
 };

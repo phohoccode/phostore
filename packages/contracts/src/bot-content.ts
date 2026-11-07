@@ -1,9 +1,8 @@
 export const botCommandRegistry = [
   { command: 'start', description: 'Trang chủ', aliases: ['menu'] },
   { command: 'menu', description: 'Menu cửa hàng', aliases: ['cancel'] },
-  { command: 'danhmuc', description: 'Danh mục sản phẩm', aliases: ['products'] },
-  { command: 'donhang', description: 'Đơn hàng của tôi', aliases: [] },
-  { command: 'orders', description: 'Tra cứu đơn hàng', aliases: ['donhang'] },
+  { command: 'products', description: 'Danh mục sản phẩm', aliases: ['products'] },
+  { command: 'orders', description: 'Đơn hàng của tôi', aliases: [] },
   { command: 'support', description: 'Hỗ trợ khách hàng', aliases: [] },
   { command: 'paysupport', description: 'Hỗ trợ thanh toán', aliases: [] },
   { command: 'help', description: 'Hướng dẫn sử dụng', aliases: [] },

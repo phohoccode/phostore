@@ -223,11 +223,38 @@ test('registered command menu matches handlers, aliases work and retired wallet 
   for (const item of BOT_COMMANDS) await s.bot.handleUpdate(command(`/${item.command}`));
   for (const name of ['products', 'cancel']) await s.bot.handleUpdate(command(`/${name}`));
   assert.equal(s.texts().length, BOT_COMMANDS.length + 2);
-  assert.equal(BOT_COMMANDS.length, 9);
+  assert.deepEqual(BOT_COMMANDS.map(c => c.command), ['start', 'menu', 'products', 'orders', 'support', 'paysupport', 'help', 'terms']);
   assert.ok(BOT_COMMANDS.every((c) => !['nap', 'sodu'].includes(c.command)));
   const count = s.texts().length;
   for (const name of ['nap', 'sodu']) await s.bot.handleUpdate(command(`/${name}`));
   assert.equal(s.texts().length, count);
+});
+
+test('P17 status and refund callbacks stay owner-bound and render safe actions', async () => {
+  const calls: string[] = [];
+  let refundRequested = false;
+  const repository = Object.create(repo) as typeof repo;
+  repository.orderResolution = async (owner, code) => {
+    calls.push(`status:${owner}:${code}`);
+    return { publicCode: code, paymentState: 'PAID', purchaseState: 'RECONCILING', fulfillmentState: 'NOT_READY', resolutionState: refundRequested ? 'REFUND_REQUESTED' : 'RECONCILING', refundStatus: refundRequested ? 'REQUESTED' : null, refundConsiderationAmountVnd: 25000, canRequestRefund: !refundRequested };
+  };
+  repository.requestRefund = async (owner, code) => {
+    calls.push(`refund:${owner}:${code}`);
+    refundRequested = true;
+    return { publicCode: code, resolutionState: 'REFUND_REQUESTED', refundStatus: 'REQUESTED' };
+  };
+  const s = setup({ repository });
+  await s.bot.handleUpdate(callback('ordercheck:SSP17BOT'));
+  assert.deepEqual(calls, ['status:101:SSP17BOT']);
+  assert.match(s.texts().at(-1)!, /Đang đối soát/);
+  assert.match(s.texts().at(-1)!, /25\.000/);
+  assert.match(buttons(s.calls.at(-1)!), /copy_text/);
+  await s.bot.handleUpdate(callback('refundrequest:SSP17BOT'));
+  assert.deepEqual(calls, ['status:101:SSP17BOT', 'refund:101:SSP17BOT', 'status:101:SSP17BOT']);
+  assert.match(s.texts().at(-1)!, /Đã tiếp nhận yêu cầu/);
+    assert.match(s.texts().at(-1)!, /25\.000/);
+  await s.bot.handleUpdate(callback('ordercheck:SSP17BOT', 202));
+  assert.deepEqual(calls.at(-1), 'status:202:SSP17BOT');
 });
 
 test('ordinary text outside quantity entry is ignored and unavailable payment has no dead button', async () => {
@@ -590,7 +617,7 @@ test('P10 /orders and callback use verified sender for links; stale callback can
   const messages = s.calls.filter((c) => ['sendMessage', 'editMessageText'].includes(c.method));
   for (const message of messages.slice(0, 2)) {
     assert.match(String(message.payload.text), /Mở đơn/);
-    assert.equal((message.payload.entities as unknown[]).length, 1);
+    assert.equal((message.payload.entities as unknown[]).length, 2);
     assert.equal(message.payload.parse_mode, undefined);
     assert.deepEqual(message.payload.link_preview_options, { is_disabled: true });
   }
@@ -1132,11 +1159,12 @@ test('P12 paginated orders, per-update content, secure links and owner isolation
   assert.match(s.texts()[0]!, /Hết hạn/);
   assert.doesNotMatch(s.texts()[0]!, /PRIVATE-OTHER|P12-5|token=|password/);
   let message = s.calls.find((c) => c.method === 'sendMessage')!;
-  const entities = message.payload.entities as Array<{
+  const entities = (message.payload.entities as Array<{
     offset: number;
     length: number;
     url: string;
-  }>;
+    type: string;
+  }>).filter((entity) => entity.type === 'text_link');
   assert.equal(entities.length, 5);
   assert.equal(
     String(message.payload.text).slice(

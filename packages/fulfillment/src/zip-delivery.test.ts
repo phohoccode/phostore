@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { unzipSync } from 'fflate';
 import { planZipDelivery, ZIP_MAX_BYTES, type DeliverySnapshot } from './zip-delivery.js';
-import { TelegramPrivateTransport } from './delivery.js';
+import { TelegramPrivateTransport, orderCopyPresentation } from './delivery.js';
 
 const order: DeliverySnapshot = {
   public_code: 'SSZIPTEST',
@@ -16,6 +16,11 @@ const order: DeliverySnapshot = {
     warranty: 'Chính sách của shop',
   },
 };
+test('delivery presentation highlights and copies the order number', () => {
+  const presentation = orderCopyPresentation('Đơn: SSABC\nSản phẩm\n1. credential', 'SSABC');
+  assert.deepEqual(presentation.entities, [{ type: 'code', offset: 5, length: 5 }]);
+  assert.equal(presentation.replyMarkup?.inline_keyboard[0]?.[0]?.copy_text.text, 'SSABC');
+});
 test('ZIP unicode text and JSON round trip, fixed names, deterministic bytes and separate safe info', () => {
   const payload = ['Tài khoản|mật khẩu', '{"token":"DUMMY_ONLY","nested":{"n":1}}'];
   const parts = planZipDelivery({ ...order, quantity: 2 }, payload);

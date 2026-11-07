@@ -277,6 +277,20 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       return successResponse(data, requestId);
     }
 
+    if (routeKey === 'order-resolutions') {
+      const status = searchParams.get('status') || undefined;
+      const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+      const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+      const overdueValue = searchParams.get('overdue');
+      if (overdueValue !== null && overdueValue !== 'true' && overdueValue !== 'false') return errorResponse(400, 'INVALID_QUERY', requestId);
+      const overdue = overdueValue === 'true' ? true : undefined;
+      return successResponse(await client.listOrderResolutions({ status, page, limit, overdue }), requestId);
+    }
+    if (path[0] === 'order-resolutions' && path.length === 2) {
+      if (!uuidPattern.test(path[1])) return errorResponse(400, 'INVALID_ORDER_ID', requestId);
+      return successResponse(await client.getOrderResolution(path[1]), requestId);
+    }
+
     // --- CUSTOMERS ROUTES (P07) ---
     if (routeKey === 'customers') {
       const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
@@ -500,6 +514,16 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       if (!data || (action === 'manual-review' ? !('review' in data) || data.review !== true : !('queued' in data) || data.queued !== true))
         return errorResponse(502, 'MALFORMED_RESPONSE', requestId);
       return successResponse(data, requestId);
+    }
+    if (path.length === 3 && path[0] === 'order-resolutions') {
+      if (!uuidPattern.test(path[1]) || !['REVIEW','PENDING_CONFIRMATION','REFUNDED','REJECTED'].includes(path[2])) return errorResponse(400, 'INVALID_RESOLUTION_ACTION', requestId);
+      const contentType = request.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return errorResponse(400, 'INVALID_BODY', requestId);
+      const keys = Object.keys(body as Record<string, unknown>);
+      if (keys.some((key) => !['revision', 'reference', 'hash'].includes(key))) return errorResponse(400, 'INVALID_BODY', requestId);
+      return successResponse(await client.updateOrderResolution(path[1], path[2], body as { revision: number; reference?: string; hash?: string }), requestId);
     }
 
     return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);

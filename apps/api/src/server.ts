@@ -19,6 +19,8 @@ import { registerAdminReadRoutes } from './admin-read-routes.js';
 import { registerBotContentRoutes, type BotContentService } from './bot-content-routes.js';
 import type { AdminReadRepository } from './admin-read-model.js';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
+import type { OrderResolutionService } from './order-resolution.js';
+import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
 export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
@@ -41,6 +43,7 @@ export type ApiOptions = {
   adminRead?: AdminReadRepository;
   adminSettings?: () => AdminSettingsDto | Promise<AdminSettingsDto>;
   updateAdminSettings?: (patch: AdminSettingsPatch, subject: string) => Promise<AdminSettingsDto>;
+  orderResolution?: OrderResolutionService;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -236,6 +239,8 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         settings: options.adminSettings,
         updateSettings: options.updateAdminSettings,
       });
+      if (options.orderResolution)
+        admin.register(async (scope) => registerOrderResolutionRoutes(scope, options.orderResolution!));
       admin.register(async (scope) => registerBotContentRoutes(scope, options.botContent));
       admin.get('/status', async (_request: FastifyRequest, reply) =>
         reply.code(503).send({ error: 'admin_status_unavailable' }),

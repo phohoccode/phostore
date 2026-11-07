@@ -17,7 +17,7 @@
     "rebuild": "pnpm run clean && pnpm run build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "eslint apps/api apps/bot apps/worker packages tests --no-error-on-unmatched-pattern",
-    "test": "pnpm -r --if-present test",
+    "test": "node scripts/test-isolated.mjs",
     "dev:api": "pnpm --filter @sumistore/api dev",
     "dev:bot": "pnpm --filter @sumistore/bot dev",
     "dev:worker": "pnpm --filter @sumistore/worker dev",

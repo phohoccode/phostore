@@ -188,9 +188,6 @@ export function FulfillmentDetailDrawer({
                         Đã sao chép!
                       </span>
                     )}
-                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 uppercase">
-                      {fulfillment.mode === 'TEST' ? 'Kiểm thử' : fulfillment.mode === 'LIVE' ? 'Giao dịch thật' : 'Chưa xác định'}
-                    </span>
                     <span>•</span>
                     <span className="flex items-center gap-1 text-slate-400">
                       <Clock className="w-3 h-3 text-slate-400" />

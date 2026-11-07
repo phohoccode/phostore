@@ -23,6 +23,7 @@ const env = parseEnv({
 });
 let posts = 0,
   sends = 0;
+let lockProbeError: string | null = null;
 let scenario = 'success';
 let sent: Array<{ chat_id: string; text: string; protect_content: boolean }> = [];
 let documents: Array<{ entries: Record<string, Uint8Array>; filename: string; caption: string }> =
@@ -64,6 +65,9 @@ before(async () => {
           [input.partner_ref.slice(3)],
         );
         await probe.query('ROLLBACK');
+      } catch (error) {
+        lockProbeError = (error as { code?: string }).code ?? 'PROBE_FAILED';
+        throw error;
       } finally {
         await probe.query('ROLLBACK');
         probe.release();
@@ -275,6 +279,7 @@ beforeEach(async () => {
   await db.pool.query("ALTER TABLE orders ALTER COLUMN delivery_format SET DEFAULT 'ZIP_V1'");
   posts = 0;
   sends = 0;
+  lockProbeError = null;
   sent = [];
   documents = [];
   scenario = 'success';
@@ -444,6 +449,7 @@ test('P09 ten workers race; dispatch CAS prevents duplicate info/ZIP and purchas
     }),
   );
   for (let round = 0; round < 4; round++) await Promise.all(workers.map((w) => w.tick()));
+  assert.equal(lockProbeError, null, 'supplier HTTP lock probe failed');
   assert.equal(posts, 1);
   assert.equal(sends, 2);
   assert.equal(documents.length, 1);

@@ -24,6 +24,7 @@ import type {
   PaymentMetrics,
   PaymentPage,
   PaymentStatus,
+  AdminOrderResolutionDto,
 } from '@sumistore/contracts';
 
 export type AdminAccessToken = {
@@ -119,6 +120,11 @@ const accessTokenPattern = /^[A-Za-z0-9._~-]{20,8192}$/;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const safePathSegment = (value: string, label: string) => {
   if (!uuidPattern.test(value)) throw new AdminServerApiError(`INVALID_${label}`, 400, null);
+  return value;
+};
+const safeResolutionAction = (value: string) => {
+  if (!['REVIEW', 'PENDING_CONFIRMATION', 'REFUNDED', 'REJECTED'].includes(value))
+    throw new AdminServerApiError('INVALID_RESOLUTION_ACTION', 400, null);
   return value;
 };
 const normalizeSession = (value: AdminAccessToken | string | null): AdminSession | null => {
@@ -410,6 +416,15 @@ export class AdminServerClient {
   }
   async getOrder(id: string): Promise<AdminOrderDetail> {
     return this.get(`/admin/orders/${safePathSegment(id, 'ORDER_ID')}`);
+  }
+  async listOrderResolutions(input: { status?: string; page?: number; limit?: number; overdue?: boolean } = {}): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }> {
+    return this.get(`/admin/order-resolutions${queryString(input)}`);
+  }
+  async getOrderResolution(id: string): Promise<AdminOrderResolutionDto> {
+    return this.get(`/admin/order-resolutions/${safePathSegment(id, 'ORDER_ID')}`);
+  }
+  async updateOrderResolution(id: string, action: string, input: { revision: number; reference?: string; hash?: string }): Promise<AdminOrderResolutionDto> {
+    return this.request('POST', `/admin/order-resolutions/${safePathSegment(id, 'ORDER_ID')}/${safeResolutionAction(action)}`, undefined, input);
   }
   async listCustomers(input: AdminCustomerListQuery = {}): Promise<AdminCustomerPage> {
     return this.get(`/admin/customers${queryString(input)}`);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orders, contentContext } from './presenters.js';
+import { orders, orderResolution, openOrder, contentContext } from './presenters.js';
 import { botContentRegistry } from '@sumistore/contracts';
 import type { CustomerOrder } from '@sumistore/customer';
 
@@ -20,24 +20,49 @@ test('P10 ten order links have exact text entity mapping, literal HTML, VN time/
     ]),
   );
   const screen = orders(fixtures, links);
-  assert.equal(screen.entities?.length, 10);
+  assert.equal(screen.entities?.length, 20);
   assert.ok(screen.text.length <= 4096);
   assert.match(screen.text, /07\/11\/2026 00:54/);
   assert.match(screen.text, /25\.000/);
   assert.match(screen.text, /Hết hạn thanh toán/);
   assert.match(screen.text, /<b>Khóa & tài khoản<\/b>/);
-  screen.entities!.forEach((e, i) => {
+  screen.entities!.filter((e) => e.type === 'text_link').forEach((e, i) => {
     assert.equal(e.type, 'text_link');
     assert.equal(screen.text.slice(e.offset, e.offset + e.length), 'Mở đơn');
     assert.equal('url' in e ? e.url : null, links[fixtures[i]!.publicCode]);
     assert.ok(screen.text.slice(0, e.offset).endsWith(`${fixtures[i]!.publicCode} | `));
   });
   assert.ok(!screen.text.includes('token='));
+  assert.deepEqual(screen.entities!.filter((e) => e.type === 'code').map(
+    (e) => screen.text.slice(e.offset, e.offset + e.length),
+  ), fixtures.map((o) => o.publicCode));
+  assert.deepEqual(screen.keyboard.inline_keyboard.flat().flatMap(
+    (button) => 'copy_text' in button ? [button.copy_text.text] : [],
+  ), fixtures.map((o) => o.publicCode));
   assert.ok(
     screen.keyboard.inline_keyboard
       .flat()
       .some((b) => 'callback_data' in b && b.callback_data === 'home'),
   );
+});
+
+test('P17 status can open the owner-bound order link with a native URL action', () => {
+  const link = `https://shop.example.com/customer/orders/open#token=${'a'.repeat(43)}`;
+  const screen = openOrder('SSORDER0', link);
+  assert.ok(screen.entities?.some((entity) => entity.type === 'code'));
+  assert.ok(screen.keyboard.inline_keyboard.flat().some((button) => 'url' in button));
+  assert.ok(screen.keyboard.inline_keyboard.flat().some((button) => 'copy_text' in button));
+});
+test('order status highlights and copies the same order code', () => {
+  const screen = orderResolution({ publicCode: 'SSSTATUS01', paymentState: 'PAID',
+    purchaseState: 'RECONCILING', fulfillmentState: 'NOT_READY',
+    resolutionState: 'RECONCILING', refundStatus: null, canRequestRefund: false });
+  const entity = screen.entities![0]!;
+  assert.equal(entity.type, 'code');
+  assert.equal(screen.text.slice(entity.offset, entity.offset + entity.length), 'SSSTATUS01');
+  assert.ok(screen.keyboard.inline_keyboard.flat().some(
+    (button) => 'copy_text' in button && button.copy_text.text === 'SSSTATUS01',
+  ));
 });
 test('P10 no unsafe or supplier URL can enter a rendered order list', () => {
   for (const origin of [
@@ -53,7 +78,7 @@ test('P10 no unsafe or supplier URL can enter a rendered order list', () => {
       }),
     );
   assert.equal(orders([]).entities, undefined);
-  assert.equal(orders(fixtures).entities?.length, 0);
+  assert.equal(orders(fixtures).entities?.length, 10);
   assert.match(orders(fixtures).text, /đang được cấu hình/);
 });
 

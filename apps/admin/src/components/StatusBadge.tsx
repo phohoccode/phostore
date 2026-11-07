@@ -59,13 +59,10 @@ export function OrderStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showDot && (
-        <span
-          className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`}
-          aria-hidden="true"
-        />
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
       )}
       <span>{meta.label}</span>
     </span>
@@ -93,13 +90,10 @@ export function ProductStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.badgeClass} ${className}`}
     >
       {showDot && (
-        <span
-          className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`}
-          aria-hidden="true"
-        />
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
       )}
       <span>{meta.label}</span>
     </span>
@@ -112,11 +106,7 @@ interface BotHealthBadgeProps {
   className?: string;
 }
 
-export function BotHealthBadge({
-  status,
-  showDot = true,
-  className = '',
-}: BotHealthBadgeProps) {
+export function BotHealthBadge({ status, showDot = true, className = '' }: BotHealthBadgeProps) {
   const meta = BOT_HEALTH_META[status] || {
     label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -127,13 +117,10 @@ export function BotHealthBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.badgeClass} ${className}`}
     >
       {showDot && (
-        <span
-          className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`}
-          aria-hidden="true"
-        />
+        <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
       )}
       <span>{meta.label}</span>
     </span>
@@ -185,7 +172,7 @@ export function PaymentStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showIcon && renderIcon()}
       <span>{meta.label}</span>
@@ -204,7 +191,7 @@ export function ComplianceBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${meta.badgeClass} ${className}`}
     >
       <AlertOctagon className="w-3.5 h-3.5 text-amber-700 shrink-0" />
       <span>{meta.badge}</span>
@@ -251,7 +238,7 @@ export function PurchaseStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showIcon && renderIcon()}
       <span>{meta.label}</span>
@@ -298,7 +285,7 @@ export function DeliveryStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showIcon && renderIcon()}
       <span>{meta.label}</span>
@@ -327,7 +314,7 @@ export function SupplierStockBadge({
     return (
       <span
         title="Đang cập nhật tồn kho từ nguồn hàng"
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-blue-50 text-blue-700 border-blue-200 ${className}`}
+        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-blue-50 text-blue-700 border-blue-200 ${className}`}
       >
         <RefreshCw className="w-3.5 h-3.5 text-blue-600 shrink-0 animate-spin" />
         <span>Đang cập nhật</span>
@@ -336,19 +323,28 @@ export function SupplierStockBadge({
   }
 
   if (stale || status === 'INSUFFICIENT_QTY') {
-    return <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200 ${className}`}
-      title={checkedAt ? `Lần kiểm tra: ${formatDateTimeVi(checkedAt)}` : 'Chưa có thời điểm kiểm tra'}>
-      {stale ? 'Dữ liệu cũ · Cần kiểm tra' : 'Không đủ số lượng'}
-    </span>;
+    return (
+      <span
+        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200 ${className}`}
+        title={
+          checkedAt ? `Lần kiểm tra: ${formatDateTimeVi(checkedAt)}` : 'Chưa có thời điểm kiểm tra'
+        }
+      >
+        {stale ? 'Dữ liệu cũ · Cần kiểm tra' : 'Không đủ số lượng'}
+      </span>
+    );
   }
 
   if (status === 'IN_STOCK') {
-    const qtyText = availableStock !== null && availableStock !== undefined ? ` (${availableStock})` : '';
-    const tooltip = checkedAt ? `Nguồn còn hàng${qtyText}. Cập nhật: ${formatDateTimeVi(checkedAt)}` : 'Nguồn còn hàng';
+    const qtyText =
+      availableStock !== null && availableStock !== undefined ? ` (${availableStock})` : '';
+    const tooltip = checkedAt
+      ? `Nguồn còn hàng${qtyText}. Cập nhật: ${formatDateTimeVi(checkedAt)}`
+      : 'Nguồn còn hàng';
     return (
       <span
         title={tooltip}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 ${className}`}
+        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 ${className}`}
       >
         <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" aria-hidden="true" />
         <span>Còn hàng{qtyText}</span>
@@ -357,11 +353,13 @@ export function SupplierStockBadge({
   }
 
   if (status === 'OUT_OF_STOCK' || (status !== 'UNKNOWN' && availableStock === 0)) {
-    const tooltip = reason ? `Nguồn tạm hết hàng. ${domainReasonLabel(reason)}` : 'Nguồn tạm hết hàng.';
+    const tooltip = reason
+      ? `Nguồn tạm hết hàng. ${domainReasonLabel(reason)}`
+      : 'Nguồn tạm hết hàng.';
     return (
       <span
         title={tooltip}
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200 ${className}`}
+        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200 ${className}`}
       >
         <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-rose-500" aria-hidden="true" />
         <span>Nguồn tạm hết hàng{availableStock === 0 ? ' (0)' : ''}</span>
@@ -370,11 +368,13 @@ export function SupplierStockBadge({
   }
 
   // UNKNOWN / null / other -> Chưa xác minh (không gọi là hết hàng)
-  const tooltip = checkedAt ? `Chưa xác minh tồn kho nguồn. Lần thử: ${formatDateTimeVi(checkedAt)}` : 'Chưa xác minh tồn kho nguồn.';
+  const tooltip = checkedAt
+    ? `Chưa xác minh tồn kho nguồn. Lần thử: ${formatDateTimeVi(checkedAt)}`
+    : 'Chưa xác minh tồn kho nguồn.';
   return (
     <span
       title={tooltip}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200 ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200 ${className}`}
     >
       <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-slate-400" aria-hidden="true" />
       <span>Chưa xác minh</span>
@@ -395,25 +395,22 @@ export interface PaidUndeliveredBadgeProps {
   className?: string;
 }
 
-export function PaidUndeliveredBadge({
-  order,
-  className = '',
-}: PaidUndeliveredBadgeProps) {
+export function PaidUndeliveredBadge({ order, className = '' }: PaidUndeliveredBadgeProps) {
   const info = getPaidUndeliveredReason(order);
   if (!info) return null;
 
   return (
     <span
       title={info.subtext}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${info.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${info.badgeClass} ${className}`}
     >
       <span
         className={`w-1.5 h-1.5 rounded-full shrink-0 ${
           info.badgeClass.includes('rose')
             ? 'bg-rose-500'
             : info.badgeClass.includes('amber')
-            ? 'bg-amber-500'
-            : 'bg-blue-500'
+              ? 'bg-amber-500'
+              : 'bg-blue-500'
         }`}
         aria-hidden="true"
       />
@@ -421,4 +418,3 @@ export function PaidUndeliveredBadge({
     </span>
   );
 }
-

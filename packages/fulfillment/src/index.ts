@@ -14,6 +14,7 @@ import {
   InterceptedTelegramTransport,
   formatDelivery,
   planDeliveryParts,
+  orderCopyPresentation,
   type PrivateDeliveryTransport,
   type DeliveryPart,
 } from './delivery.js';
@@ -772,6 +773,7 @@ export class FulfillmentEngine {
       response = await this.telegram.sendPrivate({
         ownerId: claim.ownerId,
         ...delivery,
+        ...orderCopyPresentation(delivery.text, claim.publicCode),
         dedupeMarker: `delivery:${claim.orderId}`,
         disableLinkPreviews: true,
       });

@@ -133,9 +133,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                         Đã sao chép!
                       </span>
                     )}
-                    <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 uppercase tracking-wider">
-                      {payment.isTestMode ? 'Kiểm thử' : 'Live'}
-                    </span>
+
                     <span>•</span>
                     <span className="flex items-center gap-1 text-slate-400">
                       <Clock className="w-3 h-3 text-slate-400" />

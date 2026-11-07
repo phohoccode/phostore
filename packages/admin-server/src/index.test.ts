@@ -10,6 +10,40 @@ import {
 
 const token = 'synthetic.session.token_for_server_tests';
 const session = { getAccessToken: async () => token };
+test('P17 server client preserves revisions and evidence without retrying Owner mutations', async () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  const payload = { revision: 3, reference: 'isolated-reference', hash: 'a'.repeat(64) };
+  let calls = 0;
+  const client = createAdminServerClient({ apiOrigin: 'http://127.0.0.1:3001', session, maxGetRetries: 2,
+    fetchImpl: async (url, init) => {
+      calls++;
+      assert.equal(new URL(String(url)).pathname, `/admin/order-resolutions/${id}/PENDING_CONFIRMATION`);
+      assert.equal(init?.method, 'POST');
+      assert.equal(init?.cache, 'no-store');
+      assert.deepEqual(JSON.parse(String(init?.body)), payload);
+      assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${token}`);
+      return response({ error: { code: 'REVISION_CONFLICT' }, requestId: 'p17-test' }, 409);
+    },
+  });
+  await assert.rejects(client.updateOrderResolution(id, 'PENDING_CONFIRMATION', payload), {
+    statusCode: 409, code: 'REVISION_CONFLICT', requestId: 'p17-test',
+  });
+  assert.equal(calls, 1);
+});
+
+test('P17 server client exposes the bounded overdue review queue', async () => {
+  let path = '';
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async (url) => {
+      path = new URL(String(url)).pathname + new URL(String(url)).search;
+      return response({ data: { items: [], page: 1, limit: 25, total: 0 } });
+    },
+  });
+  await client.listOrderResolutions({ overdue: true });
+  assert.equal(path, '/admin/order-resolutions?overdue=true');
+});
 test('P16C recovery actions use exact authenticated paths, bounded request and no mutation retry', async () => {
   const id = '00000000-0000-4000-8000-000000000001';
   for (const action of ['manualReviewFulfillment', 'retryFulfillmentDelivery'] as const) {

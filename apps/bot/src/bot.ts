@@ -12,7 +12,7 @@ import {
 import * as ui from './presenters.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
 import { PaymentError, type PaymentEngine } from '@sumistore/payments';
-import { showPayment, paymentCaption, paymentKeyboard } from './payments.js';
+import { showPayment, paymentCaption, paymentKeyboard, paymentEntities } from './payments.js';
 import { botCommands, type BotContentValues } from '@sumistore/contracts';
 
 export type BotRuntimeOptions = {
@@ -297,11 +297,11 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   });
   bot.on('callback_query:data', async (ctx) => {
     const data = ctx.callbackQuery.data;
-    if (Buffer.byteLength(data, 'utf8') > 64 || !callbacks.test(data))
+    if (Buffer.byteLength(data, 'utf8') > 64 || (!callbacks.test(data) && !/^(ordercheck|refundrequest|orderopen):SS[A-Z0-9]{1,32}$/.test(data)))
       return show(ctx, ui.unavailable());
     const owner = String(ctx.from.id),
       chat = String(ctx.chat!.id);
-    if (!data.startsWith('q:') && !data.startsWith('pay')) await drafts?.clear(owner, chat);
+    if (!data.startsWith('q:') && !data.startsWith('pay') && !data.startsWith('ordercheck:')) await drafts?.clear(owner, chat);
     if (data === 'home') return show(ctx, ui.home(content));
     if (data === 'orders' || data.startsWith('orders:'))
       return myOrders(ctx, Number(data.split(':')[1] ?? 1));
@@ -315,6 +315,28 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             : ui.support(content, data === 'paysupport'),
       );
     const [action, id, page, operation] = data.split(':');
+    if (action === 'ordercheck' || action === 'refundrequest') {
+      const repository = options.repository;
+      if (!repository?.orderResolution) return show(ctx, ui.errorScreen());
+      if (action === 'refundrequest') {
+        if (!repository.requestRefund) return show(ctx, ui.errorScreen());
+        await repository.requestRefund(owner, id!);
+      }
+      return show(ctx, ui.orderResolution(await repository.orderResolution(owner, id!), Boolean(options.orderLinks)));
+    }
+    if (action === 'orderopen') {
+      if (!options.repository?.orderResolution || !options.orderLinks) return show(ctx, ui.unavailable());
+      await options.repository.orderResolution(owner, id!);
+      const links = await options.orderLinks(owner, [id!]);
+      if (!links[id!]) return show(ctx, ui.unavailable());
+      try {
+        return await show(ctx, ui.openOrder(id!, links[id!]!));
+      } catch (error) {
+        if (error instanceof GrammyError && error.error_code === 400 && /url|entities|entity/i.test(error.description))
+          return show(ctx, ui.openOrder(id!, links[id!]!, true));
+        throw error;
+      }
+    }
     if (action === 'paycheck' || action === 'paycancel' || action === 'payqr') {
       if (!options.payments?.enabled) return show(ctx, ui.errorScreen());
       const payment =
@@ -466,6 +488,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
                 if (!options.testMode || allowed.has(user))
                   await bot.api.sendMessage(Number(user), paymentCaption(view), {
                     reply_markup: paymentKeyboard(view),
+                    entities: paymentEntities(view),
                   });
               });
             }

@@ -78,8 +78,8 @@ Store name/support/terms retain existing ENV defaults unless overridden in DB; G
 | errors.draftExpired | Phiên chọn số lượng hết hạn | Phiên chọn số lượng đã hết hạn hoặc nút đã cũ. Vui lòng chọn lại sản phẩm. | none | 300 | yes |
 | commands.start.description | Mô tả menu /start | Trang chủ | none | 256 | yes |
 | commands.menu.description | Mô tả menu /menu | Menu cửa hàng | none | 256 | yes |
-| commands.danhmuc.description | Mô tả menu /danhmuc | Danh mục sản phẩm | none | 256 | yes |
-| commands.donhang.description | Mô tả menu /donhang | Đơn hàng của tôi | none | 256 | yes |
+| commands.danhmuc.description | Mô tả menu /danhmuc | Product catalog | none | 256 | yes |
+| commands.donhang.description | Mô tả menu /donhang | My orders | none | 256 | yes |
 | commands.orders.description | Mô tả menu /orders | Tra cứu đơn hàng | none | 256 | yes |
 | commands.support.description | Mô tả menu /support | Hỗ trợ khách hàng | none | 256 | yes |
 | commands.paysupport.description | Mô tả menu /paysupport | Hỗ trợ thanh toán | none | 256 | yes |

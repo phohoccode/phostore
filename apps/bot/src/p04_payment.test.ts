@@ -9,7 +9,7 @@ const decodeQr = jsQR as unknown as (
   width: number,
   height: number,
 ) => { data: string } | null;
-import { paymentCaption, qrPng, paymentKeyboard, showPayment } from './payments.js';
+import { paymentCaption, paymentEntities, qrPng, paymentKeyboard, showPayment } from './payments.js';
 
 const view = {
   token: 'abcdefghijklmnopqrstuvwx',
@@ -48,11 +48,15 @@ describe('P04 Telegram QR presentation', () => {
     let fallback = '';
     const ctx = {
       from: { id: 101 },
-      replyWithPhoto: async () => {
+      replyWithPhoto: async (_photo: unknown, options: Record<string, unknown>) => {
+        assert.deepEqual(options.caption_entities, paymentEntities(live));
+        assert.deepEqual(options.reply_markup, paymentKeyboard(live));
         photoCalls++;
         throw new Error('transport timeout');
       },
-      reply: async (text: string) => {
+      reply: async (text: string, options: Record<string, unknown>) => {
+        assert.deepEqual(options.entities, paymentEntities(live));
+        assert.deepEqual(options.reply_markup, paymentKeyboard(live));
         fallback = text;
       },
     } as unknown as Context;
@@ -90,8 +94,37 @@ describe('P04 Telegram QR presentation', () => {
     for (const b of paymentKeyboard(view).inline_keyboard.flat())
       if ('callback_data' in b) assert.ok(Buffer.byteLength(b.callback_data) <= 64);
   });
+  it('highlights and copies order code and live transfer description', () => {
+    const live = { ...view, mode: 'LIVE' as const, transferDescription: `CS31LXTMV75 ${view.publicCode}` };
+    const buttons = paymentKeyboard(live).inline_keyboard.flat();
+    assert.ok(buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.publicCode));
+    assert.ok(buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.transferDescription));
+    const entities = paymentEntities(live);
+    assert.ok(entities.some((e) => e.type === 'code' && paymentCaption(live).slice(e.offset, e.offset + e.length) === live.publicCode));
+  });
   it('rejects non-test/oversized QR payloads', async () => {
     await assert.rejects(qrPng('VND|real-bank-account'), /NON_PAYMENT_QR_REJECTED/);
     await assert.rejects(qrPng('TEST_ONLY|' + 'x'.repeat(2048)));
+  });
+  it('preserves the exact transfer description and UTF-16 entity offsets', () => {
+    const live = { ...view, title: '🛍️ <b>Sản phẩm</b>', mode: 'LIVE' as const,
+      transferDescription: 'A'.repeat(256) };
+    const caption = paymentCaption(live);
+    const highlighted = paymentEntities(live).map((e) => ({
+      type: e.type, text: caption.slice(e.offset, e.offset + e.length),
+    }));
+    assert.deepEqual(highlighted, [
+      { type: 'code', text: live.publicCode },
+      { type: 'code', text: live.transferDescription },
+      { type: 'bold', text: '25.000\u00a0₫' },
+    ]);
+    assert.ok(paymentKeyboard(live).inline_keyboard.flat().some(
+      (b) => 'copy_text' in b && b.copy_text.text === live.transferDescription,
+    ));
+    for (const status of ['PAID', 'EXPIRED', 'CANCELED'] as const) {
+      const buttons = paymentKeyboard({ ...live, status }).inline_keyboard.flat();
+      assert.ok(buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.publicCode));
+      assert.ok(!buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.transferDescription));
+    }
   });
 });

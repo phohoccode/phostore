@@ -36,8 +36,8 @@ Tất cả component được xây dựng theo kiến trúc modular tại `apps/
 - Danh sách đúng **9 lệnh điều hướng** do backend registry quản lý:
   - `/start` — Trang chủ
   - `/menu` — Menu cửa hàng
-  - `/danhmuc` — Danh mục sản phẩm
-  - `/donhang` — Đơn hàng của tôi
+  - `/danhmuc` — Product catalog
+  - `/donhang` — My orders
   - `/orders` — Tra cứu đơn hàng
   - `/support` — Hỗ trợ khách hàng
   - `/paysupport` — Hỗ trợ thanh toán

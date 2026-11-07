@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
+import { verifiedCapturedPaymentSql } from './refund-request.js';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import {
   customerOrderState,
@@ -214,6 +215,12 @@ export class CustomerOrderAccess {
   async detail(session: string | undefined, code: string): Promise<CustomerOrderWebView> {
     return this.tx(async (c) => {
       const r = await this.authorized(c, session, code);
+      const resolution = (await c.query(`SELECT
+        p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS state,
+        r.status AS refund_status,pay.amount_vnd AS captured_amount_vnd
+        FROM orders o LEFT JOIN refund_requests r ON r.order_id=o.id
+        LEFT JOIN LATERAL (${verifiedCapturedPaymentSql}) pay ON true
+        WHERE o.id=$1`, [r.id])).rows[0]!;
       const status = customerOrderState({
         payment_state: r.payment_state,
         purchase_state: r.purchase_state,
@@ -241,6 +248,11 @@ export class CustomerOrderAccess {
         deliveryFormat: r.delivery_format,
         zipAvailable: Boolean(r.zip_available),
         supportText: this.supportText,
+        resolutionState: resolution.state,
+        refundStatus: resolution.refund_status ?? null,
+        refundConsiderationAmountVnd: resolution.captured_amount_vnd == null ? null : Number(resolution.captured_amount_vnd),
+        canRequestRefund: r.payment_state === 'PAID' && r.fulfillment_state !== 'DELIVERED'
+          && r.refund_state === 'NONE' && !resolution.refund_status && resolution.captured_amount_vnd != null,
       };
     });
   }

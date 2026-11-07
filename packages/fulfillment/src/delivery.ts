@@ -15,10 +15,26 @@ export type PrivateDelivery = {
   text: string;
   dedupeMarker: string;
   disableLinkPreviews: true;
+  /** Optional Telegram formatting/actions for values users commonly copy. */
+  entities?: Array<{ type: 'code'; offset: number; length: number }>;
+  replyMarkup?: { inline_keyboard: Array<Array<
+    { text: string; copy_text: { text: string } } | { text: string; callback_data: string }
+  >> };
   document?:
     | { filename: string; content: string; mimeType: 'application/json' | 'text/plain' }
     | { filename: string; content: Uint8Array; mimeType: 'application/zip' };
 };
+
+export function orderCopyPresentation(text: string, publicCode: string) {
+  const label = ['Đơn: ', 'Mã đơn: ', '📦 Tệp tài khoản / key của đơn ']
+    .find((value) => text.includes(`${value}${publicCode}`));
+  const offset = label ? text.indexOf(`${label}${publicCode}`) + label.length : -1;
+  if (offset < 0) return {};
+  return {
+    entities: [{ type: 'code' as const, offset, length: publicCode.length }],
+    replyMarkup: { inline_keyboard: [[{ text: `📋 Sao chép mã đơn`, copy_text: { text: publicCode } }]] },
+  };
+}
 export interface PrivateDeliveryTransport {
   readonly mode: 'INTERCEPTED_TEST' | 'LIVE';
   sendPrivate(delivery: PrivateDelivery): Promise<DeliveryResult>;
@@ -166,6 +182,8 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
         body = new FormData();
         body.set('chat_id', value.ownerId);
         body.set('caption', value.text);
+        if (value.entities) body.set('caption_entities', JSON.stringify(value.entities));
+        if (value.replyMarkup) body.set('reply_markup', JSON.stringify(value.replyMarkup));
         body.set('protect_content', 'true');
         body.set(
           'document',
@@ -185,6 +203,8 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
           text: value.text,
           protect_content: true,
           link_preview_options: { is_disabled: true },
+          ...(value.entities ? { entities: value.entities } : {}),
+          ...(value.replyMarkup ? { reply_markup: value.replyMarkup } : {}),
         });
       }
       const response = await fetch(

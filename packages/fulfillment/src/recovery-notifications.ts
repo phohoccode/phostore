@@ -3,6 +3,8 @@ import type { Pool } from 'pg';
 import type { PrivateDeliveryTransport, DeliveryResult } from './delivery.js';
 import { assertIsolatedTestPool } from './boundary.js';
 import { safeCredential } from '@sumistore/sumistore';
+import { BotContentStore } from '@sumistore/customer';
+import { orderCopyPresentation } from './delivery.js';
 
 // Use the existing cutover/backlog authorization and signed payment receipt.
 const eligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
@@ -12,7 +14,13 @@ const eligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
   AND NOT EXISTS(SELECT 1 FROM synthetic_purchase_authorizations a WHERE a.order_id=o.id)
   AND EXISTS(SELECT 1 FROM fulfillment_runtime_control r WHERE r.singleton AND
     (o.created_at>=r.cutover_at OR EXISTS(SELECT 1 FROM fulfillment_backlog_authorizations b WHERE b.order_id=o.id)))
-  AND EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='OPEN')
+  AND (
+    (n.event='PAID_RECOVERY' AND EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='OPEN'))
+    OR (n.event='P17_REFUND_REQUESTED' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REQUESTED'))
+    OR (n.event='P17_REFUND_REVIEW' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REVIEW'))
+    OR (n.event='P17_REFUND_PENDING_CONFIRMATION' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='PENDING_CONFIRMATION'))
+    OR (n.event='P17_REFUND_REJECTED' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REJECTED'))
+  )
   AND EXISTS(
     SELECT 1 FROM payment_intents i JOIN payments p ON p.id=i.payment_id AND p.order_id=i.order_id
     JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
@@ -65,25 +73,35 @@ const safeTitle = (value: unknown) => {
 
 export function recoveryNotificationText(
   notice: Pick<Notice, 'publicCode' | 'title' | 'reasonCode'>,
+  support = 'Dùng /support để liên hệ cửa hàng.',
 ) {
   const confirmedOutOfStock = [
     'OUT_OF_STOCK',
     'SUPPLIER_CONFIRMED_OUT_OF_STOCK',
     'INSUFFICIENT_QTY',
   ].includes(notice.reasonCode);
+  const refundRequested = notice.reasonCode === 'REFUND_REQUESTED';
+  const refundUpdates: Record<string, string> = {
+    REFUND_REVIEW: 'Shop đang xác minh yêu cầu hoàn tiền. Tiền chưa được xác nhận hoàn lại.',
+    REFUND_PENDING_CONFIRMATION: 'Khoản hoàn đang chờ xác minh chứng cứ. Chưa xác nhận hoàn tiền thành công.',
+    REFUND_REJECTED: 'Yêu cầu hoàn tiền chưa được chấp thuận. Vui lòng liên hệ hỗ trợ để được giải thích.',
+  };
+  const refundUpdate = refundUpdates[notice.reasonCode];
   return [
-    '⚠️ Đơn hàng đang chờ xử lý',
+    refundRequested ? '💸 Đã tiếp nhận yêu cầu hoàn tiền' : refundUpdate ? '💸 Cập nhật yêu cầu hoàn tiền' : '⚠️ Đơn hàng đang chờ xử lý',
     '',
     `Mã đơn: ${safeText(notice.publicCode, 64)}`,
     `Sản phẩm: ${safeTitle(notice.title)}`,
     'Trạng thái thanh toán: Đã thanh toán',
     '',
-    confirmedOutOfStock
+    refundUpdate ?? (refundRequested
+      ? 'Shop đã ghi nhận yêu cầu và sẽ kiểm tra thanh toán, mua hàng và giao hàng trước khi quyết định hoàn tiền.'
+      : confirmedOutOfStock
       ? 'Nhà cung cấp hiện hết hàng. Shop đang kiểm tra và sẽ cập nhật khi có kết quả.'
-      : 'Đơn hàng chưa thể được giao tự động vì nhà cung cấp chưa xác nhận khả năng cung cấp. Shop đang kiểm tra và sẽ cập nhật khi có kết quả.',
+      : 'Đơn hàng chưa thể được giao tự động vì nhà cung cấp chưa xác nhận khả năng cung cấp. Shop đang kiểm tra và sẽ cập nhật khi có kết quả.'),
     '',
     'Bạn không cần thanh toán thêm.',
-    'Hỗ trợ: @phohoccode',
+    safeText(support, 600),
   ].join('\n');
 }
 
@@ -131,9 +149,26 @@ export class RecoveryNotificationConsumer {
     const started = Date.now();
     let result: DeliveryResult;
     try {
+      const content = await new BotContentStore(this.pool).read();
+      const support = content.fields.find((field) => field.key === 'support.instructions');
+      const text = recoveryNotificationText(
+        notice,
+        support?.overridden ? support.value : undefined,
+      );
       result = await this.transport.sendPrivate({
         ownerId: notice.ownerId,
-        text: recoveryNotificationText(notice),
+        text,
+        ...orderCopyPresentation(text, notice.publicCode),
+        replyMarkup: {
+          inline_keyboard: [
+            [{ text: '📋 Sao chép mã đơn', copy_text: { text: notice.publicCode } }],
+            [{ text: '🔎 Kiểm tra trạng thái', callback_data: `ordercheck:${notice.publicCode}` }],
+            ...(!notice.reasonCode.startsWith('REFUND_') ? [[{
+              text: '💸 Yêu cầu hoàn tiền', callback_data: `refundrequest:${notice.publicCode}`,
+            }]] : []),
+            [{ text: '📄 Mở đơn', callback_data: `orderopen:${notice.publicCode}` }],
+          ],
+        },
         dedupeMarker: `recovery:${notice.id}`,
         disableLinkPreviews: true,
       });
@@ -168,6 +203,12 @@ export class RecoveryNotificationConsumer {
          OR o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot !~ '^[1-9][0-9]{0,15}$')`,
     );
     await this.pool.query(
+      `UPDATE recovery_notifications n SET state='FAILED',last_error_code='STALE_REFUND_STATUS'
+       FROM refund_requests r WHERE n.order_id=r.order_id AND n.state='PENDING'
+         AND n.event IN ('P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED')
+         AND n.event <> 'P17_REFUND_' || r.status`,
+    );
+    await this.pool.query(
       `UPDATE recovery_notifications SET state='FAILED',last_error_code='MAX_ATTEMPTS',lease_token=NULL,lease_expires_at=NULL
        WHERE state='PENDING' AND attempts >= $1`,
       [this.maxAttempts],
@@ -178,7 +219,7 @@ export class RecoveryNotificationConsumer {
                o.owner_telegram_snapshot, n.reason_code
         FROM recovery_notifications n
         JOIN orders o ON o.id=n.order_id JOIN customers c ON c.id=o.customer_id
-        WHERE n.state='PENDING' AND n.event='PAID_RECOVERY' AND n.next_attempt_at<=now() AND n.attempts<$1
+          WHERE n.state='PENDING' AND n.event IN ('PAID_RECOVERY','P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED') AND n.next_attempt_at<=now() AND n.attempts<$1
           AND ${eligibility}
         ORDER BY n.created_at,n.id FOR UPDATE OF n SKIP LOCKED LIMIT 1
       )

@@ -1,3 +1,5 @@
+import { requestOrderRefund, verifiedCapturedPaymentSql } from './refund-request.js';
+export { requestOrderRefund, RefundRequestError, verifiedCapturedPaymentSql } from './refund-request.js';
 export * from './order-access.js';
 export { customerOrderStatusLabels } from '@sumistore/contracts';
 import { customerOrderState } from '@sumistore/contracts';
@@ -39,6 +41,8 @@ export type CustomerReadRepository = {
   products(categoryToken: string | null, page: number): Promise<CustomerProductPage>;
   product(token: string): Promise<CustomerProduct | null>;
   orders(telegramUserId: string, page?: number, pageSize?: number): Promise<CustomerOrder[]>;
+  orderResolution?(telegramUserId: string, publicCode: string): Promise<{ publicCode: string; paymentState: string; purchaseState: string; fulfillmentState: string; resolutionState: string; refundStatus: string | null; canRequestRefund: boolean; refundConsiderationAmountVnd?: number | null }>;
+  requestRefund?(telegramUserId: string, publicCode: string): Promise<{ publicCode: string; resolutionState: string; refundStatus: string }>;
   drafts?: ShoppingDraftRepository;
 };
 export type CustomerRepositoryOptions = {
@@ -336,6 +340,19 @@ export class CustomerRepository implements CustomerReadRepository {
       };
     });
   }
+  async orderResolution(telegramUserId: string, publicCode: string) {
+    const r = (await this.pool.query(`SELECT o.public_code,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS order_resolution_state,r.status refund_status,pay.amount_vnd AS captured_amount_vnd
+      FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN refund_requests r ON r.order_id=o.id
+      LEFT JOIN LATERAL (${verifiedCapturedPaymentSql}) pay ON true
+      WHERE o.public_code=$1 AND c.telegram_user_id=$2 AND o.owner_telegram_snapshot=$2`, [publicCode, telegramUserId])).rows[0];
+    if (!r) throw new Error('ORDER_NOT_FOUND');
+    return { publicCode: String(r.public_code), paymentState: String(r.payment_state), purchaseState: String(r.purchase_state), fulfillmentState: String(r.fulfillment_state), resolutionState: String(r.order_resolution_state), refundStatus: r.refund_status ? String(r.refund_status) : null, refundConsiderationAmountVnd: r.captured_amount_vnd == null ? null : Number(r.captured_amount_vnd), canRequestRefund: r.payment_state === 'PAID' && r.fulfillment_state !== 'DELIVERED' && r.refund_state === 'NONE' && !r.refund_status && r.captured_amount_vnd != null };
+  }
+  async requestRefund(telegramUserId: string, publicCode: string) {
+    if (!('connect' in this.pool)) throw new Error('REFUND_UNAVAILABLE');
+    return requestOrderRefund(this.pool as Pool, telegramUserId, publicCode);
+  }
+
 }
 export function createPreview(product: CustomerProduct, quantity: number): CustomerPreview | null {
   if (

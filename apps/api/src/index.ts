@@ -10,6 +10,7 @@ import { bootstrapAdminOwner } from './admin-bootstrap.js';
 import { createAdminSettingsStore } from './admin-settings.js';
 import { BotContentStore } from '@sumistore/customer';
 import { BotContentService } from './bot-content-routes.js';
+import { OrderResolutionService } from './order-resolution.js';
 
 loadEnvFile();
 const env = parseEnv();
@@ -73,6 +74,7 @@ const app = createApi({
       }
     : {}),
   ...(catalog ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
+  ...(catalog ? { orderResolution: new OrderResolutionService(catalog.pool) } : {}),
   ...(catalog
     ? { adminRead: new AdminReadRepository(catalog.pool, env.SUPPLIER_DATA_MAX_AGE_SECONDS) }
     : {}),

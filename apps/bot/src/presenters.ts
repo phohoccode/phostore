@@ -180,6 +180,31 @@ export const terms = (content: StoreContent): Screen => ({
   text: `📋 Điều khoản cửa hàng\n\n${clip(contentContext.getStore()?.['terms.body'] ?? content.terms, 2600)}\n\nTheo dõi trạng thái thanh toán và xử lý tại Đơn hàng. Liên hệ hỗ trợ kèm mã đơn nếu cần.`,
   keyboard: navigation('home'),
 });
+function validateOrderLink(link: string) {
+  const url = new URL(link);
+  customerFrontendOrigin(url.origin);
+  if (!['https:', 'http:'].includes(url.protocol) ||
+      url.pathname !== '/customer/orders/open' ||
+      !/^#token=[A-Za-z0-9_-]{43}$/.test(url.hash) || url.username || url.password)
+    throw new Error('INVALID_ORDER_LINK');
+}
+
+export function openOrder(publicCode: string, link: string, copyLink = false): Screen {
+  validateOrderLink(link);
+  const prefix = `📦 Đơn ${publicCode}\n\nSao chép link để mở đơn trong trình duyệt:\n`;
+  const keyboard = new InlineKeyboard();
+  if (!copyLink) keyboard.url('📄 Mở đơn', link).row();
+  return {
+    text: `${prefix}${link}\n\nLink dùng một lần trong 10 phút. Giữ riêng link này.`,
+    entities: [
+      { type: 'code', offset: '📦 Đơn '.length, length: publicCode.length },
+      { type: 'code', offset: prefix.length, length: link.length },
+    ],
+    keyboard: keyboard.copyText('📋 Sao chép mã đơn', publicCode).row()
+      .text('🔎 Kiểm tra trạng thái', `ordercheck:${publicCode}`).text('📦 Đơn hàng', 'orders'),
+  };
+}
+
 export function orders(
   items: CustomerOrder[],
   links: Record<string, string> = {},
@@ -209,18 +234,11 @@ export function orders(
   });
   for (const o of items.slice(0, 10)) {
     text += `\n• Sản phẩm: ${clip(o.productTitle, copyLinks ? 60 : 90)}\n  Mã đơn: ${clip(o.publicCode, 40)}`;
+    const code = clip(o.publicCode, 40);
+    entities.push({ type: 'code', offset: text.length - code.length, length: code.length });
     const link = links[o.publicCode];
     if (link) {
-      const url = new URL(link);
-      customerFrontendOrigin(url.origin);
-      if (
-        !['https:', 'http:'].includes(url.protocol) ||
-        url.pathname !== '/customer/orders/open' ||
-        !/^#token=[A-Za-z0-9_-]{43}$/.test(url.hash) ||
-        url.username ||
-        url.password
-      )
-        throw new Error('INVALID_ORDER_LINK');
+      validateOrderLink(link);
       if (copyLinks) {
         text += '\n  Link mở đơn: ';
         entities.push({ type: 'code', offset: text.length, length: link.length });
@@ -276,7 +294,32 @@ export function orders(
   if (pagination?.hasNext && pagination.page < 10000)
     keyboard.text('Trang sau ➡️', `orders:${pagination.page + 1}`);
   keyboard.row().text(copy('menu.supportLabel'), 'support').text(copy('menu.homeLabel'), 'home');
+  for (const o of items.slice(0, 10)) {
+    keyboard.row().copyText(`📋 Sao chép ${o.publicCode}`, o.publicCode);
+    if (o.paymentState === 'PAID' && /^SS[A-Z0-9]{1,32}$/.test(o.publicCode))
+      keyboard.row().text(`🔎 ${o.publicCode}`, `ordercheck:${o.publicCode}`);
+  }
   return { text, keyboard, entities };
+}
+export function orderResolution(order: {
+  publicCode: string; paymentState: string; purchaseState: string; fulfillmentState: string;
+  resolutionState: string; refundStatus: string | null; canRequestRefund: boolean; refundConsiderationAmountVnd?: number | null;
+}, canOpen = false): Screen {
+  const refund: Record<string, string> = {
+    REQUESTED: 'Đã tiếp nhận yêu cầu, chưa hoàn tiền', REVIEW: 'Đang xác minh, chưa hoàn tiền',
+    PENDING_CONFIRMATION: 'Chờ xác minh khoản hoàn', REFUNDED: 'Đã xác minh hoàn tiền',
+    REJECTED: 'Yêu cầu cần hỗ trợ thêm',
+  };
+  const keyboard = new InlineKeyboard().copyText('📋 Sao chép mã đơn', order.publicCode).row()
+    .text('🔎 Kiểm tra trạng thái', `ordercheck:${order.publicCode}`);
+  if (order.canRequestRefund) keyboard.row().text('💸 Yêu cầu hoàn tiền', `refundrequest:${order.publicCode}`);
+  if (canOpen) keyboard.row().text('📄 Mở đơn', `orderopen:${order.publicCode}`);
+  keyboard.row().text('📦 Đơn hàng', 'orders').text(copy('menu.supportLabel'), 'support');
+  return {
+    text: `📦 Đơn ${order.publicCode}\nThanh toán: ${order.paymentState === 'PAID' ? 'Đã thanh toán' : 'Chưa xác nhận'}\nMua từ nguồn: ${order.purchaseState === 'PURCHASED' ? 'Đã mua' : order.purchaseState === 'RECONCILING' ? 'Đang đối soát' : 'Chưa xác minh'}\nGiao hàng: ${order.fulfillmentState === 'DELIVERED' ? 'Đã giao' : order.fulfillmentState === 'DELIVERING' ? 'Đang giao' : 'Chưa giao'}\n${order.refundStatus ? `Hoàn tiền: ${refund[order.refundStatus] ?? 'Đang kiểm tra'}\n` : ''}${order.refundConsiderationAmountVnd != null ? `Số tiền dự kiến xem xét: ${vnd(order.refundConsiderationAmountVnd)}\n` : ''}\n${order.paymentState === 'PAID' ? 'Bạn không cần thanh toán lại.' : ''}\nTrạng thái được đọc từ hệ thống. Chưa xác minh được kết quả mới từ nhà cung cấp.`,
+    entities: [{ type: 'code', offset: '📦 Đơn '.length, length: order.publicCode.length }],
+    keyboard,
+  };
 }
 export const errorScreen = (): Screen => ({
   text: copy('errors.generic'),

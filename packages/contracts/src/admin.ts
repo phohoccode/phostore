@@ -73,6 +73,40 @@ export type AdminOrderDetail = AdminOrderDto & {
   timeline: AdminOrderTimelineEvent[];
 };
 
+export type OrderResolutionState =
+  | 'NONE' | 'NEEDS_REVIEW' | 'RECONCILING' | 'SUPPLIER_UNKNOWN'
+  | 'REFUND_REQUESTED' | 'REFUND_REVIEW' | 'REFUND_PENDING_CONFIRMATION'
+  | 'REFUNDED' | 'RESOLVED_DELIVERED';
+export type RefundRequestStatus = 'REQUESTED' | 'REVIEW' | 'PENDING_CONFIRMATION' | 'REFUNDED' | 'REJECTED';
+export type AdminOrderResolutionDto = {
+  orderId: string;
+  publicCode: string;
+  amountVnd: number;
+  currency: 'VND';
+  capturedAmountVnd: number | null;
+  capturedCurrency: 'VND' | null;
+  paymentState: string;
+  purchaseState: string;
+  fulfillmentState: string;
+  refundState: 'NONE' | 'REFUND_PENDING' | 'REFUNDED';
+  resolutionState: OrderResolutionState;
+  refundRequest: { id: string; status: RefundRequestStatus; amountVnd: number; createdAt: string; updatedAt: string } | null;
+  canRequestRefund: boolean;
+  canReview: boolean;
+  canRecordRefund: boolean;
+  canVerifyRefund: boolean;
+  needsAttention: boolean;
+  timeline: Array<{ action: string; actor: string | null; createdAt: string }>;
+  revision: number | null;
+  lastUpdatedAt: string;
+  recoveryNotice: { event: string; state: string; updatedAt: string } | null;
+  supplierEvidenceRedacted: { purchaseState: string; attemptCount: number } | null;
+  stockFreshness: { status: string | null; checkedAt: string | null; source: string | null } | null;
+  canRetryDelivery: boolean;
+  slaDueAt: string | null;
+  slaOverdue: boolean;
+};
+
 export type AdminOrderPage = {
   items: AdminOrderDto[];
   page: number;

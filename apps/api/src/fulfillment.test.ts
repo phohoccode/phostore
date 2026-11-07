@@ -16,6 +16,8 @@ import type {
   FulfillmentPage,
 } from '@sumistore/contracts';
 import { createApi } from './server.js';
+import { OrderResolutionService } from './order-resolution.js';
+import { requestOrderRefund } from '@sumistore/customer';
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
   db = await isolatedTestDatabase();
@@ -157,4 +159,82 @@ test('P05 admin routes require inherited bearer/member auth; expose bounded safe
   } finally {
     await app.close();
   }
+});
+
+test('P17 refund outcome fences the existing delivery engine before Telegram dispatch', async () => {
+  const options = syntheticOptions();
+  const fixture = await syntheticPaidFixture(db.pool, options);
+  const transport = new InterceptedTelegramTransport();
+  const engine = new TestFulfillmentEngine(
+    db.pool,
+    new FakePartnerPurchaseProvider(),
+    transport,
+    options,
+  );
+  assert.equal(await engine.purchaseTick(), true);
+  await db.pool.query("UPDATE orders SET refund_state='REFUND_PENDING' WHERE id=$1", [fixture.orderId]);
+  assert.equal(await engine.deliveryTick(), false);
+  assert.equal(transport.sent.length, 0);
+  const state = (await db.pool.query('SELECT fulfillment_state FROM orders WHERE id=$1', [fixture.orderId])).rows[0]!.fulfillment_state;
+  assert.equal(state, 'NOT_READY');
+  const job = (await db.pool.query("SELECT state,last_error_code FROM worker_jobs WHERE aggregate_id=$1 AND kind='DELIVERY'", [fixture.orderId])).rows[0]!;
+  assert.equal(job.state, 'FAILED');
+  assert.equal(job.last_error_code, 'DELIVERY_INELIGIBLE');
+});
+
+test('P17 Owner pending confirmation is blocked after the delivery engine acquires its lease', async () => {
+  const options = syntheticOptions();
+  const fixture = await syntheticPaidFixture(db.pool, options);
+  const transport = new InterceptedTelegramTransport();
+  const engine = new TestFulfillmentEngine(db.pool, new FakePartnerPurchaseProvider(), transport, options);
+  await engine.purchaseTick();
+  const claim = await engine.claimDelivery();
+  assert.ok(claim);
+  await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd)
+    SELECT id,owner_telegram_snapshot,total_snapshot_vnd FROM orders WHERE id=$1`, [fixture.orderId]);
+  const service = new OrderResolutionService(db.pool);
+  await service.ownerAction(fixture.orderId, 'REVIEW', 'owner', 1);
+  await assert.rejects(
+    service.ownerAction(fixture.orderId, 'PENDING_CONFIRMATION', 'owner', 2,
+      { reference: 'isolated', hash: 'e'.repeat(64) }),
+    /REFUND_(DELIVERY_CONFLICT|OUTCOME_UNCERTAIN)/,
+  );
+  assert.equal((await db.pool.query('SELECT refund_state FROM orders WHERE id=$1', [fixture.orderId])).rows[0]!.refund_state, 'NONE');
+  assert.equal(transport.sent.length, 0);
+});
+
+test('P17 simultaneous delivery claim and Owner refund recording serialize on the order', async () => {
+  const isolated = await isolatedTestDatabase();
+  try {
+    const options = syntheticOptions();
+    const fixture = await syntheticPaidFixture(isolated.pool, options);
+    const transport = new InterceptedTelegramTransport();
+    const engine = new TestFulfillmentEngine(isolated.pool, new FakePartnerPurchaseProvider(), transport, options);
+    await engine.purchaseTick();
+    const code = (await isolated.pool.query('SELECT public_code FROM orders WHERE id=$1', [fixture.orderId])).rows[0]!.public_code;
+    await requestOrderRefund(isolated.pool, '101', code);
+    const service = new OrderResolutionService(isolated.pool);
+    await service.ownerAction(fixture.orderId, 'REVIEW', 'owner', 1);
+    const [delivery, refund] = await Promise.allSettled([
+      engine.claimDelivery(),
+      service.ownerAction(fixture.orderId, 'PENDING_CONFIRMATION', 'owner', 2,
+        { reference: 'isolated-race', hash: 'f'.repeat(64) }),
+    ]);
+    assert.equal(delivery.status, 'fulfilled');
+    if (delivery.value) {
+      assert.equal(refund.status, 'rejected');
+      if (refund.status === 'rejected')
+        assert.match(refund.reason.code, /^REFUND_(OUTCOME_UNCERTAIN|DELIVERY_CONFLICT)$/);
+      await engine.processDelivery(delivery.value);
+      const final = await service.get(fixture.orderId);
+      assert.equal(final!.fulfillmentState, 'DELIVERED');
+      assert.equal(final!.refundState, 'NONE');
+      assert.equal(transport.sent.length, 1);
+      await assert.rejects(requestOrderRefund(isolated.pool, '101', code), /REFUND_NOT_ELIGIBLE/);
+    } else {
+      assert.equal(refund.status, 'fulfilled');
+      assert.equal((await service.get(fixture.orderId))!.refundState, 'REFUND_PENDING');
+      assert.equal(transport.sent.length, 0);
+    }
+  } finally { await isolated.close(); }
 });
