@@ -238,15 +238,15 @@ function PaymentsContent() {
               <KpiCard
                 title="Chế độ thanh toán"
                 value={
-                  healthMode === 'LIVE' ? 'Thu tiền thật' : healthMode === 'TEST'
-                    ? 'Kiểm thử'
-                    : healthMode === 'DISABLED'
-                      ? 'Đã tắt'
-                      : 'Chưa xác minh'
+                  healthMode === 'LIVE'
+                    ? 'Thu tiền thật'
+                    : healthMode === 'TEST'
+                      ? 'Kiểm thử'
+                      : healthMode === 'DISABLED'
+                        ? 'Đã tắt'
+                        : 'Chưa xác minh'
                 }
-                subtext={
-                  healthMode === 'LIVE' ? 'Tiền về tài khoản ngân hàng' : undefined
-                }
+                subtext={healthMode === 'LIVE' ? 'Tiền về tài khoản ngân hàng' : undefined}
                 icon={Clock}
                 variant="default"
               />
@@ -358,7 +358,6 @@ function PaymentsContent() {
                         <th className="py-3 px-4">Sản phẩm</th>
                         <th className="py-3 px-4 text-right">Số tiền</th>
                         <th className="py-3 px-4">Trạng thái</th>
-                        <th className="py-3 px-4">Tuân thủ</th>
                         <th className="py-3 px-4">Thời gian</th>
                         <th className="py-3 px-4 text-right">Thao tác</th>
                       </tr>
@@ -382,9 +381,7 @@ function PaymentsContent() {
                           <td className="py-3.5 px-4">
                             <PaymentStatusBadge status={p.status} />
                           </td>
-                          <td className="py-3.5 px-4">
-                            <ComplianceBadge status={p.complianceStatus} />
-                          </td>
+
                           <td className="py-3.5 px-4 text-slate-500 text-[11px]">
                             {formatShortDateTimeVi(p.createdAt)}
                           </td>

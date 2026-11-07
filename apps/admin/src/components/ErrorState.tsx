@@ -31,7 +31,7 @@ export function ErrorState({
       {onRetry && (
         <button
           type="button"
-          onClick={onRetry}
+          onClick={() => onRetry()}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-rose-300 text-rose-700 text-sm font-medium hover:bg-rose-100/50 transition-colors shadow-sm"
         >
           <RotateCcw className="w-4 h-4" />

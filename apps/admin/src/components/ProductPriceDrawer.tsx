@@ -21,7 +21,9 @@ import {
   formatCurrencyVnd,
   formatThousandSeparated,
   parseNumberString,
+  formatDateTimeVi,
 } from '@/lib/formatters';
+import { SupplierStockBadge } from './StatusBadge';
 import { Portal } from './Portal';
 
 interface ProductPriceDrawerProps {
@@ -306,11 +308,34 @@ export function ProductPriceDrawer({
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
-                <span className="text-slate-500">Tồn kho khả dụng từ đối tác:</span>
+                <span className="text-slate-500">Tồn kho khả dụng từ nguồn:</span>
                 <span className="font-semibold text-slate-700">
-                  {product.availableStock !== null ? `${product.availableStock} sản phẩm` : 'Không xác định'}
+                  {product.availableStock !== null ? `${product.availableStock} sản phẩm` : 'Chưa xác minh'}
                 </span>
               </div>
+              <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+                <span className="text-slate-500">Trạng thái nguồn hàng:</span>
+                <SupplierStockBadge
+                    stale={product.warnings?.includes('SUPPLIER_DATA_STALE') || Boolean(product.supplierAvailability?.checkedAt && product.lastSyncedAt && Date.parse(product.supplierAvailability.checkedAt) >= Date.parse(product.lastSyncedAt) && product.supplierAvailability.freshness === 'STALE')}
+                  status={
+                    product.stockStatus ??
+                    (product.availableStock === 0
+                      ? 'OUT_OF_STOCK'
+                      : product.availableStock !== null
+                      ? 'IN_STOCK'
+                      : 'UNKNOWN')
+                  }
+                  availableStock={product.availableStock}
+                  checkedAt={product.supplierAvailability?.checkedAt || product.lastSyncedAt}
+                  reason={product.supplierAvailability?.reason}
+                />
+              </div>
+              {product.lastSyncedAt && (
+                <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 text-slate-400">
+                  <span>Cập nhật nguồn lúc:</span>
+                  <span>{formatDateTimeVi(product.lastSyncedAt)}</span>
+                </div>
+              )}
             </div>
 
             {/* Price Input with thousand separators */}

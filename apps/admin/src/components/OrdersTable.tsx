@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { AdminOrder, OrderStatus } from '@/types/dashboard-view';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
-import { OrderStatusBadge } from './StatusBadge';
+import { OrderStatusBadge, PaidUndeliveredBadge } from './StatusBadge';
+import { getPaidUndeliveredReason } from '@/lib/order-view';
 import { EmptyState } from './EmptyState';
 import { OrdersTableSkeleton } from './LoadingSkeleton';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -57,7 +58,19 @@ export function OrdersTable({
   // Filter options
   const filterTabs = [
     { key: 'ALL', label: 'Tất cả' },
-    { key: 'ATTENTION', label: 'Cần chú ý', badge: orders.filter(o => o.status === 'RECONCILING' || o.status === 'PURCHASE_FAILED' || o.status === 'DELIVERY_FAILED' || o.status === 'REFUND_PENDING').length },
+    {
+      key: 'ATTENTION',
+      label: 'Cần chú ý',
+      badge: orders.filter(
+        (o) =>
+          o.status === 'RECONCILING' ||
+          o.status === 'PURCHASE_FAILED' ||
+          o.status === 'DELIVERY_FAILED' ||
+          o.status === 'REFUND_PENDING' ||
+          !!getPaidUndeliveredReason(o),
+      ).length,
+    },
+    { key: 'PAID', label: 'Đã thanh toán' },
     { key: 'RECONCILING', label: 'Cần đối soát' },
     { key: 'DELIVERED', label: 'Đã giao' },
     { key: 'PURCHASING', label: 'Đang mua' },
@@ -83,8 +96,12 @@ export function OrdersTable({
         order.status === 'RECONCILING' ||
         order.status === 'PURCHASE_FAILED' ||
         order.status === 'DELIVERY_FAILED' ||
-        order.status === 'REFUND_PENDING'
+        order.status === 'REFUND_PENDING' ||
+        !!getPaidUndeliveredReason(order)
       );
+    }
+    if (statusFilter === 'PAID') {
+      return order.paymentStatus === 'PAID' || order.status === 'PAID';
     }
     return order.status === statusFilter;
   });
@@ -159,7 +176,11 @@ export function OrdersTable({
         <OrdersTableSkeleton rows={8} />
       ) : sortedOrders.length === 0 ? (
         <EmptyState
-          title="Không tìm thấy đơn hàng"
+          title={
+            !debouncedSearch && (statusFilter === 'ATTENTION' || statusFilter === 'RECONCILING')
+              ? 'Chưa có đơn cần xử lý.'
+              : 'Không tìm thấy đơn hàng'
+          }
           description={
             debouncedSearch || statusFilter !== 'ALL'
               ? 'Thử đổi từ khóa hoặc xóa bộ lọc.'
@@ -272,7 +293,11 @@ export function OrdersTable({
 
                         {/* Status Badge */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <OrderStatusBadge status={order.status} />
+                          {getPaidUndeliveredReason(order) ? (
+                            <PaidUndeliveredBadge order={order} />
+                          ) : (
+                            <OrderStatusBadge status={order.status} />
+                          )}
                         </td>
 
                         {/* Created At */}
@@ -323,7 +348,11 @@ export function OrdersTable({
                       {order.paymentChannel || 'Chưa xác định'}{order.paymentMode === 'TEST' ? ' (Kiểm thử)' : ''}
                     </span>
                   </div>
-                  <OrderStatusBadge status={order.status} />
+                  {getPaidUndeliveredReason(order) ? (
+                    <PaidUndeliveredBadge order={order} />
+                  ) : (
+                    <OrderStatusBadge status={order.status} />
+                  )}
                 </div>
 
                 <div className="space-y-1">

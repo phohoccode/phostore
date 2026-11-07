@@ -39,6 +39,7 @@ import {
   FulfillmentSummary,
 } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { fulfillmentView } from '@/lib/order-view';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 function FulfillmentContent() {
@@ -61,7 +62,7 @@ function FulfillmentContent() {
   });
   const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | 'LIVE' | null>(null);
 
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<string>(['NOT_STARTED','QUEUED','PURCHASING','RECONCILING','PURCHASE_FAILED','READY_TO_DELIVER','DELIVERING','DELIVERED','DELIVERY_FAILED','DELIVERY_UNCERTAIN'].includes(searchParams.get('status') ?? '') ? searchParams.get('status')! : 'ALL');
   const [searchQuery, setSearchQuery] = useState(orderParam || '');
   const debouncedSearchQuery = useDebouncedValue(searchQuery);
   const [selectedRow, setSelectedRow] = useState<FulfillmentUiRow | null>(null);
@@ -88,45 +89,8 @@ function FulfillmentContent() {
           dataProvider.getFulfillmentHealth({ signal }),
         ]);
 
-        const mapped: FulfillmentUiRow[] = pageRes.items.map((i) => ({
-          id: i.orderId,
-          orderId: i.orderId,
-          publicCode: i.publicCode,
-          productTitle: i.productTitle,
-          customerTg: 'Chưa cung cấp',
-          quantity: i.quantity,
-          amountVnd: null,
-          paymentState: i.paymentStatus,
-          purchaseState: [
-            'NOT_STARTED',
-            'QUEUED',
-            'PURCHASING',
-            'RECONCILING',
-            'PURCHASE_FAILED',
-          ].includes(i.purchaseStatus)
-            ? (i.purchaseStatus as any)
-            : 'CONFIRMED',
-          deliveryState:
-            i.purchaseStatus === 'DELIVERING'
-              ? 'DELIVERING'
-              : i.purchaseStatus === 'DELIVERED'
-                ? 'DELIVERED'
-                : i.purchaseStatus === 'DELIVERY_FAILED'
-                  ? 'DELIVERY_FAILED'
-                  : i.purchaseStatus === 'DELIVERY_UNCERTAIN'
-                    ? 'DELIVERY_UNCERTAIN'
-                    : i.purchaseStatus === 'READY_TO_DELIVER'
-                      ? 'READY'
-                      : 'NOT_STARTED',
-          mode: i.mode,
-          needsAttention: i.needsAttention,
-          safeReasonCode: i.safeReasonCode,
-          supplierRef: i.supplierOrderRefRedacted,
-          attempts: i.purchaseAttemptCount + i.deliveryAttemptCount,
-          createdAt: i.createdAt,
-          updatedAt: i.updatedAt,
-          timeline: [],
-        }));
+        if (signal?.aborted) return;
+        const mapped = pageRes.items.map(fulfillmentView);
 
         setRows(mapped);
         setTotalCount(pageRes.total);
@@ -172,14 +136,15 @@ function FulfillmentContent() {
   }, [rows, debouncedSearchQuery]);
 
   const handleOpenDetail = async (row: FulfillmentUiRow) => {
-    setSelectedRow(row);
+    setSelectedRow({ ...row, detailLoading: true });
     setIsDrawerOpen(true);
     try {
       const detail = await dataProvider.getFulfillment(row.orderId);
       setSelectedRow((current) =>
         current?.id === row.id
           ? {
-              ...current,
+              ...fulfillmentView(detail),
+              detailLoading: false,
               timeline: detail.events.map((event) => ({
                 step: event.kind,
                 time: event.createdAt,
@@ -199,6 +164,7 @@ function FulfillmentContent() {
         current?.id === row.id
           ? {
               ...current,
+              detailLoading: false,
               safeReasonCode: 'DETAIL_UNAVAILABLE',
               safeReasonMessage: 'Không thể tải chi tiết vận hành.',
             }
@@ -258,7 +224,7 @@ function FulfillmentContent() {
                 title="Chế độ Mua hàng"
                 value={
                   healthMode === 'LIVE'
-                    ? 'Mua hàng thật'
+                    ? 'Đang hoạt động'
                     : healthMode === 'TEST'
                       ? 'Kiểm thử'
                       : healthMode === 'DISABLED'
@@ -423,6 +389,10 @@ function FulfillmentContent() {
             fulfillment={selectedRow}
             isOpen={isDrawerOpen}
             onClose={() => setIsDrawerOpen(false)}
+            onFulfillmentUpdated={async () => {
+              await fetchFulfillments();
+              if (selectedRow) await handleOpenDetail(selectedRow);
+            }}
           />
         )}
       </div>

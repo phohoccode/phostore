@@ -99,6 +99,14 @@ test('health counts durable queued jobs, excluding completed and permanently fai
   assert.equal((await read.health()).deliveryQueued, 0);
   assert.equal((await read.detail(f.orderId)).purchaseStatus, 'DELIVERY_FAILED');
 });
+test('P16C paid-undelivered includes reconciling purchases independently from purchased-undelivered', async () => {
+  await syntheticPaidFixture(db.pool, options);
+  const { engine } = setup('timeout');
+  await engine.purchaseTick();
+  const health = await new FulfillmentReadRepository(db.pool).health();
+  assert.equal(health.paidUndeliveredCount, 1);
+  assert.equal(health.undeliveredCount, 0);
+});
 test('T03 ten workers race; only one active claim and dispatch CAS; stale fencing denies late completion', async () => {
   const fixture = await syntheticPaidFixture(db.pool, options);
   const { engine, provider } = setup();

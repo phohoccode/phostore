@@ -64,6 +64,7 @@ export type FulfillmentHealth = {
   retryAttempts?: number;
   deadLetterCount?: number;
   undeliveredCount?: number;
+  paidUndeliveredCount?: number;
   supplierFailureCount?: number;
 };
 export type FulfillmentMetrics = {

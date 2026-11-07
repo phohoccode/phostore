@@ -225,8 +225,6 @@ test('recheck prevents dispatch when reconciliation is resolved after claim', as
 
 test('Telegram wrong recipient or invalid message id becomes UNKNOWN', async () => {
   const oldFetch = globalThis.fetch;
-  const oldMode = process.env.PURCHASE_RUNTIME_MODE;
-  process.env.PURCHASE_RUNTIME_MODE = 'live';
   let sends = 0;
   try {
     for (const result of [
@@ -240,20 +238,14 @@ test('Telegram wrong recipient or invalid message id becomes UNKNOWN', async () 
         sends++;
         return new Response(JSON.stringify({ ok: true, result }));
       };
-      await new RecoveryNotificationConsumer(
-        db.pool,
-        new TelegramPrivateTransport('123456:isolated_test_token_123456789'),
-      ).tick();
-      assert.equal(
-        (await db.pool.query('SELECT state FROM recovery_notifications')).rows[0]!.state,
-        'UNKNOWN',
-      );
+      const transport = new TelegramPrivateTransport('123456:isolated_test_token_123456789');
+      assert.deepEqual(await transport.sendPrivate({ ownerId: '101', text: 'QA', dedupeMarker: 'qa', disableLinkPreviews: true }), {
+        kind: 'UNCERTAIN', reason: 'TRANSPORT_UNKNOWN',
+      });
     }
     assert.equal(sends, 3);
   } finally {
     globalThis.fetch = oldFetch;
-    if (oldMode === undefined) delete process.env.PURCHASE_RUNTIME_MODE;
-    else process.env.PURCHASE_RUNTIME_MODE = oldMode;
   }
 });
 

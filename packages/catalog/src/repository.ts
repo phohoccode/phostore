@@ -177,6 +177,7 @@ export class CatalogRepository {
       .map((r) => this.dto(r))
       .filter((r) => {
         if (!q.status) return true;
+        if (q.status === 'OUT_OF_STOCK') return r.stockStatus === 'OUT_OF_STOCK';
         if (q.status === 'UNPRICED') return r.salePriceVnd === null || r.salePriceVnd === 0;
         if (q.status === 'ATTENTION')
           return (
@@ -210,7 +211,7 @@ export class CatalogRepository {
       total: all.length,
       active: all.filter((r) => r.status === 'ACTIVE').length,
       disabled: all.filter((r) => r.status === 'DISABLED').length,
-      outOfStock: all.filter((r) => r.status === 'OUT_OF_STOCK').length,
+      outOfStock: all.filter((r) => r.stockStatus === 'OUT_OF_STOCK').length,
       unpriced: all.filter((r) => r.salePriceVnd === null || r.salePriceVnd === 0).length,
       attention: all.filter(
         (r) =>

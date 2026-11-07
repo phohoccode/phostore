@@ -150,6 +150,8 @@ export interface AdminDataProvider {
     query?: { page?: number; limit?: number },
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
+  manualReviewFulfillment(id: string, options?: RequestOptions): Promise<{ review: boolean }>;
+  retryFulfillmentDelivery(id: string, options?: RequestOptions): Promise<{ queued: boolean }>;
 
   // Orders & Dashboard ()
   getOrders(
@@ -445,6 +447,28 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.limit) sp.set('limit', String(query.limit));
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<FulfillmentPage>(`fulfillment/reconciliation${q}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async manualReviewFulfillment(
+    id: string,
+    options?: RequestOptions,
+  ): Promise<{ review: boolean }> {
+    return this.fetchApi<{ review: boolean }>(`fulfillment/${encodeURIComponent(id)}/manual-review`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+      signal: options?.signal,
+    });
+  }
+
+  async retryFulfillmentDelivery(
+    id: string,
+    options?: RequestOptions,
+  ): Promise<{ queued: boolean }> {
+    return this.fetchApi<{ queued: boolean }>(`fulfillment/${encodeURIComponent(id)}/retry-delivery`, {
+      method: 'POST',
+      body: JSON.stringify({}),
       signal: options?.signal,
     });
   }

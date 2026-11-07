@@ -62,6 +62,23 @@ const source: CatalogSource = {
 const sync = () => new CatalogSync(db.pool, source, policy);
 const repo = () =>
   new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 10000 });
+test('P16C source out-of-stock filter includes disabled stock-zero products and excludes unknown stock', async () => {
+  const sourceId = randomUUID();
+  const sourceRow = (await db.pool.query("INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES($1,'QA stock',10000,0,'OUT_OF_STOCK',true) RETURNING id", [sourceId])).rows[0];
+  const shop = (await db.pool.query("INSERT INTO store_products(supplier_product_id,display_name) VALUES($1,'QA stock') RETURNING id", [sourceRow.id])).rows[0];
+  try {
+    assert.equal((await repo().detail(shop.id)).isPublished, false);
+    assert.ok((await repo().list({ status: 'OUT_OF_STOCK' })).items.some(p => p.id === shop.id));
+    const before = (await repo().stats()).outOfStock;
+    await db.pool.query("UPDATE supplier_products SET stock_qty=NULL,stock_status='UNKNOWN' WHERE id=$1", [sourceRow.id]);
+    assert.equal((await repo().detail(shop.id)).availableStock, null);
+    assert.ok(!(await repo().list({ status: 'OUT_OF_STOCK' })).items.some(p => p.id === shop.id));
+    assert.equal((await repo().stats()).outOfStock, before - 1);
+  } finally {
+    await db.pool.query('DELETE FROM store_products WHERE id=$1', [shop.id]);
+    await db.pool.query('DELETE FROM supplier_products WHERE id=$1', [sourceRow.id]);
+  }
+});
 test('failed activation reports the exact gate and rolls back product, version and audit writes', async () => {
   for (const [reason, supplierChange, price] of [
     ['PRICE_REQUIRED', null, null],

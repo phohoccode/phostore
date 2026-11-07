@@ -18,6 +18,7 @@ import {
   Lock,
   Truck,
   Send,
+  RefreshCw,
 } from 'lucide-react';
 import { AdminOrder, PurchaseUiState, DeliveryUiState } from '@/types/dashboard-view';
 import { formatCurrencyVnd, formatDateTimeVi, PAYMENT_STATE_META } from '@/lib/formatters';
@@ -25,24 +26,37 @@ import {
   OrderStatusBadge,
   PurchaseStatusBadge,
   DeliveryStatusBadge,
+  PaidUndeliveredBadge,
 } from './StatusBadge';
 import { Portal } from './Portal';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
+import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useNotifications } from '@/lib/notifications';
+import { friendlyError } from '@/lib/admin-feedback';
+import { getPaidUndeliveredReason } from '@/lib/order-view';
+import { domainReasonLabel } from '@/lib/admin-display';
 
 interface OrderDetailDrawerProps {
   order: AdminOrder | null;
   isOpen: boolean;
   onClose: () => void;
+  onOrderUpdated?: (orderId: string) => void;
 }
 
 export function OrderDetailDrawer({
   order,
   isOpen,
   onClose,
+  onOrderUpdated,
 }: OrderDetailDrawerProps) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
   const copy = useAdminClipboard();
+  const dataProvider = useAdminDataProvider();
+  const { user, handleAuthError } = useAdminAuth();
+  const actionLock = React.useRef(false);
+  const notifications = useNotifications();
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -76,6 +90,7 @@ export function OrderDetailDrawer({
   const isReconciling = order.status === 'RECONCILING';
   const isFailed = order.status === 'PURCHASE_FAILED' || order.status === 'DELIVERY_FAILED';
   const isRefundPending = order.status === 'REFUND_PENDING';
+  const paidUndelivered = getPaidUndeliveredReason(order);
 
   // Map or derive P05 purchase & delivery states
   const computedPurchaseState: PurchaseUiState =
@@ -102,6 +117,50 @@ export function OrderDetailDrawer({
       ? 'DELIVERY_FAILED'
       : 'NOT_STARTED');
 
+  const canRetryDelivery = user?.role === 'OWNER' && !order.detailLoading && order.safeReasonCode !== 'DETAIL_UNAVAILABLE' &&
+    computedDeliveryState === 'DELIVERY_FAILED' &&
+    computedPurchaseState === 'CONFIRMED' &&
+    order.status !== 'DELIVERED';
+  const canManualReview = user?.role === 'OWNER' && !order.detailLoading && order.safeReasonCode !== 'DETAIL_UNAVAILABLE' && order.paymentMode !== 'TEST' &&
+    (order.needsAttention ||
+      computedPurchaseState === 'RECONCILING' ||
+      computedPurchaseState === 'PURCHASE_FAILED' ||
+      computedDeliveryState === 'DELIVERY_FAILED' ||
+      !!paidUndelivered) &&
+    order.status !== 'DELIVERED';
+
+  const handleManualReview = async () => {
+    if (actionLock.current || !order || user?.role !== 'OWNER') return;
+    actionLock.current = true;
+    setActionLoading('manual-review');
+    try {
+      await dataProvider.manualReviewFulfillment(order.id);
+      notifications.success('manualReview');
+      await onOrderUpdated?.(order.id);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) notifications.error(err, 'manualReview');
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
+
+  const handleRetryDelivery = async () => {
+    if (actionLock.current || !order || user?.role !== 'OWNER') return;
+    actionLock.current = true;
+    setActionLoading('retry-delivery');
+    try {
+      await dataProvider.retryFulfillmentDelivery(order.id);
+      notifications.success('retryDelivery');
+      await onOrderUpdated?.(order.id);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) notifications.error(err, 'retryDelivery');
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
+
   return (
     <Portal>
       <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Chi tiết đơn hàng">
@@ -122,7 +181,11 @@ export function OrderDetailDrawer({
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900">Chi tiết đơn hàng</h3>
-                    <OrderStatusBadge status={order.status} />
+                    {paidUndelivered ? (
+                      <PaidUndeliveredBadge order={order} />
+                    ) : (
+                      <OrderStatusBadge status={order.status} />
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
                     <span className="font-mono font-medium text-slate-700">{order.publicCode}</span>
@@ -164,54 +227,59 @@ export function OrderDetailDrawer({
             {order.detailLoading && <p role="status">Đang tải chi tiết...</p>}
             {order.detailError && <p role="alert">{order.detailError}</p>}
 
-            {/* RECONCILING Special Attention Banner */}
-            {isReconciling && (
+            {/* Paid-but-undelivered / Recovery Alert Banner */}
+            {paidUndelivered ? (
+              <div
+                className={`rounded-2xl p-4 border ring-1 space-y-2.5 ${
+                  paidUndelivered.badgeClass.includes('rose')
+                    ? 'bg-rose-50/90 border-rose-300 ring-rose-200'
+                    : paidUndelivered.badgeClass.includes('amber')
+                    ? 'bg-amber-50/90 border-amber-300 ring-amber-200'
+                    : 'bg-blue-50/90 border-blue-300 ring-blue-200'
+                }`}
+              >
+                <div className="flex items-center gap-2 font-bold text-xs">
+                  <ShieldAlert
+                    className={`w-4 h-4 shrink-0 ${
+                      paidUndelivered.badgeClass.includes('rose')
+                        ? 'text-rose-600'
+                        : paidUndelivered.badgeClass.includes('amber')
+                        ? 'text-amber-700'
+                        : 'text-blue-600'
+                    }`}
+                  />
+                  <span>{paidUndelivered.label}</span>
+                </div>
+                <p className="text-xs text-slate-700 leading-relaxed">
+                  {paidUndelivered.subtext}
+                </p>
+                {order.errorReason && (
+                  <p className="text-[11px] font-medium text-slate-600 bg-white/80 p-2 rounded-lg border border-slate-200/80">
+                    Lý do: {domainReasonLabel(order.errorReason)}
+                  </p>
+                )}
+              </div>
+            ) : isReconciling ? (
               <div className="rounded-2xl p-4 bg-amber-50/80 border border-amber-300 ring-1 ring-amber-200 space-y-2.5">
                 <div className="flex items-center gap-2 text-amber-900 font-bold text-sm">
                   <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
                   <span>Đơn hàng cần đối soát</span>
                 </div>
                 <p className="text-xs text-amber-800/90 leading-relaxed">
-                  Kiểm tra kết quả mua trước khi thử lại để tránh bị trừ tiền hai lần.
+                  Kiểm tra kết quả mua trước khi thao tác tiếp để tránh phát sinh giao dịch trùng.
                 </p>
-                <div className="p-3 rounded-xl bg-white/80 border border-amber-200 text-xs text-slate-700 space-y-1.5">
-                  <div className="font-semibold text-slate-800 flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5 text-amber-600" />
-                    Hướng dẫn xử lý cho quản trị viên:
-                  </div>
-                  <ol className="list-decimal pl-4 space-y-1 text-slate-600">
-                    <li>Đăng nhập cổng đối tác SumiStore và kiểm tra giao dịch tương ứng.</li>
-                    <li>Kiểm tra trạng thái đơn hàng trên portal SumiStore.</li>
-                  </ol>
-                </div>
               </div>
-            )}
-
-            {/* DELIVERY_FAILED Operational Incident Banner */}
-            {order.status === 'DELIVERY_FAILED' && (
+            ) : order.status === 'DELIVERY_FAILED' ? (
               <div className="rounded-2xl p-4 bg-rose-50/90 border border-rose-300 ring-1 ring-rose-200 space-y-2.5">
                 <div className="flex items-center gap-2 text-rose-950 font-bold text-sm">
                   <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
                   <span>Chưa gửi được hàng cho khách</span>
                 </div>
                 <p className="text-xs text-rose-900 leading-relaxed">
-                  Kiểm tra kết quả gửi và khả năng nhận tin của khách. Không mua lại hàng để xử lý lỗi gửi tin.
+                  Kiểm tra kết quả gửi và khả năng nhận tin của khách.
                 </p>
               </div>
-            )}
-
-            {/* Error reason note if failed */}
-            {(isFailed || isRefundPending) && order.errorReason && (
-              <div className="rounded-xl p-3.5 bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
-                <div className="font-semibold flex items-center gap-1.5 text-rose-900">
-                  <AlertTriangle className="w-4 h-4 text-rose-600" />
-                  Lý do lỗi / Ghi chú kỹ thuật:
-                </div>
-                <p className="text-rose-700 font-mono text-[11px] bg-white/60 p-2 rounded border border-rose-100">
-                  {order.errorReason}
-                </p>
-              </div>
-            )}
+            ) : null}
 
             {/* Order summary card */}
             <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white">
@@ -252,13 +320,23 @@ export function OrderDetailDrawer({
                   <div>
                     <span className="text-slate-400">Trạng thái thanh toán:</span>
                     <p className="font-medium text-slate-700 mt-0.5">
-                      {PAYMENT_STATE_META[order.paymentStatus ?? 'UNKNOWN'].label}
+                      {PAYMENT_STATE_META[order.paymentStatus ?? 'UNKNOWN']?.label || 'Chưa xác định'}
                     </p>
                   </div>
                   <div>
-                    <span className="text-slate-400">Mã yêu cầu SumiStore:</span>
-                    <p className="font-mono font-medium text-slate-700 mt-0.5">{order.supplierOrderId || '—'}</p>
+                    <span className="text-slate-400">Lần cập nhật:</span>
+                    <p className="font-medium text-slate-700 mt-0.5">
+                      {formatDateTimeVi(order.updatedAt || order.createdAt)}
+                    </p>
                   </div>
+                  {order.errorReason && (
+                    <div className="col-span-2 pt-1 border-t border-slate-100">
+                      <span className="text-slate-400">Ghi nhận:</span>
+                      <p className="font-medium text-amber-800 mt-0.5">
+                        {domainReasonLabel(order.errorReason)}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 {/* Direct link to /payments */}
@@ -393,11 +471,63 @@ export function OrderDetailDrawer({
             </div>
           </div>
 
-          {/* Footer note */}
-          <div className="p-4 border-t border-slate-100 bg-slate-50/60 text-center">
-            <p className="text-[11px] text-slate-400">
-              Kiểm tra trạng thái thanh toán và giao hàng trước khi xử lý đơn.
-            </p>
+          {/* Footer actions */}
+          <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/products?search=${encodeURIComponent(order.productTitle)}`}
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-slate-500" />
+                <span>Kiểm tra tồn kho</span>
+              </Link>
+
+              <Link
+                href={`/fulfillment?order=${order.publicCode}`}
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-brand-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                <Truck className="w-3.5 h-3.5 text-brand-600" />
+                <span>Xem xử lý</span>
+              </Link>
+
+              {canRetryDelivery && (
+                <button
+                  type="button"
+                  disabled={actionLoading !== null}
+                  onClick={handleRetryDelivery}
+                  className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${actionLoading === 'retry-delivery' ? 'animate-spin' : ''}`}
+                  />
+                  <span>Thử giao lại</span>
+                </button>
+              )}
+
+              {canManualReview && (
+                <button
+                  type="button"
+                  disabled={actionLoading !== null}
+                  onClick={handleManualReview}
+                  className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                >
+                  <ShieldAlert
+                    className={`w-3.5 h-3.5 text-amber-700 ${actionLoading === 'manual-review' ? 'animate-spin' : ''}`}
+                  />
+                  <span>Đánh dấu cần xử lý</span>
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors shadow-xs ml-auto"
+            >
+              Đóng chi tiết
+            </button>
           </div>
         </div>
       </div>

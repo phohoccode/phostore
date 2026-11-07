@@ -298,6 +298,13 @@ function OrdersContent() {
             order={selectedOrder}
             isOpen={drawerOpen}
             onClose={() => setDrawerOpen(false)}
+            onOrderUpdated={async (id) => {
+              await fetchOrders();
+              try {
+                const refreshed = await dataProvider.getOrder(id);
+                setSelectedOrder(orderView(refreshed));
+              } catch {}
+            }}
           />
         )}
       </div>

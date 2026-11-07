@@ -384,7 +384,6 @@ export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
               <th scope="col" className="py-3 px-4">Sản phẩm</th>
               <th scope="col" className="py-3 px-4">Số tiền</th>
               <th scope="col" className="py-3 px-4">Trạng thái</th>
-              <th scope="col" className="py-3 px-4">Tuân thủ</th>
               <th scope="col" className="py-3 px-4">Thời gian</th>
               <th scope="col" className="py-3 px-4 text-right">Chi tiết</th>
             </tr>
@@ -398,9 +397,6 @@ export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
                 </td>
                 <td className="py-3.5 px-4">
                   <div className="h-3.5 w-24 bg-slate-200 rounded" />
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-3.5 w-36 bg-slate-200 rounded" />
                 </td>
                 <td className="py-3.5 px-4">
                   <div className="h-4 w-20 bg-slate-200 rounded font-bold" />

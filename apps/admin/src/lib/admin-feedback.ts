@@ -6,6 +6,7 @@ export type AdminActionKey =
   | 'login' | 'logout' | 'session'
   | 'productSave' | 'productPublish' | 'catalogSync' | 'settingsSave'
   | 'botContentSave' | 'botCommandsSync' | 'botContentReset'
+  | 'stockCheck' | 'manualReview' | 'retryDelivery'
   | 'clipboard' | 'generic';
 
 export interface NormalizedAdminError {
@@ -69,7 +70,9 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'PUBLISH_VALIDATION_FAILED') return 'Chưa thể bật bán sản phẩm. Kiểm tra giá bán và các trường được đánh dấu.';
   if (e.code === 'INVALID_CREDENTIALS' || e.code === 'ADMIN_ACCESS_DENIED') return 'Thông tin đăng nhập không chính xác hoặc tài khoản chưa được cấp quyền.';
   if (e.code === 'ADMIN_AUTH_REQUIRED' || e.code === 'UNAUTHORIZED' || e.statusCode === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục.';
-  if (e.code === 'FORBIDDEN' || e.code === 'ADMIN_OWNER_REQUIRED' || e.statusCode === 403) return 'Bạn không có quyền thực hiện thao tác này. Liên hệ quản trị viên nếu cần được cấp quyền.';
+  if (e.code === 'FORBIDDEN' || e.code === 'ADMIN_OWNER_REQUIRED' || e.code === 'OWNER_REQUIRED' || e.statusCode === 403) return 'Chỉ Chủ cửa hàng (Owner) mới có quyền thực hiện thao tác này.';
+  if (e.code === 'DELIVERY_RETRY_UNSAFE') return 'Chưa đủ điều kiện an toàn để thử giao lại cho đơn hàng này.';
+  if (e.code === 'MANUAL_REVIEW_UNAVAILABLE') return 'Đơn hàng không ở trạng thái cần chuyển sang xử lý đối soát.';
   if (e.code === 'STALE_PRODUCT_VERSION') return 'Dữ liệu sản phẩm đã thay đổi. Hãy tải lại trước khi lưu.';
   if (e.code === 'SYNC_ALREADY_RUNNING') return 'Đang có một tiến trình đồng bộ khác. Hãy chờ tiến trình hoàn tất.';
   if (e.code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING') return 'Chưa thiết lập kết nối với nhà cung cấp.';
@@ -108,6 +111,9 @@ export function actionSuccess(action: AdminActionKey, context?: string): { title
   if (action === 'botContentSave') return { title: 'Đã lưu nội dung Bot', description: context };
   if (action === 'botCommandsSync') return { title: 'Đã đồng bộ lệnh Telegram', description: context };
   if (action === 'botContentReset') return { title: 'Đã khôi phục mặc định', description: context };
+  if (action === 'stockCheck') return { title: 'Đã gửi yêu cầu kiểm tra nguồn hàng', description: context };
+  if (action === 'manualReview') return { title: 'Đã chuyển đơn hàng sang hàng đợi đối soát', description: context };
+  if (action === 'retryDelivery') return { title: 'Đã xếp hàng thử giao lại cho khách', description: context };
   if (action === 'clipboard') return { title: 'Đã sao chép' };
   return { title: context || 'Đã hoàn tất thao tác' };
 }

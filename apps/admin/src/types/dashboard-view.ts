@@ -52,6 +52,17 @@ export interface AdminProduct {
   salePriceVnd: CurrencyVnd | null;
   supplierCostVnd: CurrencyVnd | null;
   availableStock: number | null;
+  stockStatus?: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNKNOWN' | 'INSUFFICIENT_QTY';
+  effectiveSellable?: boolean;
+  supplierAvailability?: {
+    status: string;
+    reason: string | null;
+    source: string | null;
+    checkedAt: string | null;
+    freshness: 'FRESH' | 'STALE' | 'UNKNOWN';
+    stockQty: number | null;
+  };
+  warnings?: string[];
   status: ProductStatus;
   isPublished?: boolean;
   lastSyncedAt: string | null;
@@ -73,6 +84,8 @@ export interface AdminOrder {
   amountVnd: CurrencyVnd | null;
   status: OrderStatus;
   createdAt: string;
+  updatedAt?: string;
+  needsAttention?: boolean;
   // Extended timeline info for drawer detail
   customerTgId?: string;
   paymentChannel?: string;
@@ -87,6 +100,7 @@ export interface AdminOrder {
   deliveryState?: DeliveryUiState;
   supplierOrderId?: string | null;
   errorReason?: string | null;
+  safeReasonCode?: string | null;
   deliveredContent?: string | null;
   timeline?: Array<{
     step: string;
@@ -289,6 +303,7 @@ export interface FulfillmentTimelineStep {
 }
 
 export interface FulfillmentUiRow {
+  detailLoading?: boolean;
   id: string;
   orderId: string;
   publicCode: string;

@@ -33,7 +33,10 @@ import {
   COMPLIANCE_STATUS_META,
   PURCHASE_STATE_META,
   DELIVERY_STATE_META,
+  formatDateTimeVi,
 } from '@/lib/formatters';
+import { getPaidUndeliveredReason } from '@/lib/order-view';
+import { domainReasonLabel } from '@/lib/admin-display';
 
 interface OrderStatusBadgeProps {
   status: OrderStatus;
@@ -299,6 +302,122 @@ export function DeliveryStatusBadge({
     >
       {showIcon && renderIcon()}
       <span>{meta.label}</span>
+    </span>
+  );
+}
+
+export interface SupplierStockBadgeProps {
+  stale?: boolean;
+  status?: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNKNOWN' | 'UPDATING' | string | null;
+  availableStock?: number | null;
+  reason?: string | null;
+  checkedAt?: string | null;
+  className?: string;
+}
+
+export function SupplierStockBadge({
+  stale,
+  status,
+  availableStock,
+  reason,
+  checkedAt,
+  className = '',
+}: SupplierStockBadgeProps) {
+  if (status === 'UPDATING') {
+    return (
+      <span
+        title="Đang cập nhật tồn kho từ nguồn hàng"
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-blue-50 text-blue-700 border-blue-200 ${className}`}
+      >
+        <RefreshCw className="w-3.5 h-3.5 text-blue-600 shrink-0 animate-spin" />
+        <span>Đang cập nhật</span>
+      </span>
+    );
+  }
+
+  if (stale || status === 'INSUFFICIENT_QTY') {
+    return <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200 ${className}`}
+      title={checkedAt ? `Lần kiểm tra: ${formatDateTimeVi(checkedAt)}` : 'Chưa có thời điểm kiểm tra'}>
+      {stale ? 'Dữ liệu cũ · Cần kiểm tra' : 'Không đủ số lượng'}
+    </span>;
+  }
+
+  if (status === 'IN_STOCK') {
+    const qtyText = availableStock !== null && availableStock !== undefined ? ` (${availableStock})` : '';
+    const tooltip = checkedAt ? `Nguồn còn hàng${qtyText}. Cập nhật: ${formatDateTimeVi(checkedAt)}` : 'Nguồn còn hàng';
+    return (
+      <span
+        title={tooltip}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 ${className}`}
+      >
+        <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" aria-hidden="true" />
+        <span>Còn hàng{qtyText}</span>
+      </span>
+    );
+  }
+
+  if (status === 'OUT_OF_STOCK' || (status !== 'UNKNOWN' && availableStock === 0)) {
+    const tooltip = reason ? `Nguồn tạm hết hàng. ${domainReasonLabel(reason)}` : 'Nguồn tạm hết hàng.';
+    return (
+      <span
+        title={tooltip}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200 ${className}`}
+      >
+        <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-rose-500" aria-hidden="true" />
+        <span>Nguồn tạm hết hàng{availableStock === 0 ? ' (0)' : ''}</span>
+      </span>
+    );
+  }
+
+  // UNKNOWN / null / other -> Chưa xác minh (không gọi là hết hàng)
+  const tooltip = checkedAt ? `Chưa xác minh tồn kho nguồn. Lần thử: ${formatDateTimeVi(checkedAt)}` : 'Chưa xác minh tồn kho nguồn.';
+  return (
+    <span
+      title={tooltip}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200 ${className}`}
+    >
+      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-slate-400" aria-hidden="true" />
+      <span>Chưa xác minh</span>
+    </span>
+  );
+}
+
+export interface PaidUndeliveredBadgeProps {
+  order: {
+    paymentStatus?: string;
+    status?: string;
+    purchaseState?: string;
+    deliveryState?: string;
+    errorReason?: string | null;
+    safeReasonCode?: string | null;
+    needsAttention?: boolean;
+  };
+  className?: string;
+}
+
+export function PaidUndeliveredBadge({
+  order,
+  className = '',
+}: PaidUndeliveredBadgeProps) {
+  const info = getPaidUndeliveredReason(order);
+  if (!info) return null;
+
+  return (
+    <span
+      title={info.subtext}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${info.badgeClass} ${className}`}
+    >
+      <span
+        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+          info.badgeClass.includes('rose')
+            ? 'bg-rose-500'
+            : info.badgeClass.includes('amber')
+            ? 'bg-amber-500'
+            : 'bg-blue-500'
+        }`}
+        aria-hidden="true"
+      />
+      <span>{info.label}</span>
     </span>
   );
 }

@@ -199,7 +199,7 @@ export class FulfillmentReadRepository {
     ).rows[0]!;
     const operations = (
       await this.pool.query(
-        "SELECT count(*) FILTER(WHERE purchase_state='PURCHASED' AND fulfillment_state<>'DELIVERED')::int undelivered,count(*) FILTER(WHERE purchase_state IN ('PURCHASE_FAILED','RECONCILING'))::int failures FROM orders",
+        "SELECT count(*) FILTER(WHERE purchase_state='PURCHASED' AND fulfillment_state<>'DELIVERED')::int undelivered,count(*) FILTER(WHERE payment_state='PAID' AND fulfillment_state<>'DELIVERED')::int paid_undelivered,count(*) FILTER(WHERE purchase_state IN ('PURCHASE_FAILED','RECONCILING'))::int failures FROM orders",
       )
     ).rows[0]!;
     return {
@@ -220,6 +220,7 @@ export class FulfillmentReadRepository {
       retryAttempts: Number(queue.retries),
       deadLetterCount: Number(queue.dead),
       undeliveredCount: Number(operations.undelivered),
+      paidUndeliveredCount: Number(operations.paid_undelivered),
       supplierFailureCount: Number(operations.failures),
     };
   }

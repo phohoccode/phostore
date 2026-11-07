@@ -128,7 +128,7 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
 
   // 4. Các route dữ liệu yêu cầu xác thực phiên server
   try {
-    const { client } = await getAuthenticatedServerClient(request, requestId);
+    const { client, session } = await getAuthenticatedServerClient(request, requestId);
     const searchParams = request.nextUrl.searchParams;
 
     // --- CATALOG ROUTES ---
@@ -450,7 +450,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       method: 'POST',
     });
 
-    const { client } = await getAuthenticatedServerClient(request, requestId);
+    const { client, session } = await getAuthenticatedServerClient(request, requestId);
 
     // POST /catalog/sync-runs
     if (routeKey === 'supplier/wallet/refresh') {
@@ -474,6 +474,31 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
         return errorResponse(400, 'INVALID_SYNC_INPUT', requestId);
       }
       const data = await client.startCatalogSync(body);
+      return successResponse(data, requestId);
+    }
+
+    // POST /fulfillment/:id/manual-review or /fulfillment/:id/retry-delivery (P15)
+    if (
+      path.length === 3 &&
+      path[0] === 'fulfillment' &&
+      (path[2] === 'manual-review' || path[2] === 'retry-delivery')
+    ) {
+      const id = path[1];
+      if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_FULFILLMENT_ID', requestId);
+
+      const action = path[2];
+      const contentType = request.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const body: unknown = await request.json().catch(() => null);
+      if (typeof body !== 'object' || body === null || Array.isArray(body) || Object.keys(body).length > 0) {
+        return errorResponse(400, 'INVALID_BODY', requestId);
+      }
+
+      const data = action === 'manual-review'
+        ? await client.manualReviewFulfillment(id)
+        : await client.retryFulfillmentDelivery(id);
+      if (!data || (action === 'manual-review' ? !('review' in data) || data.review !== true : !('queued' in data) || data.queued !== true))
+        return errorResponse(502, 'MALFORMED_RESPONSE', requestId);
       return successResponse(data, requestId);
     }
 
@@ -519,7 +544,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
         expectedOrigin: getExpectedOrigin(request), method: 'PATCH' });
       if (!(request.headers.get('content-type') || '').includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = await request.json().catch(() => null);
-      const { client } = await getAuthenticatedServerClient(request, requestId);
+      const { client, session } = await getAuthenticatedServerClient(request, requestId);
       return successResponse(await client.updateBotContent(body), requestId);
     } catch (err) {
       if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
@@ -542,7 +567,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
       if (!contentType.includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = (await request.json().catch(() => ({}))) as AdminSettingsPatch;
       if (!body || typeof body.salesMaintenance !== 'boolean' || (body.catalogSyncIntervalSeconds !== undefined && (!Number.isInteger(body.catalogSyncIntervalSeconds) || ![0, 300, 600, 900, 1800, 3600].includes(body.catalogSyncIntervalSeconds)))) return errorResponse(400, 'INVALID_SETTINGS_PATCH', requestId);
-      const { client } = await getAuthenticatedServerClient(request, requestId);
+      const { client, session } = await getAuthenticatedServerClient(request, requestId);
       const data = await client.updateSettings(body);
       return successResponse(data, requestId);
     }
@@ -577,7 +602,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
         return errorResponse(400, 'INVALID_PRODUCT_PATCH_VERSION', requestId);
       }
 
-      const { client } = await getAuthenticatedServerClient(request, requestId);
+      const { client, session } = await getAuthenticatedServerClient(request, requestId);
       const data = await client.updateCatalogProduct(id, body);
       return successResponse(data, requestId);
     } catch (err: unknown) {

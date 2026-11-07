@@ -11,6 +11,7 @@ import {
   RefreshCw,
   ChevronRight,
   TrendingUp,
+  ShieldAlert,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { KpiCard } from '@/components/KpiCard';
@@ -43,19 +44,30 @@ export default function DashboardOverviewPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
   const [supplierHealth, setSupplierHealth] = useState<string | null>(null);
+  const [operationalAlerts, setOperationalAlerts] = useState<{
+    paidUndeliveredCount: number | null;
+    reconcilingCount: number | null;
+    outOfStockCount: number | null;
+  }>({
+    paidUndeliveredCount: null,
+    reconcilingCount: null,
+    outOfStockCount: null,
+  });
 
   const fetchData = useCallback(
     async (signal?: AbortSignal) => {
       setIsLoading(true);
       setError(null);
       try {
-        const [overviewData, ordersPage, health] = await Promise.all([
+        const [overviewData, ordersPage, health, fulfillmentHealthRes, catalogStatsRes] = await Promise.all([
           dataProvider.getOverview(undefined, { signal }),
           dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
           Promise.allSettled([
             dataProvider.getPaymentHealth({ signal }),
             dataProvider.getCatalogHealth({ signal }),
           ]),
+          dataProvider.getFulfillmentHealth({ signal }).catch(() => null),
+          dataProvider.getCatalogProductStats({ signal }).catch(() => null),
         ]);
 
         if (signal?.aborted) return;
@@ -63,6 +75,21 @@ export default function DashboardOverviewPage() {
         setOverview(overviewData);
         setPaymentMode(health[0].status === 'fulfilled' ? health[0].value.mode : null);
         setSupplierHealth(health[1].status === 'fulfilled' ? health[1].value.supplierHealth : null);
+
+        setOperationalAlerts({
+          paidUndeliveredCount:
+            fulfillmentHealthRes && typeof fulfillmentHealthRes.paidUndeliveredCount === 'number'
+              ? fulfillmentHealthRes.paidUndeliveredCount
+              : null,
+          reconcilingCount:
+            fulfillmentHealthRes && typeof fulfillmentHealthRes.purchaseReconciling === 'number'
+              ? fulfillmentHealthRes.purchaseReconciling
+              : null,
+          outOfStockCount:
+            catalogStatsRes && typeof catalogStatsRes.outOfStock === 'number'
+              ? catalogStatsRes.outOfStock
+              : null,
+        });
 
         const mappedOrders = ordersPage.items.map(orderView);
 
@@ -195,6 +222,98 @@ export default function DashboardOverviewPage() {
                 icon={Wallet}
                 variant={overview.isLowBalance === true ? 'warning' : 'default'}
               />
+            </div>
+
+            {/* Cảnh báo vận hành & khôi phục đơn */}
+            <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="w-4 h-4 text-brand-600" />
+                  <h3 className="text-sm font-semibold text-slate-800">
+                    Cần xử lý vận hành
+                  </h3>
+                </div>
+                <span className="text-xs text-slate-400">
+                  Tồn kho nguồn & đơn cần xử lý
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
+                {/* 1. Đã thanh toán, chưa giao */}
+                <Link
+                  href="/fulfillment"
+                  className="p-3.5 rounded-xl border transition-all hover:shadow-xs group flex items-start justify-between bg-slate-50 border-slate-200 hover:border-brand-300"
+                >
+                  <div className="space-y-1">
+                    <span className="text-xs font-medium text-slate-500">
+                      Đã thanh toán · Chưa giao
+                    </span>
+                    <div className="text-lg font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
+                      {operationalAlerts.paidUndeliveredCount === null
+                        ? 'Chưa xác minh'
+                        : `${operationalAlerts.paidUndeliveredCount} đơn`}
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {operationalAlerts.paidUndeliveredCount === null
+                        ? 'Chưa xác minh dữ liệu vận hành'
+                        : operationalAlerts.paidUndeliveredCount === 0
+                        ? 'Tất cả đơn đã giao xong'
+                        : 'Đơn đã thanh toán, đang chờ xử lý'}
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-brand-600 transition-colors mt-0.5" />
+                </Link>
+
+                {/* 2. Chờ đối soát */}
+                <Link
+                  href="/fulfillment?status=RECONCILING"
+                  className="p-3.5 rounded-xl border transition-all hover:shadow-xs group flex items-start justify-between bg-slate-50 border-slate-200 hover:border-amber-300"
+                >
+                  <div className="space-y-1">
+                    <span className="text-xs font-medium text-slate-500">
+                      Chờ đối soát
+                    </span>
+                    <div className="text-lg font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
+                      {operationalAlerts.reconcilingCount === null
+                        ? 'Chưa xác minh'
+                        : `${operationalAlerts.reconcilingCount} đơn`}
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {operationalAlerts.reconcilingCount === null
+                        ? 'Chưa xác minh dữ liệu đối soát'
+                        : operationalAlerts.reconcilingCount === 0
+                        ? 'Không có đơn cần đối soát'
+                        : 'Đơn cần đối soát kết quả mua'}
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-amber-700 transition-colors mt-0.5" />
+                </Link>
+
+                {/* 3. Sản phẩm nguồn hết hàng */}
+                <Link
+                  href="/products?status=OUT_OF_STOCK"
+                  className="p-3.5 rounded-xl border transition-all hover:shadow-xs group flex items-start justify-between bg-slate-50 border-slate-200 hover:border-rose-300"
+                >
+                  <div className="space-y-1">
+                    <span className="text-xs font-medium text-slate-500">
+                      Nguồn tạm hết hàng
+                    </span>
+                    <div className="text-lg font-bold text-slate-900 group-hover:text-rose-600 transition-colors">
+                      {operationalAlerts.outOfStockCount === null
+                        ? 'Chưa xác minh'
+                        : `${operationalAlerts.outOfStockCount} sản phẩm`}
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {operationalAlerts.outOfStockCount === null
+                        ? 'Chưa xác minh tồn kho nguồn'
+                        : operationalAlerts.outOfStockCount === 0
+                        ? 'Tồn kho nguồn ổn định'
+                        : 'Nguồn tạm hết hàng'}
+                    </p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-rose-600 transition-colors mt-0.5" />
+                </Link>
+              </div>
             </div>
 
             {/* Middle Section: Financial Metrics & Worker Status */}

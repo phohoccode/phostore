@@ -46,21 +46,31 @@ import {
 import { Portal } from './Portal';
 import { timelineEventLabel, domainReasonLabel } from '@/lib/admin-display';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
+import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useNotifications } from '@/lib/notifications';
+import { friendlyError } from '@/lib/admin-feedback';
 
 interface FulfillmentDetailDrawerProps {
   fulfillment: FulfillmentUiRow | null;
   isOpen: boolean;
   onClose: () => void;
+  onFulfillmentUpdated?: (orderId: string) => void;
 }
 
 export function FulfillmentDetailDrawer({
   fulfillment,
   isOpen,
   onClose,
+  onFulfillmentUpdated,
 }: FulfillmentDetailDrawerProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
   const copy = useAdminClipboard();
+  const dataProvider = useAdminDataProvider();
+  const { user, handleAuthError } = useAdminAuth();
+  const actionLock = React.useRef(false);
+  const notifications = useNotifications();
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -95,6 +105,47 @@ export function FulfillmentDetailDrawer({
   const isDeliveryFailed = fulfillment.deliveryState === 'DELIVERY_FAILED';
   const isDeliveryUncertain = fulfillment.deliveryState === 'DELIVERY_UNCERTAIN';
   const isPolicyBlocked = fulfillment.safeReasonCode === 'POLICY_BLOCKED_STARS_REQUIRED';
+
+  const canRetryDelivery = user?.role === 'OWNER' && !fulfillment.detailLoading && fulfillment.safeReasonCode !== 'DETAIL_UNAVAILABLE' &&
+    fulfillment.deliveryState === 'DELIVERY_FAILED' &&
+    fulfillment.purchaseState === 'CONFIRMED';
+  const canManualReview = user?.role === 'OWNER' && !fulfillment.detailLoading && fulfillment.safeReasonCode !== 'DETAIL_UNAVAILABLE' && fulfillment.mode === 'LIVE' && fulfillment.deliveryState !== 'DELIVERED' &&
+    (fulfillment.needsAttention ||
+    fulfillment.purchaseState === 'RECONCILING' ||
+    fulfillment.purchaseState === 'PURCHASE_FAILED' ||
+    fulfillment.deliveryState === 'DELIVERY_FAILED');
+
+  const handleManualReview = async () => {
+    if (actionLock.current || !fulfillment || user?.role !== 'OWNER') return;
+    actionLock.current = true;
+    setActionLoading('manual-review');
+    try {
+      await dataProvider.manualReviewFulfillment(fulfillment.orderId);
+      notifications.success('manualReview');
+      await onFulfillmentUpdated?.(fulfillment.orderId);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) notifications.error(err, 'manualReview');
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
+
+  const handleRetryDelivery = async () => {
+    if (actionLock.current || !fulfillment || user?.role !== 'OWNER') return;
+    actionLock.current = true;
+    setActionLoading('retry-delivery');
+    try {
+      await dataProvider.retryFulfillmentDelivery(fulfillment.orderId);
+      notifications.success('retryDelivery');
+      await onFulfillmentUpdated?.(fulfillment.orderId);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) notifications.error(err, 'retryDelivery');
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
 
   const decisionMeta = fulfillment.decisionGuidance
     ? FULFILLMENT_DECISION_META[fulfillment.decisionGuidance]
@@ -287,14 +338,9 @@ export function FulfillmentDetailDrawer({
               {/* Safe Reason Code if failed/reconciling */}
               {fulfillment.safeReasonCode && (
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                  {fulfillment.safeReasonMessage && (
-                    <p className="text-[11px] text-slate-600">
-                      {fulfillment.safeReasonMessage}
-                    </p>
-                  )}
-                  {!fulfillment.safeReasonMessage && (
-                    <p className="text-[11px] text-slate-600">Cần kiểm tra thêm trước khi tiếp tục xử lý.</p>
-                  )}
+                  <p className="text-[11px] text-slate-700 font-medium">
+                    {fulfillment.safeReasonMessage || domainReasonLabel(fulfillment.safeReasonCode)}
+                  </p>
                 </div>
               )}
             </div>
@@ -400,14 +446,50 @@ export function FulfillmentDetailDrawer({
           </div>
 
           {/* Footer */}
-          <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-xs">
-            <span className="text-slate-400 text-[11px]">
-              Dữ liệu vận hành được hiển thị theo trạng thái đã ghi nhận.
-            </span>
+          <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/products?search=${encodeURIComponent(fulfillment.productTitle)}`}
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+              >
+                <Package className="w-3.5 h-3.5 text-slate-500" />
+                <span>Kiểm tra tồn kho</span>
+              </Link>
+
+              {canRetryDelivery && (
+                <button
+                  type="button"
+                  disabled={actionLoading !== null}
+                  onClick={handleRetryDelivery}
+                  className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${actionLoading === 'retry-delivery' ? 'animate-spin' : ''}`}
+                  />
+                  <span>Thử giao lại</span>
+                </button>
+              )}
+
+              {canManualReview && (
+                <button
+                  type="button"
+                  disabled={actionLoading !== null}
+                  onClick={handleManualReview}
+                  className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                >
+                  <ShieldAlert
+                    className={`w-3.5 h-3.5 text-amber-700 ${actionLoading === 'manual-review' ? 'animate-spin' : ''}`}
+                  />
+                  <span>Đánh dấu cần xử lý</span>
+                </button>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors shadow-xs"
+              className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors shadow-xs ml-auto"
             >
               Đóng chi tiết
             </button>

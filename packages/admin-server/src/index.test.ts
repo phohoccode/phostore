@@ -10,6 +10,24 @@ import {
 
 const token = 'synthetic.session.token_for_server_tests';
 const session = { getAccessToken: async () => token };
+test('P16C recovery actions use exact authenticated paths, bounded request and no mutation retry', async () => {
+  const id = '00000000-0000-4000-8000-000000000001';
+  for (const action of ['manualReviewFulfillment', 'retryFulfillmentDelivery'] as const) {
+    let calls = 0;
+    const client = createAdminServerClient({ apiOrigin: 'http://127.0.0.1:3001', session,
+      fetchImpl: async (url, init) => {
+        calls++;
+        assert.equal(new URL(String(url)).pathname, `/admin/fulfillment/${id}/${action === 'manualReviewFulfillment' ? 'manual-review' : 'retry-delivery'}`);
+        assert.equal(init?.body, '{}'); assert.equal(init?.method, 'POST');
+        assert.ok(init?.signal); assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${token}`);
+        return response({ error: { code: 'DELIVERY_RETRY_UNSAFE' }, requestId: 'qa-correlation' }, 409);
+      } });
+    await assert.rejects(client[action](id), { code: 'DELIVERY_RETRY_UNSAFE', statusCode: 409, requestId: 'qa-correlation' });
+    assert.equal(calls, 1);
+  }
+  const malformed = createAdminServerClient({ apiOrigin: 'http://127.0.0.1:3001', session, fetchImpl: async () => response({ success: true }) });
+  await assert.rejects(malformed.manualReviewFulfillment(id), { code: 'ADMIN_INVALID_RESPONSE' });
+});
 test('wallet refresh uses a single authenticated server POST and never retries upstream errors', async () => {
   let calls = 0;
   const client = createAdminServerClient({

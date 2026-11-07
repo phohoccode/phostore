@@ -24,7 +24,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
-import { ProductStatusBadge } from '@/components/StatusBadge';
+import { ProductStatusBadge, SupplierStockBadge } from '@/components/StatusBadge';
 import { ProductPriceDrawer } from '@/components/ProductPriceDrawer';
 import { KpiCard } from '@/components/KpiCard';
 import { ProductsLoadingSkeleton, ProductsTableSkeleton } from '@/components/LoadingSkeleton';
@@ -92,6 +92,7 @@ export default function ProductsPage() {
   const [conflictError, setConflictError] = useState<string | null>(null);
   const mutationLocks = useRef(new Set<string>());
   const [mutatingId, setMutatingId] = useState<string | null>(null);
+  const [checkingStockId, setCheckingStockId] = useState<string | null>(null);
   const [metadataError, setMetadataError] = useState<string | null>(null);
   const [productsError, setProductsError] = useState<string | null>(null);
 
@@ -101,6 +102,13 @@ export default function ProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<FilterTab>('ALL');
   const [sortField, setSortField] = useState<SortField>('default');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get('status');
+    if (status && ['ACTIVE','DISABLED','OUT_OF_STOCK','UNPRICED','ATTENTION'].includes(status)) setStatusFilter(status as FilterTab);
+    setSearch(params.get('search') ?? '');
+  }, []);
 
   // Poll timer ref for sync run
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -287,15 +295,17 @@ export default function ProductsPage() {
   const categoryNames = ['ALL', ...categoriesList.map((c) => c.name)];
 
   // POST starts a job; only its terminal status confirms completion.
-  const handleTriggerSync = async () => {
+  const handleTriggerSync = async (productId?: string) => {
     if (syncStartingRef.current) return;
     syncStartingRef.current = true;
+    if (productId) setCheckingStockId(productId);
     const controller = new AbortController();
     syncAbortRef.current = controller;
     const toastId = notifications.pending('catalogSync', 'Đang bắt đầu đồng bộ danh mục.');
     syncToastRef.current = toastId;
     const finish = () => {
       syncStartingRef.current = false;
+      setCheckingStockId(null);
       syncToastRef.current = null;
     };
     const fail = (error: unknown) => {
@@ -317,8 +327,9 @@ export default function ProductsPage() {
     };
     setSyncInfo((prev) => ({ ...prev, status: 'running' }));
     try {
+      const target = productId ? await dataProvider.getCatalogProduct(productId, { signal: controller.signal }) : null;
       const started = await dataProvider.triggerCatalogSync(
-        { kind: 'FULL' },
+        target ? { kind: 'PRODUCT', productId: target.supplier.externalId } : { kind: 'FULL' },
         { signal: controller.signal },
       );
       if (!started.id || started.status !== 'RUNNING')
@@ -366,7 +377,7 @@ export default function ProductsPage() {
             ...prev,
             status: 'success',
             lastSyncedAt: run.completedAt,
-            totalItems: run.productsWritten,
+
             message: `Đồng bộ hoàn tất: ${run.productsWritten} sản phẩm đã cập nhật.`,
           }));
           if (loaded && stats)
@@ -392,6 +403,9 @@ export default function ProductsPage() {
       fail(error);
     }
   };
+
+  // Check supplier stock for a single product (P15)
+  const handleCheckStock = (productId: string) => handleTriggerSync(productId);
 
   // Toggle status
   const handleToggleStatus = async (productId: string) => {
@@ -535,7 +549,7 @@ export default function ProductsPage() {
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
-              onClick={handleTriggerSync}
+              onClick={() => handleTriggerSync()}
               disabled={syncInfo.status === 'running'}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors"
             >
@@ -553,7 +567,7 @@ export default function ProductsPage() {
           <ErrorState
             title="Không thể tải danh mục sản phẩm"
             message={productsError || 'Thao tác chưa hoàn tất. Vui lòng thử lại.'}
-            onRetry={fetchProducts}
+              onRetry={() => fetchProducts()}
           />
         ) : viewMode === 'EMPTY' ? (
           <EmptyState
@@ -781,10 +795,10 @@ export default function ProductsPage() {
                             Lãi gộp (VND / %)
                           </th>
                           <th scope="col" className="py-3 px-4 text-center">
-                            Tồn kho
+                            Nguồn hàng
                           </th>
                           <th scope="col" className="py-3 px-4">
-                            Trạng thái bán
+                            Kinh doanh
                           </th>
                           <th scope="col" className="py-3 px-4 text-right">
                             Tác vụ
@@ -876,29 +890,58 @@ export default function ProductsPage() {
                                 )}
                               </td>
 
-                              {/* Stock */}
+                              {/* Supplier Stock */}
                               <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                                {product.availableStock === 0 ? (
-                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                    Hết hàng (0)
-                                  </span>
-                                ) : product.availableStock !== null ? (
-                                  <span className="font-medium text-slate-700">
-                                    {product.availableStock} sp
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-400 text-[11px]">Không xác định</span>
-                                )}
+                                <SupplierStockBadge
+                    stale={product.warnings?.includes('SUPPLIER_DATA_STALE') || Boolean(product.supplierAvailability?.checkedAt && product.lastSyncedAt && Date.parse(product.supplierAvailability.checkedAt) >= Date.parse(product.lastSyncedAt) && product.supplierAvailability.freshness === 'STALE')}
+                                  status={
+                                    checkingStockId === product.id
+                                      ? 'UPDATING'
+                                      : product.stockStatus ??
+                                        (product.availableStock === 0
+                                          ? 'OUT_OF_STOCK'
+                                          : product.availableStock !== null
+                                          ? 'IN_STOCK'
+                                          : 'UNKNOWN')
+                                  }
+                                  availableStock={product.availableStock}
+                                  checkedAt={product.supplierAvailability?.checkedAt || product.lastSyncedAt}
+                                  reason={product.supplierAvailability?.reason}
+                                />
                               </td>
 
-                              {/* Status */}
+                              {/* Owner Status */}
                               <td className="py-3.5 px-4 whitespace-nowrap">
                                 {isUnpriced ? (
                                   <span className="px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-300">
                                     Chờ đặt giá
                                   </span>
+                                ) : product.isPublished ? (
+                                  product.effectiveSellable === false ? (
+                                    <span
+                                      title="Chủ shop đang bật bán nhưng nguồn hàng tạm dừng hoặc hết"
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200"
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                      <span>Đang bán (Tạm ngừng do nguồn)</span>
+                                    </span>
+                                  ) : (
+                                    <span
+                                      title="Đang mở bán trên bot"
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200"
+                                    >
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                      <span>Đang bán</span>
+                                    </span>
+                                  )
                                 ) : (
-                                  <ProductStatusBadge status={product.status} />
+                                  <span
+                                    title="Chủ shop đã tắt bán"
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200"
+                                  >
+                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                                    <span>Tắt bán</span>
+                                  </span>
                                 )}
                               </td>
 
@@ -907,8 +950,22 @@ export default function ProductsPage() {
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
+                                    onClick={() => handleCheckStock(product.id)}
+                                    disabled={checkingStockId === product.id || mutatingId === product.id}
+                                    title="Kiểm tra lại tồn kho nguồn"
+                                    className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors disabled:opacity-50"
+                                  >
+                                    <RefreshCw
+                                      className={`w-3.5 h-3.5 ${
+                                        checkingStockId === product.id ? 'animate-spin text-brand-600' : ''
+                                      }`}
+                                    />
+                                  </button>
+
+                                  <button
+                                    type="button"
                                     onClick={() => handleToggleStatus(product.id)}
-                                    disabled={mutatingId === product.id}
+                                    disabled={mutatingId === product.id || checkingStockId === product.id}
                                     title={
                                       product.isPublished
                                         ? 'Tạm ẩn gói khỏi bot'
@@ -992,15 +1049,15 @@ export default function ProductsPage() {
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 mb-1 inline-block">
                               {product.categoryName}
                             </span>
-                            <h4 className="text-sm font-bold text-slate-900 leading-snug">
+                            <h4 className="text-sm font-bold text-slate-900 leading-snug break-all">
                               {product.title}
                             </h4>
                             {product.customTitle && (
-                              <p className="text-[11px] text-brand-700 font-medium mt-0.5">
+                              <p className="text-[11px] text-brand-700 font-medium mt-0.5 break-all">
                                 Tên bot: {product.customTitle}
                               </p>
                             )}
@@ -1038,13 +1095,24 @@ export default function ProductsPage() {
                             </div>
                           </div>
                           <div>
-                            <span className="text-slate-400 text-[11px]">Tồn kho:</span>
-                            <div className="font-medium text-slate-700">
-                              {product.availableStock === 0
-                                ? 'Hết hàng'
-                                : product.availableStock !== null
-                                  ? `${product.availableStock} sp`
-                                  : 'Không xác định'}
+                            <span className="text-slate-400 text-[11px]">Nguồn hàng:</span>
+                            <div className="mt-0.5">
+                              <SupplierStockBadge
+                    stale={product.warnings?.includes('SUPPLIER_DATA_STALE') || Boolean(product.supplierAvailability?.checkedAt && product.lastSyncedAt && Date.parse(product.supplierAvailability.checkedAt) >= Date.parse(product.lastSyncedAt) && product.supplierAvailability.freshness === 'STALE')}
+                                status={
+                                  checkingStockId === product.id
+                                    ? 'UPDATING'
+                                    : product.stockStatus ??
+                                      (product.availableStock === 0
+                                        ? 'OUT_OF_STOCK'
+                                        : product.availableStock !== null
+                                        ? 'IN_STOCK'
+                                        : 'UNKNOWN')
+                                }
+                                availableStock={product.availableStock}
+                                checkedAt={product.supplierAvailability?.checkedAt || product.lastSyncedAt}
+                                reason={product.supplierAvailability?.reason}
+                              />
                             </div>
                           </div>
                           <div>
@@ -1072,8 +1140,21 @@ export default function ProductsPage() {
                           </button>
                           <button
                             type="button"
+                            onClick={() => handleCheckStock(product.id)}
+                            disabled={checkingStockId === product.id || mutatingId === product.id}
+                            title="Kiểm tra lại tồn kho nguồn"
+                            className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                          >
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 ${
+                                checkingStockId === product.id ? 'animate-spin text-brand-600' : ''
+                              }`}
+                            />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => handleToggleStatus(product.id)}
-                            disabled={mutatingId === product.id}
+                            disabled={mutatingId === product.id || checkingStockId === product.id}
                             className={`py-2 px-3 rounded-xl border text-xs font-semibold ${
                               product.isPublished
                                 ? 'border-slate-200 text-slate-600 hover:bg-slate-50'

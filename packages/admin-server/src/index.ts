@@ -390,6 +390,12 @@ export class AdminServerClient {
   async getFulfillment(id: string): Promise<FulfillmentDetail> {
     return this.get(`/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}`);
   }
+  async manualReviewFulfillment(id: string): Promise<{ review: boolean }> {
+    return this.request('POST', `/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}/manual-review`, undefined, {});
+  }
+  async retryFulfillmentDelivery(id: string): Promise<{ queued: boolean }> {
+    return this.request('POST', `/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}/retry-delivery`, undefined, {});
+  }
   async getFulfillmentHealth(): Promise<FulfillmentHealth> {
     return this.get('/admin/fulfillment/health');
   }
