@@ -82,6 +82,11 @@ export type AdminOrderPage = {
 
 export type AdminCustomerDto = {
   customerRef: string;
+  displayName: string;
+  username: string | null;
+  telegramIdMasked: string | null;
+  identityState: 'RECORDED' | 'NOT_COLLECTED' | 'REDACTED';
+  telegramProfileUpdatedAt: string | null;
   createdAt: string;
   orderCount: number;
   paidOrderCount: number;

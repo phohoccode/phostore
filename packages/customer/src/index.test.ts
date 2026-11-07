@@ -252,6 +252,53 @@ test('concurrent update dedupe stores only hash, never Telegram payload', async 
   assert.doesNotMatch(JSON.stringify(rows), /PRIVATE_BODY/);
   await assert.rejects(repo.claimUpdate(-1, hash), /invalid_update/);
 });
+test('P14 Telegram profiles update idempotently, clear absent metadata and retain customer/order ownership', async () => {
+  await repo.ensureCustomer('140001');
+  const original = (await db.pool.query("SELECT id FROM customers WHERE telegram_user_id='140001'"))
+    .rows[0].id;
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,owner_telegram_snapshot) VALUES('P14-A',$1,1,1000,'140001'),('P14-B',$1,2,1000,'140001')",
+    [original],
+  );
+  const profile = { first_name: '  An ', last_name: 'Nguyễn', username: 'an_test' };
+  await Promise.all(Array.from({ length: 10 }, () => repo.ensureCustomer('140001', profile)));
+  const first = (await db.pool.query("SELECT * FROM customers WHERE telegram_user_id='140001'"))
+    .rows[0];
+  assert.equal(first.id, original);
+  assert.equal(first.telegram_first_name, 'An');
+  assert.equal(first.telegram_last_name, 'Nguyễn');
+  assert.equal(first.telegram_username, 'an_test');
+  await repo.ensureCustomer('140001', profile);
+  const same = (await db.pool.query("SELECT * FROM customers WHERE telegram_user_id='140001'"))
+    .rows[0];
+  assert.deepEqual(same.telegram_profile_updated_at, first.telegram_profile_updated_at);
+  await repo.ensureCustomer('140001', { ...profile, username: 'an_changed' });
+  await repo.ensureCustomer('140002', { first_name: 'Bình' });
+  let rows = (await db.pool.query('SELECT * FROM customers ORDER BY telegram_user_id')).rows;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].telegram_username, 'an_changed');
+  assert.equal(rows[1].telegram_username, null);
+  assert.equal(rows[1].telegram_last_name, null);
+  await repo.ensureCustomer('140001', { first_name: null, last_name: ' ', username: null });
+  await repo.ensureCustomer('140001'); // checkout's ID-only ensure must not erase observed metadata
+  rows = (await db.pool.query('SELECT * FROM customers ORDER BY telegram_user_id')).rows;
+  assert.equal(rows[0].id, original);
+  assert.equal(rows[0].telegram_first_name, null);
+  assert.equal(rows[0].telegram_last_name, null);
+  assert.equal(rows[0].telegram_username, null);
+  assert.ok(rows[0].telegram_profile_updated_at);
+  assert.equal((await repo.orders('140001')).length, 2);
+  assert.deepEqual(await repo.orders('140002'), []);
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT count(*)::int n FROM orders WHERE customer_id=$1 AND owner_telegram_snapshot='140001'",
+        [original],
+      )
+    ).rows[0].n,
+    2,
+  );
+});
 test('preview validates quantity, overflow and creates no transaction rows', async () => {
   await product();
   const p = (await repo.products(null, 1)).items[0]!;

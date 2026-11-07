@@ -27,8 +27,13 @@ export type {
   CustomerPreview,
 } from '@sumistore/contracts';
 export { BotContentStore, BotContentCache } from './bot-content.js';
+export type TelegramCustomerProfile = {
+  username?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+};
 export type CustomerReadRepository = {
-  ensureCustomer(telegramUserId: string): Promise<void>;
+  ensureCustomer(telegramUserId: string, profile?: TelegramCustomerProfile): Promise<void>;
   claimUpdate(updateId: number, payloadHash: string): Promise<boolean>;
   categories(): Promise<CustomerCategory[]>;
   products(categoryToken: string | null, page: number): Promise<CustomerProductPage>;
@@ -88,8 +93,34 @@ export class CustomerRepository implements CustomerReadRepository {
     )
       throw new Error('Invalid customer catalog limits');
   }
-  async ensureCustomer(telegramUserId: string): Promise<void> {
+  async ensureCustomer(telegramUserId: string, profile?: TelegramCustomerProfile): Promise<void> {
     if (!/^[0-9]{1,30}$/.test(telegramUserId)) throw new Error('invalid_telegram_user_id');
+    if (profile) {
+      const name = (value: string | null | undefined) =>
+        typeof value === 'string'
+          ? Array.from(value.replace(/\p{Cc}/gu, ' ').trim())
+              .slice(0, 128)
+              .join('') || null
+          : null;
+      const username = profile.username?.trim() || null;
+      await this.pool.query(
+        `INSERT INTO customers(telegram_user_id,telegram_username,telegram_first_name,telegram_last_name,telegram_profile_updated_at)
+         VALUES($1,$2,$3,$4,clock_timestamp())
+         ON CONFLICT(telegram_user_id) WHERE telegram_user_id IS NOT NULL DO UPDATE SET
+           telegram_username=excluded.telegram_username,telegram_first_name=excluded.telegram_first_name,
+           telegram_last_name=excluded.telegram_last_name,telegram_profile_updated_at=excluded.telegram_profile_updated_at
+         WHERE customers.telegram_profile_updated_at IS NULL OR
+           ROW(customers.telegram_username,customers.telegram_first_name,customers.telegram_last_name)
+           IS DISTINCT FROM ROW(excluded.telegram_username,excluded.telegram_first_name,excluded.telegram_last_name)`,
+        [
+          telegramUserId,
+          username && /^[A-Za-z0-9_]{1,32}$/.test(username) ? username : null,
+          name(profile.first_name),
+          name(profile.last_name),
+        ],
+      );
+      return;
+    }
     await this.pool.query(
       'INSERT INTO customers(telegram_user_id) VALUES($1) ON CONFLICT DO NOTHING',
       [telegramUserId],

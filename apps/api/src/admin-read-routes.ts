@@ -139,7 +139,18 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
       return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
     const input: AdminCustomerQuery = parsed.data;
     try {
-      return { data: await options.repository.listCustomers(input), requestId: request.id };
+      const identity = request.adminIdentity!;
+      const data = await options.repository.listCustomers(input, identity.role);
+      if (identity.role === 'owner')
+        await options.repository.auditCustomerIdentityAccess(
+          identity.subject,
+          'LIST',
+          data.items.length,
+        );
+      return {
+        data,
+        requestId: request.id,
+      };
     } catch {
       return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
     }
@@ -152,11 +163,20 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
         .send({ error: { code: 'INVALID_CUSTOMER_ID' }, requestId: request.id });
     if (!options.repository) return unavailable(reply, request.id);
     try {
-      const data = await options.repository.getCustomer(parsed.data.id);
+      const data = await options.repository.getCustomer(
+        parsed.data.id,
+        request.adminIdentity!.role,
+      );
       if (!data)
         return reply
           .code(404)
           .send({ error: { code: 'CUSTOMER_NOT_FOUND' }, requestId: request.id });
+      if (request.adminIdentity!.role === 'owner')
+        await options.repository.auditCustomerIdentityAccess(
+          request.adminIdentity!.subject,
+          'DETAIL',
+          1,
+        );
       return { data, requestId: request.id };
     } catch {
       return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });

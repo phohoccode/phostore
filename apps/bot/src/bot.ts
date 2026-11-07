@@ -98,6 +98,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   const rate = options.rateLimit ?? new UserRateLimit();
   const allowed = new Set(options.testUserIds ?? []);
   const drafts = options.repository?.drafts;
+  // Only hashes/times are cached, bounded per process. Repeated callbacks do not write profiles.
+  const profiles = new Map<string, { hash: string; checkedAt: number }>();
   if (
     options.payments?.enabled &&
     options.payments.paymentMode === 'TEST' &&
@@ -127,6 +129,19 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         updateHash(ctx.update),
       );
       if (!claimed) return;
+      const owner = String(ctx.from.id);
+      const profile = {
+        username: ctx.from.username ?? null,
+        first_name: ctx.from.first_name ?? null,
+        last_name: ctx.from.last_name ?? null,
+      };
+      const hash = updateHash(profile);
+      const previous = profiles.get(owner);
+      if (!previous || previous.hash !== hash || Date.now() - previous.checkedAt > 300000) {
+        await options.repository.ensureCustomer(owner, profile);
+        if (profiles.size >= 1000) profiles.delete(profiles.keys().next().value!);
+        profiles.set(owner, { hash, checkedAt: Date.now() });
+      }
       if (ctx.message?.text?.startsWith('/'))
         await drafts?.clear(String(ctx.from.id), String(ctx.chat.id));
       const values = (await options.loadContent?.()) ?? {};
@@ -250,7 +265,6 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     await show(ctx, ui.quantity(product, draft));
   };
   bot.command(['start', 'menu'], async (ctx) => {
-    await options.repository?.ensureCustomer(String(ctx.from!.id));
     await show(ctx, ui.home(content));
   });
   bot.command(['products', 'danhmuc'], (ctx) => catalog(ctx));

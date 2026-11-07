@@ -56,23 +56,33 @@ export function CustomerDetailDrawer({
   }, [isOpen, onClose]);
 
   if (!isOpen || !customer) return null;
+  const identityState = customerDetail?.identityState ?? customer.identityState;
 
   const handleCopyRef = async () => {
     const textToCopy = customerDetail?.customerRef || customer.id;
     if (textToCopy) {
-      if (await copy(textToCopy)) { setCopiedRef(true); setTimeout(() => setCopiedRef(false), 2000); }
-
+      if (await copy(textToCopy)) {
+        setCopiedRef(true);
+        setTimeout(() => setCopiedRef(false), 2000);
+      }
     }
   };
 
   const handleCopyOrderCode = async (code: string) => {
-    if (await copy(code)) { setCopiedOrderCode(code); setTimeout(() => setCopiedOrderCode(null), 2000); }
-
+    if (await copy(code)) {
+      setCopiedOrderCode(code);
+      setTimeout(() => setCopiedOrderCode(null), 2000);
+    }
   };
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-50 overflow-hidden" role="dialog" aria-modal="true" aria-label="Chi tiết khách hàng">
+      <div
+        className="fixed inset-0 z-50 overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Chi tiết khách hàng"
+      >
         {/* Backdrop */}
         <div
           role="presentation"
@@ -92,12 +102,14 @@ export function CustomerDetailDrawer({
                     <h3 className="text-base font-bold text-slate-900">Chi tiết khách hàng</h3>
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                       <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                      <span>PII Đã ẩn</span>
+                      <span>
+                        {identityState === 'REDACTED' ? 'PII Đã ẩn' : 'ID đã che một phần'}
+                      </span>
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
                     <span className="font-mono text-slate-700 truncate max-w-[240px]">
-                      {customer.customerLabel}
+                      {customerDetail?.customerRef ?? customer.id}
                     </span>
                     <button
                       type="button"
@@ -147,19 +159,42 @@ export function CustomerDetailDrawer({
                       <div>
                         <span className="text-slate-400">Định danh Telegram:</span>
                         <p className="font-medium text-slate-800 mt-0.5 flex items-center gap-1">
-                          <span className="text-slate-600">Bảo mật PII</span>
+                          <span className="text-slate-600">
+                            {customerDetail?.telegramIdMasked ?? customer.telegramId}
+                          </span>
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Tên Telegram:</span>
+                        <p className="font-medium text-slate-800 mt-0.5">
+                          {customerDetail?.displayName || customer.customerLabel}
+                        </p>
+                        {identityState === 'NOT_COLLECTED' && (
+                          <p className="text-slate-500 mt-0.5">Chưa có tên Telegram</p>
+                        )}
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Username:</span>
+                        <p className="font-medium text-slate-800 mt-0.5">
+                          {identityState === 'REDACTED'
+                            ? 'Bảo mật PII'
+                            : customerDetail?.username || 'Chưa có username'}
                         </p>
                       </div>
                       <div>
                         <span className="text-slate-400">Ngày tạo hồ sơ:</span>
                         <p className="font-medium text-slate-700 mt-0.5 flex items-center gap-1">
                           <Clock className="w-3 h-3 text-slate-400" />
-                          <span>{customer.lastOrderAt ? formatDateTimeVi(customer.lastOrderAt) : '—'}</span>
+                          <span>
+                            {customer.lastOrderAt ? formatDateTimeVi(customer.lastOrderAt) : '—'}
+                          </span>
                         </p>
                       </div>
                       <div className="col-span-2 pt-1 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                         <span>Chính sách quyền riêng tư:</span>
-                        <span className="text-emerald-700 font-medium">Bảo vệ định danh người mua</span>
+                        <span className="text-emerald-700 font-medium">
+                          Bảo vệ định danh người mua
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -187,11 +222,12 @@ export function CustomerDetailDrawer({
                       <p className="text-lg font-bold text-emerald-700">
                         {formatCurrencyVnd(
                           customerDetail ? customerDetail.liveSpendVnd : customer.totalSpentVnd,
-                          '0 ₫'
+                          '0 ₫',
                         )}
                       </p>
                       <p className="text-[10px] text-emerald-600/80">
-                        Đã giao: {customerDetail ? `${customerDetail.deliveredOrderCount} đơn` : '—'}
+                        Đã giao:{' '}
+                        {customerDetail ? `${customerDetail.deliveredOrderCount} đơn` : '—'}
                       </p>
                     </div>
                   </div>
@@ -205,7 +241,7 @@ export function CustomerDetailDrawer({
                       </h4>
                       {customerDetail?.recentOrders && customerDetail.recentOrders.length > 0 && (
                         <Link
-                          href={`/orders?search=${encodeURIComponent(customer.customerLabel)}`}
+                          href={`/orders?search=${encodeURIComponent(customer.id)}`}
                           className="text-[11px] text-brand-600 hover:text-brand-700 font-semibold flex items-center gap-1"
                         >
                           <span>Xem tất cả</span>
@@ -214,7 +250,7 @@ export function CustomerDetailDrawer({
                       )}
                     </div>
 
-                    {(!customerDetail?.recentOrders || customerDetail.recentOrders.length === 0) ? (
+                    {!customerDetail?.recentOrders || customerDetail.recentOrders.length === 0 ? (
                       <div className="py-6 text-center text-xs text-slate-400">
                         Chưa có lịch sử đơn hàng nào trong hệ thống.
                       </div>
@@ -236,7 +272,9 @@ export function CustomerDetailDrawer({
                                   <Copy className="w-3 h-3" />
                                 </button>
                                 {copiedOrderCode === order.publicCode && (
-                                  <span className="text-[9px] text-emerald-600 font-medium">Đã chép</span>
+                                  <span className="text-[9px] text-emerald-600 font-medium">
+                                    Đã chép
+                                  </span>
                                 )}
                               </div>
                               <OrderStatusBadge status={order.orderState as any} />

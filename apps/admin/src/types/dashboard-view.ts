@@ -101,6 +101,7 @@ export interface AdminCustomer {
   telegramId: string;
   customerLabel: string;
   username?: string;
+  identityState?: 'RECORDED' | 'NOT_COLLECTED' | 'REDACTED';
   totalOrders: number;
   totalSpentVnd: CurrencyVnd | null;
   lastOrderAt: string;

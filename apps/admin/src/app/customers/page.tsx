@@ -36,10 +36,13 @@ export default function CustomersPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCustomer, setSelectedCustomer] = useState<AdminCustomer | null>(null);
-  const [customerDetail, setCustomerDetail] = useState<Awaited<ReturnType<typeof dataProvider.getCustomer>> | null>(null);
+  const [customerDetail, setCustomerDetail] = useState<Awaited<
+    ReturnType<typeof dataProvider.getCustomer>
+  > | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const hasLoadedCustomersRef = React.useRef(false);
   const previousSearchRef = React.useRef(debouncedSearch);
+  const detailRequestRef = React.useRef(0);
 
   const fetchCustomers = useCallback(
     async (signal?: AbortSignal) => {
@@ -52,14 +55,17 @@ export default function CustomersPage() {
             limit,
             search: debouncedSearch.trim() || undefined,
           },
-          { signal }
+          { signal },
         );
 
         const mapped: AdminCustomer[] = res.items.map((c) => ({
           id: c.customerRef,
-          telegramId: 'Bảo mật PII',
-          customerLabel: c.customerRef,
-          username: c.customerRef,
+          telegramId:
+            c.telegramIdMasked ??
+            (c.identityState === 'REDACTED' ? 'Bảo mật PII' : 'Chưa ghi nhận'),
+          customerLabel: c.displayName,
+          username: c.username ?? undefined,
+          identityState: c.identityState,
           totalOrders: c.orderCount,
           totalSpentVnd: c.liveSpendVnd,
           lastOrderAt: c.createdAt,
@@ -80,7 +86,7 @@ export default function CustomersPage() {
         setIsLoading(false);
       }
     },
-    [dataProvider, page, limit, debouncedSearch, handleAuthError]
+    [dataProvider, page, limit, debouncedSearch, handleAuthError],
   );
 
   useEffect(() => {
@@ -99,19 +105,24 @@ export default function CustomersPage() {
   }, [fetchCustomers, debouncedSearch, page]);
 
   const knownSpent = customers.every((customer) => customer.totalSpentVnd !== null);
-  const totalSpentAll = knownSpent ? customers.reduce((acc, c) => acc + (c.totalSpentVnd ?? 0), 0) : null;
+  const totalSpentAll = knownSpent
+    ? customers.reduce((acc, c) => acc + (c.totalSpentVnd ?? 0), 0)
+    : null;
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
   const openCustomer = async (customer: AdminCustomer) => {
+    const request = ++detailRequestRef.current;
     setSelectedCustomer(customer);
     setCustomerDetail(null);
     setDetailLoading(true);
     try {
-      setCustomerDetail(await dataProvider.getCustomer(customer.id));
+      const detail = await dataProvider.getCustomer(customer.id);
+      if (request === detailRequestRef.current) setCustomerDetail(detail);
     } catch (err) {
+      if (request !== detailRequestRef.current) return;
       if (handleAuthError(err)) return;
       setError('Không thể tải chi tiết khách hàng.');
     } finally {
-      setDetailLoading(false);
+      if (request === detailRequestRef.current) setDetailLoading(false);
     }
   };
 
@@ -142,7 +153,9 @@ export default function CustomersPage() {
               {isLoading ? (
                 <span className="inline-block w-16 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
               ) : (
-                <>Tổng số: <strong className="text-slate-800">{totalCount}</strong> khách</>
+                <>
+                  Tổng số: <strong className="text-slate-800">{totalCount}</strong> khách
+                </>
               )}
             </span>
             <button
@@ -151,7 +164,9 @@ export default function CustomersPage() {
               disabled={isLoading}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+              />
               <span>Làm mới</span>
             </button>
           </div>
@@ -234,11 +249,23 @@ export default function CustomersPage() {
                     >
                       <td className="py-3.5 px-4 font-medium text-slate-900">
                         {c.customerLabel}
+                        {c.username && (
+                          <div className="text-[11px] font-normal text-slate-500 mt-0.5">
+                            {c.username}
+                          </div>
+                        )}
+                        {c.identityState === 'NOT_COLLECTED' && (
+                          <div className="text-[11px] font-normal text-slate-500 mt-0.5">
+                            Chưa có tên Telegram
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
                           <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                          <span>PII Đã ẩn</span>
+                          <span>
+                            {c.identityState === 'REDACTED' ? 'PII Đã ẩn' : 'ID đã che một phần'}
+                          </span>
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-center font-semibold text-slate-800">
@@ -294,6 +321,7 @@ export default function CustomersPage() {
           isLoadingDetail={detailLoading}
           isOpen={Boolean(selectedCustomer)}
           onClose={() => {
+            detailRequestRef.current++;
             setSelectedCustomer(null);
             setCustomerDetail(null);
           }}

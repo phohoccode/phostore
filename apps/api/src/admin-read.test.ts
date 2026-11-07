@@ -262,3 +262,93 @@ test('settings PATCH requires owner and returns the persisted runtime contract',
     await app.close();
   }
 });
+
+test('P14 customer identity is Owner-only, masked, audited and exact-scoped with legacy fallback', async () => {
+  const id = randomUUID(),
+    legacy = randomUUID();
+  await db.pool.query(
+    `INSERT INTO customers(id,telegram_user_id,telegram_first_name,telegram_last_name,telegram_username,telegram_profile_updated_at)
+     VALUES($1,'1401234567','An','Nguyễn','an_p14',now()),($2,'1407654321',NULL,NULL,NULL,NULL)`,
+    [id, legacy],
+  );
+  // A newer customer's order contains the target UUID: fuzzy detail lookup must not select it.
+  await db.pool.query(
+    `INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,owner_telegram_snapshot)
+     VALUES($1,$2,1,1000,'1407654321'),('P14-OWN-A',$3,1,1000,'1401234567'),('P14-OWN-B',$3,1,1000,'1401234567')`,
+    [id, legacy, id],
+  );
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    adminRead: new AdminReadRepository(db.pool),
+    verifyAdmin: async (request) =>
+      request.headers.authorization === 'Bearer owner'
+        ? { subject: 'p14-owner', role: 'owner' }
+        : request.headers.authorization === 'Bearer admin'
+          ? { subject: 'p14-admin', role: 'admin' }
+          : null,
+  });
+  try {
+    for (const path of ['/admin/customers', `/admin/customers/${id}`]) {
+      assert.equal(
+        (await app.inject({ url: path, headers: { 'x-admin-role': 'owner' } })).statusCode,
+        401,
+      );
+      const redacted = await app.inject({
+        url: path,
+        headers: { authorization: 'Bearer admin', 'x-admin-role': 'owner' },
+      });
+      assert.equal(redacted.statusCode, 200);
+      assert.doesNotMatch(redacted.body, /1401234567|1407654321|an_p14|Nguyễn|An|14\*+67/);
+      const data = redacted.json().data;
+      for (const customer of data.items ?? [data]) {
+        assert.equal(customer.identityState, 'REDACTED');
+        assert.equal(customer.username, null);
+        assert.equal(customer.telegramIdMasked, null);
+        assert.equal(customer.telegramProfileUpdatedAt, null);
+      }
+    }
+    const headers = { authorization: 'Bearer owner' };
+    const response = await app.inject({ url: `/admin/customers/${id}`, headers });
+    assert.equal(response.statusCode, 200);
+    const customer: AdminCustomerDetail = response.json().data;
+    assert.equal(customer.customerRef, id);
+    assert.equal(customer.displayName, 'An Nguyễn');
+    assert.equal(customer.username, '@an_p14');
+    assert.equal(customer.telegramIdMasked, '14******67');
+    assert.equal(customer.identityState, 'RECORDED');
+    assert.equal(customer.orderCount, 2);
+    assert.equal(customer.recentOrders.length, 2);
+    assert.ok(customer.recentOrders.every((order) => order.publicCode.startsWith('P14-OWN-')));
+    assert.doesNotMatch(
+      response.body,
+      /1401234567|telegram_user_id|telegram_first_name|email|password|ciphertext/,
+    );
+    const old = (await app.inject({ url: `/admin/customers/${legacy}`, headers })).json().data;
+    assert.equal(old.displayName, `Khách hàng #${legacy.slice(0, 8)}`);
+    assert.equal(old.identityState, 'NOT_COLLECTED');
+    assert.equal(old.username, null);
+    const ranged = await app.inject({
+      url: `/admin/customers?from=2000-01-01&to=2001-01-01`,
+      headers,
+    });
+    assert.equal(ranged.json().data.total, 0);
+    assert.equal(
+      (await app.inject({ url: `/admin/customers/${randomUUID()}`, headers })).statusCode,
+      404,
+    );
+    assert.equal(
+      (await app.inject({ url: '/admin/customers?role=owner', headers })).statusCode,
+      400,
+    );
+    const audit = (
+      await db.pool.query(
+        "SELECT actor_subject,metadata FROM audit_logs WHERE action='CUSTOMER_IDENTITY_VIEWED' AND actor_subject='p14-owner'",
+      )
+    ).rows;
+    assert.equal(audit.length, 3);
+    assert.doesNotMatch(JSON.stringify(audit), /an_p14|Nguyễn|1401234567|1407654321/);
+    assert.ok(audit.every((row) => Object.keys(row.metadata).sort().join(',') === 'count,scope'));
+  } finally {
+    await app.close();
+  }
+});

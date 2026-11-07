@@ -25,10 +25,13 @@ export type AdminOrderQuery = Page & {
   direction?: 'asc' | 'desc' | undefined;
 };
 export type AdminCustomerQuery = Page & {
+  /** Internal exact lookup; never accepted from customer list HTTP query parameters. */
+  customerRef?: string | undefined;
   search?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
 };
+export type AdminCustomerRole = 'admin' | 'owner';
 export type AdminOverviewQuery = { from: string; to: string };
 
 type Row = Record<string, unknown>;
@@ -306,9 +309,13 @@ export class AdminReadRepository {
     };
   }
 
-  async listCustomers(query: AdminCustomerQuery): Promise<AdminCustomerPage> {
+  async listCustomers(
+    query: AdminCustomerQuery,
+    role: AdminCustomerRole = 'admin',
+  ): Promise<AdminCustomerPage> {
     const values: unknown[] = [];
     const where = ['1=1'];
+    if (query.customerRef) where.push(`c.id = ${addParam(values, query.customerRef)}::uuid`);
     if (query.from) where.push(`c.created_at >= ${addParam(values, query.from)}::timestamptz`);
     if (query.to) where.push(`c.created_at < ${addParam(values, query.to)}::timestamptz`);
     if (query.search?.trim()) {
@@ -323,7 +330,7 @@ export class AdminReadRepository {
     const skip = addParam(values, offset);
     const result = await this.pool.query({
       text: `
-        SELECT c.id,c.created_at,
+        SELECT c.id,c.created_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,
           count(o.id)::int AS order_count,
           count(o.id) FILTER (WHERE o.payment_state='PAID')::int AS paid_order_count,
           count(o.id) FILTER (WHERE o.fulfillment_state='DELIVERED')::int AS delivered_order_count,
@@ -342,19 +349,10 @@ export class AdminReadRepository {
         LIMIT ${limit} OFFSET ${skip}`,
       values,
     });
-    const items = result.rows.map(mapCustomer);
+    const items = result.rows.map((row) => mapCustomer(row, role));
     const countValues = values.slice(0, values.length - 2);
-    const countWhere = ['1=1'];
-    if (query.from) countWhere.push(`c.created_at >= $1::timestamptz`);
-    if (query.to) countWhere.push(`c.created_at < $${query.from ? 2 : 1}::timestamptz`);
-    if (query.search?.trim()) {
-      const first = (query.from ? 1 : 0) + (query.to ? 1 : 0) + 1;
-      countWhere.push(
-        `(c.id::text ILIKE $${first} OR EXISTS (SELECT 1 FROM orders so WHERE so.customer_id=c.id AND so.public_code ILIKE $${first}))`,
-      );
-    }
     const totalResult = await this.pool.query({
-      text: `SELECT count(*)::int AS total FROM customers c WHERE ${countWhere.join(' AND ')}`,
+      text: `SELECT count(*)::int AS total FROM customers c WHERE ${where.join(' AND ')}`,
       values: countValues,
     });
     return {
@@ -365,12 +363,27 @@ export class AdminReadRepository {
     };
   }
 
-  async getCustomer(id: string): Promise<AdminCustomerDetail | null> {
-    const page = await this.listCustomers({ page: 1, limit: 1, search: id });
+  async getCustomer(
+    id: string,
+    role: AdminCustomerRole = 'admin',
+  ): Promise<AdminCustomerDetail | null> {
+    const page = await this.listCustomers({ page: 1, limit: 1, customerRef: id }, role);
     const item = page.items.find((candidate) => candidate.customerRef === id);
     if (!item) return null;
     const orders = await this.listOrders({ page: 1, limit: 25, customerRef: id });
     return { ...item, recentOrders: orders.items };
+  }
+
+  async auditCustomerIdentityAccess(
+    subject: string,
+    scope: 'LIST' | 'DETAIL',
+    count: number,
+  ): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO audit_logs(actor_subject,action,aggregate_type,metadata)
+       VALUES($1,'CUSTOMER_IDENTITY_VIEWED','customer',jsonb_build_object('scope',$2::text,'count',$3::int))`,
+      [subject, scope, count],
+    );
   }
 
   async overview(query: AdminOverviewQuery): Promise<AdminOverviewDto> {
@@ -443,9 +456,39 @@ export class AdminReadRepository {
   }
 }
 
-function mapCustomer(row: Row): AdminCustomerDto {
+function maskTelegramId(value: string | null): string | null {
+  if (!value) return null;
+  if (value.length <= 4) return '*'.repeat(value.length);
+  return `${value.slice(0, 2)}${'*'.repeat(Math.max(2, value.length - 4))}${value.slice(-2)}`;
+}
+function mapCustomer(row: Row, role: AdminCustomerRole = 'admin'): AdminCustomerDto {
+  const first = row.telegram_first_name == null ? '' : String(row.telegram_first_name).trim();
+  const last = row.telegram_last_name == null ? '' : String(row.telegram_last_name).trim();
+  const username = role === 'owner' && row.telegram_username ? String(row.telegram_username) : null;
+  const displayName =
+    role === 'owner' && (first || last)
+      ? [first, last].filter(Boolean).join(' ')
+      : username
+        ? `@${username}`
+        : `Khách hàng #${String(row.id).slice(0, 8)}`;
   return {
     customerRef: String(row.id),
+    displayName,
+    username: username ? `@${username}` : null,
+    telegramIdMasked:
+      role === 'owner'
+        ? maskTelegramId(row.telegram_user_id ? String(row.telegram_user_id) : null)
+        : null,
+    identityState:
+      role === 'owner'
+        ? row.telegram_profile_updated_at
+          ? 'RECORDED'
+          : 'NOT_COLLECTED'
+        : 'REDACTED',
+    telegramProfileUpdatedAt:
+      role === 'owner' && row.telegram_profile_updated_at
+        ? iso(row.telegram_profile_updated_at)
+        : null,
     createdAt: iso(row.created_at),
     orderCount: requiredInteger(row.order_count),
     paidOrderCount: requiredInteger(row.paid_order_count),

@@ -221,11 +221,10 @@ test('registered command menu matches handlers, aliases work and retired wallet 
     type: 'commands',
   });
   for (const item of BOT_COMMANDS) await s.bot.handleUpdate(command(`/${item.command}`));
-  for (const name of ['products', 'cancel'])
-    await s.bot.handleUpdate(command(`/${name}`));
+  for (const name of ['products', 'cancel']) await s.bot.handleUpdate(command(`/${name}`));
   assert.equal(s.texts().length, BOT_COMMANDS.length + 2);
   assert.equal(BOT_COMMANDS.length, 9);
-  assert.ok(BOT_COMMANDS.every(c => !['nap', 'sodu'].includes(c.command)));
+  assert.ok(BOT_COMMANDS.every((c) => !['nap', 'sodu'].includes(c.command)));
   const count = s.texts().length;
   for (const name of ['nap', 'sodu']) await s.bot.handleUpdate(command(`/${name}`));
   assert.equal(s.texts().length, count);
@@ -722,6 +721,56 @@ test('DB failures render only a safe Vietnamese message with no raw provider/SQL
   assert.match(s.texts()[0]!, /tạm thời/);
   assert.doesNotMatch(JSON.stringify(s.calls), /PRIVATE_TOKEN_SQL/);
 });
+test('P14 trusts sender profiles, refreshes changed metadata and ignores group identities', async () => {
+  let writes = 0;
+  const s = setup({
+    repository: {
+      ensureCustomer: async (id, profile) => {
+        writes++;
+        await repo.ensureCustomer(id, profile);
+      },
+      claimUpdate: (id, hash) => repo.claimUpdate(id, hash),
+      categories: () => repo.categories(),
+      products: (id, page) => repo.products(id, page),
+      product: (id) => repo.product(id),
+      orders: (id, page, size) => repo.orders(id, page, size),
+    },
+  });
+  const first = command('/start', 140101);
+  if (!first.message?.from) throw new Error('TEST_UPDATE_REQUIRED');
+  first.message.from = {
+    id: 140101,
+    is_bot: false,
+    first_name: 'An',
+    last_name: 'Nguyễn',
+    username: 'an_test',
+  };
+  // A different chat ID must never become customer ownership, even in an isolated update.
+  first.message.chat.id = 140999;
+  await s.bot.handleUpdate(first);
+  const repeat = structuredClone(first);
+  repeat.update_id = ++sequence;
+  await s.bot.handleUpdate(repeat);
+  assert.equal(writes, 1);
+  const changed = structuredClone(first);
+  changed.update_id = ++sequence;
+  changed.message!.from!.username = 'an_changed';
+  await s.bot.handleUpdate(changed);
+  assert.equal(writes, 2);
+  const removed = command('/orders', 140101);
+  await s.bot.handleUpdate(removed);
+  const row = (await db.pool.query("SELECT * FROM customers WHERE telegram_user_id='140101'"))
+    .rows[0];
+  assert.equal(row.telegram_first_name, 'Test');
+  assert.equal(row.telegram_last_name, null);
+  assert.equal(row.telegram_username, null);
+  await s.bot.handleUpdate(command('/start', 140202, true));
+  const ids = (await db.pool.query('SELECT telegram_user_id FROM customers')).rows.map(
+    (r) => r.telegram_user_id,
+  );
+  assert.deepEqual(ids, ['140101']);
+  assert.doesNotMatch(JSON.stringify(s.calls), /an_test|an_changed|Nguyễn/);
+});
 test('runtime has no supplier purchase, live payOS SDK calls or Stars invoice calls', async () => {
   for (const file of ['bot.ts', 'index.ts', 'presenters.ts']) {
     const source = await readFile(new URL(file, import.meta.url), 'utf8');
@@ -974,8 +1023,33 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
         /INVALID_WEBHOOK_SIGNATURE/,
       );
       assert.equal((await payments.status(row.callback_token, String(owner))).status, 'PENDING');
+      const profilesBeforeWebhook = (await db.pool.query('SELECT * FROM customers ORDER BY id'))
+        .rows;
+      const ownershipBeforeWebhook = (
+        await db.pool.query('SELECT id,customer_id,owner_telegram_snapshot FROM orders ORDER BY id')
+      ).rows;
+      const customerOrdersBefore = (await repo.orders(String(owner))).map(
+        (order) => order.publicCode,
+      );
       await Promise.all(Array.from({ length: 12 }, () => payments.webhook(receipt)));
       assert.equal((await payments.status(row.callback_token, String(owner))).status, 'PAID');
+      assert.deepEqual(
+        (await db.pool.query('SELECT * FROM customers ORDER BY id')).rows,
+        profilesBeforeWebhook,
+      );
+      assert.deepEqual(
+        (
+          await db.pool.query(
+            'SELECT id,customer_id,owner_telegram_snapshot FROM orders ORDER BY id',
+          )
+        ).rows,
+        ownershipBeforeWebhook,
+      );
+      assert.deepEqual(
+        (await repo.orders(String(owner))).map((order) => order.publicCode),
+        customerOrdersBefore,
+      );
+      assert.equal((await repo.orders(String(owner)))[0]?.state, 'PAID');
       const notices: string[] = [];
       const notify = async (user: string, view: Awaited<ReturnType<PaymentEngine['status']>>) => {
         notices.push(`${user}:${view.status}`);
