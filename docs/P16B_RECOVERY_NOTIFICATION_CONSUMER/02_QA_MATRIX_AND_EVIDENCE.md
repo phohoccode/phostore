@@ -16,7 +16,7 @@ All fixture tests use `isolatedTestDatabase()` and intercepted Telegram transpor
 
 Commands and results:
 
-- `pnpm --filter @sumistore/fulfillment test` — 26 tests passed, including 15 P16B recovery tests.
+- `pnpm --filter @sumistore/fulfillment test` — 35 tests passed, including 15 P16B recovery tests.
 - `pnpm --filter @sumistore/worker test` — 40 tests passed, including production runner hook coverage.
 - `pnpm --filter @sumistore/bot test` — 40 tests passed.
 - `pnpm --filter @sumistore/fulfillment lint` — passed.
