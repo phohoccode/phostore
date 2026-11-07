@@ -1,4 +1,8 @@
-import { FulfillmentEngine, TelegramPrivateTransport } from '@sumistore/fulfillment';
+import {
+  FulfillmentEngine,
+  RecoveryNotificationConsumer,
+  TelegramPrivateTransport,
+} from '@sumistore/fulfillment';
 import { LivePartnerPurchaseProvider, type SumistoreClient } from '@sumistore/sumistore';
 import type { AppEnv } from '@sumistore/config';
 import type { Pool, ClaimedJob } from '@sumistore/database';
@@ -20,6 +24,10 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
     )
   ).rows[0];
   if (!schema?.ready) throw new Error('FULFILLMENT_SCHEMA_OUTDATED');
+  const notificationSchema = await pool.query(
+    "SELECT count(*)::int n FROM pg_attribute WHERE attrelid=to_regclass('recovery_notifications') AND attname IN ('telegram_message_id','recipient_telegram_snapshot','dispatch_started_at') AND NOT attisdropped",
+  );
+  if (notificationSchema.rows[0]?.n !== 3) throw new Error('FULFILLMENT_SCHEMA_OUTDATED');
   const keyVersion = env.FULFILLMENT_ENCRYPTION_KEY_VERSION;
   if (
     (
@@ -34,10 +42,11 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
     ).rowCount
   )
     throw new Error('FULFILLMENT_PREVIOUS_KEY_REQUIRED');
+  const telegram = new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN);
   const engine = new FulfillmentEngine(
     pool,
     new LivePartnerPurchaseProvider({ apiKey: env.SUMISTORE_PARTNER_API_KEY, client }),
-    new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN),
+    telegram,
     {
       enabled: true,
       mode: 'LIVE',
@@ -53,8 +62,30 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
       leaseSeconds: env.WORKER_LEASE_SECONDS,
     },
   );
+  const recoveryNotifications = new RecoveryNotificationConsumer(pool, telegram, {
+    leaseSeconds: Math.max(90, env.WORKER_LEASE_SECONDS),
+  });
   return {
     engine,
+    recoveryNotifications,
+    async beforeTick() {
+      await pool.query(
+        'UPDATE fulfillment_runtime_control SET worker_ready_until=now()+make_interval(secs=>$1) WHERE singleton',
+        [env.WORKER_LEASE_SECONDS * 2],
+      );
+      await engine.recover();
+      try {
+        await recoveryNotifications.tick();
+      } catch {
+        console.error(
+          JSON.stringify({
+            service: 'worker',
+            event: 'recovery_notification_error',
+            code: 'RECOVERY_TICK_FAILED',
+          }),
+        );
+      }
+    },
     async heartbeat() {
       await pool.query(
         'UPDATE fulfillment_runtime_control SET worker_ready_until=now()+make_interval(secs=>$1) WHERE singleton',

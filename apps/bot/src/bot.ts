@@ -468,10 +468,6 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
                     reply_markup: paymentKeyboard(view),
                   });
               });
-              await options.payments.recoveryNotifications(async (user, text) => {
-                if (options.testMode && !allowed.has(user)) throw new Error('NOTICE_OWNER_NOT_ALLOWED');
-                await bot.api.sendMessage(Number(user), text);
-              });
             }
             const updates = await bot.api.getUpdates({
               timeout: 25,

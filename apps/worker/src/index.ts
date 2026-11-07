@@ -47,10 +47,7 @@ try {
     liveFulfillmentOnly: live,
     ...(fulfillment
       ? {
-          beforeTick: async () => {
-            await fulfillment.heartbeat();
-            await fulfillment.engine.recover();
-          },
+          beforeTick: fulfillment.beforeTick,
         }
       : {}),
   });
@@ -72,6 +69,7 @@ try {
         sslMode: target.sslMode,
       },
       purchaseEnabled: Boolean(fulfillment),
+      recoveryNotificationConsumerEnabled: Boolean(fulfillment?.recoveryNotifications),
       handlers: Object.keys(handlers).length,
       catalogScheduler: catalogRuntime.sync ? 'db-backed' : 'unavailable',
     }),

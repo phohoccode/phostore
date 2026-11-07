@@ -292,6 +292,88 @@ async function drain() {
   return r;
 }
 
+test('P16B production runner hook consumes recovery outbox after ambiguous purchase, then restart does not resend', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1);
+  scenario = 'timeout';
+  const r = await runtime();
+  const worker = createWorkerRunner({
+    pool: db.pool,
+    workerId: 'p16b-isolated',
+    handlers: r.handlers,
+    liveFulfillmentOnly: true,
+    beforeTick: r.beforeTick,
+  });
+  await worker.tick();
+  assert.equal(posts, 1);
+  assert.equal(sends, 0);
+  await worker.tick();
+  assert.equal(posts, 1);
+  assert.equal(sends, 1);
+  assert.match(sent[0]!.text, /chưa xác nhận khả năng cung cấp/);
+  assert.doesNotMatch(sent[0]!.text, /hết hàng|password|ISOLATED_PASSWORD|ORDER_/);
+  const row = (
+    await db.pool.query(
+      `SELECT n.state,n.telegram_message_id,n.recipient_telegram_snapshot,
+    o.payment_state,o.purchase_state,o.fulfillment_state FROM recovery_notifications n JOIN orders o ON o.id=n.order_id WHERE o.id=$1`,
+      [fixture.orderId],
+    )
+  ).rows[0]!;
+  assert.deepEqual(row, {
+    state: 'SENT',
+    telegram_message_id: '1',
+    recipient_telegram_snapshot: '101',
+    payment_state: 'PAID',
+    purchase_state: 'RECONCILING',
+    fulfillment_state: 'NOT_READY',
+  });
+  const restarted = await runtime();
+  await restarted.beforeTick();
+  assert.equal(sends, 1);
+  assert.ok(
+    (
+      await db.pool.query(
+        "SELECT 1 FROM audit_logs WHERE aggregate_id=$1 AND action='RECOVERY_NOTIFICATION_STATE' AND metadata->>'state'='SENT'",
+        [fixture.orderId],
+      )
+    ).rowCount,
+  );
+});
+
+test('P16B delivered order cancels stale outbox without another Telegram send', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1);
+  await drain();
+  const previousSends = sends;
+  await db.pool.query(
+    "INSERT INTO recovery_notifications(order_id,reason_code) VALUES($1,'TIMEOUT')",
+    [fixture.orderId],
+  );
+  const r = await runtime();
+  await r.beforeTick();
+  assert.equal(sends, previousSends);
+  assert.equal(
+    (await db.pool.query('SELECT last_error_code FROM recovery_notifications')).rows[0]!
+      .last_error_code,
+    'STALE_DELIVERED',
+  );
+});
+
+test('P16B disabled runtime has no consumer; missing notification migration fails closed', async () => {
+  assert.equal(
+    await createFulfillmentRuntime(db.pool, { ...env, PURCHASE_RUNTIME_MODE: 'test' }),
+    undefined,
+  );
+  await db.pool.query(
+    'ALTER TABLE recovery_notifications RENAME COLUMN telegram_message_id TO hidden_message_id',
+  );
+  try {
+    await assert.rejects(runtime(), /FULFILLMENT_SCHEMA_OUTDATED/);
+  } finally {
+    await db.pool.query(
+      'ALTER TABLE recovery_notifications RENAME COLUMN hidden_message_id TO telegram_message_id',
+    );
+  }
+});
+
 test('P08 real registered adapters: signed PAID quantities 1/2/3/5/10, replay, encrypted durable payload, private delivery', async () => {
   for (const quantity of [1, 2, 3, 5, 10]) {
     const f = await isolatedLivePaidFixture(db.pool, quantity);

@@ -23,6 +23,7 @@ import { digest, FulfillmentError } from './read.js';
 import { assertIsolatedTestPool } from './boundary.js';
 export * from './delivery.js';
 export * from './read.js';
+export * from './recovery-notifications.js';
 
 type Row = QueryResultRow;
 export type FulfillmentOptions = {

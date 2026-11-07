@@ -145,7 +145,11 @@ export class FulfillmentReadRepository {
     if (!row) throw new FulfillmentError('FULFILLMENT_NOT_FOUND', 404);
     const events = (
       await this.pool.query(
-        `SELECT * FROM (SELECT id,kind,previous_state,next_state,reason_code,reference_hash,created_at FROM purchase_events WHERE order_id=$1 UNION ALL SELECT e.id,e.kind,e.previous_status,e.next_status,NULL::text,e.reference_hash,e.created_at FROM payment_events e JOIN payment_intents i ON i.id=e.intent_id WHERE i.order_id=$1) timeline ORDER BY created_at,id LIMIT 100`,
+        `SELECT * FROM (SELECT id,kind,previous_state,next_state,reason_code,reference_hash,created_at FROM purchase_events WHERE order_id=$1
+         UNION ALL SELECT e.id,e.kind,e.previous_status,e.next_status,NULL::text,e.reference_hash,e.created_at FROM payment_events e JOIN payment_intents i ON i.id=e.intent_id WHERE i.order_id=$1
+         UNION ALL SELECT id,action,NULL::text,metadata->>'state',metadata->>'failureCode',NULL::text,created_at
+           FROM audit_logs WHERE aggregate_id=$1 AND aggregate_type='order' AND action='RECOVERY_NOTIFICATION_STATE'
+         ) timeline ORDER BY created_at,id LIMIT 100`,
         [id],
       )
     ).rows.map((r) => ({
@@ -159,7 +163,7 @@ export class FulfillmentReadRepository {
     }));
     const notice = (
       await this.pool.query(
-        'SELECT state,attempts,sent_at,last_error_code FROM recovery_notifications WHERE order_id=$1',
+        'SELECT state,attempts,sent_at,last_error_code,telegram_message_id FROM recovery_notifications WHERE order_id=$1',
         [id],
       )
     ).rows[0];
@@ -173,6 +177,9 @@ export class FulfillmentReadRepository {
             attempts: notice.attempts,
             sentAt: notice.sent_at ? new Date(notice.sent_at).toISOString() : null,
             lastErrorCode: notice.last_error_code,
+            telegramMessageId: notice.telegram_message_id
+              ? String(notice.telegram_message_id)
+              : null,
           }
         : null,
     };

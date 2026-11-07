@@ -1,0 +1,279 @@
+import { randomUUID } from 'node:crypto';
+import type { Pool } from 'pg';
+import type { PrivateDeliveryTransport, DeliveryResult } from './delivery.js';
+import { assertIsolatedTestPool } from './boundary.js';
+import { safeCredential } from '@sumistore/sumistore';
+
+// Use the existing cutover/backlog authorization and signed payment receipt.
+const eligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
+  AND o.payment_mode='LIVE' AND o.sales_channel='TELEGRAM_QR'
+  AND o.owner_telegram_snapshot=c.telegram_user_id
+  AND o.owner_telegram_snapshot ~ '^[1-9][0-9]{0,15}$'
+  AND NOT EXISTS(SELECT 1 FROM synthetic_purchase_authorizations a WHERE a.order_id=o.id)
+  AND EXISTS(SELECT 1 FROM fulfillment_runtime_control r WHERE r.singleton AND
+    (o.created_at>=r.cutover_at OR EXISTS(SELECT 1 FROM fulfillment_backlog_authorizations b WHERE b.order_id=o.id)))
+  AND EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='OPEN')
+  AND EXISTS(
+    SELECT 1 FROM payment_intents i JOIN payments p ON p.id=i.payment_id AND p.order_id=i.order_id
+    JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
+    JOIN payment_events audit ON audit.intent_id=i.id AND audit.event_key=e.event_key AND audit.kind='WEBHOOK_PAID'
+      AND audit.reference_hash=encode(sha256(convert_to(p.provider_transaction_id,'UTF8')),'hex')
+    WHERE i.order_id=o.id AND i.mode='LIVE' AND i.status='PAID' AND p.status='PAID'
+      AND p.currency='VND' AND p.amount_vnd=o.total_snapshot_vnd
+      AND e.source='WEBHOOK' AND e.signature_verified AND e.remote_status='PAID'
+      AND e.result='PAID' AND e.processed_at IS NOT NULL AND e.mode='LIVE'
+      AND e.currency='VND' AND e.amount=o.total_snapshot_vnd AND e.order_code=i.order_code
+      AND e.link_id=p.payos_payment_link_id AND e.reference=p.provider_transaction_id
+  )`;
+
+export type RecoveryNotificationConsumerOptions = {
+  leaseSeconds?: number;
+  maxAttempts?: number;
+  log?: (event: Record<string, unknown>) => void;
+};
+
+type Notice = {
+  id: string;
+  orderId: string;
+  publicCode: string;
+  title: string;
+  ownerId: string;
+  reasonCode: string;
+  attempts: number;
+  leaseToken: string;
+};
+
+const safeText = (value: unknown, max: number) =>
+  [...String(value ?? '')]
+    .map((char) => (char.codePointAt(0)! <= 31 || char.codePointAt(0) === 127 ? ' ' : char))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+
+const safeTitle = (value: unknown) => {
+  try {
+    safeCredential(String(value ?? ''));
+  } catch {
+    return 'Sản phẩm';
+  }
+  const title = safeText(value, 180);
+  return /https?:|www\.|password|passwd|api[_ -]?key|secret|token|zip/i.test(title)
+    ? 'Sản phẩm'
+    : title || 'Sản phẩm';
+};
+
+export function recoveryNotificationText(
+  notice: Pick<Notice, 'publicCode' | 'title' | 'reasonCode'>,
+) {
+  const confirmedOutOfStock = [
+    'OUT_OF_STOCK',
+    'SUPPLIER_CONFIRMED_OUT_OF_STOCK',
+    'INSUFFICIENT_QTY',
+  ].includes(notice.reasonCode);
+  return [
+    '⚠️ Đơn hàng đang chờ xử lý',
+    '',
+    `Mã đơn: ${safeText(notice.publicCode, 64)}`,
+    `Sản phẩm: ${safeTitle(notice.title)}`,
+    'Trạng thái thanh toán: Đã thanh toán',
+    '',
+    confirmedOutOfStock
+      ? 'Nhà cung cấp hiện hết hàng. Shop đang kiểm tra và sẽ cập nhật khi có kết quả.'
+      : 'Đơn hàng chưa thể được giao tự động vì nhà cung cấp chưa xác nhận khả năng cung cấp. Shop đang kiểm tra và sẽ cập nhật khi có kết quả.',
+    '',
+    'Bạn không cần thanh toán thêm.',
+    'Hỗ trợ: @phohoccode',
+  ].join('\n');
+}
+
+export class RecoveryNotificationConsumer {
+  private lastMetricsAt = 0;
+  private readonly leaseSeconds: number;
+  private readonly maxAttempts: number;
+  private readonly log: (event: Record<string, unknown>) => void;
+  constructor(
+    private readonly pool: Pool,
+    private readonly transport: PrivateDeliveryTransport,
+    options: RecoveryNotificationConsumerOptions = {},
+  ) {
+    this.leaseSeconds = options.leaseSeconds ?? 90;
+    this.maxAttempts = options.maxAttempts ?? 5;
+    this.log =
+      options.log ?? ((event) => console.log(JSON.stringify({ service: 'worker', ...event })));
+    if (!Number.isInteger(this.leaseSeconds) || this.leaseSeconds < 15 || this.leaseSeconds > 300)
+      throw new Error('INVALID_RECOVERY_NOTIFICATION_LEASE');
+    if (!Number.isInteger(this.maxAttempts) || this.maxAttempts < 1 || this.maxAttempts > 20)
+      throw new Error('INVALID_RECOVERY_NOTIFICATION_ATTEMPTS');
+  }
+
+  async tick(): Promise<boolean> {
+    if (this.transport.mode === 'INTERCEPTED_TEST') await assertIsolatedTestPool(this.pool);
+    else if (process.env.PURCHASE_RUNTIME_MODE !== 'live')
+      throw new Error('RECOVERY_LIVE_DISABLED');
+    await this.metrics();
+    const leaseToken = cryptoRandomUuid();
+    const notice = await this.claim(leaseToken);
+    if (!notice) return false;
+    if (!(await this.startDispatch(notice))) {
+      await this.pool.query(
+        `UPDATE recovery_notifications SET state='FAILED',last_error_code='ELIGIBILITY_CHANGED',lease_token=NULL,lease_expires_at=NULL
+         WHERE id=$1 AND state='SENDING' AND lease_token=$2`,
+        [notice.id, notice.leaseToken],
+      );
+      this.log({
+        event: 'recovery_notification_skipped',
+        notificationId: notice.id,
+        reason: 'ELIGIBILITY_CHANGED',
+      });
+      return true;
+    }
+    const started = Date.now();
+    let result: DeliveryResult;
+    try {
+      result = await this.transport.sendPrivate({
+        ownerId: notice.ownerId,
+        text: recoveryNotificationText(notice),
+        dedupeMarker: `recovery:${notice.id}`,
+        disableLinkPreviews: true,
+      });
+    } catch {
+      result = { kind: 'UNCERTAIN', reason: 'TRANSPORT_UNKNOWN' };
+    }
+    const state = await this.finish(notice, result);
+    this.log({
+      event: 'recovery_notification_result',
+      notificationId: notice.id,
+      publicCode: notice.publicCode,
+      state,
+      attempt: notice.attempts,
+      leaseToken: notice.leaseToken,
+      durationMs: Date.now() - started,
+      failureCode: result.kind === 'SENT' ? undefined : result.reason,
+    });
+    return true;
+  }
+
+  private async claim(leaseToken: string): Promise<Notice | null> {
+    await this.pool.query(
+      `UPDATE recovery_notifications SET state=CASE WHEN dispatch_started_at IS NULL THEN 'PENDING' ELSE 'UNKNOWN' END,
+       last_error_code='LEASE_EXPIRED',lease_token=NULL,lease_expires_at=NULL
+       WHERE state='SENDING' AND lease_expires_at<now()`,
+    );
+    await this.pool.query(
+      `UPDATE recovery_notifications n SET state='FAILED',last_error_code=CASE
+        WHEN o.fulfillment_state='DELIVERED' THEN 'STALE_DELIVERED' ELSE 'RECIPIENT_REVIEW_REQUIRED' END
+       FROM orders o JOIN customers c ON c.id=o.customer_id WHERE n.order_id=o.id AND n.state='PENDING'
+       AND (o.fulfillment_state='DELIVERED' OR o.owner_telegram_snapshot IS DISTINCT FROM c.telegram_user_id
+         OR o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot !~ '^[1-9][0-9]{0,15}$')`,
+    );
+    await this.pool.query(
+      `UPDATE recovery_notifications SET state='FAILED',last_error_code='MAX_ATTEMPTS',lease_token=NULL,lease_expires_at=NULL
+       WHERE state='PENDING' AND attempts >= $1`,
+      [this.maxAttempts],
+    );
+    const result = await this.pool.query(
+      `WITH candidate AS (
+        SELECT n.id, o.id AS order_id, o.public_code, o.product_title_snapshot,
+               o.owner_telegram_snapshot, n.reason_code
+        FROM recovery_notifications n
+        JOIN orders o ON o.id=n.order_id JOIN customers c ON c.id=o.customer_id
+        WHERE n.state='PENDING' AND n.event='PAID_RECOVERY' AND n.next_attempt_at<=now() AND n.attempts<$1
+          AND ${eligibility}
+        ORDER BY n.created_at,n.id FOR UPDATE OF n SKIP LOCKED LIMIT 1
+      )
+      UPDATE recovery_notifications n SET state='SENDING',lease_token=$2,dispatch_started_at=NULL,
+        recipient_telegram_snapshot=c.owner_telegram_snapshot,
+        lease_expires_at=now()+make_interval(secs=>$3),attempts=n.attempts+1
+      FROM candidate c WHERE n.id=c.id
+      RETURNING c.id,c.order_id,c.reason_code,n.attempts,c.public_code,c.product_title_snapshot,
+        c.owner_telegram_snapshot`,
+      [this.maxAttempts, leaseToken, this.leaseSeconds],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      id: String(row.id),
+      orderId: String(row.order_id),
+      publicCode: String(row.public_code),
+      title: String(row.product_title_snapshot ?? 'Sản phẩm'),
+      ownerId: String(row.owner_telegram_snapshot),
+      reasonCode: String(row.reason_code),
+      attempts: Number(row.attempts),
+      leaseToken,
+    };
+  }
+
+  private async startDispatch(notice: Notice): Promise<boolean> {
+    const result = await this.pool.query(
+      `UPDATE recovery_notifications n SET dispatch_started_at=now()
+       FROM orders o JOIN customers c ON c.id=o.customer_id
+       WHERE o.id=n.order_id AND n.id=$1 AND n.state='SENDING' AND n.lease_token=$2
+         AND n.lease_expires_at>now() AND n.dispatch_started_at IS NULL
+         AND n.recipient_telegram_snapshot=o.owner_telegram_snapshot AND ${eligibility}
+       RETURNING n.id`,
+      [notice.id, notice.leaseToken],
+    );
+    return Boolean(result.rowCount);
+  }
+
+  private async finish(notice: Notice, result: DeliveryResult) {
+    if (result.kind === 'SENT') {
+      const updated = await this.pool.query(
+        `UPDATE recovery_notifications SET state='SENT',sent_at=now(),telegram_message_id=$3,
+          lease_token=NULL,lease_expires_at=NULL,last_error_code=NULL
+         WHERE id=$1 AND state='SENDING' AND lease_token=$2`,
+        [notice.id, notice.leaseToken, result.messageId],
+      );
+      return updated.rowCount ? 'SENT' : 'LEASE_LOST';
+    }
+    if (result.kind === 'UNCERTAIN') {
+      const updated = await this.pool.query(
+        `UPDATE recovery_notifications SET state='UNKNOWN',last_error_code=$3,lease_token=NULL,lease_expires_at=NULL
+         WHERE id=$1 AND state='SENDING' AND lease_token=$2`,
+        [notice.id, notice.leaseToken, result.reason],
+      );
+      return updated.rowCount ? 'UNKNOWN' : 'LEASE_LOST';
+    }
+    if (
+      result.reason === 'RATE_LIMITED' &&
+      notice.attempts < this.maxAttempts &&
+      Number.isSafeInteger(result.retryAfterSeconds) &&
+      result.retryAfterSeconds! >= 1 &&
+      result.retryAfterSeconds! <= 3600
+    ) {
+      const delay = result.retryAfterSeconds!;
+      const updated = await this.pool.query(
+        `UPDATE recovery_notifications SET state='PENDING',next_attempt_at=now()+make_interval(secs=>$3),
+          last_error_code='TELEGRAM_429',lease_token=NULL,lease_expires_at=NULL,dispatch_started_at=NULL
+         WHERE id=$1 AND state='SENDING' AND lease_token=$2`,
+        [notice.id, notice.leaseToken, delay],
+      );
+      return updated.rowCount ? 'PENDING' : 'LEASE_LOST';
+    }
+    const updated = await this.pool.query(
+      `UPDATE recovery_notifications SET state='FAILED',last_error_code=$3,lease_token=NULL,lease_expires_at=NULL
+       WHERE id=$1 AND state='SENDING' AND lease_token=$2`,
+      [notice.id, notice.leaseToken, `TELEGRAM_${result.reason}`],
+    );
+    return updated.rowCount ? 'FAILED' : 'LEASE_LOST';
+  }
+
+  private async metrics() {
+    if (Date.now() - this.lastMetricsAt < 60000) return;
+    const result = await this.pool.query(`SELECT
+      count(*) FILTER(WHERE state='PENDING')::int AS pending,
+      count(*) FILTER(WHERE state='SENT')::int AS sent,
+      count(*) FILTER(WHERE state='FAILED')::int AS failed,
+      count(*) FILTER(WHERE state='UNKNOWN')::int AS unknown,
+      count(*) FILTER(WHERE state='PENDING' AND next_attempt_at>now())::int AS retry_scheduled,
+      coalesce(extract(epoch FROM now()-min(created_at) FILTER(WHERE state='PENDING')),0)::float AS oldest_pending_seconds
+      FROM recovery_notifications`);
+    this.log({ event: 'recovery_notification_heartbeat', enabled: true, ...result.rows[0] });
+    this.lastMetricsAt = Date.now();
+  }
+}
+
+function cryptoRandomUuid() {
+  return randomUUID();
+}

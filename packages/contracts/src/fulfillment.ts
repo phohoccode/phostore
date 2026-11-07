@@ -41,6 +41,7 @@ export type FulfillmentDetail = FulfillmentView & {
     attempts: number;
     sentAt: string | null;
     lastErrorCode: string | null;
+    telegramMessageId?: string | null;
   } | null;
   events: FulfillmentEvent[];
   secretsRedacted: true;
