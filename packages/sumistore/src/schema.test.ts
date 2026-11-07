@@ -9,6 +9,13 @@ import {
 } from './index.js';
 import { fixtureProduct, fixturePage, fixtureCategories, fixtureBalance } from './fixtures.js';
 describe('observed Partner v1 schemas', () => {
+  it('accepts numeric zero and rejects wrong balance codes, unsupported currency and unsafe money', () => {
+    expect(parseBalance({ ...fixtureBalance, data: { balance: 0, currency: 'VND' } })).toBe(0);
+    for (const balance of [null, undefined, '0', -1, 0.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])
+      expect(() => parseBalance({ ...fixtureBalance, data: { balance, currency: 'VND' } })).toThrow();
+    expect(() => parseBalance({ ...fixtureBalance, code: 'OTHER' })).toThrow();
+    expect(() => parseBalance({ ...fixtureBalance, data: { balance: 0, currency: 'USD' } })).toThrow();
+  });
   it('paces concurrent GET starts and honors bounded numeric Retry-After', async () => {
     vi.useFakeTimers();
     try {

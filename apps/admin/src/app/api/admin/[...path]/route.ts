@@ -453,6 +453,9 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
     const { client } = await getAuthenticatedServerClient(request, requestId);
 
     // POST /catalog/sync-runs
+    if (routeKey === 'supplier/wallet/refresh') {
+      return successResponse(await client.refreshWallet(), requestId);
+    }
     if (['bot-content/reset', 'bot-content/preview', 'bot-commands/sync'].includes(routeKey)) {
       if (!(request.headers.get('content-type') || '').includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = await request.json().catch(() => null);

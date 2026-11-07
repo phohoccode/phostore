@@ -1,22 +1,25 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Clock, Info, ExternalLink } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { WalletBalanceCard } from '@/components/WalletBalanceCard';
 import { WalletLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
-import { AdminWalletInfo, BalanceFreshness } from '@/types/dashboard-view';
+import { AdminWalletInfo } from '@/types/dashboard-view';
+import { supplierWalletView } from '@/lib/supplier-wallet';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 
 export default function WalletPage() {
-  const { handleAuthError } = useAdminAuth();
+  const { handleAuthError, status } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [wallet, setWallet] = useState<AdminWalletInfo | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const refreshPending = useRef(false);
 
   const fetchWallet = useCallback(
     async (signal?: AbortSignal) => {
@@ -24,26 +27,8 @@ export default function WalletPage() {
       setError(null);
       try {
         const dto = await dataProvider.getSupplierWallet({ signal });
-        const rawFreshness = String(dto.freshness || '').toLowerCase();
-        const balanceFreshness: BalanceFreshness =
-          rawFreshness === 'fresh'
-            ? 'fresh'
-            : rawFreshness === 'stale'
-            ? 'stale'
-            : rawFreshness === 'error' || rawFreshness === 'failed'
-            ? 'error'
-            : 'unknown';
-
-        setWallet({
-          supplierBalanceVnd: dto.supplierBalanceVnd,
-          supplierBalanceCheckedAt: dto.supplierBalanceCheckedAt,
-          lowBalanceThresholdVnd: dto.lowBalanceThresholdVnd ?? 0,
-          isLowBalance: dto.isLowBalance ?? false,
-          balanceFreshness,
-          lastKnownGoodBalanceVnd: dto.supplierBalanceVnd,
-          errorNote: dto.lastErrorCode ? 'Chưa thể cập nhật số dư từ nhà cung cấp. Hãy kiểm tra kết nối và thử lại sau.' : null,
-          recentTransactions: [],
-        });
+        if (signal?.aborted) return;
+        setWallet(supplierWalletView(dto));
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -56,13 +41,40 @@ export default function WalletPage() {
     [dataProvider, handleAuthError]
   );
 
+  const refreshWallet = async () => {
+    if (refreshPending.current) return;
+    refreshPending.current = true;
+    setIsRefreshing(true);
+    try {
+      setWallet(supplierWalletView(await dataProvider.refreshSupplierWallet()));
+    } catch (err: unknown) {
+      if (handleAuthError(err)) return;
+      const message = friendlyError(err);
+      // One snapshot read reflects the recorded failure; never retry the upstream POST.
+      let snapshot: AdminWalletInfo | null = null;
+      try {
+        snapshot = supplierWalletView(await dataProvider.getSupplierWallet());
+      } catch (readError: unknown) {
+        if (handleAuthError(readError)) return;
+      }
+      setWallet((previous) => {
+        const current = snapshot ?? previous;
+        return current ? { ...current, errorNote: message } : current;
+      });
+    } finally {
+      refreshPending.current = false;
+      setIsRefreshing(false);
+    }
+  };
+
   useEffect(() => {
+    if (status !== 'authenticated') return;
     const controller = new AbortController();
     fetchWallet(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [fetchWallet]);
+  }, [fetchWallet, status]);
 
   return (
     <AdminShell
@@ -88,8 +100,8 @@ export default function WalletPage() {
           <div className="space-y-6">
             <WalletBalanceCard
               wallet={wallet}
-              onRefresh={() => fetchWallet()}
-              isRefreshing={isLoading}
+              onRefresh={refreshWallet}
+              isRefreshing={isRefreshing}
             />
 
             {/* Transactions Notice */}

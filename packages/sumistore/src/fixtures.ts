@@ -37,6 +37,6 @@ export const fixtureCategories = {
 };
 export const fixtureBalance = {
   success: true,
-  code: 'SYNTHETIC_OK',
+  code: 'PARTNER_BALANCE_OK',
   data: { balance: 5000, currency: 'VND', telegram_id: 0, username: 'REDACTED_SYNTHETIC' },
 };

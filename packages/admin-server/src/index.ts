@@ -363,6 +363,9 @@ export class AdminServerClient {
   async getWallet(): Promise<CatalogWalletDto> {
     return this.get('/admin/supplier/wallet');
   }
+  async refreshWallet(): Promise<CatalogWalletDto> {
+    return this.request('POST', '/admin/supplier/wallet/refresh', undefined, {}, 30000);
+  }
   async getCatalogHealth(session?: AdminSession): Promise<CatalogHealthDto> {
     return this.request('GET', '/admin/catalog/health', session);
   }

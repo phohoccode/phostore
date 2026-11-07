@@ -98,7 +98,10 @@ export function parseCategories(value: unknown): CatalogCategory[] {
 }
 export function parseBalance(value: unknown): number {
   return parse(
-    envelope.extend({ data: z.object({ currency: z.literal('VND'), balance: money }) }),
+    envelope.extend({
+      code: z.literal('PARTNER_BALANCE_OK'),
+      data: z.object({ currency: z.literal('VND'), balance: money }),
+    }),
     value,
   ).data.balance;
 }

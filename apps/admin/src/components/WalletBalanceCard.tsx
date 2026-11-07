@@ -113,8 +113,8 @@ export function WalletBalanceCard({
       </div>
 
       {/* Error note if in error mode */}
-      {freshness === 'error' && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+      {(freshness === 'error' || wallet.errorNote) && (
+        <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
           <div className="font-semibold flex items-center gap-1.5 text-rose-900">
             <AlertCircle className="w-4 h-4 text-rose-600" />
             Lỗi kết nối tra cứu số dư ví:
@@ -165,7 +165,7 @@ export function WalletBalanceCard({
             Hạn mức an toàn
           </span>
           <div className="text-sm font-semibold text-slate-700 mt-1">
-            Đủ mua ~5-10 đơn hàng tiếp theo
+            Theo ngưỡng cảnh báo đã thiết lập
           </div>
           <div className="pt-2 text-[11px] text-slate-400">
             Cần nạp bổ sung trước khi số dư về 0 ₫

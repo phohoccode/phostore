@@ -10,6 +10,22 @@ import {
 
 const token = 'synthetic.session.token_for_server_tests';
 const session = { getAccessToken: async () => token };
+test('wallet refresh uses a single authenticated server POST and never retries upstream errors', async () => {
+  let calls = 0;
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001', session, maxGetRetries: 2,
+    fetchImpl: async (input, init) => {
+      calls++;
+      assert.equal(String(input), 'http://127.0.0.1:3001/admin/supplier/wallet/refresh');
+      assert.equal(init?.method, 'POST');
+      assert.equal(init?.cache, 'no-store');
+      assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${token}`);
+      return response({ error: { code: 'SUPPLIER_HTTP_500' }, requestId: 'safe-wallet-id' }, 502);
+    },
+  });
+  await assert.rejects(client.refreshWallet(), { code: 'SUPPLIER_HTTP_500', statusCode: 502 });
+  assert.equal(calls, 1);
+});
 function response(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,

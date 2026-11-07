@@ -110,6 +110,12 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     data: await api.repository.wallet(),
     requestId: request.id,
   }));
+  app.post('/supplier/wallet/refresh', async (request, reply) => {
+    if (!api.sync) throw new CatalogError('SUPPLIER_CONFIG_OR_CONSENT_MISSING', 503);
+    await api.sync.refreshBalance(request.adminIdentity!.subject);
+    reply.header('cache-control', 'no-store');
+    return { data: await api.repository.wallet(), requestId: request.id };
+  });
   app.get('/catalog/sync-runs', async (request) => ({
     data: await api.repository.runs(),
     requestId: request.id,

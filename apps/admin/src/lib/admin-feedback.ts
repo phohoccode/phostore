@@ -73,6 +73,11 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'STALE_PRODUCT_VERSION') return 'Dữ liệu sản phẩm đã thay đổi. Hãy tải lại trước khi lưu.';
   if (e.code === 'SYNC_ALREADY_RUNNING') return 'Đang có một tiến trình đồng bộ khác. Hãy chờ tiến trình hoàn tất.';
   if (e.code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING') return 'Chưa thiết lập kết nối với nhà cung cấp.';
+  if (e.code === 'SUPPLIER_UNAUTHORIZED' || e.code === 'SUPPLIER_HTTP_403') return 'Nhà cung cấp từ chối truy cập. Hãy kiểm tra cấu hình kết nối và thử lại.';
+  if (e.code === 'WALLET_REFRESH_RATE_LIMITED') return 'Số dư vừa được kiểm tra. Vui lòng chờ 10 giây rồi thử lại.';
+  if (e.code === 'SUPPLIER_HTTP_429' || e.code === 'SUPPLIER_CIRCUIT_OPEN') return 'Nhà cung cấp đang giới hạn truy cập. Vui lòng thử lại sau ít phút.';
+  if (e.code === 'SUPPLIER_INVALID_SCHEMA' || e.code === 'SUPPLIER_INVALID_JSON') return 'Phản hồi số dư từ nhà cung cấp chưa hợp lệ. Vui lòng thử lại sau.';
+  if (['SUPPLIER_TIMEOUT', 'SUPPLIER_NETWORK_ERROR', 'SUPPLIER_ABORTED', 'SUPPLIER_BALANCE_REFRESH_FAILED', 'SUPPLIER_RESPONSE_TOO_LARGE', 'SYNC_ABORTED'].includes(e.code) || /^SUPPLIER_HTTP_5\d\d$/.test(e.code)) return 'Chưa thể cập nhật số dư từ nhà cung cấp. Vui lòng thử lại sau.';
   if (e.code === 'AUTH_PROVIDER_MALFORMED_RESPONSE') return 'Tạm thời không thể xác minh đăng nhập. Hãy thử lại sau ít phút; nếu vẫn lỗi, liên hệ người quản trị.';
   if (e.code === 'AUTH_PROVIDER_UNAVAILABLE' || e.code === 'AUTH_PROVIDER_UNCONFIGURED' || e.code === 'AUTH_DATABASE_UNAVAILABLE' || e.code === 'BACKEND_MEMBERSHIP_CHECK_FAILED') return 'Tạm thời không thể xác minh quyền quản trị. Hãy thử lại sau ít phút.';
   if (e.code === 'payment_processing_disabled' || e.code === 'PAYMENT_RUNTIME_DISABLED') return 'Thanh toán hiện chưa sẵn sàng. Kiểm tra cấu hình trước khi thử lại.';

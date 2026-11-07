@@ -185,16 +185,91 @@ export class CatalogSync {
   async drain(): Promise<void> {
     await Promise.all([...this.active]);
   }
+  /** Manual wallet check: reuse BALANCE persistence without depending on a worker. */
+  async refreshBalance(actor: string): Promise<void> {
+    const task = this.refreshBalanceNow(actor);
+    this.active.add(task);
+    try {
+      await task;
+    } finally {
+      this.active.delete(task);
+    }
+  }
+  private async refreshBalanceNow(actor: string): Promise<void> {
+    if (this.abort.signal.aborted) throw new CatalogError('SYNC_SHUTTING_DOWN', 503);
+    const client = await this.pool.connect();
+    let locked = false;
+    try {
+      locked = (
+        await client.query('SELECT pg_try_advisory_lock($1,hashtext(current_schema())) AS locked', [
+          lockId,
+        ])
+      ).rows[0].locked as boolean;
+      if (!locked) throw new CatalogError('SYNC_ALREADY_RUNNING');
+      if (
+        (
+          await client.query(
+            "SELECT 1 FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING') LIMIT 1",
+          )
+        ).rowCount
+      )
+        throw new CatalogError('SYNC_ALREADY_RUNNING');
+      // Shared DB cooldown also covers another API process and failed requests.
+      if (
+        (
+          await client.query(
+            "SELECT 1 FROM catalog_sync_runs WHERE kind='BALANCE' AND started_at > clock_timestamp()-interval '10 seconds' LIMIT 1",
+          )
+        ).rowCount
+      )
+        throw new CatalogError('WALLET_REFRESH_RATE_LIMITED', 429);
+      // Holding the same lock as the worker proves any unqueued RUNNING row is orphaned.
+      await client.query(
+        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp() WHERE status='RUNNING'",
+      );
+      const id = (
+        await client.query(
+          "INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES('BALANCE',$1,'manual') RETURNING id",
+          [actor],
+        )
+      ).rows[0].id as string;
+      await client.query(
+        "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('CATALOG_SYNC_REQUESTED','catalog_sync_run',$1,$2,jsonb_build_object('kind','BALANCE'))",
+        [id, actor],
+      );
+      await this.execute(client, id, { kind: 'BALANCE' }, Math.min(this.policy.timeoutMs, 20000));
+      const run = (await client.query('SELECT status,error_code FROM catalog_sync_runs WHERE id=$1', [id]))
+        .rows[0];
+      if (run?.status !== 'SUCCEEDED')
+        throw new CatalogError(
+          run?.error_code ?? 'SUPPLIER_BALANCE_REFRESH_FAILED',
+          ['SUPPLIER_TIMEOUT', 'SYNC_ABORTED'].includes(run?.error_code) ? 504 : 502,
+        );
+    } finally {
+      if (locked)
+        await client
+          .query('SELECT pg_advisory_unlock($1,hashtext(current_schema()))', [lockId])
+          .catch(() => {});
+      client.release();
+    }
+  }
   async close(): Promise<void> {
     this.abort.abort();
     await this.drain();
   }
-  private async execute(client: PoolClient, id: string, input: SyncInput): Promise<void> {
-    const signal = AbortSignal.any([this.abort.signal, AbortSignal.timeout(this.policy.timeoutMs)]);
+  private async execute(
+    client: PoolClient,
+    id: string,
+    input: SyncInput,
+    timeoutMs = this.policy.timeoutMs,
+  ): Promise<void> {
+    const signal = AbortSignal.any([this.abort.signal, AbortSignal.timeout(timeoutMs)]);
     let inTransaction = false;
     try {
       if (input.kind === 'BALANCE') {
         const balance = await this.source.balance(signal);
+        if (!Number.isSafeInteger(balance) || balance < 0)
+          throw new SupplierHttpError(0, 'invalid_schema');
         signal.throwIfAborted();
         await client.query('BEGIN');
         inTransaction = true;

@@ -109,6 +109,7 @@ export interface AdminDataProvider {
     options?: RequestOptions,
   ): Promise<CatalogProductDto>;
   getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
+  refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
   getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]>;
   triggerCatalogSync(
@@ -327,6 +328,13 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   async getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto> {
     return this.fetchApi<CatalogWalletDto>('supplier/wallet', { signal: options?.signal });
+  }
+  async refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto> {
+    return this.fetchApi<CatalogWalletDto>('supplier/wallet/refresh', {
+      method: 'POST',
+      body: '{}',
+      signal: options?.signal,
+    });
   }
 
   async getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto> {

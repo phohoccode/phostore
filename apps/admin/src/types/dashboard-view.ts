@@ -113,7 +113,7 @@ export interface AdminWalletInfo {
   supplierBalanceVnd: CurrencyVnd | null;
   supplierBalanceCheckedAt: string | null;
   lowBalanceThresholdVnd: CurrencyVnd;
-  isLowBalance: boolean;
+  isLowBalance: boolean | null;
   // P02 UI extensions
   balanceFreshness?: BalanceFreshness;
   lastKnownGoodBalanceVnd?: CurrencyVnd | null;
