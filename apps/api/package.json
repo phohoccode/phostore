@@ -20,6 +20,7 @@
     "@sumistore/database": "workspace:*",
     "@sumistore/config": "workspace:*",
     "@sumistore/contracts": "workspace:*",
+    "@sumistore/customer": "workspace:*",
     "@sumistore/security": "workspace:*",
     "@sumistore/shared": "workspace:*",
     "fastify": "^5.2.1",
@@ -28,7 +29,6 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@sumistore/customer": "workspace:*",
     "@sumistore/sumistore": "workspace:*",
     "tsx": "^4.19.2",
     "@types/pg": "^8.11.11",

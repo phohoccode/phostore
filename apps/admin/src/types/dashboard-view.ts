@@ -160,7 +160,7 @@ export interface AdminSettings {
 export interface ChartDataPoint {
   time: string;
   revenue: number;
-  profit: number;
+  profit: number | null;
   orders: number;
 }
 

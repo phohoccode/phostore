@@ -235,6 +235,7 @@ export class AdminServerClient {
     path: string,
     session?: AdminSession,
     body?: unknown,
+    timeoutMs = this.timeoutMs,
   ): Promise<T> {
     let current = session ?? (await requireAdmin(this.options.session));
     const url = new URL(path.replace(/^\//, ''), `${this.origin.toString().replace(/\/$/, '')}/`);
@@ -247,7 +248,7 @@ export class AdminServerClient {
           method,
           redirect: 'error',
           cache: 'no-store',
-          signal: AbortSignal.timeout(this.timeoutMs),
+          signal: AbortSignal.timeout(timeoutMs),
           headers: {
             accept: 'application/json',
             authorization: `Bearer ${current.accessToken}`,
@@ -410,8 +411,25 @@ export class AdminServerClient {
   async getOverview(input: AdminOverviewQuery = {}): Promise<AdminOverviewDto> {
     return this.get(`/admin/overview${queryString(input)}`);
   }
+  async getRevenueTimeline(range: string = 'today'): Promise<import('@sumistore/contracts').OverviewTimeline> {
+    return this.get(`/admin/overview/revenue-timeline${queryString({ range })}`);
+  }
   async getSettings(): Promise<AdminSettingsDto> {
     return this.get('/admin/settings');
+  }
+  async getBotContent(): Promise<import('@sumistore/contracts').BotContentDto> { return this.get('/admin/bot-content'); }
+  async getBotCommands(): Promise<import('@sumistore/contracts').BotCommandsDto> { return this.get('/admin/bot-commands'); }
+  async updateBotContent(input: import('@sumistore/contracts').BotContentPatch): Promise<import('@sumistore/contracts').BotContentDto> {
+    return this.request('PATCH', '/admin/bot-content', undefined, input);
+  }
+  async resetBotContent(input: import('@sumistore/contracts').BotContentReset): Promise<import('@sumistore/contracts').BotContentDto> {
+    return this.request('POST', '/admin/bot-content/reset', undefined, input);
+  }
+  async previewBotContent(input: import('@sumistore/contracts').BotContentPreview): Promise<{ example: true; label: string; parseMode: 'plain_text'; text: string }> {
+    return this.request('POST', '/admin/bot-content/preview', undefined, input);
+  }
+  async syncBotCommands(input: { revision: number }): Promise<import('@sumistore/contracts').BotCommandsDto> {
+    return this.request('POST', '/admin/bot-commands/sync', undefined, input, 30000);
   }
   async updateSettings(patch: AdminSettingsPatch): Promise<AdminSettingsDto> {
     if (typeof patch.salesMaintenance !== 'boolean')

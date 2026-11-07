@@ -5,6 +5,7 @@ export type FeedbackKind = 'success' | 'error' | 'info' | 'warning';
 export type AdminActionKey =
   | 'login' | 'logout' | 'session'
   | 'productSave' | 'productPublish' | 'catalogSync' | 'settingsSave'
+  | 'botContentSave' | 'botCommandsSync' | 'botContentReset'
   | 'clipboard' | 'generic';
 
 export interface NormalizedAdminError {
@@ -76,6 +77,11 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'AUTH_PROVIDER_UNAVAILABLE' || e.code === 'AUTH_PROVIDER_UNCONFIGURED' || e.code === 'AUTH_DATABASE_UNAVAILABLE' || e.code === 'BACKEND_MEMBERSHIP_CHECK_FAILED') return 'Tạm thời không thể xác minh quyền quản trị. Hãy thử lại sau ít phút.';
   if (e.code === 'payment_processing_disabled' || e.code === 'PAYMENT_RUNTIME_DISABLED') return 'Thanh toán hiện chưa sẵn sàng. Kiểm tra cấu hình trước khi thử lại.';
   if (e.code === 'INVALID_QUERY') return 'Không thể tải kết quả theo bộ lọc này. Hãy kiểm tra điều kiện lọc.';
+  if (e.code === 'BOT_CONTENT_REVISION_CONFLICT') return 'Nội dung Bot đã có thay đổi mới từ phiên khác. Hãy tải lại để xem bản cập nhật.';
+  if (e.code === 'BOT_CONTENT_UNSAFE_TEXT') return 'Văn bản chứa ký tự không an toàn (không dùng thẻ HTML <>, ký tự điều khiển hoặc xuống dòng trong mô tả lệnh).';
+  if (e.code === 'BOT_CONTENT_INVALID_VARIABLE') return 'Biến thay thế không hợp lệ. Chỉ sử dụng biến được hỗ trợ (ví dụ {storeName}).';
+  if (e.code === 'BOT_CONTENT_INVALID_FIELD') return 'Trường nội dung không hợp lệ hoặc vượt quá độ dài cho phép.';
+  if (e.code === 'TELEGRAM_SYNC_FAILED') return 'Đồng bộ lệnh lên Telegram thất bại. Kiểm tra kết nối Telegram Bot và thử lại.';
   if (e.statusCode === 400) return 'Thông tin chưa hợp lệ. Hãy kiểm tra các trường đã nhập.';
   if (e.code === 'SYNC_FAILED') return 'Chưa thể đồng bộ danh mục. Kiểm tra kết nối nhà cung cấp trước khi thử lại.';
   if (e.code === 'SYNC_TIMEOUT' || e.code === 'SYNC_TRACKING_STOPPED') return 'Chưa xác định kết quả đồng bộ. Hãy tải lại trạng thái trước khi bắt đầu tiến trình mới.';
@@ -94,6 +100,9 @@ export function actionSuccess(action: AdminActionKey, context?: string): { title
   if (action === 'productSave') return { title: 'Đã lưu thay đổi sản phẩm', description: context || 'Thông tin mới đã được lưu.' };
   if (action === 'catalogSync') return { title: 'Đồng bộ danh mục hoàn tất', description: context };
   if (action === 'settingsSave') return { title: 'Đã lưu cấu hình', description: 'Thiết lập mới đã được máy chủ xác nhận.' };
+  if (action === 'botContentSave') return { title: 'Đã lưu nội dung Bot', description: context || 'Các thay đổi đã được lưu vào cơ sở dữ liệu.' };
+  if (action === 'botCommandsSync') return { title: 'Đã đồng bộ lệnh Telegram', description: context || 'Menu lệnh trên Bot Telegram đã được cập nhật thành công.' };
+  if (action === 'botContentReset') return { title: 'Đã khôi phục mặc định', description: context || 'Nội dung đã được trả về giá trị ban đầu.' };
   if (action === 'clipboard') return { title: 'Đã sao chép', description: 'Bạn có thể dán thông tin vào nơi cần dùng.' };
   return { title: context || 'Đã hoàn tất thao tác' };
 }

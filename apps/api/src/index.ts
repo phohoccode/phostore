@@ -8,6 +8,8 @@ import { AdminReadRepository } from './admin-read-model.js';
 import { describeDatabase } from '@sumistore/database';
 import { bootstrapAdminOwner } from './admin-bootstrap.js';
 import { createAdminSettingsStore } from './admin-settings.js';
+import { BotContentStore } from '@sumistore/customer';
+import { BotContentService } from './bot-content-routes.js';
 
 loadEnvFile();
 const env = parseEnv();
@@ -58,6 +60,18 @@ const checkDatabase = catalog
   : undefined;
 const settings = createAdminSettingsStore(catalog?.pool, env);
 const app = createApi({
+  ...(catalog
+    ? {
+        botContent: new BotContentService(
+          new BotContentStore(catalog.pool, {
+            'store.name': env.STORE_DISPLAY_NAME,
+            'support.instructions': env.STORE_SUPPORT_TEXT,
+            ...(env.STORE_TERMS_TEXT ? { 'terms.body': env.STORE_TERMS_TEXT } : {}),
+          }),
+          env.TELEGRAM_BOT_TOKEN,
+        ),
+      }
+    : {}),
   ...(catalog ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
   ...(catalog
     ? { adminRead: new AdminReadRepository(catalog.pool, env.SUPPLIER_DATA_MAX_AGE_SECONDS) }

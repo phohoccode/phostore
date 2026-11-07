@@ -1,6 +1,11 @@
 import { customerOrderStatusLabels, customerFrontendOrigin } from '@sumistore/customer';
 import { InlineKeyboard } from 'grammy';
 import type { MessageEntity } from 'grammy/types';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { renderBotText, type BotContentValues } from '@sumistore/contracts';
+export const contentContext = new AsyncLocalStorage<BotContentValues>();
+const copy = (key: string, variables: BotContentValues = {}) =>
+  renderBotText(contentContext.getStore() ?? {}, key, variables);
 import type {
   CustomerCategory,
   CustomerProduct,
@@ -29,21 +34,21 @@ export const vnd = (n: number) =>
   }).format(n);
 export function homeKeyboard() {
   return new InlineKeyboard()
-    .text('🛍 Sản phẩm', 'cats:1')
-    .text('📦 Đơn hàng', 'orders')
+    .text(copy('menu.productsLabel'), 'cats:1')
+    .text(copy('menu.ordersLabel'), 'orders')
     .row()
-    .text('💬 Hỗ trợ', 'support')
-    .text('ℹ️ Hướng dẫn', 'help');
+    .text(copy('menu.supportLabel'), 'support')
+    .text(copy('menu.helpLabel'), 'help');
 }
 export function navigation(back = 'cats:1') {
-  return new InlineKeyboard().text('⬅️ Quay lại', back).text('🏠 Menu chính', 'home');
+  return new InlineKeyboard().text('⬅️ Quay lại', back).text(copy('menu.homeLabel'), 'home');
 }
 export const home = (content: StoreContent): Screen => ({
-  text: `👋 Chào mừng đến ${clip(content.name, 80)}!\n\nChọn danh mục để xem sản phẩm, số lượng và tổng tiền hoặc tra cứu đơn hàng của bạn.`,
+  text: `${copy('welcome.title', { storeName: clip(contentContext.getStore()?.['store.name'] ?? content.name, 80) })}\n\n${copy('welcome.body')}`,
   keyboard: homeKeyboard(),
 });
 export const empty = (): Screen => ({
-  text: '🛍 Cửa hàng đang chuẩn bị danh mục sản phẩm.\nHiện chưa có sản phẩm sẵn sàng. Bạn có thể quay lại sau hoặc liên hệ hỗ trợ.',
+  text: copy('catalog.empty'),
   keyboard: navigation('home'),
 });
 export function categories(items: CustomerCategory[], page: number): Screen {
@@ -146,7 +151,7 @@ export function confirmation(
   };
 }
 export const expiredDraft = (): Screen => ({
-  text: 'Phiên chọn số lượng đã hết hạn hoặc nút đã cũ. Vui lòng chọn lại sản phẩm.',
+  text: copy('errors.draftExpired'),
   keyboard: navigation(),
 });
 export const wallet = (): Screen => ({
@@ -160,32 +165,38 @@ export function preview(p: CustomerPreview, testQr = false): Screen {
   };
 }
 export const unavailable = (): Screen => ({
-  text: 'Sản phẩm không còn sẵn sàng hoặc nút đã cũ. Vui lòng chọn lại từ danh mục.',
+  text: copy('errors.stale'),
   keyboard: navigation('cats:1'),
 });
 export const help = (testQr = false): Screen => ({
-  text: `ℹ️ Hướng dẫn\n\n1. Chọn 🛍 Sản phẩm và danh mục.\n2. Xem thông tin, giá bán và tình trạng hàng.\n3. Bấm Mua ngay, chọn số lượng và kiểm tra tổng tiền.\n4. Khi nút Thanh toán sẵn sàng, làm theo hướng dẫn trên đơn.${testQr ? '\n🧪 QR TEST không dùng để chuyển khoản.' : ''}\n\nChỉ thanh toán QR của đúng đơn và trong thời hạn. Đơn được cập nhật sau khi xác nhận thanh toán. Không chuyển khoản theo yêu cầu từ tin nhắn lạ.\nDùng /orders để xem đơn của bạn, /support để được hỗ trợ, /terms để đọc điều khoản.`,
+  text: `${copy('help.body')}${testQr ? '\nQR TEST không dùng để chuyển khoản.' : ''}\n\nChỉ thanh toán QR của đúng đơn và trong thời hạn. Không gửi mật khẩu hay OTP; không chuyển khoản theo tin nhắn lạ.`,
   keyboard: navigation('home'),
 });
 export const support = (content: StoreContent, payment = false): Screen => ({
-  text: `${payment ? '💬 Hỗ trợ thanh toán' : '💬 Hỗ trợ khách hàng'}\n\n${clip(content.support, 300)}\n${payment ? 'Nếu đã chuyển khoản nhưng đơn chưa cập nhật, hãy cung cấp mã đơn cho hỗ trợ và không thanh toán lại; không gửi mật khẩu, OTP hay thông tin thẻ.' : 'Vui lòng mô tả vấn đề và mã đơn nếu có. Không gửi mật khẩu, OTP hay thông tin thẻ.'}`,
+  text: `${copy(payment ? 'support.paymentTitle' : 'support.title')}\n\n${clip(contentContext.getStore()?.['support.instructions'] ?? content.support, 600)}\n${payment ? 'Nếu đã chuyển khoản nhưng đơn chưa cập nhật, hãy cung cấp mã đơn cho hỗ trợ và không thanh toán lại; không gửi mật khẩu, OTP hay thông tin thẻ.' : 'Vui lòng mô tả vấn đề và mã đơn nếu có. Không gửi mật khẩu, OTP hay thông tin thẻ.'}`,
   keyboard: navigation('home'),
 });
 export const terms = (content: StoreContent): Screen => ({
-  text: `📋 Điều khoản cửa hàng\n\n${clip(content.terms, 2600)}\n\nTheo dõi trạng thái thanh toán và xử lý tại Đơn hàng. Liên hệ hỗ trợ kèm mã đơn nếu cần.`,
+  text: `📋 Điều khoản cửa hàng\n\n${clip(contentContext.getStore()?.['terms.body'] ?? content.terms, 2600)}\n\nTheo dõi trạng thái thanh toán và xử lý tại Đơn hàng. Liên hệ hỗ trợ kèm mã đơn nếu cần.`,
   keyboard: navigation('home'),
 });
 export function orders(
   items: CustomerOrder[],
   links: Record<string, string> = {},
   copyLinks = false,
+  pagination?: { page: number; hasNext: boolean },
 ): Screen {
   if (!items.length)
     return {
-      text: '📦 Bạn chưa có đơn hàng được ghi nhận.\nChọn sản phẩm và số lượng để bắt đầu.',
-      keyboard: navigation('home'),
+      text:
+        pagination && pagination.page > 1
+          ? 'Trang này không còn đơn hàng. Quay lại trang trước.'
+          : copy('orders.empty'),
+      keyboard: navigation(
+        pagination && pagination.page > 1 ? `orders:${pagination.page - 1}` : 'home',
+      ),
     };
-  let text = '✨ ĐƠN MUA GẦN ĐÂY\n';
+  let text = `${copy('orders.title')}${pagination ? ` · ${pagination.page}` : ''}\n`;
   const entities: MessageEntity[] = [];
   const date = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -219,25 +230,55 @@ export function orders(
         entities.push({
           type: 'text_link',
           offset: text.length,
-          length: 'Mở đơn'.length,
+          length: copy('orders.openLabel').length,
           url: link,
         });
-        text += 'Mở đơn';
+        text += copy('orders.openLabel');
       }
     }
     text += `\n  Trạng thái: ${customerOrderStatusLabels[o.state]}\n  Thành tiền: ${vnd(o.amountVnd)} · SL: ${o.quantity}\n  Thời gian: ${date.format(new Date(o.createdAt)).replace(',', '')}\n`;
+    if (pagination && o.paymentState) {
+      const labels: Record<string, string> = {
+        PAID: 'Đã thanh toán',
+        PENDING_PAYMENT: 'Chờ thanh toán',
+        PAYMENT_EXPIRED: 'Hết hạn',
+        PAYMENT_MISMATCH: 'Sai lệch',
+        PAYMENT_RECONCILING: 'Đối soát',
+        NOT_QUEUED: 'Chưa mua',
+        QUEUED: 'Chờ mua',
+        PURCHASING: 'Đang mua',
+        PURCHASED: 'Đã mua',
+        PURCHASE_FAILED: 'Mua thất bại',
+        RECONCILING: 'Đối soát',
+        NOT_READY: 'Chưa giao',
+        DELIVERING: 'Đang giao',
+        DELIVERED: 'Đã giao',
+        DELIVERY_FAILED: 'Giao thất bại',
+        DELIVERY_UNCERTAIN: 'Cần xác minh giao',
+      };
+      text += `  Thanh toán: ${labels[o.paymentState] ?? 'Cần hỗ trợ'} · Mua: ${labels[o.purchaseState ?? ''] ?? 'Cần hỗ trợ'} · Giao: ${labels[o.fulfillmentState ?? ''] ?? 'Cần hỗ trợ'}\n`;
+    }
   }
   text += copyLinks
     ? '\nTelegram không nhận link này. Sao chép link để mở trong trình duyệt. Link localhost chỉ dùng trên máy chạy website.'
-    : '\nBấm Mở đơn để xem trạng thái và tải sản phẩm (nếu đã giao).';
+    : `\n${copy('orders.footer')}`;
+  if (pagination && items.some((o) => o.state === 'PENDING_PAYMENT'))
+    text += `\n${copy('orders.pendingHint')}`;
+  if (pagination && items.some((o) => o.state === 'DELIVERED'))
+    text += `\n${copy('orders.deliveredHint')}`;
   if (!Object.keys(links).length)
     text += '\nTrang xem đơn đang được cấu hình. Vui lòng dùng /support nếu cần hỗ trợ.';
-  else
-    text += '\nLink dùng một lần trong 10 phút. Lấy danh sách mới sẽ vô hiệu hóa link cũ.';
+  else text += '\nLink dùng một lần trong 10 phút. Lấy danh sách mới sẽ vô hiệu hóa link cũ.';
   if (text.length > 4096) throw new Error('ORDER_LIST_TOO_LONG');
-  return { text, keyboard: navigation('home'), entities };
+  const keyboard = new InlineKeyboard();
+  if (pagination && pagination.page > 1)
+    keyboard.text('⬅️ Trang trước', `orders:${pagination.page - 1}`);
+  if (pagination?.hasNext && pagination.page < 10000)
+    keyboard.text('Trang sau ➡️', `orders:${pagination.page + 1}`);
+  keyboard.row().text(copy('menu.supportLabel'), 'support').text(copy('menu.homeLabel'), 'home');
+  return { text, keyboard, entities };
 }
 export const errorScreen = (): Screen => ({
-  text: 'Cửa hàng tạm thời chưa tải được thông tin. Vui lòng thử lại sau hoặc dùng /support.',
+  text: copy('errors.generic'),
   keyboard: navigation('home'),
 });

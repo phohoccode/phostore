@@ -126,6 +126,9 @@ importers:
       '@sumistore/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@sumistore/customer':
+        specifier: workspace:*
+        version: link:../../packages/customer
       '@sumistore/database':
         specifier: workspace:*
         version: link:../../packages/database
@@ -157,9 +160,6 @@ importers:
         specifier: ^3.24.1
         version: 3.25.76
     devDependencies:
-      '@sumistore/customer':
-        specifier: workspace:*
-        version: link:../../packages/customer
       '@sumistore/sumistore':
         specifier: workspace:*
         version: link:../../packages/sumistore
@@ -178,6 +178,9 @@ importers:
       '@sumistore/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@sumistore/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@sumistore/customer':
         specifier: workspace:*
         version: link:../../packages/customer

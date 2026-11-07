@@ -1,4 +1,6 @@
 import type { Pool } from 'pg';
+import { readRevenueTimeline } from './revenue-timeline.js';
+import type { OverviewTimelineRange } from '@sumistore/contracts';
 import type {
   AdminCustomerDetail,
   AdminCustomerDto,
@@ -225,6 +227,9 @@ const orderSelect = `
   LEFT JOIN payment_intents i ON i.order_id=o.id`;
 
 export class AdminReadRepository {
+  revenueTimeline(range: OverviewTimelineRange) {
+    return readRevenueTimeline(this.pool, range);
+  }
   constructor(
     private readonly pool: Pool,
     private readonly maxAgeSeconds = 60,

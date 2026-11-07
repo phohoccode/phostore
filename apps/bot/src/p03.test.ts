@@ -13,6 +13,7 @@ import { createBot, registerMenu, BOT_COMMANDS, type BotRuntimeOptions } from '.
 import { pollingLock } from './polling-lock.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
 import { paymentCaption, paymentKeyboard } from './payments.js';
+import { BotContentCache, BotContentStore, CustomerOrderAccess } from '@sumistore/customer';
 import * as ui from './presenters.js';
 import { PaymentEngine } from '@sumistore/payments';
 import {
@@ -209,7 +210,7 @@ async function draftAction(s: ReturnType<typeof setup>, action: string, user = 1
   return d;
 }
 
-test('registered command menu matches handlers, aliases work and unsupported wallet is truthful', async () => {
+test('registered command menu matches handlers, aliases work and retired wallet commands stay removed', async () => {
   const s = setup();
   await registerMenu(s.bot);
   assert.deepEqual(
@@ -220,10 +221,14 @@ test('registered command menu matches handlers, aliases work and unsupported wal
     type: 'commands',
   });
   for (const item of BOT_COMMANDS) await s.bot.handleUpdate(command(`/${item.command}`));
-  for (const name of ['nap', 'sodu', 'danhmuc', 'cancel'])
+  for (const name of ['products', 'cancel'])
     await s.bot.handleUpdate(command(`/${name}`));
-  assert.equal(s.texts().length, BOT_COMMANDS.length + 4);
-  assert.ok(s.texts().some((t) => t.includes('chưa hỗ trợ ví')));
+  assert.equal(s.texts().length, BOT_COMMANDS.length + 2);
+  assert.equal(BOT_COMMANDS.length, 9);
+  assert.ok(BOT_COMMANDS.every(c => !['nap', 'sodu'].includes(c.command)));
+  const count = s.texts().length;
+  for (const name of ['nap', 'sodu']) await s.bot.handleUpdate(command(`/${name}`));
+  assert.equal(s.texts().length, count);
 });
 
 test('ordinary text outside quantity entry is ignored and unavailable payment has no dead button', async () => {
@@ -1014,4 +1019,81 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
   }
   assert.equal(requests.length, 5);
   assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 5);
+});
+
+test('P12 paginated orders, per-update content, secure links and owner isolation', async () => {
+  await repo.ensureCustomer('101');
+  await repo.ensureCustomer('202');
+  for (let i = 0; i < 12; i++) {
+    await db.pool.query(
+      `INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,owner_telegram_snapshot,product_title_snapshot,created_at,payment_state)
+      SELECT $1,id,2,25000,$2,'Owner product',now()-($3::int*interval '1 minute'),$4 FROM customers WHERE telegram_user_id=$2`,
+      [`P12-${i}`, '101', i, i === 1 ? 'PAID' : i === 2 ? 'PAYMENT_EXPIRED' : 'PENDING_PAYMENT'],
+    );
+  }
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,owner_telegram_snapshot) SELECT 'PRIVATE-OTHER',id,1,1000,'202' FROM customers WHERE telegram_user_id='202'",
+  );
+  await db.pool.query(
+    "INSERT INTO admin_users(auth_subject,role) VALUES('p12-owner','OWNER') ON CONFLICT DO NOTHING",
+  );
+  const store = new BotContentStore(db.pool);
+  const current = await store.read();
+  await store.update(
+    {
+      revision: current.revision,
+      values: { 'orders.title': 'Danh sách đã chỉnh', 'orders.openLabel': 'Xem đơn' },
+    },
+    'p12-owner',
+  );
+  const cache = new BotContentCache(store);
+  const access = new CustomerOrderAccess(db.pool, 'https://shop.example.com');
+  const s = setup({
+    loadContent: () => cache.get(),
+    orderLinks: (owner, codes) => access.issueLinks(owner, codes),
+  });
+  await s.bot.handleUpdate(command('/orders'));
+  assert.match(s.texts()[0]!, /Danh sách đã chỉnh/);
+  assert.match(s.texts()[0]!, /Thanh toán: Đã thanh toán/);
+  assert.match(s.texts()[0]!, /Hết hạn/);
+  assert.doesNotMatch(s.texts()[0]!, /PRIVATE-OTHER|P12-5|token=|password/);
+  let message = s.calls.find((c) => c.method === 'sendMessage')!;
+  const entities = message.payload.entities as Array<{
+    offset: number;
+    length: number;
+    url: string;
+  }>;
+  assert.equal(entities.length, 5);
+  assert.equal(
+    String(message.payload.text).slice(
+      entities[0]!.offset,
+      entities[0]!.offset + entities[0]!.length,
+    ),
+    'Xem đơn',
+  );
+  const token = new URL(entities[0]!.url).hash.slice('#token='.length);
+  const session = await access.redeem(token, undefined, 'isolated-test');
+  const detail = await access.detail(session.sessionToken, 'P12-0');
+  assert.equal(detail.zipAvailable, false);
+  await assert.rejects(access.detail(session.sessionToken, 'PRIVATE-OTHER'), /NOT_FOUND/);
+  await assert.rejects(access.redeem(token, undefined, 'isolated-test'), /LINK_EXPIRED/);
+  await s.bot.handleUpdate(callback('orders:2'));
+  assert.match(s.texts().at(-1)!, /P12-5/);
+  assert.doesNotMatch(s.texts().at(-1)!, /P12-0|PRIVATE-OTHER/);
+  await s.bot.handleUpdate(callback('orders:3'));
+  assert.match(s.texts().at(-1)!, /P12-11/);
+  const duplicate = callback('orders:4');
+  await s.bot.handleUpdate(duplicate);
+  assert.match(s.texts().at(-1)!, /không còn đơn/);
+  const n = s.texts().length;
+  await s.bot.handleUpdate(duplicate);
+  assert.equal(s.texts().length, n);
+  assert.ok(s.calls.filter((c) => c.method === 'answerCallbackQuery').length >= 4);
+  await s.bot.handleUpdate(callback('orders:99999'));
+  assert.match(s.texts().at(-1)!, /nút đã cũ/);
+  message = s.calls.filter((c) => ['sendMessage', 'editMessageText'].includes(c.method)).at(-1)!;
+  assert.equal(message.payload.parse_mode, undefined);
+  for (const call of s.calls) {
+    if (typeof call.payload.text === 'string') assert.ok(call.payload.text.length <= 4096);
+  }
 });

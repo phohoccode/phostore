@@ -26,13 +26,14 @@ export type {
   CustomerOrder,
   CustomerPreview,
 } from '@sumistore/contracts';
+export { BotContentStore, BotContentCache } from './bot-content.js';
 export type CustomerReadRepository = {
   ensureCustomer(telegramUserId: string): Promise<void>;
   claimUpdate(updateId: number, payloadHash: string): Promise<boolean>;
   categories(): Promise<CustomerCategory[]>;
   products(categoryToken: string | null, page: number): Promise<CustomerProductPage>;
   product(token: string): Promise<CustomerProduct | null>;
-  orders(telegramUserId: string): Promise<CustomerOrder[]>;
+  orders(telegramUserId: string, page?: number, pageSize?: number): Promise<CustomerOrder[]>;
   drafts?: ShoppingDraftRepository;
 };
 export type CustomerRepositoryOptions = {
@@ -260,11 +261,20 @@ export class CustomerRepository implements CustomerReadRepository {
       stockQty: Number(r.stock_qty),
     };
   }
-  async orders(telegramUserId: string): Promise<CustomerOrder[]> {
+  async orders(telegramUserId: string, page = 1, pageSize = 10): Promise<CustomerOrder[]> {
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      page > 10000 ||
+      !Number.isInteger(pageSize) ||
+      pageSize < 1 ||
+      pageSize > 10
+    )
+      throw new Error('INVALID_ORDER_PAGE');
     if (!/^[0-9]{1,30}$/.test(telegramUserId)) return [];
     const rows = await this.pool.query(
-      `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.created_at,o.payment_mode,COALESCE(o.product_title_snapshot,CASE WHEN ${titleApproved} THEN s.display_name END) AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id WHERE c.telegram_user_id=$1 AND (o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot=$1) ORDER BY o.created_at DESC,o.id DESC LIMIT 10`,
-      [telegramUserId],
+      `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.created_at,o.payment_mode,COALESCE(o.product_title_snapshot,CASE WHEN ${titleApproved} THEN s.display_name END) AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id WHERE c.telegram_user_id=$1 AND (o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot=$1) ORDER BY o.created_at DESC,o.id DESC LIMIT $2 OFFSET $3`,
+      [telegramUserId, pageSize, (page - 1) * pageSize],
     );
     return rows.rows.map((r) => {
       const unit = money(r.sale_price_snapshot_vnd);
@@ -276,6 +286,9 @@ export class CustomerRepository implements CustomerReadRepository {
         productTitle:
           (r.payment_mode === 'TEST' ? '[TEST] ' : '') + String(r.display_name ?? 'Sản phẩm'),
         quantity: Number(r.quantity),
+        paymentState: String(r.payment_state),
+        purchaseState: String(r.purchase_state),
+        fulfillmentState: String(r.fulfillment_state),
         amountVnd: Number(total),
         state: customerOrderState(
           r as { payment_state: string; purchase_state: string; fulfillment_state: string },

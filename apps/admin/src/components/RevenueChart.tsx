@@ -81,14 +81,14 @@ export function RevenueChart({ data }: RevenueChartProps) {
                     <div className="flex items-center justify-between gap-4">
                       <span className="flex items-center gap-1.5 text-slate-500">
                         <span className="w-2 h-2 rounded-full bg-sky-500" />
-                        Lợi nhuận gộp:
+                        Lợi nhuận gộp ước tính:
                       </span>
                       <span className="font-bold text-brand-700">
-                        {formatCurrencyVnd(pData.profit)}
+                        {formatCurrencyVnd(pData.profit, 'Chưa xác định giá vốn')}
                       </span>
                     </div>
                     <div className="pt-1 border-t border-slate-100 text-[11px] text-slate-400">
-                      Tổng tích lũy: {pData.orders} đơn
+                      Đã thanh toán: {pData.orders} đơn
                     </div>
                   </div>
                 );
@@ -108,7 +108,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
           <Area
             type="monotone"
             dataKey="profit"
-            name="Lợi nhuận gộp"
+            name="Lợi nhuận gộp ước tính"
             stroke="#0EA5E9"
             strokeWidth={2}
             fillOpacity={1}

@@ -13,6 +13,7 @@ import * as ui from './presenters.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
 import { PaymentError, type PaymentEngine } from '@sumistore/payments';
 import { showPayment, paymentCaption, paymentKeyboard } from './payments.js';
+import { botCommands, type BotContentValues } from '@sumistore/contracts';
 
 export type BotRuntimeOptions = {
   token: string;
@@ -28,6 +29,7 @@ export type BotRuntimeOptions = {
   rateLimit?: UserRateLimit;
   payments?: PaymentEngine;
   orderLinks?: (owner: string, publicCodes: string[]) => Promise<Record<string, string>>;
+  loadContent?: () => Promise<BotContentValues>;
 };
 export type BotRuntime = { bot: Bot; startPolling: () => Promise<void>; stopPolling: () => void };
 export const defaultContent: ui.StoreContent = {
@@ -36,25 +38,14 @@ export const defaultContent: ui.StoreContent = {
   terms:
     'Chỉ chọn sản phẩm phù hợp nhu cầu và đọc kỹ mô tả, thời hạn sử dụng, điều kiện bảo hành. Không chia sẻ thông tin tài khoản nhạy cảm. Chính sách xử lý lỗi và hoàn tiền được hỗ trợ xem xét theo từng đơn; không cam kết hoàn tiền tự động.',
 };
-export const BOT_COMMANDS = [
-  { command: 'start', description: 'Trang chủ' },
-  { command: 'menu', description: 'Menu cửa hàng' },
-  { command: 'danhmuc', description: 'Danh mục sản phẩm' },
-  { command: 'nap', description: 'Nạp tiền / thanh toán' },
-  { command: 'sodu', description: 'Xem số dư' },
-  { command: 'donhang', description: 'Đơn hàng của tôi' },
-  { command: 'orders', description: 'Tra cứu đơn hàng' },
-  { command: 'support', description: 'Hỗ trợ khách hàng' },
-  { command: 'paysupport', description: 'Hỗ trợ thanh toán' },
-  { command: 'help', description: 'Hướng dẫn sử dụng' },
-  { command: 'terms', description: 'Điều khoản cửa hàng' },
-];
-export async function registerMenu(bot: Bot): Promise<void> {
-  await telegramCall(() => bot.api.setMyCommands(BOT_COMMANDS));
+export const BOT_COMMANDS = botCommands();
+export async function registerMenu(bot: Bot, values: BotContentValues = {}): Promise<void> {
+  for (const type of ['default', 'all_private_chats'] as const)
+    await telegramCall(() => bot.api.setMyCommands(botCommands(values), { scope: { type } }));
   await telegramCall(() => bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }));
 }
 const callbacks =
-  /^(home|orders|support|help|terms|paysupport|cats:[1-9][0-9]{0,3}|list:(all|c[A-Za-z0-9_-]{18}):[1-9][0-9]{0,3}|(detail|qty):p[A-Za-z0-9_-]{18}|q:[A-Za-z0-9_-]{24}:[1-9][0-9]{0,6}:([1-5]|custom|change|pay)|pay(check|cancel|qr):[A-Za-z0-9_-]{24})$/;
+  /^(home|orders(?::[1-9][0-9]{0,4})?|support|help|terms|paysupport|cats:[1-9][0-9]{0,3}|list:(all|c[A-Za-z0-9_-]{18}):[1-9][0-9]{0,3}|(detail|qty):p[A-Za-z0-9_-]{18}|q:[A-Za-z0-9_-]{24}:[1-9][0-9]{0,6}:([1-5]|custom|change|pay)|pay(check|cancel|qr):[A-Za-z0-9_-]{24})$/;
 
 async function render(
   ctx: Context,
@@ -138,7 +129,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       if (!claimed) return;
       if (ctx.message?.text?.startsWith('/'))
         await drafts?.clear(String(ctx.from.id), String(ctx.chat.id));
-      await next();
+      const values = (await options.loadContent?.()) ?? {};
+      await ui.contentContext.run(values, next);
     } catch {
       console.error(
         JSON.stringify({
@@ -148,7 +140,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
           updateId: ctx.update.update_id,
         }),
       );
-      await show(ctx, ui.errorScreen()).catch(() => {});
+      const values = (await options.loadContent?.().catch(() => ({}))) ?? {};
+      await ui.contentContext.run(values, () => show(ctx, ui.errorScreen())).catch(() => {});
     }
   });
   const catalog = async (ctx: Context, page = 1) => {
@@ -164,15 +157,20 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     }
     await show(ctx, ui.categories(items, page));
   };
-  const myOrders = async (ctx: Context) => {
+  const myOrders = async (ctx: Context, page = 1) => {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 10000) return show(ctx, ui.unavailable());
     if (!options.repository) {
       await show(ctx, ui.errorScreen());
       return;
     }
     const owner = String(ctx.from!.id);
-    const orders = await options.repository.orders(owner);
+    const orders = await options.repository.orders(owner, page, 5);
+    const hasNext =
+      orders.length === 5 &&
+      page < 10000 &&
+      (await options.repository.orders(owner, page + 1, 5)).length > 0;
     let links: Record<string, string> = {};
-    if (options.orderLinks) {
+    if (options.orderLinks && orders.length) {
       try {
         links = await options.orderLinks(
           owner,
@@ -183,7 +181,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       }
     }
     try {
-      await show(ctx, ui.orders(orders, links));
+      await show(ctx, ui.orders(orders, links, false, { page, hasNext }));
     } catch (error) {
       // Telegram rejects some development URLs even though browsers accept them.
       // A confirmed 400 means no message was sent; retry as copyable text only.
@@ -199,7 +197,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             telegramStatus: 400,
           }),
         );
-        await show(ctx, ui.orders(orders, links, true));
+        await show(ctx, ui.orders(orders, links, true, { page, hasNext }));
         return;
       }
       console.error(
@@ -257,7 +255,6 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   });
   bot.command(['products', 'danhmuc'], (ctx) => catalog(ctx));
   bot.command(['orders', 'donhang'], (ctx) => myOrders(ctx));
-  bot.command(['nap', 'sodu'], (ctx) => show(ctx, ui.wallet()));
   bot.command('help', (ctx) => show(ctx, ui.help()));
   bot.command('support', (ctx) => show(ctx, ui.support(content)));
   bot.command('terms', (ctx) => show(ctx, ui.terms(content)));
@@ -292,7 +289,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       chat = String(ctx.chat!.id);
     if (!data.startsWith('q:') && !data.startsWith('pay')) await drafts?.clear(owner, chat);
     if (data === 'home') return show(ctx, ui.home(content));
-    if (data === 'orders') return myOrders(ctx);
+    if (data === 'orders' || data.startsWith('orders:'))
+      return myOrders(ctx, Number(data.split(':')[1] ?? 1));
     if (['support', 'help', 'terms', 'paysupport'].includes(data))
       return show(
         ctx,
@@ -423,7 +421,12 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         await bot.init();
         const webhook = await bot.api.getWebhookInfo();
         if (webhook.url) throw new Error('Telegram webhook is active; refusing to start polling');
-        await registerMenu(bot);
+        // Runtime content is saved independently of the explicit, audited Admin sync.
+        if (!options.loadContent) await registerMenu(bot);
+        else
+          await telegramCall(() =>
+            bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }),
+          );
         controller = new AbortController();
         let offset: number | undefined;
         let failures = 0;

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { KpiCard } from '@/components/KpiCard';
+import { RevenueTimeline } from '@/components/RevenueTimeline';
 import { OrdersTable } from '@/components/OrdersTable';
 import { BotHealthBadge } from '@/components/StatusBadge';
 import { DashboardLoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -290,6 +291,8 @@ export default function DashboardOverviewPage() {
                 </div>
               </div>
             </div>
+
+            <RevenueTimeline />
 
             {/* Recent Orders Section */}
             <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4">

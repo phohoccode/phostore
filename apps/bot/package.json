@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@sumistore/config": "workspace:*",
+    "@sumistore/contracts": "workspace:*",
     "@sumistore/customer": "workspace:*",
     "@sumistore/database": "workspace:*",
     "@sumistore/payments": "workspace:*",

@@ -20,6 +20,11 @@ import type {
   AdminOverviewDto,
   AdminSettingsDto,
   AdminSettingsPatch,
+  BotContentDto,
+  BotContentPatch,
+  BotContentReset,
+  BotContentPreview,
+  BotCommandsDto,
 } from '@sumistore/contracts';
 
 import type { AdminOverview } from '@/types/dashboard-view';
@@ -82,6 +87,7 @@ export type CatalogSyncInput =
 /* -------------------------------------------------------------------------- */
 
 export interface AdminDataProvider {
+  getRevenueTimeline(range: import('@sumistore/contracts').OverviewTimelineRange, options?: RequestOptions): Promise<import('@sumistore/contracts').OverviewTimeline>;
   // Catalog
   getCatalogCategories(options?: RequestOptions): Promise<CatalogCategory[]>;
   getCatalogProducts(
@@ -180,6 +186,17 @@ export interface AdminDataProvider {
   ): Promise<AdminOverview>;
   getSettings(options?: RequestOptions): Promise<AdminSettingsDto>;
   updateSettings(patch: AdminSettingsPatch, options?: RequestOptions): Promise<AdminSettingsDto>;
+
+  // Bot Content & Commands (P12)
+  getBotContent(options?: RequestOptions): Promise<BotContentDto>;
+  updateBotContent(patch: BotContentPatch, options?: RequestOptions): Promise<BotContentDto>;
+  resetBotContent(reset: BotContentReset, options?: RequestOptions): Promise<BotContentDto>;
+  previewBotContent(
+    preview: BotContentPreview,
+    options?: RequestOptions,
+  ): Promise<{ example: true; label: string; parseMode: 'plain_text'; text: string }>;
+  getBotCommands(options?: RequestOptions): Promise<BotCommandsDto>;
+  syncBotCommands(input: { revision: number }, options?: RequestOptions): Promise<BotCommandsDto>;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -483,6 +500,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   // Overview ()
+  async getRevenueTimeline(range: import('@sumistore/contracts').OverviewTimelineRange, options?: RequestOptions): Promise<import('@sumistore/contracts').OverviewTimeline> {
+    return this.fetchApi(`overview/revenue-timeline?range=${encodeURIComponent(range)}`, { signal: options?.signal });
+  }
   async getOverview(
     query?: { from?: string; to?: string },
     options?: RequestOptions,
@@ -550,6 +570,62 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     });
     if (!settings?.values || typeof settings.values.salesMaintenance !== 'boolean' || typeof settings.values.catalogSyncIntervalSeconds !== 'number') throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
     return settings;
+  }
+
+  // Bot Content & Commands (P12)
+  async getBotContent(options?: RequestOptions): Promise<BotContentDto> {
+    return this.fetchApi<BotContentDto>('bot-content', { signal: options?.signal });
+  }
+
+  async updateBotContent(
+    patch: BotContentPatch,
+    options?: RequestOptions,
+  ): Promise<BotContentDto> {
+    return this.fetchApi<BotContentDto>('bot-content', {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+      signal: options?.signal,
+    });
+  }
+
+  async resetBotContent(
+    reset: BotContentReset,
+    options?: RequestOptions,
+  ): Promise<BotContentDto> {
+    return this.fetchApi<BotContentDto>('bot-content/reset', {
+      method: 'POST',
+      body: JSON.stringify(reset),
+      signal: options?.signal,
+    });
+  }
+
+  async previewBotContent(
+    preview: BotContentPreview,
+    options?: RequestOptions,
+  ): Promise<{ example: true; label: string; parseMode: 'plain_text'; text: string }> {
+    return this.fetchApi<{ example: true; label: string; parseMode: 'plain_text'; text: string }>(
+      'bot-content/preview',
+      {
+        method: 'POST',
+        body: JSON.stringify(preview),
+        signal: options?.signal,
+      },
+    );
+  }
+
+  async getBotCommands(options?: RequestOptions): Promise<BotCommandsDto> {
+    return this.fetchApi<BotCommandsDto>('bot-commands', { signal: options?.signal });
+  }
+
+  async syncBotCommands(
+    input: { revision: number },
+    options?: RequestOptions,
+  ): Promise<BotCommandsDto> {
+    return this.fetchApi<BotCommandsDto>('bot-commands/sync', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
   }
 }
 

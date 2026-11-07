@@ -89,6 +89,23 @@ function unavailable(
 }
 
 export function registerAdminReadRoutes(app: FastifyInstance, options: AdminReadRouteOptions) {
+  app.get('/overview/revenue-timeline', async (request, reply) => {
+    const parsed = z
+      .object({ range: z.enum(['today', 'last7days', 'last30days']).default('today') })
+      .strict()
+      .safeParse(request.query);
+    if (!parsed.success)
+      return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+    if (!options.repository) return unavailable(reply, request.id);
+    try {
+      return {
+        data: await options.repository.revenueTimeline(parsed.data.range),
+        requestId: request.id,
+      };
+    } catch {
+      return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
+    }
+  });
   app.get('/orders', async (request, reply) => {
     if (!options.repository) return unavailable(reply, request.id);
     const parsed = orderQuery.safeParse(request.query);

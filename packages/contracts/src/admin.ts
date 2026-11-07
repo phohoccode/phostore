@@ -145,3 +145,17 @@ export type AdminSettingsPatch = {
 };
 
 export type AdminRangeQuery = { from?: string; to?: string };
+
+export type OverviewTimelineRange = 'today' | 'last7days' | 'last30days';
+export interface OverviewTimelinePoint {
+  time: string;
+  timestamp: string;
+  revenueVnd: number;
+  costVnd: number | null;
+  profitVnd: number | null;
+  orderCount: number;
+}
+export interface OverviewTimeline {
+  range: { from: string; to: string; granularity: 'hour' | 'day'; timeZone: 'Asia/Ho_Chi_Minh' };
+  timeline: OverviewTimelinePoint[];
+}

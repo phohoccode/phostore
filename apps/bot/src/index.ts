@@ -3,6 +3,8 @@ import {
   CustomerRepository,
   CustomerOrderAccess,
   customerFrontendOrigin,
+  BotContentStore,
+  BotContentCache,
 } from '@sumistore/customer';
 import { createRuntimePool, describeDatabase } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
@@ -55,7 +57,16 @@ try {
       }),
     );
   }
+  const copyDefaults = {
+    'store.name': env.STORE_DISPLAY_NAME,
+    'support.instructions': env.STORE_SUPPORT_TEXT,
+    'terms.body': env.STORE_TERMS_TEXT ?? defaultContent.terms,
+  };
+  const copyCache = pool
+    ? new BotContentCache(new BotContentStore(pool, copyDefaults), copyDefaults)
+    : undefined;
   await runBot({
+    ...(copyCache ? { loadContent: () => copyCache.get() } : {}),
     token: env.TELEGRAM_BOT_TOKEN ?? '',
     pollingEnabled: env.BOT_POLLING_ENABLED,
     updateMode: env.TELEGRAM_UPDATE_MODE,

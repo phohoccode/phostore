@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Lock } from 'lucide-react';
+import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Lock, Bot, Sliders } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { SettingsLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
@@ -10,12 +10,14 @@ import { formatShortDateTimeVi } from '@/lib/formatters';
 import type { AdminSettingsDto } from '@sumistore/contracts';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
+import { BotContentManager } from '@/components/bot-content/BotContentManager';
 
 export default function SettingsPage() {
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
   const notifications = useNotifications();
 
+  const [activeTab, setActiveTab] = useState<'system' | 'bot-content'>('system');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<AdminSettingsDto | null>(null);
@@ -23,6 +25,19 @@ export default function SettingsPage() {
   const [catalogInterval, setCatalogInterval] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const saveLock = React.useRef(false);
+
+  // Sync tab with URL search parameter if present
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab');
+      if (tab === 'bot-content') {
+        setActiveTab('bot-content');
+      } else if (tab === 'system') {
+        setActiveTab('system');
+      }
+    }
+  }, []);
 
   const fetchSettings = useCallback(
     async (signal?: AbortSignal) => {
@@ -103,46 +118,83 @@ export default function SettingsPage() {
 
   return (
     <AdminShell
-      title="Cài đặt Hệ thống"
-      subtitle="Tham số vận hành và cờ kiểm soát hoạt động hệ thống"
-      isLoading={isLoading}
+      title={activeTab === 'system' ? 'Cài đặt Hệ thống' : 'Nội dung Bot Telegram'}
+      subtitle={
+        activeTab === 'system'
+          ? 'Tham số vận hành và cờ kiểm soát hoạt động hệ thống'
+          : 'Quản lý câu chữ, thông báo và mô tả menu lệnh Telegram Bot'
+      }
+      isLoading={activeTab === 'system' ? isLoading : false}
     >
       <div className="max-w-6xl space-y-6 mx-auto">
-        {/* Header & Refresh */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-800">Cờ Vận hành & Cấu hình Runtime</h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Các cờ bên dưới phản ánh cấu hình runtime hiện tại của máy chủ.
-            </p>
-          </div>
+        {/* Settings Navigation Tabs */}
+        <div className="flex items-center gap-2 border-b border-slate-200 pb-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('system')}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === 'system'
+                ? 'font-bold border-b-2 border-brand-500 text-brand-600 -mb-1'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Sliders className="w-4 h-4" />
+            <span>Tham số Hệ thống</span>
+          </button>
 
           <button
             type="button"
-            onClick={() => fetchSettings()}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+            onClick={() => setActiveTab('bot-content')}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+              activeTab === 'bot-content'
+                ? 'font-bold border-b-2 border-brand-500 text-brand-600 -mb-1'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
           >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
-            />
-            <span>Làm mới</span>
+            <Bot className="w-4 h-4" />
+            <span>Nội dung Bot Telegram</span>
           </button>
         </div>
 
-        {/* Loading / Error States */}
-        {isLoading && <SettingsLoadingSkeleton />}
+        {activeTab === 'bot-content' ? (
+          <BotContentManager />
+        ) : (
+          <>
+            {/* Header & Refresh */}
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-800">Cờ Vận hành & Cấu hình Runtime</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Các cờ bên dưới phản ánh cấu hình runtime hiện tại của máy chủ.
+                </p>
+              </div>
 
-        {!isLoading && error && (
-          <ErrorState
-            title="Không thể tải cấu hình hệ thống"
-            description={error}
-            onRetry={() => fetchSettings()}
-          />
-        )}
+              <button
+                type="button"
+                onClick={() => fetchSettings()}
+                disabled={isLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                />
+                <span>Làm mới</span>
+              </button>
+            </div>
 
-        {/* Read-Only Operational Settings Display */}
-        {!isLoading && !error && flags && (
+            {/* Loading / Error States */}
+            {isLoading && <SettingsLoadingSkeleton />}
+
+            {!isLoading && error && (
+              <ErrorState
+                title="Không thể tải cấu hình hệ thống"
+                description={error}
+                onRetry={() => fetchSettings()}
+              />
+            )}
+
+            {/* Read-Only Operational Settings Display */}
+            {!isLoading && !error && flags && (
           <div className="space-y-6">
             {/* Notice */}
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-3">
@@ -390,6 +442,8 @@ export default function SettingsPage() {
               Cập nhật lần cuối: {formatShortDateTimeVi(settings.updatedAt)}
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
     </AdminShell>

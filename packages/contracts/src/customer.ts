@@ -21,6 +21,9 @@ export type CustomerProductPage = {
   categoryId: string | null;
 };
 export type CustomerOrder = {
+  paymentState?: string;
+  purchaseState?: string;
+  fulfillmentState?: string;
   publicCode: string;
   productTitle: string;
   quantity: number;

@@ -53,3 +53,4 @@ export * from './customer.js';
 export * from './payment.js';
 export * from './fulfillment.js';
 export * from './admin.js';
+export * from './bot-content.js';

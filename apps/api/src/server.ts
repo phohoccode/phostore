@@ -16,6 +16,7 @@ import { PaymentError } from '@sumistore/payments';
 import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { registerFulfillmentRoutes } from './fulfillment-routes.js';
 import { registerAdminReadRoutes } from './admin-read-routes.js';
+import { registerBotContentRoutes, type BotContentService } from './bot-content-routes.js';
 import type { AdminReadRepository } from './admin-read-model.js';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 
@@ -27,6 +28,7 @@ declare module 'fastify' {
   }
 }
 export type ApiOptions = {
+  botContent?: BotContentService;
   databaseUrl?: string;
   readyTimeoutMs?: number;
   checkDatabase?: () => Promise<void>;
@@ -234,6 +236,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         settings: options.adminSettings,
         updateSettings: options.updateAdminSettings,
       });
+      admin.register(async (scope) => registerBotContentRoutes(scope, options.botContent));
       admin.get('/status', async (_request: FastifyRequest, reply) =>
         reply.code(503).send({ error: 'admin_status_unavailable' }),
       );

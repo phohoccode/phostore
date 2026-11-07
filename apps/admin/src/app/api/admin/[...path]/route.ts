@@ -297,6 +297,11 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
     }
 
     // --- OVERVIEW ROUTE (P07) ---
+    if (routeKey === 'overview/revenue-timeline') {
+      if (Array.from(searchParams.keys()).some(key => key !== 'range')) return errorResponse(400, 'INVALID_QUERY', requestId);
+      const data = await client.getRevenueTimeline(searchParams.get('range') ?? 'today');
+      return successResponse(data, requestId);
+    }
     if (routeKey === 'overview') {
       const from = searchParams.get('from') || undefined;
       const to = searchParams.get('to') || undefined;
@@ -306,6 +311,8 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
     }
 
     // --- SETTINGS ROUTE (P07) ---
+    if (routeKey === 'bot-content') return successResponse(await client.getBotContent(), requestId);
+    if (routeKey === 'bot-commands') return successResponse(await client.getBotCommands(), requestId);
     if (routeKey === 'settings') {
       const data = await client.getSettings();
       return successResponse(data, requestId);
@@ -446,6 +453,13 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
     const { client } = await getAuthenticatedServerClient(request, requestId);
 
     // POST /catalog/sync-runs
+    if (['bot-content/reset', 'bot-content/preview', 'bot-commands/sync'].includes(routeKey)) {
+      if (!(request.headers.get('content-type') || '').includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const body = await request.json().catch(() => null);
+      const data = routeKey === 'bot-content/reset' ? await client.resetBotContent(body)
+        : routeKey === 'bot-content/preview' ? await client.previewBotContent(body) : await client.syncBotCommands(body);
+      return successResponse(data, requestId);
+    }
     if (routeKey === 'catalog/sync-runs') {
       const contentType = request.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
@@ -495,6 +509,22 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
     return errorResponse(413, 'BODY_TOO_LARGE', requestId);
   }
 
+  if (path.length === 1 && path[0] === 'bot-content') {
+    try {
+      await getAdminSessionManager().protectMutation({ cookieHeader: extractCookieHeader(request),
+        csrfToken: request.headers.get('x-csrf-token'), origin: request.headers.get('origin'),
+        expectedOrigin: getExpectedOrigin(request), method: 'PATCH' });
+      if (!(request.headers.get('content-type') || '').includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const body = await request.json().catch(() => null);
+      const { client } = await getAuthenticatedServerClient(request, requestId);
+      return successResponse(await client.updateBotContent(body), requestId);
+    } catch (err) {
+      if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
+      if (err instanceof AdminSessionSecurityError) return errorResponse(403, err.code, requestId);
+      if (err instanceof AdminServerApiError) return errorResponse(err.statusCode, err.code, requestId);
+      return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
+    }
+  }
     // PATCH /settings
     if (path.length === 1 && path[0] === 'settings') {
       const manager = getAdminSessionManager();

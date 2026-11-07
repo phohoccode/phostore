@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orders } from './presenters.js';
+import { orders, contentContext } from './presenters.js';
+import { botContentRegistry } from '@sumistore/contracts';
 import type { CustomerOrder } from '@sumistore/customer';
 
 const fixtures: CustomerOrder[] = Array.from({ length: 10 }, (_, i) => ({
@@ -54,4 +55,38 @@ test('P10 no unsafe or supplier URL can enter a rendered order list', () => {
   assert.equal(orders([]).entities, undefined);
   assert.equal(orders(fixtures).entities?.length, 0);
   assert.match(orders(fixtures).text, /đang được cấu hình/);
+});
+
+test('P12 maximum editable copy and five orders stay within Telegram limits', () => {
+  const values = Object.fromEntries(
+    botContentRegistry
+      .filter((f) => f.key.startsWith('orders.'))
+      .map((f) => [f.key, 'V'.repeat(f.maxLength)]),
+  );
+  const page = fixtures
+    .slice(0, 5)
+    .map((o, i) => ({
+      ...o,
+      productTitle: 'P'.repeat(500),
+      publicCode: 'C'.repeat(39) + i,
+      paymentState: 'PAID',
+      purchaseState: 'RECONCILING',
+      fulfillmentState: 'DELIVERY_UNCERTAIN',
+      state: i === 0 ? ('PENDING_PAYMENT' as const) : ('DELIVERED' as const),
+    }));
+  const host = `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.example.com`;
+  const links = Object.fromEntries(
+    page.map((o) => [o.publicCode, `https://${host}/customer/orders/open#token=${'a'.repeat(43)}`]),
+  );
+  for (const copyLinks of [false, true]) {
+    const screen = contentContext.run(values, () =>
+      orders(page, links, copyLinks, { page: 1, hasNext: true }),
+    );
+    assert.ok(screen.text.length <= 4096);
+    assert.ok(
+      screen.keyboard.inline_keyboard
+        .flat()
+        .every((b) => !('callback_data' in b) || Buffer.byteLength(b.callback_data) <= 64),
+    );
+  }
 });
