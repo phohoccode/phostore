@@ -8,10 +8,7 @@ import { BotContentManager } from '@/components/bot-content/BotContentManager';
 
 export default function BotContentPage() {
   return (
-    <AdminShell
-      title="Nội dung Bot Telegram"
-      subtitle="Quản lý câu chữ, thông báo và mô tả menu lệnh Telegram Bot"
-    >
+    <AdminShell title="Nội dung Bot Telegram">
       <div className="max-w-6xl space-y-6 mx-auto">
         {/* Settings Navigation Tabs */}
         <div className="flex items-center gap-2 border-b border-slate-200 pb-1">
@@ -34,4 +31,3 @@ export default function BotContentPage() {
     </AdminShell>
   );
 }
-

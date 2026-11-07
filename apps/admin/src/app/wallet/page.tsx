@@ -38,7 +38,7 @@ export default function WalletPage() {
         setIsLoading(false);
       }
     },
-    [dataProvider, handleAuthError]
+    [dataProvider, handleAuthError],
   );
 
   const refreshWallet = async () => {
@@ -79,7 +79,6 @@ export default function WalletPage() {
   return (
     <AdminShell
       title="Ví Nhà Cung Cấp"
-      subtitle="Số dư tài khoản ví đối tác SumiStore"
       isLowBalance={wallet?.isLowBalance ?? false}
       isLoading={isLoading}
     >
@@ -109,23 +108,18 @@ export default function WalletPage() {
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-slate-500" />
-                  <h4 className="text-sm font-semibold text-slate-800">
-                    Lịch sử Biến động Số dư Ví
-                  </h4>
+                  <h4 className="text-sm font-semibold text-slate-800">Lịch sử số dư</h4>
                 </div>
-                <span className="text-[11px] font-medium text-slate-400">
-                  Cổng đối tác SumiStore
-                </span>
+                <span className="text-[11px] font-medium text-slate-400">SumiStore</span>
               </div>
 
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600 space-y-2">
                 <div className="flex items-center gap-2 font-semibold text-slate-700">
                   <Info className="w-4 h-4 text-brand-600 shrink-0" />
-                  <span>Chưa có lịch sử giao dịch từ API đối tác</span>
+                  <span>Chưa có lịch sử giao dịch.</span>
                 </div>
                 <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Cổng API đối tác SumiStore chỉ cung cấp số dư tức thời và không hỗ trợ endpoint trích xuất lịch sử nạp/trừ tiền chi tiết.
-                  Để xem nhật ký sao kê nạp tiền đầy đủ, quản trị viên vui lòng đăng nhập trực tiếp tại trang đối tác SumiStore.
+                  API đối tác hiện chỉ cung cấp số dư tức thời. Xem sao kê tại cổng SumiStore.
                 </p>
                 <div className="pt-2">
                   <a
@@ -134,7 +128,7 @@ export default function WalletPage() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-brand-600 hover:text-brand-700 transition-colors shadow-2xs"
                   >
-                    <span>Mở cổng nạp tiền SumiStore.me</span>
+                    <span>Mở SumiStore</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>

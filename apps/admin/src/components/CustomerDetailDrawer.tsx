@@ -217,12 +217,12 @@ export function CustomerDetailDrawer({
                     <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 space-y-1">
                       <span className="text-[11px] text-emerald-800 flex items-center gap-1">
                         <CreditCard className="w-3.5 h-3.5 text-emerald-600" />
-                        Chi tiêu thực tế (Live)
+                        Chi tiêu đơn thật
                       </span>
                       <p className="text-lg font-bold text-emerald-700">
                         {formatCurrencyVnd(
                           customerDetail ? customerDetail.liveSpendVnd : customer.totalSpentVnd,
-                          '0 ₫',
+                          'Chưa xác định',
                         )}
                       </p>
                       <p className="text-[10px] text-emerald-600/80">

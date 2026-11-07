@@ -119,11 +119,6 @@ export default function SettingsPage() {
   return (
     <AdminShell
       title={activeTab === 'system' ? 'Cài đặt Hệ thống' : 'Nội dung Bot Telegram'}
-      subtitle={
-        activeTab === 'system'
-          ? 'Tham số vận hành và cờ kiểm soát hoạt động hệ thống'
-          : 'Quản lý câu chữ, thông báo và mô tả menu lệnh Telegram Bot'
-      }
       isLoading={activeTab === 'system' ? isLoading : false}
     >
       <div className="max-w-6xl space-y-6 mx-auto">
@@ -163,7 +158,9 @@ export default function SettingsPage() {
             {/* Header & Refresh */}
             <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
               <div>
-                <h3 className="text-sm font-semibold text-slate-800">Cờ Vận hành & Cấu hình Runtime</h3>
+                <h3 className="text-sm font-semibold text-slate-800">
+                  Cờ Vận hành & Cấu hình Runtime
+                </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Các cờ bên dưới phản ánh cấu hình runtime hiện tại của máy chủ.
                 </p>
@@ -195,254 +192,251 @@ export default function SettingsPage() {
 
             {/* Read-Only Operational Settings Display */}
             {!isLoading && !error && flags && (
-          <div className="space-y-6">
-            {/* Notice */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-3">
-              <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
-              <div className="space-y-1">
-                <p className="font-semibold text-slate-800">
-                  Chính sách Bảo mật & Tính toàn vẹn Cấu hình:
-                </p>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Để đảm bảo an toàn, Dashboard Admin không hiển thị và không sửa đổi các bí mật bảo
-                  mật (API keys, Telegram bot tokens, database credentials, payOS keys). Các cờ bên
-                  dưới phản ánh trạng thái runtime hiện tại của hệ thống.
-                </p>
-              </div>
-            </div>
-
-            {/* Core Feature Flags Grid */}
-            <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden">
-              {/* Sales Enabled */}
-              <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
-                      Bán hàng trên Bot Telegram
-                    </span>
+              <div className="space-y-6">
+                {/* Notice */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-3">
+                  <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-semibold text-slate-800">Bảo mật cấu hình</p>
+                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                      Khóa bí mật không hiển thị tại đây. Các trạng thái bên dưới phản ánh máy chủ
+                      hiện tại.
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Cho phép khách hàng tạo đơn và thanh toán trên Bot Telegram.
-                  </p>
                 </div>
-                <div>
-                  {flags.paymentRuntimeMode === 'test' || flags.paymentRuntimeMode === 'live' ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      Đang bật
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                      <XCircle className="w-3.5 h-3.5 text-slate-400" />
-                      Đang tắt
-                    </span>
-                  )}
-                </div>
-              </div>
 
-              {/* Sales Maintenance */}
-              <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
-                      Chế độ Bảo trì Bán hàng
-                    </span>
+                {/* Core Feature Flags Grid */}
+                <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden">
+                  {/* Sales Enabled */}
+                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900">
+                          Bán hàng trên Bot Telegram
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Cho phép khách tạo đơn và thanh toán trên Bot.
+                      </p>
+                    </div>
+                    <div>
+                      {flags.paymentRuntimeMode === 'test' ||
+                      flags.paymentRuntimeMode === 'live' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          Đang bật
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                          <XCircle className="w-3.5 h-3.5 text-slate-400" />
+                          Đang tắt
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Khi bật, bot sẽ thông báo bảo trì và tạm dừng nhận thanh toán mới.
-                  </p>
-                </div>
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={salesMaintenance}
-                  onClick={() => setSalesMaintenance((value) => !value)}
-                  disabled={isSaving}
-                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-                    salesMaintenance ? 'bg-brand-500' : 'bg-slate-300'
-                  }`}
-                  aria-label="Bật tắt bảo trì bán hàng"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none inline-block h-4 w-4 shrink-0 aspect-square rounded-full bg-white shadow-sm ring-0 transition-transform duration-200 ease-in-out ${
-                      salesMaintenance ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
+                  {/* Sales Maintenance */}
+                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900">
+                          Chế độ Bảo trì Bán hàng
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">Tạm dừng thanh toán mới trên Bot.</p>
+                    </div>
 
-              {/* Live Purchase Enabled */}
-              <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
-                      Mua sỉ thật qua SumiStore
-                    </span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={salesMaintenance}
+                      onClick={() => setSalesMaintenance((value) => !value)}
+                      disabled={isSaving}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                        salesMaintenance ? 'bg-brand-500' : 'bg-slate-300'
+                      }`}
+                      aria-label="Bật tắt bảo trì bán hàng"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none inline-block h-4 w-4 shrink-0 aspect-square rounded-full bg-white shadow-sm ring-0 transition-transform duration-200 ease-in-out ${
+                          salesMaintenance ? 'translate-x-6' : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Gửi yêu cầu mua và trừ số dư ví thật đối tác SumiStore qua API POST.
-                  </p>
-                </div>
-                <div>
-                  {flags.purchaseRuntimeMode === 'live' ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      Đang bật
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                      <Lock className="w-3.5 h-3.5 text-rose-600" />
-                      Chưa bật mua hàng thật
-                    </span>
-                  )}
-                </div>
-              </div>
 
-              {/* payOS Live Enabled */}
-              <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">Thanh toán payOS</span>
+                  {/* Live Purchase Enabled */}
+                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900">
+                          Mua sỉ thật qua SumiStore
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Gửi yêu cầu mua và trừ số dư ví SumiStore.
+                      </p>
+                    </div>
+                    <div>
+                      {flags.purchaseRuntimeMode === 'live' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          Đang bật
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                          <Lock className="w-3.5 h-3.5 text-rose-600" />
+                          Chưa bật mua hàng thật
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Thu tiền thật qua tài khoản ngân hàng thật (Hiện bị chặn bởi chính sách Telegram
-                    Stars).
-                  </p>
-                </div>
-                <div>
-                  {flags.paymentRuntimeMode === 'live' ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      Đang bật
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                      Chưa bật thanh toán thật
-                    </span>
-                  )}
-                </div>
-              </div>
 
-              {/* Bot Polling */}
-              <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
-                      Telegram Bot Polling
-                    </span>
+                  {/* payOS Live Enabled */}
+                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900">
+                          Thanh toán payOS
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Thu tiền qua payOS. Hàng số trên Telegram vẫn cần tuân thủ chính sách Telegram Stars.
+                      </p>
+                    </div>
+                    <div>
+                      {flags.paymentRuntimeMode === 'live' ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          Đang bật
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                          Chưa bật thanh toán thật
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Chế độ nhận tin nhắn từ Telegram qua long-polling nội bộ.
-                  </p>
-                </div>
-                <div>
-                  {flags.botPollingEnabled ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                      Đang bật
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                      <XCircle className="w-3.5 h-3.5 text-slate-400" />
-                      Đang tắt
-                    </span>
-                  )}
-                </div>
-              </div>
 
-              {/* Timing & Freshness Parameters */}
-              <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
-                      Chu kỳ Đồng bộ Danh mục
-                    </span>
+                  {/* Bot Polling */}
+                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900">
+                          Telegram Bot Polling
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">Nhận tin nhắn Telegram.</p>
+                    </div>
+                    <div>
+                      {flags.botPollingEnabled ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          Đang bật
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                          <XCircle className="w-3.5 h-3.5 text-slate-400" />
+                          Đang tắt
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Khoảng thời gian tự động đồng bộ giá và tồn kho từ đối tác SumiStore.
-                  </p>
-                </div>
-                <select
-                  aria-label="Chu kỳ tự đồng bộ danh mục"
-                  value={catalogInterval}
-                  onChange={(event) => setCatalogInterval(Number(event.target.value))}
-                  disabled={isSaving}
-                  className="font-semibold text-xs text-slate-800 bg-slate-100 hover:bg-slate-200/70 border border-slate-200 rounded-xl px-3 py-1.5 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
-                >
-                  <option value={0}>Tắt tự động</option>
-                  <option value={300}>Mỗi 5 phút</option>
-                  <option value={600}>Mỗi 10 phút</option>
-                  <option value={900}>Mỗi 15 phút</option>
-                  <option value={1800}>Mỗi 30 phút</option>
-                  <option value={3600}>Mỗi 60 phút</option>
-                </select>
-              </div>
 
-              {/* Supplier Data Max Age */}
-              <div
-                className="p-2 sm:px-5 sm:pb-5 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1"
-                aria-label="Trạng thái tự đồng bộ"
-              >
-                <span>Trạng thái Worker: {schedulerText}</span>
-                {scheduler?.lastSuccessAt && (
-                  <span>Thành công gần nhất: {formatShortDateTimeVi(scheduler.lastSuccessAt)}</span>
-                )}
-                {scheduler?.lastRunStatus && (
-                  <span>
-                    Kết quả lần cuối:{' '}
-                    {scheduler.lastRunStatus === 'SUCCEEDED'
-                      ? 'Thành công'
-                      : scheduler.lastRunStatus === 'FAILED'
-                        ? 'Có lỗi'
-                        : 'Đang xử lý'}
-                  </span>
-                )}
-                {!schedulerStale && !schedulePending && scheduler?.nextRunAt && (
-                  <span>Lần tiếp theo: {formatShortDateTimeVi(scheduler.nextRunAt)}</span>
-                )}
-              </div>
-
-              <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-slate-900">
-                      Hạn Freshness Dữ liệu Đối tác
-                    </span>
+                  {/* Timing & Freshness Parameters */}
+                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900">
+                          Chu kỳ Đồng bộ Danh mục
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Khoảng thời gian tự động đồng bộ giá và tồn kho.
+                      </p>
+                    </div>
+                    <select
+                      aria-label="Chu kỳ tự đồng bộ danh mục"
+                      value={catalogInterval}
+                      onChange={(event) => setCatalogInterval(Number(event.target.value))}
+                      disabled={isSaving}
+                      className="font-semibold text-xs text-slate-800 bg-slate-100 hover:bg-slate-200/70 border border-slate-200 rounded-xl px-3 py-1.5 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <option value={0}>Tắt tự động</option>
+                      <option value={300}>Mỗi 5 phút</option>
+                      <option value={600}>Mỗi 10 phút</option>
+                      <option value={900}>Mỗi 15 phút</option>
+                      <option value={1800}>Mỗi 30 phút</option>
+                      <option value={3600}>Mỗi 60 phút</option>
+                    </select>
                   </div>
-                  <p className="text-xs text-slate-500">
-                    Thời gian tối đa trước khi dữ liệu giá/tồn kho đối tác bị coi là cũ (stale).
-                  </p>
+
+                  {/* Supplier Data Max Age */}
+                  <div
+                    className="p-2 sm:px-5 sm:pb-5 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1"
+                    aria-label="Trạng thái tự đồng bộ"
+                  >
+                    <span>Trạng thái Worker: {schedulerText}</span>
+                    {scheduler?.lastSuccessAt && (
+                      <span>
+                        Thành công gần nhất: {formatShortDateTimeVi(scheduler.lastSuccessAt)}
+                      </span>
+                    )}
+                    {scheduler?.lastRunStatus && (
+                      <span>
+                        Kết quả lần cuối:{' '}
+                        {scheduler.lastRunStatus === 'SUCCEEDED'
+                          ? 'Thành công'
+                          : scheduler.lastRunStatus === 'FAILED'
+                            ? 'Có lỗi'
+                            : 'Đang xử lý'}
+                      </span>
+                    )}
+                    {!schedulerStale && !schedulePending && scheduler?.nextRunAt && (
+                      <span>Lần tiếp theo: {formatShortDateTimeVi(scheduler.nextRunAt)}</span>
+                    )}
+                  </div>
+
+                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900">
+                          Hạn Freshness Dữ liệu Đối tác
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        Thời gian dữ liệu giá/tồn kho còn được xem là mới.
+                      </p>
+                    </div>
+                    <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-xl">
+                      {flags.supplierDataMaxAgeSeconds} giây
+                    </div>
+                  </div>
                 </div>
-                <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-xl">
-                  {flags.supplierDataMaxAgeSeconds} giây
+
+                <div className="flex items-center justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={saveMaintenance}
+                    disabled={
+                      isSaving ||
+                      (salesMaintenance === flags.salesMaintenance &&
+                        catalogInterval === flags.catalogSyncIntervalSeconds)
+                    }
+                    className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
+                  >
+                    {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
+                  </button>
+                </div>
+
+                {/* Last Updated Timestamp */}
+                <div className="text-right text-[11px] text-slate-400">
+                  Cập nhật lần cuối: {formatShortDateTimeVi(settings.updatedAt)}
                 </div>
               </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={saveMaintenance}
-                disabled={
-                  isSaving ||
-                  (salesMaintenance === flags.salesMaintenance &&
-                    catalogInterval === flags.catalogSyncIntervalSeconds)
-                }
-                className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
-              >
-                {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
-              </button>
-            </div>
-
-            {/* Last Updated Timestamp */}
-            <div className="text-right text-[11px] text-slate-400">
-              Cập nhật lần cuối: {formatShortDateTimeVi(settings.updatedAt)}
-            </div>
-          </div>
-        )}
+            )}
           </>
         )}
       </div>

@@ -35,12 +35,8 @@ export function BotCommandsSection({
             </h3>
           </div>
           <p className="text-xs text-slate-500">
-            Tên lệnh cố định theo hệ thống. Bạn có thể tùy chỉnh câu mô tả xuất hiện trong danh sách gợi ý khi người dùng gõ phím trên Telegram.
+            Tên lệnh cố định. Chỉ chỉnh mô tả hiển thị cho khách.
           </p>
-        </div>
-
-        <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-          Đã ngừng sử dụng: <span className="line-through text-slate-400">/nap</span>, <span className="line-through text-slate-400">/sodu</span>
         </div>
       </div>
 
@@ -48,7 +44,7 @@ export function BotCommandsSection({
       <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden">
         {commandFields.map((field) => {
           const commandItem = botCommandRegistry.find(
-            (c) => `commands.${c.command}.description` === field.key
+            (c) => `commands.${c.command}.description` === field.key,
           );
           const commandName = commandItem?.command || field.key.split('.')[1] || 'command';
           const currentValue = values[field.key] ?? field.value;
@@ -106,7 +102,9 @@ export function BotCommandsSection({
                     maxLength={field.maxLength}
                     placeholder={field.default}
                     className={`w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border bg-white text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50 disabled:cursor-not-allowed ${
-                      hasError ? 'border-rose-300 ring-2 ring-rose-500/10' : 'border-slate-200 hover:border-slate-300'
+                      hasError
+                        ? 'border-rose-300 ring-2 ring-rose-500/10'
+                        : 'border-slate-200 hover:border-slate-300'
                     }`}
                   />
                 </div>
@@ -129,7 +127,11 @@ export function BotCommandsSection({
                   <span className="truncate max-w-xs">
                     Mặc định: <code className="font-mono text-slate-600">{field.default}</code>
                   </span>
-                  <span className={currentValue.length >= field.maxLength ? 'text-amber-600 font-semibold' : ''}>
+                  <span
+                    className={
+                      currentValue.length >= field.maxLength ? 'text-amber-600 font-semibold' : ''
+                    }
+                  >
                     {currentValue.length}/{field.maxLength}
                   </span>
                 </div>
@@ -165,4 +167,3 @@ export function BotCommandsSection({
     </div>
   );
 }
-

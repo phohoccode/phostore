@@ -2,13 +2,7 @@
 
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import {
-  Filter,
-  Search,
-  RefreshCw,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+import { Filter, Search, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { OrdersTable } from '@/components/OrdersTable';
 import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
@@ -55,7 +49,9 @@ function OrdersContent() {
       requestRef.current?.abort();
       const controller = new AbortController();
       requestRef.current = controller;
-      const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
+      const requestSignal = signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal;
       setIsLoading(true);
       setIsRefreshing(true);
       setError(null);
@@ -69,7 +65,7 @@ function OrdersContent() {
             sort: sortField,
             direction: sortAsc ? 'asc' : 'desc',
           },
-          { signal: requestSignal }
+          { signal: requestSignal },
         );
 
         const mapped = res.items.map(orderView);
@@ -90,7 +86,16 @@ function OrdersContent() {
         if (requestRef.current === controller) setIsRefreshing(false);
       }
     },
-    [dataProvider, page, limit, selectedStatus, debouncedSearch, sortField, sortAsc, handleAuthError]
+    [
+      dataProvider,
+      page,
+      limit,
+      selectedStatus,
+      debouncedSearch,
+      sortField,
+      sortAsc,
+      handleAuthError,
+    ],
   );
 
   useEffect(() => {
@@ -129,7 +134,15 @@ function OrdersContent() {
       });
     } catch (err: unknown) {
       if (handleAuthError(err)) return;
-      setSelectedOrder(current => current?.id === order.id ? { ...current, detailLoading: false, detailError: 'Không thể tải chi tiết. Đóng và mở lại để thử lại.' } : current);
+      setSelectedOrder((current) =>
+        current?.id === order.id
+          ? {
+              ...current,
+              detailLoading: false,
+              detailError: 'Không thể tải chi tiết. Đóng và mở lại để thử lại.',
+            }
+          : current,
+      );
     }
   };
 
@@ -138,8 +151,14 @@ function OrdersContent() {
   return (
     <AdminShell
       title="Đơn hàng"
-      subtitle="Theo dõi và quản lý trạng thái các đơn hàng trong hệ thống"
-      attentionCount={orders.filter((o) => o.status === 'RECONCILING' || o.status === 'PURCHASE_FAILED' || o.status === 'DELIVERY_FAILED').length}
+      attentionCount={
+        orders.filter(
+          (o) =>
+            o.status === 'RECONCILING' ||
+            o.status === 'PURCHASE_FAILED' ||
+            o.status === 'DELIVERY_FAILED',
+        ).length
+      }
       isLoading={isLoading}
     >
       <div className="space-y-6">
@@ -192,7 +211,9 @@ function OrdersContent() {
               {isLoading ? (
                 <span className="inline-block w-14 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
               ) : (
-                <>Tổng: <strong className="text-slate-800">{totalCount}</strong> đơn</>
+                <>
+                  Tổng: <strong className="text-slate-800">{totalCount}</strong> đơn
+                </>
               )}
             </span>
             <button
@@ -201,7 +222,9 @@ function OrdersContent() {
               disabled={isRefreshing}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`}
+              />
               <span>Làm mới</span>
             </button>
           </div>
@@ -225,10 +248,17 @@ function OrdersContent() {
               searchValue={search}
               onSearchChange={setSearch}
               initialFilter={selectedStatus}
-              onStatusChange={(value) => { setSelectedStatus(value); setPage(1); }}
+              onStatusChange={(value) => {
+                setSelectedStatus(value);
+                setPage(1);
+              }}
               sortField={sortField}
               sortAsc={sortAsc}
-              onSortChange={(field, asc) => { setSortField(field); setSortAsc(asc); setPage(1); }}
+              onSortChange={(field, asc) => {
+                setSortField(field);
+                setSortAsc(asc);
+                setPage(1);
+              }}
             />
 
             {/* Pagination */}

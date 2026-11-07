@@ -27,7 +27,6 @@ interface AdminHeaderProps {
 
 export function AdminHeader({
   title,
-  subtitle,
   onOpenSidebar,
   attentionCount = 0,
   isLoading = false,
@@ -86,14 +85,9 @@ export function AdminHeader({
             <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
               <span>SumiStore</span>
               <ChevronRight className="w-3 h-3 text-slate-300" />
-              <span className="text-slate-600 truncate">{title}</span>
+              <h1 className="text-slate-600 truncate">{title}</h1>
             </div>
           </div>
-          {/* {subtitle && (
-            <h1 className="text-sm font-semibold text-slate-800 truncate hidden sm:block">
-              {subtitle}
-            </h1>
-          )} */}
         </div>
       </div>
 
@@ -105,13 +99,15 @@ export function AdminHeader({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm nhanh mã đơn, khách hàng... (nhấn Enter)"
+            aria-label="Tìm đơn hàng"
+            placeholder="Tìm mã đơn, khách hàng..."
             className="w-full pl-9 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-brand-500 transition-colors"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
+              aria-label="Xóa tìm kiếm"
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
             >
               <X className="w-3.5 h-3.5" />
@@ -145,7 +141,9 @@ export function AdminHeader({
               </div>
               <div className="py-2 text-xs text-slate-500">
                 {attentionCount === 0 ? (
-                  <p className="text-center py-4 text-slate-400">Không có đơn hàng nào cần xử lý ngay.</p>
+                  <p className="text-center py-4 text-slate-400">
+                    Không có đơn hàng nào cần xử lý ngay.
+                  </p>
                 ) : (
                   <p className="text-amber-700 bg-amber-50 p-2 rounded-lg font-medium">
                     Có {attentionCount} đơn hàng hoặc giao dịch cần xử lý trong hệ thống.
@@ -188,7 +186,11 @@ export function AdminHeader({
               </div>
 
               <div className="pt-2">
-                {logoutError && <p role="alert" className="text-xs text-rose-600 px-3 py-2">{logoutError}</p>}
+                {logoutError && (
+                  <p role="alert" className="text-xs text-rose-600 px-3 py-2">
+                    {logoutError}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={handleLogout}

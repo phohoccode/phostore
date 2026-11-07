@@ -33,9 +33,7 @@ export function BotSyncCard({
         {/* Left info */}
         <div className="space-y-1.5 flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-bold text-slate-900">
-              Đồng bộ Menu lệnh Telegram
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">Đồng bộ Menu lệnh Telegram</h3>
 
             {/* Sync Status Badge */}
             {status === 'SYNCED' ? (
@@ -57,7 +55,7 @@ export function BotSyncCard({
           </div>
 
           <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
-            Cập nhật danh sách 9 lệnh quản lý và mô tả trực tiếp lên Telegram API (<code className="text-slate-700 font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded">setMyCommands</code>). Giúp khách hàng nhìn thấy menu gợi ý khi gõ dấu <code className="text-slate-700 font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded">/</code> trên Telegram.
+            Cập nhật menu gợi ý khi khách gõ / trên Telegram.
           </p>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[11px] text-slate-400">
@@ -66,7 +64,10 @@ export function BotSyncCard({
             </span>
             <span>•</span>
             <span>
-              Phiên bản đã đồng bộ Telegram: <strong className="text-slate-700">{syncedRevision !== null ? `v${syncedRevision}` : 'Chưa'}</strong>
+              Phiên bản đã đồng bộ Telegram:{' '}
+              <strong className="text-slate-700">
+                {syncedRevision !== null ? `v${syncedRevision}` : 'Chưa'}
+              </strong>
             </span>
             <span>•</span>
             <span>
@@ -77,7 +78,17 @@ export function BotSyncCard({
           {status === 'FAILED' && sync?.errorCode && (
             <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2 mt-2">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-              <span>Lỗi đồng bộ: {sync.errorCode}. Vui lòng kiểm tra cấu hình bot và thử lại.</span>
+              <div>
+                <span>Chưa đồng bộ được. Kiểm tra kết nối Bot rồi thử lại.</span>
+                <details>
+                  <summary className="cursor-pointer">Chi tiết kỹ thuật</summary>
+                  <code>
+                    {/^[A-Z0-9_]{1,80}$/.test(sync.errorCode)
+                      ? sync.errorCode
+                      : 'TELEGRAM_SYNC_FAILED'}
+                  </code>
+                </details>
+              </div>
             </div>
           )}
         </div>
@@ -116,10 +127,10 @@ export function BotSyncCard({
       <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed flex items-start gap-2">
         <span className="font-bold text-slate-700 shrink-0">Lưu ý:</span>
         <span>
-          Nút <strong>Lưu nội dung</strong> (bên dưới) dùng để lưu câu chữ và mô tả vào cơ sở dữ liệu hệ thống (bot tự động đọc sau tối đa 15 giây). Còn nút <strong>Đồng bộ menu Telegram</strong> trên đây chỉ cần bấm khi bạn muốn cập nhật danh sách menu gợi ý khi gõ phím trên ứng dụng Telegram.
+          <strong>Lưu nội dung</strong> áp dụng cho tin nhắn Bot trong tối đa 15 giây. Đổi mô tả
+          lệnh cần lưu rồi <strong>Đồng bộ menu Telegram</strong>.
         </span>
       </div>
     </div>
   );
 }
-

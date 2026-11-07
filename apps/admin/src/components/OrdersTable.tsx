@@ -162,8 +162,8 @@ export function OrdersTable({
           title="Không tìm thấy đơn hàng"
           description={
             debouncedSearch || statusFilter !== 'ALL'
-              ? 'Không có đơn nào khớp với bộ lọc hoặc từ khoá tìm kiếm hiện tại.'
-              : 'Hệ thống chưa ghi nhận đơn hàng nào.'
+              ? 'Thử đổi từ khóa hoặc xóa bộ lọc.'
+              : undefined
           }
           actionText={debouncedSearch || statusFilter !== 'ALL' ? 'Xoá bộ lọc' : undefined}
           onAction={() => {

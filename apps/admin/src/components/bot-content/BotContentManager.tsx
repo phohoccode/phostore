@@ -92,7 +92,7 @@ export function BotContentManager() {
         setIsLoading(false);
       }
     },
-    [dataProvider, handleAuthError]
+    [dataProvider, handleAuthError],
   );
 
   useEffect(() => {
@@ -169,12 +169,18 @@ export function BotContentManager() {
       setValues(updatedMap);
 
       // Also refresh commands sync state
-      dataProvider.getBotCommands().then(setBotCommands).catch(() => {});
+      dataProvider
+        .getBotCommands()
+        .then(setBotCommands)
+        .catch(() => {});
 
       notifications.success('botContentSave');
     } catch (err: unknown) {
       if (handleAuthError(err)) return;
-      if (err instanceof AdminConflictError || (err instanceof AdminApiError && err.statusCode === 409)) {
+      if (
+        err instanceof AdminConflictError ||
+        (err instanceof AdminApiError && err.statusCode === 409)
+      ) {
         setHasRevisionConflict(true);
       }
       notifications.error(err, 'botContentSave');
@@ -195,7 +201,10 @@ export function BotContentManager() {
       if (result.sync.status === 'SYNCED') {
         notifications.success('botCommandsSync');
       } else {
-        notifications.error(new Error(result.sync.errorCode || 'TELEGRAM_SYNC_FAILED'), 'botCommandsSync');
+        notifications.error(
+          new Error(result.sync.errorCode || 'TELEGRAM_SYNC_FAILED'),
+          'botCommandsSync',
+        );
       }
     } catch (err: unknown) {
       if (handleAuthError(err)) return;
@@ -214,8 +223,8 @@ export function BotContentManager() {
       const keysToReset = resetTarget.isAll
         ? botContent.fields.map((f) => f.key)
         : resetTarget.key
-        ? [resetTarget.key]
-        : [];
+          ? [resetTarget.key]
+          : [];
 
       if (keysToReset.length === 0) {
         setIsResetting(false);
@@ -236,7 +245,10 @@ export function BotContentManager() {
       }
       setValues(updatedMap);
 
-      dataProvider.getBotCommands().then(setBotCommands).catch(() => {});
+      dataProvider
+        .getBotCommands()
+        .then(setBotCommands)
+        .catch(() => {});
 
       notifications.success('botContentReset');
       setResetTarget(null);
@@ -257,7 +269,7 @@ export function BotContentManager() {
           <div className="space-y-0.5">
             <p className="font-semibold">Chế độ xem cấu hình (Chỉ đọc):</p>
             <p className="text-[11px] text-amber-800 leading-relaxed">
-              Tài khoản của bạn không có vai trò Chủ sở hữu (OWNER). Bạn có thể xem và tra cứu nội dung, nhưng các thao tác Lưu, Khôi phục và Đồng bộ lệnh Telegram sẽ bị vô hiệu hóa.
+              Chỉ chủ sở hữu được lưu, khôi phục và đồng bộ nội dung.
             </p>
           </div>
         </div>
@@ -271,7 +283,7 @@ export function BotContentManager() {
             <div className="space-y-0.5">
               <p className="font-bold">Xung đột phiên bản nội dung:</p>
               <p className="text-[11px] text-rose-800 leading-relaxed">
-                Nội dung Bot đã được cập nhật bởi một phiên làm việc khác trên hệ thống. Để tránh ghi đè dữ liệu, vui lòng bấm tải lại để nhận phiên bản mới nhất.
+                Nội dung đã thay đổi ở phiên khác. Tải lại trước khi lưu để tránh ghi đè.
               </p>
             </div>
           </div>
@@ -361,9 +373,7 @@ export function BotContentManager() {
               fields={botContent.fields}
               values={values}
               onChange={handleFieldChange}
-              onPreview={(key, description, value) =>
-                setPreviewField({ key, description, value })
-              }
+              onPreview={(key, description, value) => setPreviewField({ key, description, value })}
               onResetKey={(key, description, defaultValue) =>
                 setResetTarget({ key, description, defaultValue })
               }
@@ -374,9 +384,7 @@ export function BotContentManager() {
               fields={botContent.fields}
               values={values}
               onChange={handleFieldChange}
-              onPreview={(key, description, value) =>
-                setPreviewField({ key, description, value })
-              }
+              onPreview={(key, description, value) => setPreviewField({ key, description, value })}
               onResetKey={(key, description, defaultValue) =>
                 setResetTarget({ key, description, defaultValue })
               }
@@ -457,4 +465,3 @@ export function BotContentManager() {
     </div>
   );
 }
-

@@ -31,12 +31,13 @@ import { FulfillmentLoadingSkeleton, FulfillmentTableSkeleton } from '@/componen
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
+import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
 import {
-  formatCurrencyVnd,
-  formatDateTimeVi,
-  formatShortDateTimeVi,
-} from '@/lib/formatters';
-import { FulfillmentUiRow, PurchaseUiState, DeliveryUiState, FulfillmentSummary } from '@/types/dashboard-view';
+  FulfillmentUiRow,
+  PurchaseUiState,
+  DeliveryUiState,
+  FulfillmentSummary,
+} from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 
@@ -69,65 +70,87 @@ function FulfillmentContent() {
   const pageSize = 15;
   const hasLoadedFulfillmentRef = React.useRef(false);
 
-  const fetchFulfillments = useCallback(async (signal?: AbortSignal) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [pageRes, metricsRes, healthRes] = await Promise.all([
-        dataProvider.getFulfillments(
-          {
-            page: currentPage,
-            limit: pageSize,
-            status: statusFilter === 'ALL' ? undefined : (statusFilter as any),
-          },
-          { signal }
-        ),
-        dataProvider.getFulfillmentMetrics({ signal }),
-        dataProvider.getFulfillmentHealth({ signal }),
-      ]);
+  const fetchFulfillments = useCallback(
+    async (signal?: AbortSignal) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const [pageRes, metricsRes, healthRes] = await Promise.all([
+          dataProvider.getFulfillments(
+            {
+              page: currentPage,
+              limit: pageSize,
+              status: statusFilter === 'ALL' ? undefined : (statusFilter as any),
+            },
+            { signal },
+          ),
+          dataProvider.getFulfillmentMetrics({ signal }),
+          dataProvider.getFulfillmentHealth({ signal }),
+        ]);
 
-      const mapped: FulfillmentUiRow[] = pageRes.items.map((i) => ({
-        id: i.orderId,
-        orderId: i.orderId,
-        publicCode: i.publicCode,
-        productTitle: i.productTitle,
-        customerTg: 'Chưa cung cấp',
-        quantity: i.quantity,
-        amountVnd: null,
-        paymentState: i.paymentStatus,
-        purchaseState: ['NOT_STARTED','QUEUED','PURCHASING','RECONCILING','PURCHASE_FAILED'].includes(i.purchaseStatus) ? i.purchaseStatus as any : 'CONFIRMED',
-        deliveryState: i.purchaseStatus === 'DELIVERING' ? 'DELIVERING' : i.purchaseStatus === 'DELIVERED' ? 'DELIVERED' : i.purchaseStatus === 'DELIVERY_FAILED' ? 'DELIVERY_FAILED' : i.purchaseStatus === 'DELIVERY_UNCERTAIN' ? 'DELIVERY_UNCERTAIN' : i.purchaseStatus === 'READY_TO_DELIVER' ? 'READY' : 'NOT_STARTED',
-        mode: i.mode,
-        needsAttention: i.needsAttention,
-        safeReasonCode: i.safeReasonCode,
-        supplierRef: i.supplierOrderRefRedacted,
-        attempts: i.purchaseAttemptCount + i.deliveryAttemptCount,
-        createdAt: i.createdAt,
-        updatedAt: i.updatedAt,
-        timeline: [],
-      }));
+        const mapped: FulfillmentUiRow[] = pageRes.items.map((i) => ({
+          id: i.orderId,
+          orderId: i.orderId,
+          publicCode: i.publicCode,
+          productTitle: i.productTitle,
+          customerTg: 'Chưa cung cấp',
+          quantity: i.quantity,
+          amountVnd: null,
+          paymentState: i.paymentStatus,
+          purchaseState: [
+            'NOT_STARTED',
+            'QUEUED',
+            'PURCHASING',
+            'RECONCILING',
+            'PURCHASE_FAILED',
+          ].includes(i.purchaseStatus)
+            ? (i.purchaseStatus as any)
+            : 'CONFIRMED',
+          deliveryState:
+            i.purchaseStatus === 'DELIVERING'
+              ? 'DELIVERING'
+              : i.purchaseStatus === 'DELIVERED'
+                ? 'DELIVERED'
+                : i.purchaseStatus === 'DELIVERY_FAILED'
+                  ? 'DELIVERY_FAILED'
+                  : i.purchaseStatus === 'DELIVERY_UNCERTAIN'
+                    ? 'DELIVERY_UNCERTAIN'
+                    : i.purchaseStatus === 'READY_TO_DELIVER'
+                      ? 'READY'
+                      : 'NOT_STARTED',
+          mode: i.mode,
+          needsAttention: i.needsAttention,
+          safeReasonCode: i.safeReasonCode,
+          supplierRef: i.supplierOrderRefRedacted,
+          attempts: i.purchaseAttemptCount + i.deliveryAttemptCount,
+          createdAt: i.createdAt,
+          updatedAt: i.updatedAt,
+          timeline: [],
+        }));
 
-      setRows(mapped);
-      setTotalCount(pageRes.total);
-      hasLoadedFulfillmentRef.current = true;
+        setRows(mapped);
+        setTotalCount(pageRes.total);
+        hasLoadedFulfillmentRef.current = true;
 
-      setSummary({
-        queuedCount: healthRes.purchaseQueued,
-        purchasingCount: healthRes.purchaseReconciling,
-        deliveredCount: metricsRes.deliveredCount,
-        attentionCount: metricsRes.reviewCount,
-        totalProcessedCount: metricsRes.purchasedCount,
-      });
-      setHealthMode(healthRes.mode);
-      setIsLoading(false);
-    } catch (err: unknown) {
-      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
-      if (handleAuthError(err)) return;
-      const message = friendlyError(err);
-      setError(message);
-      setIsLoading(false);
-    }
-  }, [dataProvider, currentPage, pageSize, statusFilter, handleAuthError]);
+        setSummary({
+          queuedCount: healthRes.purchaseQueued,
+          purchasingCount: healthRes.purchaseReconciling,
+          deliveredCount: metricsRes.deliveredCount,
+          attentionCount: metricsRes.reviewCount,
+          totalProcessedCount: metricsRes.purchasedCount,
+        });
+        setHealthMode(healthRes.mode);
+        setIsLoading(false);
+      } catch (err: unknown) {
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (handleAuthError(err)) return;
+        const message = friendlyError(err);
+        setError(message);
+        setIsLoading(false);
+      }
+    },
+    [dataProvider, currentPage, pageSize, statusFilter, handleAuthError],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -144,7 +167,7 @@ function FulfillmentContent() {
       (r) =>
         r.publicCode.toLowerCase().includes(q) ||
         r.productTitle.toLowerCase().includes(q) ||
-        (r.supplierRef && r.supplierRef.toLowerCase().includes(q))
+        (r.supplierRef && r.supplierRef.toLowerCase().includes(q)),
     );
   }, [rows, debouncedSearchQuery]);
 
@@ -153,18 +176,34 @@ function FulfillmentContent() {
     setIsDrawerOpen(true);
     try {
       const detail = await dataProvider.getFulfillment(row.orderId);
-      setSelectedRow(current => current?.id === row.id ? {
-        ...current,
-        timeline: detail.events.map((event) => ({
-          step: event.kind,
-          time: event.createdAt,
-          status: event.nextState?.includes('FAILED') ? 'failed' : event.nextState === detail.purchaseStatus ? 'completed' : 'pending',
-          note: event.reasonCode ?? undefined,
-        })),
-      } : current);
+      setSelectedRow((current) =>
+        current?.id === row.id
+          ? {
+              ...current,
+              timeline: detail.events.map((event) => ({
+                step: event.kind,
+                time: event.createdAt,
+                status: event.nextState?.includes('FAILED')
+                  ? 'failed'
+                  : event.nextState === detail.purchaseStatus
+                    ? 'completed'
+                    : 'pending',
+                note: event.reasonCode ?? undefined,
+              })),
+            }
+          : current,
+      );
     } catch (err) {
       if (handleAuthError(err)) return;
-      setSelectedRow(current => current?.id === row.id ? { ...current, safeReasonCode: 'DETAIL_UNAVAILABLE', safeReasonMessage: 'Không thể tải chi tiết vận hành.' } : current);
+      setSelectedRow((current) =>
+        current?.id === row.id
+          ? {
+              ...current,
+              safeReasonCode: 'DETAIL_UNAVAILABLE',
+              safeReasonMessage: 'Không thể tải chi tiết vận hành.',
+            }
+          : current,
+      );
     }
   };
 
@@ -172,8 +211,7 @@ function FulfillmentContent() {
 
   return (
     <AdminShell
-      title="Mua hàng SumiStore & Giao tin Bot"
-      subtitle="Quản lý chu trình mua sỉ đối tác và gửi mã thẻ qua Telegram "
+      title="Mua hàng & giao tin"
       fulfillmentAttentionCount={summary.attentionCount}
       isLoading={isLoading}
     >
@@ -198,28 +236,36 @@ function FulfillmentContent() {
               <KpiCard
                 title="Đã mua thành công"
                 value={summary.totalProcessedCount.toString()}
-                subtext="Giao dịch đối tác SumiStore"
+                subtext="Đã mua từ đối tác"
                 icon={Package}
                 variant="default"
               />
               <KpiCard
                 title="Đã giao tin bot"
                 value={summary.deliveredCount.toString()}
-                subtext="Mã thẻ đã chuyển tới khách"
+                subtext="Đã gửi cho khách"
                 icon={CheckCircle2}
                 variant="success"
               />
               <KpiCard
                 title="Cần can thiệp"
                 value={summary.attentionCount.toString()}
-                subtext="Lỗi đối soát hoặc gửi tin"
+                subtext="Cần kiểm tra"
                 icon={AlertTriangle}
                 variant={summary.attentionCount > 0 ? 'warning' : 'default'}
               />
               <KpiCard
                 title="Chế độ Mua hàng"
-                value={healthMode === 'TEST' ? 'Kiểm thử' : healthMode === 'DISABLED' ? 'Đã tắt' : 'Chưa xác minh'}
-                subtext={healthMode === 'TEST' ? 'Chưa bật mua hàng thật' : 'Chưa xử lý mua hàng mới'}
+                value={
+                  healthMode === 'LIVE'
+                    ? 'Mua hàng thật'
+                    : healthMode === 'TEST'
+                      ? 'Kiểm thử'
+                      : healthMode === 'DISABLED'
+                        ? 'Đã tắt'
+                        : 'Chưa xác minh'
+                }
+                subtext={healthMode === 'LIVE' ? 'Sử dụng số dư ví SumiStore' : undefined}
                 icon={Clock}
                 variant="default"
               />
@@ -269,7 +315,9 @@ function FulfillmentContent() {
                   disabled={isLoading}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                  />
                   <span>Làm mới</span>
                 </button>
               </div>
@@ -285,92 +333,89 @@ function FulfillmentContent() {
                 onRetry={() => fetchFulfillments()}
               />
             ) : displayedRows.length === 0 ? (
-              <EmptyState
-                title="Chưa có dữ liệu thực hiện đơn nào"
-                description="Hệ thống chưa ghi nhận đơn hàng nào ở bước mua đối tác hoặc giao tin nhắn."
-              />
+              <EmptyState title="Chưa có đơn phù hợp." />
             ) : (
               <div className="space-y-4">
-            <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-4">Mã đơn</th>
-                    <th className="py-3 px-4">Sản phẩm</th>
-                    <th className="py-3 px-4 text-center">Số lượng</th>
-                    <th className="py-3 px-4">Mua SumiStore</th>
-                    <th className="py-3 px-4">Giao Telegram</th>
-                    <th className="py-3 px-4">Thời gian</th>
-                    <th className="py-3 px-4 text-right">Chi tiết</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {displayedRows.map((r) => (
-                    <tr
-                      key={r.id}
-                      onClick={() => handleOpenDetail(r)}
-                      className="hover:bg-slate-50/60 transition-colors cursor-pointer"
-                    >
-                      <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
-                        {r.publicCode}
-                      </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-800 max-w-[200px] truncate">
-                        {r.productTitle}
-                      </td>
-                      <td className="py-3.5 px-4 text-center font-semibold text-slate-800">
-                        {r.quantity}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <PurchaseStatusBadge status={r.purchaseState} />
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <DeliveryStatusBadge status={r.deliveryState} />
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
-                        {formatShortDateTimeVi(r.updatedAt)}
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <span className="text-brand-600 hover:text-brand-700 font-semibold text-xs inline-flex items-center gap-0.5">
-                          Xem
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
-                <span>
-                  Trang {currentPage} / {totalPages}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={currentPage <= 1}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={currentPage >= totalPages}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+                        <th className="py-3 px-4">Mã đơn</th>
+                        <th className="py-3 px-4">Sản phẩm</th>
+                        <th className="py-3 px-4 text-center">Số lượng</th>
+                        <th className="py-3 px-4">Mua SumiStore</th>
+                        <th className="py-3 px-4">Giao Telegram</th>
+                        <th className="py-3 px-4">Thời gian</th>
+                        <th className="py-3 px-4 text-right">Chi tiết</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {displayedRows.map((r) => (
+                        <tr
+                          key={r.id}
+                          onClick={() => handleOpenDetail(r)}
+                          className="hover:bg-slate-50/60 transition-colors cursor-pointer"
+                        >
+                          <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
+                            {r.publicCode}
+                          </td>
+                          <td className="py-3.5 px-4 font-medium text-slate-800 max-w-[200px] truncate">
+                            {r.productTitle}
+                          </td>
+                          <td className="py-3.5 px-4 text-center font-semibold text-slate-800">
+                            {r.quantity}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <PurchaseStatusBadge status={r.purchaseState} />
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <DeliveryStatusBadge status={r.deliveryState} />
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                            {formatShortDateTimeVi(r.updatedAt)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <span className="text-brand-600 hover:text-brand-700 font-semibold text-xs inline-flex items-center gap-0.5">
+                              Xem
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
+                    <span>
+                      Trang {currentPage} / {totalPages}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        disabled={currentPage <= 1}
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={currentPage >= totalPages}
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
-          </div>
+          </>
         )}
-      </>
-    )}
 
         {/* Drawer Detail */}
         {selectedRow && (

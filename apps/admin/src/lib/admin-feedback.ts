@@ -99,16 +99,16 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
 }
 
 export function actionSuccess(action: AdminActionKey, context?: string): { title: string; description?: string } {
-  if (action === 'login') return { title: 'Đăng nhập thành công', description: 'Bạn có thể tiếp tục thao tác quản trị.' };
-  if (action === 'logout') return { title: 'Đã đăng xuất', description: 'Phiên làm việc đã được kết thúc.' };
+  if (action === 'login') return { title: 'Đăng nhập thành công' };
+  if (action === 'logout') return { title: 'Đã đăng xuất' };
   if (action === 'productPublish') return { title: context === 'disabled' ? 'Đã ngừng bán sản phẩm' : 'Đã bật bán sản phẩm', description: context === 'disabled' ? 'Sản phẩm đã được tạm ẩn khỏi kênh bán.' : 'Sản phẩm có thể hiển thị tại các kênh bán khi đủ điều kiện.' };
-  if (action === 'productSave') return { title: 'Đã lưu thay đổi sản phẩm', description: context || 'Thông tin mới đã được lưu.' };
+  if (action === 'productSave') return { title: 'Đã lưu sản phẩm', description: context };
   if (action === 'catalogSync') return { title: 'Đồng bộ danh mục hoàn tất', description: context };
-  if (action === 'settingsSave') return { title: 'Đã lưu cấu hình', description: 'Thiết lập mới đã được máy chủ xác nhận.' };
-  if (action === 'botContentSave') return { title: 'Đã lưu nội dung Bot', description: context || 'Các thay đổi đã được lưu vào cơ sở dữ liệu.' };
-  if (action === 'botCommandsSync') return { title: 'Đã đồng bộ lệnh Telegram', description: context || 'Menu lệnh trên Bot Telegram đã được cập nhật thành công.' };
-  if (action === 'botContentReset') return { title: 'Đã khôi phục mặc định', description: context || 'Nội dung đã được trả về giá trị ban đầu.' };
-  if (action === 'clipboard') return { title: 'Đã sao chép', description: 'Bạn có thể dán thông tin vào nơi cần dùng.' };
+  if (action === 'settingsSave') return { title: 'Đã lưu cấu hình' };
+  if (action === 'botContentSave') return { title: 'Đã lưu nội dung Bot', description: context };
+  if (action === 'botCommandsSync') return { title: 'Đã đồng bộ lệnh Telegram', description: context };
+  if (action === 'botContentReset') return { title: 'Đã khôi phục mặc định', description: context };
+  if (action === 'clipboard') return { title: 'Đã sao chép' };
   return { title: context || 'Đã hoàn tất thao tác' };
 }
 

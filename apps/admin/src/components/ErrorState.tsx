@@ -18,7 +18,7 @@ export function ErrorState({
   onRetry,
   className = '',
 }: ErrorStateProps) {
-  const displayMessage = message || description || 'Không thể kết nối đến máy chủ hoặc dữ liệu đang không khả dụng. Vui lòng thử lại.';
+  const displayMessage = message || description || 'Không tải được dữ liệu.';
   return (
     <div
       className={`rounded-2xl border border-rose-200 bg-rose-50/40 p-8 text-center flex flex-col items-center justify-center ${className}`}
@@ -35,10 +35,9 @@ export function ErrorState({
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-rose-300 text-rose-700 text-sm font-medium hover:bg-rose-100/50 transition-colors shadow-sm"
         >
           <RotateCcw className="w-4 h-4" />
-          Thử lại kết nối
+          Thử lại
         </button>
       )}
     </div>
   );
 }
-

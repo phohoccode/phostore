@@ -127,11 +127,7 @@ export default function CustomersPage() {
   };
 
   return (
-    <AdminShell
-      title="Khách hàng"
-      subtitle="Danh sách khách hàng tương tác qua bot Telegram"
-      isLoading={isLoading}
-    >
+    <AdminShell title="Khách hàng" isLoading={isLoading}>
       <div className="space-y-6">
         {/* Top Controls & Search */}
         <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
@@ -185,12 +181,8 @@ export default function CustomersPage() {
 
         {!isLoading && !error && customers.length === 0 && (
           <EmptyState
-            title="Chưa có khách hàng nào trong hệ thống"
-            description={
-              search
-                ? 'Không tìm thấy khách hàng nào khớp với từ khóa tìm kiếm.'
-                : 'Hệ thống chưa ghi nhận người dùng nào. Khi khách hàng tương tác với Bot Telegram, thông tin sẽ được cập nhật tại đây.'
-            }
+            title={search ? 'Không tìm thấy khách hàng' : 'Chưa có khách hàng.'}
+            description={search ? 'Thử đổi từ khóa.' : undefined}
           />
         )}
 

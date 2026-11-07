@@ -64,6 +64,7 @@ export function BotResetDialog({
             <button
               type="button"
               onClick={onClose}
+              aria-label="Đóng xác nhận khôi phục"
               disabled={isResetting}
               className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-50"
             >
@@ -82,7 +83,7 @@ export function BotResetDialog({
                     : `Bạn có chắc muốn khôi phục mục "${fieldDescription || fieldKey}" về giá trị mặc định?`}
                 </p>
                 <p className="text-[11px] text-amber-800 leading-relaxed">
-                  Các chỉnh sửa tùy chỉnh hiện tại của bạn sẽ bị hủy và thay thế bằng văn bản mặc định của hệ thống.
+                  Nội dung đang chỉnh sẽ bị thay bằng bản mặc định.
                 </p>
               </div>
             </div>

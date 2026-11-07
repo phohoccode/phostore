@@ -90,7 +90,13 @@ function LoginForm() {
   };
 
   if (status === 'error') {
-    return <ErrorState title="Không thể kiểm tra phiên đăng nhập" description="Kết nối đang gián đoạn. Vui lòng thử lại." onRetry={retrySession} />;
+    return (
+      <ErrorState
+        title="Không thể kiểm tra phiên đăng nhập"
+        description="Kết nối đang gián đoạn. Vui lòng thử lại."
+        onRetry={retrySession}
+      />
+    );
   }
 
   return (
@@ -113,16 +119,13 @@ function LoginForm() {
       {/* Subtle Fine Linear Grid Accent */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b18_1px,transparent_1px),linear-gradient(to_bottom,#1e293b18_1px,transparent_1px)] bg-[size:36px_36px] pointer-events-none [mask-image:radial-gradient(ellipse_80%_80%_at_50%_50%,#000_40%,transparent_100%)]" />
 
-
       {/* ========================================================= */}
       {/* MAIN LOGIN CARD (PREMIUM DARK GLASS CONTAINER)           */}
       {/* ========================================================= */}
       <div className="w-full max-w-[420px] bg-slate-900/85 backdrop-blur-xl border border-slate-800/90 rounded-3xl p-7 sm:p-9 shadow-2xl shadow-black/60 relative z-10 space-y-6 ring-1 ring-white/10">
         {/* Card Title & Subtitle */}
         <div>
-          <h2 className="text-2xl font-bold tracking-tight text-white">
-            Đăng nhập quản trị
-          </h2>
+          <h2 className="text-2xl font-bold tracking-tight text-white">Đăng nhập quản trị</h2>
           <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
             Nhập thông tin xác thực để truy cập hệ thống vận hành.
           </p>
@@ -223,14 +226,16 @@ function LoginForm() {
                   className="peer sr-only"
                 />
                 <div
-                  className={`w-4 h-4 rounded-md border flex items-center justify-center transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-400 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-slate-900 ${rememberMe
+                  className={`w-4 h-4 rounded-md border flex items-center justify-center transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-400 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-slate-900 ${
+                    rememberMe
                       ? 'bg-gradient-to-br from-brand-500 to-brand-600 border-brand-400 text-white shadow-xs shadow-brand-500/50'
                       : 'bg-slate-950/80 border-slate-700 group-hover:border-slate-500 text-transparent'
-                    }`}
+                  }`}
                 >
                   <Check
-                    className={`w-3 h-3 stroke-[3] transition-transform duration-150 ${rememberMe ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
-                      }`}
+                    className={`w-3 h-3 stroke-[3] transition-transform duration-150 ${
+                      rememberMe ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
+                    }`}
                   />
                 </div>
               </div>
@@ -265,8 +270,7 @@ function LoginForm() {
         {/* Trust Badge at bottom of Card */}
         <div className="pt-5 border-t border-slate-800/80 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
           <ShieldCheck className="w-3.5 h-3.5 text-brand-400 shrink-0" />
-          <span>
-            Phiên làm việc của bạn được mã hóa và bảo vệ an toàn</span>
+          <span>Phiên làm việc được bảo vệ</span>
         </div>
       </div>
 
@@ -300,7 +304,7 @@ function LoginForm() {
             <div>
               <h3 className="text-sm font-bold text-white">Hỗ trợ đăng nhập Quản trị viên</h3>
               <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                Tài khoản quản trị do Super Admin cấp và phân quyền trong cơ sở dữ liệu. Nếu quên mật khẩu hoặc bị thu hồi quyền truy cập, vui lòng liên hệ bộ phận kỹ thuật nội bộ để được cấp lại mật khẩu.
+                Liên hệ người quản trị nếu tài khoản bị khóa hoặc quên mật khẩu.
               </p>
             </div>
             <div className="pt-2">

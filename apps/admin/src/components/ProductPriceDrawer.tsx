@@ -260,7 +260,7 @@ export function ProductPriceDrawer({
                     onClick={onRefetchLatest}
                     className="mt-1 px-3 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 font-semibold text-[11px] transition-colors"
                   >
-                    Tải lại dữ liệu mới nhất để so sánh
+                    Tải bản mới nhất
                   </button>
                 )}
               </div>
@@ -276,7 +276,7 @@ export function ProductPriceDrawer({
                   <span>Sản phẩm mới đồng bộ — Chưa thiết lập giá</span>
                 </div>
                 <p className="text-amber-800 text-[11px] leading-relaxed">
-                  Sản phẩm vừa được tải về từ kho SumiStore. Để bảo vệ doanh thu, bot mặc định <strong>Tạm ẩn</strong> gói này cho đến khi bạn đặt giá bán hợp lệ và kích hoạt bán.
+                  Sản phẩm đang <strong>Tạm ẩn</strong>. Đặt giá hợp lệ rồi bật bán.
                 </p>
               </div>
             )}

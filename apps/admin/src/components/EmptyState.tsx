@@ -5,7 +5,7 @@ import { PackageOpen, LucideIcon } from 'lucide-react';
 
 interface EmptyStateProps {
   title: string;
-  description: string;
+  description?: string;
   icon?: LucideIcon;
   actionText?: string;
   onAction?: () => void;
@@ -28,7 +28,7 @@ export function EmptyState({
         <Icon className="w-6 h-6" aria-hidden="true" />
       </div>
       <h3 className="text-base font-semibold text-slate-800 mb-1">{title}</h3>
-      <p className="text-sm text-slate-500 max-w-md mb-4">{description}</p>
+      {description && <p className="text-sm text-slate-500 max-w-md mb-4">{description}</p>}
       {actionText && (
         <button
           type="button"
@@ -41,4 +41,3 @@ export function EmptyState({
     </div>
   );
 }
-

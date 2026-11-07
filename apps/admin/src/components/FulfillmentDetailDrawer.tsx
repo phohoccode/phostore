@@ -303,10 +303,10 @@ export function FulfillmentDetailDrawer({
             <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">
               <div className="flex items-center gap-2 text-slate-800 font-bold text-xs">
                 <Lock className="w-4 h-4 text-brand-600 shrink-0" />
-                <span>Bảo mật Dữ liệu Nội dung Giao hàng (Encrypted At Rest)</span>
+                <span>Nội dung giao hàng được bảo vệ</span>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed">
-                Nội dung sản phẩm (mã key bản quyền, link mời, token kích hoạt) được mã hóa tự động bằng khóa đối xứng trên cơ sở dữ liệu hệ thống và gửi trực tiếp vào tin nhắn bí mật của khách hàng. Giao diện quản trị <strong>tuyệt đối không hiển thị nội dung tài khoản/mật khẩu dạng văn bản thuần</strong> để bảo vệ quyền riêng tư người dùng.
+                Nội dung giao hàng được mã hóa và không hiển thị tại đây. Kiểm tra kết quả giao trong tiến trình bên dưới.
               </p>
             </div>
 

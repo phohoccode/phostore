@@ -26,11 +26,7 @@ import { PaymentsLoadingSkeleton, PaymentsTableSkeleton } from '@/components/Loa
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
-import {
-  formatCurrencyVnd,
-  formatDateTimeVi,
-  formatShortDateTimeVi,
-} from '@/lib/formatters';
+import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminPayment, PaymentState, PaymentsSummary } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
@@ -66,71 +62,92 @@ function PaymentsContent() {
   const pageSize = 15;
   const hasLoadedPaymentsRef = React.useRef(false);
 
-  const mapPayment = useCallback((i: any): AdminPayment => ({
-    id: i.id,
-    orderCode: i.publicCode,
-    customerTg: 'Chưa cung cấp',
-    productTitle: i.title,
-    amountVnd: i.amountVnd,
-    status: i.status,
-    createdAt: i.createdAt,
-    expiresAt: i.expiresAt ?? null,
-    paidAt: i.status === 'PAID' ? i.updatedAt : null,
-    payosOrderCode: null,
-    payosPaymentLinkId: i.token || null,
-    safeTransactionRef: null,
-    isChecksumVerified: null,
-    isIdempotentProcessed: null,
-    complianceStatus: i.policy,
-    isTestMode: i.mode === 'TEST',
-    timeline: [],
-  }), []);
+  const mapPayment = useCallback(
+    (i: any): AdminPayment => ({
+      id: i.id,
+      orderCode: i.publicCode,
+      customerTg: 'Chưa cung cấp',
+      productTitle: i.title,
+      amountVnd: i.amountVnd,
+      status: i.status,
+      createdAt: i.createdAt,
+      expiresAt: i.expiresAt ?? null,
+      paidAt: i.status === 'PAID' ? i.updatedAt : null,
+      payosOrderCode: null,
+      payosPaymentLinkId: i.token || null,
+      safeTransactionRef: null,
+      isChecksumVerified: null,
+      isIdempotentProcessed: null,
+      complianceStatus: i.policy,
+      isTestMode: i.mode === 'TEST',
+      timeline: [],
+    }),
+    [],
+  );
 
-  const fetchPayments = useCallback(async (signal?: AbortSignal) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [pageRes, metricsRes, healthRes] = await Promise.all([
-        activeTab === 'reconciliation' ? dataProvider.getPaymentReconciliation(
-          { page: currentPage, limit: pageSize, search: debouncedSearchQuery.trim() || undefined },
-          { signal }
-        ) : dataProvider.getPayments(
-            {
-            page: currentPage,
-            limit: pageSize,
-            status: statusFilter === 'ALL' ? undefined : statusFilter,
-              search: debouncedSearchQuery.trim() || undefined,
-          },
-          { signal }
-        ),
-        dataProvider.getPaymentSummary({ signal }),
-        dataProvider.getPaymentHealth({ signal }),
-      ]);
+  const fetchPayments = useCallback(
+    async (signal?: AbortSignal) => {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const [pageRes, metricsRes, healthRes] = await Promise.all([
+          activeTab === 'reconciliation'
+            ? dataProvider.getPaymentReconciliation(
+                {
+                  page: currentPage,
+                  limit: pageSize,
+                  search: debouncedSearchQuery.trim() || undefined,
+                },
+                { signal },
+              )
+            : dataProvider.getPayments(
+                {
+                  page: currentPage,
+                  limit: pageSize,
+                  status: statusFilter === 'ALL' ? undefined : statusFilter,
+                  search: debouncedSearchQuery.trim() || undefined,
+                },
+                { signal },
+              ),
+          dataProvider.getPaymentSummary({ signal }),
+          dataProvider.getPaymentHealth({ signal }),
+        ]);
 
-      const mapped: AdminPayment[] = pageRes.items.map(mapPayment);
+        const mapped: AdminPayment[] = pageRes.items.map(mapPayment);
 
-      setPayments(mapped);
-      setTotalCount(pageRes.total);
-      hasLoadedPaymentsRef.current = true;
+        setPayments(mapped);
+        setTotalCount(pageRes.total);
+        hasLoadedPaymentsRef.current = true;
 
-      setSummary({
-        pendingCount: 0,
-        paidCount: metricsRes.paidCount,
-        expiredCount: 0,
-        reviewCount: metricsRes.reviewCount,
-        totalCollectedVnd: metricsRes.paidAmountVnd,
-        pendingAmountVnd: 0,
-      });
-      setHealthMode(healthRes.mode);
-      setIsLoading(false);
-    } catch (err: unknown) {
-      if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
-      if (handleAuthError(err)) return;
-      const message = friendlyError(err);
-      setError(message);
-      setIsLoading(false);
-    }
-  }, [dataProvider, currentPage, pageSize, statusFilter, activeTab, debouncedSearchQuery, handleAuthError, mapPayment]);
+        setSummary({
+          pendingCount: 0,
+          paidCount: metricsRes.paidCount,
+          expiredCount: 0,
+          reviewCount: metricsRes.reviewCount,
+          totalCollectedVnd: metricsRes.paidAmountVnd,
+          pendingAmountVnd: 0,
+        });
+        setHealthMode(healthRes.mode);
+        setIsLoading(false);
+      } catch (err: unknown) {
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (handleAuthError(err)) return;
+        const message = friendlyError(err);
+        setError(message);
+        setIsLoading(false);
+      }
+    },
+    [
+      dataProvider,
+      currentPage,
+      pageSize,
+      statusFilter,
+      activeTab,
+      debouncedSearchQuery,
+      handleAuthError,
+      mapPayment,
+    ],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -147,15 +164,28 @@ function PaymentsContent() {
     setIsDrawerOpen(true);
     try {
       const detail = await dataProvider.getPayment(payment.id);
-      setSelectedPayment({ ...mapPayment(detail), timeline: detail.events.map((event: any) => ({
-        step: event.kind,
-        time: event.createdAt,
-        status: event.nextStatus === 'FAILED' ? 'failed' : event.nextStatus === detail.status ? 'completed' : 'pending',
-        note: event.reasonCode ?? undefined,
-      })), detailLoading: false });
+      setSelectedPayment({
+        ...mapPayment(detail),
+        timeline: detail.events.map((event: any) => ({
+          step: event.kind,
+          time: event.createdAt,
+          status:
+            event.nextStatus === 'FAILED'
+              ? 'failed'
+              : event.nextStatus === detail.status
+                ? 'completed'
+                : 'pending',
+          note: event.reasonCode ?? undefined,
+        })),
+        detailLoading: false,
+      });
     } catch (err) {
       if (handleAuthError(err)) return;
-      setSelectedPayment(current => current?.id === payment.id ? { ...current, detailLoading: false, detailError: 'Không thể tải chi tiết thanh toán.' } : current);
+      setSelectedPayment((current) =>
+        current?.id === payment.id
+          ? { ...current, detailLoading: false, detailError: 'Không thể tải chi tiết thanh toán.' }
+          : current,
+      );
     }
   };
 
@@ -164,7 +194,6 @@ function PaymentsContent() {
   return (
     <AdminShell
       title="Thanh toán payOS & Đối soát"
-      subtitle="Quản lý giao dịch VietQR payOS và trạng thái tuân thủ chính sách nền tảng "
       paymentReviewCount={summary.reconciliationCount}
       isLoading={isLoading}
     >
@@ -189,7 +218,6 @@ function PaymentsContent() {
               <KpiCard
                 title="Tổng số giao dịch"
                 value={totalCount.toString()}
-                subtext="Ghi nhận trong cơ sở dữ liệu"
                 icon={CreditCard}
                 variant="default"
               />
@@ -209,8 +237,16 @@ function PaymentsContent() {
               />
               <KpiCard
                 title="Chế độ thanh toán"
-                value={healthMode === 'TEST' ? 'Kiểm thử' : healthMode === 'DISABLED' ? 'Đã tắt' : 'Chưa xác minh'}
-                subtext={healthMode === 'TEST' ? 'Chưa bật thanh toán thật' : 'Chưa nhận thanh toán mới'}
+                value={
+                  healthMode === 'LIVE' ? 'Thu tiền thật' : healthMode === 'TEST'
+                    ? 'Kiểm thử'
+                    : healthMode === 'DISABLED'
+                      ? 'Đã tắt'
+                      : 'Chưa xác minh'
+                }
+                subtext={
+                  healthMode === 'LIVE' ? 'Tiền về tài khoản ngân hàng' : undefined
+                }
                 icon={Clock}
                 variant="default"
               />
@@ -223,7 +259,10 @@ function PaymentsContent() {
                 <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
                   <button
                     type="button"
-                    onClick={() => { setActiveTab('all'); setCurrentPage(1); }}
+                    onClick={() => {
+                      setActiveTab('all');
+                      setCurrentPage(1);
+                    }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === 'all'
                         ? 'bg-white text-slate-900 shadow-xs'
@@ -234,7 +273,10 @@ function PaymentsContent() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setActiveTab('reconciliation'); setCurrentPage(1); }}
+                    onClick={() => {
+                      setActiveTab('reconciliation');
+                      setCurrentPage(1);
+                    }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
                         ? 'bg-white text-amber-800 shadow-xs'
@@ -254,7 +296,9 @@ function PaymentsContent() {
                   disabled={isLoading}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} />
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                  />
                   <span>Làm mới</span>
                 </button>
               </div>
@@ -303,92 +347,89 @@ function PaymentsContent() {
                 onRetry={() => fetchPayments()}
               />
             ) : displayedPayments.length === 0 ? (
-              <EmptyState
-                title="Chưa có giao dịch thanh toán nào"
-                description="Hệ thống chưa ghi nhận lượt tạo mã QR payOS nào trong cơ sở dữ liệu."
-              />
+              <EmptyState title="Chưa có giao dịch phù hợp." />
             ) : (
               <div className="space-y-4">
-            <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-4">Mã đơn</th>
-                    <th className="py-3 px-4">Sản phẩm</th>
-                    <th className="py-3 px-4 text-right">Số tiền</th>
-                    <th className="py-3 px-4">Trạng thái</th>
-                    <th className="py-3 px-4">Tuân thủ</th>
-                    <th className="py-3 px-4">Thời gian</th>
-                    <th className="py-3 px-4 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {displayedPayments.map((p) => (
-                    <tr
-                      key={p.id}
-                      onClick={() => handleOpenDetail(p)}
-                      className="hover:bg-slate-50/60 transition-colors cursor-pointer"
-                    >
-                      <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
-                        {p.orderCode}
-                      </td>
-                      <td className="py-3.5 px-4 font-medium text-slate-800 max-w-[200px] truncate">
-                        {p.productTitle}
-                      </td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-slate-900">
-                        {formatCurrencyVnd(p.amountVnd)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <PaymentStatusBadge status={p.status} />
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <ComplianceBadge status={p.complianceStatus} />
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
-                        {formatShortDateTimeVi(p.createdAt)}
-                      </td>
-                      <td className="py-3.5 px-4 text-right">
-                        <span className="text-brand-600 hover:text-brand-700 font-semibold text-xs inline-flex items-center gap-0.5">
-                          Chi tiết
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
-                <span>
-                  Trang {currentPage} / {totalPages}
-                </span>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={currentPage <= 1}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={currentPage >= totalPages}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+                        <th className="py-3 px-4">Mã đơn</th>
+                        <th className="py-3 px-4">Sản phẩm</th>
+                        <th className="py-3 px-4 text-right">Số tiền</th>
+                        <th className="py-3 px-4">Trạng thái</th>
+                        <th className="py-3 px-4">Tuân thủ</th>
+                        <th className="py-3 px-4">Thời gian</th>
+                        <th className="py-3 px-4 text-right">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {displayedPayments.map((p) => (
+                        <tr
+                          key={p.id}
+                          onClick={() => handleOpenDetail(p)}
+                          className="hover:bg-slate-50/60 transition-colors cursor-pointer"
+                        >
+                          <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
+                            {p.orderCode}
+                          </td>
+                          <td className="py-3.5 px-4 font-medium text-slate-800 max-w-[200px] truncate">
+                            {p.productTitle}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-semibold text-slate-900">
+                            {formatCurrencyVnd(p.amountVnd)}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <PaymentStatusBadge status={p.status} />
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <ComplianceBadge status={p.complianceStatus} />
+                          </td>
+                          <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                            {formatShortDateTimeVi(p.createdAt)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <span className="text-brand-600 hover:text-brand-700 font-semibold text-xs inline-flex items-center gap-0.5">
+                              Chi tiết
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
+                    <span>
+                      Trang {currentPage} / {totalPages}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                        disabled={currentPage <= 1}
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                        disabled={currentPage >= totalPages}
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
-          </div>
+          </>
         )}
-      </>
-    )}
 
         {/* Drawer Detail */}
         {selectedPayment && (
