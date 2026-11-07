@@ -336,6 +336,7 @@ export function createSupplierAdapter(
 }
 export * from './schema.js';
 export * from './purchase.js';
+export * from './availability.js';
 export async function purchaseDisabled(_request: SupplierPurchaseRequest): Promise<never> {
   throw new Error('SUPPLIER_PURCHASE_NOT_CONFIGURED');
 }

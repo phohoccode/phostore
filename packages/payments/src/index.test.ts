@@ -281,6 +281,27 @@ async function token() {
   });
   return { token: (await repo.products(null, 1)).items[0]!.id, repo };
 }
+test('P15 preflight blocks new QR and outbox survives send failure with owner-bound dedupe', async () => {
+  const { token: t } = await token();
+  for (const status of ['OUT_OF_STOCK','INSUFFICIENT_QTY','UNKNOWN','SUPPLIER_UNREACHABLE','PRODUCT_UNAVAILABLE','SUPPLIER_PRICE_CHANGED'] as const) {
+    const guarded = new PaymentEngine(db.pool, provider, { ...opts(), supplierPreflight: async () => ({status,stockQty:0,unitCostVnd:10000,checkedAt:new Date().toISOString(),reason:status}) });
+    await assert.rejects(guarded.checkout(t,'101',randomUUID()), /SUPPLIER_/);
+  }
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0].n,0);
+  const paid = await engine.checkout(t,'101');
+  await engine.ingest(await factFor(paid),'WEBHOOK');
+  const order = (await db.pool.query('SELECT id FROM orders WHERE public_code=$1',[paid.publicCode])).rows[0];
+  await db.pool.query("INSERT INTO recovery_notifications(order_id,reason_code) VALUES($1,'OUT_OF_STOCK') ON CONFLICT DO NOTHING",[order.id]);
+  await engine.recoveryNotifications(async () => { throw new Error('offline'); });
+  assert.equal((await db.pool.query('SELECT last_error_code FROM recovery_notifications')).rows[0].last_error_code,'TELEGRAM_NOTICE_FAILED');
+  await db.pool.query('UPDATE recovery_notifications SET next_attempt_at=now()');
+  const sent: string[] = [];
+  const send = async (owner: string, message: string) => { assert.equal(owner,'101'); assert.match(message,/không cần thanh toán lại/); sent.push(message); };
+  await Promise.all([engine.recoveryNotifications(send),engine.recoveryNotifications(send)]);
+  await engine.recoveryNotifications(send);
+  assert.equal(sent.length,1);
+  assert.equal((await db.pool.query('SELECT payment_state,fulfillment_state FROM orders')).rows[0].payment_state,'PAID');
+});
 async function factFor(
   p: { publicCode: string },
   overrides: Partial<PayosFact> = {},

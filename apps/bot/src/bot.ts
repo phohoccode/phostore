@@ -399,11 +399,18 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             );
         }
         const message =
-          error instanceof PaymentError && error.code === 'ACTIVE_ORDER_DIFFERENT_QUANTITY'
-            ? 'Bạn đã có đơn chờ thanh toán với số lượng khác. Kiểm tra hoặc hủy đơn đó trước khi tạo đơn mới.'
-            : error instanceof PaymentError && error.code === 'SALES_MAINTENANCE'
-              ? 'Cửa hàng đang bảo trì thanh toán. Vui lòng quay lại sau.'
-              : 'Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.';
+          error instanceof PaymentError &&
+          ['SUPPLIER_OUT_OF_STOCK', 'SUPPLIER_INSUFFICIENT_QTY'].includes(error.code)
+            ? 'Nguồn hàng vừa hết hoặc không đủ số lượng. Shop chưa tạo liên kết thanh toán; vui lòng kiểm tra lại sau.'
+            : error instanceof PaymentError && error.code === 'SUPPLIER_PRICE_CHANGED'
+              ? 'Giá vốn nguồn hàng vừa thay đổi. Shop chưa tạo liên kết thanh toán; vui lòng kiểm tra lại.'
+              : error instanceof PaymentError && error.code === 'SUPPLIER_STOCK_UNVERIFIED'
+                ? 'Chưa thể xác minh tồn kho nguồn hàng. Shop chưa tạo liên kết thanh toán; vui lòng thử lại sau.'
+                : error instanceof PaymentError && error.code === 'ACTIVE_ORDER_DIFFERENT_QUANTITY'
+                  ? 'Bạn đã có đơn chờ thanh toán với số lượng khác. Kiểm tra hoặc hủy đơn đó trước khi tạo đơn mới.'
+                  : error instanceof PaymentError && error.code === 'SALES_MAINTENANCE'
+                    ? 'Cửa hàng đang bảo trì thanh toán. Vui lòng quay lại sau.'
+                    : 'Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.';
         await show(
           ctx,
           ui.confirmation(preview, draft, Boolean(options.payments?.enabled), message),
@@ -460,6 +467,10 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
                   await bot.api.sendMessage(Number(user), paymentCaption(view), {
                     reply_markup: paymentKeyboard(view),
                   });
+              });
+              await options.payments.recoveryNotifications(async (user, text) => {
+                if (options.testMode && !allowed.has(user)) throw new Error('NOTICE_OWNER_NOT_ALLOWED');
+                await bot.api.sendMessage(Number(user), text);
               });
             }
             const updates = await bot.api.getUpdates({

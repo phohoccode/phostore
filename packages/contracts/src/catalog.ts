@@ -17,6 +17,14 @@ export function catalogPublishReasonCodes(value: unknown): CatalogPublishReasonC
 }
 export type CatalogProductStatus = 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNKNOWN';
 export type CatalogProductDto = {
+  supplierAvailability?: {
+    status: string;
+    reason: string | null;
+    source: string | null;
+    checkedAt: string | null;
+    freshness: 'FRESH' | 'STALE' | 'UNKNOWN';
+    stockQty: number | null;
+  };
   usageInstructions?: string | null;
   warrantyPolicy?: string | null;
   id: string;

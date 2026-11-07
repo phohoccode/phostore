@@ -36,6 +36,12 @@ export type FulfillmentEvent = {
   createdAt: string;
 };
 export type FulfillmentDetail = FulfillmentView & {
+  recoveryNotification?: {
+    state: string;
+    attempts: number;
+    sentAt: string | null;
+    lastErrorCode: string | null;
+  } | null;
   events: FulfillmentEvent[];
   secretsRedacted: true;
 };

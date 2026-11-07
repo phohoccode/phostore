@@ -159,6 +159,12 @@ export class FulfillmentEngine {
       "INSERT INTO reconciliation_cases(order_id,supplier_purchase_id,reason_code,evidence_hash) VALUES($1,$2,$3,$4) ON CONFLICT(order_id) DO UPDATE SET reason_code=EXCLUDED.reason_code,status='OPEN',updated_at=now()",
       [orderId, purchaseId, reason, digest(`${orderId}:${reason}`)],
     );
+    await c.query(
+      `INSERT INTO recovery_notifications(order_id,reason_code)
+      SELECT id,$2 FROM orders WHERE id=$1 AND payment_state='PAID' AND fulfillment_state<>'DELIVERED'
+      ON CONFLICT(order_id,event) DO NOTHING`,
+      [orderId, reason],
+    );
   }
   /** Audited eligibility. A PAID string or environment toggle is never sufficient. */
   private async canStartPurchase(c: PoolClient, orderId: string): Promise<Row> {

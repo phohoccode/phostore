@@ -21,6 +21,12 @@ import {
   type QrPayosPort,
   type PayosFact,
 } from '@sumistore/payos';
+import {
+  createSupplierAdapter,
+  LiveCatalogSource,
+  SupplierAvailabilityService,
+  type AvailabilityResult,
+} from '@sumistore/sumistore';
 export type { PaymentView } from '@sumistore/contracts';
 export { PLATFORM_POLICY };
 export class PaymentError extends Error {
@@ -50,6 +56,7 @@ export type PaymentOptions = {
   salesMaintenance?: boolean;
   customer: CustomerRepositoryOptions;
   ttlSeconds?: number;
+  supplierPreflight?: (productToken: string, quantity: number) => Promise<AvailabilityResult>;
 };
 export class PaymentEngine {
   private now() {
@@ -206,6 +213,28 @@ export class PaymentEngine {
     const idempotency = hash(
       `checkout:${this.mode()}:${this.channel()}:${user}:${productToken}:${checkoutKey}`,
     );
+    const prior = (
+      await this.pool.query(
+        `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 LIMIT 1`,
+        [user, idempotency],
+      )
+    ).rows[0];
+    if (prior) {
+      if (prior.quantity !== quantity) throw new PaymentError('CHECKOUT_CONFLICT');
+      return this.view(prior);
+    }
+    const availability = await this.options.supplierPreflight?.(productToken, quantity);
+    if (availability && availability.status !== 'AVAILABLE') {
+      const code =
+        availability.status === 'OUT_OF_STOCK'
+          ? 'SUPPLIER_OUT_OF_STOCK'
+          : availability.status === 'INSUFFICIENT_QTY'
+            ? 'SUPPLIER_INSUFFICIENT_QTY'
+            : availability.status === 'SUPPLIER_PRICE_CHANGED'
+              ? 'SUPPLIER_PRICE_CHANGED'
+              : 'SUPPLIER_STOCK_UNVERIFIED';
+      throw new PaymentError(code);
+    }
     const reservation = await this.tx(async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
         `checkout:${this.mode()}:${this.channel()}:${user}:${productToken}`,
@@ -257,6 +286,13 @@ export class PaymentEngine {
         productToken,
       );
       if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE');
+      if (
+        availability &&
+        (Date.now() - Date.parse(availability.checkedAt) > 45_000 ||
+          availability.unitCostVnd !== snapshot.costVnd ||
+          quantity > (availability.stockQty ?? 0))
+      )
+        throw new PaymentError('SUPPLIER_STOCK_UNVERIFIED');
       if (
         draft &&
         (Number(draft.unit_price_vnd) !== snapshot.unitPriceVnd ||
@@ -701,6 +737,45 @@ export class PaymentEngine {
     }
     return count;
   }
+  async recoveryNotifications(send: (userId: string, text: string) => Promise<void>) {
+    const token = randomUUID();
+    const notice = (
+      await this.pool.query(
+        `WITH candidate AS (
+      SELECT n.id FROM recovery_notifications n JOIN orders o ON o.id=n.order_id
+      JOIN customers c ON c.id=o.customer_id
+      WHERE (n.state='PENDING' OR (n.state='SENDING' AND n.lease_expires_at<now()))
+      AND n.next_attempt_at<=now() AND o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
+      AND o.payment_mode=$1 AND o.sales_channel='TELEGRAM_QR'
+      AND o.owner_telegram_snapshot=c.telegram_user_id AND o.owner_telegram_snapshot ~ '^[1-9][0-9]{0,15}$'
+      AND ($2::boolean=false OR o.owner_telegram_snapshot=ANY($3::text[]))
+      ORDER BY n.created_at FOR UPDATE OF n SKIP LOCKED LIMIT 1
+    ) UPDATE recovery_notifications n SET state='SENDING',lease_token=$4,
+      lease_expires_at=now()+interval '90 seconds',attempts=attempts+1 FROM candidate c, orders o
+      WHERE n.id=c.id AND o.id=n.order_id RETURNING n.id,n.reason_code,o.public_code,o.owner_telegram_snapshot`,
+        [this.mode(), this.mode() === 'TEST', this.options.testUserIds, token],
+      )
+    ).rows[0];
+    if (!notice) return;
+    const confirmedOos = [
+      'OUT_OF_STOCK',
+      'SUPPLIER_CONFIRMED_OUT_OF_STOCK',
+      'INSUFFICIENT_QTY',
+    ].includes(notice.reason_code);
+    const text = `Đơn ${notice.public_code} đã thanh toán thành công nhưng ${confirmedOos ? 'nguồn hàng tạm hết' : 'việc giao hàng đang cần kiểm tra'}. Shop đang xử lý đơn của bạn. Bạn không cần thanh toán lại. Liên hệ hỗ trợ: @phohoccode.`;
+    try {
+      await send(String(notice.owner_telegram_snapshot), text);
+      await this.pool.query(
+        "UPDATE recovery_notifications SET state='SENT',sent_at=now(),lease_token=NULL,lease_expires_at=NULL,last_error_code=NULL WHERE id=$1 AND lease_token=$2",
+        [notice.id, token],
+      );
+    } catch {
+      await this.pool.query(
+        "UPDATE recovery_notifications SET state='PENDING',next_attempt_at=now()+make_interval(secs=>LEAST(3600,30*attempts)),last_error_code='TELEGRAM_NOTICE_FAILED',lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND lease_token=$2",
+        [notice.id, token],
+      );
+    }
+  }
   async notifications(send: (userId: string, view: PaymentView) => Promise<void>) {
     // One consumer at a time; ambiguous send crash may repeat an informational notification, never a purchase.
     const ids = (
@@ -836,6 +911,40 @@ export class PaymentEngine {
   }
 }
 
+export function createStockPreflight(pool: Pool, customer: CustomerRepositoryOptions) {
+  let service: SupplierAvailabilityService | undefined;
+  try {
+    service = new SupplierAvailabilityService(new LiveCatalogSource(createSupplierAdapter()));
+  } catch {
+    /* Missing read consent fails closed at checkout. */
+  }
+  return async (token: string, quantity: number): Promise<AvailabilityResult> => {
+    const snapshot = await new CustomerRepository(pool, customer).checkoutSnapshot(token, false);
+    if (!snapshot || !service)
+      return {
+        status: 'UNKNOWN',
+        stockQty: null,
+        unitCostVnd: null,
+        checkedAt: new Date().toISOString(),
+        reason: snapshot ? 'SUPPLIER_CONFIG_OR_CONSENT_MISSING' : 'PRODUCT_UNAVAILABLE',
+      };
+    const result = await service.check(snapshot.supplierProductId, quantity, snapshot.costVnd);
+    await pool.query(
+      `UPDATE supplier_products SET availability_checked_at=$2,availability_status=$3,
+      availability_reason=$4,availability_source='PARTNER_PRODUCT_GET',availability_stock_qty=$5,availability_cost_vnd=$6
+      WHERE supplier_product_id=$1 AND (availability_checked_at IS NULL OR availability_checked_at<=$2)`,
+      [
+        snapshot.supplierProductId,
+        result.checkedAt,
+        result.status,
+        result.reason,
+        result.stockQty,
+        result.unitCostVnd,
+      ],
+    );
+    return result;
+  };
+}
 export function createPaymentRuntime(
   pool: Pool,
   env: {
@@ -861,6 +970,9 @@ export function createPaymentRuntime(
     testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
     ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
     salesMaintenance: env.SALES_MAINTENANCE,
+    ...(env.PAYMENT_RUNTIME_MODE === 'live'
+      ? { supplierPreflight: createStockPreflight(pool, options.customer) }
+      : {}),
   };
   if (env.PAYMENT_RUNTIME_MODE === 'test' && options.channel === 'WEBSITE')
     return {

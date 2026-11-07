@@ -157,7 +157,25 @@ export class FulfillmentReadRepository {
       referenceHash: r.reference_hash,
       createdAt: new Date(r.created_at).toISOString(),
     }));
-    return { ...view(row), events, secretsRedacted: true };
+    const notice = (
+      await this.pool.query(
+        'SELECT state,attempts,sent_at,last_error_code FROM recovery_notifications WHERE order_id=$1',
+        [id],
+      )
+    ).rows[0];
+    return {
+      ...view(row),
+      events,
+      secretsRedacted: true,
+      recoveryNotification: notice
+        ? {
+            state: notice.state,
+            attempts: notice.attempts,
+            sentAt: notice.sent_at ? new Date(notice.sent_at).toISOString() : null,
+            lastErrorCode: notice.last_error_code,
+          }
+        : null,
+    };
   }
   async health(): Promise<FulfillmentHealth> {
     const r = (

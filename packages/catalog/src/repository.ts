@@ -37,7 +37,7 @@ export const listQuerySchema = z
   })
   .strict();
 type Row = QueryResultRow;
-const select = `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+const select = `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
 function safeMoney(value: unknown): number | null {
   if (value == null) return null;
   const number = Number(value);
@@ -88,6 +88,12 @@ export class CatalogRepository {
     const floor = Math.max(this.policy.minMarginBps, Number(r.margin_floor_bps));
     const fresh = evaluatedAt - new Date(r.synced_at).getTime() <= this.policy.maxAgeSeconds * 1000;
     const warnings: string[] = [];
+    if (
+      r.availability_checked_at &&
+      new Date(r.availability_checked_at).getTime() >= new Date(r.synced_at).getTime() &&
+      r.availability_status !== 'AVAILABLE'
+    )
+      warnings.push(`PREFLIGHT_${r.availability_status}`);
     if (price === null) warnings.push('PRICE_REQUIRED');
     if (cost === null) warnings.push('COST_UNKNOWN');
     if (bps !== null && bps < floor) warnings.push('MARGIN_BELOW_MINIMUM');
@@ -115,6 +121,18 @@ export class CatalogRepository {
             ? 'UNKNOWN'
             : 'ACTIVE';
     return {
+      supplierAvailability: {
+        status: r.availability_status ?? 'UNKNOWN',
+        reason: r.availability_reason ?? null,
+        source: r.availability_source ?? null,
+        checkedAt: r.availability_checked_at ? iso(r.availability_checked_at) : null,
+        freshness: !r.availability_checked_at
+          ? 'UNKNOWN'
+          : evaluatedAt - new Date(r.availability_checked_at).getTime() <= 45000
+            ? 'FRESH'
+            : 'STALE',
+        stockQty: r.availability_stock_qty ?? null,
+      },
       id: r.id,
       title: r.display_name,
       description: r.display_description,
