@@ -1,0 +1,268 @@
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 2.77kB done
+#1 DONE 0.0s
+
+#2 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#2 DONE 2.6s
+
+#3 docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#3 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e 0.0s done
+#3 CACHED
+
+#4 [internal] load metadata for docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#4 DONE 0.0s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 338B done
+#5 DONE 0.0s
+
+#6 [base 1/3] FROM docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#6 resolve docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 0.0s done
+#6 DONE 0.0s
+
+#7 [base 2/3] WORKDIR /app
+#7 CACHED
+
+#8 [base 3/3] RUN addgroup -S app && adduser -S -G app app
+#8 CACHED
+
+#9 [internal] load build context
+#9 transferring context: 22.80kB 0.0s done
+#9 DONE 0.0s
+
+#10 [build  1/12] RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
+#10 0.384 Preparing pnpm@10.34.5 for immediate activation...
+#10 DONE 2.3s
+
+#11 [build  2/12] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+#11 DONE 0.1s
+
+#12 [build  3/12] COPY apps ./apps
+#12 DONE 0.1s
+
+#13 [build  4/12] COPY packages ./packages
+#13 DONE 0.0s
+
+#14 [build  5/12] COPY supabase ./supabase
+#14 DONE 0.0s
+
+#15 [build  6/12] RUN pnpm install --frozen-lockfile
+#15 0.719 Scope: all 17 workspace projects
+#15 0.821 Lockfile is up to date, resolution step is skipped
+#15 0.910 Progress: resolved 1, reused 0, downloaded 0, added 0
+#15 1.142 Packages: +582
+#15 1.142 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#15 1.970 Progress: resolved 582, reused 0, downloaded 72, added 30
+#15 3.063 Progress: resolved 582, reused 0, downloaded 185, added 97
+#15 4.066 Progress: resolved 582, reused 0, downloaded 319, added 211
+#15 4.480
+#15 4.480    ╭───────────────────────────────────────────────╮
+#15 4.480    │                                               │
+#15 4.480    │     Update available! 10.34.5 → 12.18.0.      │
+#15 4.480    │     Changelog: https://pnpm.io/v/12.18.0      │
+#15 4.480    │   To update, run: corepack use pnpm@12.18.0   │
+#15 4.480    │                                               │
+#15 4.480    ╰───────────────────────────────────────────────╯
+#15 4.480
+#15 5.104 Progress: resolved 582, reused 0, downloaded 488, added 303
+#15 6.104 Progress: resolved 582, reused 0, downloaded 575, added 580
+#15 7.699 Progress: resolved 582, reused 0, downloaded 576, added 580
+#15 8.700 Progress: resolved 582, reused 0, downloaded 576, added 581
+#15 9.737 Progress: resolved 582, reused 0, downloaded 577, added 581
+#15 9.742 Progress: resolved 582, reused 0, downloaded 577, added 582, done
+#15 10.99
+#15 10.99 devDependencies:
+#15 10.99 + @eslint/js 9.39.5
+#15 10.99 + @playwright/test 1.64.1
+#15 10.99 + @types/node 22.20.5
+#15 10.99 + eslint 9.39.5
+#15 10.99 + prettier 3.9.10
+#15 10.99 + tsx 4.23.15
+#15 10.99 + typescript 5.9.3
+#15 10.99 + typescript-eslint 8.72.1
+#15 10.99 + vitest 2.1.9
+#15 10.99
+#15 11.06 ╭ Warning ─────────────────────────────────────────────────────────────────────╮
+#15 11.06 │                                                                              │
+#15 11.06 │   Ignored build scripts: esbuild@0.21.5, esbuild@0.28.2.                     │
+#15 11.06 │   Run "pnpm approve-builds" to pick which dependencies should be allowed     │
+#15 11.06 │   to run scripts.                                                            │
+#15 11.06 │                                                                              │
+#15 11.06 ╰──────────────────────────────────────────────────────────────────────────────╯
+#15 11.13 Done in 10.9s using pnpm v10.34.5
+#15 DONE 18.1s
+
+#16 [build  7/12] RUN find apps packages -name '*.tsbuildinfo' -delete
+#16 DONE 0.9s
+
+#17 [build  8/12] RUN pnpm -r --filter '!@sumistore/admin' --if-present build
+#17 0.763 Scope: 15 of 17 workspace projects
+#17 0.767 packages/config build$ tsc -b --pretty false
+#17 0.767 packages/contracts build$ tsc -b --pretty false
+#17 0.768 packages/security build$ tsc -b --pretty false
+#17 0.769 packages/shared build$ tsc -b --pretty false
+#17 3.201 packages/shared build: Done
+#17 3.498 packages/security build: Done
+#17 3.685 packages/contracts build: Done
+#17 4.002 packages/config build: Done
+#17 4.003 packages/admin-server build$ tsc -b --pretty false
+#17 4.004 packages/database build$ tsc -b --pretty false
+#17 4.004 packages/payos build$ tsc -b --pretty false
+#17 4.005 packages/sumistore build$ tsc -b --pretty false
+#17 7.627 packages/admin-server build: Done
+#17 7.709 packages/database build: Done
+#17 8.051 packages/payos build: Done
+#17 8.451 packages/sumistore build: Done
+#17 8.452 packages/catalog build$ tsc -b --pretty false
+#17 10.56 packages/catalog build: Done
+#17 10.57 packages/customer build$ tsc -b --pretty false
+#17 12.25 packages/customer build: Done
+#17 12.25 packages/payments build$ tsc -b --pretty false
+#17 14.43 packages/payments build: Done
+#17 14.43 apps/bot build$ tsc -b --pretty false
+#17 14.43 packages/fulfillment build$ tsc -b --pretty false
+#17 19.13 packages/fulfillment build: Done
+#17 19.47 apps/bot build: Done
+#17 19.48 apps/api build$ tsc -b --pretty false
+#17 19.48 apps/worker build$ tsc -b --pretty false
+#17 22.43 apps/worker build: Done
+#17 25.20 apps/api build: Done
+#17 DONE 25.5s
+
+#18 [build  9/12] RUN NODE_ENV=production pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public
+#18 0.963
+#18 0.963 > @sumistore/admin@0.1.0 build /app/apps/admin
+#18 0.963 > next build
+#18 0.963
+#18 2.004   ▲ Next.js 14.2.35
+#18 2.004   - Experiments (use with caution):
+#18 2.004     · outputFileTracingRoot
+#18 2.004
+#18 2.039    Creating an optimized production build ...
+#18 25.69  ✓ Compiled successfully
+#18 25.69    Linting and checking validity of types ...
+#18 34.79    Collecting page data ...
+#18 36.62    Generating static pages (0/16) ...
+#18 38.33    Generating static pages (4/16)
+#18 38.33    Generating static pages (8/16)
+#18 38.33    Generating static pages (12/16)
+#18 38.56  ✓ Generating static pages (16/16)
+#18 38.98    Finalizing page optimization ...
+#18 38.98    Collecting build traces ...
+#18 ...
+
+#7 [base 2/3] WORKDIR /app
+#7 CACHED
+
+#18 [build  9/12] RUN NODE_ENV=production pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public
+#18 63.66
+#18 63.67 Route (app)                                     Size     First Load JS
+#18 63.67 ┌ ○ /                                           198 B           240 kB
+#18 63.67 ├ ○ /_not-found                                 875 B          88.4 kB
+#18 63.67 ├ ƒ /api/admin/[...path]                        0 B                0 B
+#18 63.67 ├ ƒ /api/customer/orders/[publicCode]           0 B                0 B
+#18 63.67 ├ ƒ /api/customer/orders/[publicCode]/download  0 B                0 B
+#18 63.67 ├ ƒ /api/customer/redeem                        0 B                0 B
+#18 63.67 ├ ƒ /api/customer/session                       0 B                0 B
+#18 63.67 ├ ƒ /api/ready                                  0 B                0 B
+#18 63.67 ├ ƒ /customer/orders/[publicCode]               5.82 kB        98.4 kB
+#18 63.67 ├ ƒ /customer/orders/open                       2.11 kB        94.7 kB
+#18 63.67 ├ ○ /customers                                  6.22 kB         131 kB
+#18 63.67 ├ ○ /dashboard                                  196 B           240 kB
+#18 63.67 ├ ○ /fulfillment                                8.68 kB         134 kB
+#18 63.67 ├ ○ /icon.svg                                   0 B                0 B
+#18 63.67 ├ ○ /login                                      5.32 kB         103 kB
+#18 63.67 ├ ○ /orders                                     11.5 kB         143 kB
+#18 63.67 ├ ○ /payments                                   8.25 kB         133 kB
+#18 63.67 ├ ○ /products                                   14 kB           139 kB
+#18 63.67 ├ ○ /settings                                   4.1 kB          135 kB
+#18 63.67 ├ ○ /settings/bot-content                       614 B           128 kB
+#18 63.67 └ ○ /wallet                                     3.24 kB         123 kB
+#18 63.67 + First Load JS shared by all                   87.5 kB
+#18 63.67   ├ chunks/932-1b66320abffcd23b.js              31.9 kB
+#18 63.67   ├ chunks/94f6b217-d3c4488f7f23a9f0.js         53.6 kB
+#18 63.67   └ other shared chunks (total)                 2 kB
+#18 63.67
+#18 63.67
+#18 63.67 ○  (Static)   prerendered as static content
+#18 63.67 ƒ  (Dynamic)  server-rendered on demand
+#18 63.67
+#18 DONE 64.1s
+
+#19 [build 10/12] COPY deploy ./deploy
+#19 DONE 0.1s
+
+#20 [build 11/12] RUN pnpm --filter @sumistore/api deploy --legacy --prod /out/api  && pnpm --filter @sumistore/bot deploy --legacy --prod /out/bot  && pnpm --filter @sumistore/worker deploy --legacy --prod /out/worker
+#20 1.378  WARN  Shared workspace lockfile detected but configuration forces legacy deploy implementation.
+#20 1.566 Packages are copied from the content-addressable store to the virtual store.
+#20 1.566   Content-addressable store is at: /root/.local/share/pnpm/store/v10
+#20 1.566   Virtual store is at:             ../out/api/node_modules/.pnpm
+#20 1.772 Progress: resolved 1, reused 0, downloaded 0, added 0
+#20 2.118 .                                        |  WARN  deprecated eslint@9.39.5
+#20 2.152 apps/admin                               |  WARN  deprecated recharts@2.15.4
+#20 2.165 apps/admin                               |  WARN  deprecated eslint@8.57.1
+#20 2.822 Progress: resolved 152, reused 0, downloaded 0, added 0
+#20 3.851 Progress: resolved 370, reused 0, downloaded 0, added 0
+#20 4.864 Progress: resolved 581, reused 0, downloaded 0, added 0
+#20 5.886 Progress: resolved 639, reused 0, downloaded 0, added 0
+#20 6.907 Progress: resolved 673, reused 0, downloaded 0, added 0
+#20 7.945 Progress: resolved 682, reused 0, downloaded 0, added 0
+#20 8.972 Progress: resolved 686, reused 0, downloaded 0, added 0
+#20 10.88  WARN  6 deprecated subdependencies found: @humanwhocodes/config-array@0.13.0, @humanwhocodes/object-schema@2.0.3, glob@10.3.10, glob@7.2.3, inflight@1.0.6, rimraf@3.0.2
+#20 10.89 Progress: resolved 691, reused 0, downloaded 0, added 0, done
+#20 11.11 .                                        |  +77 ++++++++
+#20 21.49  WARN  Shared workspace lockfile detected but configuration forces legacy deploy implementation.
+#20 21.61 Packages are copied from the content-addressable store to the virtual store.
+#20 21.61   Content-addressable store is at: /root/.local/share/pnpm/store/v10
+#20 21.61   Virtual store is at:             ../out/bot/node_modules/.pnpm
+#20 21.82 Progress: resolved 1, reused 0, downloaded 0, added 0
+#20 22.26 .                                        |  WARN  deprecated eslint@9.39.5
+#20 22.30 apps/admin                               |  WARN  deprecated recharts@2.15.4
+#20 22.33 apps/admin                               |  WARN  deprecated eslint@8.57.1
+#20 22.87 Progress: resolved 59, reused 0, downloaded 0, added 0
+#20 23.88 Progress: resolved 262, reused 0, downloaded 0, added 0
+#20 25.02 Progress: resolved 297, reused 0, downloaded 0, added 0
+#20 26.12 Progress: resolved 483, reused 0, downloaded 0, added 0
+#20 27.18 Progress: resolved 674, reused 0, downloaded 0, added 0
+#20 28.30  WARN  6 deprecated subdependencies found: @humanwhocodes/config-array@0.13.0, @humanwhocodes/object-schema@2.0.3, glob@10.3.10, glob@7.2.3, inflight@1.0.6, rimraf@3.0.2
+#20 28.30 Progress: resolved 691, reused 0, downloaded 0, added 0, done
+#20 28.45 .                                        |  +64 ++++++
+#20 32.73  WARN  Shared workspace lockfile detected but configuration forces legacy deploy implementation.
+#20 32.99 Packages are copied from the content-addressable store to the virtual store.
+#20 32.99   Content-addressable store is at: /root/.local/share/pnpm/store/v10
+#20 32.99   Virtual store is at:             ../out/worker/node_modules/.pnpm
+#20 33.52 Progress: resolved 1, reused 0, downloaded 0, added 0
+#20 34.47 .                                        |  WARN  deprecated eslint@9.39.5
+#20 34.51 apps/admin                               |  WARN  deprecated recharts@2.15.4
+#20 34.52 apps/admin                               |  WARN  deprecated eslint@8.57.1
+#20 34.57 Progress: resolved 52, reused 0, downloaded 0, added 0
+#20 35.61 Progress: resolved 171, reused 0, downloaded 0, added 0
+#20 36.87 Progress: resolved 302, reused 0, downloaded 0, added 0
+#20 37.88 Progress: resolved 691, reused 0, downloaded 0, added 0
+#20 38.31  WARN  6 deprecated subdependencies found: @humanwhocodes/config-array@0.13.0, @humanwhocodes/object-schema@2.0.3, glob@10.3.10, glob@7.2.3, inflight@1.0.6, rimraf@3.0.2
+#20 38.31 Progress: resolved 691, reused 0, downloaded 0, added 0, done
+#20 38.41 .                                        |  +27 +++
+#20 DONE 39.8s
+
+#21 [build 12/12] RUN node deploy/prepare-runtime.mjs
+#21 DONE 1.0s
+
+#22 [qa 1/1] COPY --from=build --chown=app:app /app /app
+#22 DONE 9.5s
+
+#23 exporting to image
+#23 exporting layers
+#23 exporting layers 32.5s done
+#23 exporting manifest sha256:419ba50b7441b37384e875c23366bb3a6660de791aa9159a5103023e5b00519b 0.1s done
+#23 exporting config sha256:437a968f3b77332167a5b78402bf84a6481027ca57139e7133331cef4ecb05e0 0.0s done
+#23 exporting attestation manifest sha256:d908c7c3da3d99180b9df49c4cbf8f3ec2d41561732662caabe8795b528f8cba
+#23 exporting attestation manifest sha256:d908c7c3da3d99180b9df49c4cbf8f3ec2d41561732662caabe8795b528f8cba 0.0s done
+#23 exporting manifest list sha256:195f4c5412a5d21acdc1c103226288359b5728ed2efd41107d9aed3716732ef0 0.0s done
+#23 naming to docker.io/library/sumistore-qa:deploy-local-20261108 done
+#23 unpacking to docker.io/library/sumistore-qa:deploy-local-20261108
+#23 unpacking to docker.io/library/sumistore-qa:deploy-local-20261108 34.0s done
+#23 DONE 66.7s
+
+View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/1eier54yjz5rm6vl2k8gdhdzv

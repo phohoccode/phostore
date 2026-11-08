@@ -1,0 +1,32 @@
+[
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T08:15:40.423Z",
+    "finishedAt": "2026-11-08T08:15:46.806Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T08:15:46.807Z",
+    "finishedAt": "2026-11-08T08:15:52.457Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T08:15:52.458Z",
+    "finishedAt": "2026-11-08T08:17:26.888Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm test",
+    "startedAt": "2026-11-08T08:17:26.890Z",
+    "finishedAt": "2026-11-08T08:20:12.570Z",
+    "exitCode": 0
+  },
+  {
+    "command": "node --test tests/deploy/operator.test.mjs",
+    "startedAt": "2026-11-08T08:20:12.571Z",
+    "finishedAt": "2026-11-08T08:20:15.547Z",
+    "exitCode": 0
+  }
+]

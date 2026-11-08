@@ -1,0 +1,21 @@
+{
+    "at":  "2026-11-08T08:40:42.1239452Z",
+    "disk":  [
+                 "Images 24.64GB 19.14GB (77%)",
+                 "Containers 143.4kB 122.9kB (85%)",
+                 "Local Volumes 529.9MB 0B (0%)",
+                 "Build Cache 15.99GB 10.32GB"
+             ],
+    "pnpm":  "10.34.5",
+    "images":  [
+                   "sumistore-bot:deploy-local-20261108 256MB",
+                   "sumistore-api:deploy-local-20261108 268MB",
+                   "sumistore-worker:deploy-local-20261108 250MB",
+                   "sumistore-admin:deploy-local-20261108 278MB",
+                   "sumistore-qa:deploy-local-20261108 1.14GB"
+               ],
+    "docker":  "29.1.3 / 29.1.3",
+    "engine":  "linux/x86_64",
+    "hostNode":  "v22.13.1",
+    "compose":  "5.0.0-desktop.1"
+}

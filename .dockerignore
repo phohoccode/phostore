@@ -20,3 +20,12 @@ tests
 **/secrets
 **/*.key
 **/*.pem
+
+docs
+.qa-artifacts
+test-results
+playwright-report
+.agent-sync
+**/*.dump
+**/*.sql.gz
+**/pgdata

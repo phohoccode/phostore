@@ -1,0 +1,70 @@
+bot-1  | {"service":"bot","status":"database_ready","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"}}
+bot-1  | {"service":"bot","status":"polling"}
+bot-1  | {"service":"bot","status":"database_unavailable"}
+bot-1  | {"service":"bot","status":"startup_failed","reason":"Check local DB, test allowlist, callback secret, polling mode and credentials locally"}
+bot-1  | {"service":"bot","status":"database_ready","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"}}
+bot-1  | {"service":"bot","status":"polling"}
+bot-1  | {"service":"bot","status":"database_ready","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"}}
+bot-1  | {"service":"bot","status":"polling"}
+nginx-1  | /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+nginx-1  | /docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+nginx-1  | /docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+nginx-1  | 10-listen-on-ipv6-by-default.sh: info: can not modify /etc/nginx/conf.d/default.conf (read-only file system?)
+nginx-1  | /docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+nginx-1  | /docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+nginx-1  | /docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+admin-1  |   ▲ Next.js 14.2.35
+nginx-1  | /docker-entrypoint.sh: Configuration complete; ready for start up
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: using the "epoll" event method
+api-1    | {"service":"api","paymentStatus":"PAYMENT_DISABLED"}
+api-1    | {"service":"api","status":"starting","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"}}
+api-1    | {"level":30,"time":1794126884796,"pid":7,"hostname":"576181a79044","msg":"Server listening at http://127.0.0.1:3001"}
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: nginx/1.28.3
+api-1    | {"level":30,"time":1794126884826,"pid":7,"hostname":"576181a79044","msg":"Server listening at http://172.23.0.5:3001"}
+admin-1  |   - Local:        http://localhost:3000
+api-1    | {"level":30,"time":1794126885304,"pid":7,"hostname":"576181a79044","reqId":"6adbcd98-a4e7-4149-9310-8161739cf884","requestId":"6adbcd98-a4e7-4149-9310-8161739cf884","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+api-1    | {"level":30,"time":1794126885313,"pid":7,"hostname":"576181a79044","reqId":"a789ed68-fa1b-411c-95bd-2aad85797c7a","requestId":"a789ed68-fa1b-411c-95bd-2aad85797c7a","method":"GET","route":"unmatched","statusCode":404,"msg":"request completed"}
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: built by gcc 15.2.0 (Alpine 15.2.0)
+admin-1  |   - Network:      http://0.0.0.0:3000
+api-1    | {"level":30,"time":1794126889029,"pid":7,"hostname":"576181a79044","reqId":"2e9049fa-b624-4b8b-9eec-dcd04c4a4833","requestId":"2e9049fa-b624-4b8b-9eec-dcd04c4a4833","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+api-1    | {"level":30,"time":1794126893731,"pid":7,"hostname":"576181a79044","reqId":"446001e8-2dcb-4a32-af54-303fe9ec7879","requestId":"446001e8-2dcb-4a32-af54-303fe9ec7879","method":"GET","route":"/health","statusCode":200,"msg":"request completed"}
+api-1    | {"level":30,"time":1794126893738,"pid":7,"hostname":"576181a79044","reqId":"3053f968-824f-415e-a7b3-a091716cb84a","requestId":"3053f968-824f-415e-a7b3-a091716cb84a","method":"GET","route":"/ready","statusCode":503,"msg":"request completed"}
+api-1    | {"level":30,"time":1794126894526,"pid":7,"hostname":"576181a79044","reqId":"a9ccf765-b88e-40c3-bd7c-409e27fba545","requestId":"a9ccf765-b88e-40c3-bd7c-409e27fba545","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+admin-1  |
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: OS: Linux 6.18.54.1-microsoft-standard-WSL2
+api-1    | {"level":30,"time":1794126899173,"pid":7,"hostname":"576181a79044","reqId":"5799c2ac-427d-4917-aeee-35d069866968","requestId":"5799c2ac-427d-4917-aeee-35d069866968","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+api-1    | {"level":30,"time":1794126900965,"pid":7,"hostname":"576181a79044","reqId":"bf7c4ea7-5547-45e9-8f79-beb15695c533","requestId":"bf7c4ea7-5547-45e9-8f79-beb15695c533","method":"GET","route":"/ready","statusCode":503,"msg":"request completed"}
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker processes
+admin-1  |  ✓ Starting...
+api-1    | {"level":30,"time":1794126901887,"pid":7,"hostname":"576181a79044","reqId":"541d6a8a-a5ac-4dab-83f3-2de3d7862f23","requestId":"541d6a8a-a5ac-4dab-83f3-2de3d7862f23","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+admin-1  |  ✓ Ready in 69ms
+api-1    | {"service":"api","code":"DB_UNAVAILABLE"}
+admin-1  | {"service":"admin","code":"DB_UNAVAILABLE"}
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 22
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 23
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 24
+api-1    | {"level":30,"time":1794126902524,"pid":7,"hostname":"576181a79044","reqId":"081defad-4ae2-4730-8775-d873039c05b5","requestId":"081defad-4ae2-4730-8775-d873039c05b5","method":"GET","route":"/health","statusCode":200,"msg":"request completed"}
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 25
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 26
+api-1    | {"level":30,"time":1794126904033,"pid":7,"hostname":"576181a79044","reqId":"4d633664-5023-4ae6-a2ea-f8f104b3e7b8","requestId":"4d633664-5023-4ae6-a2ea-f8f104b3e7b8","method":"GET","route":"/ready","statusCode":503,"msg":"request completed"}
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 27
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 28
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 29
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 30
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 31
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 32
+nginx-1  | 2026/11/08 08:34:13 [notice] 7#7: start worker process 33
+api-1    | {"level":30,"time":1794126908321,"pid":7,"hostname":"576181a79044","reqId":"a34b2830-8dbd-44d7-ae38-6a3aad4fa843","requestId":"a34b2830-8dbd-44d7-ae38-6a3aad4fa843","method":"GET","route":"/ready","statusCode":503,"msg":"request completed"}
+api-1    | {"level":30,"time":1794126908867,"pid":7,"hostname":"576181a79044","reqId":"1930352e-3fd0-4eec-adbe-2cba44e59824","requestId":"1930352e-3fd0-4eec-adbe-2cba44e59824","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+api-1    | {"level":30,"time":1794126909431,"pid":7,"hostname":"576181a79044","reqId":"0981f588-fe04-4846-86f1-20d416f6a39c","requestId":"0981f588-fe04-4846-86f1-20d416f6a39c","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+api-1    | {"level":30,"time":1794126916365,"pid":7,"hostname":"576181a79044","reqId":"4a790b0c-9a40-4ecb-89af-9e2f7d1aad65","requestId":"4a790b0c-9a40-4ecb-89af-9e2f7d1aad65","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+api-1    | {"level":30,"time":1794126919726,"pid":7,"hostname":"576181a79044","reqId":"24189a9f-a4f5-4ef4-b6e4-309e682932e2","requestId":"24189a9f-a4f5-4ef4-b6e4-309e682932e2","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+worker-1  | {"service":"worker","status":"ready","capabilities":{"purchase":"READY","delivery":"READY","recovery":"READY","catalog":"READY"},"mode":"queue-foundation","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"},"purchaseEnabled":true,"recoveryNotificationConsumerEnabled":true,"handlers":3,"catalogScheduler":"db-backed"}
+worker-1  | {"service":"worker","event":"recovery_notification_heartbeat","enabled":true,"pending":0,"sent":0,"failed":0,"unknown":0,"retry_scheduled":0,"oldest_pending_seconds":0}
+worker-1  | {"service":"worker","code":"DB_UNAVAILABLE"}
+worker-1  | {"service":"worker","code":"DB_UNAVAILABLE"}
+worker-1  | {"service":"worker","code":"WORKER_DB_UNAVAILABLE"}
+worker-1  | {"service":"worker","code":"WORKER_DB_UNAVAILABLE"}
+worker-1  | {"service":"worker","status":"ready","capabilities":{"purchase":"READY","delivery":"READY","recovery":"READY","catalog":"READY"},"mode":"queue-foundation","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"},"purchaseEnabled":true,"recoveryNotificationConsumerEnabled":true,"handlers":3,"catalogScheduler":"db-backed"}
+worker-1  | {"service":"worker","event":"recovery_notification_heartbeat","enabled":true,"pending":0,"sent":0,"failed":0,"unknown":0,"retry_scheduled":0,"oldest_pending_seconds":0}

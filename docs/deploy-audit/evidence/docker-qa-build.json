@@ -1,0 +1,6 @@
+{
+  "command": "docker build --target qa --tag sumistore-qa:deploy-local-20261108 .",
+  "startedAt": "2026-11-08T08:14:15.811Z",
+  "finishedAt": "2026-11-08T08:18:25.628Z",
+  "exitCode": 0
+}

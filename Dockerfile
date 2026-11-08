@@ -1,40 +1,61 @@
-FROM node:22-alpine AS build
-
+# syntax=docker/dockerfile:1
+# Multi-arch index pinned to Node22 compatible with package.json engines.
+FROM node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 AS base
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
+ENV NODE_ENV=production
+RUN addgroup -S app && adduser -S -G app app
 
+FROM base AS build
+ENV NODE_ENV=development NEXT_TELEMETRY_DISABLED=1
+RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps ./apps
 COPY packages ./packages
 COPY supabase ./supabase
-
 RUN pnpm install --frozen-lockfile
 RUN find apps packages -name '*.tsbuildinfo' -delete
-RUN pnpm --filter @sumistore/contracts build \
-  && pnpm --filter @sumistore/config build \
-  && pnpm --filter @sumistore/security build \
-  && pnpm --filter @sumistore/database build \
-  && pnpm --filter @sumistore/shared build \
-  && pnpm --filter @sumistore/payos build \
-  && pnpm --filter @sumistore/sumistore build \
-  && pnpm --filter @sumistore/admin-server build \
-  && pnpm --filter @sumistore/catalog build \
-  && pnpm --filter @sumistore/customer build \
-  && pnpm --filter @sumistore/payments build \
-  && pnpm --filter @sumistore/fulfillment build \
-  && pnpm --filter @sumistore/api build \
-  && pnpm --filter @sumistore/bot build \
-  && pnpm --filter @sumistore/worker build
-RUN pnpm --filter @sumistore/admin build
+RUN pnpm -r --filter '!@sumistore/admin' --if-present build
+RUN NODE_ENV=production pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public
+COPY deploy/*.mjs ./deploy/
+# deploy --legacy resolves pnpm workspace packages without changing workspace injection settings.
+RUN pnpm --filter @sumistore/api deploy --legacy --prod /out/api \
+ && pnpm --filter @sumistore/bot deploy --legacy --prod /out/bot \
+ && pnpm --filter @sumistore/worker deploy --legacy --prod /out/worker
+RUN node deploy/check-runtime-lock.mjs && node deploy/prepare-runtime.mjs
 
-FROM node:22-alpine AS runtime
-
-WORKDIR /app
-ENV NODE_ENV=production
-RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
-
-RUN addgroup -S app && adduser -S -G app app
+# Test harness only. Never referenced by production Compose or pushed as a release service.
+FROM base AS qa
 COPY --from=build --chown=app:app /app /app
 USER app
 
-# Compose supplies the service command. No migration is run during image start.
+FROM base AS api
+COPY --from=build --chown=app:app /out/api/ /app/
+COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+COPY --from=build --chown=app:app /app/deploy /app/deploy
+USER app
+CMD ["node", "dist/index.js"]
+
+FROM base AS bot
+COPY --from=build --chown=app:app /out/bot/ /app/
+COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+USER app
+CMD ["node", "dist/index.js"]
+
+FROM base AS worker
+COPY --from=build --chown=app:app /out/worker/ /app/
+COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+USER app
+CMD ["node", "dist/index.js"]
+
+FROM base AS admin
+COPY --from=build --chown=app:app /app/apps/admin/.next/standalone/ /app/
+COPY --from=build --chown=app:app /app/apps/admin/.next/static/ /app/apps/admin/.next/static/
+COPY --from=build --chown=app:app /app/apps/admin/public/ /app/apps/admin/public/
+COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+ENV HOSTNAME=0.0.0.0 PORT=3000
+USER app
+CMD ["node", "apps/admin/server.js"]

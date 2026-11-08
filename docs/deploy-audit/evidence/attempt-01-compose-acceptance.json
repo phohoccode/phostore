@@ -1,0 +1,360 @@
+{
+  "startedAt": "2026-11-08T08:20:33.414Z",
+  "status": "FAIL",
+  "image": "sumistore-qa:deploy-local-20261108",
+  "network": "internal, no provider egress",
+  "steps": [
+    {
+      "name": "compose-contract-safe-defaults",
+      "at": "2026-11-08T08:20:34.105Z",
+      "pass": true
+    },
+    {
+      "name": "disabled-processes",
+      "at": "2026-11-08T08:21:19.139Z",
+      "pass": true,
+      "worker": {
+        "service": "worker",
+        "ready": true,
+        "status": "DISABLED",
+        "capabilities": {
+          "purchase": "DISABLED",
+          "delivery": "DISABLED",
+          "recovery": "DISABLED",
+          "catalog": "DISABLED"
+        },
+        "queue": {
+          "pending": 1,
+          "oldestAgeSeconds": 33.40195
+        },
+        "pid": 8,
+        "at": 1794126076035
+      },
+      "botExit": 0,
+      "providerWrites": 0
+    },
+    {
+      "name": "enabled-runtime",
+      "at": "2026-11-08T08:21:25.800Z",
+      "pass": true,
+      "db": {
+        "orders": [
+          {
+            "payment_state": "PAID",
+            "purchase_state": "PURCHASED",
+            "fulfillment_state": "DELIVERED",
+            "refund_state": "NONE"
+          },
+          {
+            "payment_state": "PAID",
+            "purchase_state": "PURCHASED",
+            "fulfillment_state": "DELIVERED",
+            "refund_state": "NONE"
+          },
+          {
+            "payment_state": "PENDING_PAYMENT",
+            "purchase_state": "NOT_QUEUED",
+            "fulfillment_state": "NOT_READY",
+            "refund_state": "NONE"
+          }
+        ],
+        "versions": [
+          {
+            "key_version": "v1",
+            "n": 1
+          },
+          {
+            "key_version": "v2",
+            "n": 1
+          }
+        ],
+        "updates": 2,
+        "jobs": [
+          {
+            "kind": "DELIVERY",
+            "state": "SUCCEEDED",
+            "n": 2
+          },
+          {
+            "kind": "PURCHASE",
+            "state": "SUCCEEDED",
+            "n": 2
+          }
+        ],
+        "parts": [
+          {
+            "part_kind": "PRODUCT_INFO_MESSAGE",
+            "state": "SENT",
+            "n": 2
+          },
+          {
+            "part_kind": "CREDENTIAL_ZIP_DOCUMENT",
+            "state": "SENT",
+            "n": 2
+          }
+        ]
+      },
+      "metrics": {
+        "supplierPosts": 1,
+        "telegramMessages": 3,
+        "telegramDocuments": 1,
+        "updates": 5,
+        "deleteWebhook": 0,
+        "paymentWrites": 0,
+        "authLogins": 0,
+        "unexpected": 0,
+        "unexpectedRoutes": []
+      }
+    },
+    {
+      "name": "login-response",
+      "at": "2026-11-08T08:21:30.313Z",
+      "status": 200,
+      "errorCode": null
+    },
+    {
+      "name": "admin-real-login-bff",
+      "at": "2026-11-08T08:21:30.480Z",
+      "pass": true,
+      "status": 200,
+      "keys": [
+        "data",
+        "requestId"
+      ],
+      "authBoundary": "isolated TLS Supabase adapter"
+    },
+    {
+      "name": "p10-browser-production-build",
+      "at": "2026-11-08T08:21:38.825Z",
+      "pass": true,
+      "cases": 6
+    }
+  ],
+  "browser": [
+    {
+      "width": 1440,
+      "version": "v1",
+      "download": 200,
+      "zipSha256": "90e706779f69275f6e6a011387f0ddc83b5b6a0c9f2073cb187e1d612d632a0b",
+      "overflow": false,
+      "pageErrors": 0
+    },
+    {
+      "width": 1440,
+      "version": "v2",
+      "download": 200,
+      "zipSha256": "16234827feba023aa7ab896cdede00d9cf36f051dafa57a2049e3963749903ef",
+      "overflow": false,
+      "pageErrors": 0
+    },
+    {
+      "width": 1440,
+      "negativeCSRF": 403,
+      "network": [
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/redeem",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/orders/[ORDER]",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/orders/[ORDER]",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/orders/[ORDER]/download",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/redeem",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/orders/[ORDER]",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/orders/[ORDER]",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/orders/[ORDER]/download",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/orders/[ORDER]/download",
+          "status": 403
+        }
+      ],
+      "pageErrors": 0
+    },
+    {
+      "width": 390,
+      "version": "v1",
+      "download": 200,
+      "zipSha256": "90e706779f69275f6e6a011387f0ddc83b5b6a0c9f2073cb187e1d612d632a0b",
+      "overflow": false,
+      "pageErrors": 0
+    },
+    {
+      "width": 390,
+      "version": "v2",
+      "download": 200,
+      "zipSha256": "16234827feba023aa7ab896cdede00d9cf36f051dafa57a2049e3963749903ef",
+      "overflow": false,
+      "pageErrors": 0
+    },
+    {
+      "width": 390,
+      "negativeCSRF": 403,
+      "network": [
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/redeem",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/orders/[ORDER]",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/orders/[ORDER]",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/orders/[ORDER]/download",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/redeem",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/orders/[ORDER]",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/session",
+          "status": 200
+        },
+        {
+          "method": "GET",
+          "path": "/api/customer/orders/[ORDER]",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/orders/[ORDER]/download",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/api/customer/orders/[ORDER]/download",
+          "status": 403
+        }
+      ],
+      "pageErrors": 0
+    }
+  ],
+  "security": {},
+  "externalMoneyMovement": "NOT_PERFORMED",
+  "imageIdAtStart": "sha256:195f4c5412a5d21acdc1c103226288359b5728ed2efd41107d9aed3716732ef0",
+  "adminDiagnostic": {
+    "origin": "http://api:3001",
+    "status": 200,
+    "body": {
+      "data": {
+        "botHealth": "UNKNOWN",
+        "supplierHealth": "UNKNOWN",
+        "lastSuccessfulSyncAt": null,
+        "latestRun": null
+      },
+      "requestId": "fb5acc9d-1f5c-460a-a640-106aa34615ed"
+    }
+  },
+  "failure": "fetch failed",
+  "metrics": {
+    "supplierPosts": 1,
+    "telegramMessages": 3,
+    "telegramDocuments": 1,
+    "updates": 17,
+    "deleteWebhook": 0,
+    "paymentWrites": 0,
+    "authLogins": 1,
+    "unexpected": 0,
+    "unexpectedRoutes": []
+  },
+  "finishedAt": "2026-11-08T08:22:09.997Z"
+}

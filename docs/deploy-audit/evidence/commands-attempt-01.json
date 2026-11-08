@@ -1,0 +1,14 @@
+[
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T08:14:54.316Z",
+    "finishedAt": "2026-11-08T08:15:02.124Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T08:15:02.126Z",
+    "finishedAt": "2026-11-08T08:15:08.966Z",
+    "exitCode": 1
+  }
+]

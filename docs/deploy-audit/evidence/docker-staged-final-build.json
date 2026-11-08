@@ -1,0 +1,11 @@
+{
+  "command": "node tests/deploy/build-staged.mjs --cached",
+  "startedAt": "2026-11-08T08:42:19.960Z",
+  "tree": "6d7a323f30e3641928e365248e06c6d0ec416844",
+  "baseline": "ff620db1acb7ab22e657f96c453596bbb33fa44e",
+  "mode": "clean staged snapshot; Linux amd64; cached",
+  "sourceHash": "a3bb9f2a2ea7ede2ae7f6e14bf7a8ba2ce262c80672563137b46db0e0f2e64ac",
+  "dockerCommand": "docker compose --env-file <synthetic.env> --project-directory <clean-index-snapshot> -f <snapshot>/compose.production.yml --profile bot build",
+  "exitCode": 0,
+  "finishedAt": "2026-11-08T08:42:47.671Z"
+}

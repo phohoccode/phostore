@@ -1,12 +1,29 @@
+name: sumistore
+
+x-runtime: &runtime
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 60s
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
   api:
+    <<: *runtime
+    image: ${SUMISTORE_IMAGE_PREFIX:-sumistore}-api:${SUMISTORE_RELEASE:?set immutable SUMISTORE_RELEASE}
+    mem_limit: 384m
+    cpus: 0.75
+    pids_limit: 128
     build:
       context: .
       dockerfile: Dockerfile
-      target: runtime
-    restart: unless-stopped
-    command: ['node', 'apps/api/dist/index.js']
+      target: api
+    command: ['node', 'dist/index.js']
     environment:
+      ENV_FILE: /dev/null
       NODE_ENV: production
       APP_ENV: ${APP_ENV:-production}
       API_HOST: 0.0.0.0
@@ -64,16 +81,22 @@ services:
     networks: [internal]
 
   admin:
+    <<: *runtime
+    image: ${SUMISTORE_IMAGE_PREFIX:-sumistore}-admin:${SUMISTORE_RELEASE:?set immutable SUMISTORE_RELEASE}
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
     build:
       context: .
       dockerfile: Dockerfile
-      target: runtime
-    restart: unless-stopped
-    working_dir: /app/apps/admin
-    command: ['node', 'node_modules/next/dist/bin/next', 'start', '-p', '3000']
+      target: admin
+    command: ['node', 'apps/admin/server.js']
     environment:
+      ENV_FILE: /dev/null
       NODE_ENV: production
       APP_ENV: ${APP_ENV:-production}
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
       ADMIN_API_ORIGIN: http://api:3001
       CUSTOMER_WEB_BASE_URL: ${CUSTOMER_WEB_BASE_URL:-}
       INTERNAL_API_BASE_URL: http://api:3001
@@ -87,7 +110,6 @@ services:
       ADMIN_SESSION_SECURE_COOKIE: 'true'
       ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:?set ADMIN_ALLOWED_ORIGINS}
       SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
-      NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY}
     depends_on:
       api:
@@ -107,13 +129,18 @@ services:
     networks: [internal]
 
   worker:
+    <<: *runtime
+    image: ${SUMISTORE_IMAGE_PREFIX:-sumistore}-worker:${SUMISTORE_RELEASE:?set immutable SUMISTORE_RELEASE}
+    mem_limit: 384m
+    cpus: 0.75
+    pids_limit: 128
     build:
       context: .
       dockerfile: Dockerfile
-      target: runtime
-    restart: unless-stopped
-    command: ['node', 'apps/worker/dist/index.js']
+      target: worker
+    command: ['node', 'dist/index.js']
     environment:
+      ENV_FILE: /dev/null
       NODE_ENV: production
       APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
@@ -137,7 +164,7 @@ services:
       WORKER_LEASE_SECONDS: ${WORKER_LEASE_SECONDS:-60}
       WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-15}
     healthcheck:
-      test: ['CMD', 'node', 'apps/worker/dist/health.js']
+      test: ['CMD', 'node', 'dist/health.js']
       interval: 15s
       timeout: 5s
       retries: 3
@@ -147,14 +174,20 @@ services:
 
   # Keep one active Telegram consumer per bot token. Enable only after operator review.
   bot:
+    <<: *runtime
+    image: ${SUMISTORE_IMAGE_PREFIX:-sumistore}-bot:${SUMISTORE_RELEASE:?set immutable SUMISTORE_RELEASE}
+    mem_limit: 384m
+    cpus: 0.75
+    pids_limit: 128
     profiles: [bot]
     build:
       context: .
       dockerfile: Dockerfile
-      target: runtime
+      target: bot
     restart: 'on-failure:5'
-    command: ['node', 'apps/bot/dist/index.js']
+    command: ['node', 'dist/index.js']
     environment:
+      ENV_FILE: /dev/null
       NODE_ENV: production
       APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
@@ -175,7 +208,7 @@ services:
       SALES_MAINTENANCE: ${SALES_MAINTENANCE:-true}
       CUSTOMER_WEB_BASE_URL: ${CUSTOMER_WEB_BASE_URL:-}
     healthcheck:
-      test: ['CMD', 'node', 'apps/bot/dist/health.js']
+      test: ['CMD', 'node', 'dist/health.js']
       interval: 30s
       timeout: 5s
       retries: 3
@@ -184,8 +217,11 @@ services:
     networks: [internal]
 
   nginx:
-    image: nginx:1.27-alpine
-    restart: unless-stopped
+    <<: *runtime
+    image: nginx:1.28.3-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+    mem_limit: 64m
+    cpus: 0.25
+    pids_limit: 64
     depends_on:
       admin:
         condition: service_healthy

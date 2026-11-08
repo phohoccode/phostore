@@ -1,0 +1,863 @@
+ Image sumistore-worker:deploy-local-20261108 Building
+ Image sumistore-bot:deploy-local-20261108 Building
+ Image sumistore-api:deploy-local-20261108 Building
+ Image sumistore-admin:deploy-local-20261108 Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.00kB done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from Dockerfile
+#2 transferring dockerfile: 2.56kB done
+#2 DONE 0.0s
+
+#3 [worker] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#3 DONE 3.8s
+
+#4 [worker] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#4 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e 0.0s done
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 0B / 14.28MB 0.2s
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 2.10MB / 14.28MB 0.5s
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 3.15MB / 14.28MB 0.6s
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 5.24MB / 14.28MB 0.8s
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 7.34MB / 14.28MB 0.9s
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 9.44MB / 14.28MB 1.1s
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 10.49MB / 14.28MB 1.2s
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 12.58MB / 14.28MB 1.4s
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 14.28MB / 14.28MB 1.5s done
+#4 sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 14.28MB / 14.28MB 1.5s done
+#4 extracting sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 0.1s done
+#4 extracting sha256:9d2b4f57f9e20f33279375ce25c6ff14f30f64270ed5c7b613b2b30256754f62 0.1s done
+#4 DONE 1.6s
+
+#5 [admin internal] load metadata for docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#5 DONE 0.0s
+
+#6 [api internal] load .dockerignore
+#6 transferring context: 338B done
+#6 DONE 0.0s
+
+#7 [worker internal] load build context
+#7 DONE 0.0s
+
+#8 [worker base 1/3] FROM docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#8 resolve docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#8 resolve docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 0.0s done
+#8 DONE 0.0s
+
+#9 [worker base 2/3] WORKDIR /app
+#9 CACHED
+
+#7 [bot internal] load build context
+#7 transferring context: 22.71kB 0.0s done
+#7 DONE 0.0s
+
+#10 [worker base 3/3] RUN addgroup -S app && adduser -S -G app app
+#10 DONE 0.3s
+
+#11 [api build  1/12] RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
+#11 0.423 Preparing pnpm@10.34.5 for immediate activation...
+#11 DONE 2.2s
+
+#12 [worker build  2/12] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+#12 DONE 0.1s
+
+#13 [bot build  3/12] COPY apps ./apps
+#13 DONE 0.1s
+
+#14 [api build  4/12] COPY packages ./packages
+#14 DONE 0.1s
+
+#15 [api build  5/12] COPY supabase ./supabase
+#15 DONE 0.0s
+
+#16 [bot build  6/12] COPY deploy ./deploy
+#16 DONE 0.1s
+
+#17 [bot build  7/12] RUN pnpm install --frozen-lockfile
+#17 0.817 Scope: all 17 workspace projects
+#17 0.924 Lockfile is up to date, resolution step is skipped
+#17 0.997 Progress: resolved 1, reused 0, downloaded 0, added 0
+#17 1.219 Packages: +582
+#17 1.219 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#17 2.004 Progress: resolved 582, reused 0, downloaded 59, added 18
+#17 3.048 Progress: resolved 582, reused 0, downloaded 177, added 113
+#17 4.050 Progress: resolved 582, reused 0, downloaded 283, added 167
+#17 5.090 Progress: resolved 582, reused 0, downloaded 428, added 258
+#17 6.090 Progress: resolved 582, reused 0, downloaded 572, added 342
+#17 6.204
+#17 6.204    ╭───────────────────────────────────────────────╮
+#17 6.204    │                                               │
+#17 6.204    │     Update available! 10.34.5 → 12.18.0.      │
+#17 6.204    │     Changelog: https://pnpm.io/v/12.18.0      │
+#17 6.204    │   To update, run: corepack use pnpm@12.18.0   │
+#17 6.204    │                                               │
+#17 6.204    ╰───────────────────────────────────────────────╯
+#17 6.204
+#17 7.090 Progress: resolved 582, reused 0, downloaded 575, added 580
+#17 8.588 Progress: resolved 582, reused 0, downloaded 576, added 580
+#17 9.589 Progress: resolved 582, reused 0, downloaded 576, added 581
+#17 10.39 Progress: resolved 582, reused 0, downloaded 577, added 582, done
+#17 10.91
+#17 10.91 devDependencies:
+#17 10.91 + @eslint/js 9.39.5
+#17 10.91 + @playwright/test 1.64.1
+#17 10.91 + @types/node 22.20.5
+#17 10.91 + eslint 9.39.5
+#17 10.91 + prettier 3.9.10
+#17 10.91 + tsx 4.23.15
+#17 10.91 + typescript 5.9.3
+#17 10.91 + typescript-eslint 8.72.1
+#17 10.91 + vitest 2.1.9
+#17 10.91
+#17 10.99 ╭ Warning ─────────────────────────────────────────────────────────────────────╮
+#17 10.99 │                                                                              │
+#17 10.99 │   Ignored build scripts: esbuild@0.21.5, esbuild@0.28.2.                     │
+#17 10.99 │   Run "pnpm approve-builds" to pick which dependencies should be allowed     │
+#17 10.99 │   to run scripts.                                                            │
+#17 10.99 │                                                                              │
+#17 10.99 ╰──────────────────────────────────────────────────────────────────────────────╯
+#17 11.07 Done in 10.7s using pnpm v10.34.5
+#17 DONE 11.5s
+
+#18 [worker build  8/12] RUN find apps packages -name '*.tsbuildinfo' -delete
+#18 DONE 0.5s
+
+#19 [bot build  9/12] RUN pnpm -r --filter '!@sumistore/admin' --if-present build
+#19 0.854 Scope: 15 of 17 workspace projects
+#19 0.858 packages/config build$ tsc -b --pretty false
+#19 0.860 packages/contracts build$ tsc -b --pretty false
+#19 0.861 packages/security build$ tsc -b --pretty false
+#19 0.862 packages/shared build$ tsc -b --pretty false
+#19 3.550 packages/shared build: Done
+#19 3.892 packages/security build: Done
+#19 3.999 packages/contracts build: Done
+#19 4.559 packages/config build: Done
+#19 4.560 packages/database build$ tsc -b --pretty false
+#19 4.561 packages/admin-server build$ tsc -b --pretty false
+#19 4.561 packages/payos build$ tsc -b --pretty false
+#19 4.562 packages/sumistore build$ tsc -b --pretty false
+#19 7.929 packages/admin-server build: Done
+#19 7.956 packages/database build: Done
+#19 8.290 packages/payos build: Done
+#19 8.572 packages/sumistore build: Done
+#19 8.573 packages/catalog build$ tsc -b --pretty false
+#19 10.52 packages/catalog build: Done
+#19 10.52 packages/customer build$ tsc -b --pretty false
+#19 12.15 packages/customer build: Done
+#19 12.16 packages/payments build$ tsc -b --pretty false
+#19 13.73 packages/payments build: Done
+#19 13.73 packages/fulfillment build$ tsc -b --pretty false
+#19 13.73 apps/bot build$ tsc -b --pretty false
+#19 16.97 packages/fulfillment build: Done
+#19 17.27 apps/bot build: Done
+#19 17.27 apps/api build$ tsc -b --pretty false
+#19 17.28 apps/worker build$ tsc -b --pretty false
+#19 19.13 apps/worker build: Done
+#19 21.24 apps/api build: Done
+#19 DONE 21.3s
+
+#20 [api build 10/12] RUN pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public
+#20 0.689
+#20 0.689 > @sumistore/admin@0.1.0 build /app/apps/admin
+#20 0.689 > next build
+#20 0.689
+#20 0.763  ⚠ You are using a non-standard "NODE_ENV" value in your environment. This creates inconsistencies in the project and is strongly advised against. Read more: https://nextjs.org/docs/messages/non-standard-node-env
+#20 1.374  ⚠ Invalid next.config.mjs options detected:
+#20 1.374  ⚠     Unrecognized key(s) in object: 'outputFileTracingRoot'
+#20 1.374  ⚠ See more info here: https://nextjs.org/docs/messages/invalid-next-config
+#20 1.387 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#20 1.387 This information is used to shape Next.js' roadmap and prioritize features.
+#20 1.387 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#20 1.387 https://nextjs.org/telemetry
+#20 1.388
+#20 1.455   ▲ Next.js 14.2.35
+#20 1.455
+#20 1.517    Creating an optimized production build ...
+#20 22.52  ✓ Compiled successfully
+#20 22.52    Linting and checking validity of types ...
+#20 30.52    Collecting page data ...
+#20 31.84    Generating static pages (0/16) ...
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.84   digest: '4181717343'
+#20 32.84 }
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84
+#20 32.84 Error occurred prerendering page "/login". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.84
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.84   digest: '4181717343'
+#20 32.84 }
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84
+#20 32.84 Error occurred prerendering page "/fulfillment". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.84
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.84   digest: '4181717343'
+#20 32.84 }
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84
+#20 32.84 Error occurred prerendering page "/payments". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.84
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84    Generating static pages (4/16)
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.84   digest: '4181717343'
+#20 32.84 }
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84
+#20 32.84 Error occurred prerendering page "/orders". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.84
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.84   digest: '4181717343'
+#20 32.84 }
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84
+#20 32.84 Error occurred prerendering page "/_not-found". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.84
+#20 32.84 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.84     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.84     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.84     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.84     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.84     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.84     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.84     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.84     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.85   digest: '4181717343'
+#20 32.85 }
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85
+#20 32.85 Error occurred prerendering page "/customers". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.85
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.85   digest: '4181717343'
+#20 32.85 }
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85
+#20 32.85 Error occurred prerendering page "/settings". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.85
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85    Generating static pages (8/16)
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.85   digest: '4181717343'
+#20 32.85 }
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85
+#20 32.85 Error occurred prerendering page "/settings/bot-content". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.85
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.85   digest: '4181717343'
+#20 32.85 }
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85
+#20 32.85 Error occurred prerendering page "/dashboard". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.85
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 32.85   digest: '4181717343'
+#20 32.85 }
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85
+#20 32.85 Error occurred prerendering page "/". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.85
+#20 32.85 TypeError: Cannot read properties of null (reading 'useContext')
+#20 32.85     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 32.85     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 32.85     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 32.85     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 32.85     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 32.85     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 32.85     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 32.85 Error: <Html> should not be imported outside of pages/_document.
+#20 32.85 Read more: https://nextjs.org/docs/messages/no-document-import-in-page
+#20 32.85     at Q (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/pages.runtime.prod.js:16:5430)
+#20 32.85     at I (/app/apps/admin/.next/server/chunks/62.js:6:1263)
+#20 32.85     at renderWithHooks (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5658:16)
+#20 32.85     at renderIndeterminateComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5732:15)
+#20 32.85     at renderElement (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5957:7)
+#20 32.85     at renderNodeDestructiveImpl (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:6115:11)
+#20 32.85     at renderNodeDestructive (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:6087:14)
+#20 32.85     at finishClassComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5688:3)
+#20 32.85     at renderClassComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5696:3)
+#20 32.85     at renderElement (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5954:7)
+#20 32.85
+#20 32.85 Error occurred prerendering page "/500". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.85
+#20 32.85 Error: <Html> should not be imported outside of pages/_document.
+#20 32.85 Read more: https://nextjs.org/docs/messages/no-document-import-in-page
+#20 32.85     at Q (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/pages.runtime.prod.js:16:5430)
+#20 32.85     at I (/app/apps/admin/.next/server/chunks/62.js:6:1263)
+#20 32.85     at renderWithHooks (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5658:16)
+#20 32.85     at renderIndeterminateComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5732:15)
+#20 32.85     at renderElement (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5957:7)
+#20 32.85     at renderNodeDestructiveImpl (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:6115:11)
+#20 32.85     at renderNodeDestructive (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:6087:14)
+#20 32.85     at finishClassComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5688:3)
+#20 32.85     at renderClassComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5696:3)
+#20 32.85     at renderElement (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5954:7)
+#20 32.85    Generating static pages (12/16)
+#20 32.85 Error: <Html> should not be imported outside of pages/_document.
+#20 32.85 Read more: https://nextjs.org/docs/messages/no-document-import-in-page
+#20 32.85     at Q (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/pages.runtime.prod.js:16:5430)
+#20 32.85     at I (/app/apps/admin/.next/server/chunks/62.js:6:1263)
+#20 32.85     at renderWithHooks (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5658:16)
+#20 32.85     at renderIndeterminateComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5732:15)
+#20 32.85     at renderElement (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5957:7)
+#20 32.85     at renderNodeDestructiveImpl (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:6115:11)
+#20 32.85     at renderNodeDestructive (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:6087:14)
+#20 32.85     at finishClassComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5688:3)
+#20 32.85     at renderClassComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5696:3)
+#20 32.85     at renderElement (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5954:7)
+#20 32.85
+#20 32.85 Error occurred prerendering page "/404". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 32.85
+#20 32.85 Error: <Html> should not be imported outside of pages/_document.
+#20 32.85 Read more: https://nextjs.org/docs/messages/no-document-import-in-page
+#20 32.85     at Q (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/pages.runtime.prod.js:16:5430)
+#20 32.85     at I (/app/apps/admin/.next/server/chunks/62.js:6:1263)
+#20 32.85     at renderWithHooks (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5658:16)
+#20 32.85     at renderIndeterminateComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5732:15)
+#20 32.85     at renderElement (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5957:7)
+#20 32.85     at renderNodeDestructiveImpl (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:6115:11)
+#20 32.85     at renderNodeDestructive (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:6087:14)
+#20 32.85     at finishClassComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5688:3)
+#20 32.85     at renderClassComponent (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5696:3)
+#20 32.85     at renderElement (/app/node_modules/.pnpm/react-dom@18.3.1_react@18.3.1/node_modules/react-dom/cjs/react-dom-server.browser.development.js:5954:7)
+#20 33.03 TypeError: Cannot read properties of null (reading 'useContext')
+#20 33.03     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 33.03     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 33.03     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 33.03     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 33.03     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 33.03     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.03     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 33.03     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 33.03     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 33.03     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 33.03   digest: '4181717343'
+#20 33.03 }
+#20 33.03 TypeError: Cannot read properties of null (reading 'useContext')
+#20 33.03     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 33.03     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 33.03     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 33.03     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 33.03     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 33.03     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.03     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 33.03     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 33.03     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 33.03     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.03
+#20 33.03 Error occurred prerendering page "/products". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 33.03
+#20 33.03 TypeError: Cannot read properties of null (reading 'useContext')
+#20 33.03     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 33.03     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 33.03     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 33.03     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 33.03     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 33.03     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.03     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 33.03     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 33.03     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 33.03     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.04 TypeError: Cannot read properties of null (reading 'useContext')
+#20 33.04     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 33.04     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 33.04     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 33.04     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 33.04     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 33.04     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.04     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 33.04     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 33.04     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 33.04     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908) {
+#20 33.04   digest: '4181717343'
+#20 33.04 }
+#20 33.04 TypeError: Cannot read properties of null (reading 'useContext')
+#20 33.04     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 33.04     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 33.04     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 33.04     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 33.04     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 33.04     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.04     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 33.04     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 33.04     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 33.04     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.04
+#20 33.04 Error occurred prerendering page "/wallet". Read more: https://nextjs.org/docs/messages/prerender-error
+#20 33.04
+#20 33.04 TypeError: Cannot read properties of null (reading 'useContext')
+#20 33.04     at t.useContext (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.prod.js:12:109421)
+#20 33.04     at d (/app/apps/admin/.next/server/chunks/881.js:1:22720)
+#20 33.04     at h (/app/apps/admin/.next/server/chunks/881.js:1:14623)
+#20 33.04     at au (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:10446)
+#20 33.04     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:15122
+#20 33.04     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.04     at a_ (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:49776)
+#20 33.04     at ab (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:11808)
+#20 33.04     at /app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16871
+#20 33.04     at aw (/app/node_modules/.pnpm/next@14.2.35_@playwright+test@1.64.1_react-dom@18.3.1_react@18.3.1__react@18.3.1/node_modules/next/dist/compiled/next-server/app-page.runtime.dev.js:35:16908)
+#20 33.04  ✓ Generating static pages (16/16)
+#20 33.07
+#20 33.07 > Export encountered errors on following paths:
+#20 33.07 	/_error: /404
+#20 33.07 	/_error: /500
+#20 33.07 	/_not-found/page: /_not-found
+#20 33.07 	/customers/page: /customers
+#20 33.07 	/dashboard/page: /dashboard
+#20 33.07 	/fulfillment/page: /fulfillment
+#20 33.07 	/login/page: /login
+#20 33.07 	/orders/page: /orders
+#20 33.07 	/page: /
+#20 33.07 	/payments/page: /payments
+#20 33.07 	/products/page: /products
+#20 33.07 	/settings/bot-content/page: /settings/bot-content
+#20 33.07 	/settings/page: /settings
+#20 33.07 	/wallet/page: /wallet
+#20 33.20 /app/apps/admin:
+#20 33.20  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @sumistore/admin@0.1.0 build: `next build`
+#20 33.20 Exit status 1
+#20 ERROR: process "/bin/sh -c pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public" did not complete successfully: exit code: 1
+------
+ > [bot build 10/12] RUN pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public:
+33.07 	/orders/page: /orders
+33.07 	/page: /
+33.07 	/payments/page: /payments
+33.07 	/products/page: /products
+33.07 	/settings/bot-content/page: /settings/bot-content
+33.07 	/settings/page: /settings
+33.07 	/wallet/page: /wallet
+33.20 /app/apps/admin:
+33.20  ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @sumistore/admin@0.1.0 build: `next build`
+33.20 Exit status 1
+------
+Dockerfile:19
+
+--------------------
+
+  17 |     RUN find apps packages -name '*.tsbuildinfo' -delete
+
+  18 |     RUN pnpm -r --filter '!@sumistore/admin' --if-present build
+
+  19 | >>> RUN pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public
+
+  20 |     # deploy --legacy resolves pnpm workspace packages without changing workspace injection settings.
+
+  21 |     RUN pnpm --filter @sumistore/api deploy --legacy --prod /out/api \
+
+--------------------
+
+target api: failed to solve: process "/bin/sh -c pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public" did not complete successfully: exit code: 1
+
+119  /usr/local/bin/dockerd --config-file /run/config/docker/daemon.json
+
+github.com/moby/buildkit/executor/runcexecutor.exitError
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/executor/runcexecutor/executor.go:391
+
+github.com/moby/buildkit/executor/runcexecutor.(*runcExecutor).Run
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/executor/runcexecutor/executor.go:339
+
+github.com/moby/buildkit/solver/llbsolver/ops.(*ExecOp).Exec
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/solver/llbsolver/ops/exec.go:498
+
+github.com/moby/buildkit/solver.(*sharedOp).Exec.func2
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/solver/jobs.go:1181
+
+github.com/moby/buildkit/util/flightcontrol.(*call[...]).run
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/util/flightcontrol/flightcontrol.go:122
+
+sync.(*Once).doSlow
+
+	/usr/local/go/src/sync/once.go:78
+
+sync.(*Once).Do
+
+	/usr/local/go/src/sync/once.go:69
+
+runtime.goexit
+
+	/usr/local/go/src/runtime/asm_amd64.s:1693
+
+
+
+12680 v0.30.1-desktop.1 C:\Program Files\Docker\cli-plugins\docker-buildx.exe bake --file - --progress rawjson --metadata-file C:\Users\Pho\AppData\Local\Temp\compose-build-metadataFile-637c690e-d2e8-468c-81e6-9e578b781307.json --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot
+
+google.golang.org/grpc.(*ClientConn).Invoke
+
+	google.golang.org/grpc@v1.76.0/call.go:35
+
+github.com/moby/buildkit/api/services/control.(*controlClient).Solve
+
+	github.com/moby/buildkit@v0.26.1/api/services/control/control_grpc.pb.go:88
+
+github.com/moby/buildkit/client.(*Client).solve.func2
+
+	github.com/moby/buildkit@v0.26.1/client/solve.go:303
+
+golang.org/x/sync/errgroup.(*Group).Go.func1
+
+	golang.org/x/sync@v0.17.0/errgroup/errgroup.go:93
+
+runtime.goexit
+
+	runtime/asm_amd64.s:1693
+
+
+
+12680 v0.30.1-desktop.1 C:\Program Files\Docker\cli-plugins\docker-buildx.exe bake --file - --progress rawjson --metadata-file C:\Users\Pho\AppData\Local\Temp\compose-build-metadataFile-637c690e-d2e8-468c-81e6-9e578b781307.json --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot
+
+github.com/docker/buildx/build.BuildWithResultHandler.func1.5.2
+
+	github.com/docker/buildx/build/build.go:642
+
+github.com/docker/buildx/build.BuildWithResultHandler.func1.5
+
+	github.com/docker/buildx/build/build.go:648
+
+golang.org/x/sync/errgroup.(*Group).Go.func1
+
+	golang.org/x/sync@v0.17.0/errgroup/errgroup.go:93
+
+
+
+119  /usr/local/bin/dockerd --config-file /run/config/docker/daemon.json
+
+github.com/moby/buildkit/solver.(*edge).execOp
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/solver/edge.go:963
+
+github.com/moby/buildkit/solver/internal/pipe.NewWithFunction[...].func2
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/solver/internal/pipe/pipe.go:78
+
+runtime.goexit
+
+	/usr/local/go/src/runtime/asm_amd64.s:1693
+
+
+
+12680 v0.30.1-desktop.1 C:\Program Files\Docker\cli-plugins\docker-buildx.exe bake --file - --progress rawjson --metadata-file C:\Users\Pho\AppData\Local\Temp\compose-build-metadataFile-637c690e-d2e8-468c-81e6-9e578b781307.json --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot --allow fs.read=E:\phohoccodeshop_bot
+
+github.com/moby/buildkit/client.(*Client).solve.func2
+
+	github.com/moby/buildkit@v0.26.1/client/solve.go:305
+
+golang.org/x/sync/errgroup.(*Group).Go.func1
+
+	golang.org/x/sync@v0.17.0/errgroup/errgroup.go:93
+
+
+
+119  /usr/local/bin/dockerd --config-file /run/config/docker/daemon.json
+
+github.com/moby/buildkit/solver/llbsolver/ops.(*ExecOp).Exec
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/solver/llbsolver/ops/exec.go:519
+
+github.com/moby/buildkit/solver.(*sharedOp).Exec.func2
+
+	/root/build-deb/engine/vendor/github.com/moby/buildkit/solver/jobs.go:1181
+
+
+
+
+
+View build details: docker-desktop://dashboard/build/default/default/l1mwxf95zcve9t2w3bsavnlzr

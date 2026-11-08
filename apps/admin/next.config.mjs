@@ -5,6 +5,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  output: 'standalone',
+  experimental: { outputFileTracingRoot: path.resolve(__dirname, '../..') },
   distDir: process.env.ADMIN_BUILD_DIR || '.next',
   reactStrictMode: true,
   async headers() {

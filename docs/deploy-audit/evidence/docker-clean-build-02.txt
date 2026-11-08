@@ -1,0 +1,367 @@
+ Image sumistore-admin:deploy-local-20261108 Building
+ Image sumistore-worker:deploy-local-20261108 Building
+ Image sumistore-bot:deploy-local-20261108 Building
+ Image sumistore-api:deploy-local-20261108 Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 2.00kB done
+#1 DONE 0.0s
+
+#2 [bot internal] load build definition from Dockerfile
+#2 transferring dockerfile: 2.58kB done
+#2 DONE 0.0s
+
+#3 [admin] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#3 DONE 0.9s
+
+#4 [admin] docker-image://docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
+#4 resolve docker.io/docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e 0.0s done
+#4 CACHED
+
+#5 [worker internal] load metadata for docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#5 DONE 2.2s
+
+#6 [api internal] load .dockerignore
+#6 transferring context: 338B done
+#6 DONE 0.0s
+
+#7 [worker base 1/3] FROM docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202
+#7 resolve docker.io/library/node:22.23.4-alpine@sha256:0e1754758c2df4cfa3e68d59e2e1b7374bb7fd9ea6328eaaacf15cc934af8202 0.0s done
+#7 DONE 0.0s
+
+#8 [worker base 2/3] WORKDIR /app
+#8 CACHED
+
+#9 [worker internal] load build context
+#9 transferring context: 30.26kB 0.0s done
+#9 transferring context: 30.26kB 0.0s done
+#9 DONE 0.0s
+
+#10 [worker base 3/3] RUN addgroup -S app && adduser -S -G app app
+#10 DONE 0.2s
+
+#11 [admin build  1/12] RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
+#11 0.385 Preparing pnpm@10.34.5 for immediate activation...
+#11 DONE 2.1s
+
+#12 [bot build  2/12] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+#12 DONE 0.1s
+
+#13 [worker build  3/12] COPY apps ./apps
+#13 DONE 0.1s
+
+#14 [api build  4/12] COPY packages ./packages
+#14 DONE 0.1s
+
+#15 [admin build  5/12] COPY supabase ./supabase
+#15 DONE 0.0s
+
+#16 [admin build  6/12] COPY deploy ./deploy
+#16 DONE 0.0s
+
+#17 [admin build  7/12] RUN pnpm install --frozen-lockfile
+#17 0.759 Scope: all 17 workspace projects
+#17 0.926 Lockfile is up to date, resolution step is skipped
+#17 1.005 Progress: resolved 1, reused 0, downloaded 0, added 0
+#17 1.228 Packages: +582
+#17 1.228 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#17 2.035 Progress: resolved 582, reused 0, downloaded 51, added 18
+#17 3.098 Progress: resolved 582, reused 0, downloaded 144, added 70
+#17 4.130 Progress: resolved 582, reused 0, downloaded 226, added 113
+#17 5.174 Progress: resolved 582, reused 0, downloaded 398, added 192
+#17 6.176 Progress: resolved 582, reused 0, downloaded 566, added 278
+#17 6.388
+#17 6.388    ╭───────────────────────────────────────────────╮
+#17 6.388    │                                               │
+#17 6.388    │     Update available! 10.34.5 → 12.18.0.      │
+#17 6.388    │     Changelog: https://pnpm.io/v/12.18.0      │
+#17 6.388    │   To update, run: corepack use pnpm@12.18.0   │
+#17 6.388    │                                               │
+#17 6.388    ╰───────────────────────────────────────────────╯
+#17 6.388
+#17 7.177 Progress: resolved 582, reused 0, downloaded 575, added 580
+#17 8.881 Progress: resolved 582, reused 0, downloaded 576, added 580
+#17 9.881 Progress: resolved 582, reused 0, downloaded 576, added 581
+#17 10.93 Progress: resolved 582, reused 0, downloaded 577, added 581
+#17 10.94 Progress: resolved 582, reused 0, downloaded 577, added 582, done
+#17 11.58
+#17 11.58 devDependencies:
+#17 11.58 + @eslint/js 9.39.5
+#17 11.58 + @playwright/test 1.64.1
+#17 11.58 + @types/node 22.20.5
+#17 11.58 + eslint 9.39.5
+#17 11.58 + prettier 3.9.10
+#17 11.58 + tsx 4.23.15
+#17 11.58 + typescript 5.9.3
+#17 11.58 + typescript-eslint 8.72.1
+#17 11.58 + vitest 2.1.9
+#17 11.58
+#17 11.65 ╭ Warning ─────────────────────────────────────────────────────────────────────╮
+#17 11.65 │                                                                              │
+#17 11.65 │   Ignored build scripts: esbuild@0.21.5, esbuild@0.28.2.                     │
+#17 11.65 │   Run "pnpm approve-builds" to pick which dependencies should be allowed     │
+#17 11.65 │   to run scripts.                                                            │
+#17 11.65 │                                                                              │
+#17 11.65 ╰──────────────────────────────────────────────────────────────────────────────╯
+#17 11.73 Done in 11.4s using pnpm v10.34.5
+#17 DONE 11.9s
+
+#18 [admin build  8/12] RUN find apps packages -name '*.tsbuildinfo' -delete
+#18 DONE 0.6s
+
+#19 [worker build  9/12] RUN pnpm -r --filter '!@sumistore/admin' --if-present build
+#19 1.296 Scope: 15 of 17 workspace projects
+#19 1.300 packages/config build$ tsc -b --pretty false
+#19 1.302 packages/contracts build$ tsc -b --pretty false
+#19 1.303 packages/security build$ tsc -b --pretty false
+#19 1.304 packages/shared build$ tsc -b --pretty false
+#19 3.828 packages/shared build: Done
+#19 4.104 packages/security build: Done
+#19 4.336 packages/contracts build: Done
+#19 4.863 packages/config build: Done
+#19 4.865 packages/admin-server build$ tsc -b --pretty false
+#19 4.866 packages/database build$ tsc -b --pretty false
+#19 4.867 packages/payos build$ tsc -b --pretty false
+#19 4.868 packages/sumistore build$ tsc -b --pretty false
+#19 8.492 packages/admin-server build: Done
+#19 8.531 packages/database build: Done
+#19 8.793 packages/payos build: Done
+#19 9.143 packages/sumistore build: Done
+#19 9.145 packages/catalog build$ tsc -b --pretty false
+#19 11.24 packages/catalog build: Done
+#19 11.24 packages/customer build$ tsc -b --pretty false
+#19 12.83 packages/customer build: Done
+#19 12.83 packages/payments build$ tsc -b --pretty false
+#19 14.60 packages/payments build: Done
+#19 14.60 packages/fulfillment build$ tsc -b --pretty false
+#19 14.60 apps/bot build$ tsc -b --pretty false
+#19 17.74 packages/fulfillment build: Done
+#19 17.95 apps/bot build: Done
+#19 17.95 apps/api build$ tsc -b --pretty false
+#19 17.95 apps/worker build$ tsc -b --pretty false
+#19 20.15 apps/worker build: Done
+#19 22.26 apps/api build: Done
+#19 DONE 22.3s
+
+#20 [admin build 10/12] RUN NODE_ENV=production pnpm --filter @sumistore/admin build && mkdir -p apps/admin/public
+#20 0.860
+#20 0.860 > @sumistore/admin@0.1.0 build /app/apps/admin
+#20 0.860 > next build
+#20 0.860
+#20 1.670  ⚠ Invalid next.config.mjs options detected:
+#20 1.670  ⚠     Unrecognized key(s) in object: 'outputFileTracingRoot'
+#20 1.670  ⚠ See more info here: https://nextjs.org/docs/messages/invalid-next-config
+#20 1.704 Attention: Next.js now collects completely anonymous telemetry regarding usage.
+#20 1.704 This information is used to shape Next.js' roadmap and prioritize features.
+#20 1.704 You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+#20 1.704 https://nextjs.org/telemetry
+#20 1.704
+#20 1.779   ▲ Next.js 14.2.35
+#20 1.779
+#20 1.849    Creating an optimized production build ...
+#20 24.72  ✓ Compiled successfully
+#20 24.72    Linting and checking validity of types ...
+#20 33.38    Collecting page data ...
+#20 34.71    Generating static pages (0/16) ...
+#20 36.00    Generating static pages (4/16)
+#20 36.00    Generating static pages (8/16)
+#20 36.00    Generating static pages (12/16)
+#20 36.22  ✓ Generating static pages (16/16)
+#20 36.59    Finalizing page optimization ...
+#20 36.59    Collecting build traces ...
+#20 54.87
+#20 54.87 Route (app)                                     Size     First Load JS
+#20 54.87 ┌ ○ /                                           198 B           240 kB
+#20 54.87 ├ ○ /_not-found                                 875 B          88.4 kB
+#20 54.87 ├ ƒ /api/admin/[...path]                        0 B                0 B
+#20 54.87 ├ ƒ /api/customer/orders/[publicCode]           0 B                0 B
+#20 54.87 ├ ƒ /api/customer/orders/[publicCode]/download  0 B                0 B
+#20 54.87 ├ ƒ /api/customer/redeem                        0 B                0 B
+#20 54.87 ├ ƒ /api/customer/session                       0 B                0 B
+#20 54.87 ├ ƒ /api/ready                                  0 B                0 B
+#20 54.87 ├ ƒ /customer/orders/[publicCode]               5.82 kB        98.4 kB
+#20 54.87 ├ ƒ /customer/orders/open                       2.11 kB        94.7 kB
+#20 54.87 ├ ○ /customers                                  6.22 kB         131 kB
+#20 54.87 ├ ○ /dashboard                                  196 B           240 kB
+#20 54.87 ├ ○ /fulfillment                                8.68 kB         134 kB
+#20 54.87 ├ ○ /icon.svg                                   0 B                0 B
+#20 54.87 ├ ○ /login                                      5.32 kB         103 kB
+#20 54.87 ├ ○ /orders                                     11.5 kB         143 kB
+#20 54.87 ├ ○ /payments                                   8.25 kB         133 kB
+#20 54.87 ├ ○ /products                                   14 kB           139 kB
+#20 54.87 ├ ○ /settings                                   4.1 kB          135 kB
+#20 54.87 ├ ○ /settings/bot-content                       614 B           128 kB
+#20 54.87 └ ○ /wallet                                     3.24 kB         123 kB
+#20 54.87 + First Load JS shared by all                   87.5 kB
+#20 54.87   ├ chunks/932-1b66320abffcd23b.js              31.9 kB
+#20 54.87   ├ chunks/94f6b217-d3c4488f7f23a9f0.js         53.6 kB
+#20 54.87   └ other shared chunks (total)                 2 kB
+#20 54.87
+#20 54.87
+#20 54.87 ○  (Static)   prerendered as static content
+#20 54.87 ƒ  (Dynamic)  server-rendered on demand
+#20 54.87
+#20 DONE 55.0s
+
+#21 [worker build 11/12] RUN pnpm --filter @sumistore/api deploy --legacy --prod /out/api  && pnpm --filter @sumistore/bot deploy --legacy --prod /out/bot  && pnpm --filter @sumistore/worker deploy --legacy --prod /out/worker
+#21 0.768  WARN  Shared workspace lockfile detected but configuration forces legacy deploy implementation.
+#21 0.826 Packages are copied from the content-addressable store to the virtual store.
+#21 0.826   Content-addressable store is at: /root/.local/share/pnpm/store/v10
+#21 0.826   Virtual store is at:             ../out/api/node_modules/.pnpm
+#21 0.929 Progress: resolved 1, reused 0, downloaded 0, added 0
+#21 1.145 .                                        |  WARN  deprecated eslint@9.39.5
+#21 1.161 apps/admin                               |  WARN  deprecated recharts@2.15.4
+#21 1.179 apps/admin                               |  WARN  deprecated eslint@8.57.1
+#21 1.943 Progress: resolved 358, reused 0, downloaded 0, added 0
+#21 2.944 Progress: resolved 657, reused 0, downloaded 0, added 0
+#21 3.944 Progress: resolved 691, reused 0, downloaded 0, added 0
+#21 4.358  WARN  6 deprecated subdependencies found: @humanwhocodes/config-array@0.13.0, @humanwhocodes/object-schema@2.0.3, glob@10.3.10, glob@7.2.3, inflight@1.0.6, rimraf@3.0.2
+#21 4.359 Progress: resolved 691, reused 0, downloaded 0, added 0, done
+#21 4.401 .                                        |  +77 ++++++++
+#21 7.755  WARN  Shared workspace lockfile detected but configuration forces legacy deploy implementation.
+#21 7.815 Packages are copied from the content-addressable store to the virtual store.
+#21 7.815   Content-addressable store is at: /root/.local/share/pnpm/store/v10
+#21 7.815   Virtual store is at:             ../out/bot/node_modules/.pnpm
+#21 7.917 Progress: resolved 1, reused 0, downloaded 0, added 0
+#21 8.158 .                                        |  WARN  deprecated eslint@9.39.5
+#21 8.218 apps/admin                               |  WARN  deprecated recharts@2.15.4
+#21 8.239 apps/admin                               |  WARN  deprecated eslint@8.57.1
+#21 9.077 Progress: resolved 275, reused 0, downloaded 0, added 0
+#21 9.972  WARN  6 deprecated subdependencies found: @humanwhocodes/config-array@0.13.0, @humanwhocodes/object-schema@2.0.3, glob@10.3.10, glob@7.2.3, inflight@1.0.6, rimraf@3.0.2
+#21 9.972 Progress: resolved 691, reused 0, downloaded 0, added 0, done
+#21 10.00 .                                        |  +64 ++++++
+#21 11.03  WARN  Shared workspace lockfile detected but configuration forces legacy deploy implementation.
+#21 11.11 Packages are copied from the content-addressable store to the virtual store.
+#21 11.11   Content-addressable store is at: /root/.local/share/pnpm/store/v10
+#21 11.11   Virtual store is at:             ../out/worker/node_modules/.pnpm
+#21 11.33 Progress: resolved 1, reused 0, downloaded 0, added 0
+#21 11.57 .                                        |  WARN  deprecated eslint@9.39.5
+#21 11.59 apps/admin                               |  WARN  deprecated recharts@2.15.4
+#21 11.62 apps/admin                               |  WARN  deprecated eslint@8.57.1
+#21 12.34 Progress: resolved 279, reused 0, downloaded 0, added 0
+#21 13.15  WARN  6 deprecated subdependencies found: @humanwhocodes/config-array@0.13.0, @humanwhocodes/object-schema@2.0.3, glob@10.3.10, glob@7.2.3, inflight@1.0.6, rimraf@3.0.2
+#21 13.15 Progress: resolved 691, reused 0, downloaded 0, added 0, done
+#21 13.18 .                                        |  +27 +++
+#21 DONE 13.6s
+
+#22 [admin build 12/12] RUN node deploy/prepare-runtime.mjs
+#22 DONE 0.7s
+
+#23 [worker worker 1/3] COPY --from=build --chown=app:app /out/worker/ /app/
+#23 DONE 0.2s
+
+#24 [worker worker 2/3] COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+#24 DONE 0.2s
+
+#25 [worker worker 3/3] COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+#25 DONE 0.1s
+
+#26 [admin admin 1/5] COPY --from=build --chown=app:app /app/apps/admin/.next/standalone/ /app/
+#26 ...
+
+#27 [bot bot 1/3] COPY --from=build --chown=app:app /out/bot/ /app/
+#27 DONE 0.3s
+
+#26 [admin admin 1/5] COPY --from=build --chown=app:app /app/apps/admin/.next/standalone/ /app/
+#26 DONE 0.4s
+
+#28 [api api 1/4] COPY --from=build --chown=app:app /out/api/ /app/
+#28 DONE 0.6s
+
+#29 [bot bot 2/3] COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+#29 DONE 0.1s
+
+#30 [worker] exporting to image
+#30 exporting layers 0.3s done
+#30 exporting manifest sha256:46e8c7cb980277b63d4ebbe5a3db393fe56b8a5995a7b092f4e7b6491c659783 0.0s done
+#30 exporting config sha256:712bce435ec2bee79c567591f2e0fc6b5ad5a778de087381a26a193c818020c2 0.0s done
+#30 exporting attestation manifest sha256:8a44d1ccf7d1b0c9581599923a929740d048225a5881245aa1beb9c22f703fea 0.0s done
+#30 exporting manifest list sha256:4c4e61079dcc887c550cb7fc290e73d504cf85cc10a90de7d0d588f4164fd2f6 0.0s done
+#30 naming to docker.io/library/sumistore-worker:deploy-local-20261108 done
+#30 unpacking to docker.io/library/sumistore-worker:deploy-local-20261108
+#30 ...
+
+#31 [api api 2/4] COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+#31 DONE 0.2s
+
+#32 [admin admin 2/5] COPY --from=build --chown=app:app /app/apps/admin/.next/static/ /app/apps/admin/.next/static/
+#32 DONE 0.2s
+
+#33 [bot bot 3/3] COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+#33 DONE 0.1s
+
+#34 [admin admin 3/5] COPY --from=build --chown=app:app /app/apps/admin/public/ /app/apps/admin/public/
+#34 DONE 0.1s
+
+#35 [api api 3/4] COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+#35 DONE 0.2s
+
+#30 [worker] exporting to image
+#30 unpacking to docker.io/library/sumistore-worker:deploy-local-20261108 0.5s done
+#30 DONE 1.0s
+
+#36 [bot] exporting to image
+#36 ...
+
+#37 [api api 4/4] COPY --from=build --chown=app:app /app/deploy /app/deploy
+#37 DONE 0.3s
+
+#38 [admin admin 4/5] COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
+#38 DONE 0.3s
+
+#39 [admin admin 5/5] COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+#39 DONE 0.1s
+
+#40 [api] exporting to image
+#40 ...
+
+#41 [worker] resolving provenance for metadata file
+#41 DONE 0.0s
+
+#36 [bot] exporting to image
+#36 exporting layers 0.6s done
+#36 exporting manifest sha256:263c93b305ded8b14642720bbad81e2e119fac336bffcdb09f9c07ca7de02bab 0.0s done
+#36 exporting config sha256:6f4457d6b6b6bb0bc0b343f25b6b5b62243dac8555c09867f013c9b064fa3e64 0.0s done
+#36 exporting attestation manifest sha256:2d1e29321c6f954b398a2e670bbd59c2749a8f2e8bf86532887460c40e225f7b 0.0s done
+#36 exporting manifest list sha256:62090422cf7dd108547404c09907d2bcae9aca095635a88f93892babca435101 0.0s done
+#36 naming to docker.io/library/sumistore-bot:deploy-local-20261108 done
+#36 unpacking to docker.io/library/sumistore-bot:deploy-local-20261108
+#36 unpacking to docker.io/library/sumistore-bot:deploy-local-20261108 0.3s done
+#36 DONE 1.1s
+
+#40 [api] exporting to image
+#40 exporting layers 0.8s done
+#40 exporting manifest sha256:ca44e0bc63506c4f5dbd761f06a4f9372a7de642e42fba7d62564620a90eed03 0.0s done
+#40 exporting config sha256:00adbd646290bcddc3a11e14b57c80d17547a9a83153abadbc7f043a18d3a3a1 0.0s done
+#40 exporting attestation manifest sha256:5afd600e1e35ad00f097311481fa32b1b11ef73687905d9b91f40a4c2db15469 0.0s done
+#40 exporting manifest list sha256:f0e2cf9edee4ffafabf857408690e8bd086119b0c8dbd0e4f1e32a87793ed5c0
+#40 ...
+
+#42 [bot] resolving provenance for metadata file
+#42 DONE 0.0s
+
+#40 [api] exporting to image
+#40 exporting manifest list sha256:f0e2cf9edee4ffafabf857408690e8bd086119b0c8dbd0e4f1e32a87793ed5c0 0.0s done
+#40 naming to docker.io/library/sumistore-api:deploy-local-20261108 done
+#40 unpacking to docker.io/library/sumistore-api:deploy-local-20261108
+#40 unpacking to docker.io/library/sumistore-api:deploy-local-20261108 0.7s done
+#40 DONE 1.6s
+
+#43 [api] resolving provenance for metadata file
+#43 DONE 0.0s
+
+#44 [admin] exporting to image
+#44 exporting layers 0.9s done
+#44 exporting manifest sha256:946179a5ee422c5c4a4a923046c85a6959e757d3fc0572070adc96373ae786b2 0.0s done
+#44 exporting config sha256:7a05f8217d05c6e71309d426667bd5db0273c391796ac4b9270df666f77b89ec 0.0s done
+#44 exporting attestation manifest sha256:33492f2202256152920faaac7547f79cc9489f032ceb2059be929eb9a241c892 0.0s done
+#44 exporting manifest list sha256:6724e57081283e7564d9dfee05c9e8a030ddee09ba8ad2392c6cde40bc36eccb 0.0s done
+#44 naming to docker.io/library/sumistore-admin:deploy-local-20261108 done
+#44 unpacking to docker.io/library/sumistore-admin:deploy-local-20261108 0.6s done
+#44 DONE 1.7s
+
+#45 [admin] resolving provenance for metadata file
+#45 DONE 0.0s
+ Image sumistore-bot:deploy-local-20261108 Built
+ Image sumistore-worker:deploy-local-20261108 Built
+ Image sumistore-admin:deploy-local-20261108 Built
+ Image sumistore-api:deploy-local-20261108 Built

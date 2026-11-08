@@ -1,0 +1,16 @@
+{"step":"compose-contract-safe-defaults","pass":true}
+{"step":"container-operator-preflight","pass":true,"database":"NOT_RUN","providerConnectivity":"NOT_RUN"}
+{"step":"disabled-processes","pass":true,"worker":{"service":"worker","ready":true,"status":"DISABLED","capabilities":{"purchase":"DISABLED","delivery":"DISABLED","recovery":"DISABLED","catalog":"DISABLED"},"queue":{"pending":1,"oldestAgeSeconds":19.54961},"pid":7,"at":1794127420024},"botExit":0,"providerWrites":0}
+{"step":"enabled-runtime","pass":true,"db":{"orders":[{"payment_state":"PAID","purchase_state":"PURCHASED","fulfillment_state":"DELIVERED","refund_state":"NONE"},{"payment_state":"PAID","purchase_state":"PURCHASED","fulfillment_state":"DELIVERED","refund_state":"NONE"},{"payment_state":"PENDING_PAYMENT","purchase_state":"NOT_QUEUED","fulfillment_state":"NOT_READY","refund_state":"NONE"}],"versions":[{"key_version":"v1","n":1},{"key_version":"v2","n":1}],"updates":2,"jobs":[{"kind":"DELIVERY","state":"SUCCEEDED","n":2},{"kind":"PURCHASE","state":"SUCCEEDED","n":2}],"parts":[{"part_kind":"PRODUCT_INFO_MESSAGE","state":"SENT","n":2},{"part_kind":"CREDENTIAL_ZIP_DOCUMENT","state":"SENT","n":2}]},"metrics":{"supplierPosts":1,"telegramMessages":3,"telegramDocuments":1,"updates":4,"deleteWebhook":0,"paymentWrites":0,"authLogins":0,"unexpected":0,"unexpectedRoutes":[]}}
+{"step":"login-response","status":200,"errorCode":null}
+{"step":"admin-real-login-bff","pass":true,"status":200,"keys":["data","requestId"],"authBoundary":"isolated TLS Supabase adapter"}
+{"step":"p10-browser-production-build","pass":true,"cases":6}
+{"step":"public-proxy-static-security","pass":true,"checks":[{"path":"/login","status":200,"expected":200},{"path":"/api/ready","status":200,"expected":200},{"path":"/api/admin/auth/session","status":200,"expected":200},{"path":"/webhooks/payos","status":404,"expected":404},{"path":"/admin/orders","status":404,"expected":404},{"path":"/ready","status":404,"expected":404}],"malformedWebhook":503,"anonymousAdmin":401}
+{"step":"operator-smoke","pass":true,"checks":[{"path":"/login","status":200,"expected":200,"pass":true},{"path":"/api/ready","status":200,"expected":200,"pass":true},{"path":"/api/admin/auth/session","status":200,"expected":200,"pass":true},{"path":"/webhooks/payos","status":404,"expected":404,"pass":true}]}
+{"step":"api-restart","pass":true}
+{"step":"api-dns-replacement-recovery","pass":true,"duringDisconnection":503,"recovered":200,"webhookGet":404}
+{"step":"readiness-degradation-recovery","pass":true,"missing0027":503,"bad0026":503,"dbDown":503,"livenessDuringOutage":200}
+{"step":"restart-no-duplicate","pass":true}
+{"step":"fail-closed-config-webhook","pass":true}
+{"step":"isolated-db-key-restore","pass":true,"restoredCiphertexts":2,"versions":["v1","v2"],"statesUnchanged":true}
+{"status":"PASS_ISOLATED","evidence":"compose-acceptance.json"}

@@ -1,0 +1,12 @@
+
+> sumistore-telegram-bot@0.1.0 lint E:\phohoccodeshop_bot
+> eslint apps/api apps/bot apps/worker packages tests --no-error-on-unmatched-pattern
+
+
+E:\phohoccodeshop_bot\tests\deploy\compose-acceptance.mjs
+  450:130  error  Unnecessary escape character: \"  no-useless-escape
+  450:151  error  Unnecessary escape character: \"  no-useless-escape
+
+✖ 2 problems (2 errors, 0 warnings)
+
+ ELIFECYCLE  Command failed with exit code 1.

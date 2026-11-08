@@ -1,0 +1,22 @@
+{
+  "at": "2026-11-08T08:48:15.764Z",
+  "status": "PASS",
+  "stagedDiffCheck": 0,
+  "secretScan": {
+    "files": 83,
+    "configuredValues": 12,
+    "matches": 0
+  },
+  "unrelatedChangesExcluded": true,
+  "buildInputHashesMatchIndex": true,
+  "sourceHash": "a3bb9f2a2ea7ede2ae7f6e14bf7a8ba2ce262c80672563137b46db0e0f2e64ac",
+  "imageIdentityMatchesBuildBrowserSecurity": true,
+  "regressionTests": {
+    "tap": 317,
+    "vitest": 52,
+    "total": 369,
+    "operatorSeparate": 4
+  },
+  "liveProviderActions": "NOT_PERFORMED",
+  "productionDeployment": "NOT_PERFORMED"
+}

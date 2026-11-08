@@ -1,0 +1,6 @@
+{
+  "command": "docker compose --env-file docs/deploy-audit/evidence/compose-synthetic.env -f compose.production.yml --profile bot build --no-cache",
+  "startedAt": "2026-11-08T08:11:15.456Z",
+  "finishedAt": "2026-11-08T08:13:11.103Z",
+  "exitCode": 0
+}

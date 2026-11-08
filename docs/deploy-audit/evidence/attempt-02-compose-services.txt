@@ -1,0 +1,61 @@
+worker-1  | {"service":"worker","status":"ready","capabilities":{"purchase":"READY","delivery":"READY","recovery":"READY","catalog":"READY"},"mode":"queue-foundation","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"},"purchaseEnabled":true,"recoveryNotificationConsumerEnabled":true,"handlers":3,"catalogScheduler":"db-backed"}
+worker-1  | {"service":"worker","event":"recovery_notification_heartbeat","enabled":true,"pending":0,"sent":0,"failed":0,"unknown":0,"retry_scheduled":0,"oldest_pending_seconds":0}
+bot-1     | {"service":"bot","status":"database_ready","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"}}
+admin-1   |   ▲ Next.js 14.2.35
+bot-1     | {"service":"bot","status":"polling"}
+admin-1   |   - Local:        http://localhost:3000
+admin-1   |   - Network:      http://0.0.0.0:3000
+admin-1   |
+admin-1   |  ✓ Starting...
+admin-1   |  ✓ Ready in 82ms
+api-1     | {"service":"api","paymentStatus":"PAYMENT_DISABLED"}
+api-1     | {"service":"api","status":"starting","appEnv":"test","db":{"kind":"local_docker","host":"db","database":"audit","sslMode":"disable"}}
+api-1     | {"level":30,"time":1794126162822,"pid":7,"hostname":"90eafa344b20","msg":"Server listening at http://127.0.0.1:3001"}
+nginx-1   | /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+nginx-1   | /docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+nginx-1   | /docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+nginx-1   | 10-listen-on-ipv6-by-default.sh: info: can not modify /etc/nginx/conf.d/default.conf (read-only file system?)
+nginx-1   | /docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+nginx-1   | /docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+nginx-1   | /docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+nginx-1   | /docker-entrypoint.sh: Configuration complete; ready for start up
+api-1     | {"level":30,"time":1794126162823,"pid":7,"hostname":"90eafa344b20","msg":"Server listening at http://172.22.0.4:3001"}
+api-1     | {"level":30,"time":1794126167141,"pid":7,"hostname":"90eafa344b20","reqId":"2bc5070f-061c-45cd-af85-5c8d5679bbb2","requestId":"2bc5070f-061c-45cd-af85-5c8d5679bbb2","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: using the "epoll" event method
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: nginx/1.28.3
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: built by gcc 15.2.0 (Alpine 15.2.0)
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: OS: Linux 6.18.54.1-microsoft-standard-WSL2
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker processes
+api-1     | {"level":30,"time":1794126177324,"pid":7,"hostname":"90eafa344b20","reqId":"afacaff0-29af-4380-ba9c-e242a443571f","requestId":"afacaff0-29af-4380-ba9c-e242a443571f","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 22
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 23
+api-1     | {"level":30,"time":1794126177821,"pid":7,"hostname":"90eafa344b20","reqId":"6dbd0741-73c8-4d9b-a328-d634c8a35c83","requestId":"6dbd0741-73c8-4d9b-a328-d634c8a35c83","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 24
+api-1     | {"level":30,"time":1794126178356,"pid":7,"hostname":"90eafa344b20","reqId":"e9554e0c-f3b7-4b57-98ba-d1a03af66634","requestId":"e9554e0c-f3b7-4b57-98ba-d1a03af66634","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 25
+api-1     | {"level":30,"time":1794126187805,"pid":7,"hostname":"90eafa344b20","reqId":"fcb23d1d-e323-449f-9f7d-eb10a99d79f6","requestId":"fcb23d1d-e323-449f-9f7d-eb10a99d79f6","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126188148,"pid":7,"hostname":"90eafa344b20","reqId":"5c982ddd-e54c-45d6-aa08-32a83b3b00ba","requestId":"5c982ddd-e54c-45d6-aa08-32a83b3b00ba","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 26
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 27
+api-1     | {"level":30,"time":1794126188450,"pid":7,"hostname":"90eafa344b20","reqId":"b9283eef-f3dc-4940-a50d-74a9f089256e","requestId":"b9283eef-f3dc-4940-a50d-74a9f089256e","method":"GET","route":"/admin/catalog/health","statusCode":200,"msg":"request completed"}
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 28
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 29
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 30
+api-1     | {"level":30,"time":1794126188697,"pid":7,"hostname":"90eafa344b20","reqId":"de57fb63-8f26-4d0e-a468-397f7e1a175e","requestId":"de57fb63-8f26-4d0e-a468-397f7e1a175e","method":"GET","route":"/admin/overview","statusCode":200,"msg":"request completed"}
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 31
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 32
+api-1     | {"level":30,"time":1794126188723,"pid":7,"hostname":"90eafa344b20","reqId":"4a1db795-f620-4b6c-aded-43ee8590d198","requestId":"4a1db795-f620-4b6c-aded-43ee8590d198","method":"GET","route":"/admin/payments/health","statusCode":200,"msg":"request completed"}
+nginx-1   | 2026/11/08 08:22:58 [notice] 7#7: start worker process 33
+api-1     | {"level":30,"time":1794126188726,"pid":7,"hostname":"90eafa344b20","reqId":"2ce2139f-20bd-42ae-86e7-51312e2a5807","requestId":"2ce2139f-20bd-42ae-86e7-51312e2a5807","method":"GET","route":"/admin/fulfillment/health","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126188813,"pid":7,"hostname":"90eafa344b20","reqId":"c7ed5c4d-a49c-4ec6-94dc-c01add1d574c","requestId":"c7ed5c4d-a49c-4ec6-94dc-c01add1d574c","method":"GET","route":"/admin/catalog/health","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126188827,"pid":7,"hostname":"90eafa344b20","reqId":"4d4efa55-f44a-496d-bc85-c9aa3f40fac5","requestId":"4d4efa55-f44a-496d-bc85-c9aa3f40fac5","method":"GET","route":"/admin/orders","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126188830,"pid":7,"hostname":"90eafa344b20","reqId":"9e8d53ac-7a8d-4231-8832-9f1e925bab67","requestId":"9e8d53ac-7a8d-4231-8832-9f1e925bab67","method":"GET","route":"/admin/catalog/products/stats","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126188940,"pid":7,"hostname":"90eafa344b20","reqId":"22e227b2-a7ca-4486-9a4b-7d11640d150b","requestId":"22e227b2-a7ca-4486-9a4b-7d11640d150b","method":"GET","route":"/admin/overview/revenue-timeline","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126189168,"pid":7,"hostname":"90eafa344b20","reqId":"be4c812f-278d-4483-a2f9-6cdd79206bd7","requestId":"be4c812f-278d-4483-a2f9-6cdd79206bd7","method":"GET","route":"/admin/catalog/health","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126189416,"pid":7,"hostname":"90eafa344b20","reqId":"90c61403-4d1e-4563-ae43-53d5fbcd3310","requestId":"90c61403-4d1e-4563-ae43-53d5fbcd3310","method":"GET","route":"/admin/orders","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126189419,"pid":7,"hostname":"90eafa344b20","reqId":"b55176a9-2b0e-4950-8a13-89656ee85c75","requestId":"b55176a9-2b0e-4950-8a13-89656ee85c75","method":"GET","route":"/admin/orders","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126189447,"pid":7,"hostname":"90eafa344b20","reqId":"2ce08a74-b81b-4f8f-8654-40249ae95145","requestId":"2ce08a74-b81b-4f8f-8654-40249ae95145","method":"GET","route":"/admin/order-resolutions","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126189461,"pid":7,"hostname":"90eafa344b20","reqId":"1f4fe971-6c51-44d7-bbfd-845bdb458b70","requestId":"1f4fe971-6c51-44d7-bbfd-845bdb458b70","method":"GET","route":"/admin/orders","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126189486,"pid":7,"hostname":"90eafa344b20","reqId":"8e1c8577-c122-40d9-be43-b653ee4058da","requestId":"8e1c8577-c122-40d9-be43-b653ee4058da","method":"GET","route":"/admin/order-resolutions","statusCode":200,"msg":"request completed"}
+api-1     | {"level":30,"time":1794126195450,"pid":7,"hostname":"90eafa344b20","reqId":"6138b82b-3542-40c2-b097-cc451bc62f2f","requestId":"6138b82b-3542-40c2-b097-cc451bc62f2f","method":"GET","route":"/ready","statusCode":200,"msg":"request completed"}

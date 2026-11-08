@@ -10,10 +10,10 @@ import { Buffer } from 'node:buffer';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from '@playwright/test';
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const evidence = resolve(root, 'reports/DEPLOY_FIX_F03_F04_F05_F09_F10/evidence');
+const evidence = resolve(root, 'docs/deploy-audit/evidence');
 await mkdir(evidence, { recursive: true });
 const scratch = await mkdtemp(join(tmpdir(), 'sumistore-deploy-test-'));
-const image = 'sumistore-deploy-fix:2026-11-08',
+const image = 'sumistore-qa:deploy-local-20261108',
   project = 'sumistore-deploy-test-' + randomBytes(3).toString('hex');
 const result = {
   startedAt: new Date().toISOString(),
@@ -60,6 +60,7 @@ const command = (bin, args, allowFailure = false) => {
   return r;
 };
 const baseEnv = {
+  SUMISTORE_RELEASE: 'deploy-local-20261108',
   APP_ENV: 'test',
   DATABASE_URL: `postgresql://auditor:${password}@db:5432/audit`,
   SUPABASE_URL: 'https://audit.supabase.co',
@@ -94,14 +95,14 @@ const ca = { NODE_EXTRA_CA_CERTS: '/scratch/tls.crt' };
 const mount = [{ type: 'bind', source: scratch, target: '/scratch', read_only: true }];
 const compose = {
   services: {
-    api: { image, environment: { ...ca }, volumes: mount },
+    api: { image: 'sumistore-api:deploy-local-20261108', environment: { ...ca }, volumes: mount },
     admin: {
-      image,
+      image: 'sumistore-admin:deploy-local-20261108',
       environment: { ...ca, ADMIN_SESSION_SECURE_COOKIE: 'false' },
       volumes: mount,
     },
-    bot: { image, environment: { ...ca }, volumes: mount },
-    worker: { image, environment: { ...ca }, volumes: mount },
+    bot: { image: 'sumistore-bot:deploy-local-20261108', environment: { ...ca }, volumes: mount },
+    worker: { image: 'sumistore-worker:deploy-local-20261108', environment: { ...ca }, volumes: mount },
     db: {
       image: 'postgres:16-alpine',
       restart: 'no',
@@ -140,6 +141,7 @@ const compose = {
         },
       },
     },
+    nginx: { networks: ['internal', 'edge'] },
     gateway: {
       image: 'nginx:1.27-alpine',
       restart: 'no',
@@ -220,7 +222,10 @@ async function waitFor(name, fn, timeout = 90000) {
   throw new Error(`WAIT_TIMEOUT_${name}`);
 }
 let browser;
+const serviceImageIds=()=>Object.fromEntries(['api','admin','bot','worker'].map(service=>[service,command('docker',['image','inspect','sumistore-'+service+':deploy-local-20261108','--format','{{.Id}}']).stdout.trim()]));
 try {
+  result.releaseSourceHash=JSON.parse(await readFile(join(evidence,'build-inputs.json'),'utf8')).sourceHash;
+  result.serviceImageIdsAtStart=serviceImageIds();
   result.imageIdAtStart = command('docker', [
     'image',
     'inspect',
@@ -250,8 +255,8 @@ try {
   await writeFile(
     join(scratch, 'gateway.conf'),
     [
-      'server { listen 3000; location / { proxy_pass http://admin:3000; proxy_set_header Host $http_host; } }',
-      'server { listen 3001; location / { proxy_pass http://api:3001; } }',
+      'server { listen 3000; resolver 127.0.0.11 valid=1s ipv6=off; set $target http://admin:3000; location / { proxy_pass $target; proxy_set_header Host $http_host; } }',
+      'server { listen 3001; resolver 127.0.0.11 valid=1s ipv6=off; set $target http://api:3001; location / { proxy_pass $target; } }',
       'server { listen 8081; location / { proxy_pass http://providers:8081; } }',
     ].join('\n'),
   );
@@ -263,6 +268,10 @@ try {
   assert.equal(config.networks.internal.internal, true);
   assert.equal(config.services.api.healthcheck.test.at(-1).includes('/ready'), true);
   step('compose-contract-safe-defaults', { pass: true });
+  const configEnv={ENV_FILE:'/dev/null',APP_ENV:'production',NODE_ENV:'production',DATABASE_URL:'postgresql://fixture:invalid@db.fixture.supabase.co:5432/postgres?sslmode=require',SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'isolated-auth-key',ADMIN_SESSION_ENCRYPTION_KEY_BASE64:sessionKey,ADMIN_ALLOWED_ORIGINS:'https://shop.example.invalid',SALES_MAINTENANCE:'true',BOT_POLLING_ENABLED:'false',LIVE_READ_ONLY_CONSENT:'false',ADMIN_BOOTSTRAP_ENABLED:'false',PAYMENT_RUNTIME_MODE:'disabled',PURCHASE_RUNTIME_MODE:'disabled'};
+  const preflight=command('docker',['run','--rm','--network','none',...Object.entries(configEnv).flatMap(([k,v])=>['-e',k+'='+v]),'sumistore-api:deploy-local-20261108','node','deploy/preflight.mjs']);
+  result.preflight=JSON.parse(preflight.stdout);assert.equal(result.preflight.status,'PASS_CONFIG');
+  step('container-operator-preflight',{pass:true,database:result.preflight.database,providerConnectivity:result.preflight.providerConnectivity});
   dc(['up', '-d', '--no-build', 'db', 'providers']);
   await waitFor(
     'db',
@@ -277,7 +286,7 @@ try {
   url.searchParams.set('options', `-c search_path=${state.schema},public`);
   baseEnv.DATABASE_URL = url.toString();
   await persistEnv();
-  dc(['up', '-d', '--no-build', 'api', 'admin', 'worker', 'gateway']);
+  dc(['up', '-d', '--no-build', 'api', 'admin', 'worker', 'gateway', 'nginx']);
   await waitFor(
     'api-ready',
     async () => (await fetch('http://127.0.0.1:34401/ready')).status === 200,
@@ -285,10 +294,10 @@ try {
   await waitFor('admin', async () => (await fetch('http://127.0.0.1:34400/login')).status === 200);
   await waitFor(
     'worker-health',
-    () => dc(['exec', '-T', 'worker', 'node', 'apps/worker/dist/health.js'], true).status === 0,
+    () => dc(['exec', '-T', 'worker', 'node', 'dist/health.js'], true).status === 0,
   );
   const disabled = JSON.parse(
-    dc(['exec', '-T', 'worker', 'node', 'apps/worker/dist/health.js']).stdout,
+    dc(['exec', '-T', 'worker', 'node', 'dist/health.js']).stdout,
   );
   assert.equal(disabled.status, 'DISABLED');
   assert.equal(disabled.capabilities.purchase, 'DISABLED');
@@ -310,7 +319,7 @@ try {
   dc(['up', '-d', '--no-build', '--no-deps', 'worker', 'bot']);
   await waitFor(
     'bot-consumer',
-    () => dc(['exec', '-T', 'bot', 'node', 'apps/bot/dist/health.js'], true).status === 0,
+    () => dc(['exec', '-T', 'bot', 'node', 'dist/health.js'], true).status === 0,
   );
   await waitFor('purchase-delivery', async () => {
     const m = await fetchJson('/metrics');
@@ -358,6 +367,7 @@ try {
     return { status: r.status, keys: Object.keys(b) };
   });
   assert.equal(bff.status, 200);
+  await adminPage.screenshot({path:join(evidence,'browser-admin-desktop.png'),fullPage:true});
   step('admin-real-login-bff', {
     pass: true,
     ...bff,
@@ -422,6 +432,7 @@ try {
         ),
         pageErrors,
       });
+      await page.screenshot({path:join(evidence,`browser-p10-${width}-${version}.png`),fullPage:true});
     }
     const denied = await page.evaluate(async (code) => {
       const r = await fetch(`/api/customer/orders/${code}/download`, { method: 'POST' });
@@ -437,6 +448,39 @@ try {
   await browser.close();
   browser = undefined;
   step('p10-browser-production-build', { pass: true, cases: result.browser.length });
+
+  const proxyChecks=[];
+  for(const [path,status] of [['/login',200],['/api/ready',200],['/api/admin/auth/session',200],['/webhooks/payos',404],['/admin/orders',404],['/ready',404]]) {
+    const r=await fetch('http://127.0.0.1:8080'+path,{redirect:'manual'});
+    proxyChecks.push({path,status:r.status,expected:status});assert.equal(r.status,status);
+  }
+  const malformed=await fetch('http://127.0.0.1:8080/webhooks/payos',{method:'POST',headers:{'content-type':'application/json'},body:'{"invalid":true}'});
+  assert.ok([400,401,503].includes(malformed.status));
+  const anonymous=await fetch('http://127.0.0.1:34401/admin/orders');assert.equal(anonymous.status,401);
+  const staticPage=await fetch('http://127.0.0.1:8080/login');const html=await staticPage.text();const asset=html.match(/src="([^"]*_next\/static\/[^"]+)"/)?.[1];assert.ok(asset);assert.equal((await fetch('http://127.0.0.1:8080'+asset)).status,200);
+  step('public-proxy-static-security',{pass:true,checks:proxyChecks,malformedWebhook:malformed.status,anonymousAdmin:anonymous.status});
+  const smoke=command(process.execPath,['deploy/smoke.mjs','--base-url=http://127.0.0.1:8080']);
+  result.smoke=JSON.parse(smoke.stdout);
+  assert.equal(smoke.status,0);
+  step('operator-smoke',{pass:true,checks:result.smoke.checks});
+  const restartedAPI=dc(['restart','-t','30','api']);assert.equal(restartedAPI.status,0);
+  await waitFor('api-restart',async()=>(await fetch('http://127.0.0.1:34401/ready')).status===200);
+  step('api-restart',{pass:true});
+  // Exercise DNS failure and replacement, not just a same-IP restart.
+  const oldAPI=dc(['ps','-q','api']).stdout.trim();
+  const apiNetwork=JSON.parse(command('docker',['inspect',oldAPI]).stdout)[0].NetworkSettings.Networks;
+  const networkName=Object.keys(apiNetwork).find(n=>n.endsWith('_internal'));
+  assert.ok(networkName);
+  command('docker',['network','disconnect',networkName,oldAPI]);
+  await waitFor('api-dns-failure',async()=>(await fetch('http://127.0.0.1:8080/api/ready')).status===503);
+  command('docker',['network','connect','--alias','api',networkName,oldAPI]);
+  dc(['up','-d','--no-build','--no-deps','--force-recreate','api']);
+  const newAPI=dc(['ps','-q','api']).stdout.trim();assert.notEqual(newAPI,oldAPI);
+  await waitFor('api-recreate-proxy-recovery',async()=>(await fetch('http://127.0.0.1:8080/api/ready')).status===200);
+  await waitFor('api-recreate-webhook-recovery',async()=>(await fetch('http://127.0.0.1:8080/webhooks/payos')).status===404);
+  step('api-dns-replacement-recovery',{pass:true,duringDisconnection:503,recovered:200,webhookGet:404});
+  const stats=dc(['stats','--no-stream','--format','{{.Name}} {{.MemUsage}} {{.CPUPerc}}']);
+  result.resources=stats.stdout;
   fixtures('remove0027');
   await delay(5500);
   assert.equal((await fetch('http://127.0.0.1:34401/health')).status, 200);
@@ -459,7 +503,7 @@ try {
   assert.equal((await fetch('http://127.0.0.1:34401/ready')).status, 503);
   await delay(3500);
   assert.notEqual(
-    dc(['exec', '-T', 'worker', 'node', 'apps/worker/dist/health.js'], true).status,
+    dc(['exec', '-T', 'worker', 'node', 'dist/health.js'], true).status,
     0,
   );
   dc(['start', 'db']);
@@ -469,7 +513,7 @@ try {
   );
   await waitFor(
     'worker-recovery',
-    () => dc(['exec', '-T', 'worker', 'node', 'apps/worker/dist/health.js'], true).status === 0,
+    () => dc(['exec', '-T', 'worker', 'node', 'dist/health.js'], true).status === 0,
   );
   step('readiness-degradation-recovery', {
     pass: true,
@@ -482,7 +526,7 @@ try {
   dc(['restart', '-t', '30', 'worker', 'bot']);
   await waitFor(
     'bot-restarted',
-    () => dc(['exec', '-T', 'bot', 'node', 'apps/bot/dist/health.js'], true).status === 0,
+    () => dc(['exec', '-T', 'bot', 'node', 'dist/health.js'], true).status === 0,
   );
   await delay(2000);
   const afterRestart = await fetchJson('/metrics');
@@ -575,7 +619,7 @@ try {
   assert.equal(restoreCheck.statesUnchanged, true);
   assert.deepEqual(restoreCheck.versions, ['v1', 'v2']);
   step('isolated-db-key-restore', { pass: true, ...restoreCheck });
-  const log = dc(['logs', '--no-color', 'api', 'admin', 'bot', 'worker']);
+  const log = dc(['logs', '--no-color', 'api', 'admin', 'bot', 'worker', 'nginx']);
   const rawLogs = log.stdout + log.stderr;
   for (const value of secretValues)
     assert.ok(!rawLogs.includes(value), 'No configured key in service logs');
@@ -591,6 +635,8 @@ try {
   ]).stdout.trim();
   result.imageId = imageId;
   assert.equal(imageId, result.imageIdAtStart, 'Image must remain immutable during acceptance');
+  result.serviceImageIdsAtEnd=serviceImageIds();
+  assert.deepEqual(result.serviceImageIdsAtEnd,result.serviceImageIdsAtStart,'Service images must remain immutable during acceptance');
   const scan = command('docker', [
     'run',
     '--rm',
@@ -618,12 +664,12 @@ try {
 } finally {
   await browser?.close();
   try {
-    const logs = dc(['logs', '--no-color', 'api', 'admin', 'bot', 'worker'], true);
+    const logs = dc(['logs', '--no-color', 'api', 'admin', 'bot', 'worker', 'nginx'], true);
     await writeFile(join(evidence, 'compose-services.txt'), redact(logs.stdout + logs.stderr));
   } catch {
     /* Keep original failure if teardown logs are unavailable. */
   }
-  dc(['down', '--volumes', '--remove-orphans', '--timeout', '30'], true);
+  dc(['--profile', 'bot', 'down', '--volumes', '--remove-orphans', '--timeout', '30'], true);
   result.finishedAt = new Date().toISOString();
   await writeFile(join(evidence, 'compose-acceptance.json'), JSON.stringify(result, null, 2));
   assert.ok(resolve(scratch).startsWith(resolve(tmpdir())+sep) && basename(scratch).startsWith('sumistore-deploy-test-'));

@@ -1,0 +1,47 @@
+{
+  "at": "2026-11-08T08:43:52.625Z",
+  "secretValuesChecked": 12,
+  "results": [
+    {
+      "image": "sumistore-api:deploy-local-20261108",
+      "id": "sha256:2e9befd1637cb62e25be19b2ac4425a3514f0c5064b4e072326910d0e727f38c",
+      "membersScanned": 5652,
+      "expandedArchives": 30,
+      "bytesScanned": 462390684,
+      "matchedVariableNames": [],
+      "sensitiveFiles": [],
+      "devTools": []
+    },
+    {
+      "image": "sumistore-admin:deploy-local-20261108",
+      "id": "sha256:cb56b22b3c04796fff08284636d600a5bcc382241e6de54f30b3ef4d1b53d432",
+      "membersScanned": 4793,
+      "expandedArchives": 32,
+      "bytesScanned": 483122476,
+      "matchedVariableNames": [],
+      "sensitiveFiles": [],
+      "devTools": []
+    },
+    {
+      "image": "sumistore-bot:deploy-local-20261108",
+      "id": "sha256:b06c80e6b016acc6a3a628705d64b3a88d25ea12383f03e7443faef977557d60",
+      "membersScanned": 3975,
+      "expandedArchives": 28,
+      "bytesScanned": 449418178,
+      "matchedVariableNames": [],
+      "sensitiveFiles": [],
+      "devTools": []
+    },
+    {
+      "image": "sumistore-worker:deploy-local-20261108",
+      "id": "sha256:2c27db37c07b2266f817436c1f81c0a0d15961616c5c7da23c4dc523983d44b0",
+      "membersScanned": 3627,
+      "expandedArchives": 28,
+      "bytesScanned": 440866561,
+      "matchedVariableNames": [],
+      "sensitiveFiles": [],
+      "devTools": []
+    }
+  ],
+  "status": "PASS"
+}
