@@ -18,6 +18,7 @@ import {
   liveSdk,
   PLATFORM_POLICY,
   PayosCreateError,
+  PayosWebhookVerificationError,
   payosDescriptionMatches,
   type QrPayosPort,
   type PayosFact,
@@ -36,6 +37,16 @@ export class PaymentError extends Error {
     readonly statusCode = 422,
   ) {
     super(code);
+  }
+}
+export class PaymentWebhookVerificationError extends PaymentError {
+  readonly verificationStage: PayosWebhookVerificationError['stage'];
+  readonly invalidFields: readonly string[];
+  constructor(error: PayosWebhookVerificationError) {
+    // Preserve the public rejection contract while keeping safe internal diagnostics.
+    super('INVALID_WEBHOOK_SIGNATURE', 400);
+    this.verificationStage = error.stage;
+    this.invalidFields = error.invalidFields;
   }
 }
 type Row = QueryResultRow;
@@ -540,7 +551,9 @@ export class PaymentEngine {
     let fact: PayosFact;
     try {
       fact = await this.provider.verify(body);
-    } catch {
+    } catch (error) {
+      if (error instanceof PayosWebhookVerificationError)
+        throw new PaymentWebhookVerificationError(error);
       throw new PaymentError('INVALID_WEBHOOK_SIGNATURE', 400);
     }
     await this.ingestTrusted(fact, 'WEBHOOK', true);

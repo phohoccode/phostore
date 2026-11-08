@@ -105,7 +105,9 @@ const link = z.object({
 const webhook = z.object({
   code: z.string().max(10),
   desc: z.string().max(1000),
-  success: z.boolean(),
+  // Unsigned envelope metadata, not payment evidence. The SDK only verifies
+  // `data` and `signature`; registration probes need not supply this boolean.
+  success: z.unknown().optional(),
   signature: z.string().regex(/^[a-f0-9]{64}$/),
   data: z
     .object({
@@ -122,6 +124,35 @@ const webhook = z.object({
     })
     .passthrough(),
 });
+const webhookFields = new Set<string>([
+  ...webhook.keyof().options,
+  ...webhook.shape.data.keyof().options.map((field) => `data.${field}`),
+]);
+/** Sanitized diagnostics only; never retain the payload or the SDK exception. */
+export class PayosWebhookVerificationError extends Error {
+  constructor(
+    readonly stage: 'PAYLOAD_VALIDATION' | 'SIGNATURE_VERIFICATION',
+    readonly invalidFields: readonly string[] = [],
+  ) {
+    super(`PAYOS_WEBHOOK_${stage}_FAILED`);
+  }
+}
+async function verifyWebhook(sdk: PayOS, body: unknown): Promise<PayosFact> {
+  const parsed = webhook.safeParse(body);
+  if (!parsed.success) {
+    const invalidFields = [...new Set(parsed.error.issues.map((issue) => issue.path.join('.')))]
+      .filter((field) => webhookFields.has(field))
+      .sort();
+    throw new PayosWebhookVerificationError('PAYLOAD_VALIDATION', invalidFields);
+  }
+  let data: Awaited<ReturnType<PayOS['webhooks']['verify']>>;
+  try {
+    data = await sdk.webhooks.verify({ ...parsed.data, success: parsed.data.success === true });
+  } catch {
+    throw new PayosWebhookVerificationError('SIGNATURE_VERIFICATION');
+  }
+  return fact(data, data.code === '00' ? 'PAID' : 'PAYMENT_REVIEW');
+}
 const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const remoteLink = z.object({
   id: z.string().min(1).max(128),
@@ -243,9 +274,7 @@ export class SdkQrTestAdapter implements QrPayosPort {
     return this.get(orderCode);
   }
   async verify(body: unknown): Promise<PayosFact> {
-    const parsed = webhook.parse(body);
-    const data = await this.sdk.webhooks.verify(parsed);
-    return fact(data, data.code === '00' ? 'PAID' : 'PAYMENT_REVIEW');
+    return verifyWebhook(this.sdk, body);
   }
 }
 
@@ -368,9 +397,7 @@ export class LiveQrPayosAdapter implements QrPayosPort {
     return this.get(orderCode);
   }
   async verify(body: unknown): Promise<PayosFact> {
-    const parsed = webhook.parse(body);
-    const data = await this.sdk.webhooks.verify(parsed);
-    return fact(data, data.code === '00' ? 'PAID' : 'PAYMENT_REVIEW');
+    return verifyWebhook(this.sdk, body);
   }
 }
 

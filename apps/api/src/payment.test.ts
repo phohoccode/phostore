@@ -273,8 +273,8 @@ test('LIVE webhook confirmation accepts signed provider samples and replays with
         .rows[0]!.n,
       0,
     );
-    for (let replay = 0; replay < 2; replay++) {
-      const accepted = await app.inject({ method: 'POST', url: '/webhooks/payos', payload: body });
+    for (const payload of [body, { ...body, success: undefined }, { ...body, success: 'true' }]) {
+      const accepted = await app.inject({ method: 'POST', url: '/webhooks/payos', payload });
       assert.equal(accepted.statusCode, 200);
       assert.deepEqual(accepted.json(), { code: '00', desc: 'success' });
     }
@@ -301,6 +301,77 @@ test('webhook rate limit rejects a burst before signature/DB processing', async 
     const response = await app.inject({ method: 'POST', url: '/webhooks/payos', payload: {} });
     assert.equal(response.statusCode, 429);
     assert.equal(response.headers['retry-after'], '60');
+  } finally {
+    await app.close();
+  }
+});
+
+test('webhook rejection logs safe payload/signature diagnostics, preserves HTTP contract and makes no DB writes', async () => {
+  const records: Record<string, unknown>[] = [];
+  const logger = pino(
+    { level: 'info' },
+    {
+      write(line: string) {
+        records.push(JSON.parse(line));
+      },
+    },
+  );
+  const e = engine();
+  const app = createApi({ logger, payments: e });
+  const count = async () =>
+    Number((await db.pool.query('SELECT count(*) n FROM payment_event_inbox')).rows[0]!.n);
+  const before = await count();
+  const data = {
+    orderCode: 123,
+    amount: 0,
+    description: 'PRIVATE_DESCRIPTION',
+    accountNumber: 'PRIVATE_ACCOUNT',
+    reference: 'PRIVATE_REFERENCE',
+    transactionDateTime: '2026-11-08 00:00:00',
+    currency: 'VND',
+    paymentLinkId: 'PRIVATE_LINK',
+    code: '00',
+    desc: 'PRIVATE_DESC',
+  };
+  const body = { code: '00', desc: 'PRIVATE_DESC', success: true, data, signature: 'f'.repeat(64) };
+  try {
+    for (const payload of [
+      { ...body, data: { ...data, amount: -1 } },
+      { ...body, success: undefined },
+    ]) {
+      const response = await app.inject({ method: 'POST', url: '/webhooks/payos', payload });
+      assert.equal(response.statusCode, 400);
+      assert.deepEqual(response.json(), {
+        error: 'payment_webhook_rejected',
+        requestId: response.headers['x-request-id'],
+      });
+    }
+    const rejection = records.filter((record) => record.msg === 'payOS webhook rejected');
+    assert.deepEqual(
+      rejection.map((record) => ({
+        stage: record.verificationStage,
+        fields: record.invalidFields,
+      })),
+      [
+        { stage: 'PAYLOAD_VALIDATION', fields: ['data.amount'] },
+        { stage: 'SIGNATURE_VERIFICATION', fields: [] },
+      ],
+    );
+    assert.ok(rejection.every((record) => typeof record.requestId === 'string'));
+    assert.doesNotMatch(JSON.stringify(records), /PRIVATE_|ffffffffffffffff/);
+    assert.equal(await count(), before);
+    e.webhook = async () => {
+      throw new Error('PRIVATE_DATABASE_ERROR');
+    };
+    assert.equal(
+      (await app.inject({ method: 'POST', url: '/webhooks/payos', payload: body })).statusCode,
+      503,
+    );
+    assert.equal(
+      records.filter((record) => record.msg === 'payOS webhook rejected').at(-1)!.code,
+      'PAYMENT_WEBHOOK_PROCESSING_FAILED',
+    );
+    assert.doesNotMatch(JSON.stringify(records), /PRIVATE_/);
   } finally {
     await app.close();
   }

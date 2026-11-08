@@ -1,5 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
-import { LiveQrPayosAdapter, SdkQrTestAdapter, liveSdk, testSdk, PLATFORM_POLICY } from './p04.js';
+import {
+  LiveQrPayosAdapter,
+  PayosWebhookVerificationError,
+  SdkQrTestAdapter,
+  liveSdk,
+  testSdk,
+  PLATFORM_POLICY,
+} from './p04.js';
 const key = 'p04-test-checksum-not-a-secret';
 const body = () => ({
   code: '00',
@@ -19,6 +26,91 @@ const body = () => ({
   },
 });
 describe('P04 official payOS SDK 2.0.5 offline contract', () => {
+  it.each(['TEST', 'LIVE'] as const)(
+    '%s webhook rejection distinguishes payload and signature without retaining sensitive input',
+    async (mode) => {
+      const network = vi.fn(async () => {
+        throw new Error('NETWORK_FORBIDDEN');
+      });
+      const sdk =
+        mode === 'TEST'
+          ? testSdk(network, key)
+          : liveSdk({
+              clientId: 'fixture-client',
+              apiKey: 'fixture-api',
+              checksumKey: key,
+              baseURL: 'https://provider.example',
+              fetchImpl: network,
+            });
+      const adapter =
+        mode === 'TEST'
+          ? new SdkQrTestAdapter(sdk, { testMode: true, liveEnabled: false })
+          : new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
+      const data = body();
+      const signature = await sdk.crypto.createSignatureFromObj(data.data, key);
+      await expect(
+        adapter.verify({
+          ...data,
+          success: 'PRIVATE_VALUE',
+          data: { ...data.data, amount: -1 },
+          signature,
+        }),
+      ).rejects.toMatchObject({
+        stage: 'PAYLOAD_VALIDATION',
+        invalidFields: ['data.amount'],
+      });
+      await expect(adapter.verify({ ...data, signature: undefined })).rejects.toMatchObject({
+        stage: 'PAYLOAD_VALIDATION',
+        invalidFields: ['signature'],
+      });
+      await expect(
+        adapter.verify({
+          ...data,
+          signature: await sdk.crypto.createSignatureFromObj(data.data, 'other-channel-checksum'),
+        }),
+      ).rejects.toMatchObject({ stage: 'SIGNATURE_VERIFICATION', invalidFields: [] });
+      const original = sdk.webhooks.verify;
+      sdk.webhooks.verify = async () => {
+        throw new Error('PRIVATE_PROVIDER_ERROR');
+      };
+      try {
+        await expect(adapter.verify({ ...data, signature })).rejects.toMatchObject({
+          message: 'PAYOS_WEBHOOK_SIGNATURE_VERIFICATION_FAILED',
+        });
+        try {
+          await adapter.verify({ ...data, signature });
+        } catch (error) {
+          expect(error).toBeInstanceOf(PayosWebhookVerificationError);
+          expect(JSON.stringify(error)).not.toContain('PRIVATE_PROVIDER_ERROR');
+          expect(error).not.toHaveProperty('cause');
+        }
+      } finally {
+        sdk.webhooks.verify = original;
+      }
+      expect((await adapter.verify({ ...data, signature })).status).toBe('PAID');
+      // The unsigned envelope flag never authorizes payment. Both absent and
+      // non-boolean metadata still require the original signed data.
+      for (const success of [undefined, null, 'true', 'false', 0, 1, false]) {
+        expect((await adapter.verify({ ...data, success, signature })).status).toBe('PAID');
+        await expect(
+          adapter.verify({ ...data, success, signature: '0'.repeat(64) }),
+        ).rejects.toMatchObject({ stage: 'SIGNATURE_VERIFICATION' });
+      }
+      const reviewData = { ...data.data, code: '99' };
+      const reviewSignature = await sdk.crypto.createSignatureFromObj(reviewData, key);
+      expect(
+        (
+          await adapter.verify({
+            ...data,
+            success: true,
+            data: reviewData,
+            signature: reviewSignature,
+          })
+        ).status,
+      ).toBe('PAYMENT_REVIEW');
+      expect(network).not.toHaveBeenCalled();
+    },
+  );
   it('verifies signed fixture using SDK, rejects tampering and unsigned samples without network', async () => {
     const network = vi.fn(async () => {
       throw new Error('NETWORK_FORBIDDEN');

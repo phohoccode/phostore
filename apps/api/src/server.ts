@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { registerCatalogRoutes, type CatalogApi } from './catalog-routes.js';
 import { registerPaymentRoutes } from './payment-routes.js';
 import { websiteCheckoutOwner, type PaymentEngine } from '@sumistore/payments';
-import { PaymentError } from '@sumistore/payments';
+import { PaymentError, PaymentWebhookVerificationError } from '@sumistore/payments';
 import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { registerFulfillmentRoutes } from './fulfillment-routes.js';
 import { registerAdminReadRoutes } from './admin-read-routes.js';
@@ -240,7 +240,9 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         updateSettings: options.updateAdminSettings,
       });
       if (options.orderResolution)
-        admin.register(async (scope) => registerOrderResolutionRoutes(scope, options.orderResolution!));
+        admin.register(async (scope) =>
+          registerOrderResolutionRoutes(scope, options.orderResolution!),
+        );
       admin.register(async (scope) => registerBotContentRoutes(scope, options.botContent));
       admin.get('/status', async (_request: FastifyRequest, reply) =>
         reply.code(503).send({ error: 'admin_status_unavailable' }),
@@ -280,10 +282,20 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
       try {
         return await options.payments.webhook(_request.body);
       } catch (error) {
+        const rejected =
+          error instanceof PaymentError && error.code === 'INVALID_WEBHOOK_SIGNATURE';
+        _request.log.warn(
+          {
+            requestId: _request.id,
+            code: rejected ? 'INVALID_WEBHOOK_SIGNATURE' : 'PAYMENT_WEBHOOK_PROCESSING_FAILED',
+            ...(error instanceof PaymentWebhookVerificationError
+              ? { verificationStage: error.verificationStage, invalidFields: error.invalidFields }
+              : {}),
+          },
+          'payOS webhook rejected',
+        );
         return reply
-          .code(
-            error instanceof PaymentError && error.code === 'INVALID_WEBHOOK_SIGNATURE' ? 400 : 503,
-          )
+          .code(rejected ? 400 : 503)
           .send({ error: 'payment_webhook_rejected', requestId: _request.id });
       }
     }
