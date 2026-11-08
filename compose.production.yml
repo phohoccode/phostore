@@ -66,6 +66,8 @@ services:
       PAYOS_MAX_RETRIES: ${PAYOS_MAX_RETRIES:-0}
       SALES_MAINTENANCE: ${SALES_MAINTENANCE:-true}
     expose: ['3001']
+    ports:
+      - '127.0.0.1:${SUMISTORE_API_PORT_HOST:?select verified free API loopback port}:3001'
     healthcheck:
       test:
         [
@@ -115,6 +117,8 @@ services:
       api:
         condition: service_healthy
     expose: ['3000']
+    ports:
+      - '127.0.0.1:${SUMISTORE_ADMIN_PORT_HOST:?select verified free Admin loopback port}:3000'
     healthcheck:
       test:
         [
@@ -214,21 +218,6 @@ services:
       retries: 3
       start_period: 60s
     stop_grace_period: 60s
-    networks: [internal]
-
-  nginx:
-    <<: *runtime
-    image: nginx:1.28.3-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
-    mem_limit: 64m
-    cpus: 0.25
-    pids_limit: 64
-    depends_on:
-      admin:
-        condition: service_healthy
-    ports:
-      - '127.0.0.1:8080:80'
-    volumes:
-      - ./deploy/nginx.production.conf:/etc/nginx/conf.d/default.conf:ro
     networks: [internal]
 
 networks:

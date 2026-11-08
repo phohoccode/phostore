@@ -1,6 +1,6 @@
-# SumiStore — VPS deployment
+# SumiStore â€” VPS deployment
 
-Primary path: Ubuntu 24.04 LTS amd64, Docker Engine + Compose v2, host Nginx + Certbot on 80/443, Docker ingress on **127.0.0.1:8080 only**. PostgreSQL and Supabase Auth are external. Bot uses polling; no public Bot/Worker port. Arm64 base manifests exist, but arm64 build/runtime is NOT_RUN.
+Primary path: Ubuntu 24.04 LTS amd64, Docker Engine + Compose v2, Shared Nginx + Certbot on 80/443, SumiStore Admin/API bound only to verified loopback ports. PostgreSQL and Supabase Auth are external. Bot uses polling; no public Bot/Worker port. Arm64 base manifests exist, but arm64 build/runtime is NOT_RUN.
 
 Public deployment remains NO_GO until F08 dependency security and target infrastructure/release evidence are resolved. LIVE sales remain NO_GO independently: Telegram digital-goods channel F01, WEBSITE ownership F02, trusted refund F06, supplier contract F07 and real provider acceptance. These instructions are an operator handoff, not evidence of a remote deployment.
 
@@ -8,7 +8,7 @@ Public deployment remains NO_GO until F08 dependency security and target infrast
 
 Install Docker Engine from its official Ubuntu repository with the Compose plugin, Git, host Nginx and Certbot. Use a dedicated deployment user; Docker group access is root-equivalent. Confirm `uname -m`, `docker version`, `docker compose version`, disk and RAM. Starting estimates: 2 vCPU / 4 GB / 30 GB for runtime; 4 vCPU / 8 GB / 40 GB when building on the VPS. These are estimates, not a capacity benchmark; build in CI where possible. Measurements and limits are in [test evidence](../docs/deploy-audit/02_TEST_EVIDENCE.md).
 
-Preserve SSH access before changing firewall rules. Expose only approved SSH and 80/443. Never publish 3000/3001/5432/8080 publicly. Configure DNS for a domain you own; publish AAAA only if IPv6 works. Check occupied ports and preserve other projects' Nginx sites. No domain ownership is assumed.
+Preserve SSH access before changing firewall rules. Expose only approved SSH and 80/443. Never publish 3000/3001/5432 or any Docker ingress port publicly. Configure DNS for a domain you own; publish AAAA only if IPv6 works. Check occupied ports and preserve other projects' Nginx sites. No domain ownership is assumed.
 
 Use a reviewed clean checkout. Pre-existing uncommitted login UI changes on the development machine were excluded from this deployment release; include them only through their own reviewed change. Never copy Windows `.env`, `node_modules`, `.next` or credential bundles to the VPS.
 
@@ -94,12 +94,12 @@ Use plain `NAME=value` lines without shell quoting/interpolation in the private 
 dc up -d --no-build api
 dc ps
 dc logs --tail=100 api
-dc up -d --no-build admin worker nginx
+dc up -d --no-build admin worker
 dc ps
 dc exec -T api node -e "fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1))"
 dc exec -T admin node -e "fetch('http://127.0.0.1:3000/api/ready').then(r=>process.exit(r.ok?0:1))"
 dc exec -T worker node dist/health.js
-node deploy/smoke.mjs --base-url=http://127.0.0.1:8080
+node deploy/smoke.mjs --base-url="http://127.0.0.1:${SUMISTORE_ADMIN_PORT_HOST}"
 ```
 
 API `/health` is liveness; `/ready` checks DB/schema/rights. Admin `/api/ready` checks DB/upstream/session configuration, not actual Auth/provider reachability. A healthy DISABLED Worker cannot purchase/deliver. Disabled Bot exits 0 without restarting endlessly. `depends_on` gates initial startup, not continuous recovery; unhealthy alone does not restart a container.
@@ -124,7 +124,7 @@ printf '%s\n' '#!/bin/sh' 'nginx -t && systemctl reload nginx' | \
 sudo chmod 750 /etc/letsencrypt/renewal-hooks/deploy/sumistore-nginx
 ```
 
-Verify the renewal reload hook and alert on certificate expiry. Never use a self-signed public fallback. The host proxy overwrites forwarded headers. Ingress routes payOS POST `/webhooks/payos` and payment redirects to Fastify, and Admin/BFF/customer routes to Next. Direct `/admin`, `/checkout` and raw health/ready routes are blocked publicly. Signature/ownership guards remain in the application; no fake signed evidence.
+Verify the renewal reload hook and alert on certificate expiry. Never use a self-signed public fallback. The host proxy overwrites forwarded headers. Ingress routes payOS POST `/webhooks/payos` to the API loopback port and payment redirects to Fastify; Admin/BFF/customer routes go to Next. Direct `/admin`, `/checkout` and raw health/ready routes are blocked publicly. Signature/ownership guards remain in the application; no fake signed evidence.
 
 Fastify currently does not trust arbitrary forwarded client IPs; webhook rate limiting sees the proxy peer, an aggregate 120/min. Review this capacity before live volume. No websocket route is currently needed. Existing host Traefik/managed TLS can alternatively forward to loopback using the same headers and limits. Do not start another TLS proxy on occupied 80/443; an in-stack TLS alternative is not shipped/tested here.
 
@@ -146,11 +146,11 @@ dc stop -t 60 worker bot
 dc restart -t 60 api
 ```
 
-Logs are bounded at 10 MB × 3 per container, around 150 MB across five services plus engine overhead. Ingress access logging is off to avoid customer/token paths; API structured route/requestId/status logs remain. Review host error-log rotation separately. Caps: Admin 768 MiB, API/Bot/Worker 384 MiB each, nginx 64 MiB. CPU bounds are Compose `cpus`, not Swarm-only reservations. Include Docker/OS overhead and connection quotas; observe OOM/restart count and load before changing limits.
+Logs are bounded at 10 MB Ã— 3 per container, around 120 MB across four services plus engine overhead. Ingress access logging is off to avoid customer/token paths; API structured route/requestId/status logs remain. Review host error-log rotation separately. Caps: Admin 768 MiB, API/Bot/Worker 384 MiB each. CPU bounds are Compose `cpus`, not Swarm-only reservations. Include Docker/OS overhead and connection quotas; observe OOM/restart count and load before changing limits.
 
 Monitor API5xx/Auth/webhook errors, TLS/pool saturation, stale heartbeats, queue oldest age (>300s DEGRADED), RECONCILING, DELIVERY_UNCERTAIN/SEND_UNKNOWN, stalled/repeated jobs, disk/log growth, RAM/OOM and cert expiry. Never requeue ambiguous supplier/ZIP operations to clear alerts. Missing trusted verifier correctly returns REFUND_NOT_VERIFIED; real supplier lookup remains unsupported.
 
-Update sequence: backup → reviewed clean release/keys → new immutable images → target preflight/plan → approved forward migration → drain Worker/Bot as needed → start API/Admin/Worker/ingress → health/smoke/auth. Expect a short single-instance interruption; no zero-downtime claim. Keep sales disabled until separate gates pass.
+Update sequence: backup â†’ reviewed clean release/keys â†’ new immutable images â†’ target preflight/plan â†’ approved forward migration â†’ drain Worker/Bot as needed â†’ start API/Admin/Worker/ingress â†’ health/smoke/auth. Expect a short single-instance interruption; no zero-downtime claim. Keep sales disabled until separate gates pass.
 
 Rollback uses previous compatible source/config/image IDs and all required historical keys. Roll back code/images, not migration history. No `down -v`, DB/volume deletion, reseed, checksum edits or manual PAID/DELIVERED/REFUNDED mutation. Preserve ambiguous attempts. Incompatible migration requires the approved restore/forward-fix plan and financial reconciliation.
 
@@ -161,9 +161,9 @@ dc stop -t 60 worker bot
 export SUMISTORE_RELEASE=PREVIOUS_REVIEWED_RELEASE_ID
 dc config --quiet
 dc images
-dc up -d --no-build --pull never --force-recreate api admin worker nginx
+dc up -d --no-build --pull never --force-recreate api admin worker
 dc ps
-node deploy/smoke.mjs --base-url=http://127.0.0.1:8080
+node deploy/smoke.mjs --base-url="http://127.0.0.1:${SUMISTORE_ADMIN_PORT_HOST}"
 # Keep Bot polling and sales disabled until the existing authorization/gates allow them.
 ```
 

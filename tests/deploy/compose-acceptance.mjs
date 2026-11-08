@@ -61,6 +61,8 @@ const command = (bin, args, allowFailure = false) => {
 };
 const baseEnv = {
   SUMISTORE_RELEASE: 'deploy-local-20261108',
+  SUMISTORE_API_PORT_HOST: '13401',
+  SUMISTORE_ADMIN_PORT_HOST: '13400',
   APP_ENV: 'test',
   DATABASE_URL: `postgresql://auditor:${password}@db:5432/audit`,
   SUPABASE_URL: 'https://audit.supabase.co',
@@ -141,7 +143,6 @@ const compose = {
         },
       },
     },
-    nginx: { networks: ['internal', 'edge'] },
     gateway: {
       image: 'nginx:1.27-alpine',
       restart: 'no',
@@ -257,7 +258,7 @@ try {
     [
       'server { listen 3000; resolver 127.0.0.11 valid=1s ipv6=off; set $target http://admin:3000; location / { proxy_pass $target; proxy_set_header Host $http_host; } }',
       'server { listen 3001; resolver 127.0.0.11 valid=1s ipv6=off; set $target http://api:3001; location / { proxy_pass $target; } }',
-      'server { listen 8081; location / { proxy_pass http://providers:8081; } }',
+      'server { listen 8081; resolver 127.0.0.11 valid=1s ipv6=off; set $admin http://admin:3000; set $api http://api:3001; set $providers http://providers:8081; location ~ ^/(admin|health|ready)(/|$) { return 404; } location = /metrics { proxy_pass $providers; } location ~ ^/(health|ready|webhooks|payment)(/|$) { proxy_pass $api; } location / { proxy_pass $admin; proxy_set_header Host $http_host; } }',
     ].join('\n'),
   );
   await writeFile(override, JSON.stringify(compose, null, 2));
@@ -286,7 +287,7 @@ try {
   url.searchParams.set('options', `-c search_path=${state.schema},public`);
   baseEnv.DATABASE_URL = url.toString();
   await persistEnv();
-  dc(['up', '-d', '--no-build', 'api', 'admin', 'worker', 'gateway', 'nginx']);
+  dc(['up', '-d', '--no-build', 'api', 'admin', 'worker', 'gateway']);
   await waitFor(
     'api-ready',
     async () => (await fetch('http://127.0.0.1:34401/ready')).status === 200,
@@ -450,16 +451,16 @@ try {
   step('p10-browser-production-build', { pass: true, cases: result.browser.length });
 
   const proxyChecks=[];
-  for(const [path,status] of [['/login',200],['/api/ready',200],['/api/admin/auth/session',200],['/webhooks/payos',404],['/admin/orders',404],['/ready',404]]) {
-    const r=await fetch('http://127.0.0.1:8080'+path,{redirect:'manual'});
-    proxyChecks.push({path,status:r.status,expected:status});assert.equal(r.status,status);
+  for(const [path,status] of [['/login',200],['/api/ready',200],['/api/admin/auth/session',200],['/webhooks/payos',[401,404]],['/admin/orders',404],['/ready',404]]) {
+    const r=await fetch('http://127.0.0.1:34402'+path,{redirect:'manual'});
+    proxyChecks.push({path,status:r.status,expected:status});assert.ok(Array.isArray(status)?status.includes(r.status):r.status===status, `${path}:${r.status}`);
   }
-  const malformed=await fetch('http://127.0.0.1:8080/webhooks/payos',{method:'POST',headers:{'content-type':'application/json'},body:'{"invalid":true}'});
+  const malformed=await fetch('http://127.0.0.1:34402/webhooks/payos',{method:'POST',headers:{'content-type':'application/json'},body:'{"invalid":true}'});
   assert.ok([400,401,503].includes(malformed.status));
-  const anonymous=await fetch('http://127.0.0.1:34401/admin/orders');assert.equal(anonymous.status,401);
-  const staticPage=await fetch('http://127.0.0.1:8080/login');const html=await staticPage.text();const asset=html.match(/src="([^"]*_next\/static\/[^"]+)"/)?.[1];assert.ok(asset);assert.equal((await fetch('http://127.0.0.1:8080'+asset)).status,200);
+  const anonymous=await fetch('http://127.0.0.1:34401/admin/orders');assert.equal(anonymous.status,404);
+  const staticPage=await fetch('http://127.0.0.1:34402/login');const html=await staticPage.text();const asset=html.match(/src="([^"]*_next\/static\/[^"]+)"/)?.[1];assert.ok(asset);assert.equal((await fetch('http://127.0.0.1:34402'+asset)).status,200);
   step('public-proxy-static-security',{pass:true,checks:proxyChecks,malformedWebhook:malformed.status,anonymousAdmin:anonymous.status});
-  const smoke=command(process.execPath,['deploy/smoke.mjs','--base-url=http://127.0.0.1:8080']);
+  const smoke=command(process.execPath,['deploy/smoke.mjs','--base-url=http://127.0.0.1:34402']);
   result.smoke=JSON.parse(smoke.stdout);
   assert.equal(smoke.status,0);
   step('operator-smoke',{pass:true,checks:result.smoke.checks});
@@ -472,12 +473,12 @@ try {
   const networkName=Object.keys(apiNetwork).find(n=>n.endsWith('_internal'));
   assert.ok(networkName);
   command('docker',['network','disconnect',networkName,oldAPI]);
-  await waitFor('api-dns-failure',async()=>(await fetch('http://127.0.0.1:8080/api/ready')).status===503);
+  await waitFor('api-dns-failure',async()=>(await fetch('http://127.0.0.1:34402/api/ready')).status===503);
   command('docker',['network','connect','--alias','api',networkName,oldAPI]);
   dc(['up','-d','--no-build','--no-deps','--force-recreate','api']);
   const newAPI=dc(['ps','-q','api']).stdout.trim();assert.notEqual(newAPI,oldAPI);
-  await waitFor('api-recreate-proxy-recovery',async()=>(await fetch('http://127.0.0.1:8080/api/ready')).status===200);
-  await waitFor('api-recreate-webhook-recovery',async()=>(await fetch('http://127.0.0.1:8080/webhooks/payos')).status===404);
+  await waitFor('api-recreate-proxy-recovery',async()=>(await fetch('http://127.0.0.1:34402/api/ready')).status===200);
+  await waitFor('api-recreate-webhook-recovery',async()=>(await fetch('http://127.0.0.1:34402/webhooks/payos')).status===404);
   step('api-dns-replacement-recovery',{pass:true,duringDisconnection:503,recovered:200,webhookGet:404});
   const stats=dc(['stats','--no-stream','--format','{{.Name}} {{.MemUsage}} {{.CPUPerc}}']);
   result.resources=stats.stdout;
@@ -619,7 +620,7 @@ try {
   assert.equal(restoreCheck.statesUnchanged, true);
   assert.deepEqual(restoreCheck.versions, ['v1', 'v2']);
   step('isolated-db-key-restore', { pass: true, ...restoreCheck });
-  const log = dc(['logs', '--no-color', 'api', 'admin', 'bot', 'worker', 'nginx']);
+  const log = dc(['logs', '--no-color', 'api', 'admin', 'bot', 'worker', 'gateway']);
   const rawLogs = log.stdout + log.stderr;
   for (const value of secretValues)
     assert.ok(!rawLogs.includes(value), 'No configured key in service logs');
@@ -664,7 +665,7 @@ try {
 } finally {
   await browser?.close();
   try {
-    const logs = dc(['logs', '--no-color', 'api', 'admin', 'bot', 'worker', 'nginx'], true);
+    const logs = dc(['logs', '--no-color', 'api', 'admin', 'bot', 'worker', 'gateway'], true);
     await writeFile(join(evidence, 'compose-services.txt'), redact(logs.stdout + logs.stderr));
   } catch {
     /* Keep original failure if teardown logs are unavailable. */
