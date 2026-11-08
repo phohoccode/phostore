@@ -100,7 +100,7 @@ test('P10 real server-only download dual-reads keys and denies foreign/revoked/e
         body: JSON.stringify({ token }),
       }),
     );
-    assert.equal(replay.status, 410);
+    assert.equal(replay.status, 200); // Existing valid session may recover its own granted order.
     assert.equal(
       (await customerDownload(request({ 'x-customer-csrf': 'bad' }), fixture.view.publicCode))
         .status,

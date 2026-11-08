@@ -1,6 +1,7 @@
 import { createRuntimePool } from '@sumistore/database/pool';
 import { createDatabaseReadiness } from '@sumistore/database/readiness';
 import { loadFulfillmentKeyring } from '@sumistore/security';
+import { customerFrontendOrigin } from '@sumistore/customer';
 let check: ReturnType<typeof createDatabaseReadiness> | undefined;
 function createCheck() {
   const pool = createRuntimePool(process.env, {
@@ -28,6 +29,7 @@ export async function adminReadiness() {
       !process.env.SUPABASE_SERVICE_ROLE_KEY
     )
       throw new Error();
+    customerFrontendOrigin(process.env.CUSTOMER_WEB_BASE_URL);
     const sessionKey = process.env.ADMIN_SESSION_ENCRYPTION_KEY_BASE64;
     if (Buffer.from(sessionKey, 'base64').length !== 32 && !/^[a-f0-9]{64}$/i.test(sessionKey))
       throw new Error();

@@ -9,12 +9,56 @@ import { CustomerOrderWebView } from '@sumistore/contracts';
 export class CustomerApiError extends Error {
   code: string;
   status: number;
+  requestId?: string;
 
-  constructor(code: string, status: number, message?: string) {
+  constructor(code: string, status: number, message?: string, requestId?: string) {
     super(message || code);
     this.name = 'CustomerApiError';
     this.code = code;
     this.status = status;
+    this.requestId = requestId;
+  }
+}
+
+export const isCustomerRetryable = (code: string) =>
+  ['NETWORK_ERROR', 'SERVICE_UNAVAILABLE', 'INTERNAL_ERROR', 'RATE_LIMITED', 'CONFLICT'].includes(
+    code,
+  );
+
+export const customerRetryDelay = (failures: number) =>
+  Math.min(1000 * 2 ** Math.max(0, failures - 1), 8000);
+
+function errorCodeForStatus(status: number, fallback: string): string {
+  if (status === 401) return 'UNAUTHORIZED';
+  if (status === 403) return 'FORBIDDEN';
+  if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
+  if (status === 410) return 'LINK_EXPIRED';
+  if (status === 429) return 'RATE_LIMITED';
+  if (status === 503) return 'SERVICE_UNAVAILABLE';
+  if (status >= 500) return 'INTERNAL_ERROR';
+  return fallback;
+}
+
+async function throwResponseError(res: Response, fallback: string): Promise<never> {
+  const json = await res.json().catch(() => ({}));
+  const requestId = typeof json?.requestId === 'string' ? json.requestId : undefined;
+  let code =
+    typeof json?.error?.code === 'string'
+      ? json.error.code
+      : errorCodeForStatus(res.status, fallback);
+  if (code === 'SERVICE_UNAVAILABLE' && res.status !== 503) code = 'INTERNAL_ERROR';
+  throw new CustomerApiError(code, res.status, undefined, requestId);
+}
+
+async function fetchOrNetworkError(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
+  try {
+    return await fetch(input, init);
+  } catch {
+    throw new CustomerApiError('NETWORK_ERROR', 0);
   }
 }
 
@@ -22,7 +66,7 @@ export class CustomerApiError extends Error {
  * Fetch pre-session CSRF token from server
  */
 export async function fetchCustomerSession(): Promise<string> {
-  const res = await fetch('/api/customer/session', {
+  const res = await fetchOrNetworkError('/api/customer/session', {
     method: 'GET',
     headers: {
       Accept: 'application/json',
@@ -30,16 +74,12 @@ export async function fetchCustomerSession(): Promise<string> {
     cache: 'no-store',
   });
 
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}));
-    const code = json?.error?.code || 'SERVICE_UNAVAILABLE';
-    throw new CustomerApiError(code, res.status);
-  }
+  if (!res.ok) await throwResponseError(res, 'INTERNAL_ERROR');
 
   const json = await res.json();
   const token = json?.data?.csrfToken;
   if (!token || typeof token !== 'string') {
-    throw new CustomerApiError('SERVICE_UNAVAILABLE', 500);
+    throw new CustomerApiError('INTERNAL_ERROR', 500);
   }
   return token;
 }
@@ -49,9 +89,9 @@ export async function fetchCustomerSession(): Promise<string> {
  */
 export async function redeemCustomerLink(
   token: string,
-  csrfToken: string
+  csrfToken: string,
 ): Promise<{ publicCode: string; redirectPath: string }> {
-  const res = await fetch('/api/customer/redeem', {
+  const res = await fetchOrNetworkError('/api/customer/redeem', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -60,16 +100,12 @@ export async function redeemCustomerLink(
     body: JSON.stringify({ token }),
   });
 
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}));
-    const code = json?.error?.code || 'SERVICE_UNAVAILABLE';
-    throw new CustomerApiError(code, res.status);
-  }
+  if (!res.ok) await throwResponseError(res, 'INTERNAL_ERROR');
 
   const json = await res.json();
   const data = json?.data;
   if (!data?.publicCode || !data?.redirectPath) {
-    throw new CustomerApiError('SERVICE_UNAVAILABLE', 500);
+    throw new CustomerApiError('INTERNAL_ERROR', 500);
   }
 
   return {
@@ -81,10 +117,8 @@ export async function redeemCustomerLink(
 /**
  * Fetch customer order detail with HttpOnly session cookie
  */
-export async function fetchCustomerOrderDetail(
-  publicCode: string
-): Promise<CustomerOrderWebView> {
-  const res = await fetch(`/api/customer/orders/${encodeURIComponent(publicCode)}`, {
+export async function fetchCustomerOrderDetail(publicCode: string): Promise<CustomerOrderWebView> {
+  const res = await fetchOrNetworkError(`/api/customer/orders/${encodeURIComponent(publicCode)}`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
@@ -92,11 +126,7 @@ export async function fetchCustomerOrderDetail(
     cache: 'no-store',
   });
 
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}));
-    const code = json?.error?.code || 'NOT_FOUND';
-    throw new CustomerApiError(code, res.status);
-  }
+  if (!res.ok) await throwResponseError(res, 'NOT_FOUND');
 
   const json = await res.json();
   const order = json?.data;
@@ -112,23 +142,19 @@ export async function fetchCustomerOrderDetail(
  */
 export async function downloadCustomerZip(
   publicCode: string,
-  csrfToken: string
+  csrfToken: string,
 ): Promise<{ blob: Blob; filename: string }> {
-  const res = await fetch(
+  const res = await fetchOrNetworkError(
     `/api/customer/orders/${encodeURIComponent(publicCode)}/download`,
     {
       method: 'POST',
       headers: {
         'x-customer-csrf': csrfToken,
       },
-    }
+    },
   );
 
-  if (!res.ok) {
-    const json = await res.json().catch(() => ({}));
-    const code = json?.error?.code || 'ZIP_UNAVAILABLE';
-    throw new CustomerApiError(code, res.status);
-  }
+  if (!res.ok) await throwResponseError(res, 'ZIP_UNAVAILABLE');
 
   // Parse filename from Content-Disposition header
   const disposition = res.headers.get('content-disposition') || '';

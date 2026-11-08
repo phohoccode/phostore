@@ -56,6 +56,7 @@ export function createDatabaseReadiness(
         const invariant = (
           await c.query(`SELECT
           to_regclass(format('%I.refund_request_events',current_schema())) IS NOT NULL
+          AND to_regprocedure(format('%I.p17_resolution_state(text,text,text,text,text)',current_schema())) IS NOT NULL
           AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='orders' AND column_name='order_resolution_state')
           AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='refund_requests' AND column_name='revision')
           AND EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=current_schema() AND p.proname='guard_p17_refund_request' AND p.prosrc LIKE '%P17_REFUND_EVIDENCE_REQUIRED%' AND p.prosrc LIKE '%btrim%')

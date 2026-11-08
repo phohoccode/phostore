@@ -1,5 +1,6 @@
 import { loadEnvFile } from '../packages/config/src/index.ts';
 import { describeDatabase, type RuntimeAppEnv } from '../packages/database/src/pool.ts';
+import { customerFrontendOrigin } from '../packages/customer/src/order-access.ts';
 
 type State = 'CONFIGURED' | 'MISSING' | 'INVALID' | 'BLOCKED';
 type Row = { name: string; state: State; detail: string };
@@ -140,6 +141,21 @@ if (env.ADMIN_BOOTSTRAP_ENABLED?.toLowerCase() === 'true') {
   );
 }
 configuredUrl('ADMIN_API_ORIGIN', true);
+try {
+  customerFrontendOrigin(env.CUSTOMER_WEB_BASE_URL, env);
+  add(
+    'CUSTOMER_WEB_BASE_URL',
+    'CONFIGURED',
+    env.CUSTOMER_WEB_BASE_URL ? 'validated customer origin' : 'development localhost default',
+  );
+} catch {
+  add(
+    'CUSTOMER_WEB_BASE_URL',
+    'INVALID',
+    'valid customer frontend origin required; production requires public HTTPS',
+    true,
+  );
+}
 if (
   env.ADMIN_SESSION_ENCRYPTION_KEY_BASE64 &&
   /^(replace_me|placeholder|change_me)/i.test(env.ADMIN_SESSION_ENCRYPTION_KEY_BASE64.trim())

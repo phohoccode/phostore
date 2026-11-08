@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
@@ -13,6 +13,7 @@ import { CustomerRepository, CustomerOrderAccess } from '../packages/customer/di
 import { isolatedLivePaidFixture, syntheticOptions } from '../packages/fulfillment/dist/testing.js';
 import { FulfillmentEngine } from '../packages/fulfillment/dist/index.js';
 import { createBot } from '../apps/bot/dist/bot.js';
+import { createApi } from '../apps/api/dist/server.js';
 
 assert.ok(
   existsSync('apps/admin/src/app/customer/orders/open/page.tsx'),
@@ -30,9 +31,12 @@ const local = 'http://127.0.0.1:3317';
 const key = randomBytes(32).toString('base64');
 const db = await isolatedTestDatabase();
 let server, browser;
+let api;
 let serverLog = '';
 let supplierPosts = 0;
 const browserRequests = [];
+const network = [];
+let idleRequests;
 try {
   const fixture = await isolatedLivePaidFixture(db.pool, 2, true, {
     description: 'Dummy browser product',
@@ -112,6 +116,13 @@ try {
   const rawToken = new URL(entity.url).hash.slice(7);
   const dbUrl = new URL(process.env.TEST_DATABASE_URL);
   dbUrl.searchParams.set('options', `-c search_path=${db.schema},public`);
+  api = createApi({
+    checkDatabase: async () => {
+      await db.pool.query('SELECT 1');
+    },
+  });
+  const apiOrigin = await api.listen({ host: '127.0.0.1', port: 0 });
+  assert.equal((await fetch(`${apiOrigin}/ready`)).status, 200);
   server = spawn(
     process.execPath,
     ['node_modules/next/dist/bin/next', 'dev', '-p', '3317', '-H', '127.0.0.1'],
@@ -191,6 +202,21 @@ try {
       headers: { ...request.headers(), host: new URL(origin).host },
       maxRedirects: 0,
     });
+    if (url.pathname.startsWith('/api/customer/')) {
+      const body = url.pathname.endsWith('/download')
+        ? null
+        : await response.json().catch(() => null);
+      network.push({
+        method: request.method(),
+        path: url.pathname.replace(/\/orders\/[^/]+/, '/orders/[redacted]'),
+        status: response.status(),
+        ...(body?.error
+          ? { error: body.error.code, requestId: body.requestId }
+          : body
+            ? { dataKeys: Object.keys(body.data || {}) }
+            : {}),
+      });
+    }
     await route.fulfill({ response });
   });
   const page = await context.newPage();
@@ -217,7 +243,9 @@ try {
   );
   await page.reload();
   await page.getByText(fixture.view.publicCode, { exact: false }).first().waitFor();
-  const downloadResponse = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/download'));
+  const downloadResponse = page.waitForResponse((r) =>
+    new URL(r.url()).pathname.endsWith('/download'),
+  );
   const downloadEvent = page.waitForEvent('download');
   downloadEvent.catch(() => {});
   await page.getByRole('button', { name: /Tải.*ZIP|Download/i }).click();
@@ -247,6 +275,34 @@ try {
   await tab.goto(`${origin}/customer/orders/${fixture.view.publicCode}`);
   await tab.getByText(fixture.view.publicCode, { exact: false }).first().waitFor();
   await tab.close();
+  const idleBefore = network.length;
+  await page.waitForTimeout(45000);
+  idleRequests = network.length - idleBefore;
+  assert.equal(idleRequests, 0, '45-second idle has no customer request loop');
+  // Real isolated schema outage; shared PostgreSQL and public tables are untouched.
+  await db.pool.query(
+    'ALTER TABLE customer_order_grants RENAME COLUMN session_hash TO unavailable_session_hash',
+  );
+  try {
+    const down = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === `/api/customer/orders/${fixture.view.publicCode}`,
+    );
+    await page.reload();
+    assert.equal((await down).status(), 503);
+    await page.getByRole('heading', { name: 'Hệ thống tạm thời bận' }).waitFor();
+    await mkdir('.qa-artifacts/p10-link-fix', { recursive: true });
+    await page.screenshot({ path: '.qa-artifacts/p10-link-fix/schema-outage.png', fullPage: true });
+  } finally {
+    await db.pool.query(
+      'ALTER TABLE customer_order_grants RENAME COLUMN unavailable_session_hash TO session_hash',
+    );
+  }
+  const recovered = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === `/api/customer/orders/${fixture.view.publicCode}`,
+  );
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  assert.equal((await recovered).status(), 200);
+  await page.getByText(fixture.view.publicCode, { exact: false }).first().waitFor();
   const pending = await isolatedLivePaidFixture(db.pool, 1, false);
   const pendingLinks = await access.issueLinks('101', [pending.view.publicCode]);
   await page.goto(pendingLinks[pending.view.publicCode]);
@@ -254,11 +310,25 @@ try {
   await page.waitForURL(`**/customer/orders/${pending.view.publicCode}`);
   await page.getByText(pending.view.publicCode, { exact: false }).first().waitFor();
   assert.equal(await page.getByRole('button', { name: /Tải.*ZIP|Download/i }).count(), 0);
+  await page.goto(`${origin}/customer/orders/open#token=invalid`);
+  const invalid = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/customer/redeem');
+  await page.getByRole('button', { name: /Mở đơn/i }).click();
+  assert.equal((await invalid).status(), 410);
+  await page.getByRole('heading', { name: /Liên kết.*hết hạn/i }).waitFor();
+  // A new copied link may only change the fragment in an existing landing tab.
+  const replacement = (await access.issueLinks('101', [fixture.view.publicCode]))[
+    fixture.view.publicCode
+  ];
+  await page.goto(replacement);
+  await page.getByRole('button', { name: /Mở đơn/i }).click();
+  await page.waitForURL(`**/customer/orders/${fixture.view.publicCode}`);
+  await page.getByText(fixture.view.publicCode, { exact: false }).first().waitFor();
   await page.goto(entity.url);
   const replay = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/customer/redeem');
   await page.getByRole('button', { name: /Mở đơn/i }).click();
-  assert.equal((await replay).status(), 410);
-  await page.getByRole('heading', { name: /Liên kết.*hết hạn/i }).waitFor();
+  assert.equal((await replay).status(), 200);
+  await page.waitForURL(`**/customer/orders/${fixture.view.publicCode}`);
+  await page.getByText(fixture.view.publicCode, { exact: false }).first().waitFor();
   await context.clearCookies();
   const anonymous = page.waitForResponse(
     (r) => new URL(r.url()).pathname === `/api/customer/orders/${fixture.view.publicCode}`,
@@ -269,11 +339,27 @@ try {
   assert.equal(await page.getByText(fixture.view.publicCode, { exact: true }).count(), 0);
   assert.equal(supplierPosts, 1);
   assert.deepEqual(errors, []);
+  await mkdir('.qa-artifacts/p10-link-fix', { recursive: true });
+  await writeFile(
+    '.qa-artifacts/p10-link-fix/browser-evidence.json',
+    JSON.stringify(
+      {
+        status: 'PASS',
+        runtime: 'Next dev + isolated PostgreSQL + actual Fastify readiness',
+        idle45SecondsAdditionalRequests: idleRequests,
+        pageErrors: errors.length,
+        network,
+      },
+      null,
+      2,
+    ),
+  );
   console.log(
     'PASS isolated browser: intercepted /orders entity click -> real Next redeem -> detail -> reload -> P09 ZIP; mobile/desktop; no Admin redirect, token log or live transaction',
   );
 } finally {
   await browser?.close();
+  await api?.close();
   if (server && server.exitCode === null) {
     if (process.platform === 'win32') {
       await new Promise((resolve) =>

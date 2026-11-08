@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { isolatedTestDatabase } from './testing.js';
 import { createDatabaseReadiness } from './readiness.js';
 
@@ -8,6 +9,41 @@ test('readiness validates exact manifest, P17 guards, bounded DB timeout and rec
   const ready = createDatabaseReadiness(db.pool, { cacheMs: 0, timeoutMs: 150 });
   try {
     await ready();
+    // Reproduce the local historical 0026 gap even with a complete ledger.
+    await db.pool.query('DROP FUNCTION p17_resolution_state(text,text,text,text,text)');
+    await assert.rejects(ready(), /DB_SCHEMA_NOT_READY/);
+    const repair = await readFile(
+      new URL('../../../supabase/migrations/0028_p17_resolution_projection.sql', import.meta.url),
+      'utf8',
+    );
+    await db.pool.query(repair);
+    await db.pool.query(repair); // additive repair is safe on an initial install too
+    await ready();
+    const cases = await db.pool.query(`SELECT p17_resolution_state(p,q,d,r,s) state FROM (VALUES
+      ('PAID','RECONCILING','NOT_READY','NONE',NULL),
+      ('PAID','PURCHASING','NOT_READY','NONE',NULL),
+      ('PAID','PURCHASED','DELIVERED','NONE',NULL),
+      ('PAID','NOT_REQUESTED','NOT_READY','NONE','REQUESTED'),
+      ('PAID','NOT_REQUESTED','NOT_READY','NONE','REVIEW'),
+      ('PAID','NOT_REQUESTED','NOT_READY','REFUND_PENDING','PENDING_CONFIRMATION'),
+      ('PAID','NOT_REQUESTED','NOT_READY','REFUNDED','REFUNDED'),
+      ('PENDING','NOT_REQUESTED','NOT_READY','NONE',NULL),
+      ('PAID','NOT_REQUESTED','NOT_READY','NONE',NULL)
+    ) x(p,q,d,r,s)`);
+    assert.deepEqual(
+      cases.rows.map((r) => r.state),
+      [
+        'RECONCILING',
+        'SUPPLIER_UNKNOWN',
+        'RESOLVED_DELIVERED',
+        'REFUND_REQUESTED',
+        'REFUND_REVIEW',
+        'REFUND_PENDING_CONFIRMATION',
+        'REFUNDED',
+        'NONE',
+        'NEEDS_REVIEW',
+      ],
+    );
     await db.pool.query(
       "UPDATE schema_migrations SET version='missing0027' WHERE version='0027_p17_refund_guards.sql'",
     );

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { HelpCircle, RefreshCw } from 'lucide-react';
 import { CustomerOrderWebView } from '@sumistore/contracts';
@@ -13,8 +13,10 @@ import { CustomerErrorState } from '@/components/customer/CustomerErrorState';
 import { CustomerOrderSkeleton } from '@/components/customer/CustomerOrderSkeleton';
 import {
   CustomerApiError,
+  customerRetryDelay,
   fetchCustomerOrderDetail,
   fetchCustomerSession,
+  isCustomerRetryable,
 } from '@/lib/customer/client';
 
 interface CustomerOrderDetailPageProps {
@@ -33,41 +35,59 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const loadingRequestRef = useRef<{ publicCode: string } | null>(null);
+  const retryRef = useRef({ failures: 0, after: 0 });
 
-  const loadData = useCallback(async (isManualRefresh = false) => {
-    if (!publicCode) {
-      setErrorCode('NOT_FOUND');
-      setLoading(false);
-      return;
-    }
-
-    if (isManualRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    setErrorCode(null);
-
-    try {
-      // Concurrently fetch session CSRF token and order details
-      const [tokenResult, orderResult] = await Promise.all([
-        fetchCustomerSession().catch(() => ''),
-        fetchCustomerOrderDetail(publicCode),
-      ]);
-
-      if (tokenResult) setCsrfToken(tokenResult);
-      setOrder(orderResult);
-    } catch (err: unknown) {
-      if (err instanceof CustomerApiError) {
-        setErrorCode(err.code);
-      } else {
-        setErrorCode('SERVICE_UNAVAILABLE');
+  const loadData = useCallback(
+    async (isManualRefresh = false) => {
+      if (loadingRequestRef.current?.publicCode === publicCode) return;
+      if (!publicCode) {
+        setErrorCode('NOT_FOUND');
+        setLoading(false);
+        return;
       }
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [publicCode]);
+      const request = { publicCode };
+      loadingRequestRef.current = request;
+
+      if (isManualRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setErrorCode(null);
+
+      try {
+        const wait = Math.max(0, retryRef.current.after - Date.now());
+        if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+        // Concurrently fetch session CSRF token and order details
+        const [tokenResult, orderResult] = await Promise.all([
+          fetchCustomerSession().catch(() => ''),
+          fetchCustomerOrderDetail(publicCode),
+        ]);
+
+        if (loadingRequestRef.current !== request) return;
+        if (tokenResult) setCsrfToken(tokenResult);
+        setOrder(orderResult);
+        retryRef.current = { failures: 0, after: 0 };
+      } catch (err: unknown) {
+        if (loadingRequestRef.current !== request) return;
+        retryRef.current.failures++;
+        retryRef.current.after = Date.now() + customerRetryDelay(retryRef.current.failures);
+        if (err instanceof CustomerApiError) {
+          setErrorCode(err.code);
+        } else {
+          setErrorCode('INTERNAL_ERROR');
+        }
+      } finally {
+        if (loadingRequestRef.current === request) {
+          setLoading(false);
+          setRefreshing(false);
+          loadingRequestRef.current = null;
+        }
+      }
+    },
+    [publicCode],
+  );
 
   useEffect(() => {
     loadData();
@@ -77,7 +97,8 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
     loadData(true);
   };
 
-  const isOngoingStatus = order && (order.status === 'PENDING_PAYMENT' || order.status === 'PROCESSING');
+  const isOngoingStatus =
+    order && (order.status === 'PENDING_PAYMENT' || order.status === 'PROCESSING');
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col antialiased text-slate-800">
@@ -89,12 +110,10 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
         ) : errorCode ? (
           <CustomerErrorState
             code={errorCode}
-            onRetry={() => loadData(false)}
+            onRetry={isCustomerRetryable(errorCode) ? () => loadData(false) : undefined}
           />
         ) : !order ? (
-          <CustomerErrorState
-            code="NOT_FOUND"
-          />
+          <CustomerErrorState code="NOT_FOUND" />
         ) : (
           <>
             {/* Top refresh bar for ongoing orders */}
@@ -136,7 +155,8 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
                 <span>Hỗ trợ đơn hàng</span>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed max-w-md mx-auto">
-                {order.supportText || 'Nếu bạn cần giải đáp hoặc hỗ trợ về đơn hàng, vui lòng quay lại Telegram Bot để nhắn tin trực tiếp.'}
+                {order.supportText ||
+                  'Nếu bạn cần giải đáp hoặc hỗ trợ về đơn hàng, vui lòng quay lại Telegram Bot để nhắn tin trực tiếp.'}
               </p>
             </footer>
           </>
@@ -145,4 +165,3 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
     </div>
   );
 }
-

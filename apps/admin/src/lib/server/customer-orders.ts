@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   CustomerOrderAccess,
@@ -63,18 +63,100 @@ function csrf(request: NextRequest) {
 function session(request: NextRequest) {
   return request.cookies.get(sessionCookie())?.value;
 }
-async function safe(work: () => Promise<NextResponse> | NextResponse) {
+async function safe(
+  request: NextRequest,
+  stage: 'session' | 'redeem' | 'detail' | 'download',
+  work: () => Promise<NextResponse> | NextResponse,
+) {
+  const id = randomUUID();
+  const responseHeaders = { ...headers, 'X-Request-Id': id };
   try {
-    return await work();
+    const response = await work();
+    response.headers.set('X-Request-Id', id);
+    return response;
   } catch (e) {
+    const domain = e instanceof CustomerAccessError ? e : null;
+    const dbCode = e && typeof e === 'object' && 'code' in e ? String(e.code) : '';
+    const configuration =
+      domain?.code === 'CUSTOMER_WEB_ORIGIN_INVALID' ||
+      (e instanceof Error && e.message === 'DB_CONFIG_INVALID');
+    const dependency =
+      configuration ||
+      [
+        '42P01',
+        '42703',
+        '42883',
+        '42501',
+        '53300',
+        '57P01',
+        '57P02',
+        '57P03',
+        '08001',
+        '08003',
+        '08006',
+        '28P01',
+        'ECONNREFUSED',
+        'ECONNRESET',
+        'ENOTFOUND',
+        'ETIMEDOUT',
+        'EHOSTUNREACH',
+        'EPIPE',
+        '57014',
+      ].includes(dbCode) ||
+      (e instanceof Error &&
+        [
+          'Connection terminated unexpectedly',
+          'timeout exceeded when trying to connect',
+          'Connection terminated due to connection timeout',
+          'Query read timeout',
+        ].includes(e.message));
+    const status = domain?.status ?? (dependency ? 503 : 500);
+    const code =
+      status >= 500 ? (status === 503 ? 'SERVICE_UNAVAILABLE' : 'INTERNAL_ERROR') : domain!.code;
+    if (status >= 500) {
+      // Only fixed categories, known SQLSTATE codes and allowlisted source frames; never raw errors/URLs.
+      const cause = configuration
+        ? domain
+          ? 'CUSTOMER_ORIGIN_INVALID'
+          : 'DB_CONFIG_INVALID'
+        : dependency
+          ? ['42P01', '42703', '42883'].includes(dbCode)
+            ? 'DB_SCHEMA_UNAVAILABLE'
+            : 'DB_UNAVAILABLE'
+          : 'INTERNAL_ERROR';
+      const frames =
+        e instanceof Error
+          ? [
+              ...Array.from(
+                e.stack?.matchAll(
+                  /(?:customer-orders|order-access|pool|client|query)\.(?:ts|js):\d+:\d+/g,
+                ) ?? [],
+              ),
+            ]
+              .map((match) => match[0])
+              .slice(0, 6)
+          : [];
+      console.error(
+        JSON.stringify({
+          service: 'customer',
+          method: request.method,
+          stage,
+          requestId: id,
+          code,
+          cause,
+          ...(['42P01', '42703', '42883'].includes(dbCode) ? { sqlState: dbCode } : {}),
+          frames,
+        }),
+      );
+    }
     return NextResponse.json(
-      { error: { code: e instanceof CustomerAccessError ? e.code : 'SERVICE_UNAVAILABLE' } },
-      { status: e instanceof CustomerAccessError ? e.status : 503, headers },
+      { error: { code }, requestId: id },
+      { status, headers: responseHeaders },
     );
   }
 }
 export function customerSession(request: NextRequest) {
-  return safe(() => {
+  return safe(request, 'session', () => {
     customerFrontendOrigin(process.env.CUSTOMER_WEB_BASE_URL);
     if (request.headers.get('sec-fetch-site') === 'cross-site')
       throw new CustomerAccessError('FORBIDDEN');
@@ -85,11 +167,19 @@ export function customerSession(request: NextRequest) {
         : randomBytes(32).toString('base64url');
     const response = NextResponse.json({ data: { csrfToken } }, { headers });
     response.cookies.set(csrfCookie(), csrfToken, { ...cookieOptions(), maxAge: 1800 });
+    // Establish the private browser binding before consuming a one-time link, so a lost
+    // redeem response can be recovered with the same cookie, without storing URL tokens.
+    const sid = session(request);
+    if (!sid || !/^[A-Za-z0-9_-]{43}$/.test(sid))
+      response.cookies.set(sessionCookie(), randomBytes(32).toString('base64url'), {
+        ...cookieOptions(),
+        maxAge: 1800,
+      });
     return response;
   });
 }
 export function customerRedeem(request: NextRequest) {
-  return safe(async () => {
+  return safe(request, 'redeem', async () => {
     csrf(request);
     if (!request.headers.get('content-type')?.startsWith('application/json'))
       throw new CustomerAccessError('FORBIDDEN');
@@ -141,7 +231,7 @@ async function boundedJson(request: NextRequest): Promise<Record<string, unknown
   }
 }
 export function customerDetail(request: NextRequest, code: string) {
-  return safe(async () =>
+  return safe(request, 'detail', async () =>
     NextResponse.json({ data: await access().detail(session(request), code) }, { headers }),
   );
 }
@@ -159,7 +249,7 @@ async function hasNoBody(request: NextRequest): Promise<boolean> {
 }
 
 export function customerDownload(request: NextRequest, code: string) {
-  return safe(async () => {
+  return safe(request, 'download', async () => {
     csrf(request);
     if (!(await hasNoBody(request))) throw new CustomerAccessError('FORBIDDEN');
     const doc = await access().download(session(request), code, (order, f) => {

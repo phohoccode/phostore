@@ -17,6 +17,7 @@ test('Admin readiness distinguishes upstream/config/DB readiness without exposin
       SUPABASE_URL: 'https://audit.supabase.co',
       SUPABASE_SERVICE_ROLE_KEY: 'isolated-key',
       ADMIN_SESSION_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 51).toString('base64'),
+      CUSTOMER_WEB_BASE_URL: 'http://localhost:3000',
     });
     delete process.env.FULFILLMENT_KEYRING_FILE;
     delete process.env.FULFILLMENT_ENCRYPTION_KEY_BASE64;
@@ -32,6 +33,9 @@ test('Admin readiness distinguishes upstream/config/DB readiness without exposin
     globalThis.fetch = async () => Response.json({ status: 'not_ready' }, { status: 503 });
     assert.equal((await adminReadiness()).status, 503);
     globalThis.fetch = async () => Response.json({ status: 'ready' });
+    process.env.CUSTOMER_WEB_BASE_URL = 'not-an-origin';
+    assert.equal((await adminReadiness()).status, 503);
+    process.env.CUSTOMER_WEB_BASE_URL = 'http://localhost:3000';
     process.env.ADMIN_SESSION_ENCRYPTION_KEY_BASE64 = 'bad';
     assert.equal((await adminReadiness()).status, 503);
   } finally {

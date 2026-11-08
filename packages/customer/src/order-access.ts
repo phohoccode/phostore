@@ -143,26 +143,57 @@ export class CustomerOrderAccess {
       const link = (
         await c.query(
           `SELECT l.*,o.public_code FROM customer_order_links l JOIN orders o ON o.id=l.order_id JOIN customers u ON u.id=o.customer_id
-        WHERE l.token_hash=$1 AND l.expires_at>now() AND l.consumed_at IS NULL AND l.revoked_at IS NULL
+        WHERE l.token_hash=$1 AND l.expires_at>now() AND l.revoked_at IS NULL
         AND l.customer_id=o.customer_id AND l.owner_telegram=o.owner_telegram_snapshot AND l.owner_telegram=u.telegram_user_id FOR UPDATE OF l`,
           [accessHash(raw)],
         )
       ).rows[0];
       if (!link) throw new CustomerAccessError('LINK_EXPIRED', 410);
       let sessionRaw = existingSession && validToken(existingSession) ? existingSession : token();
+      // Serialize additions to the same browser session (including its initial binding).
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        `customer-session:${accessHash(sessionRaw)}`,
+      ]);
       let session = (
         await c.query(
           'SELECT * FROM customer_web_sessions WHERE session_hash=$1 AND expires_at>now() AND revoked_at IS NULL FOR UPDATE',
           [accessHash(sessionRaw)],
         )
       ).rows[0];
+      if (link.consumed_at) {
+        const granted =
+          session &&
+          session.customer_id === link.customer_id &&
+          session.owner_telegram === link.owner_telegram &&
+          (
+            await c.query(
+              'SELECT 1 FROM customer_order_grants WHERE session_hash=$1 AND order_id=$2',
+              [session.session_hash, link.order_id],
+            )
+          ).rowCount;
+        if (!granted) throw new CustomerAccessError('LINK_EXPIRED', 410);
+        return {
+          sessionToken: sessionRaw,
+          expiresAt: new Date(session.expires_at),
+          publicCode: String(link.public_code),
+          redirectPath: `/customer/orders/${encodeURIComponent(link.public_code)}`,
+        };
+      }
       if (
         session &&
         (session.customer_id !== link.customer_id || session.owner_telegram !== link.owner_telegram)
       )
         throw new CustomerAccessError('FORBIDDEN');
       if (!session) {
-        sessionRaw = token();
+        // A pre-session cookie may be bound once; never revive an expired/revoked session.
+        if (
+          (
+            await c.query('SELECT 1 FROM customer_web_sessions WHERE session_hash=$1', [
+              accessHash(sessionRaw),
+            ])
+          ).rowCount
+        )
+          sessionRaw = token();
         session = (
           await c.query(
             "INSERT INTO customer_web_sessions(session_hash,customer_id,owner_telegram,expires_at) VALUES($1,$2,$3,now()+interval '30 minutes') RETURNING *",
@@ -215,12 +246,17 @@ export class CustomerOrderAccess {
   async detail(session: string | undefined, code: string): Promise<CustomerOrderWebView> {
     return this.tx(async (c) => {
       const r = await this.authorized(c, session, code);
-      const resolution = (await c.query(`SELECT
+      const resolution = (
+        await c.query(
+          `SELECT
         p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS state,
         r.status AS refund_status,pay.amount_vnd AS captured_amount_vnd
         FROM orders o LEFT JOIN refund_requests r ON r.order_id=o.id
         LEFT JOIN LATERAL (${verifiedCapturedPaymentSql}) pay ON true
-        WHERE o.id=$1`, [r.id])).rows[0]!;
+        WHERE o.id=$1`,
+          [r.id],
+        )
+      ).rows[0]!;
       const status = customerOrderState({
         payment_state: r.payment_state,
         purchase_state: r.purchase_state,
@@ -250,9 +286,14 @@ export class CustomerOrderAccess {
         supportText: this.supportText,
         resolutionState: resolution.state,
         refundStatus: resolution.refund_status ?? null,
-        refundConsiderationAmountVnd: resolution.captured_amount_vnd == null ? null : Number(resolution.captured_amount_vnd),
-        canRequestRefund: r.payment_state === 'PAID' && r.fulfillment_state !== 'DELIVERED'
-          && r.refund_state === 'NONE' && !resolution.refund_status && resolution.captured_amount_vnd != null,
+        refundConsiderationAmountVnd:
+          resolution.captured_amount_vnd == null ? null : Number(resolution.captured_amount_vnd),
+        canRequestRefund:
+          r.payment_state === 'PAID' &&
+          r.fulfillment_state !== 'DELIVERED' &&
+          r.refund_state === 'NONE' &&
+          !resolution.refund_status &&
+          resolution.captured_amount_vnd != null,
       };
     });
   }

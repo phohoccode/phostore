@@ -115,12 +115,14 @@ export interface CustomerErrorInfo {
 export const CUSTOMER_ERROR_MESSAGES: Record<string, CustomerErrorInfo> = {
   UNAUTHORIZED: {
     title: 'Phiên truy cập đã hết hạn',
-    description: 'Phiên xem đơn hàng của bạn đã kết thúc. Vui lòng quay lại Telegram Bot để mở lại đơn.',
+    description:
+      'Phiên xem đơn hàng của bạn đã kết thúc. Vui lòng quay lại Telegram Bot để mở lại đơn.',
     actionText: 'Quay lại Telegram',
   },
   FORBIDDEN: {
     title: 'Yêu cầu không hợp lệ',
-    description: 'Liên kết không hợp lệ hoặc có sự sai lệch về nguồn gốc. Vui lòng mở lại từ Telegram Bot.',
+    description:
+      'Liên kết không hợp lệ hoặc có sự sai lệch về nguồn gốc. Vui lòng mở lại từ Telegram Bot.',
     actionText: 'Quay lại Telegram',
   },
   NOT_FOUND: {
@@ -130,32 +132,52 @@ export const CUSTOMER_ERROR_MESSAGES: Record<string, CustomerErrorInfo> = {
   },
   LINK_EXPIRED: {
     title: 'Liên kết đã hết hạn',
-    description: 'Liên kết đã quá 10 phút, đã được dùng hoặc đã bị thay thế khi bạn lấy danh sách đơn mới. Vào Telegram, gửi /donhang và mở liên kết trong tin nhắn mới nhất. Bấm lại liên kết cũ sẽ không có tác dụng.',
+    description:
+      'Liên kết đã quá 10 phút, đã được dùng hoặc đã bị thay thế khi bạn lấy danh sách đơn mới. Vào Telegram, gửi /donhang và mở liên kết trong tin nhắn mới nhất. Bấm lại liên kết cũ sẽ không có tác dụng.',
     actionText: 'Mở lại từ Telegram',
   },
   NOT_DELIVERED: {
     title: 'Sản phẩm chưa sẵn sàng',
-    description: 'Đơn hàng đang trong quá trình chuẩn bị. Bạn chỉ có thể tải xuống sau khi trạng thái hoàn tất.',
+    description:
+      'Đơn hàng đang trong quá trình chuẩn bị. Bạn chỉ có thể tải xuống sau khi trạng thái hoàn tất.',
     actionText: 'Tải lại trang',
   },
   DELIVERY_UNCERTAIN: {
     title: 'Đang kiểm tra giao dịch',
-    description: 'Hệ thống đang đối soát trạng thái giao hàng. Vui lòng liên hệ quản trị viên để được hỗ trợ.',
+    description:
+      'Hệ thống đang đối soát trạng thái giao hàng. Vui lòng liên hệ quản trị viên để được hỗ trợ.',
     actionText: 'Liên hệ hỗ trợ',
   },
   ZIP_UNAVAILABLE: {
     title: 'Tệp chưa khả dụng',
-    description: 'Tệp dữ liệu sản phẩm chưa sẵn sàng để tải xuống. Vui lòng nhắn tin cho bot hỗ trợ để được hỗ trợ ngay.',
+    description:
+      'Tệp dữ liệu sản phẩm chưa sẵn sàng để tải xuống. Vui lòng nhắn tin cho bot hỗ trợ để được hỗ trợ ngay.',
     actionText: 'Liên hệ hỗ trợ',
   },
   RATE_LIMITED: {
     title: 'Thao tác quá nhanh',
-    description: 'Bạn đã thực hiện quá nhiều yêu cầu trong thời gian ngắn. Vui lòng đợi ít phút rồi thử lại.',
+    description:
+      'Bạn đã thực hiện quá nhiều yêu cầu trong thời gian ngắn. Vui lòng đợi ít phút rồi thử lại.',
     actionText: 'Thử lại sau',
   },
   SERVICE_UNAVAILABLE: {
     title: 'Hệ thống tạm thời bận',
     description: 'Máy chủ đang xử lý dữ liệu, vui lòng đợi trong giây lát rồi thử lại.',
     actionText: 'Thử lại',
+  },
+  NETWORK_ERROR: {
+    title: 'Không thể kết nối',
+    description: 'Kiểm tra kết nối mạng rồi thử lại.',
+    actionText: 'Thử lại',
+  },
+  INTERNAL_ERROR: {
+    title: 'Không thể mở đơn hàng',
+    description: 'Đã xảy ra lỗi khi tải đơn hàng. Vui lòng thử lại sau.',
+    actionText: 'Thử lại',
+  },
+  CONFLICT: {
+    title: 'Đơn hàng vừa được cập nhật',
+    description: 'Trạng thái đơn hàng đã thay đổi. Vui lòng tải lại để xem thông tin mới nhất.',
+    actionText: 'Tải lại',
   },
 };

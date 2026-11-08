@@ -1,13 +1,15 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Loader2, PackageCheck, Send, ShieldCheck } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer/CustomerHeader';
 import { CustomerErrorState } from '@/components/customer/CustomerErrorState';
 import {
   CustomerApiError,
+  customerRetryDelay,
   fetchCustomerSession,
+  isCustomerRetryable,
   redeemCustomerLink,
 } from '@/lib/customer/client';
 
@@ -17,51 +19,73 @@ export default function CustomerOrderOpenPage() {
   const [hasExtracted, setHasExtracted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const openingRef = useRef(false);
+  const retryRef = useRef({ failures: 0, after: 0 });
+  const linkVersionRef = useRef(0);
 
-  // Extract fragment once on mount, then strip it from URL immediately
+  // Read new copied links even when only the fragment changes in this tab.
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    try {
-      const hash = window.location.hash;
-      let extractedToken: string | null = null;
+    const readFragment = () => {
+      try {
+        const hash = window.location.hash;
+        let extractedToken: string | null = null;
 
-      if (hash) {
-        // e.g. #token=AbCdEf123...
-        const prefix = '#token=';
-        if (hash.startsWith(prefix)) {
-          extractedToken = hash.substring(prefix.length).trim();
-        } else {
-          const params = new URLSearchParams(hash.replace(/^#/, ''));
-          extractedToken = params.get('token');
+        if (hash) {
+          // e.g. #token=AbCdEf123...
+          const prefix = '#token=';
+          if (hash.startsWith(prefix)) {
+            extractedToken = hash.substring(prefix.length).trim();
+          } else {
+            const params = new URLSearchParams(hash.replace(/^#/, ''));
+            extractedToken = params.get('token');
+          }
+
+          // Wipe fragment immediately from address bar and browser history
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `${window.location.pathname}${window.location.search}`,
+          );
         }
 
-        // Wipe fragment immediately from address bar and browser history
-        window.history.replaceState(null, '', window.location.pathname);
+        if (extractedToken && extractedToken.length > 0) {
+          linkVersionRef.current++;
+          setToken(extractedToken);
+          setErrorCode(null);
+          setLoading(false);
+          openingRef.current = false;
+          retryRef.current = { failures: 0, after: 0 };
+        }
+      } catch {
+        // In case of any browser history restriction
+      } finally {
+        setHasExtracted(true);
       }
-
-      if (extractedToken && extractedToken.length > 0) {
-        setToken(extractedToken);
-      }
-    } catch {
-      // In case of any browser history restriction
-    } finally {
-      setHasExtracted(true);
-    }
+    };
+    readFragment();
+    window.addEventListener('hashchange', readFragment);
+    return () => window.removeEventListener('hashchange', readFragment);
   }, []);
 
   const handleOpenOrder = async () => {
-    if (!token || loading) return;
+    if (!token || loading || openingRef.current) return;
 
+    openingRef.current = true;
+    const linkVersion = linkVersionRef.current;
     setLoading(true);
     setErrorCode(null);
 
     try {
+      const wait = Math.max(0, retryRef.current.after - Date.now());
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
       // 1. Fetch pre-session CSRF token
       const csrfToken = await fetchCustomerSession();
 
       // 2. Redeem single-use token with CSRF token
       const { redirectPath } = await redeemCustomerLink(token, csrfToken);
+      if (linkVersion !== linkVersionRef.current) return;
 
       // 3. Clear token from memory state before navigation
       setToken(null);
@@ -69,12 +93,16 @@ export default function CustomerOrderOpenPage() {
       // 4. Navigate to order detail via server-sanctioned redirectPath
       router.replace(redirectPath);
     } catch (err: unknown) {
+      if (linkVersion !== linkVersionRef.current) return;
+      retryRef.current.failures++;
+      retryRef.current.after = Date.now() + customerRetryDelay(retryRef.current.failures);
       if (err instanceof CustomerApiError) {
         setErrorCode(err.code);
       } else {
-        setErrorCode('SERVICE_UNAVAILABLE');
+        setErrorCode('INTERNAL_ERROR');
       }
       setLoading(false);
+      openingRef.current = false;
     }
   };
 
@@ -92,7 +120,7 @@ export default function CustomerOrderOpenPage() {
           // Error State
           <CustomerErrorState
             code={errorCode}
-            onRetry={token && errorCode !== 'LINK_EXPIRED' ? handleOpenOrder : undefined}
+            onRetry={token && isCustomerRetryable(errorCode) ? handleOpenOrder : undefined}
           />
         ) : !token ? (
           // No token provided in fragment
@@ -115,7 +143,8 @@ export default function CustomerOrderOpenPage() {
                 Xác nhận mở đơn hàng
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
-                Bấm vào nút bên dưới để mở giao diện chi tiết đơn hàng và tải tệp sản phẩm trên trình duyệt của bạn.
+                Bấm vào nút bên dưới để mở giao diện chi tiết đơn hàng và tải tệp sản phẩm trên
+                trình duyệt của bạn.
               </p>
             </div>
 
