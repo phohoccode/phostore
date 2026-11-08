@@ -41,16 +41,16 @@ P06 chuyển đổi Dashboard Admin từ bản mẫu UI (prototype/mock) sang gi
 ## 2. Chi tiết Triển khai Theo Từng Phân hệ
 
 ### 2.1. Xác thực & Quản lý Phiên (`/login` & `AdminAuthProvider`)
-- **Tạo trang `/login` ([`login/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/login/page.tsx)):**
+- **Tạo trang `/login` ([`login/page.tsx`](src/app/login/page.tsx)):**
   - Giao diện tiếng Việt chuẩn mực, form nhập email, mật khẩu hoặc Bearer Token.
   - Tab chuyển đổi nhanh giữa *Dữ liệu mẫu (Demo)* và *Kết nối Cục bộ (API :3001)*.
   - Nút điền nhanh tài khoản demo `owner@sumistore.me` và `admin@sumistore.me` hỗ trợ kiểm thử nhanh chóng.
   - Trạng thái submit có spinner, xử lý lỗi an toàn không làm lộ thông tin hệ thống.
-- **Provider & Hook `useAdminAuth()` ([`auth-context.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/auth-context.tsx)):**
+- **Provider & Hook `useAdminAuth()` ([`auth-context.tsx`](src/lib/auth-context.tsx)):**
   - Quản lý trạng thái phiên: `user`, `status`, `dataMode` (`'DEMO' | 'LOCAL_REAL_READ' | 'TEST_WORKFLOW'`), `token`.
   - Lưu trữ phiên an toàn trong `sessionStorage`, không lưu token vào `localStorage` vĩnh viễn.
   - Wrapper `<RequireAdminAuth>` bảo vệ toàn bộ các trang quản trị.
-- **Header Profile & Logout ([`AdminHeader.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/AdminHeader.tsx)):**
+- **Header Profile & Logout ([`AdminHeader.tsx`](src/components/AdminHeader.tsx)):**
   - Dropdown hiển thị thông tin tài khoản, vai trò `OWNER` / `ADMIN`, nguồn dữ liệu đang kích hoạt.
   - Hỗ trợ đổi nhanh chế độ dữ liệu (`DEMO` <-> `LOCAL_REAL_READ`).
   - Nút Đăng xuất (`LogOut`) có animation spinner và chuyển hướng về trang đăng nhập.
@@ -58,7 +58,7 @@ P06 chuyển đổi Dashboard Admin từ bản mẫu UI (prototype/mock) sang gi
 ---
 
 ### 2.2. Phân hệ Danh mục Sản phẩm & Giá bán (`/products`)
-- **Nối với Data Provider ([`products/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/products/page.tsx)):**
+- **Nối với Data Provider ([`products/page.tsx`](src/app/products/page.tsx)):**
   - Tích hợp gọi `dataProvider.getCatalogProducts()` và `getCatalogCategories()`.
   - Hỗ trợ phân trang phía máy chủ (Server Pagination): hiển thị trang hiện tại, tổng số trang và tổng số sản phẩm từ backend.
   - Tìm kiếm và lọc theo danh mục, trạng thái gửi tham số trực tiếp tới API.
@@ -66,7 +66,7 @@ P06 chuyển đổi Dashboard Admin từ bản mẫu UI (prototype/mock) sang gi
   - `salePriceVnd: null` hiển thị huy hiệu màu vàng **"Chưa đặt giá"**, không bao giờ hiển thị `0 ₫`.
   - `availableStock: null` hoặc `UNKNOWN` hiển thị **"Không xác định"**, loại bỏ hoàn toàn các chuỗi "Không giới hạn" hay "Vô hạn".
   - Sản phẩm chỉ mang nhãn "Có thể bán" khi thỏa mãn đồng thời các điều kiện effective sellable.
-- **Slide-over Sửa Giá & Xung đột Phiên bản ([`ProductPriceDrawer.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/ProductPriceDrawer.tsx)):**
+- **Slide-over Sửa Giá & Xung đột Phiên bản ([`ProductPriceDrawer.tsx`](src/components/ProductPriceDrawer.tsx)):**
   - Khi lưu, gửi kèm trường `version` đã đọc gần nhất.
   - Bắt lỗi `409 STALE_PRODUCT_VERSION`: Hiển thị banner cảnh báo đỏ nổi bật, cung cấp nút *"Tải lại dữ liệu mới nhất để so sánh"*, tuyệt đối không tự ý ghi đè.
   - Cho phép để trống giá để chuyển sản phẩm về trạng thái "Chưa đặt giá" khi sản phẩm đang ở trạng thái Tạm ẩn (`isPublished = false`).
@@ -79,7 +79,7 @@ P06 chuyển đổi Dashboard Admin từ bản mẫu UI (prototype/mock) sang gi
 ---
 
 ### 2.3. Phân hệ Ví Đối tác SumiStore (`/wallet`)
-- **Nối với Data Provider ([`wallet/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/wallet/page.tsx) & [`WalletBalanceCard.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/WalletBalanceCard.tsx)):**
+- **Nối với Data Provider ([`wallet/page.tsx`](src/app/wallet/page.tsx) & [`WalletBalanceCard.tsx`](src/components/WalletBalanceCard.tsx)):**
   - Gọi `dataProvider.getSupplierWallet()` lấy snapshot số dư thực tế.
   - Khi `supplierBalanceVnd: null`, thẻ số dư hiển thị chữ **"Chưa xác minh"**, không dùng `0 ₫`.
   - Hiển thị badge độ tươi dữ liệu (`FRESH` màu xanh lá, `STALE` màu vàng, `UNKNOWN` màu xám).
@@ -90,7 +90,7 @@ P06 chuyển đổi Dashboard Admin từ bản mẫu UI (prototype/mock) sang gi
 ---
 
 ### 2.4. Phân hệ Giao dịch Thanh toán payOS (`/payments`)
-- **Nối với Data Provider ([`payments/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/payments/page.tsx)):**
+- **Nối với Data Provider ([`payments/page.tsx`](src/app/payments/page.tsx)):**
   - Trong chế độ `LOCAL_REAL_READ`, nạp dữ liệu từ `dataProvider.getPayments()` và `dataProvider.getPaymentSummary()`.
   - Nếu cơ sở dữ liệu thật chưa có giao dịch nào, hiển thị `EmptyState` trung thực thay vì hiển thị dữ liệu giả như thật.
   - Duy trì cờ cảnh báo `PLATFORM_COMPLIANCE_BLOCKED` và nhãn `TEST` mode.
@@ -100,7 +100,7 @@ P06 chuyển đổi Dashboard Admin từ bản mẫu UI (prototype/mock) sang gi
 ---
 
 ### 2.5. Phân hệ Vận hành Mua & Giao hàng (`/fulfillment`)
-- **Khớp nối với Hợp đồng P05 ([`fulfillment/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/fulfillment/page.tsx)):**
+- **Khớp nối với Hợp đồng P05 ([`fulfillment/page.tsx`](src/app/fulfillment/page.tsx)):**
   - Tách riêng 2 trạng thái Mua hàng kho (`purchaseState`) và Giao hàng bot (`deliveryState`).
   - Hỗ trợ đầy đủ các trạng thái chuẩn: `NOT_STARTED`, `QUEUED`, `PURCHASING`, `RECONCILING`, `PURCHASE_FAILED`, `READY_TO_DELIVER`, `DELIVERING`, `DELIVERED`, `DELIVERY_FAILED`, `DELIVERY_UNCERTAIN`.
   - Trong trường hợp đối tác SumiStore gặp timeout (`RECONCILING`), hiển thị nhãn "Cần đối soát" và **nghiêm cấm nút thử lại lệnh mua (No Retry POST)** để bảo vệ số dư.
@@ -110,16 +110,16 @@ P06 chuyển đổi Dashboard Admin từ bản mẫu UI (prototype/mock) sang gi
 ---
 
 ### 2.6. Các Trang Tổng quan, Đơn hàng, Cài đặt & Khách hàng
-- **Tổng quan ([`app/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/page.tsx)):**
+- **Tổng quan ([`app/page.tsx`](src/app/page.tsx)):**
   - Gọi `dataProvider.getOverview()` để lấy số liệu thực.
   - Trong chế độ `LOCAL_REAL_READ`, thay thế biểu đồ giả lập bằng thông báo trung thực về việc đang tích lũy dữ liệu chuỗi thời gian Sandbox.
-- **Đơn hàng ([`orders/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/orders/page.tsx)):**
+- **Đơn hàng ([`orders/page.tsx`](src/app/orders/page.tsx)):**
   - Liên kết an toàn sang phân hệ `/payments` và `/fulfillment` bằng mã đơn công khai `publicCode`.
   - Ghi chú rõ ràng tình trạng chờ endpoint danh sách đơn hàng tổng hợp từ Codex (`WAITING_FOR_CODEX_SDK`).
-- **Cài đặt ([`settings/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/settings/page.tsx)):**
+- **Cài đặt ([`settings/page.tsx`](src/app/settings/page.tsx)):**
   - Hiển thị các cờ an toàn read-only (`PURCHASE_LIVE_DISABLED`, `WORKER_TEST_ONLY`, `SUPPLIER_IDEMPOTENCY_UNVERIFIED`, `PLATFORM_COMPLIANCE_BLOCKED`).
   - Không cho phép người dùng bật live purchase hoặc gỡ bỏ compliance block bằng công tắc giao diện.
-- **Khách hàng ([`customers/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/customers/page.tsx)):**
+- **Khách hàng ([`customers/page.tsx`](src/app/customers/page.tsx)):**
   - Ghi nhận trạng thái `WAITING_FOR_CODEX_SDK`. Không để lộ Telegram ID nhạy cảm khi chưa có phân hệ bảo mật riêng.
 
 ---

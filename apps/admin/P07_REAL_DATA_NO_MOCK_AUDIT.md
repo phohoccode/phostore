@@ -27,23 +27,23 @@ This audit report documents:
 - **Status**: Any remaining mock fixtures are isolated exclusively in test directories (`apps/admin/__tests__/fixtures/**`), completely excluded from Next.js builds.
 
 ### 2. Elimination of Fake Badges in Sidebar
-- **File**: [`apps/admin/src/components/AdminSidebar.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/AdminSidebar.tsx)
+- **File**: [`apps/admin/src/components/AdminSidebar.tsx`](src/components/AdminSidebar.tsx)
 - **Before**: Default props injected fake counts: `pendingOrders = 3`, `activeExceptions = 3`, `unreconciledPayments = 3`, `botHealthy = true`. It rendered a `<BotHealthBadge status="ONLINE" />` and a fake static timestamp "Đồng bộ: 14:30".
 - **After**: Default counts reset to `0, 0, 0, false`. Removed `<BotHealthBadge />` and fake timestamp entirely. Badges only appear when backed by real data from props.
 
 ### 3. Removal of Simulator Controls in Wallet Balance Card
-- **File**: [`apps/admin/src/components/WalletBalanceCard.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/WalletBalanceCard.tsx)
+- **File**: [`apps/admin/src/components/WalletBalanceCard.tsx`](src/components/WalletBalanceCard.tsx)
 - **Before**: Included simulation state switches (`fresh`, `stale`, `error`) and interactive buttons to simulate balance failures.
 - **After**: All simulation state variables and simulator buttons were removed. The component renders genuine balance DTOs or displays "Chưa xác minh" when null.
 
 ### 4. Removal of Fake Action Buttons in Detail Drawers
-- **Order Detail Drawer** ([`OrderDetailDrawer.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/OrderDetailDrawer.tsx)): Removed simulator action buttons ("Mô phỏng: Đã mua từ NCC...", "Huỷ và hoàn tiền...", "Thử gửi lại tin...").
-- **Payment Detail Drawer** ([`PaymentDetailDrawer.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/PaymentDetailDrawer.tsx)): Removed simulated reconcile buttons and simulated feedback toasts.
-- **Fulfillment Detail Drawer** ([`FulfillmentDetailDrawer.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/FulfillmentDetailDrawer.tsx)): Removed simulated retry and reconcile buttons.
+- **Order Detail Drawer** ([`OrderDetailDrawer.tsx`](src/components/OrderDetailDrawer.tsx)): Removed simulator action buttons ("Mô phỏng: Đã mua từ NCC...", "Huỷ và hoàn tiền...", "Thử gửi lại tin...").
+- **Payment Detail Drawer** ([`PaymentDetailDrawer.tsx`](src/components/PaymentDetailDrawer.tsx)): Removed simulated reconcile buttons and simulated feedback toasts.
+- **Fulfillment Detail Drawer** ([`FulfillmentDetailDrawer.tsx`](src/components/FulfillmentDetailDrawer.tsx)): Removed simulated retry and reconcile buttons.
 
 ### 5. Purge of Developer Jargon & Technical Banners
-- **Demo Banner** ([`DemoBanner.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/DemoBanner.tsx)): Purged long developer notes, blocker codes, and claims like "100% Real API (:3001)". Replaced with a concise, non-intrusive environment notice.
-- **Admin Header** ([`AdminHeader.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/AdminHeader.tsx)): Removed technical developer pill "SSR Session Active".
+- **Demo Banner** (`DemoBanner.tsx` (tham chiếu lịch sử; không còn trong cây hiện tại)): Purged long developer notes, blocker codes, and claims like "100% Real API (:3001)". Replaced with a concise, non-intrusive environment notice.
+- **Admin Header** ([`AdminHeader.tsx`](src/components/AdminHeader.tsx)): Removed technical developer pill "SSR Session Active".
 
 ---
 
@@ -58,7 +58,7 @@ Select-String -Path "apps/admin/src/**/*.*" -Pattern "mock-dashboard|MockAdminDa
 **Result**: **0 occurrences**.
 
 ### Automated Verification Test
-Unit test `Subtest: Bundle verification: apps/admin/src/** contains 0 imports of mock-dashboard` in [`apps/admin/__tests__/bff-security.test.ts`](file:///e:/phohoccodeshop_bot/apps/admin/__tests__/bff-security.test.ts) scans every file in `src/` on every test run.
+Unit test `Subtest: Bundle verification: apps/admin/src/** contains 0 imports of mock-dashboard` in `apps/admin/__tests__/bff-security.test.ts` (tham chiếu lịch sử; không còn trong cây hiện tại) scans every file in `src/` on every test run.
 **Result**: **PASS** (11.05 ms).
 
 ---

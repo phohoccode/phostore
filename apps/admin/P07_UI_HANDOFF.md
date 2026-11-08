@@ -1,5 +1,7 @@
 # P07 Admin UI Operator Runbook & Handoff
 
+> Hồ sơ bàn giao theo thời điểm P07. Các kết quả bên dưới được giữ nguyên như lịch sử; trạng thái hiện tại xem [kiến trúc](../../docs/ARCHITECTURE.md) và [gate triển khai/LIVE](../../docs/deploy-audit/04_GO_NO_GO.md).
+
 **Project:** SumiStore Telegram Auto Sales Bot
 **Component:** Admin Web Application & BFF Gateway (`apps/admin/**`)
 **Frontend Owner:** Gemini / Antigravity (Sole Owner of `apps/admin/**`)
@@ -124,3 +126,13 @@ No backend contract bugs were detected during this implementation:
 - The Fastify endpoint matrix matches all requirements in `docs/P07_FULL_API_ENDPOINT_MATRIX.md`.
 - `SUPPLIER_CONFIG_OR_CONSENT_MISSING` is fully integrated and handled in the Admin frontend.
 - When operators enable partner keys in production, they must set `LIVE_READ_ONLY_CONSENT=true` and configure `SUMISTORE_PARTNER_API_KEY` in environment variables.
+
+## Tra cứu hồ sơ P07
+
+Chỉ mục chuyển hướng trước đây trong `P07_UI_QA_REPORT.md` được gộp vào đây; file đó không chứa kết quả kiểm thử riêng. Hồ sơ chi tiết được bảo toàn:
+
+- [Security fixes G-01–G-06](P07_SECURITY_FIX_IMPLEMENTATION.md).
+- [Browser/runtime QA và giới hạn bằng chứng](P07_BROWSER_E2E_QA.md).
+- [Root cause request storm](P07_REQUEST_STORM_ROOT_CAUSE.md).
+- [Audit dữ liệu và mock runtime](P07_REAL_DATA_NO_MOCK_AUDIT.md).
+- [Yêu cầu backend theo thời điểm](P07_CODEX_FOLLOWUPS.md).

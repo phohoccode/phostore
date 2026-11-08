@@ -1,6 +1,6 @@
 # SumiStore Admin — Login UI Redesign Handoff
 **Dự án**: SumiStore Telegram Auto Sales Bot  
-**Phạm vi**: Giao diện Đăng nhập Quản trị ([`apps/admin/src/app/login/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/login/page.tsx))  
+**Phạm vi**: Giao diện Đăng nhập Quản trị ([`apps/admin/src/app/login/page.tsx`](src/app/login/page.tsx))<br>
 **Vai trò thực hiện**: Senior Product Designer & Frontend UI Engineer (Gemini / Antigravity)  
 **Bàn giao cho**: Codex & Đội ngũ Vận hành (Operators)  
 **Ngày cập nhật**: 2026-11-03  

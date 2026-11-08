@@ -1,7 +1,0 @@
-{
-  "at": "2026-11-08T08:04:10.861Z",
-  "image": "sumistore-deploy-fix:2026-11-08",
-  "checkedFiles": 28,
-  "mismatches": [],
-  "excluded": "Dockerfile/.dockerignore/compose/deploy are build inputs or host config, not COPY runtime content; tests excluded by .dockerignore"
-}

@@ -18,12 +18,12 @@ Gemini has performed a complete, non-speculative refactor across `apps/admin/**`
 
 | Blocker ID | Name / Vulnerability | Root Cause | File(s) Modified | Resolution Status |
 |---|---|---|---|---|
-| **G-01** | Client-Side Auth & Fake Session | `sessionStorage` token storage, `DEMO_USER` fallbacks, unverified email role determination, fallback bearer tokens. | [`session.ts`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/server/session.ts)<br>[`auth-context.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/auth-context.tsx) | **RESOLVED**: Real HttpOnly session cookies (`sumistore_admin_sid`), AES-256-GCM encryption at rest on server, authoritative PostgreSQL `admin_users` role check, fail-closed on unconfigured Supabase/DB. Zero tokens in browser. |
-| **G-02** | Open BFF Catch-All Proxy & Injection | Open catch-all route forwarding arbitrary query/path/headers, accepting browser `Authorization`, vulnerable to path traversal `..`. | [`route.ts`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/api/admin/[...path]/route.ts) | **RESOLVED**: Strict allowlist router matching `docs/P07_AUTH_BFF_CONTRACT.md` (24 contract endpoints). Blocks browser `Authorization` (400), blocks path traversal (400), blocks unallowlisted routes like synthetic `catalog/sync-runs` (404), enforces 64KB body limit (413), strips upstream traces. |
-| **G-03** | Fake Login & Unverified Credentials | Any password / mock login allowed; client bypassed GoTrue/Supabase and role checking. | [`session.ts`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/server/session.ts)<br>[`login/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/login/page.tsx) | **RESOLVED**: Real Supabase GoTrue authentication endpoint `/api/admin/auth/login`. Rejects invalid credentials (401), rejects inactive admin users (403), fails closed when Supabase is unconfigured (503). Zero credentials in client-visible JSON. |
-| **G-04** | Origin, CSRF & Private Page Protection | Incomplete origin checks on mutations; missing CSRF tokens on mutations; private pages vulnerable to leakage. | [`route.ts`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/api/admin/[...path]/route.ts)<br>[`session.ts`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/server/session.ts) | **RESOLVED**: Enforced companion `sumistore_admin_csrf` cookie alongside session cookie. BFF validates `x-csrf-token` hash match and exact `Origin` match against host header on all mutations (`PATCH`, `POST`). `Cache-Control: no-store` on all private responses. |
-| **G-05** | Runtime Mocks, Fake Status & Banner Clutter | `mock-dashboard.ts` in runtime; simulator buttons in drawers; fake "Bot Online" status; technical banners on UI. | [`AdminSidebar.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/AdminSidebar.tsx)<br>[`WalletBalanceCard.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/WalletBalanceCard.tsx)<br>[`OrderDetailDrawer.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/OrderDetailDrawer.tsx)<br>[`PaymentDetailDrawer.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/PaymentDetailDrawer.tsx)<br>[`FulfillmentDetailDrawer.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/FulfillmentDetailDrawer.tsx)<br>[`DemoBanner.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/components/DemoBanner.tsx) | **RESOLVED**: Deleted `mock-dashboard.ts` from `src/`. Purged all simulator buttons, demo switches, fake badges, and technical jargon banners ("100% Real API", "SSR Secure", blocker codes). UI now displays pure operational state with actionable ErrorStates. |
-| **G-06** | Lack of Verifiable Test Suite & Storm Defenses | Tests were shallow unit assertions without verifying browser resilience, storm prevention, or security invariants. | [`bff-security.test.ts`](file:///e:/phohoccodeshop_bot/apps/admin/__tests__/bff-security.test.ts)<br>[`storm-and-resilience.test.ts`](file:///e:/phohoccodeshop_bot/apps/admin/__tests__/storm-and-resilience.test.ts) | **RESOLVED**: Added 17 automated tests verifying 10 BFF security rules and 4 storm resilience rules (bounded 0-retry on 503/401/409, 0 unsolicited requests during 60s idle). All 17 pass in < 500ms. |
+| **G-01** | Client-Side Auth & Fake Session | `sessionStorage` token storage, `DEMO_USER` fallbacks, unverified email role determination, fallback bearer tokens. | [`session.ts`](src/lib/server/session.ts)<br>[`auth-context.tsx`](src/lib/auth-context.tsx) | **RESOLVED**: Real HttpOnly session cookies (`sumistore_admin_sid`), AES-256-GCM encryption at rest on server, authoritative PostgreSQL `admin_users` role check, fail-closed on unconfigured Supabase/DB. Zero tokens in browser. |
+| **G-02** | Open BFF Catch-All Proxy & Injection | Open catch-all route forwarding arbitrary query/path/headers, accepting browser `Authorization`, vulnerable to path traversal `..`. | [`route.ts`](src/app/api/admin/[...path]/route.ts) | **RESOLVED**: Strict allowlist router matching `docs/P07_AUTH_BFF_CONTRACT.md` (24 contract endpoints). Blocks browser `Authorization` (400), blocks path traversal (400), blocks unallowlisted routes like synthetic `catalog/sync-runs` (404), enforces 64KB body limit (413), strips upstream traces. |
+| **G-03** | Fake Login & Unverified Credentials | Any password / mock login allowed; client bypassed GoTrue/Supabase and role checking. | [`session.ts`](src/lib/server/session.ts)<br>[`login/page.tsx`](src/app/login/page.tsx) | **RESOLVED**: Real Supabase GoTrue authentication endpoint `/api/admin/auth/login`. Rejects invalid credentials (401), rejects inactive admin users (403), fails closed when Supabase is unconfigured (503). Zero credentials in client-visible JSON. |
+| **G-04** | Origin, CSRF & Private Page Protection | Incomplete origin checks on mutations; missing CSRF tokens on mutations; private pages vulnerable to leakage. | [`route.ts`](src/app/api/admin/[...path]/route.ts)<br>[`session.ts`](src/lib/server/session.ts) | **RESOLVED**: Enforced companion `sumistore_admin_csrf` cookie alongside session cookie. BFF validates `x-csrf-token` hash match and exact `Origin` match against host header on all mutations (`PATCH`, `POST`). `Cache-Control: no-store` on all private responses. |
+| **G-05** | Runtime Mocks, Fake Status & Banner Clutter | `mock-dashboard.ts` in runtime; simulator buttons in drawers; fake "Bot Online" status; technical banners on UI. | [`AdminSidebar.tsx`](src/components/AdminSidebar.tsx)<br>[`WalletBalanceCard.tsx`](src/components/WalletBalanceCard.tsx)<br>[`OrderDetailDrawer.tsx`](src/components/OrderDetailDrawer.tsx)<br>[`PaymentDetailDrawer.tsx`](src/components/PaymentDetailDrawer.tsx)<br>[`FulfillmentDetailDrawer.tsx`](src/components/FulfillmentDetailDrawer.tsx)<br>`DemoBanner.tsx` (tham chiếu lịch sử; không còn trong cây hiện tại) | **RESOLVED**: Deleted `mock-dashboard.ts` from `src/`. Purged all simulator buttons, demo switches, fake badges, and technical jargon banners ("100% Real API", "SSR Secure", blocker codes). UI now displays pure operational state with actionable ErrorStates. |
+| **G-06** | Lack of Verifiable Test Suite & Storm Defenses | Tests were shallow unit assertions without verifying browser resilience, storm prevention, or security invariants. | `bff-security.test.ts` (tham chiếu lịch sử; không còn trong cây hiện tại)<br>`storm-and-resilience.test.ts` (tham chiếu lịch sử; không còn trong cây hiện tại) | **RESOLVED**: Added 17 automated tests verifying 10 BFF security rules and 4 storm resilience rules (bounded 0-retry on 503/401/409, 0 unsolicited requests during 60s idle). All 17 pass in < 500ms. |
 
 ---
 
@@ -77,7 +77,7 @@ flowchart TD
 - Placeholders like `https://example.supabase.co` were tolerated or mocked, allowing unauthorized UI access.
 
 #### Implementation Details
-- **File**: [`apps/admin/src/lib/server/session.ts`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/server/session.ts)
+- **File**: [`apps/admin/src/lib/server/session.ts`](src/lib/server/session.ts)
 - Removed all synthetic bearer strings, fallback mock users, and token injections.
 - Fail-closed on missing/unconfigured Supabase (`AUTH_PROVIDER_UNCONFIGURED`) and unreachable PostgreSQL (`AUTH_DATABASE_UNAVAILABLE`).
 - Enforced authoritative role lookup in PostgreSQL `admin_users`: must have `is_active = true` and `role IN ('OWNER', 'ADMIN')`.
@@ -140,7 +140,7 @@ export async function requireSession(cookieHeader?: string | null): Promise<Sess
 - Unallowlisted synthetic routes like `catalog/sync-runs` returned artificial `200 OK []` arrays instead of matching reality.
 
 #### Implementation Details
-- **File**: [`apps/admin/src/app/api/admin/[...path]/route.ts`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/api/admin/[...path]/route.ts)
+- **File**: [`apps/admin/src/app/api/admin/[...path]/route.ts`](src/app/api/admin/[...path]/route.ts)
 - Explicit allowlist map containing exactly 24 endpoints documented in `docs/P07_AUTH_BFF_CONTRACT.md`.
 - Prohibits incoming browser `Authorization` header with HTTP `400 Bad Request` (`BROWSER_AUTHORIZATION_PROHIBITED`).
 - Blocks path traversal strings `..` or `%2e%2e` with HTTP `400 Bad Request` (`INVALID_PATH_TRAVERSAL`).
@@ -260,7 +260,7 @@ function protectMutation(req: NextRequest, cookies: Record<string, string>, requ
 
 #### Implementation Details
 Added 17 automated tests run via `pnpm --filter @sumistore/admin test`:
-- **10 BFF Security Invariant Tests** ([`__tests__/bff-security.test.ts`](file:///e:/phohoccodeshop_bot/apps/admin/__tests__/bff-security.test.ts)):
+- **10 BFF Security Invariant Tests** (`__tests__/bff-security.test.ts` (tham chiếu lịch sử; không còn trong cây hiện tại)):
   1. Anonymous request to protected route returns 401 and `Cache-Control: no-store`.
   2. Browser-supplied `Authorization` header is blocked with 400.
   3. Path traversal attempt `..` is blocked with 400.
@@ -275,7 +275,7 @@ Added 17 automated tests run via `pnpm --filter @sumistore/admin test`:
   11. `salePriceVnd` null renders "Chưa đặt giá", never `0 ₫`.
   12. `supplierBalanceVnd` null renders "Chưa xác minh", never `0 ₫`.
   13. Production bundle scan: `apps/admin/src/**` contains 0 imports of `mock-dashboard`.
-- **4 Storm & Resilience Tests** ([`__tests__/storm-and-resilience.test.ts`](file:///e:/phohoccodeshop_bot/apps/admin/__tests__/storm-and-resilience.test.ts)):
+- **4 Storm & Resilience Tests** (`__tests__/storm-and-resilience.test.ts` (tham chiếu lịch sử; không còn trong cây hiện tại)):
   14. 503 backend error handled cleanly with bounded 0-retry.
   15. 401 unauthenticated handled with 0 retry.
   16. 409 conflict handled with 0 retry.

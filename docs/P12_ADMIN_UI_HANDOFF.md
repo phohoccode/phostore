@@ -2,7 +2,7 @@
 
 - **Người thực hiện:** Gemini (Next.js Admin Dashboard UI/UX)
 - **Ngày hoàn thành:** 07/11/2026
-- **Tham chiếu hợp đồng backend:** [P12_BOT_CONTENT_ADMIN_CONTRACT.md](file:///E:/phohoccodeshop_bot/docs/P12_BOT_CONTENT_ADMIN_CONTRACT.md)
+- **Tham chiếu hợp đồng backend:** [P12_BOT_CONTENT_ADMIN_CONTRACT.md](P12_BOT_CONTENT_ADMIN_CONTRACT.md)
 - **Tình trạng tích hợp:** **HOÀN TOÀN TÍCH HỢP & PASS TẤT CẢ QUALITY GATES**
 
 ---

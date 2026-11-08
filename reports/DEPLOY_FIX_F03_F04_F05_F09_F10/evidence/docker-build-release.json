@@ -1,6 +1,0 @@
-{
-  "command": "docker build --target runtime --tag sumistore-deploy-fix:2026-11-08 .",
-  "startedAt": "2026-11-08T07:57:46.783Z",
-  "finishedAt": "2026-11-08T08:00:27.260Z",
-  "exitCode": 0
-}

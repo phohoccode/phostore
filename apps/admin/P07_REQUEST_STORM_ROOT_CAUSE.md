@@ -77,7 +77,7 @@ We explicitly distinguish three distinct error classes:
 
 ### The Deadly Dependency Chain
 
-Before our fix, every admin page (e.g., [`apps/admin/src/app/orders/page.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/orders/page.tsx)) was structured like this:
+Before our fix, every admin page (e.g., [`apps/admin/src/app/orders/page.tsx`](src/app/orders/page.tsx)) was structured like this:
 
 ```typescript
 // --- BROKEN IMPLEMENTATION (BEFORE) ---
@@ -129,7 +129,7 @@ export default function OrdersPage() {
 We solved the request storm permanently with a 4-layer defense in `apps/admin/**`:
 
 ### Layer 1: Memoized Hook `useAdminDataProvider()`
-Instead of creating instances in the component body, we introduced `useAdminDataProvider()` in [`auth-context.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/auth-context.tsx):
+Instead of creating instances in the component body, we introduced `useAdminDataProvider()` in [`auth-context.tsx`](src/lib/auth-context.tsx):
 ```typescript
 export function useAdminDataProvider(): AdminDataProvider {
   const { csrfToken } = useAuth();
@@ -141,7 +141,7 @@ export function useAdminDataProvider(): AdminDataProvider {
 Because `csrfToken` is stable for the duration of an authenticated session, `dataProvider` never changes across re-renders.
 
 ### Layer 2: `AbortController` Lifecycle Management
-All 8 pages ([`/orders`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/orders/page.tsx), [`/settings`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/settings/page.tsx), [`/`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/page.tsx), [`/customers`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/customers/page.tsx), [`/products`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/products/page.tsx), [`/wallet`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/wallet/page.tsx), [`/payments`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/payments/page.tsx), [`/fulfillment`](file:///e:/phohoccodeshop_bot/apps/admin/src/app/fulfillment/page.tsx)) now manage an `AbortController`:
+All 8 pages ([`/orders`](src/app/orders/page.tsx), [`/settings`](src/app/settings/page.tsx), [`/`](src/app/page.tsx), [`/customers`](src/app/customers/page.tsx), [`/products`](src/app/products/page.tsx), [`/wallet`](src/app/wallet/page.tsx), [`/payments`](src/app/payments/page.tsx), [`/fulfillment`](src/app/fulfillment/page.tsx)) now manage an `AbortController`:
 ```typescript
 useEffect(() => {
   const controller = new AbortController();
@@ -154,7 +154,7 @@ useEffect(() => {
 ```
 
 ### Layer 3: Zero-Retry Policy for Non-Transient Status Codes
-In [`apps/admin/src/lib/admin-data-provider.ts`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/admin-data-provider.ts), bounded retries are strictly enforced:
+In [`apps/admin/src/lib/admin-data-provider.ts`](src/lib/admin-data-provider.ts), bounded retries are strictly enforced:
 - **HTTP 400 (Bad Request)**: 0 retries.
 - **HTTP 401 (Unauthorized)**: 0 retries.
 - **HTTP 403 (Forbidden)**: 0 retries.
@@ -163,7 +163,7 @@ In [`apps/admin/src/lib/admin-data-provider.ts`](file:///e:/phohoccodeshop_bot/a
 - Only raw network timeouts or socket dropouts may perform up to 1 retry with exponential backoff.
 
 ### Layer 4: Stable Single-Trip Authentication Error Handling
-In [`auth-context.tsx`](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/auth-context.tsx), `handleAuthError(err)` handles 401:
+In [`auth-context.tsx`](src/lib/auth-context.tsx), `handleAuthError(err)` handles 401:
 ```typescript
 const handleAuthError = useCallback((err: unknown): boolean => {
   if (err && typeof err === 'object' && 'code' in err && (err as any).code === 'SESSION_REQUIRED') {

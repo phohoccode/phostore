@@ -138,7 +138,7 @@ export interface CatalogSyncInfo {
 ```
 
 ### Interface Data Provider dành cho Codex nối Backend sau:
-Trong file [apps/admin/src/lib/mock-dashboard.ts](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/mock-dashboard.ts), `AdminDataProvider` đã sẵn sàng cho backend adapter:
+Trong file `apps/admin/src/lib/mock-dashboard.ts` (tham chiếu lịch sử; không còn trong cây hiện tại), `AdminDataProvider` đã sẵn sàng cho backend adapter:
 
 ```typescript
 export interface AdminDataProvider {
@@ -168,16 +168,16 @@ export interface AdminDataProvider {
 
 Gemini xác nhận **chỉ chỉnh sửa bên trong thư mục `apps/admin/**`**:
 
-- [apps/admin/src/types/dashboard-view.ts](file:///e:/phohoccodeshop_bot/apps/admin/src/types/dashboard-view.ts): Bổ sung các kiểu dữ liệu mở rộng cho Catalog Sync, Onboarding State và Balance Freshness.
-- [apps/admin/src/lib/formatters.ts](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/formatters.ts): Thêm format thời gian tương đối (`formatRelativeTimeVi`), phân cách hàng nghìn (`formatThousandSeparated`, `parseNumberString`), meta cho `SYNC_STATE_META` và `BALANCE_FRESHNESS_META`.
-- [apps/admin/src/lib/mock-dashboard.ts](file:///e:/phohoccodeshop_bot/apps/admin/src/lib/mock-dashboard.ts): Thêm sản phẩm onboarding mới (`prod-09`), sản phẩm giá vốn tăng (`prod-10`), mock sync catalog và cơ chế giữ số dư cuối cùng khi lỗi.
-- [apps/admin/src/components/ProductPriceDrawer.tsx](file:///e:/phohoccodeshop_bot/apps/admin/src/components/ProductPriceDrawer.tsx): Nâng cấp toàn diện form sửa giá, dirty state check, confirm discard modal, onboarding banner, custom title & description.
-- [apps/admin/src/components/WalletBalanceCard.tsx](file:///e:/phohoccodeshop_bot/apps/admin/src/components/WalletBalanceCard.tsx): Bổ sung freshness status badge, giữ nguyên số dư khi lỗi, thanh công cụ giả lập phản hồi ví.
-- [apps/admin/src/app/products/page.tsx](file:///e:/phohoccodeshop_bot/apps/admin/src/app/products/page.tsx): 4 thẻ KPI kho hàng, thanh đồng bộ với relative time, bộ lọc danh mục/trạng thái/sắp xếp, desktop table & mobile cards.
-- [apps/admin/src/app/wallet/page.tsx](file:///e:/phohoccodeshop_bot/apps/admin/src/app/wallet/page.tsx): Cập nhật tương tác freshness của ví và liên kết cổng đối tác chính thức.
-- [apps/admin/src/app/page.tsx](file:///e:/phohoccodeshop_bot/apps/admin/src/app/page.tsx): Cập nhật widget theo dõi đồng bộ kho và banner số dư thấp.
-- [apps/admin/src/app/settings/page.tsx](file:///e:/phohoccodeshop_bot/apps/admin/src/app/settings/page.tsx): Thêm cấu hình chu kỳ đồng bộ kho định kỳ.
-- [apps/admin/P02_UI_HANDOFF.md](file:///e:/phohoccodeshop_bot/apps/admin/P02_UI_HANDOFF.md): Tài liệu bàn giao kỹ thuật P02.
+- [apps/admin/src/types/dashboard-view.ts](src/types/dashboard-view.ts): Bổ sung các kiểu dữ liệu mở rộng cho Catalog Sync, Onboarding State và Balance Freshness.
+- [apps/admin/src/lib/formatters.ts](src/lib/formatters.ts): Thêm format thời gian tương đối (`formatRelativeTimeVi`), phân cách hàng nghìn (`formatThousandSeparated`, `parseNumberString`), meta cho `SYNC_STATE_META` và `BALANCE_FRESHNESS_META`.
+- `apps/admin/src/lib/mock-dashboard.ts` (tham chiếu lịch sử; không còn trong cây hiện tại): Thêm sản phẩm onboarding mới (`prod-09`), sản phẩm giá vốn tăng (`prod-10`), mock sync catalog và cơ chế giữ số dư cuối cùng khi lỗi.
+- [apps/admin/src/components/ProductPriceDrawer.tsx](src/components/ProductPriceDrawer.tsx): Nâng cấp toàn diện form sửa giá, dirty state check, confirm discard modal, onboarding banner, custom title & description.
+- [apps/admin/src/components/WalletBalanceCard.tsx](src/components/WalletBalanceCard.tsx): Bổ sung freshness status badge, giữ nguyên số dư khi lỗi, thanh công cụ giả lập phản hồi ví.
+- [apps/admin/src/app/products/page.tsx](src/app/products/page.tsx): 4 thẻ KPI kho hàng, thanh đồng bộ với relative time, bộ lọc danh mục/trạng thái/sắp xếp, desktop table & mobile cards.
+- [apps/admin/src/app/wallet/page.tsx](src/app/wallet/page.tsx): Cập nhật tương tác freshness của ví và liên kết cổng đối tác chính thức.
+- [apps/admin/src/app/page.tsx](src/app/page.tsx): Cập nhật widget theo dõi đồng bộ kho và banner số dư thấp.
+- [apps/admin/src/app/settings/page.tsx](src/app/settings/page.tsx): Thêm cấu hình chu kỳ đồng bộ kho định kỳ.
+- [apps/admin/P02_UI_HANDOFF.md](P02_UI_HANDOFF.md): Tài liệu bàn giao kỹ thuật P02.
 
 ---
 
