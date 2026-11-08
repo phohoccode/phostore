@@ -114,6 +114,9 @@ function getDatabasePool(): ReturnType<typeof createRuntimePool> | null {
       max: 5,
       connectionTimeoutMillis: 2000,
     });
+    cachedPool.on('error', () =>
+      console.error(JSON.stringify({ service: 'admin-session', code: 'DB_UNAVAILABLE' })),
+    );
     return cachedPool;
   } catch {
     return null;

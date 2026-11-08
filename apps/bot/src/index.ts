@@ -6,13 +6,24 @@ import {
   BotContentStore,
   BotContentCache,
 } from '@sumistore/customer';
-import { createRuntimePool, describeDatabase } from '@sumistore/database';
+import {
+  createRuntimePool,
+  describeDatabase,
+  createDatabaseReadiness,
+  writeRuntimeHealth,
+} from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
 import { pollingLock } from './polling-lock.js';
 import { createPaymentRuntime } from '@sumistore/payments';
 
 loadEnvFile();
+await writeRuntimeHealth({
+  service: 'bot',
+  ready: false,
+  status: 'NOT_READY',
+  capabilities: { polling: 'DISABLED' },
+});
 let pool: ReturnType<typeof createRuntimePool> | undefined;
 try {
   const env = parseEnv();
@@ -65,7 +76,21 @@ try {
   const copyCache = pool
     ? new BotContentCache(new BotContentStore(pool, copyDefaults), copyDefaults)
     : undefined;
+  const checkReady = pool ? createDatabaseReadiness(pool, { role: 'bot' }) : undefined;
   await runBot({
+    ...(pool
+      ? {
+          pollingHealth: async (ready: boolean) => {
+            if (ready) await checkReady?.();
+            await writeRuntimeHealth({
+              service: 'bot',
+              ready,
+              status: ready ? 'READY' : 'NOT_READY',
+              capabilities: { polling: ready ? 'READY' : 'DISABLED' },
+            });
+          },
+        }
+      : {}),
     ...(copyCache ? { loadContent: () => copyCache.get() } : {}),
     token: env.TELEGRAM_BOT_TOKEN ?? '',
     pollingEnabled: env.BOT_POLLING_ENABLED,
@@ -114,9 +139,11 @@ try {
       service: 'bot',
       status: 'startup_failed',
       reason:
-        error instanceof Error && error.message === 'DB_SCHEMA_OUTDATED'
-          ? 'DB_SCHEMA_OUTDATED: run pnpm db:where, then pnpm db:migrate before starting the Bot'
-          : 'Check local DB, test allowlist, callback secret, polling mode and credentials locally',
+        error instanceof Error && /^TELEGRAM_[A-Z_]+$/.test(error.message)
+          ? error.message
+          : error instanceof Error && error.message === 'DB_SCHEMA_OUTDATED'
+            ? 'DB_SCHEMA_OUTDATED: run pnpm db:where, then pnpm db:migrate before starting the Bot'
+            : 'Check local DB, test allowlist, callback secret, polling mode and credentials locally',
     }),
   );
   process.exitCode = 1;

@@ -6,7 +6,7 @@ import {
   customerFrontendOrigin,
 } from '@sumistore/customer';
 import { createRuntimePool } from '@sumistore/database/pool';
-import { decryptUtf8 } from '@sumistore/security';
+import { decryptUtf8, loadFulfillmentKeyring, fulfillmentKey } from '@sumistore/security';
 import { planZipDelivery, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
 import { config } from 'dotenv';
 import { existsSync } from 'node:fs';
@@ -36,7 +36,12 @@ const cookieOptions = () => ({
 });
 function access() {
   const origin = customerFrontendOrigin(process.env.CUSTOMER_WEB_BASE_URL);
-  pool ??= createRuntimePool(process.env, { allowExitOnIdle: true, idleTimeoutMillis: 1000 });
+  if (!pool) {
+    pool = createRuntimePool(process.env, { allowExitOnIdle: true, idleTimeoutMillis: 1000 });
+    pool.on('error', () =>
+      console.error(JSON.stringify({ service: 'customer', code: 'DB_UNAVAILABLE' })),
+    );
+  }
   return new CustomerOrderAccess(pool, origin, process.env.STORE_SUPPORT_TEXT || undefined);
 }
 function csrf(request: NextRequest) {
@@ -158,11 +163,7 @@ export function customerDownload(request: NextRequest, code: string) {
     csrf(request);
     if (!(await hasNoBody(request))) throw new CustomerAccessError('FORBIDDEN');
     const doc = await access().download(session(request), code, (order, f) => {
-      if (
-        f.key_version !== (process.env.FULFILLMENT_ENCRYPTION_KEY_VERSION || 'v1') ||
-        !process.env.FULFILLMENT_ENCRYPTION_KEY_BASE64
-      )
-        throw new Error('KEY_UNAVAILABLE');
+      const { keyring } = loadFulfillmentKeyring(process.env);
       const items: unknown = JSON.parse(
         decryptUtf8(
           {
@@ -171,7 +172,7 @@ export function customerDownload(request: NextRequest, code: string) {
             authTag: f.auth_tag.toString('base64'),
             keyVersion: f.key_version,
           },
-          process.env.FULFILLMENT_ENCRYPTION_KEY_BASE64,
+          fulfillmentKey(keyring, f.key_version),
           `${order.id}:${order.owner_telegram_snapshot}`,
         ),
       );

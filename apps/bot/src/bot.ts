@@ -36,6 +36,7 @@ export type BotRuntimeOptions = {
   payments?: PaymentEngine;
   orderLinks?: (owner: string, publicCodes: string[]) => Promise<Record<string, string>>;
   loadContent?: () => Promise<BotContentValues>;
+  pollingHealth?: (ready: boolean) => Promise<void>;
 };
 export type BotRuntime = { bot: Bot; startPolling: () => Promise<void>; stopPolling: () => void };
 export const defaultContent: ui.StoreContent = {
@@ -85,8 +86,12 @@ async function render(
         error.description.includes('message is not modified')
       )
         return;
-      if (!(error instanceof GrammyError && error.error_code === 400 &&
-        /message.*(edit|not found)|no text in the message/i.test(error.description))) throw error;
+      if (!(
+        error instanceof GrammyError &&
+        error.error_code === 400 &&
+        /message.*(edit|not found)|no text in the message/i.test(error.description)
+      ))
+        throw error;
     }
   }
   await telegramPresentation(screen.keyboard, (markup) =>
@@ -499,19 +504,15 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         throw new Error('Polling requires database repository and consumer lock');
       if (running) throw new Error('Polling is already running');
       running = true;
+      controller = new AbortController();
       let release: (() => Promise<void>) | undefined;
       try {
+        await options.pollingHealth?.(false);
         release = await options.acquirePolling?.();
         await bot.init();
         const webhook = await bot.api.getWebhookInfo();
-        if (webhook.url) throw new Error('Telegram webhook is active; refusing to start polling');
-        // Runtime content is saved independently of the explicit, audited Admin sync.
-        if (!options.loadContent) await registerMenu(bot);
-        else
-          await telegramCall(() =>
-            bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }),
-          );
-        controller = new AbortController();
+        if (webhook.url) throw new Error('TELEGRAM_WEBHOOK_CONFLICT');
+        // Menu changes belong to the explicit audited Admin sync, never startup.
         let offset: number | undefined;
         let failures = 0;
         console.log(
@@ -535,27 +536,40 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
                   );
               });
             }
-            const updates = await bot.api.getUpdates({
-              timeout: 25,
-              allowed_updates: ['message', 'callback_query'],
-              ...(offset === undefined ? {} : { offset }),
-            });
+            const updates = await bot.api.getUpdates(
+              {
+                timeout: 25,
+                allowed_updates: ['message', 'callback_query'],
+                ...(offset === undefined ? {} : { offset }),
+              },
+              controller.signal as Parameters<typeof bot.api.getUpdates>[1],
+            );
             failures = 0;
+            await options.pollingHealth?.(true);
             for (const update of updates) {
               if (controller.signal.aborted) break;
               await bot.handleUpdate(update);
               offset = update.update_id + 1;
+              await options.pollingHealth?.(true);
             }
           } catch (error) {
             if (controller.signal.aborted) break;
             if (error instanceof GrammyError && [401, 403, 409].includes(error.error_code))
-              throw new Error('Telegram polling authorization or consumer conflict');
-            if (++failures > 3) throw new Error('Telegram polling unavailable');
-            await delay(1000 * failures, undefined, { signal: controller.signal }).catch(() => {});
+              throw new Error('TELEGRAM_POLLING_CONFLICT_OR_UNAUTHORIZED');
+            await options.pollingHealth?.(false);
+            if (++failures > 3) throw new Error('TELEGRAM_POLLING_UNAVAILABLE');
+            const retrySeconds =
+              error instanceof GrammyError && error.error_code === 429
+                ? Math.min(300, Math.max(1, error.parameters.retry_after ?? failures))
+                : failures;
+            await delay(1000 * retrySeconds, undefined, { signal: controller.signal }).catch(
+              () => {},
+            );
           }
         }
       } finally {
         running = false;
+        await options.pollingHealth?.(false).catch(() => {});
         await release?.();
       }
     },

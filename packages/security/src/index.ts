@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+export { loadFulfillmentKeyring, fulfillmentKey } from './fulfillment-keyring.js';
 
 export type EncryptedValue = {
   ciphertext: string;

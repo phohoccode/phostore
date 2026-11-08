@@ -31,6 +31,9 @@
       "@sumistore/database/pool": [
         "../../packages/database/dist/pool.js"
       ],
+      "@sumistore/database/readiness": [
+        "../../packages/database/dist/readiness.js"
+      ],
       "@sumistore/admin-server": [
         "../../packages/admin-server/dist/index.js"
       ],

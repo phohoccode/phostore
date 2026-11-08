@@ -517,17 +517,22 @@ export class FulfillmentEngine {
         if (this.options.mode === 'LIVE') {
           // Keyed fingerprints, not plaintext or dictionary-attackable hashes.
           for (const item of result.items) {
-            const fingerprint = createHmac(
-              'sha256',
-              Buffer.from(this.options.keyring[this.options.currentKeyVersion]!, 'base64'),
-            )
-              .update(item)
-              .digest('hex');
-            const inserted = await c.query(
-              'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING order_id',
-              [fingerprint, claim.orderId],
-            );
-            if (!inserted.rowCount) throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
+            // Rotation must not reset duplicate-entitlement detection. Shared retained keys
+            // fence mixed-version workers; insert in stable order to avoid lock inversion.
+            const fingerprints = [
+              ...new Set(
+                Object.values(this.options.keyring).map((key) =>
+                  createHmac('sha256', Buffer.from(key, 'base64')).update(item).digest('hex'),
+                ),
+              ),
+            ].sort();
+            for (const fingerprint of fingerprints) {
+              const inserted = await c.query(
+                'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING order_id',
+                [fingerprint, claim.orderId],
+              );
+              if (!inserted.rowCount) throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
+            }
           }
         }
         const parts: DeliveryPart[] =

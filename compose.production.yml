@@ -5,10 +5,10 @@ services:
       dockerfile: Dockerfile
       target: runtime
     restart: unless-stopped
-    command: ["node", "apps/api/dist/index.js"]
+    command: ['node', 'apps/api/dist/index.js']
     environment:
       NODE_ENV: production
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       API_HOST: 0.0.0.0
       API_PORT: 3001
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
@@ -36,6 +36,8 @@ services:
       SUPPLIER_DATA_MAX_AGE_SECONDS: ${SUPPLIER_DATA_MAX_AGE_SECONDS:-60}
       SUPPLIER_LOW_BALANCE_THRESHOLD_VND: ${SUPPLIER_LOW_BALANCE_THRESHOLD_VND:-100000}
       PAYMENT_RUNTIME_MODE: ${PAYMENT_RUNTIME_MODE:-disabled}
+      BOT_CALLBACK_SECRET: ${BOT_CALLBACK_SECRET:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       PAYOS_BASE_URL: ${PAYOS_BASE_URL:-https://api-merchant.payos.vn}
       PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
       PAYOS_API_KEY: ${PAYOS_API_KEY:-}
@@ -46,12 +48,19 @@ services:
       PAYOS_REQUEST_TIMEOUT_MS: ${PAYOS_REQUEST_TIMEOUT_MS:-10000}
       PAYOS_MAX_RETRIES: ${PAYOS_MAX_RETRIES:-0}
       SALES_MAINTENANCE: ${SALES_MAINTENANCE:-true}
-    expose: ["3001"]
+    expose: ['3001']
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/ready',{signal:AbortSignal.timeout(3000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 6
+      start_period: 30s
     networks: [internal]
 
   admin:
@@ -60,18 +69,22 @@ services:
       dockerfile: Dockerfile
       target: runtime
     restart: unless-stopped
-    command: ["pnpm", "--filter", "@sumistore/admin", "start"]
+    working_dir: /app/apps/admin
+    command: ['node', 'node_modules/next/dist/bin/next', 'start', '-p', '3000']
     environment:
       NODE_ENV: production
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       ADMIN_API_ORIGIN: http://api:3001
       CUSTOMER_WEB_BASE_URL: ${CUSTOMER_WEB_BASE_URL:-}
       INTERNAL_API_BASE_URL: http://api:3001
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      FULFILLMENT_ENCRYPTION_KEY_BASE64: ${FULFILLMENT_ENCRYPTION_KEY_BASE64:-}
+      FULFILLMENT_ENCRYPTION_KEY_VERSION: ${FULFILLMENT_ENCRYPTION_KEY_VERSION:-v1}
+      FULFILLMENT_KEYRING_FILE: ${FULFILLMENT_KEYRING_FILE:-}
       ADMIN_SESSION_ENCRYPTION_KEY_BASE64: ${ADMIN_SESSION_ENCRYPTION_KEY_BASE64:?set ADMIN_SESSION_ENCRYPTION_KEY_BASE64}
       ADMIN_SESSION_TTL_SECONDS: ${ADMIN_SESSION_TTL_SECONDS:-3600}
       ADMIN_SESSION_COOKIE_NAME: ${ADMIN_SESSION_COOKIE_NAME:-sumistore_admin_sid}
-      ADMIN_SESSION_SECURE_COOKIE: "true"
+      ADMIN_SESSION_SECURE_COOKIE: 'true'
       ADMIN_ALLOWED_ORIGINS: ${ADMIN_ALLOWED_ORIGINS:?set ADMIN_ALLOWED_ORIGINS}
       SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
       NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
@@ -79,9 +92,15 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    expose: ["3000"]
+    expose: ['3000']
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -93,11 +112,16 @@ services:
       dockerfile: Dockerfile
       target: runtime
     restart: unless-stopped
-    command: ["node", "apps/worker/dist/index.js"]
+    command: ['node', 'apps/worker/dist/index.js']
     environment:
       NODE_ENV: production
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      PURCHASE_RUNTIME_MODE: ${PURCHASE_RUNTIME_MODE:-disabled}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      FULFILLMENT_ENCRYPTION_KEY_BASE64: ${FULFILLMENT_ENCRYPTION_KEY_BASE64:-}
+      FULFILLMENT_ENCRYPTION_KEY_VERSION: ${FULFILLMENT_ENCRYPTION_KEY_VERSION:-v1}
+      FULFILLMENT_KEYRING_FILE: ${FULFILLMENT_KEYRING_FILE:-}
       LIVE_READ_ONLY_CONSENT: ${LIVE_READ_ONLY_CONSENT:-false}
       SUMISTORE_BASE_URL: ${SUMISTORE_BASE_URL:-https://sumistore.me}
       SUMISTORE_PARTNER_API_KEY: ${SUMISTORE_PARTNER_API_KEY:-}
@@ -112,6 +136,13 @@ services:
       SUPPLIER_LOW_BALANCE_THRESHOLD_VND: ${SUPPLIER_LOW_BALANCE_THRESHOLD_VND:-100000}
       WORKER_LEASE_SECONDS: ${WORKER_LEASE_SECONDS:-60}
       WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-15}
+    healthcheck:
+      test: ['CMD', 'node', 'apps/worker/dist/health.js']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    stop_grace_period: 60s
     networks: [internal]
 
   # Keep one active Telegram consumer per bot token. Enable only after operator review.
@@ -121,17 +152,35 @@ services:
       context: .
       dockerfile: Dockerfile
       target: runtime
-    restart: unless-stopped
-    command: ["node", "apps/bot/dist/index.js"]
+    restart: 'on-failure:5'
+    command: ['node', 'apps/bot/dist/index.js']
     environment:
       NODE_ENV: production
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-production}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
-      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN}
-      TELEGRAM_UPDATE_MODE: ${TELEGRAM_UPDATE_MODE:-webhook}
-      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
-      BOT_POLLING_ENABLED: "false"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_UPDATE_MODE: ${TELEGRAM_UPDATE_MODE:-polling}
+      BOT_POLLING_ENABLED: ${BOT_POLLING_ENABLED:-false}
+      BOT_CALLBACK_SECRET: ${BOT_CALLBACK_SECRET:-}
+      BOT_TEST_MODE: ${BOT_TEST_MODE:-false}
+      BOT_TEST_USER_IDS: ${BOT_TEST_USER_IDS:-}
+      PAYMENT_RUNTIME_MODE: ${PAYMENT_RUNTIME_MODE:-disabled}
+      PAYOS_BASE_URL: ${PAYOS_BASE_URL:-https://api-merchant.payos.vn}
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      PAYOS_WEBHOOK_URL: ${PAYOS_WEBHOOK_URL:-}
+      PAYMENT_RETURN_URL: ${PAYMENT_RETURN_URL:-}
+      PAYMENT_CANCEL_URL: ${PAYMENT_CANCEL_URL:-}
+      SALES_MAINTENANCE: ${SALES_MAINTENANCE:-true}
       CUSTOMER_WEB_BASE_URL: ${CUSTOMER_WEB_BASE_URL:-}
+    healthcheck:
+      test: ['CMD', 'node', 'apps/bot/dist/health.js']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    stop_grace_period: 60s
     networks: [internal]
 
   nginx:
@@ -141,7 +190,7 @@ services:
       admin:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8080:80"
+      - '127.0.0.1:8080:80'
     volumes:
       - ./deploy/nginx.production.conf:/etc/nginx/conf.d/default.conf:ro
     networks: [internal]

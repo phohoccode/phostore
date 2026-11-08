@@ -1,0 +1,212 @@
+[
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:17:01.289Z",
+    "finishedAt": "2026-11-08T07:17:22.529Z",
+    "exitCode": 2
+  },
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:17:40.216Z",
+    "finishedAt": "2026-11-08T07:17:48.808Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:17:48.808Z",
+    "finishedAt": "2026-11-08T07:17:53.984Z",
+    "exitCode": 1
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:19:07.662Z",
+    "finishedAt": "2026-11-08T07:19:12.996Z",
+    "exitCode": 1
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:19:23.462Z",
+    "finishedAt": "2026-11-08T07:19:27.642Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T07:19:27.643Z",
+    "finishedAt": "2026-11-08T07:19:58.502Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm test",
+    "startedAt": "2026-11-08T07:19:58.503Z",
+    "finishedAt": "2026-11-08T07:20:02.104Z",
+    "exitCode": 1
+  },
+  {
+    "command": "pnpm test",
+    "startedAt": "2026-11-08T07:22:18.573Z",
+    "finishedAt": "2026-11-08T07:24:02.794Z",
+    "exitCode": 1
+  },
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:27:01.847Z",
+    "finishedAt": "2026-11-08T07:27:10.357Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:27:10.358Z",
+    "finishedAt": "2026-11-08T07:27:16.000Z",
+    "exitCode": 1
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:28:28.364Z",
+    "finishedAt": "2026-11-08T07:28:33.567Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T07:28:33.568Z",
+    "finishedAt": "2026-11-08T07:29:03.205Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm test",
+    "startedAt": "2026-11-08T07:29:03.207Z",
+    "finishedAt": "2026-11-08T07:30:53.343Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:36:19.962Z",
+    "finishedAt": "2026-11-08T07:36:35.382Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:36:35.383Z",
+    "finishedAt": "2026-11-08T07:36:40.874Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T07:36:40.875Z",
+    "finishedAt": "2026-11-08T07:36:51.050Z",
+    "exitCode": 1
+  },
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:37:20.605Z",
+    "finishedAt": "2026-11-08T07:37:27.217Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:37:27.218Z",
+    "finishedAt": "2026-11-08T07:37:33.423Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T07:37:33.429Z",
+    "finishedAt": "2026-11-08T07:38:13.256Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:39:40.625Z",
+    "finishedAt": "2026-11-08T07:39:51.309Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:39:51.317Z",
+    "finishedAt": "2026-11-08T07:40:06.656Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T07:40:06.664Z",
+    "finishedAt": "2026-11-08T07:41:14.458Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm test",
+    "startedAt": "2026-11-08T07:41:14.459Z",
+    "finishedAt": "2026-11-08T07:43:30.472Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:44:18.753Z",
+    "finishedAt": "2026-11-08T07:44:25.070Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:44:25.071Z",
+    "finishedAt": "2026-11-08T07:44:31.425Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T07:44:31.426Z",
+    "finishedAt": "2026-11-08T07:45:30.995Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm test",
+    "startedAt": "2026-11-08T07:45:30.996Z",
+    "finishedAt": "2026-11-08T07:47:38.566Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:48:58.400Z",
+    "finishedAt": "2026-11-08T07:49:03.586Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:49:03.587Z",
+    "finishedAt": "2026-11-08T07:49:09.687Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T07:49:09.690Z",
+    "finishedAt": "2026-11-08T07:49:51.567Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm test",
+    "startedAt": "2026-11-08T07:49:51.568Z",
+    "finishedAt": "2026-11-08T07:51:36.427Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm typecheck",
+    "startedAt": "2026-11-08T07:56:58.509Z",
+    "finishedAt": "2026-11-08T07:57:12.736Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm lint",
+    "startedAt": "2026-11-08T07:57:12.737Z",
+    "finishedAt": "2026-11-08T07:57:17.079Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm build",
+    "startedAt": "2026-11-08T07:57:17.080Z",
+    "finishedAt": "2026-11-08T07:57:43.057Z",
+    "exitCode": 0
+  },
+  {
+    "command": "pnpm test",
+    "startedAt": "2026-11-08T07:57:43.058Z",
+    "finishedAt": "2026-11-08T07:59:36.540Z",
+    "exitCode": 0
+  }
+]

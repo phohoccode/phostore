@@ -33,9 +33,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
 
-COPY --from=build /app /app
-RUN addgroup -S app && adduser -S -G app app \
-  && chown -R app:app /app
+RUN addgroup -S app && adduser -S -G app app
+COPY --from=build --chown=app:app /app /app
 USER app
 
 # Compose supplies the service command. No migration is run during image start.

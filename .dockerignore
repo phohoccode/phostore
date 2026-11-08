@@ -12,3 +12,11 @@ dist
 coverage
 tmp
 *.tsbuildinfo
+**/.next-*
+reports
+tests
+**/*.test.ts
+**/__tests__
+**/secrets
+**/*.key
+**/*.pem

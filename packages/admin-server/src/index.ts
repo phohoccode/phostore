@@ -172,7 +172,9 @@ const publishReasonCodes = new Set([
 ]);
 function safePublishReasonCodes(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === 'string' && publishReasonCodes.has(item));
+  return value.filter(
+    (item): item is string => typeof item === 'string' && publishReasonCodes.has(item),
+  );
 }
 
 function validateOrigin(origin: string): URL {
@@ -183,7 +185,11 @@ function validateOrigin(origin: string): URL {
     throw new Error('ADMIN_API_ORIGIN_INVALID');
   }
   const local = new Set(['localhost', '127.0.0.1', '[::1]']);
-  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local.has(url.hostname)))
+  const composeApi = url.hostname === 'api' && url.port === '3001' && url.pathname === '/';
+  if (
+    url.protocol !== 'https:' &&
+    !(url.protocol === 'http:' && (local.has(url.hostname) || composeApi))
+  )
     throw new Error('ADMIN_API_ORIGIN_MUST_BE_HTTPS');
   if (url.username || url.password || url.search || url.hash)
     throw new Error('ADMIN_API_ORIGIN_MUST_NOT_CONTAIN_CREDENTIALS');
@@ -312,7 +318,9 @@ export class AdminServerClient {
       }
       const error = typeof parsed.error === 'string' ? parsed.error : parsed.error?.code;
       const reasonCodes =
-        error === 'PUBLISH_VALIDATION_FAILED' && typeof parsed.error === 'object' && parsed.error !== null
+        error === 'PUBLISH_VALIDATION_FAILED' &&
+        typeof parsed.error === 'object' &&
+        parsed.error !== null
           ? safePublishReasonCodes(parsed.error.reasonCodes)
           : [];
       if (response.status === 401)
@@ -397,10 +405,20 @@ export class AdminServerClient {
     return this.get(`/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}`);
   }
   async manualReviewFulfillment(id: string): Promise<{ review: boolean }> {
-    return this.request('POST', `/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}/manual-review`, undefined, {});
+    return this.request(
+      'POST',
+      `/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}/manual-review`,
+      undefined,
+      {},
+    );
   }
   async retryFulfillmentDelivery(id: string): Promise<{ queued: boolean }> {
-    return this.request('POST', `/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}/retry-delivery`, undefined, {});
+    return this.request(
+      'POST',
+      `/admin/fulfillment/${safePathSegment(id, 'FULFILLMENT_ID')}/retry-delivery`,
+      undefined,
+      {},
+    );
   }
   async getFulfillmentHealth(): Promise<FulfillmentHealth> {
     return this.get('/admin/fulfillment/health');
@@ -417,14 +435,25 @@ export class AdminServerClient {
   async getOrder(id: string): Promise<AdminOrderDetail> {
     return this.get(`/admin/orders/${safePathSegment(id, 'ORDER_ID')}`);
   }
-  async listOrderResolutions(input: { status?: string; page?: number; limit?: number; overdue?: boolean } = {}): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }> {
+  async listOrderResolutions(
+    input: { status?: string; page?: number; limit?: number; overdue?: boolean } = {},
+  ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }> {
     return this.get(`/admin/order-resolutions${queryString(input)}`);
   }
   async getOrderResolution(id: string): Promise<AdminOrderResolutionDto> {
     return this.get(`/admin/order-resolutions/${safePathSegment(id, 'ORDER_ID')}`);
   }
-  async updateOrderResolution(id: string, action: string, input: { revision: number; reference?: string; hash?: string }): Promise<AdminOrderResolutionDto> {
-    return this.request('POST', `/admin/order-resolutions/${safePathSegment(id, 'ORDER_ID')}/${safeResolutionAction(action)}`, undefined, input);
+  async updateOrderResolution(
+    id: string,
+    action: string,
+    input: { revision: number; reference?: string; hash?: string },
+  ): Promise<AdminOrderResolutionDto> {
+    return this.request(
+      'POST',
+      `/admin/order-resolutions/${safePathSegment(id, 'ORDER_ID')}/${safeResolutionAction(action)}`,
+      undefined,
+      input,
+    );
   }
   async listCustomers(input: AdminCustomerListQuery = {}): Promise<AdminCustomerPage> {
     return this.get(`/admin/customers${queryString(input)}`);
@@ -435,30 +464,47 @@ export class AdminServerClient {
   async getOverview(input: AdminOverviewQuery = {}): Promise<AdminOverviewDto> {
     return this.get(`/admin/overview${queryString(input)}`);
   }
-  async getRevenueTimeline(range: string = 'today'): Promise<import('@sumistore/contracts').OverviewTimeline> {
+  async getRevenueTimeline(
+    range: string = 'today',
+  ): Promise<import('@sumistore/contracts').OverviewTimeline> {
     return this.get(`/admin/overview/revenue-timeline${queryString({ range })}`);
   }
   async getSettings(): Promise<AdminSettingsDto> {
     return this.get('/admin/settings');
   }
-  async getBotContent(): Promise<import('@sumistore/contracts').BotContentDto> { return this.get('/admin/bot-content'); }
-  async getBotCommands(): Promise<import('@sumistore/contracts').BotCommandsDto> { return this.get('/admin/bot-commands'); }
-  async updateBotContent(input: import('@sumistore/contracts').BotContentPatch): Promise<import('@sumistore/contracts').BotContentDto> {
+  async getBotContent(): Promise<import('@sumistore/contracts').BotContentDto> {
+    return this.get('/admin/bot-content');
+  }
+  async getBotCommands(): Promise<import('@sumistore/contracts').BotCommandsDto> {
+    return this.get('/admin/bot-commands');
+  }
+  async updateBotContent(
+    input: import('@sumistore/contracts').BotContentPatch,
+  ): Promise<import('@sumistore/contracts').BotContentDto> {
     return this.request('PATCH', '/admin/bot-content', undefined, input);
   }
-  async resetBotContent(input: import('@sumistore/contracts').BotContentReset): Promise<import('@sumistore/contracts').BotContentDto> {
+  async resetBotContent(
+    input: import('@sumistore/contracts').BotContentReset,
+  ): Promise<import('@sumistore/contracts').BotContentDto> {
     return this.request('POST', '/admin/bot-content/reset', undefined, input);
   }
-  async previewBotContent(input: import('@sumistore/contracts').BotContentPreview): Promise<{ example: true; label: string; parseMode: 'plain_text'; text: string }> {
+  async previewBotContent(
+    input: import('@sumistore/contracts').BotContentPreview,
+  ): Promise<{ example: true; label: string; parseMode: 'plain_text'; text: string }> {
     return this.request('POST', '/admin/bot-content/preview', undefined, input);
   }
-  async syncBotCommands(input: { revision: number }): Promise<import('@sumistore/contracts').BotCommandsDto> {
+  async syncBotCommands(input: {
+    revision: number;
+  }): Promise<import('@sumistore/contracts').BotCommandsDto> {
     return this.request('POST', '/admin/bot-commands/sync', undefined, input, 30000);
   }
   async updateSettings(patch: AdminSettingsPatch): Promise<AdminSettingsDto> {
     if (typeof patch.salesMaintenance !== 'boolean')
       throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
-    if (patch.catalogSyncIntervalSeconds !== undefined && ![0, 300, 600, 900, 1800, 3600].includes(patch.catalogSyncIntervalSeconds))
+    if (
+      patch.catalogSyncIntervalSeconds !== undefined &&
+      ![0, 300, 600, 900, 1800, 3600].includes(patch.catalogSyncIntervalSeconds)
+    )
       throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
     return this.request('PATCH', '/admin/settings', undefined, patch);
   }

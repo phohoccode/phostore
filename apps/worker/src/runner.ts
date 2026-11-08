@@ -20,6 +20,7 @@ export type RunnerOptions = {
   pollMs?: number;
   liveFulfillmentOnly?: boolean;
   beforeTick?: () => Promise<unknown>;
+  onProgress?: (healthy: boolean) => void;
 };
 export function createWorkerRunner(options: RunnerOptions) {
   const leaseSeconds = options.leaseSeconds ?? 60;
@@ -32,6 +33,7 @@ export function createWorkerRunner(options: RunnerOptions) {
   async function tick(): Promise<boolean> {
     await options.beforeTick?.();
     await recoverExpiredJobs(options.pool);
+    options.onProgress?.(true);
     if (!kinds.length || controller.signal.aborted) return false;
     const job = await claimJob(
       options.pool,
@@ -46,9 +48,11 @@ export function createWorkerRunner(options: RunnerOptions) {
       void heartbeat(options.pool, job, leaseSeconds)
         .then((ok) => {
           if (!ok) fenceLost = true;
+          options.onProgress?.(ok);
         })
         .catch(() => {
           fenceLost = true;
+          options.onProgress?.(false);
         });
     }, heartbeatSeconds * 1000);
     try {

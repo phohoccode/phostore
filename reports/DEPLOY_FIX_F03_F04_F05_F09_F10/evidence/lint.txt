@@ -1,0 +1,3 @@
+
+> sumistore-telegram-bot@0.1.0 lint E:\phohoccodeshop_bot
+> eslint apps/api apps/bot apps/worker packages tests --no-error-on-unmatched-pattern

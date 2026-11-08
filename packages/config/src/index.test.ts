@@ -106,6 +106,7 @@ describe('configuration', () => {
       expect(() => parseEnv(input)).toThrow();
     const env = parseEnv({
       BOT_POLLING_ENABLED: 'true',
+      TELEGRAM_BOT_TOKEN: '12345:ISOLATED_CONFIG_ONLY',
       BOT_TEST_MODE: 'true',
       BOT_TEST_USER_IDS: '101,202',
       BOT_CALLBACK_SECRET: 'test-only-at-least-32-characters-secret',
@@ -114,6 +115,7 @@ describe('configuration', () => {
     expect(
       parseEnv({
         BOT_POLLING_ENABLED: 'true',
+        TELEGRAM_BOT_TOKEN: '12345:ISOLATED_CONFIG_ONLY',
         BOT_CALLBACK_SECRET: 'live-secret-at-least-32-characters',
       }).BOT_TEST_MODE,
     ).toBe(false);

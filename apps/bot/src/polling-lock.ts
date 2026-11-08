@@ -11,7 +11,7 @@ export async function pollingLock(pool: Pool, token: string): Promise<() => Prom
   const client = await pool.connect();
   try {
     const row = await client.query('SELECT pg_try_advisory_lock($1::bigint) AS acquired', [key]);
-    if (!row.rows[0]?.acquired) throw new Error('Telegram consumer already running');
+    if (!row.rows[0]?.acquired) throw new Error('TELEGRAM_CONSUMER_ALREADY_RUNNING');
   } catch (error) {
     client.release();
     throw error;

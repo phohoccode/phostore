@@ -6,16 +6,18 @@ import {
 import { LivePartnerPurchaseProvider, type SumistoreClient } from '@sumistore/sumistore';
 import type { AppEnv } from '@sumistore/config';
 import type { Pool, ClaimedJob } from '@sumistore/database';
+import { loadFulfillmentKeyring, fulfillmentKey, decryptUtf8 } from '@sumistore/security';
 
 /** Construction checks capabilities only. Never calls an external API at startup. */
 export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?: SumistoreClient) {
+  if (env.PURCHASE_RUNTIME_MODE === 'test') throw new Error('FULFILLMENT_TEST_HARNESS_REQUIRED');
   if (env.PURCHASE_RUNTIME_MODE !== 'live') return undefined;
   if (
     !client ||
     !env.SUMISTORE_PARTNER_API_KEY ||
     /^(replace_me|placeholder|<)/i.test(env.SUMISTORE_PARTNER_API_KEY) ||
     !env.TELEGRAM_BOT_TOKEN ||
-    !env.FULFILLMENT_ENCRYPTION_KEY_BASE64
+    (!env.FULFILLMENT_ENCRYPTION_KEY_BASE64 && !env.FULFILLMENT_KEYRING_FILE)
   )
     throw new Error('FULFILLMENT_LIVE_CONFIG_INVALID');
   const schema = (
@@ -28,20 +30,37 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
     "SELECT count(*)::int n FROM pg_attribute WHERE attrelid=to_regclass('recovery_notifications') AND attname IN ('telegram_message_id','recipient_telegram_snapshot','dispatch_started_at') AND NOT attisdropped",
   );
   if (notificationSchema.rows[0]?.n !== 3) throw new Error('FULFILLMENT_SCHEMA_OUTDATED');
-  const keyVersion = env.FULFILLMENT_ENCRYPTION_KEY_VERSION;
-  if (
-    (
-      await pool.query(
-        `SELECT 1 FROM (
+  const { currentKeyVersion: keyVersion, keyring } = loadFulfillmentKeyring(env);
+  const versions = await pool.query(
+    `SELECT key_version FROM (
           SELECT f.key_version FROM fulfillments f JOIN orders o ON o.id=f.order_id WHERE o.payment_mode='LIVE'
           UNION ALL
           SELECT a.evidence_key_version FROM purchase_attempts a JOIN supplier_purchases s ON s.id=a.supplier_purchase_id WHERE s.mode='LIVE'
-        ) encrypted WHERE key_version IS NOT NULL AND key_version<>$1 LIMIT 1`,
-        [keyVersion],
-      )
-    ).rowCount
-  )
-    throw new Error('FULFILLMENT_PREVIOUS_KEY_REQUIRED');
+        ) encrypted WHERE key_version IS NOT NULL GROUP BY key_version`,
+  );
+  for (const row of versions.rows) fulfillmentKey(keyring, String(row.key_version));
+  const samples = await pool.query(`SELECT DISTINCT ON (key_version,source) * FROM (
+    SELECT f.key_version,f.ciphertext,f.nonce,f.auth_tag,f.order_id,f.owner_telegram_snapshot AS owner,'fulfillment' AS source
+      FROM fulfillments f JOIN orders o ON o.id=f.order_id WHERE o.payment_mode='LIVE'
+    UNION ALL
+    SELECT a.evidence_key_version,a.evidence_ciphertext,a.evidence_nonce,a.evidence_auth_tag,s.order_id,s.customer_owner_snapshot,'evidence'
+      FROM purchase_attempts a JOIN supplier_purchases s ON s.id=a.supplier_purchase_id WHERE s.mode='LIVE' AND a.evidence_ciphertext IS NOT NULL
+    ) encrypted ORDER BY key_version,source`);
+  try {
+    for (const row of samples.rows)
+      decryptUtf8(
+        {
+          keyVersion: row.key_version,
+          ciphertext: row.ciphertext.toString('base64'),
+          nonce: row.nonce.toString('base64'),
+          authTag: row.auth_tag.toString('base64'),
+        },
+        fulfillmentKey(keyring, row.key_version),
+        `${row.order_id}:${row.owner}`,
+      );
+  } catch {
+    throw new Error('FULFILLMENT_KEY_VALIDATION_FAILED');
+  }
   const telegram = new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN);
   const engine = new FulfillmentEngine(
     pool,
@@ -53,7 +72,7 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
       fixtureTag: 'P08_LIVE',
       testOwnerIds: [],
       currentKeyVersion: keyVersion,
-      keyring: { [keyVersion]: env.FULFILLMENT_ENCRYPTION_KEY_BASE64 },
+      keyring,
       customer: {
         callbackSecret: '',
         maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,

@@ -439,14 +439,14 @@ test('active webhook refuses polling without deleting or modifying webhook', asy
     has_custom_certificate: false,
     pending_update_count: 0,
   });
-  await assert.rejects(s.startPolling, /webhook is active/);
+  await assert.rejects(s.startPolling, /TELEGRAM_WEBHOOK_CONFLICT/);
   assert.equal(released, true);
   assert.equal(s.calls.length, 0);
 });
 test('PostgreSQL consumer lock rejects second local process and can be reacquired after release', async () => {
   const release = await pollingLock(db.pool, 'test-lock-token');
   try {
-    await assert.rejects(pollingLock(db.pool, 'test-lock-token'), /already running/);
+    await assert.rejects(pollingLock(db.pool, 'test-lock-token'), /TELEGRAM_CONSUMER_ALREADY_RUNNING/);
   } finally {
     await release();
   }

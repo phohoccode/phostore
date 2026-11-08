@@ -1,0 +1,195 @@
+{
+  "at": "2026-11-08T08:04:10.469Z",
+  "baseHead": "7946cc2ca35d9eb6e172efd8793931f8a3c1e8ea",
+  "uiExcludedFromCommit": [
+    "apps/admin/src/app/login/page.tsx",
+    "apps/admin/src/components/LoginForm.tsx",
+    "apps/admin/__tests__/login-ui.test.ts"
+  ],
+  "files": [
+    {
+      "path": ".dockerignore",
+      "sha256": "e495ca26093c0c4ca0e9cfa8fe03381da0a05ac8b66539395179f72a6d8eb86c"
+    },
+    {
+      "path": ".env.production.example",
+      "sha256": "aa1dbaba1032c7ba3663ba00bfc35fa28b96d90afb291b8b2391e63464f819c6"
+    },
+    {
+      "path": "Dockerfile",
+      "sha256": "20e30b834897bdab8a61a1d5342d6095176c7cc042e3cfdee76ea4b15fd137ff"
+    },
+    {
+      "path": "apps/admin/src/lib/server/customer-orders.ts",
+      "sha256": "e01b4b292bfc5cd39f22e8bb8718b4757bf063e58183f0b61a38827741a6185e"
+    },
+    {
+      "path": "apps/admin/src/lib/server/session.ts",
+      "sha256": "47288d46fd72958e61c5026061e55cfa9a9e3ffb1ca53a980aa78cced2e30571"
+    },
+    {
+      "path": "apps/admin/tsconfig.json",
+      "sha256": "aaa99e128e84d9a0a2706519db3997495497f7a51dd86b4708f7c7977e52e8e4"
+    },
+    {
+      "path": "apps/api/src/index.ts",
+      "sha256": "2bebad2f693bce1f4bce60641efaad7f3c6125c8566ae7c35cd2ae7a617a598b"
+    },
+    {
+      "path": "apps/bot/src/bot.ts",
+      "sha256": "753efccbf1fb76ed6986adf7bc12cb33579bc6b5af0f21bb5ec4d0dd0bebcd4e"
+    },
+    {
+      "path": "apps/bot/src/index.ts",
+      "sha256": "c7e3d932b4088d8651dfd48976bd1c4e39d6c0f26f596bb31f658402c295a630"
+    },
+    {
+      "path": "apps/bot/src/p03.test.ts",
+      "sha256": "40e92b8d51e9c29e22cdf8dd14569a36208162cd1a05991c937993f2ada1c537"
+    },
+    {
+      "path": "apps/bot/src/polling-lock.ts",
+      "sha256": "771a60341db1a3133c2d34890d074204b22301a396a8e7cc2c4b43def5ca6208"
+    },
+    {
+      "path": "apps/worker/package.json",
+      "sha256": "b3f56be56199a91b6365933e9d10487ba4c2847d4511ef5d1ec9b5cef44e2c4d"
+    },
+    {
+      "path": "apps/worker/src/fulfillment-runtime.test.ts",
+      "sha256": "3a1b67e7a72c04e4a32026a70a20580167e7c8cb75935fb160e7cbb985396e1b"
+    },
+    {
+      "path": "apps/worker/src/fulfillment-runtime.ts",
+      "sha256": "98ae098b164b0ec5fc6809d1c47433ecd1a05c7d08340596ca293780a392e061"
+    },
+    {
+      "path": "apps/worker/src/index.ts",
+      "sha256": "3826d642a0a04b178726addd8e2dc76f5e01b52b4a1b71ba5ad267d651722036"
+    },
+    {
+      "path": "apps/worker/src/runner.ts",
+      "sha256": "e48401d76d68937089e8835346c4a9373f2d8f87c19ef669637bc3cad7bbaab7"
+    },
+    {
+      "path": "apps/worker/tsconfig.json",
+      "sha256": "50695be68dc9bae379e3d808fb16a3e70fc9e7be4fdb7f6d96fdf0a9a392d60f"
+    },
+    {
+      "path": "compose.production.yml",
+      "sha256": "2ccef84d0ab362994103c3d96d5ce1c2a5ebe7cfc2271ec20e5eca96228cf256"
+    },
+    {
+      "path": "packages/admin-server/src/index.test.ts",
+      "sha256": "8728831ccbab5decd78a14e7e9230be1dd34745df79bea1d4da5c8c43d549b3b"
+    },
+    {
+      "path": "packages/admin-server/src/index.ts",
+      "sha256": "38fa1920559ee248262b8465458d400cd786b52b7da1ef8e7aad01ccd3caceff"
+    },
+    {
+      "path": "packages/config/src/index.test.ts",
+      "sha256": "09d12e2deccfb2ea2035cf206a1fb5fd9c64b39903a23acf1dee1bfb0ea204f0"
+    },
+    {
+      "path": "packages/config/src/index.ts",
+      "sha256": "778a75af28ca12fc85fe55fd1e5c8d5d9d15819e652bcd59ee355ba28a40f77a"
+    },
+    {
+      "path": "packages/database/package.json",
+      "sha256": "f1bb5429fdd6831f35d35c72a12d21629443513b41050acff344ed3a96467dd1"
+    },
+    {
+      "path": "packages/database/src/index.ts",
+      "sha256": "1882e158e4859508c71c9b51eb281299590cf1d8f7d463d2a3bce36de8b363c4"
+    },
+    {
+      "path": "packages/database/src/testing.ts",
+      "sha256": "0f9f8e4cd9d024532669e7635cca2ed35e501d16e86b1bd34daef5efaba8e4e2"
+    },
+    {
+      "path": "packages/fulfillment/src/index.ts",
+      "sha256": "86972b05d25b2872dc4e7307c7a97d379524f2ae28bac17226d9dd9eb8e55e1f"
+    },
+    {
+      "path": "packages/security/src/index.ts",
+      "sha256": "f2bb8f4a60324d1fa87d0d61a0f5b9f653440801f5cd8307e3480fe912cb2432"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "sha256": "df230ef6dee3a12b501276e5ad8078eeb6228769007e7e1de4fcb821205b416e"
+    },
+    {
+      "path": "apps/admin/__tests__/p10-keyring.test.ts",
+      "sha256": "d96bff1e68d0791a2dc9fa07d421166e2bb435c8a15ecf8d5894f7c86423a15d"
+    },
+    {
+      "path": "apps/admin/__tests__/readiness.test.ts",
+      "sha256": "df66c6c41ef16dc2f27f8bbcb838d9aab330d9e67be39c668a661957653b61cd"
+    },
+    {
+      "path": "apps/admin/src/app/api/ready/route.ts",
+      "sha256": "aaabcd10340dbde874c5e55dae9d88dd52d810b0f2a5d80fd0c63c2dd1c5c00c"
+    },
+    {
+      "path": "apps/admin/src/lib/server/readiness.ts",
+      "sha256": "ed31cac90b92655ff5746f9cb4637065f66c8e76e932cee7c848296180feae97"
+    },
+    {
+      "path": "apps/bot/src/health.ts",
+      "sha256": "3a18717f91777b78e5fae1af3fa61e959c10fe76b8b73667a5a96268665c3712"
+    },
+    {
+      "path": "apps/bot/src/polling-runtime.test.ts",
+      "sha256": "c4a98b7a2c1896163455cb4b56920b18fa37cccd31329069eb9babe619b4bbad"
+    },
+    {
+      "path": "apps/worker/src/deploy-runtime.test.ts",
+      "sha256": "a651661c6149acf038ae92475cb527387da5a61f66ca5e00b9daec85e836fc31"
+    },
+    {
+      "path": "apps/worker/src/health.ts",
+      "sha256": "fb0761a2345bdba58591d5fddb3766907adb6ea66f7b531e64ce5f9214c360d2"
+    },
+    {
+      "path": "apps/worker/src/observability.ts",
+      "sha256": "fdbede2911d7e0aba5c933d69e0dce32d93bbf8fe858fcc9b6baa5803694c1b6"
+    },
+    {
+      "path": "deploy/compose.keyring.yml",
+      "sha256": "debd6b7a16f39f6165464ac9d77ec56e3910c14b9c74ec402b2b6bc9f68c0a6d"
+    },
+    {
+      "path": "packages/database/src/readiness.test.ts",
+      "sha256": "bd40d4c81606ca503ecd0de4f93ca052f8f5229de7cb8b94f63dcadb6a047b39"
+    },
+    {
+      "path": "packages/database/src/readiness.ts",
+      "sha256": "08d90325497d5ff03d51e677c526b367a542e79a2866964d7e12edf5c9a4ab68"
+    },
+    {
+      "path": "packages/database/src/runtime-health.ts",
+      "sha256": "9620d9e900b34e32c8875c3cd7649c1be5732f7993a0ee4a0646b79614c52fcf"
+    },
+    {
+      "path": "packages/security/src/fulfillment-keyring.test.ts",
+      "sha256": "ee379ec4deeb9962a10a45927c764ba7b5bac5f3354265497ac4dff66f64d1d3"
+    },
+    {
+      "path": "packages/security/src/fulfillment-keyring.ts",
+      "sha256": "ca2c805b85356277f57515fa5054c93d24c436e3a519f2e7eef66396e1add5a9"
+    },
+    {
+      "path": "tests/deploy/compose-acceptance.mjs",
+      "sha256": "60e4977bd2c2bb1f0d27d4f3b5a65557bb93af40496e3d97d11fc6e66d7a76d8"
+    },
+    {
+      "path": "tests/deploy/fixtures.mjs",
+      "sha256": "c03dda1dbc6d58a24f0c4aa534d579719d6fd271b092f145f2a208d14967a3f6"
+    },
+    {
+      "path": "tests/deploy/provider.mjs",
+      "sha256": "5e6c17411238131c1d76abd8ae8b2d86e10bf48ba4d2f01810a17910d336416a"
+    }
+  ]
+}

@@ -173,6 +173,9 @@ test('catalog reads, versioned PATCH and sync polling use exact paths, no-store 
   assert.equal(calls.find((c) => c.method === 'POST')!.body, JSON.stringify({ kind: 'FULL' }));
 });
 test('API origin, IDs, errors and non-idempotent requests fail closed', async () => {
+  assert.doesNotThrow(()=>createAdminServerClient({apiOrigin:'http://api:3001',session}));
+  for(const origin of ['http://api:3002','http://api.evil.test:3001','http://api:3001/path','http://user:pass@api:3001'])
+    assert.throws(()=>createAdminServerClient({apiOrigin:origin,session}));
   assert.throws(() => createAdminServerClient({ apiOrigin: 'http://evil.test', session }));
   const client = createAdminServerClient({
     apiOrigin: 'http://127.0.0.1:3001',

@@ -75,6 +75,7 @@ export const envSchema = z
     PAYMENT_RUNTIME_MODE: z.enum(['disabled', 'test', 'live']).default('disabled'),
     PURCHASE_RUNTIME_MODE: z.enum(['disabled', 'test', 'live']).default('disabled'),
     FULFILLMENT_ENCRYPTION_KEY_BASE64: optionalString,
+    FULFILLMENT_KEYRING_FILE: optionalString,
     FULFILLMENT_ENCRYPTION_KEY_VERSION: z.string().default('v1'),
     ADMIN_AUTH_SUBJECT_ALLOWLIST: z.string().default(''),
     ADMIN_SESSION_ENCRYPTION_KEY_BASE64: optionalString,
@@ -122,10 +123,30 @@ export const envSchema = z
       ['MIN_GROSS_MARGIN_BPS', env.MIN_GROSS_MARGIN_BPS, 0, 10000],
       ['ADMIN_SESSION_TTL_SECONDS', env.ADMIN_SESSION_TTL_SECONDS, 60, 86400],
       ['ADMIN_BOOTSTRAP_TIMEOUT_MS', env.ADMIN_BOOTSTRAP_TIMEOUT_MS, 1000, 30000],
+      ['READY_TIMEOUT_MS', env.READY_TIMEOUT_MS, 100, 10000],
+      ['WORKER_LEASE_SECONDS', env.WORKER_LEASE_SECONDS, 3, 300],
+      ['WORKER_HEARTBEAT_SECONDS', env.WORKER_HEARTBEAT_SECONDS, 1, 60],
     ];
     for (const [name, value, min, max] of bounds)
       if (value < min || value > max)
         ctx.addIssue({ code: 'custom', path: [name], message: `must be ${min}..${max}` });
+    if (env.WORKER_HEARTBEAT_SECONDS >= env.WORKER_LEASE_SECONDS)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WORKER_HEARTBEAT_SECONDS'],
+        message: 'must be shorter than lease',
+      });
+    if (
+      env.BOT_POLLING_ENABLED &&
+      (env.TELEGRAM_UPDATE_MODE !== 'polling' ||
+        !env.TELEGRAM_BOT_TOKEN ||
+        env.TELEGRAM_WEBHOOK_URL)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BOT_POLLING_ENABLED'],
+        message: 'requires token, polling mode and no configured webhook URL',
+      });
     if (env.BOT_TEST_USER_IDS && !/^[0-9]{1,16}(,[0-9]{1,16})*$/.test(env.BOT_TEST_USER_IDS))
       ctx.addIssue({
         code: 'custom',

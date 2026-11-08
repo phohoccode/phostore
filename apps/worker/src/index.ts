@@ -1,15 +1,28 @@
 import { randomUUID } from 'node:crypto';
 import { loadEnvFile, parseEnv } from '@sumistore/config';
-import { createRuntimePool, describeDatabase } from '@sumistore/database';
+import { createRuntimePool, describeDatabase, writeRuntimeHealth } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
 import { catalogJobHandler, createCatalogScheduler } from './catalog-scheduler.js';
 import { createFulfillmentRuntime } from './fulfillment-runtime.js';
+import { createWorkerObservability } from './observability.js';
 
 loadEnvFile();
+await writeRuntimeHealth({
+  service: 'worker',
+  ready: false,
+  status: 'NOT_READY',
+  capabilities: {
+    purchase: 'DISABLED',
+    delivery: 'DISABLED',
+    recovery: 'DISABLED',
+    catalog: 'DISABLED',
+  },
+});
 let pool: ReturnType<typeof createRuntimePool> | undefined;
 let catalogRuntime: ReturnType<typeof createCatalogRuntime> | undefined;
 let catalogScheduler: ReturnType<typeof createCatalogScheduler> | undefined;
+let observability: ReturnType<typeof createWorkerObservability> | undefined;
 try {
   const env = parseEnv();
   if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
@@ -17,12 +30,15 @@ try {
     env.PURCHASE_RUNTIME_MODE === 'live' &&
     (!env.SUMISTORE_PARTNER_API_KEY ||
       !env.TELEGRAM_BOT_TOKEN ||
-      !env.FULFILLMENT_ENCRYPTION_KEY_BASE64)
+      (!env.FULFILLMENT_ENCRYPTION_KEY_BASE64 && !env.FULFILLMENT_KEYRING_FILE))
   )
     throw new Error('FULFILLMENT_LIVE_CONFIG_INVALID');
   const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
   catalogRuntime = createCatalogRuntime(process.env, { durable: true });
   pool = catalogRuntime.pool;
+  pool.on('error', () =>
+    console.error(JSON.stringify({ service: 'worker', code: 'DB_UNAVAILABLE' })),
+  );
   await pool.query('SELECT 1');
   const live = env.PURCHASE_RUNTIME_MODE === 'live';
   const fulfillment = await createFulfillmentRuntime(pool, env, catalogRuntime.supplierClient);
@@ -38,12 +54,27 @@ try {
       : {}),
     ...fulfillment?.handlers,
   };
+  const capabilities = {
+    purchase: fulfillment ? ('READY' as const) : ('DISABLED' as const),
+    delivery: fulfillment ? ('READY' as const) : ('DISABLED' as const),
+    recovery: fulfillment ? ('READY' as const) : ('DISABLED' as const),
+    catalog: catalogRuntime.sync ? ('READY' as const) : ('DISABLED' as const),
+  };
+  observability = createWorkerObservability({
+    pool,
+    capabilities,
+    heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
+    leaseSeconds: env.WORKER_LEASE_SECONDS,
+    ...(fulfillment ? { renew: fulfillment.heartbeat } : {}),
+  });
+  await observability.start();
   const runner = createWorkerRunner({
     pool,
     workerId: randomUUID(),
     handlers,
     leaseSeconds: env.WORKER_LEASE_SECONDS,
     heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
+    onProgress: observability.progress,
     liveFulfillmentOnly: live,
     ...(fulfillment
       ? {
@@ -59,7 +90,8 @@ try {
   console.log(
     JSON.stringify({
       service: 'worker',
-      status: 'ready',
+      status: Object.values(capabilities).every((v) => v === 'DISABLED') ? 'disabled' : 'ready',
+      capabilities,
       mode: 'queue-foundation',
       appEnv: env.APP_ENV,
       db: {
@@ -99,6 +131,8 @@ try {
           'FULFILLMENT_LIVE_CONFIG_INVALID',
           'FULFILLMENT_SCHEMA_OUTDATED',
           'FULFILLMENT_PREVIOUS_KEY_REQUIRED',
+          'FULFILLMENT_KEY_VALIDATION_FAILED',
+          'FULFILLMENT_TEST_HARNESS_REQUIRED',
           'INVALID_ENCRYPTION_KEYRING',
           'TELEGRAM_CONFIG_INVALID',
           'INVALID_WORKER_LIMITS',
@@ -109,6 +143,7 @@ try {
   );
   process.exitCode = 1;
 } finally {
+  await observability?.stop();
   await catalogScheduler?.stop();
   await catalogRuntime?.close();
   if (!catalogRuntime) await pool?.end();

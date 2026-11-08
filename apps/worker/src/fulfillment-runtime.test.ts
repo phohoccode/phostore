@@ -359,7 +359,7 @@ test('P16B delivered order cancels stale outbox without another Telegram send', 
 
 test('P16B disabled runtime has no consumer; missing notification migration fails closed', async () => {
   assert.equal(
-    await createFulfillmentRuntime(db.pool, { ...env, PURCHASE_RUNTIME_MODE: 'test' }),
+    await createFulfillmentRuntime(db.pool, { ...env, PURCHASE_RUNTIME_MODE: 'disabled' }),
     undefined,
   );
   await db.pool.query(

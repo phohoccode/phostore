@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setTimeout as delay } from 'node:timers/promises';
+import { isolatedTestDatabase } from '@sumistore/database';
+import { CustomerRepository } from '@sumistore/customer';
+import { createBot } from './bot.js';
+import { pollingLock } from './polling-lock.js';
+
+test(
+  'real polling loop consumes /start and callbacks once, drains SIGTERM-style stop and reacquires DB lock',
+  { timeout: 15000 },
+  async () => {
+    const db = await isolatedTestDatabase();
+    const token = '12345:ISOLATED_POLLING_ONLY';
+    const repo = new CustomerRepository(db.pool, {
+      callbackSecret: 'isolated-polling-secret-32-characters',
+      maxAgeSeconds: 60,
+    });
+    const user = { id: 101, is_bot: false, first_name: 'Fixture' };
+    const chat = { id: 101, type: 'private' as const, first_name: 'Fixture' };
+    let sends = 0,
+      gets = 0,
+      healthy = 0,
+      releaseSend!: () => void;
+    const blocked = new Promise<void>((r) => {
+      releaseSend = r;
+    });
+    let entered!: () => void;
+    const inSend = new Promise<void>((r) => {
+      entered = r;
+    });
+    const runtime = createBot({
+      token,
+      pollingEnabled: true,
+      updateMode: 'polling',
+      repository: repo,
+      acquirePolling: () => pollingLock(db.pool, token),
+      pollingHealth: async (ready) => {
+        if (ready) healthy++;
+      },
+    });
+  runtime.bot.api.config.use(async (_prev, method, _payload) => {
+      if (method === 'getMe')
+        return {
+          ok: true,
+          result: { id: 12345, is_bot: true, first_name: 'Fixture', username: 'fixture_bot' },
+        } as never;
+      if (method === 'getWebhookInfo')
+        return { ok: true, result: { url: '', pending_update_count: 0 } } as never;
+      if (method === 'getUpdates') {
+        gets++;
+        if (gets === 1)
+          return {
+            ok: true,
+            result: [
+              {
+                update_id: 10,
+                message: {
+                  message_id: 1,
+                  date: 1,
+                  chat,
+                  from: user,
+                  text: '/start',
+                  entities: [{ offset: 0, length: 6, type: 'bot_command' }],
+                },
+              },
+              {
+                update_id: 10,
+                message: {
+                  message_id: 1,
+                  date: 1,
+                  chat,
+                  from: user,
+                  text: '/start',
+                  entities: [{ offset: 0, length: 6, type: 'bot_command' }],
+                },
+              },
+              {
+                update_id: 11,
+                callback_query: {
+                  id: 'fixture',
+                  from: user,
+                  chat_instance: 'fixture',
+                  data: 'support',
+                  message: { message_id: 1, date: 1, chat, text: 'Fixture' },
+                },
+              },
+            ],
+          } as never;
+        await delay(10);
+        return { ok: true, result: [] } as never;
+      }
+      if (method === 'sendMessage') {
+        sends++;
+        return { ok: true, result: { message_id: 1, date: 1, chat, text: '' } } as never;
+      }
+      if (method === 'editMessageText') {
+        sends++;
+        entered();
+        await blocked;
+        return { ok: true, result: { message_id: 1, date: 1, chat, text: '' } } as never;
+      }
+      if (method === 'answerCallbackQuery') return { ok: true, result: true } as never;
+      throw new Error(`UNEXPECTED_TEST_METHOD_${method}`);
+    });
+    const running = runtime.startPolling();
+    try {
+      await inSend;
+      runtime.stopPolling();
+      await assert.rejects(pollingLock(db.pool, token), /TELEGRAM_CONSUMER_ALREADY_RUNNING/);
+      releaseSend();
+      await running;
+      assert.equal(sends, 2);
+      assert.ok(healthy > 0);
+      assert.equal(
+        (await db.pool.query('SELECT count(*)::int n FROM telegram_updates')).rows[0].n,
+        2,
+      );
+      const release = await pollingLock(db.pool, token);
+      await release();
+      const restarted = runtime.startPolling();
+      await delay(40);
+      runtime.stopPolling();
+      await restarted;
+      assert.ok(gets >= 2);
+      assert.equal(sends, 2);
+    } finally {
+      runtime.stopPolling();
+      releaseSend();
+      await running.catch(() => {});
+      await db.close();
+    }
+  },
+);

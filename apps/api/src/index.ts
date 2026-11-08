@@ -5,7 +5,7 @@ import { createSupabaseAdminVerifier } from './admin-auth.js';
 import { createPaymentRuntime } from '@sumistore/payments';
 import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { AdminReadRepository } from './admin-read-model.js';
-import { describeDatabase } from '@sumistore/database';
+import { describeDatabase, createDatabaseReadiness } from '@sumistore/database';
 import { bootstrapAdminOwner } from './admin-bootstrap.js';
 import { createAdminSettingsStore } from './admin-settings.js';
 import { BotContentStore } from '@sumistore/customer';
@@ -16,6 +16,9 @@ loadEnvFile();
 const env = parseEnv();
 // Runtime uses exactly one PostgreSQL setting. The API never runs migrations automatically.
 const catalog = env.DATABASE_URL ? createCatalogRuntime(process.env, { durable: true }) : undefined;
+catalog?.pool.on('error', () =>
+  console.error(JSON.stringify({ service: 'api', code: 'DB_UNAVAILABLE' })),
+);
 const databaseTarget = env.DATABASE_URL
   ? describeDatabase(env.DATABASE_URL, env.APP_ENV)
   : undefined;
@@ -41,23 +44,7 @@ if (paymentRuntime?.reason)
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
   throw new Error('API_PORT must be 1..65535');
 const checkDatabase = catalog
-  ? async () => {
-      await catalog.pool.query('SELECT 1');
-      const schema = await catalog.pool.query<{
-        migrationVersion: string | null;
-        migrations: string | null;
-        adminUsers: string | null;
-        storeProducts: string | null;
-      }>(
-        `SELECT (SELECT version FROM public.schema_migrations ORDER BY applied_at DESC LIMIT 1) AS "migrationVersion",
-                to_regclass('public.schema_migrations')::text AS migrations,
-                to_regclass('public.admin_users')::text AS "adminUsers",
-                to_regclass('public.store_products')::text AS "storeProducts"`,
-      );
-      const row = schema.rows[0];
-      if (!row?.migrationVersion || !row.migrations || !row.adminUsers || !row.storeProducts)
-        throw new Error('DB_SCHEMA_NOT_READY');
-    }
+  ? createDatabaseReadiness(catalog.pool, { timeoutMs: env.READY_TIMEOUT_MS })
   : undefined;
 const settings = createAdminSettingsStore(catalog?.pool, env);
 const app = createApi({
