@@ -76,15 +76,22 @@ Counters cu?i ch? d?nh cho TLS adapters: `{"supplierPosts":1,"telegramMessages":
 - Security advisory F08 kh?ng ???c s?a/rerun dependency audit ?? ??ng trong scope n?y; base tags v?n mutable. Public deploy NO_GO.
 - NOT_RUN / ACCESS_REQUIRED: VPS/TLS/production DB/rights/session pooler, production migration, real Telegram update/ZIP, payOS payment/refund, supplier debit/lookup proof, trusted refund evidence, production backup/PITR/restore/soak. Full Admin UI A01?A20 kh?ng thu?c task s?a5 finding n?y.
 
-## T?i ch?y c? ki?m so?t
+## Tái chạy với packaging hiện hành
 
-T? repo root, Docker local v? DB local ?? x?c nh?n. Kh?ng root dev, kh?ng production .env mutation.
+Dockerfile tại `4d04364` đã tách `api`, `admin`, `bot`, `worker` và target `qa` dành riêng cho test; target `runtime` trong log lịch sử phía trên không còn tồn tại. Hai script `evidence/run-checks.mjs` và `evidence/verify-handoff.mjs` cạnh báo cáo này là harness lịch sử của `ff620db`, không dùng để chứng nhận packaging mới. Các command và image cũ được giữ làm evidence, không phải hướng dẫn vận hành hiện tại.
+
+Dùng clean checkout của commit được duyệt, Docker local và DB local đã xác nhận; giữ nguyên mọi thay đổi chưa commit. [Runbook VPS](../../deploy/README_VPS.md) và [bằng chứng packaging](../../docs/deploy-audit/02_TEST_EVIDENCE.md) là đường dẫn hiện hành. Chưa có quyền chạy production hoặc mở bán từ báo cáo này.
 
 ```powershell
-node reports/DEPLOY_FIX_F03_F04_F05_F09_F10/evidence/run-checks.mjs
-docker build --target runtime --tag sumistore-deploy-fix:2026-11-08 .
+node tests/deploy/run-validation.mjs
+docker compose --env-file docs/deploy-audit/evidence/compose-synthetic.env -f compose.production.yml --profile bot config --quiet
+docker compose --env-file docs/deploy-audit/evidence/compose-synthetic.env -f compose.production.yml --profile bot build --no-cache
+docker build --target qa -t sumistore-qa:deploy-local-20261108 .
 node tests/deploy/compose-acceptance.mjs
-node reports/DEPLOY_FIX_F03_F04_F05_F09_F10/evidence/verify-handoff.mjs
+node deploy/inspect-images.mjs --release=deploy-local-20261108
+node tests/deploy/image-security.mjs
 ```
 
-run-checks ??t NODE_ENV/APP_ENV=test, ch?n local DATABASE_URL/TEST_DATABASE_URL, payment/purchase disabled, polling/consent/bootstrap false; suites t? l?p transports test trong process/schema c? l?p. Compose harness kh?ng load .env th?t, d?ng random secret test + internal TLS adapters, opt-in enabled ch? b?n trong project disposable. C?n Node/pnpm/Docker/Chrome/OpenSSL s?n; thi?u prerequisite l? FAIL/BLOCKED, kh?ng gi? PASS. Kh?ng t? ch?y l?i c?c script audit external-readonly c?.
+Tên release ở đây chỉ dành cho harness cục bộ, không push image `qa`. Runner hiện hành loại credential provider kế thừa, dùng DB local/schema test và tắt payment/purchase/polling/consent/bootstrap; chỉ build Next dùng NODE_ENV production. Compose acceptance tự tạo test credentials, isolated DB và TLS adapters trên internal network; không đọc `.env` thật để cấu hình provider. Các script sinh/ghi lại evidence, vì vậy lưu kết quả cũ trước một lần nghiệm thu mới. Chúng không phải read-only audit và không chạy nhằm kiểm tra cú pháp tài liệu.
+
+Lần completion audit chỉ đối chiếu source/commit/evidence và chạy lại Compose config cùng image filesystem inspection không có network; không chạy lại suite/browser/build hay provider. Kết quả và giới hạn: [10_COMPLETION_AUDIT.md](10_COMPLETION_AUDIT.md).

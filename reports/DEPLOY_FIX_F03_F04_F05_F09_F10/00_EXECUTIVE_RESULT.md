@@ -1,5 +1,7 @@
 # K?t qu? s?a deploy F03/F04/F05/F09/F10
 
+> Cập nhật xác minh hoàn tất: phần sửa đã commit trên `main` tại `ff620db`; packaging hiện hành được tiếp tục ở `4d04364`. Đối chiếu trực tiếp 332 hash đầu vào release và 4 image ID đều khớp; không dùng thay đổi UI chưa commit làm bằng chứng release. Xem [completion audit](10_COMPLETION_AUDIT.md). Các số liệu bên dưới là lịch sử lượt sửa đầu tiên. Public VPS và LIVE sales vẫn NO_GO.
+
 Ng?y 08/11/2026; baseline main `7946cc2`. **PASS_ISOLATED** cho n?m finding trong ph?m vi source, regression v? Docker production entrypoint tr?n DB/schema disposable. **DOCKER_STACK_READY_FOR_SAFE_STAGING = GO** v?i payment/purchase disabled, polling false, maintenance true v? supplier consent false. **DEPLOY_TO_VPS_PUBLIC = NO_GO**: F08 ch?a ??ng v? A01 c?n ACCESS_REQUIRED. **ENABLE_LIVE_SALES / LIVE_SALES_READY = NO_GO**: F01/F02/F06/F07/A02 c?n ch?n.
 
 | Finding | Before | Fix th?c t? | B?ng ch?ng ki?m th? | After / verdict |
