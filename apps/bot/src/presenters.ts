@@ -51,14 +51,19 @@ export const empty = (): Screen => ({
   text: copy('catalog.empty'),
   keyboard: navigation('home'),
 });
+export const CATEGORY_GRID_COLUMNS = 4;
+export const CATEGORY_PAGE_SIZE = 45;
 export function categories(items: CustomerCategory[], page: number): Screen {
   if (items.length === 0) return empty();
-  const size = 6,
-    totalPages = Math.ceil(items.length / size),
+  const totalPages = Math.ceil(items.length / CATEGORY_PAGE_SIZE),
     safePage = Math.min(page, totalPages);
   const keyboard = new InlineKeyboard().text('🛍 Tất cả sản phẩm', 'list:all:1').row();
-  for (const c of items.slice((safePage - 1) * size, safePage * size))
-    keyboard.text(`${clip(c.name, 45)} (${c.productCount})`, `list:${c.id}:1`).row();
+  const pageItems = items.slice((safePage - 1) * CATEGORY_PAGE_SIZE, safePage * CATEGORY_PAGE_SIZE);
+  for (let index = 0; index < pageItems.length; index += CATEGORY_GRID_COLUMNS) {
+    for (const c of pageItems.slice(index, index + CATEGORY_GRID_COLUMNS))
+      keyboard.text(clip(c.name, 32), `list:${c.id}:1`);
+    keyboard.row();
+  }
   if (safePage > 1) keyboard.text('⬅️ Trang trước', `cats:${safePage - 1}`);
   if (safePage < totalPages) keyboard.text('Trang sau ➡️', `cats:${safePage + 1}`);
   keyboard.row().text('🏠 Menu chính', 'home');

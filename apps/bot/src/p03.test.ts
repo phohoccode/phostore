@@ -529,17 +529,47 @@ test('product pagination and category pages have bounded buttons with <=64-byte 
   }
   assert.equal(new Set(ids).size, 8);
   assert.equal(ids.length, 8);
-  const screen = ui.categories(
-    Array.from({ length: 8 }, (_, i) => ({
-      id: 'c' + 'A'.repeat(18),
-      name: `Danh mục ${i}`,
-      productCount: 1,
-    })),
-    2,
+  const categories = Array.from({ length: 48 }, (_, i) => ({
+    id: 'c' + String(i).padStart(18, 'A'),
+    name: `Danh mục ${i}`,
+    productCount: 1,
+  }));
+  const categoryCallbacks: string[] = [];
+  for (const page of [1, 2]) {
+    const screen = ui.categories(categories, page);
+    assert.match(screen.text, new RegExp(`${page}/2`));
+    const categoryRows = screen.keyboard.inline_keyboard.filter((row) =>
+      row.some((button) => 'callback_data' in button && button.callback_data.startsWith('list:c')),
+    );
+    assert.deepEqual(
+      categoryRows.map((row) => row.length),
+      page === 1 ? [...Array<number>(11).fill(4), 1] : [3],
+    );
+    categoryCallbacks.push(
+      ...categoryRows.flatMap((row) =>
+        row.flatMap((button) => ('callback_data' in button ? [button.callback_data] : [])),
+      ),
+    );
+    assert.match(JSON.stringify(screen.keyboard), /Tất cả sản phẩm/);
+    assert.match(JSON.stringify(screen.keyboard), /Menu chính/);
+    if (page === 1) {
+      assert.doesNotMatch(JSON.stringify(screen.keyboard), /Trang trước/);
+      assert.match(JSON.stringify(screen.keyboard), /Trang sau/);
+    } else {
+      assert.match(JSON.stringify(screen.keyboard), /Trang trước/);
+      assert.doesNotMatch(JSON.stringify(screen.keyboard), /Trang sau/);
+    }
+    for (const row of screen.keyboard.inline_keyboard) {
+      assert.ok(row.length > 0 && row.length <= 4);
+      for (const button of row)
+        if ('callback_data' in button)
+          assert.ok(Buffer.byteLength(button.callback_data, 'utf8') <= 64);
+    }
+  }
+  assert.deepEqual(
+    categoryCallbacks,
+    categories.map((category) => `list:${category.id}:1`),
   );
-  assert.match(screen.text, /2\/2/);
-  assert.match(JSON.stringify(screen.keyboard), /Trang trước/);
-  assert.doesNotMatch(JSON.stringify(screen.keyboard), /Trang sau/);
 });
 test('tampered, deleted, malformed, wrong quantity and oversized callbacks fail safely and are acknowledged', async () => {
   const ids = await approved();
