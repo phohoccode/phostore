@@ -7,7 +7,7 @@ import { isolatedTestDatabase } from '@sumistore/database';
 import { parseEnv } from '@sumistore/config';
 import { createSupplierAdapter } from '@sumistore/sumistore';
 import { isolatedLivePaidFixture } from '@sumistore/fulfillment/testing';
-import { FulfillmentReadRepository } from '@sumistore/fulfillment';
+import { FulfillmentReadRepository, type PrivateDelivery } from '@sumistore/fulfillment';
 import { createFulfillmentRuntime } from './fulfillment-runtime.js';
 import { createWorkerRunner } from './runner.js';
 
@@ -25,7 +25,13 @@ let posts = 0,
   sends = 0;
 let lockProbeError: string | null = null;
 let scenario = 'success';
-let sent: Array<{ chat_id: string; text: string; protect_content: boolean }> = [];
+let sent: Array<{
+  chat_id: string;
+  text: string;
+  protect_content: boolean;
+  entities?: PrivateDelivery['entities'];
+  reply_markup?: PrivateDelivery['replyMarkup'];
+}> = [];
 let documents: Array<{ entries: Record<string, Uint8Array>; filename: string; caption: string }> =
   [];
 const jsonProduct = JSON.stringify(
@@ -359,6 +365,42 @@ test('P09 signed PAID quantities 1/2/3/5/10: one purchase, info and complete ZIP
   }
   assert.equal(posts, 5);
   assert.equal(sends, 10);
+});
+
+test('paid order descriptions keep their blockquote through the worker and Telegram transport', async () => {
+  for (const description of [
+    'Mô tả 😀\n<b>nguyên văn</b> & [nội dung](sản phẩm)',
+    '😀'.repeat(4000),
+  ]) {
+    const fixture = await isolatedLivePaidFixture(db.pool, 1, true, {
+      description,
+      usageInstructions: 'Hướng dẫn ở ngoài khung mô tả',
+    });
+    const firstMessage = sent.length;
+    await drain();
+    const messages = sent.slice(firstMessage);
+    assert.ok(messages.length > 0);
+    const quoted = messages.flatMap((message) =>
+      (message.entities ?? [])
+        .filter((entity) => entity.type === 'blockquote')
+        .map((entity) => message.text.slice(entity.offset, entity.offset + entity.length)),
+    );
+    assert.equal(quoted.join(''), description);
+    const first = messages[0]!;
+    const code = first.entities?.find((entity) => entity.type === 'code');
+    assert.ok(code);
+    assert.equal(first.text.slice(code.offset, code.offset + code.length), fixture.view.publicCode);
+    const copyButton = first.reply_markup?.inline_keyboard[0]?.[0];
+    assert.ok(copyButton && 'copy_text' in copyButton);
+    assert.equal(copyButton.copy_text.text, fixture.view.publicCode);
+    assert.equal(
+      (await db.pool.query('SELECT fulfillment_state FROM orders WHERE id=$1', [fixture.orderId]))
+        .rows[0]!.fulfillment_state,
+      'DELIVERED',
+    );
+  }
+  assert.equal(posts, 2);
+  assert.equal(documents.length, 2);
 });
 
 test('P09 mixed payload preserves JSON, TXT, key and account bytes inside one ZIP', async () => {

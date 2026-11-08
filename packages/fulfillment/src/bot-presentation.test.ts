@@ -25,10 +25,11 @@ test('worker text/file/ZIP/recovery presentations preserve data, independent sta
     id: string,
     text: string,
     keyboard: PrivateDelivery['replyMarkup'] = orderCopyPresentation(text, code).replyMarkup,
+    existingEntities?: PrivateDelivery['entities'],
   ) => {
-    const presentation = orderCopyPresentation(text, code);
+    const presentation = orderCopyPresentation(text, code, existingEntities);
     for (const e of presentation.entities ?? [])
-      assert.equal(text.slice(e.offset, e.offset + e.length), code);
+      if (e.type === 'code') assert.equal(text.slice(e.offset, e.offset + e.length), code);
     for (const row of keyboard?.inline_keyboard ?? []) {
       assert.ok(row.length > 0 && row.length <= 2);
       for (const button of row) {
@@ -72,7 +73,15 @@ test('worker text/file/ZIP/recovery presentations preserve data, independent sta
     payload,
   ).forEach((part, i) => {
     assert.ok(!part.text.includes(payload[0]!));
-    add(`37_zip_${i}`, part.text);
+    add(`37_zip_${i}`, part.text, undefined, part.entities);
+    if (part.kind === 'PRODUCT_INFO_MESSAGE') {
+      const entity = part.entities?.find((value) => value.type === 'blockquote');
+      assert.ok(entity);
+      assert.equal(
+        part.text.slice(entity.offset, entity.offset + entity.length),
+        'Mô tả thật từ snapshot <nguyên văn>',
+      );
+    }
   });
   for (const reasonCode of [
     'OUT_OF_STOCK',

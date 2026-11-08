@@ -21,6 +21,30 @@ test('delivery presentation highlights and copies the order number', () => {
   assert.deepEqual(presentation.entities, [{ type: 'code', offset: 5, length: 5 }]);
   assert.equal(presentation.replyMarkup?.inline_keyboard[0]?.[0]?.copy_text.text, 'SSABC');
 });
+test('product description is sent as a Telegram blockquote and keeps order copy decoration', () => {
+  const part = planZipDelivery(order, ['fixture'])[0]!;
+  const description = order.delivery_metadata_snapshot.description!;
+  const entity = part.entities?.find((value) => value.type === 'blockquote');
+  assert.ok(entity);
+  assert.equal(part.text.slice(entity.offset, entity.offset + entity.length), description);
+  const presentation = orderCopyPresentation(part.text, order.public_code, part.entities);
+  assert.deepEqual(
+    presentation.entities?.filter((value) => value.type === 'blockquote'),
+    [entity],
+  );
+  assert.ok(presentation.entities?.some((value) => value.type === 'code'));
+  assert.equal(
+    presentation.replyMarkup?.inline_keyboard[0]?.[0]?.copy_text.text,
+    order.public_code,
+  );
+});
+test('description-only continuation keeps its frame without inventing an order copy action', () => {
+  const text = '😀 Mô tả nhiều dòng\n<b>nguyên văn</b> & [nội dung](sản phẩm)';
+  const entities = [{ type: 'blockquote' as const, offset: 0, length: text.length }];
+  const result = orderCopyPresentation(text, order.public_code, entities);
+  assert.deepEqual(result, { entities });
+  assert.deepEqual(orderCopyPresentation(text, order.public_code), {});
+});
 test('ZIP unicode text and JSON round trip, fixed names, deterministic bytes and separate safe info', () => {
   const payload = ['Tài khoản|mật khẩu', '{"token":"DUMMY_ONLY","nested":{"n":1}}'];
   const parts = planZipDelivery({ ...order, quantity: 2 }, payload);
@@ -70,6 +94,21 @@ test('long metadata splits safely; optional sections hidden; maximum valid paylo
     assert.ok(part.text.length <= 3500);
     assert.equal(Buffer.from(part.text).toString(), part.text);
   }
+  const description = '😀'.repeat(5000);
+  const descriptionParts = parts.filter((part) =>
+    part.entities?.some((entity) => entity.type === 'blockquote'),
+  );
+  assert.ok(descriptionParts.length > 1);
+  assert.equal(
+    descriptionParts
+      .flatMap((part) =>
+        (part.entities ?? [])
+          .filter((entity) => entity.type === 'blockquote')
+          .map((entity) => part.text.slice(entity.offset, entity.offset + entity.length)),
+      )
+      .join(''),
+    description,
+  );
   const empty = planZipDelivery({ ...order, delivery_metadata_snapshot: {} }, ['secret'])[0]!.text;
   assert.doesNotMatch(empty, /MÔ TẢ|HƯỚNG DẪN|BẢO HÀNH/);
   const payload = Array.from(

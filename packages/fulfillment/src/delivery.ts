@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { ZIP_MAX_BYTES } from './zip-delivery.js';
 import { isJsonEntitlement, safeCredential, safeEntitlement } from '@sumistore/sumistore';
-import { botButton, decorationRejected, neutralBotMarkup, type BotButton } from '@sumistore/contracts';
+import {
+  botButton,
+  decorationRejected,
+  neutralBotMarkup,
+  type BotButton,
+} from '@sumistore/contracts';
 
 export type DeliveryResult =
   | { kind: 'SENT'; messageId: string }
@@ -16,22 +21,41 @@ export type PrivateDelivery = {
   text: string;
   dedupeMarker: string;
   disableLinkPreviews: true;
-  /** Optional Telegram formatting/actions for values users commonly copy. */
-  entities?: Array<{ type: 'code'; offset: number; length: number }>;
+  /** Native Telegram formatting for product descriptions and copyable values. */
+  entities?: DeliveryEntity[];
   replyMarkup?: { inline_keyboard: Array<Array<BotButton>> };
   document?:
     | { filename: string; content: string; mimeType: 'application/json' | 'text/plain' }
     | { filename: string; content: Uint8Array; mimeType: 'application/zip' };
 };
 
-export function orderCopyPresentation(text: string, publicCode: string) {
-  const label = ['Đơn: ', 'Mã đơn: ', '📦 Tệp tài khoản / key của đơn ']
-    .find((value) => text.includes(`${value}${publicCode}`));
+/** Message entities emitted by the worker. Offsets use Telegram's UTF-16 convention. */
+export type DeliveryEntity = { type: 'code' | 'blockquote'; offset: number; length: number };
+
+export function orderCopyPresentation(
+  text: string,
+  publicCode: string,
+  existingEntities: DeliveryEntity[] = [],
+) {
+  const label = ['Đơn: ', 'Mã đơn: ', '📦 Tệp tài khoản / key của đơn '].find((value) =>
+    text.includes(`${value}${publicCode}`),
+  );
   const offset = label ? text.indexOf(`${label}${publicCode}`) + label.length : -1;
-  if (offset < 0) return {};
+  const entities = [...existingEntities];
+  if (offset >= 0 && !entities.some((entity) => entity.type === 'code' && entity.offset === offset))
+    entities.push({ type: 'code', offset, length: publicCode.length });
+  entities.sort((a, b) => a.offset - b.offset);
   return {
-    entities: [{ type: 'code' as const, offset, length: publicCode.length }],
-    replyMarkup: { inline_keyboard: [[botButton('copy', '📋 Sao chép mã đơn', { copy_text: { text: publicCode } })]] },
+    ...(entities.length ? { entities } : {}),
+    ...(offset >= 0
+      ? {
+          replyMarkup: {
+            inline_keyboard: [
+              [botButton('copy', '📋 Sao chép mã đơn', { copy_text: { text: publicCode } })],
+            ],
+          },
+        }
+      : {}),
   };
 }
 export interface PrivateDeliveryTransport {
@@ -106,7 +130,7 @@ export function formatDeliveryParts(publicCode: string, title: string, payload: 
   return parts;
 }
 
-export type DeliveryPart = Pick<PrivateDelivery, 'text' | 'document'> & {
+export type DeliveryPart = Pick<PrivateDelivery, 'text' | 'document' | 'entities'> & {
   kind?: 'PRODUCT_INFO_MESSAGE' | 'CREDENTIAL_ZIP_DOCUMENT';
 };
 
@@ -266,7 +290,9 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
         if (
           value.replyMarkup &&
           decorationRejected(400, result.description ?? '') &&
-          value.replyMarkup.inline_keyboard.some((row) => row.some((button) => button.style || button.icon_custom_emoji_id))
+          value.replyMarkup.inline_keyboard.some((row) =>
+            row.some((button) => button.style || button.icon_custom_emoji_id),
+          )
         ) {
           // Telegram explicitly rejected this request before sending. Retry the
           // same content once, without decorative fields; never recreate a job.

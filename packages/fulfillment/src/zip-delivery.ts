@@ -1,6 +1,6 @@
 import { zipSync } from 'fflate';
 import { isJsonEntitlement, safeEntitlement } from '@sumistore/sumistore';
-import type { DeliveryPart } from './delivery.js';
+import type { DeliveryEntity, DeliveryPart } from './delivery.js';
 import { formatBotTime, formatBotVnd } from '@sumistore/contracts';
 
 export const ZIP_MAX_BYTES = 8 * 1024 * 1024;
@@ -61,6 +61,7 @@ export function planZipDelivery(
     throw new Error('INVALID_DELIVERY_SNAPSHOT');
   const metadata = order.delivery_metadata_snapshot;
   let text = `📦 Thông tin đơn hàng\n\nSản phẩm: ${title}\nMã đơn: ${code}\nSố lượng: ${order.quantity}\nĐã thanh toán: ${formatBotVnd(amount)}\nTạo đơn: ${formatBotTime(date)} (giờ Việt Nam)`;
+  const entityRanges: DeliveryEntity[] = [];
   for (const [key, label] of [
     ['description', 'Mô tả sản phẩm'],
     ['instructions', 'Hướng dẫn sử dụng'],
@@ -69,9 +70,16 @@ export function planZipDelivery(
     const value = metadata[key];
     if (value != null && (typeof value !== 'string' || value.length > 10000))
       throw new Error('INVALID_DELIVERY_METADATA');
-    if (value?.trim()) text += `\n\n${label}\n${validText(value)}`;
+    if (value?.trim()) {
+      const safeValue = validText(value);
+      text += `\n\n${label}\n`;
+      if (key === 'description')
+        entityRanges.push({ type: 'blockquote', offset: text.length, length: safeValue.length });
+      text += safeValue;
+    }
   }
-  text += '\n\n📎 Tài khoản / key nằm trong tệp ZIP gửi tiếp theo. Giữ riêng tệp này; dùng /support kèm mã đơn nếu cần hỗ trợ.';
+  text +=
+    '\n\n📎 Tài khoản / key nằm trong tệp ZIP gửi tiếp theo. Giữ riêng tệp này; dùng /support kèm mã đơn nếu cần hỗ trợ.';
   // Fixed entry names and STORE mode avoid traversal and decompression amplification.
   const entries: Record<string, Uint8Array> = {
     'README.txt': Buffer.from(
@@ -92,14 +100,33 @@ export function planZipDelivery(
   if (bytes.length > ZIP_MAX_BYTES) throw new Error('ZIP_TOO_LARGE');
   const parts: DeliveryPart[] = [];
   let chunk = '';
+  let chunkStart = 0;
+  // Keep the existing UTF-16 chunk boundaries so already planned delivery parts stay stable.
+  const pushChunk = (value: string, start: number) => {
+    const entities = entityRanges
+      .map((range) => {
+        const rangeStart = Math.max(range.offset, start);
+        const rangeEnd = Math.min(range.offset + range.length, start + value.length);
+        return rangeEnd > rangeStart
+          ? { type: range.type, offset: rangeStart - start, length: rangeEnd - rangeStart }
+          : null;
+      })
+      .filter((entity): entity is DeliveryEntity => entity !== null);
+    parts.push({
+      text: value,
+      kind: 'PRODUCT_INFO_MESSAGE',
+      ...(entities.length ? { entities } : {}),
+    });
+  };
   for (const char of text) {
     if (chunk.length + char.length > 3500) {
-      parts.push({ text: chunk, kind: 'PRODUCT_INFO_MESSAGE' });
+      pushChunk(chunk, chunkStart);
+      chunkStart += chunk.length;
       chunk = '';
     }
     chunk += char;
   }
-  if (chunk) parts.push({ text: chunk, kind: 'PRODUCT_INFO_MESSAGE' });
+  if (chunk) pushChunk(chunk, chunkStart);
   parts.push({
     kind: 'CREDENTIAL_ZIP_DOCUMENT',
     text: `📦 Tệp tài khoản / key của đơn ${code} · ${items.length} sản phẩm. Chỉ sử dụng cho tài khoản của bạn.`,

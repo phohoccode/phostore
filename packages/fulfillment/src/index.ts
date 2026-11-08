@@ -782,7 +782,7 @@ export class FulfillmentEngine {
       response = await this.telegram.sendPrivate({
         ownerId: claim.ownerId,
         ...delivery,
-        ...orderCopyPresentation(delivery.text, claim.publicCode),
+        ...orderCopyPresentation(delivery.text, claim.publicCode, delivery.entities),
         dedupeMarker: `delivery:${claim.orderId}`,
         disableLinkPreviews: true,
       });
