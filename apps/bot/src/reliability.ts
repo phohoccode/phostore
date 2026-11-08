@@ -1,4 +1,6 @@
 import { GrammyError } from 'grammy';
+import type { InlineKeyboardMarkup } from 'grammy/types';
+import { decorationRejected, neutralBotMarkup } from '@sumistore/contracts';
 import { setTimeout as delay } from 'node:timers/promises';
 export async function telegramCall<T>(call: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++)
@@ -13,6 +15,24 @@ export async function telegramCall<T>(call: () => Promise<T>): Promise<T> {
       }
       throw error;
     }
+}
+/** A confirmed rejection cannot have sent a message. Unknown transport results
+ * are propagated without resending; this wrapper never replays business work. */
+export async function telegramPresentation<T>(
+  markup: InlineKeyboardMarkup,
+  call: (markup: InlineKeyboardMarkup) => Promise<T>,
+): Promise<T> {
+  try {
+    return await telegramCall(() => call(markup));
+  } catch (error) {
+    if (
+      error instanceof GrammyError &&
+      decorationRejected(error.error_code, error.description) &&
+      markup.inline_keyboard.some((row) => row.some((b) => b.style || b.icon_custom_emoji_id))
+    )
+      return telegramCall(() => call(neutralBotMarkup(markup)));
+    throw error;
+  }
 }
 export class UserRateLimit {
   private readonly buckets = new Map<string, { start: number; count: number }>();

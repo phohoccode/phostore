@@ -69,7 +69,7 @@ describe('P04 Telegram QR presentation', () => {
     } as unknown as PaymentEngine;
     await showPayment(ctx, engine, live);
     assert.equal(photoCalls, 1);
-    assert.match(fallback, /Chưa gửi được ảnh QR/);
+    assert.match(fallback, /Chưa xác nhận được việc gửi ảnh QR/);
     assert.match(fallback, new RegExp(view.publicCode));
   });
   it('renders a real PNG buffer from test provider QR payload and safe caption', async () => {

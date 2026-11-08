@@ -1,6 +1,7 @@
 import { zipSync } from 'fflate';
 import { isJsonEntitlement, safeEntitlement } from '@sumistore/sumistore';
 import type { DeliveryPart } from './delivery.js';
+import { formatBotTime, formatBotVnd } from '@sumistore/contracts';
 
 export const ZIP_MAX_BYTES = 8 * 1024 * 1024;
 export type DeliverySnapshot = {
@@ -59,18 +60,18 @@ export function planZipDelivery(
   )
     throw new Error('INVALID_DELIVERY_SNAPSHOT');
   const metadata = order.delivery_metadata_snapshot;
-  let text = `📌 THÔNG TIN SẢN PHẨM\n📦 Sản phẩm: ${title}\n🧾 Mã đơn: ${code}\n🔢 Số lượng: ${order.quantity}\n💰 Đã thanh toán: ${new Intl.NumberFormat('vi-VN').format(amount)} VNĐ\n🕒 Tạo đơn: ${new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'medium' }).format(date)} (giờ Việt Nam)`;
+  let text = `📦 Thông tin đơn hàng\n\nSản phẩm: ${title}\nMã đơn: ${code}\nSố lượng: ${order.quantity}\nĐã thanh toán: ${formatBotVnd(amount)}\nTạo đơn: ${formatBotTime(date)} (giờ Việt Nam)`;
   for (const [key, label] of [
-    ['description', '📋 MÔ TẢ SẢN PHẨM'],
-    ['instructions', '⚙️ HƯỚNG DẪN SỬ DỤNG'],
-    ['warranty', '🛡️ BẢO HÀNH / LƯU Ý'],
+    ['description', 'Mô tả sản phẩm'],
+    ['instructions', 'Hướng dẫn sử dụng'],
+    ['warranty', 'Bảo hành / lưu ý'],
   ] as const) {
     const value = metadata[key];
     if (value != null && (typeof value !== 'string' || value.length > 10000))
       throw new Error('INVALID_DELIVERY_METADATA');
     if (value?.trim()) text += `\n\n${label}\n${validText(value)}`;
   }
-  text += '\n\n📎 Tài khoản / key được đóng gói trong tệp ZIP gửi tiếp theo. Giữ riêng tệp này.';
+  text += '\n\n📎 Tài khoản / key nằm trong tệp ZIP gửi tiếp theo. Giữ riêng tệp này; dùng /support kèm mã đơn nếu cần hỗ trợ.';
   // Fixed entry names and STORE mode avoid traversal and decompression amplification.
   const entries: Record<string, Uint8Array> = {
     'README.txt': Buffer.from(

@@ -1,0 +1,76 @@
+
+> sumistore-telegram-bot@0.1.0 build E:\phohoccodeshop_bot
+> pnpm -r --if-present build
+
+Scope: 16 of 17 workspace projects
+packages/config build$ tsc -b --pretty false
+packages/contracts build$ tsc -b --pretty false
+packages/security build$ tsc -b --pretty false
+packages/shared build$ tsc -b --pretty false
+packages/contracts build: Done
+packages/security build: Done
+packages/config build: Done
+packages/shared build: Done
+packages/admin-server build$ tsc -b --pretty false
+packages/database build$ tsc -b --pretty false
+packages/payos build$ tsc -b --pretty false
+packages/sumistore build$ tsc -b --pretty false
+packages/database build: Done
+packages/admin-server build: Done
+packages/sumistore build: Done
+packages/payos build: Done
+packages/catalog build$ tsc -b --pretty false
+packages/catalog build: Done
+packages/customer build$ tsc -b --pretty false
+packages/customer build: Done
+packages/payments build$ tsc -b --pretty false
+packages/payments build: Done
+apps/bot build$ tsc -b --pretty false
+packages/fulfillment build$ tsc -b --pretty false
+apps/bot build: Done
+packages/fulfillment build: Done
+apps/api build$ tsc -b --pretty false
+apps/admin build$ next build
+apps/worker build$ tsc -b --pretty false
+apps/api build: Done
+apps/worker build: Done
+apps/admin build:   ▲ Next.js 14.2.35
+apps/admin build:    Creating an optimized production build ...
+apps/admin build:  ✓ Compiled successfully
+apps/admin build:    Linting and checking validity of types ...
+apps/admin build:    Collecting page data ...
+apps/admin build:    Generating static pages (0/16) ...
+apps/admin build:    Generating static pages (4/16)
+apps/admin build:    Generating static pages (8/16)
+apps/admin build:    Generating static pages (12/16)
+apps/admin build:  ✓ Generating static pages (16/16)
+apps/admin build:    Finalizing page optimization ...
+apps/admin build:    Collecting build traces ...
+apps/admin build: Route (app)                                     Size     First Load JS
+apps/admin build: ┌ ○ /                                           195 B           240 kB
+apps/admin build: ├ ○ /_not-found                                 875 B          88.4 kB
+apps/admin build: ├ ƒ /api/admin/[...path]                        0 B                0 B
+apps/admin build: ├ ƒ /api/customer/orders/[publicCode]           0 B                0 B
+apps/admin build: ├ ƒ /api/customer/orders/[publicCode]/download  0 B                0 B
+apps/admin build: ├ ƒ /api/customer/redeem                        0 B                0 B
+apps/admin build: ├ ƒ /api/customer/session                       0 B                0 B
+apps/admin build: ├ ƒ /customer/orders/[publicCode]               5.82 kB        98.4 kB
+apps/admin build: ├ ƒ /customer/orders/open                       2.1 kB         94.7 kB
+apps/admin build: ├ ○ /customers                                  6.22 kB         131 kB
+apps/admin build: ├ ○ /dashboard                                  197 B           240 kB
+apps/admin build: ├ ○ /fulfillment                                8.67 kB         134 kB
+apps/admin build: ├ ○ /icon.svg                                   0 B                0 B
+apps/admin build: ├ ○ /login                                      5.32 kB         103 kB
+apps/admin build: ├ ○ /orders                                     11.4 kB         143 kB
+apps/admin build: ├ ○ /payments                                   8.24 kB         133 kB
+apps/admin build: ├ ○ /products                                   14 kB           139 kB
+apps/admin build: ├ ○ /settings                                   4.1 kB          135 kB
+apps/admin build: ├ ○ /settings/bot-content                       609 B           128 kB
+apps/admin build: └ ○ /wallet                                     3.25 kB         123 kB
+apps/admin build: + First Load JS shared by all                   87.5 kB
+apps/admin build:   ├ chunks/545-25a3f8f04b4de5da.js              31.9 kB
+apps/admin build:   ├ chunks/fa58b74c-879fe175d0667bd3.js         53.6 kB
+apps/admin build:   └ other shared chunks (total)                 2.01 kB
+apps/admin build: ○  (Static)   prerendered as static content
+apps/admin build: ƒ  (Dynamic)  server-rendered on demand
+apps/admin build: Done

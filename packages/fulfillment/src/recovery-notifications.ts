@@ -5,6 +5,7 @@ import { assertIsolatedTestPool } from './boundary.js';
 import { safeCredential } from '@sumistore/sumistore';
 import { BotContentStore } from '@sumistore/customer';
 import { orderCopyPresentation } from './delivery.js';
+import { botButton, BOT_SUPPORT_TEXT } from '@sumistore/contracts';
 
 // Use the existing cutover/backlog authorization and signed payment receipt.
 const eligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
@@ -73,7 +74,7 @@ const safeTitle = (value: unknown) => {
 
 export function recoveryNotificationText(
   notice: Pick<Notice, 'publicCode' | 'title' | 'reasonCode'>,
-  support = 'Dùng /support để liên hệ cửa hàng.',
+  support = BOT_SUPPORT_TEXT,
 ) {
   const confirmedOutOfStock = [
     'OUT_OF_STOCK',
@@ -82,8 +83,8 @@ export function recoveryNotificationText(
   ].includes(notice.reasonCode);
   const refundRequested = notice.reasonCode === 'REFUND_REQUESTED';
   const refundUpdates: Record<string, string> = {
-    REFUND_REVIEW: 'Shop đang xác minh yêu cầu hoàn tiền. Tiền chưa được xác nhận hoàn lại.',
-    REFUND_PENDING_CONFIRMATION: 'Khoản hoàn đang chờ xác minh chứng cứ. Chưa xác nhận hoàn tiền thành công.',
+    REFUND_REVIEW: 'Cửa hàng đang xem xét yêu cầu hoàn tiền. Chưa xác nhận tiền đã hoàn lại.',
+    REFUND_PENDING_CONFIRMATION: 'Khoản hoàn đang chờ xác minh. Chưa xác nhận hoàn tiền thành công.',
     REFUND_REJECTED: 'Yêu cầu hoàn tiền chưa được chấp thuận. Vui lòng liên hệ hỗ trợ để được giải thích.',
   };
   const refundUpdate = refundUpdates[notice.reasonCode];
@@ -95,14 +96,28 @@ export function recoveryNotificationText(
     'Trạng thái thanh toán: Đã thanh toán',
     '',
     refundUpdate ?? (refundRequested
-      ? 'Shop đã ghi nhận yêu cầu và sẽ kiểm tra thanh toán, mua hàng và giao hàng trước khi quyết định hoàn tiền.'
+      ? 'Cửa hàng đã ghi nhận yêu cầu và sẽ kiểm tra tình trạng đơn. Đây chưa phải là xác nhận đã hoàn tiền.'
       : confirmedOutOfStock
-      ? 'Nhà cung cấp hiện hết hàng. Shop đang kiểm tra và sẽ cập nhật khi có kết quả.'
-      : 'Đơn hàng chưa thể được giao tự động vì nhà cung cấp chưa xác nhận khả năng cung cấp. Shop đang kiểm tra và sẽ cập nhật khi có kết quả.'),
+      ? 'Nhà cung cấp hiện hết hàng. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.'
+      : 'Nhà cung cấp chưa xác nhận khả năng cung cấp. Đơn hàng đã thanh toán nhưng chưa giao; kết quả mua hàng chưa được xác minh. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.'),
     '',
     'Bạn không cần thanh toán thêm.',
     safeText(support, 600),
   ].join('\n');
+}
+
+export function recoveryNotificationKeyboard(publicCode: string, reasonCode: string) {
+  return {
+    inline_keyboard: [
+      [botButton('copy', '📋 Sao chép mã đơn', { copy_text: { text: publicCode } })],
+      [botButton('order', '🔎 Kiểm tra trạng thái', { callback_data: `ordercheck:${publicCode}` })],
+      ...(!reasonCode.startsWith('REFUND_') ? [[
+        botButton('refund', '💸 Gửi yêu cầu hoàn tiền', { callback_data: `refundrequest:${publicCode}` }),
+      ]] : []),
+      [botButton('open', '📄 Mở đơn', { callback_data: `orderopen:${publicCode}` })],
+      [botButton('support', '💬 Hỗ trợ', { callback_data: 'support' })],
+    ],
+  };
 }
 
 export class RecoveryNotificationConsumer {
@@ -159,16 +174,7 @@ export class RecoveryNotificationConsumer {
         ownerId: notice.ownerId,
         text,
         ...orderCopyPresentation(text, notice.publicCode),
-        replyMarkup: {
-          inline_keyboard: [
-            [{ text: '📋 Sao chép mã đơn', copy_text: { text: notice.publicCode } }],
-            [{ text: '🔎 Kiểm tra trạng thái', callback_data: `ordercheck:${notice.publicCode}` }],
-            ...(!notice.reasonCode.startsWith('REFUND_') ? [[{
-              text: '💸 Yêu cầu hoàn tiền', callback_data: `refundrequest:${notice.publicCode}`,
-            }]] : []),
-            [{ text: '📄 Mở đơn', callback_data: `orderopen:${notice.publicCode}` }],
-          ],
-        },
+        replyMarkup: recoveryNotificationKeyboard(notice.publicCode, notice.reasonCode),
         dedupeMarker: `recovery:${notice.id}`,
         disableLinkPreviews: true,
       });

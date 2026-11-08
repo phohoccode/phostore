@@ -96,8 +96,8 @@ test('P17 review, pending confirmation and rejection reuse the outbox without du
   const transport = new InterceptedTelegramTransport();
   const consumer = new RecoveryNotificationConsumer(db.pool, transport);
   for (const [status, expected] of [
-    ['REVIEW', /Shop đang xác minh yêu cầu hoàn tiền/],
-    ['PENDING_CONFIRMATION', /Chưa xác nhận hoàn tiền thành công/],
+    ['REVIEW', /Cửa hàng đang xem xét yêu cầu hoàn tiền/],
+    ['PENDING_CONFIRMATION', /Khoản hoàn đang chờ xác minh/],
   ] as const) {
     if (status === 'PENDING_CONFIRMATION')
       await db.pool.query("UPDATE refund_requests SET evidence_reference='isolated',evidence_hash=$2,status=$3 WHERE order_id=$1", [fixture.orderId, 'a'.repeat(64), status]);

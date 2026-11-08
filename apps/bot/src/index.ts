@@ -59,7 +59,7 @@ try {
   }
   const copyDefaults = {
     'store.name': env.STORE_DISPLAY_NAME,
-    'support.instructions': env.STORE_SUPPORT_TEXT,
+    'support.instructions': env.STORE_SUPPORT_TEXT || defaultContent.support,
     'terms.body': env.STORE_TERMS_TEXT ?? defaultContent.terms,
   };
   const copyCache = pool
@@ -103,7 +103,7 @@ try {
       : {}),
     content: {
       name: env.STORE_DISPLAY_NAME,
-      support: env.STORE_SUPPORT_TEXT,
+      support: env.STORE_SUPPORT_TEXT || defaultContent.support,
       terms: env.STORE_TERMS_TEXT ?? defaultContent.terms,
     },
     rateLimit: new UserRateLimit(env.BOT_RATE_LIMIT_PER_MINUTE),

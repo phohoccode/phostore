@@ -1,8 +1,10 @@
+import { BOT_SUPPORT_TEXT } from './bot-ui.js';
+
 export const botCommandRegistry = [
-  { command: 'start', description: 'Trang chủ', aliases: ['menu'] },
+  { command: 'start', description: 'Trang chủ', aliases: [] },
   { command: 'menu', description: 'Menu cửa hàng', aliases: ['cancel'] },
-  { command: 'products', description: 'Danh mục sản phẩm', aliases: ['products'] },
-  { command: 'orders', description: 'Đơn hàng của tôi', aliases: [] },
+  { command: 'products', description: 'Danh mục sản phẩm', aliases: ['danhmuc'] },
+  { command: 'orders', description: 'Đơn hàng của tôi', aliases: ['donhang'] },
   { command: 'support', description: 'Hỗ trợ khách hàng', aliases: [] },
   { command: 'paysupport', description: 'Hỗ trợ thanh toán', aliases: [] },
   { command: 'help', description: 'Hướng dẫn sử dụng', aliases: [] },
@@ -43,11 +45,11 @@ const field = (
   editable: true,
 });
 export const botContentRegistry: BotContentField[] = [
-  field('store.name', 'Cửa hàng', 80),
+  field('store.name', 'SumiStore', 80),
   field('welcome.title', '👋 Chào mừng đến {storeName}!', 150, ['storeName']),
   field(
     'welcome.body',
-    'Chọn danh mục để xem sản phẩm, số lượng và tổng tiền hoặc tra cứu đơn hàng của bạn.',
+    'Chọn sản phẩm để xem giá và thông tin trước khi mua. Đã có đơn? Mở Đơn hàng để theo dõi.',
     700,
   ),
   field('menu.productsLabel', '🛍 Sản phẩm', 40),
@@ -55,7 +57,7 @@ export const botContentRegistry: BotContentField[] = [
   field('menu.supportLabel', '💬 Hỗ trợ', 40),
   field('menu.helpLabel', 'ℹ️ Hướng dẫn', 40),
   field('menu.homeLabel', '🏠 Menu chính', 40),
-  field('orders.title', '✨ ĐƠN MUA GẦN ĐÂY', 80),
+  field('orders.title', '📦 Đơn hàng của bạn', 80),
   field(
     'orders.empty',
     '📦 Bạn chưa có đơn hàng được ghi nhận.\nChọn sản phẩm và số lượng để bắt đầu.',
@@ -75,14 +77,14 @@ export const botContentRegistry: BotContentField[] = [
   ),
   field(
     'support.instructions',
-    'Liên hệ quản trị cửa hàng để được hỗ trợ. Thông tin liên hệ đang được cập nhật.',
+    BOT_SUPPORT_TEXT,
     600,
   ),
   field('support.title', '💬 Hỗ trợ khách hàng', 80),
   field('support.paymentTitle', '💬 Hỗ trợ thanh toán', 80),
   field(
     'help.body',
-    'ℹ️ Hướng dẫn\n\n1. Chọn 🛍 Sản phẩm và danh mục.\n2. Xem thông tin, giá bán và tình trạng hàng.\n3. Bấm Mua ngay, chọn số lượng và kiểm tra tổng tiền.\n4. Khi nút Thanh toán sẵn sàng, làm theo hướng dẫn trên đơn.\n\nDùng /orders để xem đơn của bạn, /support để được hỗ trợ, /terms để đọc điều khoản.',
+    'ℹ️ Hướng dẫn mua hàng\n\n1. Chọn Sản phẩm → danh mục → sản phẩm.\n2. Đọc mô tả, thời hạn và điều kiện bảo hành.\n3. Chọn số lượng, kiểm tra tổng tiền và xác nhận tạo QR.\n4. Thanh toán đúng mã QR được gửi trong chat, đúng số tiền và thời hạn.\n5. Mở /orders để theo dõi thanh toán và giao hàng.\n\nNếu đã chuyển khoản nhưng đơn chưa cập nhật, dùng /paysupport và không thanh toán lại. /terms: điều khoản cửa hàng.',
     1600,
   ),
   field(
@@ -92,12 +94,12 @@ export const botContentRegistry: BotContentField[] = [
   ),
   field(
     'catalog.empty',
-    '🛍 Cửa hàng đang chuẩn bị danh mục sản phẩm.\nHiện chưa có sản phẩm sẵn sàng. Bạn có thể quay lại sau hoặc liên hệ hỗ trợ.',
+    '🛍 Hiện chưa có sản phẩm được mở bán. Vui lòng quay lại sau hoặc liên hệ hỗ trợ.',
     400,
   ),
   field(
     'errors.generic',
-    'Cửa hàng tạm thời chưa tải được thông tin. Vui lòng thử lại sau hoặc dùng /support.',
+    'Chưa tải được thông tin. Bạn có thể thử lại hoặc liên hệ hỗ trợ kèm mã đơn nếu có.',
     400,
   ),
   field(

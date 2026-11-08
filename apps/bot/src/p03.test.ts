@@ -246,7 +246,7 @@ test('P17 status and refund callbacks stay owner-bound and render safe actions',
   const s = setup({ repository });
   await s.bot.handleUpdate(callback('ordercheck:SSP17BOT'));
   assert.deepEqual(calls, ['status:101:SSP17BOT']);
-  assert.match(s.texts().at(-1)!, /Đang đối soát/);
+  assert.match(s.texts().at(-1)!, /Mua từ nguồn: Chưa xác minh/);
   assert.match(s.texts().at(-1)!, /25\.000/);
   assert.match(buttons(s.calls.at(-1)!), /copy_text/);
   await s.bot.handleUpdate(callback('refundrequest:SSP17BOT'));
@@ -470,7 +470,7 @@ test('empty/unpublished catalog has a helpful screen and never lists supplier it
   await db.pool.query('UPDATE store_products SET sellable=false WHERE id=$1', [ids[0]]);
   const s = setup();
   await s.bot.handleUpdate(command('/products'));
-  assert.match(s.texts()[0]!, /đang chuẩn bị/);
+  assert.match(s.texts()[0]!, /chưa có sản phẩm được mở bán/);
   assert.doesNotMatch(JSON.stringify(s.calls), /PRIVATE_SOURCE/);
 });
 test('commands and callbacks navigate category/list/detail/preview/back/home using DB reads', async () => {
@@ -491,7 +491,7 @@ test('commands and callbacks navigate category/list/detail/preview/back/home usi
     await s.bot.handleUpdate(callback(data));
   assert.match(s.texts()[0]!, /Danh mục/);
   assert.match(s.texts()[2]!, /25\.000/);
-  assert.match(s.texts()[3]!, /Chưa tạo đơn hàng và chưa thu tiền/);
+  assert.match(s.texts()[3]!, /Chọn số lượng/);
   assert.equal(s.calls.filter((c) => c.method === 'answerCallbackQuery').length, 7);
   assert.equal(s.calls.filter((c) => c.method === 'editMessageText').length, 7);
   for (const call of s.calls) {
@@ -609,7 +609,7 @@ test('stale, unknown stock, depleted and null-price products cannot preview from
   }
   assert.match(s.texts()[0]!, /Đang cập nhật/);
   assert.match(s.texts()[2]!, /Tạm hết hàng/);
-  assert.match(s.texts()[6]!, /Chưa được cấu hình/);
+  assert.match(s.texts()[6]!, /Chưa có giá bán/);
 });
 test('orders use from.id; callbacks cannot request another user and groups reveal no personal orders', async () => {
   await repo.ensureCustomer('101');
@@ -658,7 +658,7 @@ test('P10 /orders and callback use verified sender for links; stale callback can
   });
   await unavailable.bot.handleUpdate(command('/orders', 101));
   assert.match(unavailable.texts()[0]!, /SSP10BOT/);
-  assert.match(unavailable.texts()[0]!, /đang được cấu hình/);
+  assert.match(unavailable.texts()[0]!, /Chưa mở được trang chi tiết đơn/);
 });
 test('P10 Telegram URL rejection preserves order list with copyable links, without leaking raw errors', async () => {
   await repo.ensureCustomer('101');
@@ -775,7 +775,7 @@ test('DB failures render only a safe Vietnamese message with no raw provider/SQL
     },
   });
   await s.bot.handleUpdate(command('/start'));
-  assert.match(s.texts()[0]!, /tạm thời/);
+  assert.match(s.texts()[0]!, /Chưa tải được thông tin/);
   assert.doesNotMatch(JSON.stringify(s.calls), /PRIVATE_TOKEN_SQL/);
 });
 test('P14 trusts sender profiles, refreshes changed metadata and ignores group identities', async () => {
@@ -1021,7 +1021,7 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
         payments.checkout(product.id, String(owner), 'different-quantity', 2),
         /ACTIVE_ORDER_DIFFERENT_QUANTITY/,
       );
-    if (quantity === 3) assert.ok(s.texts().some((t) => t.includes('Chưa gửi được ảnh QR')));
+    if (quantity === 3) assert.ok(s.texts().some((t) => t.includes('Chưa xác nhận được việc gửi ảnh QR')));
     const getsBefore = gets;
     await s.bot.handleUpdate(callback(`payqr:${row.callback_token}`, owner));
     assert.equal(gets, getsBefore, 'resend reads persisted QR without provider I/O');
@@ -1133,6 +1133,9 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
       remotePaid = false;
     } else {
       await s.bot.handleUpdate(callback(`paycancel:${row.callback_token}`, owner));
+      assert.equal((await payments.status(row.callback_token, String(owner))).status, 'PENDING');
+      assert.match(s.texts().at(-1)!, /Bạn muốn hủy đơn chưa thanh toán/);
+      await s.bot.handleUpdate(callback(`paycancelconfirm:${row.callback_token}`, owner));
       assert.equal((await payments.status(row.callback_token, String(owner))).status, 'CANCELED');
     }
     console.log(

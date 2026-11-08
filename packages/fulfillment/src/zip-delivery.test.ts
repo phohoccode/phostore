@@ -25,7 +25,7 @@ test('ZIP unicode text and JSON round trip, fixed names, deterministic bytes and
   const payload = ['Tài khoản|mật khẩu', '{"token":"DUMMY_ONLY","nested":{"n":1}}'];
   const parts = planZipDelivery({ ...order, quantity: 2 }, payload);
   assert.equal(parts.length, 2);
-  assert.ok(parts[0]!.text.includes('07:00:00'));
+  assert.ok(parts[0]!.text.includes('07/11/2026 07:00'));
   assert.ok(parts[0]!.text.includes('Hướng dẫn của shop'));
   assert.ok(!parts[0]!.text.includes(payload[0]!));
   const doc = parts[1]!.document!;

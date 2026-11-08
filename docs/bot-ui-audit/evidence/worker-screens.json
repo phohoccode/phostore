@@ -1,0 +1,485 @@
+[
+  {
+    "id": "35_delivery_test",
+    "text": "🧪 TEST — Nội dung tổng hợp, không phải tài khoản thật\nĐơn: SSUIQA01\nGói Việt 😀\n\n1. user-a|test-value\n2. user-b|test-value\n\nGiữ riêng thông tin này. Liên hệ /support nếu cần hỗ trợ.",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 60,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "35_delivery_live",
+    "text": "Đơn: SSUIQA01\nGói Việt 😀\n\n1. user-a|test-value\n2. user-b|test-value\n\nGiữ riêng thông tin này. Liên hệ /support nếu cần hỗ trợ.",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 5,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "35_delivery_parts_0",
+    "text": "Đơn: SSUIQA01\nGói Việt 😀\nSố lượng: 2\n\n1/2. user-a|test-value\n2/2. user-b|test-value\n\nGiữ riêng thông tin này. Liên hệ /support nếu cần hỗ trợ.",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 5,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "36_file_TXT_0",
+    "text": "Đơn: SSUIQA01\nGói Việt 😀\nSản phẩm: 1/1\nSản phẩm nằm trong file TXT đính kèm. Giữ riêng file này.",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 5,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "36_file_JSON_0",
+    "text": "Đơn: SSUIQA01\nGói Việt 😀\nSản phẩm: 1/1\nSản phẩm nằm trong file JSON đính kèm. Giữ riêng file này.",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 5,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "37_zip_0",
+    "text": "📦 Thông tin đơn hàng\n\nSản phẩm: Gói Việt 😀\nMã đơn: SSUIQA01\nSố lượng: 2\nĐã thanh toán: 50.000 ₫\nTạo đơn: 08/11/2026 12:00 (giờ Việt Nam)\n\nMô tả sản phẩm\nMô tả thật từ snapshot <nguyên văn>\n\nHướng dẫn sử dụng\nHướng dẫn theo sản phẩm\n\nBảo hành / lưu ý\nĐiều kiện theo sản phẩm\n\n📎 Tài khoản / key nằm trong tệp ZIP gửi tiếp theo. Giữ riêng tệp này; dùng /support kèm mã đơn nếu cần hỗ trợ.",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 53,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "37_zip_1",
+    "text": "📦 Tệp tài khoản / key của đơn SSUIQA01 · 2 sản phẩm. Chỉ sử dụng cho tài khoản của bạn.",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 31,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "38_recovery_OUT_OF_STOCK",
+    "text": "⚠️ Đơn hàng đang chờ xử lý\n\nMã đơn: SSUIQA01\nSản phẩm: Gói Việt 😀\nTrạng thái thanh toán: Đã thanh toán\n\nNhà cung cấp hiện hết hàng. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.\n\nBạn không cần thanh toán thêm.\nTelegram: @phohoccode Email: phodev.test@gmail.com",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "refundrequest:SSUIQA01",
+          "text": "💸 Gửi yêu cầu hoàn tiền"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 36,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "38_recovery_SUPPLIER_CONFIRMED_OUT_OF_STOCK",
+    "text": "⚠️ Đơn hàng đang chờ xử lý\n\nMã đơn: SSUIQA01\nSản phẩm: Gói Việt 😀\nTrạng thái thanh toán: Đã thanh toán\n\nNhà cung cấp hiện hết hàng. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.\n\nBạn không cần thanh toán thêm.\nTelegram: @phohoccode Email: phodev.test@gmail.com",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "refundrequest:SSUIQA01",
+          "text": "💸 Gửi yêu cầu hoàn tiền"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 36,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "38_recovery_INSUFFICIENT_QTY",
+    "text": "⚠️ Đơn hàng đang chờ xử lý\n\nMã đơn: SSUIQA01\nSản phẩm: Gói Việt 😀\nTrạng thái thanh toán: Đã thanh toán\n\nNhà cung cấp hiện hết hàng. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.\n\nBạn không cần thanh toán thêm.\nTelegram: @phohoccode Email: phodev.test@gmail.com",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "refundrequest:SSUIQA01",
+          "text": "💸 Gửi yêu cầu hoàn tiền"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 36,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "38_recovery_PURCHASE_UNKNOWN",
+    "text": "⚠️ Đơn hàng đang chờ xử lý\n\nMã đơn: SSUIQA01\nSản phẩm: Gói Việt 😀\nTrạng thái thanh toán: Đã thanh toán\n\nNhà cung cấp chưa xác nhận khả năng cung cấp. Đơn hàng đã thanh toán nhưng chưa giao; kết quả mua hàng chưa được xác minh. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.\n\nBạn không cần thanh toán thêm.\nTelegram: @phohoccode Email: phodev.test@gmail.com",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "refundrequest:SSUIQA01",
+          "text": "💸 Gửi yêu cầu hoàn tiền"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 36,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "38_recovery_REFUND_REQUESTED",
+    "text": "💸 Đã tiếp nhận yêu cầu hoàn tiền\n\nMã đơn: SSUIQA01\nSản phẩm: Gói Việt 😀\nTrạng thái thanh toán: Đã thanh toán\n\nCửa hàng đã ghi nhận yêu cầu và sẽ kiểm tra tình trạng đơn. Đây chưa phải là xác nhận đã hoàn tiền.\n\nBạn không cần thanh toán thêm.\nTelegram: @phohoccode Email: phodev.test@gmail.com",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 43,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "38_recovery_REFUND_REVIEW",
+    "text": "💸 Cập nhật yêu cầu hoàn tiền\n\nMã đơn: SSUIQA01\nSản phẩm: Gói Việt 😀\nTrạng thái thanh toán: Đã thanh toán\n\nCửa hàng đang xem xét yêu cầu hoàn tiền. Chưa xác nhận tiền đã hoàn lại.\n\nBạn không cần thanh toán thêm.\nTelegram: @phohoccode Email: phodev.test@gmail.com",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 39,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "38_recovery_REFUND_PENDING_CONFIRMATION",
+    "text": "💸 Cập nhật yêu cầu hoàn tiền\n\nMã đơn: SSUIQA01\nSản phẩm: Gói Việt 😀\nTrạng thái thanh toán: Đã thanh toán\n\nKhoản hoàn đang chờ xác minh. Chưa xác nhận hoàn tiền thành công.\n\nBạn không cần thanh toán thêm.\nTelegram: @phohoccode Email: phodev.test@gmail.com",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 39,
+        "length": 8
+      }
+    ]
+  },
+  {
+    "id": "38_recovery_REFUND_REJECTED",
+    "text": "💸 Cập nhật yêu cầu hoàn tiền\n\nMã đơn: SSUIQA01\nSản phẩm: Gói Việt 😀\nTrạng thái thanh toán: Đã thanh toán\n\nYêu cầu hoàn tiền chưa được chấp thuận. Vui lòng liên hệ hỗ trợ để được giải thích.\n\nBạn không cần thanh toán thêm.\nTelegram: @phohoccode Email: phodev.test@gmail.com",
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ],
+    "entities": [
+      {
+        "type": "code",
+        "offset": 39,
+        "length": 8
+      }
+    ]
+  }
+]

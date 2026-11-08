@@ -1,8 +1,10 @@
 import QRCode from 'qrcode';
 import type { MessageEntity } from 'grammy/types';
-import { InputFile, InlineKeyboard, type Context } from 'grammy';
+import { GrammyError, InputFile, InlineKeyboard, type Context } from 'grammy';
 import type { PaymentEngine, PaymentView } from '@sumistore/payments';
-import { vnd } from './presenters.js';
+import { callbackButton, copyButton, vnd } from './presenters.js';
+import { formatBotTime } from '@sumistore/contracts';
+import { telegramPresentation } from './reliability.js';
 
 const labels = {
   CREATE_PENDING: 'Đang chuẩn bị',
@@ -14,12 +16,21 @@ const labels = {
   PAYMENT_REVIEW: 'Cần hỗ trợ kiểm tra thanh toán',
   FAILED: 'Không tạo được thanh toán',
 };
-const clean = (s: string) => s.replace(/[\r\n]/g, ' ').slice(0, 180);
+const clean = (s: string) =>
+  s.replace(/[\r\n]/g, ' ').slice(0, 180).replace(/[\uD800-\uDBFF]$/, '');
 export function paymentCaption(p: PaymentView) {
   const summary = `${clean(p.title)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.amountVnd)}`;
+  const hint =
+    p.status === 'PENDING'
+      ? 'Quét QR trong chat để thanh toán đúng số tiền và thời hạn. Nếu đã chuyển khoản, kiểm tra trạng thái và không thanh toán lại.'
+      : p.status === 'PAID'
+        ? 'Đã ghi nhận thanh toán. Theo dõi giao hàng tại Đơn hàng; bạn không cần thanh toán lại.'
+        : ['EXPIRED', 'CANCELED', 'FAILED'].includes(p.status)
+          ? 'Không chuyển khoản theo QR này. Nếu bạn đã chuyển khoản, liên hệ /paysupport kèm mã đơn.'
+          : 'Chưa xác nhận được kết quả thanh toán. Kiểm tra cùng đơn này hoặc dùng /paysupport; không tạo thêm thanh toán nếu đã chuyển khoản.';
   if (p.mode === 'LIVE')
-    return `${summary}\nMã đơn: ${p.publicCode}${p.transferDescription ? `\nNội dung chuyển khoản: ${p.transferDescription}` : ''}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}`;
-  return `🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: ${p.publicCode}\n${summary}\nHạn: ${new Date(p.expiresAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}\nTrạng thái: ${labels[p.status]}\n\nQR chỉ chứa dữ liệu tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không quét để chuyển tiền. Chưa mở mua/giao hàng thật.`;
+    return `💳 Thanh toán đơn hàng\n\n${summary}\nMã đơn: ${p.publicCode}${p.transferDescription ? `\nNội dung chuyển khoản: ${p.transferDescription}` : ''}\nHạn thanh toán: ${formatBotTime(p.expiresAt)} (giờ Việt Nam)\nTrạng thái: ${labels[p.status]}\n\n${hint}`;
+  return `🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: ${p.publicCode}\n${summary}\nHạn thanh toán: ${formatBotTime(p.expiresAt)} (giờ Việt Nam)\nTrạng thái: ${labels[p.status]}\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.`;
 }
 export function paymentEntities(p: PaymentView): MessageEntity[] {
   const text = paymentCaption(p);
@@ -28,21 +39,38 @@ export function paymentEntities(p: PaymentView): MessageEntity[] {
     if (start < 0) return [];
     const offset = start + 1 + label.length;
     const end = text.indexOf('\n', offset);
-    return [{ type: label === 'Tổng tiền: ' ? 'bold' as const : 'code' as const,
-      offset, length: label === 'Nội dung chuyển khoản: ' ? p.transferDescription!.length : (end < 0 ? text.length : end) - offset }];
+    return [
+      {
+        type: label === 'Tổng tiền: ' ? ('bold' as const) : ('code' as const),
+        offset,
+        length:
+          label === 'Nội dung chuyển khoản: '
+            ? p.transferDescription!.length
+            : (end < 0 ? text.length : end) - offset,
+      },
+    ];
   });
 }
 export function paymentKeyboard(p: PaymentView) {
-  const k = new InlineKeyboard().copyText('📋 Sao chép mã đơn', p.publicCode).row();
-  if (p.mode === 'LIVE' && p.status === 'PENDING' && p.transferDescription && p.transferDescription.length <= 256)
-    k.copyText('📋 Sao chép nội dung chuyển khoản', p.transferDescription).row();
-  if (p.status === 'PENDING') k.text('📷 Gửi lại QR', `payqr:${p.token}`).row();
-  if (['PENDING', 'CREATE_UNKNOWN', 'CREATE_PENDING'].includes(p.status))
-    k.text('🔄 Kiểm tra thanh toán', `paycheck:${p.token}`)
-      .row()
-      .text('✖️ Hủy', `paycancel:${p.token}`)
-      .row();
-  return k.text('📦 Quay lại đơn hàng', 'orders').text('🏠 Menu chính', 'home');
+  const k = new InlineKeyboard();
+  copyButton(k, 'copy', '📋 Sao chép mã đơn', p.publicCode).row();
+  if (
+    p.mode === 'LIVE' &&
+    p.status === 'PENDING' &&
+    p.transferDescription &&
+    p.transferDescription.length <= 256
+  )
+    copyButton(k, 'copy', '📋 Sao chép nội dung chuyển khoản', p.transferDescription).row();
+  if (p.status === 'PENDING') callbackButton(k, 'qr', '📷 Gửi lại QR', `payqr:${p.token}`).row();
+  if (['PENDING', 'CREATE_UNKNOWN', 'CREATE_PENDING'].includes(p.status)) {
+    callbackButton(k, 'refresh', '🔄 Kiểm tra thanh toán', `paycheck:${p.token}`).row();
+    callbackButton(k, 'cancel', '✖️ Hủy đơn chưa thanh toán', `paycancel:${p.token}`).row();
+  }
+  callbackButton(k, 'order', '📦 Đơn hàng', 'orders');
+  callbackButton(k, 'home', '🏠 Menu chính', 'home');
+  k.row();
+  callbackButton(k, 'support', '💬 Hỗ trợ thanh toán', 'paysupport');
+  return k;
 }
 export async function qrPng(payload: string, mode: 'TEST' | 'LIVE' = 'TEST') {
   if (
@@ -60,21 +88,108 @@ export async function qrPng(payload: string, mode: 'TEST' | 'LIVE' = 'TEST') {
     errorCorrectionLevel: 'M',
   });
 }
-export async function showPayment(ctx: Context, engine: PaymentEngine, p: PaymentView) {
-  const qr = p.status === 'PENDING' ? await engine.qr(p.token, String(ctx.from!.id)) : null;
-  const options = { caption: paymentCaption(p), caption_entities: paymentEntities(p), reply_markup: paymentKeyboard(p) };
-  if (qr) {
+export function cancelPaymentScreen(p: PaymentView) {
+  const keyboard = new InlineKeyboard();
+  callbackButton(keyboard, 'cancel', '✖️ Xác nhận hủy đơn', `paycancelconfirm:${p.token}`).row();
+  callbackButton(keyboard, 'back', '⬅️ Giữ đơn · Kiểm tra', `paycheck:${p.token}`);
+  return {
+    text: `${paymentCaption(p)}\n\nBạn muốn hủy đơn chưa thanh toán này? Nếu đã chuyển khoản, hãy giữ đơn và liên hệ /paysupport.`,
+    keyboard,
+  };
+}
+
+async function paymentMessage(
+  ctx: Context,
+  text: string,
+  entities: MessageEntity[],
+  keyboard: InlineKeyboard,
+) {
+  const message = ctx.callbackQuery?.message;
+  if (message) {
     try {
-      await ctx.replyWithPhoto(
-        new InputFile(await qrPng(qr, p.mode), 'payos-checkout.png'),
-        options,
-      );
-    } catch {
-      // Reuse this intent on retry; a photo transport error must never recreate checkout.
-      await ctx.reply(
-        `${paymentCaption(p)}\n\nChưa gửi được ảnh QR. Nhấn Gửi lại QR để thử lại với cùng đơn thanh toán.`,
-        { entities: options.caption_entities, reply_markup: options.reply_markup },
-      );
+      if ('photo' in message && message.photo && text.length <= 1024) {
+        await telegramPresentation(keyboard, (markup) =>
+          ctx.editMessageCaption({
+            caption: text,
+            caption_entities: entities,
+            reply_markup: markup,
+          }),
+        );
+        return;
+      }
+      if ('text' in message) {
+        await telegramPresentation(keyboard, (markup) =>
+          ctx.editMessageText(text, {
+            entities,
+            reply_markup: markup,
+            link_preview_options: { is_disabled: true },
+          }),
+        );
+        return;
+      }
+    } catch (error) {
+      if (
+        error instanceof GrammyError &&
+        error.error_code === 400 &&
+        /message is not modified/i.test(error.description)
+      )
+        return;
+      if (!(
+        error instanceof GrammyError &&
+        error.error_code === 400 &&
+        /message.*(edit|not found)|no caption/i.test(error.description)
+      ))
+        throw error;
     }
-  } else await ctx.reply(paymentCaption(p), { entities: options.caption_entities, reply_markup: options.reply_markup });
+  }
+  await telegramPresentation(keyboard, (markup) =>
+    ctx.reply(text, {
+      entities,
+      reply_markup: markup,
+      link_preview_options: { is_disabled: true },
+    }),
+  );
+}
+
+export async function confirmCancellation(ctx: Context, p: PaymentView) {
+  const screen = cancelPaymentScreen(p);
+  await paymentMessage(ctx, screen.text, paymentEntities(p), screen.keyboard);
+}
+
+export async function showPayment(
+  ctx: Context,
+  engine: PaymentEngine,
+  p: PaymentView,
+  resendQr = false,
+) {
+  const text = paymentCaption(p);
+  const entities = paymentEntities(p);
+  const keyboard = paymentKeyboard(p);
+  // Status/cancel callbacks update the existing payment message. Only checkout
+  // and explicit payqr request QR bytes; neither ever replays checkout here.
+  if (!resendQr && ctx.callbackQuery?.data?.startsWith('pay')) {
+    await paymentMessage(ctx, text, entities, keyboard);
+    return;
+  }
+  const qr = p.status === 'PENDING' ? await engine.qr(p.token, String(ctx.from!.id)) : null;
+  if (!qr) return paymentMessage(ctx, text, entities, keyboard);
+  try {
+    const png = await qrPng(qr, p.mode);
+    await telegramPresentation(keyboard, (markup) =>
+      ctx.replyWithPhoto(new InputFile(png, 'payos-checkout.png'), {
+        caption: text,
+        caption_entities: entities,
+        reply_markup: markup,
+      }),
+    );
+  } catch {
+    // Telegram may have accepted a timed-out photo. Do not claim NOT_SENT or
+    // blindly resend; the explicit resend action always reuses this intent.
+    await telegramPresentation(keyboard, (markup) =>
+      ctx.reply(
+        `${text}\n\nChưa xác nhận được việc gửi ảnh QR. Kiểm tra tin nhắn trước đó; nếu chưa thấy, bấm Gửi lại QR để dùng cùng đơn này.`,
+        { entities, reply_markup: markup },
+      ),
+    );
+  }
 }

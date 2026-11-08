@@ -79,7 +79,7 @@ test('P10 no unsafe or supplier URL can enter a rendered order list', () => {
     );
   assert.equal(orders([]).entities, undefined);
   assert.equal(orders(fixtures).entities?.length, 10);
-  assert.match(orders(fixtures).text, /đang được cấu hình/);
+  assert.match(orders(fixtures).text, /Chưa mở được trang chi tiết đơn/);
 });
 
 test('P12 maximum editable copy and five orders stay within Telegram limits', () => {

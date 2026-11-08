@@ -10,6 +10,7 @@ import type {
   AdminPaymentDetail,
   PaymentEventSummary,
 } from '@sumistore/contracts';
+import { BOT_SUPPORT_TEXT } from '@sumistore/contracts';
 import {
   DisabledQrPayosPort,
   LiveQrPayosAdapter,
@@ -762,7 +763,7 @@ export class PaymentEngine {
       'SUPPLIER_CONFIRMED_OUT_OF_STOCK',
       'INSUFFICIENT_QTY',
     ].includes(notice.reason_code);
-    const text = `Đơn ${notice.public_code} đã thanh toán thành công nhưng ${confirmedOos ? 'nguồn hàng tạm hết' : 'việc giao hàng đang cần kiểm tra'}. Shop đang xử lý đơn của bạn. Bạn không cần thanh toán lại. Liên hệ hỗ trợ: @phohoccode.`;
+    const text = `📦 Cập nhật đơn ${notice.public_code}\n\nThanh toán: Đã xác nhận\n${confirmedOos ? 'Nguồn hàng tạm hết; cửa hàng đang kiểm tra.' : 'Việc mua/giao hàng đang cần kiểm tra; kết quả nhà cung cấp chưa được xác minh.'}\n\nBạn không cần thanh toán lại.\n${BOT_SUPPORT_TEXT}`;
     try {
       await send(String(notice.owner_telegram_snapshot), text);
       await this.pool.query(

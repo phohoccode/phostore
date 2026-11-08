@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ZIP_MAX_BYTES } from './zip-delivery.js';
 import { isJsonEntitlement, safeCredential, safeEntitlement } from '@sumistore/sumistore';
+import { botButton, decorationRejected, neutralBotMarkup, type BotButton } from '@sumistore/contracts';
 
 export type DeliveryResult =
   | { kind: 'SENT'; messageId: string }
@@ -17,9 +18,7 @@ export type PrivateDelivery = {
   disableLinkPreviews: true;
   /** Optional Telegram formatting/actions for values users commonly copy. */
   entities?: Array<{ type: 'code'; offset: number; length: number }>;
-  replyMarkup?: { inline_keyboard: Array<Array<
-    { text: string; copy_text: { text: string } } | { text: string; callback_data: string }
-  >> };
+  replyMarkup?: { inline_keyboard: Array<Array<BotButton>> };
   document?:
     | { filename: string; content: string; mimeType: 'application/json' | 'text/plain' }
     | { filename: string; content: Uint8Array; mimeType: 'application/zip' };
@@ -32,7 +31,7 @@ export function orderCopyPresentation(text: string, publicCode: string) {
   if (offset < 0) return {};
   return {
     entities: [{ type: 'code' as const, offset, length: publicCode.length }],
-    replyMarkup: { inline_keyboard: [[{ text: `📋 Sao chép mã đơn`, copy_text: { text: publicCode } }]] },
+    replyMarkup: { inline_keyboard: [[botButton('copy', '📋 Sao chép mã đơn', { copy_text: { text: publicCode } })]] },
   };
 }
 export interface PrivateDeliveryTransport {
@@ -241,6 +240,7 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
         ok?: boolean;
         error_code?: number;
         parameters?: { retry_after?: number };
+        description?: string;
         result?: { message_id?: number; chat?: { id?: number; type?: string } };
       };
       if (
@@ -262,8 +262,18 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
         return { kind: 'NOT_SENT', reason: 'BOT_BLOCKED' };
       if (result.ok === false && result.error_code === 401)
         return { kind: 'NOT_SENT', reason: 'AUTH_ERROR' };
-      if (result.ok === false && result.error_code === 400)
+      if (result.ok === false && result.error_code === 400) {
+        if (
+          value.replyMarkup &&
+          decorationRejected(400, result.description ?? '') &&
+          value.replyMarkup.inline_keyboard.some((row) => row.some((button) => button.style || button.icon_custom_emoji_id))
+        ) {
+          // Telegram explicitly rejected this request before sending. Retry the
+          // same content once, without decorative fields; never recreate a job.
+          return this.sendPrivate({ ...value, replyMarkup: neutralBotMarkup(value.replyMarkup) });
+        }
         return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+      }
       return { kind: 'UNCERTAIN', reason: 'TRANSPORT_UNKNOWN' };
     } catch {
       return { kind: 'UNCERTAIN', reason: 'TRANSPORT_UNKNOWN' };

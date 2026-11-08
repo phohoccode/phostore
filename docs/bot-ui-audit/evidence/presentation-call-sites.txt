@@ -1,0 +1,46 @@
+apps\bot\src\presenters.ts:64:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:73:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:84:  keyboard: new InlineKeyboard([]),
+apps\bot\src\presenters.ts:89:    callbackButton(new InlineKeyboard(), 'support', '💬 Hỗ trợ', 'support'),
+apps\bot\src\presenters.ts:101:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:131:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:158:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:188:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:219:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:297:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:328:              callbackButton(new InlineKeyboard(), 'catalog', copy('menu.productsLabel'), 'cats:1'),
+apps\bot\src\presenters.ts:392:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:428:  const keyboard = new InlineKeyboard();
+apps\bot\src\presenters.ts:476:  const keyboard = new InlineKeyboard();
+apps\bot\src\payments.ts:55:  const k = new InlineKeyboard();
+apps\bot\src\payments.ts:92:  const keyboard = new InlineKeyboard();
+apps\bot\src\payments.ts:112:          ctx.editMessageCaption({
+apps\bot\src\payments.ts:115:            reply_markup: markup,
+apps\bot\src\payments.ts:122:          ctx.editMessageText(text, {
+apps\bot\src\payments.ts:124:            reply_markup: markup,
+apps\bot\src\payments.ts:146:    ctx.reply(text, {
+apps\bot\src\payments.ts:148:      reply_markup: markup,
+apps\bot\src\payments.ts:179:      ctx.replyWithPhoto(new InputFile(png, 'payos-checkout.png'), {
+apps\bot\src\payments.ts:182:        reply_markup: markup,
+apps\bot\src\payments.ts:189:      ctx.reply(
+apps\bot\src\payments.ts:191:        { entities, reply_markup: markup },
+apps\bot\src\bot.ts:50:    await telegramCall(() => bot.api.setMyCommands(botCommands(values), { scope: { type } }));
+apps\bot\src\bot.ts:51:  await telegramCall(() => bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }));
+apps\bot\src\bot.ts:74:        ctx.editMessageText(screen.text, {
+apps\bot\src\bot.ts:75:          reply_markup: markup,
+apps\bot\src\bot.ts:93:    ctx.reply(screen.text, {
+apps\bot\src\bot.ts:94:      reply_markup: markup,
+apps\bot\src\bot.ts:101:  if (ctx.callbackQuery) await telegramCall(() => ctx.answerCallbackQuery()).catch(() => {});
+apps\bot\src\bot.ts:512:            bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }),
+apps\bot\src\bot.ts:531:                    bot.api.sendMessage(Number(user), paymentCaption(view), {
+apps\bot\src\bot.ts:532:                      reply_markup: markup,
+apps\api\src\bot-content-routes.ts:97:          const result = await this.telegram('setMyCommands', {
+packages\fulfillment\src\index.ts:777:      response = await this.telegram.sendPrivate({
+packages\fulfillment\src\recovery-notifications.ts:173:      result = await this.transport.sendPrivate({
+packages\fulfillment\src\delivery.ts:39:  sendPrivate(delivery: PrivateDelivery): Promise<DeliveryResult>;
+packages\fulfillment\src\delivery.ts:68:  async sendPrivate(value: PrivateDelivery): Promise<DeliveryResult> {
+packages\fulfillment\src\delivery.ts:148:  async sendPrivate(value: PrivateDelivery): Promise<DeliveryResult> {
+packages\fulfillment\src\delivery.ts:185:        if (value.replyMarkup) body.set('reply_markup', JSON.stringify(value.replyMarkup));
+packages\fulfillment\src\delivery.ts:206:          ...(value.replyMarkup ? { reply_markup: value.replyMarkup } : {}),
+packages\fulfillment\src\delivery.ts:210:        `https://api.telegram.org/bot${this.token}/${value.document ? 'sendDocument' : 'sendMessage'}`,
+packages\fulfillment\src\delivery.ts:273:          return this.sendPrivate({ ...value, replyMarkup: neutralBotMarkup(value.replyMarkup) });

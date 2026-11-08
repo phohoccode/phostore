@@ -1,0 +1,3139 @@
+[
+  {
+    "id": "01_home",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "👋 Chào mừng đến SumiStore!\n\nChọn sản phẩm để xem giá và thông tin trước khi mua. Đã có đơn? Mở Đơn hàng để theo dõi.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "🛍 Sản phẩm",
+          "style": "primary"
+        },
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        },
+        {
+          "callback_data": "help",
+          "text": "ℹ️ Hướng dẫn"
+        }
+      ],
+      [
+        {
+          "callback_data": "terms",
+          "text": "📋 Điều khoản"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "02_catalog_empty",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Hiện chưa có sản phẩm được mở bán. Vui lòng quay lại sau hoặc liên hệ hỗ trợ.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "03_categories_1",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Danh mục sản phẩm · 1/2\nChọn danh mục để xem giá bán và thông tin sản phẩm.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:all:1",
+          "text": "🛍 Tất cả sản phẩm",
+          "style": "primary"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA0:1",
+          "text": "Nhóm 0"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA1:1",
+          "text": "Nhóm 1"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA2:1",
+          "text": "Nhóm 2"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA3:1",
+          "text": "Nhóm 3"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA4:1",
+          "text": "Nhóm 4"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA5:1",
+          "text": "Nhóm 5"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA6:1",
+          "text": "Nhóm 6"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA7:1",
+          "text": "Nhóm 7"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA8:1",
+          "text": "Nhóm 8"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA9:1",
+          "text": "Nhóm 9"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA10:1",
+          "text": "Nhóm 10"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA11:1",
+          "text": "Nhóm 11"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA12:1",
+          "text": "Nhóm 12"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA13:1",
+          "text": "Nhóm 13"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA14:1",
+          "text": "Nhóm 14"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA15:1",
+          "text": "Nhóm 15"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA16:1",
+          "text": "Nhóm 16"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA17:1",
+          "text": "Nhóm 17"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA18:1",
+          "text": "Nhóm 18"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA19:1",
+          "text": "Nhóm 19"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA20:1",
+          "text": "Nhóm 20"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA21:1",
+          "text": "Nhóm 21"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA22:1",
+          "text": "Nhóm 22"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA23:1",
+          "text": "Nhóm 23"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA24:1",
+          "text": "Nhóm 24"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA25:1",
+          "text": "Nhóm 25"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA26:1",
+          "text": "Nhóm 26"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA27:1",
+          "text": "Nhóm 27"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA28:1",
+          "text": "Nhóm 28"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA29:1",
+          "text": "Nhóm 29"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA30:1",
+          "text": "Nhóm 30"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA31:1",
+          "text": "Nhóm 31"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA32:1",
+          "text": "Nhóm 32"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA33:1",
+          "text": "Nhóm 33"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA34:1",
+          "text": "Nhóm 34"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA35:1",
+          "text": "Nhóm 35"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA36:1",
+          "text": "Nhóm 36"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA37:1",
+          "text": "Nhóm 37"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA38:1",
+          "text": "Nhóm 38"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA39:1",
+          "text": "Nhóm 39"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA40:1",
+          "text": "Nhóm 40"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA41:1",
+          "text": "Nhóm 41"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA42:1",
+          "text": "Nhóm 42"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA43:1",
+          "text": "Nhóm 43"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA44:1",
+          "text": "Nhóm 44"
+        }
+      ],
+      [
+        {
+          "callback_data": "cats:2",
+          "text": "➡️ Trang sau"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "03_categories_2",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Danh mục sản phẩm · 2/2\nChọn danh mục để xem giá bán và thông tin sản phẩm.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:all:1",
+          "text": "🛍 Tất cả sản phẩm",
+          "style": "primary"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA45:1",
+          "text": "Nhóm 45"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA46:1",
+          "text": "Nhóm 46"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA47:1",
+          "text": "Nhóm 47"
+        }
+      ],
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "⬅️ Trang trước"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "03_categories_9999",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Danh mục sản phẩm · 2/2\nChọn danh mục để xem giá bán và thông tin sản phẩm.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:all:1",
+          "text": "🛍 Tất cả sản phẩm",
+          "style": "primary"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA45:1",
+          "text": "Nhóm 45"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA46:1",
+          "text": "Nhóm 46"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA47:1",
+          "text": "Nhóm 47"
+        }
+      ],
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "⬅️ Trang trước"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "03_categories_0",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Danh mục sản phẩm · 1/2\nChọn danh mục để xem giá bán và thông tin sản phẩm.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:all:1",
+          "text": "🛍 Tất cả sản phẩm",
+          "style": "primary"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA0:1",
+          "text": "Nhóm 0"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA1:1",
+          "text": "Nhóm 1"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA2:1",
+          "text": "Nhóm 2"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA3:1",
+          "text": "Nhóm 3"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA4:1",
+          "text": "Nhóm 4"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA5:1",
+          "text": "Nhóm 5"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA6:1",
+          "text": "Nhóm 6"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA7:1",
+          "text": "Nhóm 7"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA8:1",
+          "text": "Nhóm 8"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA9:1",
+          "text": "Nhóm 9"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA10:1",
+          "text": "Nhóm 10"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA11:1",
+          "text": "Nhóm 11"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA12:1",
+          "text": "Nhóm 12"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA13:1",
+          "text": "Nhóm 13"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA14:1",
+          "text": "Nhóm 14"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA15:1",
+          "text": "Nhóm 15"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA16:1",
+          "text": "Nhóm 16"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA17:1",
+          "text": "Nhóm 17"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA18:1",
+          "text": "Nhóm 18"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA19:1",
+          "text": "Nhóm 19"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA20:1",
+          "text": "Nhóm 20"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA21:1",
+          "text": "Nhóm 21"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA22:1",
+          "text": "Nhóm 22"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA23:1",
+          "text": "Nhóm 23"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA24:1",
+          "text": "Nhóm 24"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA25:1",
+          "text": "Nhóm 25"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA26:1",
+          "text": "Nhóm 26"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA27:1",
+          "text": "Nhóm 27"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA28:1",
+          "text": "Nhóm 28"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA29:1",
+          "text": "Nhóm 29"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA30:1",
+          "text": "Nhóm 30"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA31:1",
+          "text": "Nhóm 31"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA32:1",
+          "text": "Nhóm 32"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA33:1",
+          "text": "Nhóm 33"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA34:1",
+          "text": "Nhóm 34"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA35:1",
+          "text": "Nhóm 35"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA36:1",
+          "text": "Nhóm 36"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA37:1",
+          "text": "Nhóm 37"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA38:1",
+          "text": "Nhóm 38"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA39:1",
+          "text": "Nhóm 39"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA40:1",
+          "text": "Nhóm 40"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA41:1",
+          "text": "Nhóm 41"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA42:1",
+          "text": "Nhóm 42"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA43:1",
+          "text": "Nhóm 43"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAA44:1",
+          "text": "Nhóm 44"
+        }
+      ],
+      [
+        {
+          "callback_data": "cats:2",
+          "text": "➡️ Trang sau"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "03_categories_long",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Danh mục sản phẩm · 1/1\nChọn danh mục để xem giá bán và thông tin sản phẩm.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:all:1",
+          "text": "🛍 Tất cả sản phẩm",
+          "style": "primary"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA0:1",
+          "text": "Danh mục sản phẩm có tên dài"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA1:1",
+          "text": "Danh mục sản phẩm có tên dài"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA2:1",
+          "text": "Danh mục sản phẩm có tên dài"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAA3:1",
+          "text": "Danh mục sản phẩm có tên dài"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "04_products_1",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Sản phẩm · Trang 1/3\nChọn sản phẩm để xem chi tiết.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "Gói <Việt> & 😀 · 25.000 ₫"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:2",
+          "text": "➡️ Trang sau"
+        }
+      ],
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "⬅️ Danh mục"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "04_products_2",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Sản phẩm · Trang 2/3\nChọn sản phẩm để xem chi tiết.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "Gói <Việt> & 😀 · 25.000 ₫"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:1",
+          "text": "⬅️ Trang trước"
+        },
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:3",
+          "text": "➡️ Trang sau"
+        }
+      ],
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "⬅️ Danh mục"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "05_products_empty_1",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Trang này chưa có sản phẩm đang mở bán. Bạn có thể quay lại hoặc chọn danh mục khác.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "05_products_empty_2",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Trang này chưa có sản phẩm đang mở bán. Bạn có thể quay lại hoặc chọn danh mục khác.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "06_product_available",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Gói <Việt> & 😀\n\nMô tả <b>nguyên văn</b> & [x](y)\nThời hạn theo sản phẩm.\n\nGiá: 25.000 ₫\nCòn hàng · 10 sản phẩm\n\nĐọc kỹ thời hạn và điều kiện bảo hành trước khi mua. Theo dõi giao hàng tại Đơn hàng sau khi thanh toán.",
+    "entities": [
+      {
+        "type": "blockquote",
+        "offset": 20,
+        "length": 56
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "callback_data": "qty:pAAAAAAAAAAAAAAAAAA",
+          "text": "🛒 Mua ngay",
+          "style": "primary"
+        }
+      ],
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "07_product_unavailable_OUT_OF_STOCK",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Gói <Việt> & 😀\n\nMô tả <b>nguyên văn</b> & [x](y)\nThời hạn theo sản phẩm.\n\nGiá: 25.000 ₫\nTạm hết hàng · 0 sản phẩm\n\nSản phẩm tạm hết hàng. Bạn có thể xem sản phẩm khác hoặc liên hệ hỗ trợ.",
+    "entities": [
+      {
+        "type": "blockquote",
+        "offset": 20,
+        "length": 56
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "🔄 Xem lại sản phẩm"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "07_product_unavailable_UNKNOWN",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Gói <Việt> & 😀\n\nMô tả <b>nguyên văn</b> & [x](y)\nThời hạn theo sản phẩm.\n\nGiá: 25.000 ₫\nĐang cập nhật tình trạng hàng\n\nChưa xác minh được tồn kho. Vui lòng xem lại sau; hiện chưa thể mua sản phẩm này.",
+    "entities": [
+      {
+        "type": "blockquote",
+        "offset": 20,
+        "length": 56
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "🔄 Xem lại sản phẩm"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "07_product_unavailable_AVAILABLE",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Gói <Việt> & 😀\n\nMô tả <b>nguyên văn</b> & [x](y)\nThời hạn theo sản phẩm.\n\nGiá: 25.000 ₫\nCòn hàng\n\nSản phẩm hiện chưa thể mua. Vui lòng xem lại sau hoặc liên hệ hỗ trợ.",
+    "entities": [
+      {
+        "type": "blockquote",
+        "offset": 20,
+        "length": 56
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "🔄 Xem lại sản phẩm"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "07_product_null_price",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛍 Gói <Việt> & 😀\n\nMô tả <b>nguyên văn</b> & [x](y)\nThời hạn theo sản phẩm.\n\nGiá: Chưa có giá bán\nCòn hàng · 10 sản phẩm\n\nSản phẩm hiện chưa thể mua. Vui lòng xem lại sau hoặc liên hệ hỗ trợ.",
+    "entities": [
+      {
+        "type": "blockquote",
+        "offset": 20,
+        "length": 56
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "callback_data": "list:cAAAAAAAAAAAAAAAAAA:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "🔄 Xem lại sản phẩm"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "08_quantity",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛒 Chọn số lượng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\n\nChọn số lượng bên dưới hoặc bấm Nhập số khác.\nSố lượng hợp lệ: 1–10. Phiên chọn có hiệu lực 10 phút.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:1",
+          "text": "1"
+        },
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:2",
+          "text": "2"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:3",
+          "text": "3"
+        },
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:4",
+          "text": "4"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:5",
+          "text": "5"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:custom",
+          "text": "Nhập số khác"
+        }
+      ],
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "09_custom_quantity",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛒 Chọn số lượng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\n\nGửi số lượng bằng tin nhắn, ví dụ: 6 hoặc 10.\nSố lượng hợp lệ: 1–10. Phiên chọn có hiệu lực 10 phút.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:1",
+          "text": "1"
+        },
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:2",
+          "text": "2"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:3",
+          "text": "3"
+        },
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:4",
+          "text": "4"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:5",
+          "text": "5"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:custom",
+          "text": "Nhập số khác"
+        }
+      ],
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "10_invalid_quantity",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "⚠️ Chỉ nhập số nguyên từ 1 đến 10.\n\n🛒 Chọn số lượng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\n\nChọn số lượng bên dưới hoặc bấm Nhập số khác.\nSố lượng hợp lệ: 1–10. Phiên chọn có hiệu lực 10 phút.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:1",
+          "text": "1"
+        },
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:2",
+          "text": "2"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:3",
+          "text": "3"
+        },
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:4",
+          "text": "4"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:5",
+          "text": "5"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:custom",
+          "text": "Nhập số khác"
+        }
+      ],
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "11_confirmation",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🧾 Xác nhận đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\n\nXác nhận để tạo đơn và nhận mã QR trong chat. Giá và tồn kho được kiểm tra lại trước khi tạo thanh toán.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:pay",
+          "text": "✅ Xác nhận · Tạo QR",
+          "style": "success"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:change",
+          "text": "Đổi số lượng"
+        },
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "Quay lại"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "12_quote_changed",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "⚠️ Giá hoặc tồn kho vừa thay đổi. Vui lòng kiểm tra và xác nhận lại.\n\n🧾 Xác nhận đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\n\nXác nhận để tạo đơn và nhận mã QR trong chat. Giá và tồn kho được kiểm tra lại trước khi tạo thanh toán.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:pay",
+          "text": "✅ Xác nhận · Tạo QR",
+          "style": "success"
+        }
+      ],
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:change",
+          "text": "Đổi số lượng"
+        },
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "Quay lại"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "13_payment_disabled",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🧾 Xác nhận đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\n\nThanh toán tạm thời chưa sẵn sàng. Chưa tạo đơn hàng, chưa thu tiền. Vui lòng quay lại sau hoặc liên hệ hỗ trợ.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:change",
+          "text": "Đổi số lượng"
+        },
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "Quay lại"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Kiểm tra đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "13_checkout_error",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "⚠️ Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.\n\n🧾 Xác nhận đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\n\nKiểm tra Đơn hàng trước khi thử lại. Nếu cần, liên hệ hỗ trợ kèm mã đơn.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "q:tttttttttttttttttttttttt:1:change",
+          "text": "Đổi số lượng"
+        },
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "Quay lại"
+        }
+      ],
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Kiểm tra đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "14_draft_expired",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "Phiên chọn số lượng đã hết hạn hoặc nút đã cũ. Vui lòng chọn lại sản phẩm.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "15_stale_button",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "Sản phẩm không còn sẵn sàng hoặc nút đã cũ. Vui lòng chọn lại từ danh mục.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "16_help",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "ℹ️ Hướng dẫn mua hàng\n\n1. Chọn Sản phẩm → danh mục → sản phẩm.\n2. Đọc mô tả, thời hạn và điều kiện bảo hành.\n3. Chọn số lượng, kiểm tra tổng tiền và xác nhận tạo QR.\n4. Thanh toán đúng mã QR được gửi trong chat, đúng số tiền và thời hạn.\n5. Mở /orders để theo dõi thanh toán và giao hàng.\n\nNếu đã chuyển khoản nhưng đơn chưa cập nhật, dùng /paysupport và không thanh toán lại. /terms: điều khoản cửa hàng.\n\nChỉ thanh toán QR của đúng đơn và trong thời hạn. Không gửi mật khẩu hay OTP; không chuyển khoản theo tin nhắn lạ.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "17_support",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "💬 Hỗ trợ khách hàng\n\nTelegram: @phohoccode\nEmail: phodev.test@gmail.com\n\nMô tả vấn đề và gửi mã đơn nếu có. Không gửi mật khẩu, OTP hay thông tin thẻ.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "url": "https://t.me/phohoccode",
+          "text": "📞 Mở Telegram hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "18_payment_support",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "💬 Hỗ trợ thanh toán\n\nTelegram: @phohoccode\nEmail: phodev.test@gmail.com\n\nNếu đã chuyển khoản nhưng đơn chưa cập nhật, cung cấp mã đơn cho hỗ trợ và không thanh toán lại; không gửi mật khẩu, OTP hay thông tin thẻ.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "url": "https://t.me/phohoccode",
+          "text": "📞 Mở Telegram hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "19_terms",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📋 Điều khoản cửa hàng\n\nChỉ chọn sản phẩm phù hợp nhu cầu và đọc kỹ mô tả, thời hạn sử dụng, điều kiện bảo hành. Không chia sẻ thông tin tài khoản nhạy cảm. Chính sách xử lý lỗi và hoàn tiền được hỗ trợ xem xét theo từng đơn; không cam kết hoàn tiền tự động.\n\nTheo dõi trạng thái thanh toán và xử lý tại Đơn hàng. Liên hệ hỗ trợ kèm mã đơn nếu cần.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "20_orders_empty",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Bạn chưa có đơn hàng được ghi nhận.\nChọn sản phẩm và số lượng để bắt đầu.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "🛍 Sản phẩm",
+          "style": "primary"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "21_orders_page_empty",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "Trang này không còn đơn hàng. Quay lại trang trước.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "orders:1",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "22_orders",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn hàng của bạn · 2\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA01 | Mở đơn\n  Trạng thái: Chờ thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA02 | Mở đơn\n  Trạng thái: Đã thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Đã thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA03 | Mở đơn\n  Trạng thái: Đã giao\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Đã thanh toán · Mua: Đã mua · Giao: Đã giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA04 | Mở đơn\n  Trạng thái: Hết hạn thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA05 | Mở đơn\n  Trạng thái: Cần hỗ trợ\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\nBấm Mở đơn để xem trạng thái và tải sản phẩm (nếu đã giao).\nChỉ thanh toán đúng đơn, đúng hạn. Nếu đã chuyển khoản, dùng /paysupport.\nMở đơn để xem sản phẩm; chỉ đơn đủ điều kiện mới có nút tải ZIP.\nLink dùng một lần trong 10 phút. Lấy danh sách mới sẽ vô hiệu hóa link cũ.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 63,
+        "length": 8
+      },
+      {
+        "type": "text_link",
+        "offset": 74,
+        "length": 6,
+        "url": "https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "type": "code",
+        "offset": 273,
+        "length": 8
+      },
+      {
+        "type": "text_link",
+        "offset": 284,
+        "length": 6,
+        "url": "https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "type": "code",
+        "offset": 481,
+        "length": 8
+      },
+      {
+        "type": "text_link",
+        "offset": 492,
+        "length": 6,
+        "url": "https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "type": "code",
+        "offset": 679,
+        "length": 8
+      },
+      {
+        "type": "text_link",
+        "offset": 690,
+        "length": 6,
+        "url": "https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "type": "code",
+        "offset": 893,
+        "length": 8
+      },
+      {
+        "type": "text_link",
+        "offset": 904,
+        "length": 6,
+        "url": "https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "callback_data": "orders:1",
+          "text": "⬅️ Trang trước"
+        },
+        {
+          "callback_data": "orders:3",
+          "text": "➡️ Trang sau"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép SSUIQA01"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA02"
+          },
+          "text": "📋 Sao chép SSUIQA02"
+        },
+        {
+          "callback_data": "ordercheck:SSUIQA02",
+          "text": "🔎 SSUIQA02"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA03"
+          },
+          "text": "📋 Sao chép SSUIQA03"
+        },
+        {
+          "callback_data": "ordercheck:SSUIQA03",
+          "text": "🔎 SSUIQA03"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA04"
+          },
+          "text": "📋 Sao chép SSUIQA04"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA05"
+          },
+          "text": "📋 Sao chép SSUIQA05"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "22_orders_no_links",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn hàng của bạn · 1\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA01\n  Trạng thái: Chờ thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA02\n  Trạng thái: Đã thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Đã thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA03\n  Trạng thái: Đã giao\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Đã thanh toán · Mua: Đã mua · Giao: Đã giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA04\n  Trạng thái: Hết hạn thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA05\n  Trạng thái: Cần hỗ trợ\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\nBấm Mở đơn để xem trạng thái và tải sản phẩm (nếu đã giao).\nChỉ thanh toán đúng đơn, đúng hạn. Nếu đã chuyển khoản, dùng /paysupport.\nMở đơn để xem sản phẩm; chỉ đơn đủ điều kiện mới có nút tải ZIP.\nChưa mở được trang chi tiết đơn. Dùng /support kèm mã đơn nếu cần hỗ trợ.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 63,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 264,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 463,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 652,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 857,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép SSUIQA01"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA02"
+          },
+          "text": "📋 Sao chép SSUIQA02"
+        },
+        {
+          "callback_data": "ordercheck:SSUIQA02",
+          "text": "🔎 SSUIQA02"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA03"
+          },
+          "text": "📋 Sao chép SSUIQA03"
+        },
+        {
+          "callback_data": "ordercheck:SSUIQA03",
+          "text": "🔎 SSUIQA03"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA04"
+          },
+          "text": "📋 Sao chép SSUIQA04"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA05"
+          },
+          "text": "📋 Sao chép SSUIQA05"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "23_order_copy_links",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn hàng của bạn · 1\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA01\n  Link mở đơn: https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  Trạng thái: Chờ thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA02\n  Link mở đơn: https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  Trạng thái: Đã thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Đã thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA03\n  Link mở đơn: https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  Trạng thái: Đã giao\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Đã thanh toán · Mua: Đã mua · Giao: Đã giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA04\n  Link mở đơn: https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  Trạng thái: Hết hạn thanh toán\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\n• Sản phẩm: Gói <Việt> & 😀\n  Mã đơn: SSUIQA05\n  Link mở đơn: https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n  Trạng thái: Cần hỗ trợ\n  Thành tiền: 50.000 ₫ · SL: 2\n  Thời gian: 08/11/2026 12:00\n  Thanh toán: Chờ thanh toán · Mua: Đối soát · Giao: Chưa giao\n\nTelegram không mở được link tự động. Sao chép link ở trên để mở trong trình duyệt.\nChỉ thanh toán đúng đơn, đúng hạn. Nếu đã chuyển khoản, dùng /paysupport.\nMở đơn để xem sản phẩm; chỉ đơn đủ điều kiện mới có nút tải ZIP.\nLink dùng một lần trong 10 phút. Lấy danh sách mới sẽ vô hiệu hóa link cũ.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 63,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 87,
+        "length": 95
+      },
+      {
+        "type": "code",
+        "offset": 375,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 399,
+        "length": 95
+      },
+      {
+        "type": "code",
+        "offset": 685,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 709,
+        "length": 95
+      },
+      {
+        "type": "code",
+        "offset": 985,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 1009,
+        "length": 95
+      },
+      {
+        "type": "code",
+        "offset": 1301,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 1325,
+        "length": 95
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép SSUIQA01"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA02"
+          },
+          "text": "📋 Sao chép SSUIQA02"
+        },
+        {
+          "callback_data": "ordercheck:SSUIQA02",
+          "text": "🔎 SSUIQA02"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA03"
+          },
+          "text": "📋 Sao chép SSUIQA03"
+        },
+        {
+          "callback_data": "ordercheck:SSUIQA03",
+          "text": "🔎 SSUIQA03"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA04"
+          },
+          "text": "📋 Sao chép SSUIQA04"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA05"
+          },
+          "text": "📋 Sao chép SSUIQA05"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "24_order_open",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nNhấn Mở đơn hoặc sao chép link riêng này:\nhttps://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\nLink dùng một lần trong 10 phút. Giữ riêng link này.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 59,
+        "length": 95
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "url": "https://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        },
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "24_order_open_copy",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nSao chép link để mở đơn trong trình duyệt:\nhttps://shop.example.com/customer/orders/open#token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\nLink dùng một lần trong 10 phút. Giữ riêng link này.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 60,
+        "length": 95
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        },
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_NONE",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Chưa xác minh\nGiao hàng: Chưa giao\nSố tiền có thể xem xét: 50.000 ₫\n\nBạn không cần thanh toán lại.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "refundrequest:SSUIQA01",
+          "text": "💸 Gửi yêu cầu hoàn tiền"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_REQUESTED",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Chưa xác minh\nGiao hàng: Chưa giao\nHoàn tiền: Đã tiếp nhận yêu cầu, chưa hoàn tiền\nSố tiền có thể xem xét: 50.000 ₫\n\nBạn không cần thanh toán lại.\nYêu cầu hoàn tiền chưa phải là xác nhận tiền đã hoàn.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_REVIEW",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Chưa xác minh\nGiao hàng: Chưa giao\nHoàn tiền: Đang xác minh, chưa hoàn tiền\nSố tiền có thể xem xét: 50.000 ₫\n\nBạn không cần thanh toán lại.\nYêu cầu hoàn tiền chưa phải là xác nhận tiền đã hoàn.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_PENDING_CONFIRMATION",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Chưa xác minh\nGiao hàng: Chưa giao\nHoàn tiền: Chờ xác minh khoản hoàn\nSố tiền có thể xem xét: 50.000 ₫\n\nBạn không cần thanh toán lại.\nYêu cầu hoàn tiền chưa phải là xác nhận tiền đã hoàn.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_REJECTED",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Chưa xác minh\nGiao hàng: Chưa giao\nHoàn tiền: Yêu cầu cần hỗ trợ thêm\nSố tiền có thể xem xét: 50.000 ₫\n\nBạn không cần thanh toán lại.\nYêu cầu hoàn tiền chưa phải là xác nhận tiền đã hoàn.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_REFUNDED",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Chưa xác minh\nGiao hàng: Chưa giao\nHoàn tiền: Đã xác minh hoàn tiền\nSố tiền có thể xem xét: 50.000 ₫\n\nBạn không cần thanh toán lại.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orderopen:SSUIQA01",
+          "text": "📄 Mở đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_DELIVERING",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Đã mua\nGiao hàng: Đang giao\n\nBạn không cần thanh toán lại.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_DELIVERED",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Đã mua\nGiao hàng: Đã giao\n\nBạn không cần thanh toán lại.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_DELIVERY_FAILED",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Đã mua\nGiao hàng: Giao thất bại\n\nBạn không cần thanh toán lại.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "25_resolution_DELIVERY_UNCERTAIN",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "📦 Đơn SSUIQA01\n\nThanh toán: Đã thanh toán\nMua từ nguồn: Đã mua\nGiao hàng: Cần xác minh giao\n\nBạn không cần thanh toán lại.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 7,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "ordercheck:SSUIQA01",
+          "text": "🔎 Kiểm tra trạng thái"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "27_load_error",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "Chưa tải được thông tin. Bạn có thể thử lại hoặc liên hệ hỗ trợ kèm mã đơn nếu có.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "cats:1",
+          "text": "🔄 Thử lại"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "27_mutation_error",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "Chưa tải được thông tin. Bạn có thể thử lại hoặc liên hệ hỗ trợ kèm mã đơn nếu có.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Kiểm tra đơn hàng"
+        }
+      ],
+      [
+        {
+          "callback_data": "support",
+          "text": "💬 Hỗ trợ"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "28_private_only",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "Mở cuộc trò chuyện riêng với bot để xem sản phẩm và đơn hàng của bạn.",
+    "entities": [],
+    "keyboard": []
+  },
+  {
+    "id": "payment_LIVE_CREATE_PENDING",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Đang chuẩn bị\n\nChưa xác nhận được kết quả thanh toán. Kiểm tra cùng đơn này hoặc dùng /paysupport; không tạo thêm thanh toán nếu đã chuyển khoản.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 98,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 130,
+        "length": 20
+      },
+      {
+        "type": "bold",
+        "offset": 81,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycheck:tttttttttttttttttttttttt",
+          "text": "🔄 Kiểm tra thanh toán"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycancel:tttttttttttttttttttttttt",
+          "text": "✖️ Hủy đơn chưa thanh toán",
+          "style": "danger"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_TEST_CREATE_PENDING",
+    "source": "apps/bot/src/payments.ts",
+    "text": "🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: SSUIQA01\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Đang chuẩn bị\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 38,
+        "length": 8
+      },
+      {
+        "type": "bold",
+        "offset": 104,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycheck:tttttttttttttttttttttttt",
+          "text": "🔄 Kiểm tra thanh toán"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycancel:tttttttttttttttttttttttt",
+          "text": "✖️ Hủy đơn chưa thanh toán",
+          "style": "danger"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_LIVE_CREATE_UNKNOWN",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Chưa rõ kết quả tạo QR; cần kiểm tra\n\nChưa xác nhận được kết quả thanh toán. Kiểm tra cùng đơn này hoặc dùng /paysupport; không tạo thêm thanh toán nếu đã chuyển khoản.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 98,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 130,
+        "length": 20
+      },
+      {
+        "type": "bold",
+        "offset": 81,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycheck:tttttttttttttttttttttttt",
+          "text": "🔄 Kiểm tra thanh toán"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycancel:tttttttttttttttttttttttt",
+          "text": "✖️ Hủy đơn chưa thanh toán",
+          "style": "danger"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_TEST_CREATE_UNKNOWN",
+    "source": "apps/bot/src/payments.ts",
+    "text": "🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: SSUIQA01\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Chưa rõ kết quả tạo QR; cần kiểm tra\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 38,
+        "length": 8
+      },
+      {
+        "type": "bold",
+        "offset": 104,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycheck:tttttttttttttttttttttttt",
+          "text": "🔄 Kiểm tra thanh toán"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycancel:tttttttttttttttttttttttt",
+          "text": "✖️ Hủy đơn chưa thanh toán",
+          "style": "danger"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_LIVE_PENDING",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Chờ thanh toán\n\nQuét QR trong chat để thanh toán đúng số tiền và thời hạn. Nếu đã chuyển khoản, kiểm tra trạng thái và không thanh toán lại.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 98,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 130,
+        "length": 20
+      },
+      {
+        "type": "bold",
+        "offset": 81,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "copy_text": {
+            "text": "CS31LXTMV75 SSUIQA01"
+          },
+          "text": "📋 Sao chép nội dung chuyển khoản"
+        }
+      ],
+      [
+        {
+          "callback_data": "payqr:tttttttttttttttttttttttt",
+          "text": "📷 Gửi lại QR",
+          "style": "primary"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycheck:tttttttttttttttttttttttt",
+          "text": "🔄 Kiểm tra thanh toán"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycancel:tttttttttttttttttttttttt",
+          "text": "✖️ Hủy đơn chưa thanh toán",
+          "style": "danger"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_TEST_PENDING",
+    "source": "apps/bot/src/payments.ts",
+    "text": "🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: SSUIQA01\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Chờ thanh toán\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 38,
+        "length": 8
+      },
+      {
+        "type": "bold",
+        "offset": 104,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "payqr:tttttttttttttttttttttttt",
+          "text": "📷 Gửi lại QR",
+          "style": "primary"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycheck:tttttttttttttttttttttttt",
+          "text": "🔄 Kiểm tra thanh toán"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycancel:tttttttttttttttttttttttt",
+          "text": "✖️ Hủy đơn chưa thanh toán",
+          "style": "danger"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_LIVE_PAID",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Đã thanh toán, đang chờ xử lý\n\nĐã ghi nhận thanh toán. Theo dõi giao hàng tại Đơn hàng; bạn không cần thanh toán lại.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 98,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 130,
+        "length": 20
+      },
+      {
+        "type": "bold",
+        "offset": 81,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_TEST_PAID",
+    "source": "apps/bot/src/payments.ts",
+    "text": "🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: SSUIQA01\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Đã thanh toán, đang chờ xử lý\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 38,
+        "length": 8
+      },
+      {
+        "type": "bold",
+        "offset": 104,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_LIVE_EXPIRED",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Hết hạn\n\nKhông chuyển khoản theo QR này. Nếu bạn đã chuyển khoản, liên hệ /paysupport kèm mã đơn.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 98,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 130,
+        "length": 20
+      },
+      {
+        "type": "bold",
+        "offset": 81,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_TEST_EXPIRED",
+    "source": "apps/bot/src/payments.ts",
+    "text": "🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: SSUIQA01\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Hết hạn\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 38,
+        "length": 8
+      },
+      {
+        "type": "bold",
+        "offset": 104,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_LIVE_CANCELED",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Đã hủy\n\nKhông chuyển khoản theo QR này. Nếu bạn đã chuyển khoản, liên hệ /paysupport kèm mã đơn.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 98,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 130,
+        "length": 20
+      },
+      {
+        "type": "bold",
+        "offset": 81,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_TEST_CANCELED",
+    "source": "apps/bot/src/payments.ts",
+    "text": "🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: SSUIQA01\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Đã hủy\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 38,
+        "length": 8
+      },
+      {
+        "type": "bold",
+        "offset": 104,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_LIVE_PAYMENT_REVIEW",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Cần hỗ trợ kiểm tra thanh toán\n\nChưa xác nhận được kết quả thanh toán. Kiểm tra cùng đơn này hoặc dùng /paysupport; không tạo thêm thanh toán nếu đã chuyển khoản.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 98,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 130,
+        "length": 20
+      },
+      {
+        "type": "bold",
+        "offset": 81,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_TEST_PAYMENT_REVIEW",
+    "source": "apps/bot/src/payments.ts",
+    "text": "🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: SSUIQA01\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Cần hỗ trợ kiểm tra thanh toán\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 38,
+        "length": 8
+      },
+      {
+        "type": "bold",
+        "offset": 104,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_LIVE_FAILED",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Không tạo được thanh toán\n\nKhông chuyển khoản theo QR này. Nếu bạn đã chuyển khoản, liên hệ /paysupport kèm mã đơn.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 98,
+        "length": 8
+      },
+      {
+        "type": "code",
+        "offset": 130,
+        "length": 20
+      },
+      {
+        "type": "bold",
+        "offset": 81,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "payment_TEST_FAILED",
+    "source": "apps/bot/src/payments.ts",
+    "text": "🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: SSUIQA01\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Không tạo được thanh toán\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.",
+    "entities": [
+      {
+        "type": "code",
+        "offset": 38,
+        "length": 8
+      },
+      {
+        "type": "bold",
+        "offset": 104,
+        "length": 8
+      }
+    ],
+    "keyboard": [
+      [
+        {
+          "copy_text": {
+            "text": "SSUIQA01"
+          },
+          "text": "📋 Sao chép mã đơn"
+        }
+      ],
+      [
+        {
+          "callback_data": "orders",
+          "text": "📦 Đơn hàng"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ],
+      [
+        {
+          "callback_data": "paysupport",
+          "text": "💬 Hỗ trợ thanh toán"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "39_cancel_confirmation",
+    "source": "apps/bot/src/payments.ts",
+    "text": "💳 Thanh toán đơn hàng\n\nGói <Việt> & 😀\nĐơn giá: 25.000 ₫\nSố lượng: 2\nTổng tiền: 50.000 ₫\nMã đơn: SSUIQA01\nNội dung chuyển khoản: CS31LXTMV75 SSUIQA01\nHạn thanh toán: 08/11/2026 12:30 (giờ Việt Nam)\nTrạng thái: Chờ thanh toán\n\nQuét QR trong chat để thanh toán đúng số tiền và thời hạn. Nếu đã chuyển khoản, kiểm tra trạng thái và không thanh toán lại.\n\nBạn muốn hủy đơn chưa thanh toán này? Nếu đã chuyển khoản, hãy giữ đơn và liên hệ /paysupport.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "paycancelconfirm:tttttttttttttttttttttttt",
+          "text": "✖️ Xác nhận hủy đơn",
+          "style": "danger"
+        }
+      ],
+      [
+        {
+          "callback_data": "paycheck:tttttttttttttttttttttttt",
+          "text": "⬅️ Giữ đơn · Kiểm tra"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "legacy_wallet",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "Cửa hàng chưa hỗ trợ ví VNĐ hoặc nạp tiền trong Bot. Vui lòng chọn sản phẩm và thanh toán theo từng đơn khi có hướng dẫn.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "legacy_preview",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛒 Xem trước đơn hàng\n\nGói <Việt> & 😀\nSố lượng: 2\nĐơn giá: 25.000 ₫\nTổng dự kiến: 50.000 ₫\n\nℹ️ Thanh toán chưa được kích hoạt.\nChưa tạo đơn hàng, chưa thu tiền. Giá và tình trạng hàng sẽ được kiểm tra lại khi cửa hàng mở thanh toán.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "legacy_preview_test",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "🛒 Xem trước đơn hàng\n\nGói <Việt> & 😀\nSố lượng: 2\nĐơn giá: 25.000 ₫\nTổng dự kiến: 50.000 ₫\n\n🧪 Có thể tạo đơn và ảnh QR TEST ở bước tiếp theo. Chưa tạo đơn, chưa thu tiền. QR không dùng để chuyển khoản; chưa mở thanh toán và giao hàng thật.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "detail:pAAAAAAAAAAAAAAAAAA",
+          "text": "⬅️ Quay lại"
+        },
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  },
+  {
+    "id": "legacy_help_test",
+    "source": "apps/bot/src/presenters.ts",
+    "text": "ℹ️ Hướng dẫn mua hàng\n\n1. Chọn Sản phẩm → danh mục → sản phẩm.\n2. Đọc mô tả, thời hạn và điều kiện bảo hành.\n3. Chọn số lượng, kiểm tra tổng tiền và xác nhận tạo QR.\n4. Thanh toán đúng mã QR được gửi trong chat, đúng số tiền và thời hạn.\n5. Mở /orders để theo dõi thanh toán và giao hàng.\n\nNếu đã chuyển khoản nhưng đơn chưa cập nhật, dùng /paysupport và không thanh toán lại. /terms: điều khoản cửa hàng.\nQR TEST không dùng để chuyển khoản.\n\nChỉ thanh toán QR của đúng đơn và trong thời hạn. Không gửi mật khẩu hay OTP; không chuyển khoản theo tin nhắn lạ.",
+    "entities": [],
+    "keyboard": [
+      [
+        {
+          "callback_data": "home",
+          "text": "🏠 Menu chính"
+        }
+      ]
+    ]
+  }
+]
