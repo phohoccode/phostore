@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -7,7 +8,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig = {
   output: 'standalone',
   experimental: { outputFileTracingRoot: path.resolve(__dirname, '../..') },
-  distDir: process.env.ADMIN_BUILD_DIR || '.next',
   reactStrictMode: true,
   async headers() {
     return [
@@ -37,4 +37,11 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+export default (phase) => ({
+  ...nextConfig,
+  // Next 14's dev cleanup follows standalone symlinks into pnpm dependencies.
+  // Keep development output separate from the production standalone directory.
+  distDir:
+    process.env.ADMIN_BUILD_DIR ||
+    (phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'),
+});

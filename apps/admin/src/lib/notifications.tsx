@@ -50,7 +50,7 @@ export function AdminNotificationsProvider({ children }: { children: React.React
   const [store] = useState(() => new NotificationStore());
   return <NotificationContext.Provider value={store}>{children}</NotificationContext.Provider>;
 }
-function Toast({ item }: { item: Notification }) {
+export function Toast({ item }: { item: Notification }) {
   const store = useStore();
   useEffect(() => {
     if (!item.expiresAt) return;
@@ -64,7 +64,7 @@ function Toast({ item }: { item: Notification }) {
     <div
       data-toast={item.kind}
       data-pending={item.pending || undefined}
-      className="pointer-events-auto flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xl text-sm"
+      className="pointer-events-auto flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xl text-sm animate-toast-slide-in"
     >
       <span aria-hidden="true" className="mt-0.5">
         {item.pending ? (

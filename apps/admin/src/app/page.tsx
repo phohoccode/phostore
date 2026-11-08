@@ -390,9 +390,9 @@ export default function DashboardOverviewPage() {
 
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
                     <span className="text-slate-600 font-medium">Cổng thanh toán QR</span>
-                    <span className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 text-[11px]">
+                    <span className="font-semibold text-brand-700 bg-emerald-50/70 px-2 py-0.5 rounded border border-emerald-100 text-[11px]">
                       {paymentMode === 'LIVE'
-                        ? 'Thu tiền thật'
+                        ? 'Đang hoạt động'
                         : paymentMode === 'TEST'
                           ? 'Kiểm thử'
                           : paymentMode === 'DISABLED'
@@ -403,7 +403,7 @@ export default function DashboardOverviewPage() {
 
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
                     <span className="text-slate-600 font-medium">Đối tác SumiStore</span>
-                    <span className="font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 text-[11px]">
+                    <span className="font-semibold text-slate-700 bg-emerald-50/70 border-emerald-100 px-2 py-0.5 rounded border text-[11px]">
                       {supplierHealth === 'ONLINE'
                         ? 'Đã kết nối'
                         : supplierHealth === 'DEGRADED'

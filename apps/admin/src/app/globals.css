@@ -111,6 +111,17 @@ body {
   }
 }
 
+@keyframes toastSlideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .animate-dialog-backdrop {
   animation: dialogBackdropFadeIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
@@ -147,6 +158,16 @@ body {
   will-change: transform, opacity;
 }
 
+.animate-toast-slide-in {
+  animation: toastSlideInRight 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-toast-slide-right {
+  animation: toastSlideInRight 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
 /* Reduced motion preference support */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
@@ -160,7 +181,9 @@ body {
   .animate-drawer-slide-left,
   .animate-drawer-slide-bottom,
   .animate-drawer-responsive,
-  .animate-dialog-modal {
+  .animate-dialog-modal,
+  .animate-toast-slide-in,
+  .animate-toast-slide-right {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

@@ -1,6 +1,7 @@
 node_modules/
 .pnpm-store/
 .next/
+.next-dev/
 .next-qa/
 .next-p16c/
 .next-p10/
