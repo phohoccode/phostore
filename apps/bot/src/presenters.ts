@@ -398,9 +398,16 @@ export function orders(
   callbackButton(keyboard, 'support', copy('menu.supportLabel'), 'support');
   callbackButton(keyboard, 'home', copy('menu.homeLabel'), 'home');
   for (const o of items.slice(0, 10)) {
+    const link = links[o.publicCode];
+    const canCopyLink = copyLinks && link && link.length <= 256;
+    const canCheck = o.paymentState === 'PAID' && /^SS[A-Z0-9]{1,32}$/.test(o.publicCode);
+    if (!(link && !copyLinks) && !canCopyLink && !canCheck) continue;
     keyboard.row();
-    copyButton(keyboard, 'copy', `📋 Sao chép ${o.publicCode}`, o.publicCode);
-    if (o.paymentState === 'PAID' && /^SS[A-Z0-9]{1,32}$/.test(o.publicCode))
+    if (link && !copyLinks)
+      urlButton(keyboard, 'open', `📄 ${copy('orders.openLabel')} ${o.publicCode}`, link);
+    else if (canCopyLink)
+      copyButton(keyboard, 'copy', `📋 Sao chép link ${o.publicCode}`, link);
+    if (canCheck)
       callbackButton(keyboard, 'order', `🔎 ${o.publicCode}`, `ordercheck:${o.publicCode}`);
   }
   return { text, keyboard, entities };

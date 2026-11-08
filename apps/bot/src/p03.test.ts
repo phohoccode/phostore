@@ -153,9 +153,14 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
     if (
       rejectLinks &&
       method === 'sendMessage' &&
-      (payload as { entities?: Array<{ type: string }> }).entities?.some(
+      ((payload as { entities?: Array<{ type: string }> }).entities?.some(
         (e) => e.type === 'text_link',
-      )
+      ) ||
+        (
+          payload as {
+            reply_markup?: { inline_keyboard?: Array<Array<{ url?: string }>> };
+          }
+        ).reply_markup?.inline_keyboard?.some((row) => row.some((button) => button.url)))
     )
       throw new GrammyError(
         'sendMessage failed',
@@ -671,13 +676,23 @@ test('P10 Telegram URL rejection preserves order list with copyable links, witho
     }),
   });
   s.rejectTextLinks();
-  await s.bot.handleUpdate(command('/orders'));
+  await s.bot.handleUpdate(command('/donhang'));
   const messages = s.calls.filter((c) => c.method === 'sendMessage');
   assert.equal(messages.length, 2);
   assert.match(String(messages[1]!.payload.text), /SSP10LOCAL/);
   assert.match(String(messages[1]!.payload.text), /Sao chép link/);
   assert.ok(
     (messages[1]!.payload.entities as Array<{ type: string }>).every((e) => e.type === 'code'),
+  );
+  const fallbackButtons = (
+    messages[1]!.payload.reply_markup as {
+      inline_keyboard: Array<Array<{ url?: string; copy_text?: { text: string } }>>;
+    }
+  ).inline_keyboard.flat();
+  assert.ok(fallbackButtons.every((button) => !button.url));
+  assert.deepEqual(
+    fallbackButtons.flatMap((button) => (button.copy_text ? [button.copy_text.text] : [])),
+    [`http://localhost:3000/customer/orders/open#token=${'a'.repeat(43)}`],
   );
 });
 test('test allowlist silently blocks unlisted users and group chat, including acknowledgements', async () => {
@@ -1199,6 +1214,28 @@ test('P12 paginated orders, per-update content, secure links and owner isolation
     type: string;
   }>).filter((entity) => entity.type === 'text_link');
   assert.equal(entities.length, 5);
+  const inlineKeyboard = (
+    message.payload.reply_markup as {
+      inline_keyboard: Array<Array<{ text: string; url?: string; copy_text?: unknown }>>;
+    }
+  ).inline_keyboard;
+  const openButtons = inlineKeyboard.flat().filter((button) => button.url);
+  assert.equal(openButtons.length, 5);
+  assert.deepEqual(
+    openButtons.map((button) => button.url),
+    entities.map((entity) => entity.url),
+  );
+  assert.deepEqual(
+    openButtons.map((button) => button.text),
+    [
+      '📄 Xem đơn P12-0',
+      '📄 Xem đơn P12-1',
+      '📄 Xem đơn P12-2',
+      '📄 Xem đơn P12-3',
+      '📄 Xem đơn P12-4',
+    ],
+  );
+  assert.ok(inlineKeyboard.flat().every((button) => !button.copy_text));
   assert.equal(
     String(message.payload.text).slice(
       entities[0]!.offset,
@@ -1206,7 +1243,7 @@ test('P12 paginated orders, per-update content, secure links and owner isolation
     ),
     'Xem đơn',
   );
-  const token = new URL(entities[0]!.url).hash.slice('#token='.length);
+  const token = new URL(openButtons[0]!.url!).hash.slice('#token='.length);
   const session = await access.redeem(token, undefined, 'isolated-test');
   const detail = await access.detail(session.sessionToken, 'P12-0');
   assert.equal(detail.zipAvailable, false);
