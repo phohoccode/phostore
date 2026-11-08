@@ -43,6 +43,7 @@ import {
   DeliveryStatusBadge,
   ComplianceBadge,
 } from './StatusBadge';
+import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { Portal } from './Portal';
 import { timelineEventLabel, domainReasonLabel } from '@/lib/admin-display';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
@@ -209,8 +210,11 @@ export function FulfillmentDetailDrawer({
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
-
-            {/* Platform Compliance Callout if Policy Blocked */}
+            {fulfillment.detailLoading ? (
+              <DrawerDetailLoadingSkeleton type="fulfillment" />
+            ) : (
+              <>
+                {/* Platform Compliance Callout if Policy Blocked */}
             {isPolicyBlocked && (
               <div className="p-4 rounded-2xl bg-amber-50/90 border border-amber-300 ring-1 ring-amber-200 space-y-2">
                 <div className="flex items-center gap-2 text-amber-950 font-bold text-xs">
@@ -440,6 +444,8 @@ export function FulfillmentDetailDrawer({
                 </Link>
               </div>
             </div>
+              </>
+            )}
           </div>
 
           {/* Footer */}

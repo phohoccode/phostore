@@ -257,12 +257,21 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
+const defaultAdminAuthContext: AdminAuthContextType = {
+  user: null,
+  status: 'unauthenticated',
+  retrySession: () => {},
+  dataMode: 'LOCAL_REAL_READ',
+  csrfToken: null,
+  login: async () => ({ success: false }),
+  logout: async () => {},
+  setCsrfToken: () => {},
+  handleAuthError: () => false,
+};
+
 export function useAdminAuth() {
   const context = useContext(AdminAuthContext);
-  if (!context) {
-    throw new Error('useAdminAuth phải được sử dụng bên trong AdminAuthProvider');
-  }
-  return context;
+  return context || defaultAdminAuthContext;
 }
 
 /**

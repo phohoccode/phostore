@@ -7,6 +7,7 @@ export type AdminActionKey =
   | 'productSave' | 'productPublish' | 'catalogSync' | 'settingsSave'
   | 'botContentSave' | 'botCommandsSync' | 'botContentReset'
   | 'stockCheck' | 'manualReview' | 'retryDelivery'
+  | 'resolutionReview' | 'resolutionPendingConfirmation' | 'resolutionRefunded' | 'resolutionRejected'
   | 'clipboard' | 'generic';
 
 export interface NormalizedAdminError {
@@ -90,6 +91,18 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'BOT_CONTENT_INVALID_VARIABLE') return 'Biến thay thế không hợp lệ. Chỉ sử dụng biến được hỗ trợ (ví dụ {storeName}).';
   if (e.code === 'BOT_CONTENT_INVALID_FIELD') return 'Trường nội dung không hợp lệ hoặc vượt quá độ dài cho phép.';
   if (e.code === 'TELEGRAM_SYNC_FAILED') return 'Đồng bộ lệnh lên Telegram thất bại. Kiểm tra kết nối Telegram Bot và thử lại.';
+  if (e.code === 'REFUND_NOT_VERIFIED') return 'Chưa thể xác minh hoàn tiền tự động do hệ thống chưa cấu hình kênh ngân hàng tin cậy.';
+  if (e.code === 'REFUND_VERIFICATION_FAILED') return 'Xác minh hoàn tiền với đối tác ngân hàng thất bại.';
+  if (e.code === 'REVISION_CONFLICT') return 'Dữ liệu đã có thay đổi mới từ phiên khác. Vui lòng tải lại trang để xem trạng thái mới nhất.';
+  if (e.code === 'REFUND_TRANSITION_CONFLICT') return 'Trạng thái đơn hàng không hợp lệ cho thao tác xử lý hoàn tiền này.';
+  if (e.code === 'REFUND_EVIDENCE_REQUIRED') return 'Cần nhập đầy đủ mã tham chiếu giao dịch và mã băm SHA-256 chứng từ.';
+  if (e.code === 'EVIDENCE_PAIR_REQUIRED') return 'Cần nhập đủ cả cặp mã tham chiếu và mã băm SHA-256 chứng từ.';
+  if (e.code === 'REFUND_NOT_ELIGIBLE') return 'Đơn hàng không đủ điều kiện xử lý hoàn tiền.';
+  if (e.code === 'REFUND_OUTCOME_UNCERTAIN') return 'Kết quả mua nguồn hoặc giao hàng chưa xác định, chưa thể thực hiện hoàn tiền.';
+  if (e.code === 'REFUND_DELIVERY_CONFLICT') return 'Đang có tiến trình giao hàng hoặc mua hàng đang xử lý, không thể hoàn tiền lúc này.';
+  if (e.code === 'PAYMENT_CAPTURE_NOT_VERIFIED') return 'Khoản thanh toán thực nhận chưa khớp với yêu cầu hoàn tiền.';
+  if (e.code === 'REFUND_REQUEST_NOT_FOUND' || e.code === 'ORDER_NOT_FOUND') return 'Không tìm thấy thông tin đơn hàng hoặc yêu cầu hoàn tiền.';
+  if (e.code === 'OWNER_REQUIRED' || e.code === 'ADMIN_OWNER_REQUIRED') return 'Chỉ Chủ cửa hàng (Owner) mới có quyền thực hiện thao tác này.';
   if (e.statusCode === 400) return 'Thông tin chưa hợp lệ. Hãy kiểm tra các trường đã nhập.';
   if (e.code === 'SYNC_FAILED') return 'Chưa thể đồng bộ danh mục. Kiểm tra kết nối nhà cung cấp trước khi thử lại.';
   if (e.code === 'SYNC_TIMEOUT' || e.code === 'SYNC_TRACKING_STOPPED') return 'Chưa xác định kết quả đồng bộ. Hãy tải lại trạng thái trước khi bắt đầu tiến trình mới.';
@@ -114,6 +127,10 @@ export function actionSuccess(action: AdminActionKey, context?: string): { title
   if (action === 'stockCheck') return { title: 'Đã gửi yêu cầu kiểm tra nguồn hàng', description: context };
   if (action === 'manualReview') return { title: 'Đã chuyển đơn hàng sang hàng đợi đối soát', description: context };
   if (action === 'retryDelivery') return { title: 'Đã xếp hàng thử giao lại cho khách', description: context };
+  if (action === 'resolutionReview') return { title: 'Đã tiếp nhận xem xét yêu cầu hoàn tiền', description: context };
+  if (action === 'resolutionPendingConfirmation') return { title: 'Đã ghi nhận chứng từ hoàn tiền', description: context || 'Chờ xác nhận từ đối tác' };
+  if (action === 'resolutionRefunded') return { title: 'Đã xác minh và ghi nhận hoàn tiền thành công', description: context };
+  if (action === 'resolutionRejected') return { title: 'Đã từ chối yêu cầu hoàn tiền', description: context };
   if (action === 'clipboard') return { title: 'Đã sao chép' };
   return { title: context || 'Đã hoàn tất thao tác' };
 }

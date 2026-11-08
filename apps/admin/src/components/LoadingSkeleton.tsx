@@ -742,3 +742,549 @@ export function SettingsLoadingSkeleton() {
     </div>
   );
 }
+
+/**
+ * 9. DRAWER DETAIL LOADING SKELETONS
+ * Reusable, pixel-perfect skeleton states for Admin slide-over drawers:
+ * - 'order': Order detail drawer
+ * - 'resolution': Order resolution & refund drawer
+ * - 'customer': Customer profile & order history drawer
+ * - 'fulfillment': Fulfillment operations drawer
+ * - 'payment': payOS VietQR payment detail drawer
+ * - 'form': Product pricing & metadata form drawer
+ */
+
+export type DrawerSkeletonType =
+  | 'order'
+  | 'resolution'
+  | 'customer'
+  | 'fulfillment'
+  | 'payment'
+  | 'form';
+
+export function DrawerHeaderSkeleton({ title }: { title?: string }) {
+  return (
+    <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col bg-slate-50/60 shrink-0 animate-pulse">
+      {/* Mobile Drag Handle Indicator */}
+      <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+      <div className="flex items-center justify-between w-full">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            {title ? (
+              <h3 className="text-base font-bold text-slate-800">{title}</h3>
+            ) : (
+              <div className="h-5 w-36 bg-slate-200 rounded" />
+            )}
+            <div className="h-5 w-20 bg-slate-100 rounded-full" />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-3.5 w-28 bg-slate-200 rounded" />
+            <div className="h-3.5 w-20 bg-slate-100 rounded" />
+          </div>
+        </div>
+        <div className="w-8 h-8 rounded-xl bg-slate-100 shrink-0" />
+      </div>
+    </div>
+  );
+}
+
+export function DrawerCardSkeleton({
+  hasHeader = true,
+  rows = 2,
+  columns = 2,
+}: {
+  hasHeader?: boolean;
+  rows?: number;
+  columns?: number;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 p-4 space-y-3.5 bg-white shadow-subtle animate-pulse">
+      {hasHeader && (
+        <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <div className="w-4 h-4 rounded bg-slate-200" />
+            <div className="h-3.5 w-36 bg-slate-200 rounded" />
+          </div>
+          <div className="h-6 w-20 bg-slate-100 rounded-lg" />
+        </div>
+      )}
+      <div
+        className={`grid grid-cols-1 ${
+          columns === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+        } gap-3 text-xs`}
+      >
+        {Array.from({ length: rows * columns }).map((_, i) => (
+          <div key={i} className="space-y-1.5">
+            <div className="h-2.5 w-20 bg-slate-200 rounded" />
+            <div className="h-3.5 w-32 bg-slate-100 rounded" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DrawerTimelineSkeleton({ steps = 4 }: { steps?: number }) {
+  return (
+    <div className="space-y-3 animate-pulse">
+      <div className="flex items-center justify-between">
+        <div className="h-3.5 w-44 bg-slate-200 rounded" />
+        <div className="h-3 w-20 bg-slate-100 rounded" />
+      </div>
+      <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+        {Array.from({ length: steps }).map((_, i) => (
+          <div key={i} className="relative flex items-start gap-3">
+            <div className="absolute -left-5 mt-1 w-2.5 h-2.5 rounded-full ring-4 ring-white bg-slate-200 shrink-0" />
+            <div className="space-y-1.5 flex-1">
+              <div className="flex items-center justify-between">
+                <div className="h-3.5 w-32 bg-slate-200 rounded" />
+                <div className="h-2.5 w-24 bg-slate-100 rounded" />
+              </div>
+              <div className="h-3 w-48 bg-slate-100 rounded" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DrawerDetailLoadingSkeleton({
+  type = 'order',
+  className = '',
+}: {
+  type?: DrawerSkeletonType;
+  className?: string;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label="Đang tải dữ liệu chi tiết"
+      className={`space-y-5 animate-pulse ${className}`}
+    >
+      <span className="sr-only">Đang tải dữ liệu chi tiết...</span>
+
+      {/* 1. ORDER DETAIL SKELETON */}
+      {type === 'order' && (
+        <>
+          {/* Card 1: Product & Payment Summary */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3.5 bg-white shadow-subtle">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-slate-200" />
+                <div className="h-3.5 w-40 bg-slate-200 rounded" />
+              </div>
+              <div className="h-6 w-24 bg-slate-100 rounded-lg" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                <div className="h-3.5 w-36 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-18 bg-slate-200 rounded" />
+                <div className="h-3.5 w-24 bg-slate-100 rounded" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Fulfillment & Delivery Status */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <div className="w-4 h-4 rounded bg-slate-200" />
+              <div className="h-3.5 w-36 bg-slate-200 rounded" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-5 w-20 bg-slate-100 rounded-full" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-5 w-24 bg-slate-100 rounded-full" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3: Customer Info */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <div className="w-4 h-4 rounded bg-slate-200" />
+              <div className="h-3.5 w-32 bg-slate-200 rounded" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 4: Lifecycle Timeline */}
+          <DrawerTimelineSkeleton steps={4} />
+        </>
+      )}
+
+      {/* 2. RESOLUTION DETAIL SKELETON */}
+      {type === 'resolution' && (
+        <>
+          {/* Card 1: Order Summary */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3.5 bg-white shadow-subtle">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                <div className="h-4 w-32 bg-slate-200 rounded font-mono" />
+              </div>
+              <div className="h-6 w-24 bg-slate-100 rounded-lg" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                <div className="h-3.5 w-36 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Three-State Triple Grid */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="h-3.5 w-44 bg-slate-200 rounded pb-1" />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {['Thanh toán', 'Mua nguồn', 'Giao hàng'].map((label, i) => (
+                <div
+                  key={i}
+                  className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-2"
+                >
+                  <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                  <div className="h-5 w-20 bg-slate-200 rounded-full" />
+                  <div className="h-2.5 w-24 bg-slate-100 rounded" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Card 3: Refund Request Card */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-slate-200" />
+                <div className="h-3.5 w-36 bg-slate-200 rounded" />
+              </div>
+              <div className="h-5 w-24 bg-slate-100 rounded-full" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1.5">
+              <div className="h-2.5 w-16 bg-slate-200 rounded" />
+              <div className="h-3 w-full bg-slate-100 rounded" />
+            </div>
+          </div>
+
+          {/* Section 4: Audit Timeline */}
+          <DrawerTimelineSkeleton steps={3} />
+        </>
+      )}
+
+      {/* 3. CUSTOMER DETAIL SKELETON */}
+      {type === 'customer' && (
+        <>
+          {/* Card 1: Identity & Security Card */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <div className="w-4 h-4 rounded bg-slate-200" />
+              <div className="h-3.5 w-48 bg-slate-200 rounded" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs pt-1">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded font-mono" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-18 bg-slate-200 rounded" />
+                <div className="h-3.5 w-24 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: 3-Column Financial & Order Metrics */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <div className="w-4 h-4 rounded bg-slate-200" />
+              <div className="h-3.5 w-36 bg-slate-200 rounded" />
+            </div>
+            <div className="grid grid-cols-3 gap-2.5 pt-1">
+              {['Tổng chi tiêu', 'Tổng đơn hàng', 'Đơn thành công'].map((_, i) => (
+                <div
+                  key={i}
+                  className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-2"
+                >
+                  <div className="h-2.5 w-18 bg-slate-200 rounded" />
+                  <div className="h-5 w-16 bg-slate-200 rounded" />
+                  <div className="h-2 w-12 bg-slate-100 rounded" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Card 3: Recent Orders List */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-slate-200" />
+                <div className="h-3.5 w-40 bg-slate-200 rounded" />
+              </div>
+              <div className="h-3 w-16 bg-slate-100 rounded" />
+            </div>
+            <div className="space-y-2 pt-1">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100"
+                >
+                  <div className="space-y-1">
+                    <div className="h-3.5 w-28 bg-slate-200 rounded font-mono" />
+                    <div className="h-2.5 w-20 bg-slate-100 rounded" />
+                  </div>
+                  <div className="space-y-1 text-right">
+                    <div className="h-3.5 w-20 bg-slate-200 rounded ml-auto font-mono" />
+                    <div className="h-4 w-16 bg-slate-100 rounded-full ml-auto" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* 4. FULFILLMENT DETAIL SKELETON */}
+      {type === 'fulfillment' && (
+        <>
+          {/* Box 1: Decision Guidance / Warning Placeholder */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded bg-slate-200 shrink-0" />
+              <div className="h-3.5 w-52 bg-slate-200 rounded" />
+            </div>
+            <div className="h-3 w-4/5 bg-slate-100 rounded" />
+          </div>
+
+          {/* Card 2: Primary Order & Fulfillment Card */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3.5 bg-white shadow-subtle">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-slate-200" />
+                <div className="h-3.5 w-40 bg-slate-200 rounded" />
+              </div>
+              <div className="h-6 w-24 bg-slate-100 rounded-lg" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                <div className="h-3.5 w-36 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-24 bg-slate-100 rounded" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3: Delivery Package & Source Status */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <div className="w-4 h-4 rounded bg-slate-200" />
+              <div className="h-3.5 w-36 bg-slate-200 rounded" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-5 w-20 bg-slate-100 rounded-full" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-5 w-24 bg-slate-100 rounded-full" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 4: Operational Timeline */}
+          <DrawerTimelineSkeleton steps={4} />
+        </>
+      )}
+
+      {/* 5. PAYMENT DETAIL SKELETON */}
+      {type === 'payment' && (
+        <>
+          {/* Card 1: Transaction Overview Card */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3.5 bg-white shadow-subtle">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-slate-200" />
+                <div className="h-3.5 w-44 bg-slate-200 rounded" />
+              </div>
+              <div className="h-6 w-24 bg-slate-100 rounded-lg" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                <div className="h-3.5 w-36 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-24 bg-slate-200 rounded" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-20 bg-slate-200 rounded" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="h-2.5 w-28 bg-slate-200 rounded" />
+                <div className="h-3.5 w-24 bg-slate-100 rounded font-mono" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Security & Verification Card */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+              <div className="w-4 h-4 rounded bg-slate-200" />
+              <div className="h-3.5 w-48 bg-slate-200 rounded" />
+            </div>
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div className="h-3.5 w-36 bg-slate-200 rounded" />
+                <div className="h-5 w-20 bg-slate-100 rounded-full" />
+              </div>
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                <div className="h-3.5 w-32 bg-slate-200 rounded" />
+                <div className="h-5 w-24 bg-slate-100 rounded-full" />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Payment Timeline */}
+          <DrawerTimelineSkeleton steps={4} />
+        </>
+      )}
+
+      {/* 6. FORM SKELETON (ProductPriceDrawer) */}
+      {type === 'form' && (
+        <>
+          {/* Card 1: Supplier Cost Reference Box */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="h-3 w-36 bg-slate-200 rounded" />
+              <div className="h-3.5 w-24 bg-slate-200 rounded" />
+            </div>
+            <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+              <div className="h-3 w-32 bg-slate-200 rounded" />
+              <div className="h-3.5 w-20 bg-slate-100 rounded" />
+            </div>
+            <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+              <div className="h-3 w-28 bg-slate-200 rounded" />
+              <div className="h-5 w-20 bg-slate-100 rounded-full" />
+            </div>
+            <div className="flex items-center justify-between pt-1 border-t border-slate-100">
+              <div className="h-2.5 w-24 bg-slate-200 rounded" />
+              <div className="h-2.5 w-28 bg-slate-100 rounded" />
+            </div>
+          </div>
+
+          {/* Card 2: Price Input & Margin Projection */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-28 bg-slate-200 rounded" />
+              <div className="h-11 w-full bg-slate-100 rounded-xl" />
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                <div className="h-4 w-20 bg-slate-200 rounded" />
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                <div className="h-4 w-20 bg-slate-200 rounded" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 3: Custom Title & Description Inputs */}
+          <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white shadow-subtle">
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-24 bg-slate-200 rounded" />
+              <div className="h-10 w-full bg-slate-100 rounded-xl" />
+            </div>
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-28 bg-slate-200 rounded" />
+              <div className="h-20 w-full bg-slate-100 rounded-xl" />
+            </div>
+          </div>
+
+          {/* Card 4: Publication Status Toggle Box */}
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <div className="space-y-1">
+              <div className="h-3.5 w-28 bg-slate-200 rounded" />
+              <div className="h-2.5 w-40 bg-slate-100 rounded" />
+            </div>
+            <div className="w-12 h-6 bg-slate-200 rounded-full" />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

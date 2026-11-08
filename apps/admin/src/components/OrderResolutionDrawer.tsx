@@ -1,0 +1,892 @@
+'use client';
+
+import React, { useEffect, useState, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import {
+  X,
+  Clock,
+  ShoppingBag,
+  CreditCard,
+  Truck,
+  ShieldAlert,
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  RefreshCw,
+  FileCheck2,
+  FileText,
+  CornerDownRight,
+  ShieldCheck,
+  Ban,
+  ArrowRight,
+} from 'lucide-react';
+import type { AdminOrderResolutionDto, AdminOrderDetail } from '@sumistore/contracts';
+import { ResolutionStatusBadge, OverdueBadge, RefundStatusBadge } from './StatusBadge';
+import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
+import { Portal } from './Portal';
+import { useAdminClipboard } from '@/lib/use-admin-clipboard';
+import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useNotifications } from '@/lib/notifications';
+import { friendlyError } from '@/lib/admin-feedback';
+import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
+
+interface OrderResolutionDrawerProps {
+  orderId: string | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onResolutionUpdated?: (orderId: string) => void;
+}
+
+export function OrderResolutionDrawer({
+  orderId,
+  isOpen,
+  onClose,
+  onResolutionUpdated,
+}: OrderResolutionDrawerProps) {
+  const { user, handleAuthError } = useAdminAuth();
+  const dataProvider = useAdminDataProvider();
+  const notifications = useNotifications();
+  const copy = useAdminClipboard();
+
+  const [resolution, setResolution] = useState<AdminOrderResolutionDto | null>(null);
+  const [orderDetail, setOrderDetail] = useState<AdminOrderDetail | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [copied, setCopied] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const actionLock = useRef(false);
+
+  // Evidence Form for PENDING_CONFIRMATION
+  const [showEvidenceForm, setShowEvidenceForm] = useState(false);
+  const [evidenceReference, setEvidenceReference] = useState('');
+  const [evidenceHash, setEvidenceHash] = useState('');
+  const [evidenceError, setEvidenceError] = useState<string | null>(null);
+
+  // Rejection modal
+  const [showRejectConfirm, setShowRejectConfirm] = useState(false);
+
+  // Verification modal
+  const [showVerifyConfirm, setShowVerifyConfirm] = useState(false);
+
+  const fetchDetail = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!orderId) return;
+      setIsLoading(true);
+      setError(null);
+      try {
+        const [resData, ordData] = await Promise.allSettled([
+          dataProvider.getOrderResolution(orderId, { signal }),
+          dataProvider.getOrder(orderId, { signal }),
+        ]);
+
+        if (signal?.aborted) return;
+
+        if (resData.status === 'fulfilled') {
+          setResolution(resData.value);
+        } else {
+          if (handleAuthError(resData.reason)) return;
+          setError(friendlyError(resData.reason));
+        }
+
+        if (ordData.status === 'fulfilled') {
+          setOrderDetail(ordData.value);
+        }
+      } catch (err: unknown) {
+        if (signal?.aborted) return;
+        if (handleAuthError(err)) return;
+        setError(friendlyError(err));
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [orderId, dataProvider, handleAuthError],
+  );
+
+  useEffect(() => {
+    if (isOpen && orderId) {
+      const controller = new AbortController();
+      fetchDetail(controller.signal);
+      setShowEvidenceForm(false);
+      setShowRejectConfirm(false);
+      setShowVerifyConfirm(false);
+      setEvidenceReference('');
+      setEvidenceHash('');
+      setEvidenceError(null);
+      return () => controller.abort();
+    } else {
+      setResolution(null);
+      setOrderDetail(null);
+      setError(null);
+    }
+  }, [isOpen, orderId, fetchDetail]);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && isOpen) {
+        if (showEvidenceForm) setShowEvidenceForm(false);
+        else if (showRejectConfirm) setShowRejectConfirm(false);
+        else if (showVerifyConfirm) setShowVerifyConfirm(false);
+        else onClose();
+      }
+    }
+    if (isOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = 'hidden';
+    }
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = '';
+    };
+  }, [isOpen, showEvidenceForm, showRejectConfirm, showVerifyConfirm, onClose]);
+
+  if (!isOpen || !orderId) return null;
+
+  const handleCopyCode = async () => {
+    if (!resolution?.publicCode) return;
+    try {
+      if (await copy(resolution.publicCode)) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      // Ignored
+    }
+  };
+
+  const isOwner = user?.role === 'OWNER';
+
+  // 1. Action: Review (Move to REVIEW)
+  const handleReview = async () => {
+    if (actionLock.current || !resolution || !isOwner || resolution.revision == null) return;
+    actionLock.current = true;
+    setActionLoading('review');
+    try {
+      const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'REVIEW', {
+        revision: resolution.revision,
+      });
+      setResolution(updated);
+      notifications.success('resolutionReview');
+      onResolutionUpdated?.(resolution.orderId);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) {
+        notifications.error(err, 'resolutionReview');
+        // Refresh detail on 409 conflict
+        await fetchDetail();
+      }
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
+
+  // 2. Action: Reject (Move to REJECTED)
+  const handleReject = async () => {
+    if (actionLock.current || !resolution || !isOwner || resolution.revision == null) return;
+    actionLock.current = true;
+    setActionLoading('reject');
+    try {
+      const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'REJECTED', {
+        revision: resolution.revision,
+      });
+      setResolution(updated);
+      setShowRejectConfirm(false);
+      notifications.success('resolutionRejected');
+      onResolutionUpdated?.(resolution.orderId);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) {
+        notifications.error(err, 'resolutionRejected');
+        await fetchDetail();
+      }
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
+
+  // 3. Action: Record pending evidence (Move to PENDING_CONFIRMATION)
+  const handleRecordEvidence = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEvidenceError(null);
+
+    const ref = evidenceReference.trim();
+    const hash = evidenceHash.trim();
+
+    if (!ref) {
+      setEvidenceError('Vui lòng nhập mã tham chiếu giao dịch.');
+      return;
+    }
+    if (!hash || !/^[a-f0-9]{64}$/i.test(hash)) {
+      setEvidenceError('Mã băm chứng từ phải là chuỗi SHA-256 gồm đúng 64 ký tự hex (0-9, a-f).');
+      return;
+    }
+
+    if (actionLock.current || !resolution || !isOwner || resolution.revision == null) return;
+    actionLock.current = true;
+    setActionLoading('record-pending');
+
+    try {
+      const updated = await dataProvider.updateOrderResolution(
+        resolution.orderId,
+        'PENDING_CONFIRMATION',
+        {
+          revision: resolution.revision,
+          reference: ref,
+          hash: hash.toLowerCase(),
+        },
+      );
+      setResolution(updated);
+      setShowEvidenceForm(false);
+      notifications.success('resolutionPendingConfirmation');
+      onResolutionUpdated?.(resolution.orderId);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) {
+        notifications.error(err, 'resolutionPendingConfirmation');
+        await fetchDetail();
+      }
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
+
+  // 4. Action: Verify refund (Move to REFUNDED)
+  const handleVerifyRefund = async () => {
+    if (actionLock.current || !resolution || !isOwner || resolution.revision == null) return;
+    actionLock.current = true;
+    setActionLoading('verify-refund');
+
+    try {
+      const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'REFUNDED', {
+        revision: resolution.revision,
+      });
+      setResolution(updated);
+      setShowVerifyConfirm(false);
+      notifications.success('resolutionRefunded');
+      onResolutionUpdated?.(resolution.orderId);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) {
+        notifications.error(err, 'resolutionRefunded');
+        await fetchDetail();
+      }
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
+
+  // 5. Action: Retry delivery (calls fulfillment retry)
+  const handleRetryDelivery = async () => {
+    if (actionLock.current || !resolution || !isOwner) return;
+    actionLock.current = true;
+    setActionLoading('retry-delivery');
+
+    try {
+      await dataProvider.retryFulfillmentDelivery(resolution.orderId);
+      notifications.success('retryDelivery');
+      await fetchDetail();
+      onResolutionUpdated?.(resolution.orderId);
+    } catch (err: unknown) {
+      if (!handleAuthError(err)) {
+        notifications.error(err, 'retryDelivery');
+      }
+    } finally {
+      actionLock.current = false;
+      setActionLoading(null);
+    }
+  };
+
+  const productTitle = orderDetail?.productTitle ?? resolution?.productTitle ?? 'Sản phẩm chưa xác định';
+  const quantity = orderDetail?.quantity ?? resolution?.quantity ?? null;
+  const verifiedCapturedAmount = resolution?.capturedAmountVnd ?? null;
+
+  return (
+    <Portal>
+      <div
+        className="fixed inset-0 z-50 overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Xử lý đơn hàng & hoàn tiền"
+      >
+        {/* Backdrop */}
+        <div
+          role="presentation"
+          className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
+          onClick={onClose}
+        />
+
+        <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
+          <div className="w-full sm:w-screen sm:max-w-lg max-h-[92vh] sm:max-h-full sm:h-full bg-white shadow-2xl flex flex-col border-t border-slate-200 sm:border-t-0 sm:border-l sm:border-slate-200 rounded-t-2xl sm:rounded-none relative overflow-hidden">
+            {/* Header */}
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col bg-slate-50/70 shrink-0">
+              <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+              <div className="flex items-center justify-between w-full">
+                <div className="min-w-0 pr-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-bold text-slate-900">Xử lý đơn & Hoàn tiền</h3>
+                    {resolution ? (
+                      <>
+                        <ResolutionStatusBadge status={resolution.resolutionState} />
+                        {resolution.slaOverdue && <OverdueBadge />}
+                      </>
+                    ) : isLoading ? (
+                      <div className="h-5 w-24 bg-slate-200 rounded-full animate-pulse" />
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-500 flex-wrap">
+                    <span className="font-mono font-bold text-slate-800">
+                      {resolution?.publicCode || (isLoading ? 'Đang tải mã đơn...' : 'Chưa có thông tin')}
+                    </span>
+                    {resolution && (
+                      <button
+                        type="button"
+                        onClick={handleCopyCode}
+                        title="Sao chép mã đơn"
+                        className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {copied && (
+                      <span className="text-[10px] text-emerald-600 font-semibold animate-fade-in">
+                        Đã chép!
+                      </span>
+                    )}
+                    {resolution?.revision != null && (
+                      <span className="text-[11px] font-mono text-slate-400">
+                        • Phiên bản: #{resolution.revision}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => fetchDetail()}
+                    disabled={isLoading}
+                    title="Tải lại chi tiết"
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Đóng chi tiết"
+                    className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              {isLoading && !resolution && (
+                <DrawerDetailLoadingSkeleton type="resolution" />
+              )}
+
+              {error && (
+                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-2">
+                  <div className="flex items-center gap-1.5 font-bold text-rose-900">
+                    <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    <span>Không thể tải thông tin xử lý đơn</span>
+                  </div>
+                  <p>{error}</p>
+                  <button
+                    type="button"
+                    onClick={() => fetchDetail()}
+                    className="px-3 py-1 bg-white border border-rose-300 rounded-lg font-semibold text-rose-700 hover:bg-rose-50"
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              )}
+
+              {resolution && (
+                <>
+                  {/* SLA Overdue Notice */}
+                  {resolution.slaOverdue && (
+                    <div className="p-3.5 rounded-2xl bg-rose-50/90 border border-rose-300 ring-1 ring-rose-200 text-xs text-rose-900 space-y-1">
+                      <div className="flex items-center gap-1.5 font-bold">
+                        <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+                        <span>Mục tiêu xử lý 24 giờ đã quá hạn</span>
+                      </div>
+                      <p className="text-slate-700 leading-relaxed">
+                        Đơn hàng đã thanh toán nhưng chưa hoàn tất giao hàng sau 24 giờ.
+                        {resolution.slaDueAt && (
+                          <span className="block text-[11px] font-mono text-slate-500 mt-0.5">
+                            Hạn xem xét: {formatDateTimeVi(resolution.slaDueAt)}
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Summary Card */}
+                  <div className="rounded-2xl border border-slate-200 p-4 bg-white space-y-3">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <ShoppingBag className="w-4 h-4 text-slate-500" />
+                      Thông tin đơn hàng
+                    </h4>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between items-start pb-2 border-b border-slate-100">
+                        <div>
+                          <div className="font-semibold text-slate-900 text-sm">{productTitle}</div>
+                          <div className="text-slate-400 text-[11px] mt-0.5">
+                            Số lượng: {quantity ?? 'Chưa xác minh'}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-[11px] text-slate-400 block">Số tiền:</span>
+                          <span className="font-bold text-base text-slate-900">
+                            {formatCurrencyVnd(verifiedCapturedAmount, 'Chưa xác minh')}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                        <div>
+                          <span className="text-slate-400">Thời điểm cập nhật:</span>
+                          <p className="font-medium text-slate-800 mt-0.5">
+                            {formatDateTimeVi(resolution.lastUpdatedAt)}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-slate-400">Tiền tệ:</span>
+                          <p className="font-medium text-slate-800 mt-0.5">
+                            {resolution.capturedCurrency || resolution.currency}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3 Trạng thái độc lập: Thanh toán / Mua nguồn / Giao hàng */}
+                  <div className="rounded-2xl border border-slate-200 p-4 bg-white space-y-3">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <FileCheck2 className="w-4 h-4 text-brand-600" />
+                      3 Trạng thái độc lập
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                      {/* 1. Thanh toán */}
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                        <span className="text-slate-400 text-[11px] font-medium block">
+                          1. Thanh toán
+                        </span>
+                        <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                          <span>{resolution.paymentState === 'PAID' ? 'Đã thanh toán' : resolution.paymentState}</span>
+                        </div>
+                        <span className="text-[11px] text-slate-500 block">
+                          {formatCurrencyVnd(resolution.capturedAmountVnd, 'Chưa xác minh')}
+                        </span>
+                      </div>
+
+                      {/* 2. Mua nguồn */}
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                        <span className="text-slate-400 text-[11px] font-medium block">
+                          2. Mua nguồn
+                        </span>
+                        <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              resolution.purchaseState === 'PURCHASED'
+                                ? 'bg-emerald-500'
+                                : resolution.purchaseState === 'RECONCILING' || resolution.purchaseState === 'PURCHASING'
+                                  ? 'bg-amber-500'
+                                  : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>
+                            {resolution.purchaseState === 'PURCHASED'
+                              ? 'Đã mua nguồn'
+                              : resolution.purchaseState === 'RECONCILING' || resolution.purchaseState === 'PURCHASING'
+                                ? 'Đang đối soát'
+                                : resolution.purchaseState === 'PURCHASE_FAILED'
+                                  ? 'Mua thất bại'
+                                  : resolution.purchaseState}
+                          </span>
+                        </div>
+                        {resolution.supplierEvidenceRedacted && (
+                          <span className="text-[10px] text-slate-500 block">
+                            Thử: {resolution.supplierEvidenceRedacted.attemptCount} lần
+                          </span>
+                        )}
+                      </div>
+
+                      {/* 3. Giao hàng */}
+                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
+                        <span className="text-slate-400 text-[11px] font-medium block">
+                          3. Giao hàng
+                        </span>
+                        <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              resolution.fulfillmentState === 'DELIVERED'
+                                ? 'bg-emerald-500'
+                                : resolution.fulfillmentState === 'DELIVERY_FAILED'
+                                  ? 'bg-rose-500'
+                                  : resolution.fulfillmentState === 'DELIVERY_UNCERTAIN'
+                                    ? 'bg-amber-500'
+                                    : 'bg-slate-400'
+                            }`}
+                          />
+                          <span>
+                            {resolution.fulfillmentState === 'DELIVERED'
+                              ? 'Đã giao'
+                              : resolution.fulfillmentState === 'DELIVERY_FAILED'
+                                ? 'Giao thất bại'
+                                : resolution.fulfillmentState === 'DELIVERY_UNCERTAIN'
+                                  ? 'Chưa xác nhận'
+                                  : resolution.fulfillmentState === 'DELIVERING'
+                                    ? 'Đang gửi'
+                                    : 'Chưa giao'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Yêu cầu hoàn tiền (Refund Request) */}
+                  {resolution.refundRequest && (
+                    <div className="rounded-2xl border border-purple-200 bg-purple-50/40 p-4 space-y-3">
+                      <div className="flex items-center justify-between pb-2 border-b border-purple-100">
+                        <h4 className="text-xs font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1.5">
+                          <FileText className="w-4 h-4 text-purple-600" />
+                          Yêu cầu hoàn tiền từ khách
+                        </h4>
+                        <RefundStatusBadge status={resolution.refundRequest.status} />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                          <span className="text-purple-700/70 text-[11px]">Số tiền xem xét:</span>
+                          <p className="font-bold text-slate-900 text-sm mt-0.5">
+                            {formatCurrencyVnd(resolution.refundRequest.amountVnd)}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-purple-700/70 text-[11px]">Thời điểm yêu cầu:</span>
+                          <p className="font-medium text-slate-800 mt-0.5 text-[11px]">
+                            {formatDateTimeVi(resolution.refundRequest.createdAt)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {resolution.recoveryNotice && (
+                        <div className="text-[11px] p-2 rounded-lg bg-white/80 border border-purple-200/80 text-purple-900">
+                          <span className="font-semibold">Thông báo gần nhất:</span> {resolution.recoveryNotice.event} ({resolution.recoveryNotice.state}) • {formatShortDateTimeVi(resolution.recoveryNotice.updatedAt)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Form Ghi nhận chứng từ hoàn tiền (PENDING_CONFIRMATION) */}
+                  {showEvidenceForm && (
+                    <form
+                      onSubmit={handleRecordEvidence}
+                      className="rounded-2xl border-2 border-brand-500 bg-brand-50/30 p-4 space-y-3 animate-fade-in"
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-brand-100">
+                        <h4 className="text-xs font-bold text-brand-900 uppercase tracking-wider flex items-center gap-1.5">
+                          <CreditCard className="w-4 h-4 text-brand-600" />
+                          Ghi nhận chứng từ hoàn tiền
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={() => setShowEvidenceForm(false)}
+                          className="p-1 rounded text-slate-400 hover:text-slate-600"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="text-xs text-slate-600 leading-relaxed bg-white p-2.5 rounded-xl border border-slate-200">
+                        <p className="font-semibold text-slate-800">
+                          Lưu ý kiểm soát hoàn tiền:
+                        </p>
+                        <p className="mt-0.5 text-[11px]">
+                          Ghi nhận mã tham chiếu và mã băm SHA-256 sẽ chuyển yêu cầu sang trạng thái{' '}
+                          <strong>Đang chờ xác nhận</strong>. Thao tác này KHÔNG đồng nghĩa tiền đã hoàn tất xác minh từ ngân hàng.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Số tiền hoàn (read-only từ hệ thống):
+                        </label>
+                        <input
+                          type="text"
+                          disabled
+                          value={formatCurrencyVnd(resolution.refundRequest?.amountVnd ?? verifiedCapturedAmount, 'Chưa xác minh')}
+                          className="w-full px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-not-allowed"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Mã tham chiếu ngân hàng (Reference): *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={evidenceReference}
+                          onChange={(e) => setEvidenceReference(e.target.value)}
+                          placeholder="Ví dụ: FT24110712345678"
+                          className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Mã băm chứng từ SHA-256 (64 ký tự hex): *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={evidenceHash}
+                          onChange={(e) => setEvidenceHash(e.target.value)}
+                          placeholder="Chuỗi 64 ký tự hex (0-9, a-f)"
+                          className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-mono text-xs text-slate-900 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                        />
+                        <span className="text-[10px] text-slate-400 mt-1 block">
+                          Độ dài hiện tại: {evidenceHash.trim().length} / 64 ký tự
+                        </span>
+                      </div>
+
+                      {evidenceError && (
+                        <p className="text-xs text-rose-600 font-medium">{evidenceError}</p>
+                      )}
+
+                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-brand-100">
+                        <button
+                          type="button"
+                          onClick={() => setShowEvidenceForm(false)}
+                          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          Hủy
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={actionLoading !== null}
+                          className="px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 inline-flex items-center gap-1.5"
+                        >
+                          {actionLoading === 'record-pending' && (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          )}
+                          <span>Lưu chứng từ (Chờ xác nhận)</span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Modal xác nhận từ chối */}
+                  {showRejectConfirm && (
+                    <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-3 animate-fade-in">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-rose-900">
+                        <Ban className="w-4 h-4 text-rose-600" />
+                        <span>Xác nhận từ chối yêu cầu hoàn tiền?</span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed">
+                        Yêu cầu hoàn tiền sẽ bị từ chối và thông báo đến khách hàng. Thao tác này không thể hoàn tác nếu không tạo yêu cầu mới.
+                      </p>
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setShowRejectConfirm(false)}
+                          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+                        >
+                          Hủy
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionLoading !== null}
+                          onClick={handleReject}
+                          className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1"
+                        >
+                          {actionLoading === 'reject' && (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          )}
+                          <span>Xác nhận từ chối</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Modal xác nhận xác minh hoàn tiền (REFUNDED) */}
+                  {showVerifyConfirm && (
+                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-3 animate-fade-in">
+                      <div className="flex items-center gap-1.5 font-bold text-xs text-emerald-900">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                        <span>Xác minh hoàn tiền qua cổng ngân hàng?</span>
+                      </div>
+                      <p className="text-xs text-slate-700 leading-relaxed">
+                        Hệ thống sẽ gọi kênh xác minh ngân hàng độc lập để kiểm tra mã chứng từ. Chỉ khi kênh tin cậy xác nhận thành công, trạng thái mới chuyển sang <strong>Đã hoàn tiền</strong>.
+                      </p>
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setShowVerifyConfirm(false)}
+                          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+                        >
+                          Hủy
+                        </button>
+                        <button
+                          type="button"
+                          disabled={actionLoading !== null}
+                          onClick={handleVerifyRefund}
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1"
+                        >
+                          {actionLoading === 'verify-refund' && (
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                          )}
+                          <span>Xác minh ngay</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Timeline Events */}
+                  <div className="rounded-2xl border border-slate-200 p-4 bg-white space-y-3">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <Clock className="w-4 h-4 text-slate-500" />
+                      Lịch sử xử lý yêu cầu
+                    </h4>
+                    {resolution.timeline.length === 0 ? (
+                      <p className="text-xs text-slate-500">Chưa có sự kiện xử lý nào được ghi nhận.</p>
+                    ) : (
+                      <div className="relative pl-5 space-y-3.5 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                        {resolution.timeline.map((event, idx) => (
+                          <div key={idx} className="relative flex items-start gap-2.5 text-xs">
+                            <div className="absolute -left-5 mt-1 w-2.5 h-2.5 rounded-full bg-brand-500 ring-4 ring-white shrink-0" />
+                            <div className="flex-1 space-y-0.5">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-semibold text-slate-800">
+                                  {event.action === 'REQUESTED'
+                                    ? 'Khách gửi yêu cầu hoàn tiền'
+                                    : event.action === 'REVIEW'
+                                      ? 'Admin tiếp nhận xem xét'
+                                      : event.action === 'PENDING_CONFIRMATION'
+                                        ? 'Ghi nhận chứng từ (Chờ xác nhận)'
+                                        : event.action === 'REFUNDED'
+                                          ? 'Đã xác minh và hoàn tất hoàn tiền'
+                                          : event.action === 'REJECTED'
+                                            ? 'Từ chối yêu cầu hoàn tiền'
+                                            : event.action}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-400">
+                                  {formatShortDateTimeVi(event.createdAt)}
+                                </span>
+                              </div>
+                              {event.actor && (
+                                <p className="text-[11px] text-slate-500">
+                                  Người thực hiện: <span className="font-mono text-slate-700">{event.actor}</span>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Footer Actions */}
+            <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex flex-col gap-2.5 text-xs shrink-0">
+              {resolution && !isOwner && (
+                <div className="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-xl border border-amber-200 font-medium">
+                  Tài khoản của bạn có quyền xem (Viewer/Member). Chỉ Chủ sở hữu (Owner) mới có quyền thao tác xử lý hoàn tiền hoặc thử giao lại.
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Action: REVIEW */}
+                  {resolution?.canReview && isOwner && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={actionLoading !== null}
+                        onClick={handleReview}
+                        className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                      >
+                        {actionLoading === 'review' && (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        )}
+                        <span>Tiếp nhận xem xét</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionLoading !== null}
+                        onClick={() => setShowRejectConfirm(true)}
+                        className="px-3 py-1.5 rounded-xl border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 font-semibold inline-flex items-center gap-1 transition-colors shadow-xs disabled:opacity-50"
+                      >
+                        <span>Từ chối hoàn</span>
+                      </button>
+                    </>
+                  )}
+
+                  {/* Action: RECORD PENDING CONFIRMATION */}
+                  {resolution?.canRecordRefund && isOwner && !showEvidenceForm && (
+                    <button
+                      type="button"
+                      disabled={actionLoading !== null}
+                      onClick={() => setShowEvidenceForm(true)}
+                      className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" />
+                      <span>Ghi nhận hoàn đang xử lý</span>
+                    </button>
+                  )}
+
+                  {/* Action: VERIFY REFUND */}
+                  {resolution?.canVerifyRefund && isOwner && (
+                    <button
+                      type="button"
+                      disabled={actionLoading !== null}
+                      onClick={() => setShowVerifyConfirm(true)}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Xác minh hoàn tiền</span>
+                    </button>
+                  )}
+
+                  {/* Action: RETRY DELIVERY */}
+                  {resolution?.canRetryDelivery && isOwner && (
+                    <button
+                      type="button"
+                      disabled={actionLoading !== null}
+                      onClick={handleRetryDelivery}
+                      className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${actionLoading === 'retry-delivery' ? 'animate-spin' : ''}`}
+                      />
+                      <span>Thử giao lại</span>
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors shadow-xs ml-auto"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Portal>
+  );
+}
+

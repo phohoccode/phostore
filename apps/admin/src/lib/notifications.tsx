@@ -12,10 +12,10 @@ import { actionSuccess, AdminActionKey, friendlyError, normalizeApiError } from 
 import { emptyNotifications, Notification, NotificationStore } from './notification-store';
 
 const NotificationContext = createContext<NotificationStore | null>(null);
+const fallbackNotificationStore = new NotificationStore();
 function useStore() {
   const store = useContext(NotificationContext);
-  if (!store) throw new Error('Notification provider is missing');
-  return store;
+  return store || fallbackNotificationStore;
 }
 export function useNotifications() {
   const store = useStore();

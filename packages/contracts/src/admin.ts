@@ -81,6 +81,9 @@ export type RefundRequestStatus = 'REQUESTED' | 'REVIEW' | 'PENDING_CONFIRMATION
 export type AdminOrderResolutionDto = {
   orderId: string;
   publicCode: string;
+  /** Immutable order snapshots safe for the Admin resolution queue. */
+  productTitle: string | null;
+  quantity: number;
   amountVnd: number;
   currency: 'VND';
   capturedAmountVnd: number | null;

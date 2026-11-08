@@ -13,10 +13,10 @@ import {
   CreditCard,
   PackageCheck,
   CheckCircle2,
-  Loader2,
 } from 'lucide-react';
 import { Portal } from './Portal';
 import { OrderStatusBadge } from './StatusBadge';
+import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { AdminCustomer } from '@/types/dashboard-view';
 import type { AdminCustomerDetail, AdminOrderDto } from '@sumistore/contracts';
 import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
@@ -140,14 +140,9 @@ export function CustomerDetailDrawer({
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
-              {isLoadingDetail && (
-                <div className="flex flex-col items-center justify-center py-12 text-slate-400 space-y-3">
-                  <Loader2 className="w-7 h-7 animate-spin text-brand-600" />
-                  <p className="text-xs">Đang tải hồ sơ giao dịch chi tiết...</p>
-                </div>
-              )}
-
-              {!isLoadingDetail && (
+              {isLoadingDetail ? (
+                <DrawerDetailLoadingSkeleton type="customer" />
+              ) : (
                 <>
                   {/* Customer Identity Card */}
                   <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white">

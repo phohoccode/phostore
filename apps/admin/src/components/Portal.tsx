@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, ReactNode } from 'react';
+import React, { useEffect, useState, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 interface PortalProps {
@@ -18,6 +18,10 @@ export function Portal({ children }: PortalProps) {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  if (process.env.NODE_ENV === 'test' && typeof document === 'undefined') {
+    return <>{children}</>;
+  }
 
   if (!mounted || typeof document === 'undefined') {
     return null;

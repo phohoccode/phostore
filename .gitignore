@@ -21,3 +21,4 @@ secrets/
 .qa-artifacts/
 test-results/
 playwright-report/
+.agent-sync/

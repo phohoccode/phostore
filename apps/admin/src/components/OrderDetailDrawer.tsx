@@ -28,6 +28,7 @@ import {
   DeliveryStatusBadge,
   PaidUndeliveredBadge,
 } from './StatusBadge';
+import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { Portal } from './Portal';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
@@ -41,6 +42,7 @@ interface OrderDetailDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   onOrderUpdated?: (orderId: string) => void;
+  onOpenResolution?: (orderId: string) => void;
 }
 
 export function OrderDetailDrawer({
@@ -48,6 +50,7 @@ export function OrderDetailDrawer({
   isOpen,
   onClose,
   onOrderUpdated,
+  onOpenResolution,
 }: OrderDetailDrawerProps) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -239,8 +242,11 @@ export function OrderDetailDrawer({
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-5 space-y-6">
-              {order.detailLoading && <p role="status">Đang tải chi tiết...</p>}
-              {order.detailError && <p role="alert">{order.detailError}</p>}
+              {order.detailLoading ? (
+                <DrawerDetailLoadingSkeleton type="order" />
+              ) : (
+                <>
+                  {order.detailError && <p role="alert">{order.detailError}</p>}
 
               {/* Paid-but-undelivered / Recovery Alert Banner */}
               {paidUndelivered ? (
@@ -484,6 +490,8 @@ export function OrderDetailDrawer({
                   })}
                 </div>
               </div>
+                </>
+              )}
             </div>
 
             {/* Footer actions */}
@@ -506,6 +514,20 @@ export function OrderDetailDrawer({
                   <Truck className="w-3.5 h-3.5 text-brand-600" />
                   <span>Xem xử lý</span>
                 </Link>
+
+                {onOpenResolution && (order.status === 'REFUND_PENDING' || order.status === 'RECONCILING' || order.status === 'DELIVERY_FAILED' || order.needsAttention) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenResolution(order.id);
+                    }}
+                    className="px-3 py-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Xử lý & Hoàn tiền</span>
+                  </button>
+                )}
 
                 {canRetryDelivery && (
                   <button

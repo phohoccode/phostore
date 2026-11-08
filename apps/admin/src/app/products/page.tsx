@@ -89,6 +89,7 @@ export default function ProductsPage() {
   const [selectedProduct, setSelectedProduct] = useState<AdminProduct | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isRefetchingProduct, setIsRefetchingProduct] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
   const mutationLocks = useRef(new Set<string>());
   const [mutatingId, setMutatingId] = useState<string | null>(null);
@@ -1201,10 +1202,12 @@ export default function ProductsPage() {
       <ProductPriceDrawer
         product={selectedProduct}
         isOpen={drawerOpen}
+        isLoading={isRefetchingProduct}
         isSaving={isSaving}
         conflictError={conflictError}
         onRefetchLatest={async () => {
           if (!selectedProduct) return;
+          setIsRefetchingProduct(true);
           try {
             const latest = productView(await dataProvider.getCatalogProduct(selectedProduct.id));
             setSelectedProduct(latest);
@@ -1213,6 +1216,8 @@ export default function ProductsPage() {
           } catch (err) {
             if (!handleAuthError(err))
               setConflictError('Không thể tải lại sản phẩm. Vui lòng thử lại.');
+          } finally {
+            setIsRefetchingProduct(false);
           }
         }}
         onClose={() => {

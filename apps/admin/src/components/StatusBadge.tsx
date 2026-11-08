@@ -25,6 +25,7 @@ import {
   PurchaseUiState,
   DeliveryUiState,
 } from '@/types/dashboard-view';
+import type { OrderResolutionState, RefundRequestStatus } from '@sumistore/contracts';
 import {
   ORDER_STATUS_META,
   PRODUCT_STATUS_META,
@@ -415,6 +416,134 @@ export function PaidUndeliveredBadge({ order, className = '' }: PaidUndeliveredB
         aria-hidden="true"
       />
       <span>{info.label}</span>
+    </span>
+  );
+}
+
+export interface ResolutionStatusBadgeProps {
+  status: OrderResolutionState;
+  showDot?: boolean;
+  className?: string;
+}
+
+const RESOLUTION_STATE_META: Record<OrderResolutionState, { label: string; badgeClass: string; dotClass: string; description: string }> = {
+  NEEDS_REVIEW: {
+    label: 'Cần xử lý',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500',
+    description: 'Đơn hàng cần quản trị viên xem xét xử lý',
+  },
+  RECONCILING: {
+    label: 'Đang đối soát',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500',
+    description: 'Đang đối soát trạng thái với nhà cung cấp',
+  },
+  SUPPLIER_UNKNOWN: {
+    label: 'Đang đối soát',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500',
+    description: 'Chưa rõ kết quả mua từ nguồn, đang đối soát',
+  },
+  REFUND_REQUESTED: {
+    label: 'Yêu cầu hoàn tiền',
+    badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+    dotClass: 'bg-rose-500',
+    description: 'Khách hàng đã gửi yêu cầu hoàn tiền',
+  },
+  REFUND_REVIEW: {
+    label: 'Đang xác minh hoàn',
+    badgeClass: 'bg-purple-50 text-purple-800 border-purple-200',
+    dotClass: 'bg-purple-500',
+    description: 'Admin đang xem xét yêu cầu hoàn tiền',
+  },
+  REFUND_PENDING_CONFIRMATION: {
+    label: 'Đang chờ xác nhận',
+    badgeClass: 'bg-blue-50 text-blue-800 border-blue-200',
+    dotClass: 'bg-blue-500',
+    description: 'Đã lưu chứng từ hoàn tiền, đang chờ đối tác xác nhận',
+  },
+  REFUNDED: {
+    label: 'Đã hoàn tiền',
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    dotClass: 'bg-emerald-500',
+    description: 'Đã hoàn tất hoàn tiền',
+  },
+  RESOLVED_DELIVERED: {
+    label: 'Đã giao',
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    dotClass: 'bg-emerald-500',
+    description: 'Đã giao hàng thành công',
+  },
+  NONE: {
+    label: 'Bình thường',
+    badgeClass: 'bg-slate-50 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Không có yêu cầu xử lý',
+  },
+};
+
+export function ResolutionStatusBadge({
+  status,
+  showDot = true,
+  className = '',
+}: ResolutionStatusBadgeProps) {
+  const meta = RESOLUTION_STATE_META[status] || RESOLUTION_STATE_META.NONE;
+
+  return (
+    <span
+      title={meta.description}
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+    >
+      {showDot && (
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
+      )}
+      <span>{meta.label}</span>
+    </span>
+  );
+}
+
+export function OverdueBadge({ className = '' }: { className?: string }) {
+  return (
+    <span
+      title="Đơn hàng đã quá hạn mục tiêu xử lý 24 giờ"
+      className={`inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-rose-50 text-rose-700 border-rose-300 ${className}`}
+    >
+      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-rose-500" aria-hidden="true" />
+      <span>Quá hạn 24h</span>
+    </span>
+  );
+}
+
+export interface RefundStatusBadgeProps {
+  status: RefundRequestStatus;
+  showDot?: boolean;
+  className?: string;
+}
+
+const REFUND_STATUS_META: Record<RefundRequestStatus, { label: string; badgeClass: string; dotClass: string }> = {
+  REQUESTED: { label: 'Khách yêu cầu', badgeClass: 'bg-rose-50 text-rose-800 border-rose-200', dotClass: 'bg-rose-500' },
+  REVIEW: { label: 'Đang xem xét', badgeClass: 'bg-purple-50 text-purple-800 border-purple-200', dotClass: 'bg-purple-500' },
+  PENDING_CONFIRMATION: { label: 'Chờ xác nhận', badgeClass: 'bg-blue-50 text-blue-800 border-blue-200', dotClass: 'bg-blue-500' },
+  REFUNDED: { label: 'Đã hoàn tiền', badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200', dotClass: 'bg-emerald-500' },
+  REJECTED: { label: 'Đã từ chối', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400' },
+};
+
+export function RefundStatusBadge({
+  status,
+  showDot = true,
+  className = '',
+}: RefundStatusBadgeProps) {
+  const meta = REFUND_STATUS_META[status] || REFUND_STATUS_META.REQUESTED;
+
+  return (
+    <span
+      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+    >
+      {showDot && (
+        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
+      )}
+      <span>{meta.label}</span>
     </span>
   );
 }

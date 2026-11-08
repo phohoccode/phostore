@@ -15,6 +15,7 @@ import type {
   FulfillmentMetrics,
   AdminOrderPage,
   AdminOrderDetail,
+  AdminOrderResolutionDto,
   AdminCustomerPage,
   AdminCustomerDetail,
   AdminOverviewDto,
@@ -168,6 +169,19 @@ export interface AdminDataProvider {
     options?: RequestOptions,
   ): Promise<AdminOrderPage>;
   getOrder(id: string, options?: RequestOptions): Promise<AdminOrderDetail>;
+
+  // Order Resolutions (P17)
+  getOrderResolutions(
+    query?: { status?: string; page?: number; limit?: number; overdue?: boolean },
+    options?: RequestOptions,
+  ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>;
+  getOrderResolution(id: string, options?: RequestOptions): Promise<AdminOrderResolutionDto>;
+  updateOrderResolution(
+    id: string,
+    action: 'REVIEW' | 'PENDING_CONFIRMATION' | 'REFUNDED' | 'REJECTED',
+    input: { revision: number; reference?: string; hash?: string },
+    options?: RequestOptions,
+  ): Promise<AdminOrderResolutionDto>;
 
   // Customers ()
   getCustomers(
@@ -503,6 +517,46 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   async getOrder(id: string, options?: RequestOptions): Promise<AdminOrderDetail> {
     return this.fetchApi<AdminOrderDetail>(`orders/${id}`, { signal: options?.signal });
+  }
+
+  // Order Resolutions (P17)
+  async getOrderResolutions(
+    query?: { status?: string; page?: number; limit?: number; overdue?: boolean },
+    options?: RequestOptions,
+  ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }> {
+    const sp = new URLSearchParams();
+    if (query?.page) sp.set('page', String(query.page));
+    if (query?.limit) sp.set('limit', String(query.limit));
+    if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
+    if (query?.overdue) sp.set('overdue', 'true');
+
+    const q = sp.toString() ? `?${sp.toString()}` : '';
+    return this.fetchApi<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>(
+      `order-resolutions${q}`,
+      { signal: options?.signal },
+    );
+  }
+
+  async getOrderResolution(id: string, options?: RequestOptions): Promise<AdminOrderResolutionDto> {
+    return this.fetchApi<AdminOrderResolutionDto>(`order-resolutions/${encodeURIComponent(id)}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async updateOrderResolution(
+    id: string,
+    action: 'REVIEW' | 'PENDING_CONFIRMATION' | 'REFUNDED' | 'REJECTED',
+    input: { revision: number; reference?: string; hash?: string },
+    options?: RequestOptions,
+  ): Promise<AdminOrderResolutionDto> {
+    return this.fetchApi<AdminOrderResolutionDto>(
+      `order-resolutions/${encodeURIComponent(id)}/${encodeURIComponent(action)}`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+        signal: options?.signal,
+      },
+    );
   }
 
   // Customers ()

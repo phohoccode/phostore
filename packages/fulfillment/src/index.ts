@@ -264,9 +264,12 @@ export class FulfillmentEngine {
   async claimPurchase(job?: ClaimedJob): Promise<Claim | null> {
     await this.context();
     return this.tx(async (c) => {
+      // A runner already owns this exact lease. Wait for transient row locks;
+      // skipping it would let the runner mistake a no-op handler for success.
+      // Standalone queue scans still skip jobs owned by other claimants.
       const j = (
         await c.query(
-          `SELECT j.* FROM worker_jobs j ${this.options.mode === 'TEST' ? "JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id AND a.fixture_tag='P05_SYNTHETIC_V1'" : "JOIN orders eligible ON eligible.id=j.aggregate_id AND eligible.payment_mode='LIVE' AND (eligible.created_at>=(SELECT cutover_at FROM fulfillment_runtime_control WHERE singleton) OR EXISTS(SELECT 1 FROM fulfillment_backlog_authorizations WHERE order_id=eligible.id))"} WHERE j.kind='PURCHASE' AND ${job ? "j.id=$1 AND j.state='RUNNING' AND j.lease_token=$2 AND j.lease_expires_at>now()" : "j.state='QUEUED' AND j.next_run_at<=now()"} ORDER BY j.created_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1`,
+          `SELECT j.* FROM worker_jobs j ${this.options.mode === 'TEST' ? "JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id AND a.fixture_tag='P05_SYNTHETIC_V1'" : "JOIN orders eligible ON eligible.id=j.aggregate_id AND eligible.payment_mode='LIVE' AND (eligible.created_at>=(SELECT cutover_at FROM fulfillment_runtime_control WHERE singleton) OR EXISTS(SELECT 1 FROM fulfillment_backlog_authorizations WHERE order_id=eligible.id))"} WHERE j.kind='PURCHASE' AND ${job ? "j.id=$1 AND j.state='RUNNING' AND j.lease_token=$2 AND j.lease_expires_at>now()" : "j.state='QUEUED' AND j.next_run_at<=now()"} ORDER BY j.created_at,j.id FOR UPDATE OF j ${job ? '' : 'SKIP LOCKED'} LIMIT 1`,
           job ? [job.id, job.leaseToken] : [],
         )
       ).rows[0];
@@ -612,9 +615,10 @@ export class FulfillmentEngine {
   async claimDelivery(job?: ClaimedJob): Promise<Claim | null> {
     await this.context();
     return this.tx(async (c) => {
+      // As with purchase, an already leased job must not be skipped on contention.
       const j = (
         await c.query(
-          `SELECT j.* FROM worker_jobs j ${this.options.mode === 'TEST' ? 'JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id' : ''} WHERE j.kind='DELIVERY' AND j.payload->>'phase'=$1 AND ${job ? "j.id=$2 AND j.state='RUNNING' AND j.lease_token=$3 AND j.lease_expires_at>now()" : "j.state='QUEUED' AND j.next_run_at<=now()"} ORDER BY j.created_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1`,
+          `SELECT j.* FROM worker_jobs j ${this.options.mode === 'TEST' ? 'JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id' : ''} WHERE j.kind='DELIVERY' AND j.payload->>'phase'=$1 AND ${job ? "j.id=$2 AND j.state='RUNNING' AND j.lease_token=$3 AND j.lease_expires_at>now()" : "j.state='QUEUED' AND j.next_run_at<=now()"} ORDER BY j.created_at,j.id FOR UPDATE OF j ${job ? '' : 'SKIP LOCKED'} LIMIT 1`,
           job ? [this.phase, job.id, job.leaseToken] : [this.phase],
         )
       ).rows[0];

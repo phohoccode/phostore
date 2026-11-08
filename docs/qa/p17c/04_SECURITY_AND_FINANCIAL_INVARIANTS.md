@@ -1,0 +1,12 @@
+﻿# Security and financial invariants
+
+- **Payment authority:** `capturedAmountVnd` is populated only by the signed, processed payment-event projection. A refund request requires that verified capture and the immutable order total to match. Query strings, frontend flags and order URL parameters cannot set PAID or a refund amount.
+- **Refund lifecycle:** Customer `REQUESTED`, Owner `REVIEW`, `PENDING_CONFIRMATION`, and verified `REFUNDED` remain separate states. `REFUNDED` requires a configured trusted verifier, matching VND amount/currency/reference/hash, and a fresh revision/row-lock CAS. The default runtime has no verifier and returns `REFUND_NOT_VERIFIED`.
+- **Ownership:** Customer reads and refund requests are scoped to the Telegram owner and customer row. Admin reads use a server session and active admin membership; mutations require Owner. Browser-supplied Authorization and role headers are rejected.
+- **CSRF and origin:** Next BFF POST paths require the HttpOnly admin session, session-bound CSRF token, exact Origin and JSON body. Fastify independently enforces role and schema checks.
+- **Concurrency:** Order row locks, revision checks, unique refund request constraints, idempotent outbox events and delivery/purchase conflict checks prevent duplicate refund requests, duplicate notifications, unsafe transitions and purchase retry during reconciliation.
+- **Delivery/refund ordering:** Pending confirmation is denied while purchase/delivery is active; refund state fences the fulfillment engine. Delivered orders are not refund-eligible.
+- **Supplier uncertainty:** `RECONCILING`, `SUPPLIER_UNKNOWN` and unavailable lookup remain unknown. The UI never translates them into confirmed out-of-stock, purchased, or a new supplier request.
+- **Snapshots and money:** Product title, quantity, amount, currency and timestamps come from server snapshots. `null` capture/stock stays unknown; zero is preserved as zero. Display formatting uses Vietnam time without changing stored UTC.
+- **DTO/log hygiene:** Admin DTOs expose bounded/redacted supplier evidence and no credentials, ZIP contents, Telegram secrets or raw provider bodies. Error envelopes expose stable codes and request IDs.
+- **No real side effects:** Browser and isolated tests used intercepted payment/supplier/Telegram boundaries and temporary schemas only. No real money movement, supplier order, refund, customer message, or production mutation occurred.

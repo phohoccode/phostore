@@ -24,6 +24,7 @@ import {
   formatDateTimeVi,
 } from '@/lib/formatters';
 import { SupplierStockBadge } from './StatusBadge';
+import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { Portal } from './Portal';
 
 interface ProductPriceDrawerProps {
@@ -40,6 +41,7 @@ interface ProductPriceDrawerProps {
       version?: number;
     }
   ) => Promise<void> | void;
+  isLoading?: boolean;
   isSaving?: boolean;
   conflictError?: string | null;
   onRefetchLatest?: () => void;
@@ -50,6 +52,7 @@ export function ProductPriceDrawer({
   isOpen,
   onClose,
   onSave,
+  isLoading = false,
   isSaving = false,
   conflictError = null,
   onRefetchLatest,
@@ -245,7 +248,12 @@ export function ProductPriceDrawer({
           </div>
 
           {/* Body */}
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
+          {isLoading ? (
+            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              <DrawerDetailLoadingSkeleton type="form" />
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-5">
             {/* Version 409 Conflict Banner */}
             {conflictError && (
               <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 ring-1 ring-rose-200 space-y-2 text-xs text-rose-950 animate-fade-in">
@@ -565,6 +573,7 @@ export function ProductPriceDrawer({
               </button>
             </div>
           </form>
+          )}
 
           {/* Confirm Discard Modal Overlay */}
           {showDiscardConfirm && (

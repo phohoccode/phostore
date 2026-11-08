@@ -82,9 +82,13 @@ export async function isolatedLivePaidFixture(
     pageSize: 20,
   };
   const repository = new CustomerRepository(pool, customer);
-  const product = (await repository.products(null, 1)).items.find(
-    (p) => p.title === `Approved ${id}`,
-  )!;
+  let product;
+  for (let page = 1; page <= 100; page++) {
+    const products = await repository.products(null, page);
+    product = products.items.find((p) => p.title === `Approved ${id}`);
+    if (product || !products.hasNext) break;
+  }
+  if (!product) throw new Error('ISOLATED_FIXTURE_PRODUCT_NOT_VISIBLE');
   let request: CreateQrRequest;
   const sdk = liveSdk({
     clientId: 'isolated-client',

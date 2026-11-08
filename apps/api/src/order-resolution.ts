@@ -30,7 +30,9 @@ export type TrustedRefundVerifier = (input: {
 function dto(row: QueryResultRow, verifierAvailable = false): AdminOrderResolutionDto {
   const amount = Number(row.total_snapshot_vnd);
   return {
-    orderId: String(row.order_id), publicCode: String(row.public_code), amountVnd: amount, currency: 'VND',
+    orderId: String(row.order_id), publicCode: String(row.public_code),
+    productTitle: row.product_title_snapshot == null ? null : String(row.product_title_snapshot),
+    quantity: Number(row.quantity), amountVnd: amount, currency: 'VND',
     capturedAmountVnd: row.captured_amount_vnd == null ? null : Number(row.captured_amount_vnd),
     capturedCurrency: row.captured_currency === 'VND' ? 'VND' : null,
     paymentState: String(row.payment_state), purchaseState: String(row.purchase_state), fulfillmentState: String(row.fulfillment_state),
@@ -68,7 +70,7 @@ const resolution = 'p17_resolution_state(o.payment_state,o.purchase_state,o.fulf
 const refundDispatchConflict = `EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=o.id AND j.kind IN ('PURCHASE','DELIVERY') AND j.state='RUNNING')
  OR EXISTS(SELECT 1 FROM fulfillment_delivery_parts p JOIN fulfillments f ON f.id=p.fulfillment_id
    WHERE f.order_id=o.id AND p.state IN ('SENT','SENDING','SEND_UNKNOWN'))`;
-const select = `SELECT o.id order_id,o.owner_telegram_snapshot,o.public_code,o.total_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,GREATEST(o.updated_at,r.updated_at,s.updated_at,n.updated_at) AS last_updated_at,${resolution} AS order_resolution_state,
+const select = `SELECT o.id order_id,o.owner_telegram_snapshot,o.public_code,o.product_title_snapshot,o.quantity,o.total_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,GREATEST(o.updated_at,r.updated_at,s.updated_at,n.updated_at) AS last_updated_at,${resolution} AS order_resolution_state,
  (CASE WHEN o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED' AND o.refund_state<>'REFUNDED' THEN o.created_at + interval '24 hours' END) AS sla_due_at,
  (o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED' AND o.refund_state<>'REFUNDED' AND o.created_at + interval '24 hours' < now()) AS sla_overdue,
  (${refundDispatchConflict}) AS refund_dispatch_conflict,
@@ -206,6 +208,14 @@ export class OrderResolutionService {
         throw new OrderResolutionError('REFUND_TRANSITION_CONFLICT');
       if (row.payment_state !== 'PAID' || row.fulfillment_state === 'DELIVERED')
         throw new OrderResolutionError('REFUND_OUTCOME_UNCERTAIN');
+      // Verification performs I/O outside the transaction. Re-read the signed
+      // capture after acquiring the order lock rather than trusting preflight.
+      const captured = (await c.query(`SELECT pay.amount_vnd,pay.currency FROM orders o
+        JOIN LATERAL (${verifiedCapturedPaymentSql}) pay ON true WHERE o.id=$1`, [orderId])).rows[0];
+      if (!captured || captured.currency !== 'VND' || Number(captured.amount_vnd) !== capturedAmount ||
+          Number(row.amount_vnd) !== capturedAmount || row.evidence_reference !== reference ||
+          String(row.evidence_hash).toLowerCase() !== hash)
+        throw new OrderResolutionError('PAYMENT_CAPTURE_NOT_VERIFIED');
       const active = await c.query(`SELECT (${refundDispatchConflict}) AS conflict FROM orders o WHERE o.id=$1`, [orderId]);
       if (active.rows[0]?.conflict) throw new OrderResolutionError('REFUND_DELIVERY_CONFLICT');
       await c.query(`UPDATE refund_requests

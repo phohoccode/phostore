@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { loadEnvFile } from '@sumistore/config';
-import { createLocalPool, enqueueJob } from '@sumistore/database';
+import { isolatedTestDatabase, enqueueJob } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 
 test('runner accepts an explicitly wired purchase handler', () => {
@@ -19,7 +19,8 @@ test(
   'runner claims synthetic delivery and shuts down with no purchase handler',
   { skip: !hasDb },
   async () => {
-    const pool = createLocalPool();
+    const db = await isolatedTestDatabase();
+    const pool = db.pool;
     const key = randomUUID();
     let deliveries = 0;
     try {
@@ -51,8 +52,7 @@ test(
       await runner.stop();
       await running;
     } finally {
-      await pool.query('DELETE FROM worker_jobs WHERE dedupe_key=$1', [key]);
-      await pool.end();
+      await db.close();
     }
   },
 );

@@ -6,6 +6,10 @@ import { CustomerRepository, CustomerOrderAccess } from '@sumistore/customer';
 import { OrderResolutionService } from './order-resolution.js';
 import { isolatedLivePaidFixture } from '@sumistore/fulfillment/testing';
 import { createApi } from './server.js';
+import type { TrustedRefundVerification } from './order-resolution.js';
+import { randomBytes } from 'node:crypto';
+import { FulfillmentEngine, TelegramPrivateTransport } from '@sumistore/fulfillment';
+import { createSupplierAdapter, LivePartnerPurchaseProvider } from '@sumistore/sumistore';
 
 test('P17 first install, repeat migration, owned read-only status and unverified capture denial', async () => {
   const db = await isolatedTestDatabase();
@@ -35,6 +39,8 @@ test('P17 first install, repeat migration, owned read-only status and unverified
     assert.equal(detail!.refundRequest, null);
     assert.equal(detail!.capturedAmountVnd, null);
     assert.equal(detail!.capturedCurrency, null);
+    assert.equal(detail!.productTitle, null);
+    assert.equal(detail!.quantity, 1);
     assert.equal(detail!.canRequestRefund, false);
     const botStatus = await customer.orderResolution('101', 'SSP17TEST');
     assert.equal(botStatus.refundConsiderationAmountVnd, null);
@@ -55,6 +61,9 @@ test('P17 P10 session projection and evidence recording keep pending refunds unv
     const fixture = await isolatedLivePaidFixture(db.pool, 1);
     const customer = new CustomerRepository(db.pool, fixture.customer);
     const service = new OrderResolutionService(db.pool);
+    const initialResolution = await service.get(fixture.orderId);
+    assert.equal(initialResolution!.productTitle, fixture.view.title);
+    assert.equal(initialResolution!.quantity, 1);
     const web = new CustomerOrderAccess(db.pool, 'https://shop.example.com');
     const links = await web.issueLinks('101', [fixture.view.publicCode]);
     const raw = new URL(links[fixture.view.publicCode]!).hash.slice('#token='.length);
@@ -281,5 +290,121 @@ test('P17 reconciling purchase accepts review request without purchase retry or 
     assert.equal((await service.get(fixture.orderId))!.refundState, 'NONE');
     assert.equal((await service.get(fixture.orderId))!.refundRequest!.status, 'REVIEW');
   } finally { await db.close(); }
+});
+
+test('P17D refund verifier mismatches and fresh locked capture recheck fail closed', async () => {
+  const db = await isolatedTestDatabase();
+  try {
+    const f = await isolatedLivePaidFixture(db.pool, 1);
+    const service = new OrderResolutionService(db.pool);
+    await service.request(f.orderId, '101');
+    await service.ownerAction(f.orderId, 'REVIEW', 'owner', 1);
+    const evidence = { reference: 'p17d-isolated-reference', hash: 'e'.repeat(64) };
+    await service.ownerAction(f.orderId, 'PENDING_CONFIRMATION', 'owner', 2, evidence);
+    const valid: TrustedRefundVerification = { verifiedBy: 'bank:isolated', verifiedAt: new Date(),
+      amountVnd: f.view.amountVnd, currency: 'VND', ...evidence };
+    const invalid = [null, { ...valid, amountVnd: valid.amountVnd + 1 },
+      { ...valid, currency: 'USD' } as unknown as TrustedRefundVerification,
+      { ...valid, reference: 'foreign' }, { ...valid, hash: 'f'.repeat(64) },
+      { ...valid, verifiedBy: 'unsafe\nactor' }, { ...valid, verifiedAt: 'invalid' }];
+    for (const result of invalid) {
+      const checked = new OrderResolutionService(db.pool, async () => result);
+      await assert.rejects(checked.ownerAction(f.orderId, 'REFUNDED', 'owner', 3), /REFUND_NOT_VERIFIED/);
+      assert.equal((await service.get(f.orderId))!.revision, 3);
+    }
+    const corruptedDuringVerification = new OrderResolutionService(db.pool, async () => {
+      // Isolated corruption fault, after preflight and before final row lock.
+      await db.pool.query('UPDATE payment_event_inbox SET amount=amount+1 WHERE event_key IN (SELECT provider_event_id FROM payments WHERE order_id=$1)', [f.orderId]);
+      return valid;
+    });
+    await assert.rejects(corruptedDuringVerification.ownerAction(f.orderId, 'REFUNDED', 'owner', 3), /PAYMENT_CAPTURE_NOT_VERIFIED/);
+    const final = await service.get(f.orderId);
+    assert.equal(final!.refundState, 'REFUND_PENDING');
+    assert.equal(final!.revision, 3);
+    assert.equal((await db.pool.query("SELECT count(*)::int n FROM audit_logs WHERE action='P17_REFUND_VERIFIED'")).rows[0]!.n, 0);
+  } finally { await db.close(); }
+});
+
+test('P17D refund-first fences delivery; late ZIP ACK and overdue exclusions stay truthful', async () => {
+  const db = await isolatedTestDatabase();
+  const originalFetch = globalThis.fetch;
+  const priorMode = process.env.PURCHASE_RUNTIME_MODE;
+  let posts = 0, sends = 0;
+  let zipStarted!: () => void, releaseZip!: () => void;
+  const enteredZip = new Promise<void>((resolve) => { zipStarted = resolve; });
+  const zipAck = new Promise<void>((resolve) => { releaseZip = resolve; });
+  try {
+    process.env.PURCHASE_RUNTIME_MODE = 'live';
+    globalThis.fetch = async (url, init) => {
+      const target = new URL(String(url));
+      if (target.origin === 'https://sumistore.me' && target.pathname === '/api/partner/v1/orders' && init?.method === 'POST') {
+        posts++;
+        const input = JSON.parse(String(init.body));
+        return new Response(JSON.stringify({ success: true, code: 'ORDER_COMPLETED', order: {
+          order_code: `ISOLATED_${input.partner_ref}`, partner_ref: input.partner_ref, status: 'completed',
+          product: { product_id: input.product_id }, quantity: input.quantity,
+          unit_price: 10000, total_amount: input.quantity * 10000,
+          accounts: Array.from({ length: input.quantity }, (_, i) => `ISOLATED_${input.partner_ref}_${i}`),
+        } }), { status: 201 });
+      }
+      if (target.origin === 'https://api.telegram.org' && /\/(sendMessage|sendDocument)$/.test(target.pathname)) {
+        sends++;
+        if (target.pathname.endsWith('/sendDocument')) { zipStarted(); await zipAck; }
+        return new Response(JSON.stringify({ ok: true, result: { message_id: sends, chat: { id: 101, type: 'private' } } }));
+      }
+      throw new Error('P17D_EXTERNAL_IO_FORBIDDEN');
+    };
+    // Insert aged fixtures with immutable timestamps intact; never rewrite a paid snapshot.
+    await db.pool.query("ALTER TABLE orders ALTER COLUMN delivery_format SET DEFAULT 'ZIP_V1'; ALTER TABLE orders ALTER COLUMN created_at SET DEFAULT (now()-interval '25 hours'); UPDATE fulfillment_runtime_control SET cutover_at=now()-interval '26 hours' WHERE singleton");
+    const engine = new FulfillmentEngine(db.pool,
+      new LivePartnerPurchaseProvider({ apiKey: 'isolated', client: createSupplierAdapter({ LIVE_READ_ONLY_CONSENT: 'true', SUMISTORE_PARTNER_API_KEY: 'isolated', SUMISTORE_MIN_INTERVAL_MS: '0' }) }),
+      new TelegramPrivateTransport('12345:ISOLATED_ONLY_TOKEN_1234567890'),
+      { enabled: true, mode: 'LIVE', fixtureTag: 'P08_LIVE', testOwnerIds: [], currentKeyVersion: 'p17d',
+        keyring: { p17d: randomBytes(32).toString('base64') }, customer: { callbackSecret: 's'.repeat(32), maxAgeSeconds: 3600 } });
+    const service = new OrderResolutionService(db.pool);
+    const first = await isolatedLivePaidFixture(db.pool, 1);
+    await service.request(first.orderId, '101');
+    await service.ownerAction(first.orderId, 'REVIEW', 'owner', 1);
+    await service.ownerAction(first.orderId, 'PENDING_CONFIRMATION', 'owner', 2, { reference: 'isolated-pending', hash: 'd'.repeat(64) });
+    await engine.purchaseTick();
+    assert.equal(posts, 0);
+    assert.equal(sends, 0);
+    const trusted = new OrderResolutionService(db.pool, async (input) => ({ ...input, verifiedAt: new Date(), verifiedBy: 'bank:isolated' }));
+    const finalized = await Promise.allSettled([
+      trusted.ownerAction(first.orderId, 'REFUNDED', 'owner-a', 3),
+      trusted.ownerAction(first.orderId, 'REFUNDED', 'owner-b', 3),
+    ]);
+    assert.equal(finalized.filter((r) => r.status === 'fulfilled').length, 1);
+    await assert.rejects(trusted.ownerAction(first.orderId, 'REFUNDED', 'owner', 3), /REVISION_CONFLICT/);
+    assert.equal((await db.pool.query("SELECT count(*)::int n FROM audit_logs WHERE action='P17_REFUND_VERIFIED'")).rows[0]!.n, 1);
+
+    const delivered = await isolatedLivePaidFixture(db.pool, 1);
+    await engine.purchaseTick();
+    await engine.deliveryTick(); // info ACK; ZIP is still pending.
+    const claim = await engine.claimDelivery();
+    assert.ok(claim);
+    const delivery = engine.processDelivery(claim);
+    await enteredZip;
+    await service.request(delivered.orderId, '101');
+    await service.ownerAction(delivered.orderId, 'REVIEW', 'owner', 1);
+    await assert.rejects(service.ownerAction(delivered.orderId, 'PENDING_CONFIRMATION', 'owner', 2,
+      { reference: 'unverified', hash: 'c'.repeat(64) }), /REFUND_OUTCOME_UNCERTAIN/);
+    releaseZip();
+    await delivery;
+    await assert.rejects(service.ownerAction(delivered.orderId, 'PENDING_CONFIRMATION', 'owner', 2,
+      { reference: 'unverified', hash: 'c'.repeat(64) }), /REFUND_NOT_ELIGIBLE/);
+    const overdue = await isolatedLivePaidFixture(db.pool, 1);
+    assert.deepEqual((await service.list(undefined, 1, 25, true)).items.map((o) => o.orderId), [overdue.orderId]);
+    assert.equal((await service.get(delivered.orderId))!.slaOverdue, false);
+    assert.equal((await service.get(first.orderId))!.slaOverdue, false);
+    assert.equal(posts, 1);
+    assert.equal(sends, 2);
+  } finally {
+    releaseZip?.();
+    globalThis.fetch = originalFetch;
+    if (priorMode === undefined) delete process.env.PURCHASE_RUNTIME_MODE;
+    else process.env.PURCHASE_RUNTIME_MODE = priorMode;
+    await db.close();
+  }
 });
 

@@ -32,6 +32,7 @@ import {
   COMPLIANCE_STATUS_META,
 } from '@/lib/formatters';
 import { PaymentStatusBadge, ComplianceBadge } from './StatusBadge';
+import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { Portal } from './Portal';
 import { timelineEventLabel, domainReasonLabel } from '@/lib/admin-display';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
@@ -155,7 +156,21 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
 
             {/* Body */}
             <div className="flex-1 overflow-y-auto p-5 space-y-6">
-              {/* Reconciliation Urgent Alert Banner if PAYMENT_REVIEW */}
+              {payment.detailLoading ? (
+                <DrawerDetailLoadingSkeleton type="payment" />
+              ) : (
+                <>
+                  {payment.detailError && (
+                    <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+                      <div className="flex items-center gap-1.5 font-bold text-rose-900">
+                        <AlertTriangle className="w-4 h-4 text-rose-600" />
+                        <span>Lỗi tải chi tiết thanh toán</span>
+                      </div>
+                      <p role="alert">{payment.detailError}</p>
+                    </div>
+                  )}
+
+                  {/* Reconciliation Urgent Alert Banner if PAYMENT_REVIEW */}
               {isReconciling && reconMeta && (
                 <div className="rounded-2xl p-4 bg-rose-50/80 border border-rose-300 ring-1 ring-rose-200 space-y-3">
                   <div className="flex items-center gap-2 text-rose-950 font-bold text-sm">
@@ -334,17 +349,9 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                 </div>
 
                 <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                  {payment.detailLoading && (
-                    <p className="text-xs text-slate-500">Đang tải chi tiết...</p>
+                  {payment.timeline.length === 0 && (
+                    <p className="text-xs text-slate-500">Chưa có sự kiện xử lý.</p>
                   )}
-                  {payment.detailError && (
-                    <p className="text-xs text-rose-700">{payment.detailError}</p>
-                  )}
-                  {!payment.detailLoading &&
-                    !payment.detailError &&
-                    payment.timeline.length === 0 && (
-                      <p className="text-xs text-slate-500">Chưa có sự kiện xử lý.</p>
-                    )}
                   {payment.timeline.map((step, idx) => {
                     const isDone = step.status === 'completed';
                     const isFail = step.status === 'failed';
@@ -412,6 +419,8 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                   Thông tin bí mật và raw webhook payload không hiển thị trong giao diện quản trị.
                 </p>
               </div>
+                </>
+              )}
             </div>
 
             {/* Footer */}
