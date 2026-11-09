@@ -21,7 +21,7 @@ export function BotCommandsSection({
   onResetKey,
   isOwner,
 }: BotCommandsSectionProps) {
-  const commandFields = fields.filter((f) => f.type === 'command_description');
+  const commandFields = (fields || []).filter((f) => f.type === 'command_description');
 
   return (
     <div className="space-y-4">

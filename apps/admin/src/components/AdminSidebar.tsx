@@ -14,9 +14,7 @@ import {
   Settings,
   X,
   Bot,
-  ExternalLink,
 } from 'lucide-react';
-import { BotHealthBadge } from './StatusBadge';
 
 interface AdminSidebarProps {
   isOpen: boolean;
@@ -43,7 +41,6 @@ export function AdminSidebar({
     }
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
-      // Lock scroll on mobile when open
       if (window.innerWidth < 1024) {
         document.body.style.overflow = 'hidden';
       }
@@ -73,7 +70,7 @@ export function AdminSidebar({
       icon: ShoppingCart,
       active: pathname.startsWith('/orders'),
       badge: attentionCount > 0 ? attentionCount : undefined,
-      badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
     },
     {
       name: 'Thanh toán',
@@ -81,7 +78,7 @@ export function AdminSidebar({
       icon: CreditCard,
       active: pathname.startsWith('/payments'),
       badge: paymentReviewCount > 0 ? paymentReviewCount : undefined,
-      badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
     },
     {
       name: 'Vận hành đơn',
@@ -89,7 +86,7 @@ export function AdminSidebar({
       icon: Truck,
       active: pathname.startsWith('/fulfillment'),
       badge: fulfillmentAttentionCount > 0 ? fulfillmentAttentionCount : undefined,
-      badgeColor: 'bg-amber-100 text-amber-800 border-amber-200',
+      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
     },
     {
       name: 'Khách hàng',
@@ -103,7 +100,7 @@ export function AdminSidebar({
       icon: Wallet,
       active: pathname.startsWith('/wallet'),
       badge: isLowBalance ? 'Cảnh báo' : undefined,
-      badgeColor: 'bg-rose-100 text-rose-800 border-rose-200',
+      badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
     },
     {
       name: 'Cài đặt',
@@ -132,17 +129,17 @@ export function AdminSidebar({
       >
         {/* Brand Header */}
         <div className="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-9 h-9 rounded-xl bg-brand-500 text-white flex items-center justify-center font-bold text-lg shadow-sm shadow-brand-500/20 group-hover:bg-brand-600 transition-colors">
+          <Link href="/" className="flex items-center gap-2.5 group" onClick={onClose}>
+            <div className="w-8 h-8 rounded-xl bg-brand-500 text-white flex items-center justify-center font-bold text-base shadow-xs shadow-brand-500/20 group-hover:bg-brand-600 transition-colors">
               S
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-slate-900 tracking-tight text-base">
+                <span className="font-bold text-slate-900 tracking-tight text-sm">
                   SumiStore
                 </span>
                 <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200">
-                  Bot
+                  Admin
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 font-normal">
@@ -162,7 +159,7 @@ export function AdminSidebar({
         </div>
 
         {/* Navigation list */}
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <nav aria-label="Menu chính" className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
           <div className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Menu Quản trị
           </div>
@@ -173,13 +170,14 @@ export function AdminSidebar({
                 key={item.name}
                 href={item.href}
                 onClick={onClose}
-                className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                aria-current={item.active ? 'page' : undefined}
+                className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                   item.active
-                    ? 'bg-brand-50/90 text-brand-900 font-semibold shadow-xs'
+                    ? 'bg-brand-50 text-brand-900 font-semibold border border-brand-200/60 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <Icon
                     className={`w-4 h-4 shrink-0 transition-colors ${
                       item.active ? 'text-brand-600' : 'text-slate-400 group-hover:text-slate-600'
@@ -200,22 +198,17 @@ export function AdminSidebar({
         </nav>
 
         {/* Sidebar Footer */}
-        <div className="p-3 border-t border-slate-100 bg-slate-50/60">
-          <div className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+        <div className="p-3 border-t border-slate-100 bg-slate-50/50">
+          <div className="px-3 py-2 rounded-xl bg-white border border-slate-200/70 flex items-center justify-between text-xs">
+            <span className="text-slate-600 font-medium flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
               <Bot className="w-3.5 h-3.5 text-brand-600" />
               SumiStore Bot
             </span>
-            <Link
-              href="/settings"
-              className="text-xs text-brand-600 hover:text-brand-700 font-medium inline-flex items-center gap-0.5"
-            >
-              Cấu hình <ExternalLink className="w-3 h-3" />
-            </Link>
+            <span className="text-[11px] text-slate-400 font-mono">v1.0</span>
           </div>
         </div>
       </aside>
     </>
   );
 }
-

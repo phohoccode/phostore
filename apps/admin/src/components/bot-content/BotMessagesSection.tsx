@@ -47,7 +47,7 @@ export function BotMessagesSection({
 
   // Filter out command_description fields (those are in the commands section)
   const textFields = useMemo(() => {
-    return fields.filter((f) => f.type !== 'command_description');
+    return (fields || []).filter((f) => f.type !== 'command_description');
   }, [fields]);
 
   // Determine category for each field

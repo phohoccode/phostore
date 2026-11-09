@@ -12,6 +12,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { PageHeader } from '@/components/PageHeader';
 import { CustomersLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -128,9 +129,28 @@ export default function CustomersPage() {
 
   return (
     <AdminShell title="Khách hàng" isLoading={isLoading}>
-      <div className="space-y-6">
-        {/* Top Controls & Search */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
+      <div className="space-y-5">
+        <PageHeader
+          title="Khách hàng"
+          subtitle="Danh sách khách hàng, thống kê đơn hàng và bảo mật định danh"
+          badge={totalCount > 0 ? `${totalCount} người dùng` : undefined}
+          actions={
+            <button
+              type="button"
+              onClick={() => fetchCustomers()}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+              />
+              <span>Làm mới</span>
+            </button>
+          }
+        />
+
+        {/* Search Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs">
           <div className="relative min-w-[240px] max-w-sm flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -139,8 +159,8 @@ export default function CustomersPage() {
               onChange={(e) => {
                 setSearch(e.target.value);
               }}
-              placeholder="Tìm kiếm khách hàng..."
-              className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
+              placeholder="Tìm theo tên hiển thị, username hoặc ID..."
+              className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all"
             />
           </div>
 
@@ -150,21 +170,10 @@ export default function CustomersPage() {
                 <span className="inline-block w-16 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
               ) : (
                 <>
-                  Tổng số: <strong className="text-slate-800">{totalCount}</strong> khách
+                  Tìm thấy <strong className="text-slate-800 font-mono tabular-nums">{totalCount}</strong> hồ sơ
                 </>
               )}
             </span>
-            <button
-              type="button"
-              onClick={() => fetchCustomers()}
-              disabled={isLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
-              />
-              <span>Làm mới</span>
-            </button>
           </div>
         </div>
 
@@ -181,48 +190,48 @@ export default function CustomersPage() {
 
         {!isLoading && !error && customers.length === 0 && (
           <EmptyState
-            title={search ? 'Không tìm thấy khách hàng' : 'Chưa có khách hàng.'}
-            description={search ? 'Thử đổi từ khóa.' : undefined}
+            title={search ? 'Không tìm thấy khách hàng' : 'Chưa có dữ liệu khách hàng'}
+            description={search ? 'Thử tìm kiếm với từ khóa khác.' : undefined}
           />
         )}
 
         {!isLoading && !error && customers.length > 0 && (
           <div className="space-y-4">
             {/* Quick Metrics */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex items-center justify-between">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <p className="text-xs text-slate-500 font-medium">Tổng số khách hàng</p>
-                  <p className="text-xl font-bold text-slate-900 mt-1">{totalCount}</p>
+                  <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">{totalCount}</p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
                   <Users className="w-5 h-5" />
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex items-center justify-between">
+              <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-slate-500 font-medium">Tổng chi tiêu trang này</p>
-                  <p className="text-xl font-bold text-emerald-700 mt-1">
+                  <p className="text-xs text-slate-500 font-medium">Chi tiêu trang hiện tại</p>
+                  <p className="text-2xl font-bold text-brand-700 font-mono tabular-nums mt-0.5">
                     {formatCurrencyVnd(totalSpentAll, 'Chưa xác định')}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
                   <ShoppingBag className="w-5 h-5" />
                 </div>
               </div>
             </div>
 
             {/* Table */}
-            <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
+            <div className="overflow-x-auto rounded-xl bg-white border border-slate-200 shadow-xs">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-4">Khách hàng</th>
-                    <th className="py-3 px-4">Bảo mật</th>
-                    <th className="py-3 px-4 text-center">Số đơn</th>
-                    <th className="py-3 px-4 text-right">Tổng chi tiêu</th>
-                    <th className="py-3 px-4">Ngày tạo hồ sơ</th>
+                  <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
+                    <th className="py-2.5 px-3.5">Khách hàng</th>
+                    <th className="py-2.5 px-3.5">Bảo mật</th>
+                    <th className="py-2.5 px-3.5 text-center">Số đơn</th>
+                    <th className="py-2.5 px-3.5 text-right">Tổng chi tiêu</th>
+                    <th className="py-2.5 px-3.5">Ngày tạo hồ sơ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -237,36 +246,36 @@ export default function CustomersPage() {
                         }
                       }}
                       tabIndex={0}
-                      className="hover:bg-slate-50/60 focus-visible:bg-slate-50/80 transition-colors cursor-pointer"
+                      className="hover:bg-slate-50/70 focus-visible:bg-slate-50/80 focus-visible:outline-hidden transition-colors cursor-pointer"
                     >
-                      <td className="py-3.5 px-4 font-medium text-slate-900">
+                      <td className="py-2.5 px-3.5 font-medium text-slate-900">
                         {c.customerLabel}
                         {c.username && (
-                          <div className="text-[11px] font-normal text-slate-500 mt-0.5">
-                            {c.username}
+                          <div className="text-[11px] font-mono font-normal text-slate-500 mt-0.5">
+                            @{c.username.replace(/^@/, '')}
                           </div>
                         )}
                         {c.identityState === 'NOT_COLLECTED' && (
-                          <div className="text-[11px] font-normal text-slate-500 mt-0.5">
+                          <div className="text-[11px] font-normal text-slate-400 mt-0.5">
                             Chưa có tên Telegram
                           </div>
                         )}
                       </td>
-                      <td className="py-3.5 px-4">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                      <td className="py-2.5 px-3.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-full">
                           <ShieldCheck className="w-3 h-3 text-emerald-600" />
                           <span>
-                            {c.identityState === 'REDACTED' ? 'PII Đã ẩn' : 'ID đã che một phần'}
+                            {c.identityState === 'REDACTED' ? 'PII đã ẩn' : 'ID che một phần'}
                           </span>
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-center font-semibold text-slate-800">
+                      <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 font-mono tabular-nums">
                         {c.totalOrders}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-semibold text-emerald-700">
+                      <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 font-mono tabular-nums">
                         {formatCurrencyVnd(c.totalSpentVnd, 'Chưa xác định')}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                      <td className="py-2.5 px-3.5 text-slate-500 text-[11px] font-mono tabular-nums whitespace-nowrap">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="w-3 h-3 text-slate-400" />
                           <span>{formatShortDateTimeVi(c.lastOrderAt)}</span>
@@ -280,16 +289,17 @@ export default function CustomersPage() {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
-                <span>
+              <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500">
+                <span className="font-mono tabular-nums">
                   Trang {page} / {totalPages}
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 shadow-xs transition-colors"
+                    aria-label="Trang trước"
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -297,7 +307,8 @@ export default function CustomersPage() {
                     type="button"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page >= totalPages}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 shadow-xs transition-colors"
+                    aria-label="Trang kế tiếp"
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>

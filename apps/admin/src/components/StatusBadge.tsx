@@ -60,7 +60,7 @@ export function OrderStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showDot && (
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
@@ -91,7 +91,7 @@ export function ProductStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass} ${className}`}
     >
       {showDot && (
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
@@ -173,7 +173,7 @@ export function PaymentStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showIcon && renderIcon()}
       <span>{meta.label}</span>
@@ -239,7 +239,7 @@ export function PurchaseStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showIcon && renderIcon()}
       <span>{meta.label}</span>
@@ -286,7 +286,7 @@ export function DeliveryStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showIcon && renderIcon()}
       <span>{meta.label}</span>
@@ -315,7 +315,7 @@ export function SupplierStockBadge({
     return (
       <span
         title="Đang cập nhật tồn kho từ nguồn hàng"
-        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-blue-50 text-blue-700 border-blue-200 ${className}`}
+        className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-blue-50 text-blue-700 border-blue-200 ${className}`}
       >
         <RefreshCw className="w-3.5 h-3.5 text-blue-600 shrink-0 animate-spin" />
         <span>Đang cập nhật</span>
@@ -326,7 +326,7 @@ export function SupplierStockBadge({
   if (stale || status === 'INSUFFICIENT_QTY') {
     return (
       <span
-        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200 ${className}`}
+        className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-amber-50 text-amber-800 border-amber-200 ${className}`}
         title={
           checkedAt ? `Lần kiểm tra: ${formatDateTimeVi(checkedAt)}` : 'Chưa có thời điểm kiểm tra'
         }
@@ -345,7 +345,7 @@ export function SupplierStockBadge({
     return (
       <span
         title={tooltip}
-        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 ${className}`}
+        className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200 ${className}`}
       >
         <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" aria-hidden="true" />
         <span>Còn hàng{qtyText}</span>
@@ -360,7 +360,7 @@ export function SupplierStockBadge({
     return (
       <span
         title={tooltip}
-        className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-rose-50 text-rose-700 border-rose-200 ${className}`}
+        className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-rose-50 text-rose-700 border-rose-200 ${className}`}
       >
         <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-rose-500" aria-hidden="true" />
         <span>Nguồn tạm hết hàng{availableStock === 0 ? ' (0)' : ''}</span>
@@ -375,7 +375,7 @@ export function SupplierStockBadge({
   return (
     <span
       title={tooltip}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-700 border-slate-200 ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-slate-100 text-slate-700 border-slate-200 ${className}`}
     >
       <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-slate-400" aria-hidden="true" />
       <span>Chưa xác minh</span>
@@ -403,7 +403,7 @@ export function PaidUndeliveredBadge({ order, className = '' }: PaidUndeliveredB
   return (
     <span
       title={info.subtext}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${info.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${info.badgeClass} ${className}`}
     >
       <span
         className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -493,7 +493,7 @@ export function ResolutionStatusBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showDot && (
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
@@ -507,7 +507,7 @@ export function OverdueBadge({ className = '' }: { className?: string }) {
   return (
     <span
       title="Đơn hàng đã quá hạn mục tiêu xử lý 24 giờ"
-      className={`inline-flex whitespace-nowrap items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-rose-50 text-rose-700 border-rose-300 ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-rose-50 text-rose-700 border-rose-300 ${className}`}
     >
       <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-rose-500" aria-hidden="true" />
       <span>Quá hạn 24h</span>
@@ -538,7 +538,7 @@ export function RefundStatusBadge({
 
   return (
     <span
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${meta.badgeClass} ${className}`}
     >
       {showDot && (
         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />

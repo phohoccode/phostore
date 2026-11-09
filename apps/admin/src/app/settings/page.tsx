@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Lock, Bot, Sliders } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { PageHeader } from '@/components/PageHeader';
 import { SettingsLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
@@ -121,16 +122,43 @@ export default function SettingsPage() {
       title={activeTab === 'system' ? 'Cài đặt Hệ thống' : 'Nội dung Bot Telegram'}
       isLoading={activeTab === 'system' ? isLoading : false}
     >
-      <div className="max-w-6xl space-y-6 mx-auto">
+      <div className="max-w-6xl space-y-5 mx-auto">
+        <PageHeader
+          title="Cài đặt & Cấu hình"
+          subtitle="Quản lý tham số hệ thống runtime và nội dung thông điệp bot Telegram"
+          badge={
+            activeTab === 'system' && flags
+              ? flags.salesMaintenance
+                ? 'Đang bảo trì bán hàng'
+                : 'Bán hàng hoạt động'
+              : undefined
+          }
+          actions={
+            activeTab === 'system' ? (
+              <button
+                type="button"
+                onClick={() => fetchSettings()}
+                disabled={isLoading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                />
+                <span>Làm mới</span>
+              </button>
+            ) : undefined
+          }
+        />
+
         {/* Settings Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-slate-200 pb-1">
+        <div className="flex items-center gap-1 border-b border-slate-200">
           <button
             type="button"
             onClick={() => setActiveTab('system')}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors -mb-px ${
               activeTab === 'system'
-                ? 'font-bold border-b-2 border-brand-500 text-brand-600 -mb-1'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'border-brand-500 text-brand-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
             <Sliders className="w-4 h-4" />
@@ -140,10 +168,10 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('bot-content')}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors -mb-px ${
               activeTab === 'bot-content'
-                ? 'font-bold border-b-2 border-brand-500 text-brand-600 -mb-1'
-                : 'text-slate-500 hover:text-slate-800'
+                ? 'border-brand-500 text-brand-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
             <Bot className="w-4 h-4" />
@@ -155,30 +183,6 @@ export default function SettingsPage() {
           <BotContentManager />
         ) : (
           <>
-            {/* Header & Refresh */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-800">
-                  Cờ Vận hành & Cấu hình Runtime
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Các cờ bên dưới phản ánh cấu hình runtime hiện tại của máy chủ.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => fetchSettings()}
-                disabled={isLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
-                />
-                <span>Làm mới</span>
-              </button>
-            </div>
-
             {/* Loading / Error States */}
             {isLoading && <SettingsLoadingSkeleton />}
 
@@ -192,23 +196,22 @@ export default function SettingsPage() {
 
             {/* Read-Only Operational Settings Display */}
             {!isLoading && !error && flags && (
-              <div className="space-y-6">
+              <div className="space-y-5">
                 {/* Notice */}
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex items-start gap-3">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-3">
                   <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
+                  <div className="space-y-0.5">
                     <p className="font-semibold text-slate-800">Bảo mật cấu hình</p>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Khóa bí mật không hiển thị tại đây. Các trạng thái bên dưới phản ánh máy chủ
-                      hiện tại.
+                      Khóa bí mật không hiển thị tại giao diện này. Cấu hình bên dưới phản ánh máy chủ hiện tại.
                     </p>
                   </div>
                 </div>
 
                 {/* Core Feature Flags Grid */}
-                <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden">
+                <div className="rounded-xl bg-white border border-slate-200 shadow-xs divide-y divide-slate-100 overflow-hidden">
                   {/* Sales Enabled */}
-                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900">
@@ -222,12 +225,12 @@ export default function SettingsPage() {
                     <div>
                       {flags.paymentRuntimeMode === 'test' ||
                       flags.paymentRuntimeMode === 'live' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           Đang bật
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                           <XCircle className="w-3.5 h-3.5 text-slate-400" />
                           Đang tắt
                         </span>
@@ -236,14 +239,14 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Sales Maintenance */}
-                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900">
                           Chế độ Bảo trì Bán hàng
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">Tạm dừng thanh toán mới trên Bot.</p>
+                      <p className="text-xs text-slate-500">Tạm dừng tạo đơn và thanh toán mới trên Bot.</p>
                     </div>
 
                     <button
@@ -252,14 +255,14 @@ export default function SettingsPage() {
                       aria-checked={salesMaintenance}
                       onClick={() => setSalesMaintenance((value) => !value)}
                       disabled={isSaving}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
                         salesMaintenance ? 'bg-brand-500' : 'bg-slate-300'
                       }`}
                       aria-label="Bật tắt bảo trì bán hàng"
                     >
                       <span
                         aria-hidden="true"
-                        className={`pointer-events-none inline-block h-4 w-4 shrink-0 aspect-square rounded-full bg-white shadow-sm ring-0 transition-transform duration-200 ease-in-out ${
+                        className={`pointer-events-none inline-block h-4 w-4 shrink-0 aspect-square rounded-full bg-white shadow-xs ring-0 transition-transform duration-200 ease-in-out ${
                           salesMaintenance ? 'translate-x-6' : 'translate-x-1'
                         }`}
                       />
@@ -267,7 +270,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Live Purchase Enabled */}
-                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900">
@@ -275,17 +278,17 @@ export default function SettingsPage() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-500">
-                        Gửi yêu cầu mua và trừ số dư ví SumiStore.
+                        Gửi yêu cầu mua và trừ số dư ví SumiStore đối tác.
                       </p>
                     </div>
                     <div>
                       {flags.purchaseRuntimeMode === 'live' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           Đang bật
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
                           <Lock className="w-3.5 h-3.5 text-rose-600" />
                           Chưa bật mua hàng thật
                         </span>
@@ -294,7 +297,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* payOS Live Enabled */}
-                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900">
@@ -302,17 +305,17 @@ export default function SettingsPage() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-500">
-                        Thu tiền qua payOS. Hàng số trên Telegram vẫn cần tuân thủ chính sách Telegram Stars.
+                        Thu tiền qua payOS. Hàng số trên Telegram tuân thủ chính sách Telegram Stars.
                       </p>
                     </div>
                     <div>
                       {flags.paymentRuntimeMode === 'live' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           Đang bật
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
                           <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
                           Chưa bật thanh toán thật
                         </span>
@@ -321,23 +324,23 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Bot Polling */}
-                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900">
                           Telegram Bot Polling
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">Nhận tin nhắn Telegram.</p>
+                      <p className="text-xs text-slate-500">Lắng nghe và nhận tin nhắn Telegram.</p>
                     </div>
                     <div>
                       {flags.botPollingEnabled ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           Đang bật
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                           <XCircle className="w-3.5 h-3.5 text-slate-400" />
                           Đang tắt
                         </span>
@@ -346,7 +349,7 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Timing & Freshness Parameters */}
-                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900">
@@ -362,7 +365,7 @@ export default function SettingsPage() {
                       value={catalogInterval}
                       onChange={(event) => setCatalogInterval(Number(event.target.value))}
                       disabled={isSaving}
-                      className="font-semibold text-xs text-slate-800 bg-slate-100 hover:bg-slate-200/70 border border-slate-200 rounded-xl px-3 py-1.5 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
+                      className="h-9 font-semibold text-xs text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-3 py-1.5 focus:bg-white focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
                     >
                       <option value={0}>Tắt tự động</option>
                       <option value={300}>Mỗi 5 phút</option>
@@ -375,31 +378,35 @@ export default function SettingsPage() {
 
                   {/* Supplier Data Max Age */}
                   <div
-                    className="p-2 sm:px-5 sm:pb-5 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1"
+                    className="p-3 sm:px-4.5 sm:pb-4 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50/50"
                     aria-label="Trạng thái tự đồng bộ"
                   >
-                    <span>Trạng thái Worker: {schedulerText}</span>
+                    <span>Trạng thái Worker: <strong className="text-slate-700">{schedulerText}</strong></span>
                     {scheduler?.lastSuccessAt && (
-                      <span>
+                      <span className="font-mono tabular-nums">
                         Thành công gần nhất: {formatShortDateTimeVi(scheduler.lastSuccessAt)}
                       </span>
                     )}
                     {scheduler?.lastRunStatus && (
                       <span>
                         Kết quả lần cuối:{' '}
-                        {scheduler.lastRunStatus === 'SUCCEEDED'
-                          ? 'Thành công'
-                          : scheduler.lastRunStatus === 'FAILED'
-                            ? 'Có lỗi'
-                            : 'Đang xử lý'}
+                        <strong className="text-slate-700">
+                          {scheduler.lastRunStatus === 'SUCCEEDED'
+                            ? 'Thành công'
+                            : scheduler.lastRunStatus === 'FAILED'
+                              ? 'Có lỗi'
+                              : 'Đang xử lý'}
+                        </strong>
                       </span>
                     )}
                     {!schedulerStale && !schedulePending && scheduler?.nextRunAt && (
-                      <span>Lần tiếp theo: {formatShortDateTimeVi(scheduler.nextRunAt)}</span>
+                      <span className="font-mono tabular-nums">
+                        Lần tiếp theo: {formatShortDateTimeVi(scheduler.nextRunAt)}
+                      </span>
                     )}
                   </div>
 
-                  <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900">
@@ -410,13 +417,17 @@ export default function SettingsPage() {
                         Thời gian dữ liệu giá/tồn kho còn được xem là mới.
                       </p>
                     </div>
-                    <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-xl">
+                    <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-lg font-mono tabular-nums">
                       {flags.supplierDataMaxAgeSeconds} giây
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3">
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <div className="text-[11px] text-slate-400 font-mono tabular-nums">
+                    Cập nhật lần cuối: {formatShortDateTimeVi(settings.updatedAt)}
+                  </div>
+
                   <button
                     type="button"
                     onClick={saveMaintenance}
@@ -425,15 +436,10 @@ export default function SettingsPage() {
                       (salesMaintenance === flags.salesMaintenance &&
                         catalogInterval === flags.catalogSyncIntervalSeconds)
                     }
-                    className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
+                    className="h-9 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
                   >
                     {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
                   </button>
-                </div>
-
-                {/* Last Updated Timestamp */}
-                <div className="text-right text-[11px] text-slate-400">
-                  Cập nhật lần cuối: {formatShortDateTimeVi(settings.updatedAt)}
                 </div>
               </div>
             )}

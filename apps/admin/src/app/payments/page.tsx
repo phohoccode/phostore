@@ -19,6 +19,7 @@ import {
   Info,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
 import { PaymentStatusBadge, ComplianceBadge } from '@/components/StatusBadge';
 import { PaymentDetailDrawer } from '@/components/PaymentDetailDrawer';
@@ -193,11 +194,30 @@ function PaymentsContent() {
 
   return (
     <AdminShell
-      title="Thanh toán payOS & Đối soát"
+      title="Thanh toán"
       paymentReviewCount={summary.reconciliationCount}
       isLoading={isLoading}
     >
-      <div className="space-y-6">
+      <div className="space-y-5">
+        {/* Unified Page Header */}
+        <PageHeader
+          title="Thanh toán & Đối soát"
+          subtitle="Giao dịch thanh toán VietQR qua payOS và đối soát giao dịch"
+          actions={
+            <button
+              type="button"
+              onClick={() => fetchPayments()}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+              />
+              <span>Làm mới</span>
+            </button>
+          }
+        />
+
         {/* Initial Full Page Loading State */}
         {!hasLoadedPaymentsRef.current && isLoading && <PaymentsLoadingSkeleton />}
 
@@ -253,17 +273,17 @@ function PaymentsContent() {
             </div>
 
             {/* Filters, Tabs & Search */}
-            <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 {/* Tabs: Tất cả vs Cần đối soát */}
-                <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
+                <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl">
                   <button
                     type="button"
                     onClick={() => {
                       setActiveTab('all');
                       setCurrentPage(1);
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === 'all'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -277,7 +297,7 @@ function PaymentsContent() {
                       setActiveTab('reconciliation');
                       setCurrentPage(1);
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
                         ? 'bg-white text-amber-800 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -289,30 +309,18 @@ function PaymentsContent() {
                     )}
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => fetchPayments()}
-                  disabled={isLoading}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
-                  />
-                  <span>Làm mới</span>
-                </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 {/* Search */}
                 <div className="relative min-w-[240px] max-w-sm flex-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm mã đơn, tên sản phẩm..."
-                    className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
+                    className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
                   />
                 </div>
 
@@ -325,7 +333,7 @@ function PaymentsContent() {
                       setStatusFilter(e.target.value as any);
                       setCurrentPage(1);
                     }}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors"
+                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
                   >
                     <option value="ALL">Tất cả trạng thái</option>
                     <option value="PENDING">Chờ thanh toán</option>
@@ -350,16 +358,16 @@ function PaymentsContent() {
               <EmptyState title="Chưa có giao dịch phù hợp." />
             ) : (
               <div className="space-y-4">
-                <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
+                <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200 shadow-subtle">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50/75 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
-                        <th className="py-3 px-4">Mã đơn</th>
-                        <th className="py-3 px-4">Sản phẩm</th>
-                        <th className="py-3 px-4 text-right">Số tiền</th>
-                        <th className="py-3 px-4">Trạng thái</th>
-                        <th className="py-3 px-4">Thời gian</th>
-                        <th className="py-3 px-4 text-right">Thao tác</th>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider">
+                        <th scope="col" className="py-2.5 px-3.5">Mã đơn</th>
+                        <th scope="col" className="py-2.5 px-3.5">Sản phẩm</th>
+                        <th scope="col" className="py-2.5 px-3.5 text-right">Số tiền</th>
+                        <th scope="col" className="py-2.5 px-3.5">Trạng thái</th>
+                        <th scope="col" className="py-2.5 px-3.5">Thời gian</th>
+                        <th scope="col" className="py-2.5 px-3.5 text-right">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -369,23 +377,23 @@ function PaymentsContent() {
                           onClick={() => handleOpenDetail(p)}
                           className="hover:bg-slate-50/60 transition-colors cursor-pointer"
                         >
-                          <td className="py-3.5 px-4 font-mono font-medium text-slate-900">
+                          <td className="py-2.5 px-3.5 font-mono font-semibold text-brand-700">
                             {p.orderCode}
                           </td>
-                          <td className="py-3.5 px-4 font-medium text-slate-800 max-w-[200px] truncate">
+                          <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate" title={p.productTitle}>
                             {p.productTitle}
                           </td>
-                          <td className="py-3.5 px-4 text-right font-semibold text-slate-900">
+                          <td className="py-2.5 px-3.5 text-right font-bold text-slate-900 font-mono tabular-nums">
                             {formatCurrencyVnd(p.amountVnd)}
                           </td>
-                          <td className="py-3.5 px-4">
+                          <td className="py-2.5 px-3.5 whitespace-nowrap">
                             <PaymentStatusBadge status={p.status} />
                           </td>
 
-                          <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                          <td className="py-2.5 px-3.5 text-slate-500 font-mono tabular-nums">
                             {formatShortDateTimeVi(p.createdAt)}
                           </td>
-                          <td className="py-3.5 px-4 text-right">
+                          <td className="py-2.5 px-3.5 text-right">
                             <span className="text-brand-600 hover:text-brand-700 font-semibold text-xs inline-flex items-center gap-0.5">
                               Chi tiết
                               <ChevronRight className="w-3.5 h-3.5" />
@@ -401,22 +409,24 @@ function PaymentsContent() {
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
                     <span>
-                      Trang {currentPage} / {totalPages}
+                      Trang <strong className="font-semibold text-slate-800 font-mono tabular-nums">{currentPage}</strong> / <span className="font-mono tabular-nums">{totalPages}</span> ({totalCount} giao dịch)
                     </span>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
+                        aria-label="Trang trước"
                         onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                         disabled={currentPage <= 1}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors shadow-xs"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
+                        aria-label="Trang sau"
                         onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                         disabled={currentPage >= totalPages}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors shadow-xs"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>

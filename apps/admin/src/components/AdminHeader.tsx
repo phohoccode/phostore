@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Menu,
@@ -8,9 +8,7 @@ import {
   Bell,
   ShieldCheck,
   ChevronRight,
-  User,
   X,
-  ExternalLink,
   LogOut,
   Loader2,
 } from 'lucide-react';
@@ -37,9 +35,38 @@ export function AdminHeader({
   const [searchQuery, setSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showMobileSearch, setShowMobileSearch] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
-  const logoutLock = React.useRef(false);
+  const logoutLock = useRef(false);
+
+  const notifRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdowns on outside click or escape
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setShowNotifications(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setShowUserMenu(false);
+      }
+    }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setShowNotifications(false);
+        setShowUserMenu(false);
+        setShowMobileSearch(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const handleLogout = async () => {
     if (logoutLock.current) return;
@@ -64,35 +91,36 @@ export function AdminHeader({
     if (searchQuery.trim()) {
       router.push(`/orders?search=${encodeURIComponent(searchQuery.trim())}`);
       setSearchQuery('');
+      setShowMobileSearch(false);
     }
   };
 
   return (
-    <header className="h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200/90 px-4 sm:px-6 sticky top-0 z-30 flex items-center justify-between gap-4">
-      {/* Left: Mobile menu toggle & Title/Breadcrumbs */}
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200/90 px-4 sm:px-6 sticky top-0 z-30 flex items-center justify-between gap-3">
+      {/* Left: Mobile menu toggle & Breadcrumbs */}
+      <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
           onClick={onOpenSidebar}
           aria-label="Mở danh mục điều hướng"
-          className="p-2 -ml-1 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 lg:hidden focus:outline-hidden"
+          className="p-2 -ml-1 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 lg:hidden focus:outline-hidden transition-colors"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-              <span>SumiStore</span>
-              <ChevronRight className="w-3 h-3 text-slate-300" />
-              <h1 className="text-slate-600 truncate">{title}</h1>
-            </div>
+        <nav aria-label="Breadcrumb" className="min-w-0">
+          <div className="flex items-center gap-1.5 text-xs font-medium">
+            <span className="text-slate-500 hover:text-slate-700 transition-colors">SumiStore</span>
+            <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
+            <span className="text-slate-900 font-semibold truncate max-w-[160px] sm:max-w-xs">
+              {title}
+            </span>
           </div>
-        </div>
+        </nav>
       </div>
 
-      {/* Center: Quick Search Real Orders */}
-      <div className="flex-1 max-w-md hidden md:block relative">
+      {/* Center: Quick Search on Desktop */}
+      <div className="flex-1 max-w-sm hidden md:block relative">
         <form onSubmit={handleSearchSubmit} className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -101,7 +129,7 @@ export function AdminHeader({
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Tìm đơn hàng"
             placeholder="Tìm mã đơn, khách hàng..."
-            className="w-full pl-9 pr-8 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-brand-500 transition-colors"
+            className="w-full h-9 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors"
           />
           {searchQuery && (
             <button
@@ -116,14 +144,25 @@ export function AdminHeader({
         </form>
       </div>
 
-      {/* Right Actions: Notifications, User Profile */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      {/* Right Actions: Mobile search toggle, Notifications, User Profile */}
+      <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Mobile Search Button */}
+        <button
+          type="button"
+          onClick={() => setShowMobileSearch(!showMobileSearch)}
+          aria-label={showMobileSearch ? 'Đóng tìm kiếm' : 'Tìm kiếm đơn'}
+          className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 md:hidden focus:outline-hidden transition-colors"
+        >
+          {showMobileSearch ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
+        </button>
+
         {/* Notifications Dropdown */}
-        <div className="relative">
+        <div className="relative" ref={notifRef}>
           <button
             type="button"
             onClick={() => setShowNotifications(!showNotifications)}
-            aria-label="Thông báo xử lý"
+            aria-label={`Thông báo cần xử lý (${attentionCount})`}
+            aria-expanded={showNotifications}
             className="p-2 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 relative focus:outline-hidden transition-colors"
           >
             <Bell className="w-5 h-5" />
@@ -133,7 +172,7 @@ export function AdminHeader({
           </button>
 
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-80 bg-white border border-slate-200 rounded-2xl shadow-elevated p-3 z-50 animate-in fade-in-50 zoom-in-95">
+            <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-elevated p-3 z-50 animate-in fade-in-50 zoom-in-95">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <span className="text-xs font-semibold text-slate-800">
                   Thông báo cần chú ý ({attentionCount})
@@ -145,7 +184,7 @@ export function AdminHeader({
                     Không có đơn hàng nào cần xử lý ngay.
                   </p>
                 ) : (
-                  <p className="text-amber-700 bg-amber-50 p-2 rounded-lg font-medium">
+                  <p className="text-amber-800 bg-amber-50 p-2.5 rounded-xl font-medium border border-amber-200/60 leading-relaxed">
                     Có {attentionCount} đơn hàng hoặc giao dịch cần xử lý trong hệ thống.
                   </p>
                 )}
@@ -155,10 +194,12 @@ export function AdminHeader({
         </div>
 
         {/* User Menu */}
-        <div className="relative">
+        <div className="relative" ref={userMenuRef}>
           <button
             type="button"
             onClick={() => setShowUserMenu(!showUserMenu)}
+            aria-expanded={showUserMenu}
+            aria-label="Menu tài khoản quản trị"
             className="flex items-center gap-2 p-1 pl-2 pr-2.5 rounded-xl border border-slate-200/80 hover:bg-slate-50 transition-colors"
           >
             <div className="w-7 h-7 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center font-bold text-xs">
@@ -177,9 +218,9 @@ export function AdminHeader({
           {showUserMenu && (
             <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-2xl shadow-elevated p-2 z-50 animate-in fade-in-50 zoom-in-95">
               <div className="px-3 py-2 border-b border-slate-100">
-                <p className="text-xs font-semibold text-slate-800 truncate">{user?.name}</p>
+                <p className="text-xs font-semibold text-slate-800 truncate">{user?.name || 'Quản trị viên'}</p>
                 <p className="text-[11px] text-slate-500 truncate">{user?.email}</p>
-                <div className="mt-1 flex items-center gap-1 text-[10px] text-brand-700 font-medium bg-brand-50 px-2 py-0.5 rounded-full w-fit">
+                <div className="mt-1.5 flex items-center gap-1 text-[10px] text-brand-700 font-medium bg-brand-50 px-2 py-0.5 rounded-full w-fit border border-brand-200/60">
                   <ShieldCheck className="w-3 h-3" />
                   <span>Quyền {user?.role}</span>
                 </div>
@@ -187,7 +228,7 @@ export function AdminHeader({
 
               <div className="pt-2">
                 {logoutError && (
-                  <p role="alert" className="text-xs text-rose-600 px-3 py-2">
+                  <p role="alert" className="text-xs text-rose-600 px-3 py-1.5">
                     {logoutError}
                   </p>
                 )}
@@ -195,7 +236,7 @@ export function AdminHeader({
                   type="button"
                   onClick={handleLogout}
                   disabled={isLoggingOut}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-50"
                 >
                   {isLoggingOut ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -209,6 +250,32 @@ export function AdminHeader({
           )}
         </div>
       </div>
+
+      {/* Mobile search bar overlay */}
+      {showMobileSearch && (
+        <div className="absolute top-16 left-0 right-0 p-3 bg-white border-b border-slate-200 shadow-sm md:hidden z-20 animate-in slide-in-from-top-2">
+          <form onSubmit={handleSearchSubmit} className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm mã đơn, khách hàng..."
+              className="w-full h-10 pl-9 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-brand-500"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </form>
+        </div>
+      )}
     </header>
   );
 }

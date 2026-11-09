@@ -14,6 +14,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
 import { RevenueTimeline } from '@/components/RevenueTimeline';
 import { OrdersTable } from '@/components/OrdersTable';
@@ -142,25 +143,24 @@ export default function DashboardOverviewPage() {
       isLoading={isLoading}
     >
       <div className="space-y-6">
-        {/* Header Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-slate-900">Hôm nay</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Số liệu hôm nay theo giờ Việt Nam</p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => fetchData()}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
-            />
-            <span>Làm mới</span>
-          </button>
-        </div>
+        {/* Unified Page Header */}
+        <PageHeader
+          title="Tổng quan Hoạt động"
+          subtitle="Số liệu vận hành và doanh thu hôm nay theo giờ Việt Nam"
+          actions={
+            <button
+              type="button"
+              onClick={() => fetchData()}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+              />
+              <span>Làm mới</span>
+            </button>
+          }
+        />
 
         {/* Loading State */}
         {(isLoading || (!overview && !error)) && <DashboardLoadingSkeleton />}
@@ -361,13 +361,9 @@ export default function DashboardOverviewPage() {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/60 text-xs text-slate-600 space-y-1">
-                  <p className="font-semibold text-slate-700">Cách tính</p>
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Doanh thu tính trên đơn tạo hôm nay và đã thanh toán. Giá vốn ước tính lúc đặt
-                    đơn, chưa quyết toán.
-                  </p>
-                </div>
+                <p className="text-[11px] text-slate-400 pt-1 border-t border-slate-100">
+                  * Doanh thu tính trên đơn tạo hôm nay đã thanh toán; giá vốn ước tính khi đặt đơn.
+                </p>
               </div>
 
               {/* Right Col: System Health & Status */}

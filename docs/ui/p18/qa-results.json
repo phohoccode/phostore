@@ -1,0 +1,182 @@
+[
+  {
+    "route": "/login",
+    "name": "Login Page",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_login.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_login.png"
+    }
+  },
+  {
+    "route": "/",
+    "name": "Dashboard Overview",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_.png"
+    }
+  },
+  {
+    "route": "/products",
+    "name": "Products & Catalog",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_products.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_products.png"
+    }
+  },
+  {
+    "route": "/orders",
+    "name": "Orders Management",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_orders.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_orders.png"
+    }
+  },
+  {
+    "route": "/payments",
+    "name": "Payments & Transactions",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_payments.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_payments.png"
+    }
+  },
+  {
+    "route": "/fulfillment",
+    "name": "Fulfillment & Delivery",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_fulfillment.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_fulfillment.png"
+    }
+  },
+  {
+    "route": "/customers",
+    "name": "Customers & CRM",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_customers.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_customers.png"
+    }
+  },
+  {
+    "route": "/wallet",
+    "name": "Supplier Wallet",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_wallet.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_wallet.png"
+    }
+  },
+  {
+    "route": "/settings",
+    "name": "System Settings",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_settings.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_settings.png"
+    }
+  },
+  {
+    "route": "/settings/bot-content",
+    "name": "Bot Content Settings",
+    "desktop": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "desktop-_settings_bot-content.png"
+    },
+    "mobile": {
+      "status": "PASS",
+      "errors": [],
+      "hasHorizontalOverflow": false,
+      "statusCode": 200,
+      "screenshot": "mobile-_settings_bot-content.png"
+    }
+  }
+]

@@ -122,10 +122,10 @@ export function OrdersTable({
   return (
     <div className="space-y-4">
       {/* Search and Filters Bar */}
-      <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
         {/* Search Input */}
         <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
@@ -135,7 +135,7 @@ export function OrdersTable({
               else setLocalSearch(value);
             }}
             placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
-            className="w-full pl-9 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-brand-500 transition-colors shadow-subtle"
+            className="w-full h-9 pl-9 pr-4 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors shadow-subtle"
           />
         </div>
 
@@ -149,9 +149,9 @@ export function OrdersTable({
                 type="button"
                 aria-pressed={isActive}
                 onClick={() => { setStatusFilter(tab.key); onStatusChange?.(tab.key); }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                className={`h-9 px-3 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-xs'
+                    ? 'bg-brand-500 text-white font-semibold shadow-xs'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                 }`}
               >
@@ -202,14 +202,14 @@ export function OrdersTable({
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
                   <tr>
-                    <th scope="col" className="py-3 px-4">Mã đơn</th>
-                    <th scope="col" className="py-3 px-4">Khách hàng</th>
-                    <th scope="col" className="py-3 px-4">Sản phẩm</th>
-                    <th scope="col" className="py-3 px-4 text-center">SL</th>
+                    <th scope="col" className="py-2.5 px-3.5">Mã đơn</th>
+                    <th scope="col" className="py-2.5 px-3.5">Khách hàng</th>
+                    <th scope="col" className="py-2.5 px-3.5">Sản phẩm</th>
+                    <th scope="col" className="py-2.5 px-3.5 text-center">SL</th>
                     <th
                       scope="col"
                       aria-sort={activeSortField === 'amountVnd' ? (activeSortAsc ? 'ascending' : 'descending') : 'none'}
-                      className="py-3 px-4 cursor-pointer hover:text-slate-800"
+                      className="py-2.5 px-3.5 cursor-pointer hover:text-slate-800"
                     >
                       <button type="button" className="flex items-center gap-1 uppercase" onClick={() => {
                         const nextAsc = activeSortField === 'amountVnd' ? !activeSortAsc : false;
@@ -219,11 +219,11 @@ export function OrdersTable({
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th scope="col" className="py-3 px-4">Trạng thái</th>
+                    <th scope="col" className="py-2.5 px-3.5">Trạng thái</th>
                     <th
                       scope="col"
                       aria-sort={activeSortField === 'createdAt' ? (activeSortAsc ? 'ascending' : 'descending') : 'none'}
-                      className="py-3 px-4 cursor-pointer hover:text-slate-800"
+                      className="py-2.5 px-3.5 cursor-pointer hover:text-slate-800"
                     >
                       <button type="button" className="flex items-center gap-1 uppercase" onClick={() => {
                         const nextAsc = activeSortField === 'createdAt' ? !activeSortAsc : false;
@@ -233,17 +233,11 @@ export function OrdersTable({
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th scope="col" className="py-3 px-4 text-right">Chi tiết</th>
+                    <th scope="col" className="py-2.5 px-3.5 text-right">Chi tiết</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {sortedOrders.map((order) => {
-                    const isAttention =
-                      order.status === 'RECONCILING' ||
-                      order.status === 'PURCHASE_FAILED' ||
-                      order.status === 'DELIVERY_FAILED' ||
-                      order.status === 'REFUND_PENDING';
-
                     return (
                       <tr
                         key={order.id}
@@ -253,7 +247,7 @@ export function OrdersTable({
                         }`}
                       >
                         {/* Order Code */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 whitespace-nowrap">
                           <div className="font-mono font-semibold text-brand-700">
                             {order.publicCode}
                           </div>
@@ -272,27 +266,27 @@ export function OrdersTable({
                         </td>
 
                         {/* Customer */}
-                        <td className="py-3.5 px-4 font-medium text-slate-800 whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 font-medium text-slate-800 whitespace-nowrap">
                           {order.customerLabel}
                         </td>
 
                         {/* Product */}
-                        <td className="py-3.5 px-4 text-slate-700 max-w-xs truncate">
+                        <td className="py-2.5 px-3.5 text-slate-700 max-w-xs truncate" title={order.productTitle}>
                           {order.productTitle}
                         </td>
 
                         {/* Quantity */}
-                        <td className="py-3.5 px-4 text-center font-medium text-slate-600">
+                        <td className="py-2.5 px-3.5 text-center font-medium text-slate-600 font-mono tabular-nums">
                           {order.quantity}
                         </td>
 
                         {/* Amount */}
-                        <td className="py-3.5 px-4 font-bold text-slate-900 whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 font-bold text-slate-900 whitespace-nowrap font-mono tabular-nums">
                           {formatCurrencyVnd(order.amountVnd, 'Chưa xác định')}
                         </td>
 
                         {/* Status Badge */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 whitespace-nowrap">
                           {getPaidUndeliveredReason(order) ? (
                             <PaidUndeliveredBadge order={order} />
                           ) : (
@@ -301,12 +295,12 @@ export function OrdersTable({
                         </td>
 
                         {/* Created At */}
-                        <td className="py-3.5 px-4 text-slate-400 whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap font-mono tabular-nums">
                           {formatShortDateTimeVi(order.createdAt)}
                         </td>
 
                         {/* Action link */}
-                        <td className="py-3.5 px-4 text-right">
+                        <td className="py-2.5 px-3.5 text-right">
                           <button
                             type="button"
                             aria-label={`Xem chi tiết đơn ${order.publicCode}`}
@@ -314,7 +308,7 @@ export function OrdersTable({
                               e.stopPropagation();
                               onSelectOrder(order);
                             }}
-                            className="p-1 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-slate-100 transition-colors"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-slate-100 transition-colors"
                           >
                             <Eye className="w-4 h-4" />
                           </button>

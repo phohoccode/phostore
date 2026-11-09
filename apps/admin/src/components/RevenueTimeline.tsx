@@ -31,23 +31,24 @@ export function RevenueTimeline() {
   }, [provider, handleAuthError, range, retry]);
   return (
     <section className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-slate-800">Biểu đồ doanh thu</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-800">Doanh thu & Lợi nhuận</h3>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            Doanh thu tính trên đơn thanh toán thành công, lãi gộp ước tính.
+          </p>
+        </div>
         <select
           aria-label="Khoảng thời gian doanh thu"
           value={range}
           onChange={(event) => setRange(event.target.value as OverviewTimelineRange)}
-          className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs"
+          className="h-8 rounded-xl border border-slate-200 px-3 text-xs text-slate-700 bg-white font-medium focus:border-brand-500 focus:outline-hidden shadow-xs cursor-pointer"
         >
           <option value="today">Hôm nay</option>
-          <option value="last7days">7 ngày</option>
-          <option value="last30days">30 ngày</option>
+          <option value="last7days">7 ngày qua</option>
+          <option value="last30days">30 ngày qua</option>
         </select>
       </div>
-      <p className="text-xs text-slate-500 mt-2">
-        Doanh thu được tính khi thanh toán thành công, chưa trừ tiền hoàn trả. Lợi
-        nhuận gộp là số liệu ước tính.
-      </p>
       {error ? (
         <ErrorState
           title="Không thể tải biểu đồ doanh thu"

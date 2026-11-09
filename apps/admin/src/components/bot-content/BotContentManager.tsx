@@ -80,7 +80,7 @@ export function BotContentManager() {
 
         // Populate local edit map
         const initialMap: Record<string, string> = {};
-        for (const f of contentData.fields) {
+        for (const f of contentData.fields || []) {
           initialMap[f.key] = f.value;
         }
         setValues(initialMap);
@@ -105,7 +105,7 @@ export function BotContentManager() {
 
   // Track modified keys
   const modifiedKeys = useMemo(() => {
-    if (!botContent) return [];
+    if (!botContent?.fields) return [];
     return botContent.fields
       .filter((f) => values[f.key] !== undefined && values[f.key] !== f.value)
       .map((f) => f.key);

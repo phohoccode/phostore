@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { PageHeader } from '@/components/PageHeader';
 import { OrdersTable } from '@/components/OrdersTable';
 import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
 import { OrderResolutionsTable } from '@/components/OrderResolutionsTable';
@@ -264,28 +265,58 @@ function OrdersContent() {
       attentionCount={Math.max(ordersAttentionCount, resolutionTotalCount)}
       isLoading={activeTab === 'orders' ? isLoading : isResolutionLoading}
     >
-      <div className="space-y-6">
+      <div className="space-y-5">
+        {/* Page Header */}
+        <PageHeader
+          title="Quản lý Đơn hàng"
+          subtitle="Theo dõi đơn hàng và giải quyết các trường hợp bất thường / đối soát / hoàn tiền"
+          actions={
+            <button
+              type="button"
+              onClick={() => (activeTab === 'orders' ? fetchOrders() : fetchResolutions())}
+              disabled={activeTab === 'orders' ? isRefreshing : isResolutionRefreshing}
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-slate-500 ${(activeTab === 'orders' ? isRefreshing : isResolutionRefreshing) ? 'animate-spin' : ''}`}
+              />
+              <span>Làm mới</span>
+            </button>
+          }
+        />
+
         {/* Navigation Tabs */}
         <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
           <button
             type="button"
             onClick={() => handleTabChange('orders')}
-            className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activeTab === 'orders'
-                ? 'bg-slate-900 text-white shadow-xs'
+                ? 'bg-brand-500 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
             <ShoppingCart className="w-4 h-4" />
             <span>Tất cả đơn hàng</span>
+            {!isLoading && (
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  activeTab === 'orders'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-100 text-slate-600'
+                }`}
+              >
+                {totalCount}
+              </span>
+            )}
           </button>
 
           <button
             type="button"
             onClick={() => handleTabChange('resolutions')}
-            className={`inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activeTab === 'resolutions'
-                ? 'bg-brand-600 text-white shadow-xs'
+                ? 'bg-brand-500 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
@@ -295,7 +326,7 @@ function OrdersContent() {
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
                   activeTab === 'resolutions'
-                    ? 'bg-white text-brand-700'
+                    ? 'bg-white/20 text-white'
                     : 'bg-amber-100 text-amber-800'
                 }`}
               >
@@ -309,73 +340,7 @@ function OrdersContent() {
         {/* TAB 1: ALL ORDERS CONTENT                                                 */}
         {/* ========================================================================= */}
         {activeTab === 'orders' && (
-          <div className="space-y-6 animate-fade-in">
-            {/* Controls: Search, Filter, Refresh */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-              <div className="flex flex-wrap items-center gap-3 flex-1">
-                <div className="relative min-w-[220px] max-w-sm">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Tìm mã đơn, tên sản phẩm..."
-                    className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
-                  />
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <Filter className="w-4 h-4 text-slate-400" />
-                  <select
-                    value={selectedStatus}
-                    onChange={(e) => {
-                      setSelectedStatus(e.target.value);
-                      setPage(1);
-                    }}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors"
-                  >
-                    <option value="ALL">Tất cả trạng thái</option>
-                    <option value="PENDING_PAYMENT">Chờ thanh toán</option>
-                    <option value="PAID">Đã thanh toán</option>
-                    <option value="ATTENTION">Cần chú ý</option>
-                    <option value="QUEUED">Đang xếp hàng</option>
-                    <option value="PURCHASING">Đang mua hàng</option>
-                    <option value="RECONCILING">Cần đối soát</option>
-                    <option value="PURCHASE_FAILED">Mua thất bại</option>
-                    <option value="DELIVERING">Đang giao tin nhắn</option>
-                    <option value="DELIVERED">Đã giao thành công</option>
-                    <option value="DELIVERY_FAILED">Giao tin thất bại</option>
-                    <option value="DELIVERY_UNCERTAIN">Chưa xác nhận giao</option>
-                    <option value="REFUND_PENDING">Chờ hoàn tiền</option>
-                    <option value="REFUNDED">Đã hoàn tiền</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 font-medium">
-                  {isLoading ? (
-                    <span className="inline-block w-14 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
-                  ) : (
-                    <>
-                      Tổng: <strong className="text-slate-800">{totalCount}</strong> đơn
-                    </>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => fetchOrders()}
-                  disabled={isRefreshing}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
-                >
-                  <RefreshCw
-                    className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`}
-                  />
-                  <span>Làm mới</span>
-                </button>
-              </div>
-            </div>
-
+          <div className="space-y-4 animate-fade-in">
             {/* Content Loading / Error / Empty / Table */}
             {error && (
               <ErrorState
@@ -411,7 +376,7 @@ function OrdersContent() {
                 {!isLoading && totalPages > 1 && (
                   <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
                     <span>
-                      Trang {page} / {totalPages} (hiển thị tối đa {limit} đơn/trang)
+                      Trang <strong className="font-semibold text-slate-800 font-mono tabular-nums">{page}</strong> / <span className="font-mono tabular-nums">{totalPages}</span> ({totalCount} đơn)
                     </span>
                     <div className="flex items-center gap-1">
                       <button
@@ -419,7 +384,7 @@ function OrdersContent() {
                         aria-label="Trang trước"
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                         disabled={page <= 1}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors shadow-xs"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </button>
@@ -428,7 +393,7 @@ function OrdersContent() {
                         aria-label="Trang sau"
                         onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                         disabled={page >= totalPages}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
+                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors shadow-xs"
                       >
                         <ChevronRight className="w-4 h-4" />
                       </button>
@@ -463,8 +428,8 @@ function OrdersContent() {
         {activeTab === 'resolutions' && (
           <div className="space-y-6 animate-fade-in">
             {/* Resolutions Controls: Status, Overdue filter, Refresh */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-              <div className="flex flex-wrap items-center gap-3 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-200 shadow-subtle">
+              <div className="flex flex-wrap items-center gap-2.5 flex-1">
                 <div className="flex items-center gap-1.5">
                   <Filter className="w-4 h-4 text-slate-400" />
                   <select
@@ -473,21 +438,21 @@ function OrdersContent() {
                       setSelectedResolutionStatus(e.target.value);
                       setResolutionPage(1);
                     }}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors"
+                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
                   >
                     <option value="ALL">Tất cả trạng thái xử lý</option>
-                    <option value="NEEDS_REVIEW">Cần xử lý (NEEDS_REVIEW)</option>
-                    <option value="RECONCILING">Đang đối soát (RECONCILING)</option>
-                    <option value="REFUND_REQUESTED">Yêu cầu hoàn tiền (REFUND_REQUESTED)</option>
-                    <option value="REFUND_REVIEW">Đang xác minh hoàn (REFUND_REVIEW)</option>
-                    <option value="REFUND_PENDING_CONFIRMATION">Đang chờ xác nhận (PENDING_CONFIRMATION)</option>
-                    <option value="REFUNDED">Đã hoàn tiền (REFUNDED)</option>
-                    <option value="RESOLVED_DELIVERED">Đã giao (RESOLVED_DELIVERED)</option>
+                    <option value="NEEDS_REVIEW">Cần xem xét xử lý</option>
+                    <option value="RECONCILING">Đang đối soát nguồn</option>
+                    <option value="REFUND_REQUESTED">Yêu cầu hoàn tiền</option>
+                    <option value="REFUND_REVIEW">Đang xác minh hoàn tiền</option>
+                    <option value="REFUND_PENDING_CONFIRMATION">Đang chờ xác nhận hoàn</option>
+                    <option value="REFUNDED">Đã hoàn tiền</option>
+                    <option value="RESOLVED_DELIVERED">Đã giải quyết giao hàng</option>
                   </select>
                 </div>
 
                 {/* Overdue 24h Filter Toggle */}
-                <label className="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 hover:bg-slate-100 transition-colors">
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-50 h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-700 hover:bg-slate-100 transition-colors">
                   <input
                     type="checkbox"
                     checked={isOverdueOnly}
@@ -507,7 +472,7 @@ function OrdersContent() {
                     <span className="inline-block w-14 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
                   ) : (
                     <>
-                      Tổng: <strong className="text-slate-800">{resolutionTotalCount}</strong> đơn
+                      Tổng: <strong className="text-slate-800 font-mono tabular-nums">{resolutionTotalCount}</strong> đơn
                     </>
                   )}
                 </span>
@@ -515,7 +480,7 @@ function OrdersContent() {
                   type="button"
                   onClick={() => fetchResolutions()}
                   disabled={isResolutionRefreshing}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`w-3.5 h-3.5 text-slate-500 ${isResolutionRefreshing ? 'animate-spin' : ''}`}

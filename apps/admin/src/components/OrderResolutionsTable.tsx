@@ -57,18 +57,18 @@ export function OrderResolutionsTable({
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-100 bg-slate-50/75 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              <th className="py-3 px-4">Mã đơn</th>
-              <th className="py-3 px-4">Sản phẩm</th>
-              <th className="py-3 px-4">Số tiền đã trả</th>
-              <th className="py-3 px-4">Thời điểm</th>
-              <th className="py-3 px-4">Trạng thái xử lý</th>
-              <th className="py-3 px-4 text-right">Thao tác</th>
+            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              <th scope="col" className="py-2.5 px-3.5">Mã đơn</th>
+              <th scope="col" className="py-2.5 px-3.5">Sản phẩm</th>
+              <th scope="col" className="py-2.5 px-3.5">Số tiền đã trả</th>
+              <th scope="col" className="py-2.5 px-3.5">Thời điểm</th>
+              <th scope="col" className="py-2.5 px-3.5">Trạng thái xử lý</th>
+              <th scope="col" className="py-2.5 px-3.5 text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs">
             {items.map((item) => {
-              const productTitle = item.productTitle ?? '\u0053\u1ea3n ph\u1ea9m ch\u01b0a x\u00e1c đ\u1ecbnh';
+              const productTitle = item.productTitle ?? 'Sản phẩm chưa xác định';
               const paidAmount = item.capturedAmountVnd;
 
               return (
@@ -77,7 +77,7 @@ export function OrderResolutionsTable({
                   onClick={() => onSelectResolution(item)}
                   className="hover:bg-slate-50/80 cursor-pointer transition-colors group"
                 >
-                  <td className="py-3.5 px-4">
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
                     <span className="font-mono font-bold text-slate-900 group-hover:text-brand-600 transition-colors">
                       {item.publicCode}
                     </span>
@@ -87,29 +87,29 @@ export function OrderResolutionsTable({
                       </span>
                     )}
                   </td>
-                  <td className="py-3.5 px-4 font-medium text-slate-800 max-w-[200px] truncate" title={productTitle}>
+                  <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate" title={productTitle}>
                     {productTitle}
                   </td>
-                  <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
+                  <td className="py-2.5 px-3.5 font-bold text-slate-900 whitespace-nowrap font-mono tabular-nums">
                     {formatCurrencyVnd(paidAmount, 'Chưa xác minh')}
                   </td>
-                  <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
+                  <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap font-mono tabular-nums">
                     {formatShortDateTimeVi(item.lastUpdatedAt)}
                   </td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <ResolutionStatusBadge status={item.resolutionState} />
                       {item.slaOverdue && <OverdueBadge />}
                     </div>
                   </td>
-                  <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                  <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onSelectResolution(item);
                       }}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-xs"
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-xs text-xs"
                     >
                       <span>Xử lý</span>
                       <ChevronRight className="w-3.5 h-3.5 text-slate-400" />

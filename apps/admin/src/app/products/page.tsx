@@ -24,6 +24,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { PageHeader } from '@/components/PageHeader';
 import { ProductStatusBadge, SupplierStockBadge } from '@/components/StatusBadge';
 import { ProductPriceDrawer } from '@/components/ProductPriceDrawer';
 import { KpiCard } from '@/components/KpiCard';
@@ -309,14 +310,14 @@ export default function ProductsPage() {
       setCheckingStockId(null);
       syncToastRef.current = null;
     };
-    const fail = (error: unknown) => {
+    const fail = (error: unknown, failedToastId = toastId) => {
       finish();
       if (controller.signal.aborted) {
-        notifications.dismiss(toastId);
+        notifications.dismiss(failedToastId);
         return;
       }
       if (handleAuthError(error)) {
-        notifications.dismiss(toastId);
+        notifications.dismiss(failedToastId);
         return;
       }
       setSyncInfo((prev) => ({
@@ -324,26 +325,18 @@ export default function ProductsPage() {
         status: 'stale',
         message: friendlyError(error, 'catalogSync'),
       }));
-      notifications.error(error, 'catalogSync', toastId);
+      notifications.error(error, 'catalogSync', failedToastId);
     };
-    setSyncInfo((prev) => ({ ...prev, status: 'running' }));
-    try {
-      const target = productId ? await dataProvider.getCatalogProduct(productId, { signal: controller.signal }) : null;
-      const started = await dataProvider.triggerCatalogSync(
-        target ? { kind: 'PRODUCT', productId: target.supplier.externalId } : { kind: 'FULL' },
-        { signal: controller.signal },
-      );
-      if (!started.id || started.status !== 'RUNNING')
-        throw new AdminApiError('', 502, 'MALFORMED_RESPONSE');
+    const beginPolling = (runId: string, activeToastId: string) => {
       let polls = 0;
       const poll = async () => {
         if (controller.signal.aborted) return;
         if (++polls > 40) {
-          fail(new AdminApiError('', 0, 'SYNC_TIMEOUT'));
+          fail(new AdminApiError('', 0, 'SYNC_TIMEOUT'), activeToastId);
           return;
         }
         try {
-          const run = await dataProvider.getCatalogSyncRun(started.id, {
+          const run = await dataProvider.getCatalogSyncRun(runId, {
             signal: controller.signal,
           });
           if (controller.signal.aborted) return;
@@ -357,7 +350,7 @@ export default function ProductsPage() {
             return;
           }
           if (run.status !== 'SUCCEEDED') {
-            fail(new AdminApiError('', 422, 'SYNC_FAILED'));
+            fail(new AdminApiError('', 422, 'SYNC_FAILED'), activeToastId);
             return;
           }
           if (
@@ -378,29 +371,65 @@ export default function ProductsPage() {
             ...prev,
             status: 'success',
             lastSyncedAt: run.completedAt,
-
-            message: `Đồng bộ hoàn tất: ${run.productsWritten} sản phẩm đã cập nhật.`,
+            message: `Đồng bộ ho?n tất: ${run.productsWritten} sản phẩm đ? cập nhật.`,
           }));
           if (loaded && stats)
             notifications.success(
               'catalogSync',
-              `${run.productsWritten} sản phẩm đã được cập nhật.`,
-              toastId,
+              `${run.productsWritten} sản phẩm đ? được cập nhật.`,
+              activeToastId,
             );
           else {
-            notifications.dismiss(toastId);
+            notifications.dismiss(activeToastId);
             notifications.warning(
-              'Đồng bộ đã hoàn tất',
-              'Chưa tải lại được đầy đủ dữ liệu màn hình. Hãy tải lại trang để kiểm tra.',
+              'Đồng bộ đ? ho?n tất',
+              'Chưa tải lại được đầy đủ dữ liệu m?n hình. H?y tải lại trang để kiểm tra.',
             );
-            setMetadataError('Đã đồng bộ nhưng chưa tải lại được đầy đủ dữ liệu.');
+            setMetadataError('Đ? đồng bộ nhưng chưa tải lại được đầy đủ dữ liệu.');
           }
         } catch (error) {
-          fail(error);
+          fail(error, activeToastId);
         }
       };
       if (!controller.signal.aborted) pollTimerRef.current = setTimeout(poll, 1000);
+    };
+    setSyncInfo((prev) => ({ ...prev, status: 'running' }));
+    try {
+      const target = productId ? await dataProvider.getCatalogProduct(productId, { signal: controller.signal }) : null;
+      const started = await dataProvider.triggerCatalogSync(
+        target ? { kind: 'PRODUCT', productId: target.supplier.externalId } : { kind: 'FULL' },
+        { signal: controller.signal },
+      );
+      if (!started.id || started.status !== 'RUNNING')
+        throw new AdminApiError('', 502, 'MALFORMED_RESPONSE');
+      beginPolling(started.id, toastId);
     } catch (error) {
+      // A scheduled sync can win the database lock in the small window between
+      // the click and the POST. Adopt that run instead of showing a terminal error.
+      if (error instanceof AdminConflictError && error.code === 'SYNC_ALREADY_RUNNING') {
+        try {
+          const activeRun = (await dataProvider.getCatalogSyncRuns({ signal: controller.signal }))
+            .find((run) => run.status === 'RUNNING');
+          if (activeRun) {
+            notifications.dismiss(toastId);
+            const followToastId = notifications.pending(
+              'catalogSync',
+              'Đang theo dõi tiến trình đồng bộ hiện có.',
+            );
+            syncToastRef.current = followToastId;
+            setSyncInfo((prev) => ({
+              ...prev,
+              status: 'running',
+              message: 'Đang theo dõi tiến trình đồng bộ hiện có.',
+            }));
+            beginPolling(activeRun.id, followToastId);
+            return;
+          }
+        } catch (adoptError) {
+          fail(adoptError);
+          return;
+        }
+      }
       fail(error);
     }
   };
@@ -511,56 +540,62 @@ export default function ProductsPage() {
   const totalPages = Math.ceil(totalCount / limit) || 1;
 
   return (
-    <AdminShell title="Quản lý Sản phẩm & Bảng giá" isLoading={viewMode === 'LOADING'}>
-      <div className="space-y-6">
+    <AdminShell title="Sản phẩm" isLoading={viewMode === 'LOADING'}>
+      <div className="space-y-5">
         {metadataError && (
-          <p role="alert" className="text-xs text-rose-700">
+          <p role="alert" className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-xl border border-rose-200">
             {metadataError}
           </p>
         )}
-        {/* Header Section with Sync Bar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-slate-900">Kho Hàng & Bảng Giá Bán Lẻ</h2>
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${syncMeta.badgeClass}`}
-                title={syncMeta.description}
-              >
-                <span className={`w-1.5 h-1.5 rounded-full ${syncMeta.dotClass}`} />
-                {syncMeta.label}
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-1">
-              <Clock className="w-3.5 h-3.5" />
-              <span>Đồng bộ gần nhất:</span>
-              <span
-                className="font-medium text-slate-700 underline decoration-dotted cursor-help"
-                title={formatDateTimeVi(syncInfo.lastSyncedAt)}
-              >
-                {formatRelativeTimeVi(syncInfo.lastSyncedAt)}
-              </span>
-              <span className="text-[11px] text-slate-400">
-                ({formatShortDateTimeVi(syncInfo.lastSyncedAt)})
-              </span>
-            </p>
-          </div>
 
-          {/* Sync Trigger button */}
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => handleTriggerSync()}
-              disabled={syncInfo.status === 'running'}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors"
+        {/* Unified Page Header */}
+        <PageHeader
+          title="Kho Hàng & Bảng Giá"
+          subtitle={
+            syncInfo.lastSyncedAt
+              ? `Đồng bộ gần nhất: ${formatDateTimeVi(syncInfo.lastSyncedAt)}`
+              : 'Quản lý bảng giá, biên lãi và nguồn cung cấp'
+          }
+          badge={
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${syncMeta.badgeClass}`}
+              title={syncMeta.description}
             >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${syncInfo.status === 'running' ? 'animate-spin' : ''}`}
-              />
-              {syncInfo.status === 'running' ? 'Đang đồng bộ...' : 'Đồng bộ từ SumiStore'}
-            </button>
-          </div>
-        </div>
+              <span className={`w-1.5 h-1.5 rounded-full ${syncMeta.dotClass}`} />
+              {syncMeta.label}
+            </span>
+          }
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  fetchProducts();
+                  refreshProductStats();
+                }}
+                disabled={isTableLoading}
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-slate-500 ${isTableLoading ? 'animate-spin' : ''}`}
+                />
+                <span>Làm mới</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleTriggerSync()}
+                disabled={syncInfo.status === 'running'}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${syncInfo.status === 'running' ? 'animate-spin' : ''}`}
+                />
+                <span>{syncInfo.status === 'running' ? 'Đang đồng bộ...' : 'Đồng bộ từ SumiStore'}</span>
+              </button>
+            </>
+          }
+        />
 
         {viewMode === 'LOADING' ? (
           <ProductsLoadingSkeleton />
@@ -777,31 +812,31 @@ export default function ProductsPage() {
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
                         <tr>
-                          <th scope="col" className="py-3 px-4">
+                          <th scope="col" className="py-2.5 px-3.5">
                             Tên sản phẩm
                           </th>
-                          <th scope="col" className="py-3 px-4">
+                          <th scope="col" className="py-2.5 px-3.5">
                             Danh mục
                           </th>
-                          <th scope="col" className="py-3 px-4">
+                          <th scope="col" className="py-2.5 px-3.5">
                             <span className="flex items-center gap-1" title="Chỉ admin xem">
                               <span>Giá vốn</span>
                               <Lock className="w-3 h-3 text-slate-400" />
                             </span>
                           </th>
-                          <th scope="col" className="py-3 px-4">
+                          <th scope="col" className="py-2.5 px-3.5">
                             Giá bán Bot
                           </th>
-                          <th scope="col" className="py-3 px-4">
+                          <th scope="col" className="py-2.5 px-3.5">
                             Lãi gộp (VND / %)
                           </th>
-                          <th scope="col" className="py-3 px-4 text-center">
+                          <th scope="col" className="py-2.5 px-3.5 text-center">
                             Nguồn hàng
                           </th>
-                          <th scope="col" className="py-3 px-4">
+                          <th scope="col" className="py-2.5 px-3.5">
                             Kinh doanh
                           </th>
-                          <th scope="col" className="py-3 px-4 text-right">
+                          <th scope="col" className="py-2.5 px-3.5 text-right">
                             Tác vụ
                           </th>
                         </tr>
@@ -828,7 +863,7 @@ export default function ProductsPage() {
                               }`}
                             >
                               {/* Product Title */}
-                              <td className="py-3.5 px-4 font-semibold text-slate-900 max-w-xs">
+                              <td className="py-2.5 px-3.5 font-semibold text-slate-900 max-w-xs">
                                 <div className="space-y-0.5">
                                   <div className="leading-snug">{product.title}</div>
                                   {product.customTitle && product.customTitle !== product.title && (
@@ -846,19 +881,19 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Category */}
-                              <td className="py-3.5 px-4 text-slate-500 whitespace-nowrap">
+                              <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap">
                                 <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px]">
                                   {product.categoryName}
                                 </span>
                               </td>
 
                               {/* Supplier Cost (Admin Only) */}
-                              <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap font-medium">
+                              <td className="py-2.5 px-3.5 text-slate-600 whitespace-nowrap font-medium font-mono tabular-nums">
                                 {formatCurrencyVnd(cost, 'Chưa xác định')}
                               </td>
 
                               {/* Sale Price */}
-                              <td className="py-3.5 px-4 whitespace-nowrap">
+                              <td className="py-2.5 px-3.5 whitespace-nowrap font-mono tabular-nums">
                                 {isUnpriced ? (
                                   <span className="text-amber-700 font-semibold text-xs bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md inline-block">
                                     Chưa đặt giá
@@ -871,7 +906,7 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Margin */}
-                              <td className="py-3.5 px-4 whitespace-nowrap">
+                              <td className="py-2.5 px-3.5 whitespace-nowrap font-mono tabular-nums">
                                 {isUnpriced ? (
                                   <span className="text-slate-400">—</span>
                                 ) : (
@@ -892,7 +927,7 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Supplier Stock */}
-                              <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                              <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                                 <SupplierStockBadge
                     stale={product.warnings?.includes('SUPPLIER_DATA_STALE') || Boolean(product.supplierAvailability?.checkedAt && product.lastSyncedAt && Date.parse(product.supplierAvailability.checkedAt) >= Date.parse(product.lastSyncedAt) && product.supplierAvailability.freshness === 'STALE')}
                                   status={
@@ -912,7 +947,7 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Owner Status */}
-                              <td className="py-3.5 px-4 whitespace-nowrap">
+                              <td className="py-2.5 px-3.5 whitespace-nowrap">
                                 {isUnpriced ? (
                                   <span className="px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-300">
                                     Chờ đặt giá
@@ -947,7 +982,7 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Actions */}
-                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"

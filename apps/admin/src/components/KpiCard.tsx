@@ -50,33 +50,33 @@ export function KpiCard({
 
   return (
     <div
-      className={`rounded-2xl p-5 border transition-all duration-200 shadow-subtle ${variantStyles.card}`}
+      className={`rounded-2xl p-4 sm:p-5 border transition-all duration-200 shadow-subtle ${variantStyles.card}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
+        <div className="space-y-1 min-w-0">
+          <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider truncate">
             {title}
           </p>
-          <div className="flex items-baseline gap-2">
-            <span className={`text-2xl font-bold tracking-tight ${variantStyles.valueColor}`}>
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <span className={`text-xl sm:text-2xl font-bold tracking-tight font-mono tabular-nums ${variantStyles.valueColor}`}>
               {value}
             </span>
             {badge && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                 {badge}
               </span>
             )}
           </div>
         </div>
-        <div className={`p-2.5 rounded-xl shrink-0 ${variantStyles.iconBox}`}>
+        <div className={`p-2 rounded-xl shrink-0 ${variantStyles.iconBox}`}>
           <Icon className="w-5 h-5" aria-hidden="true" />
         </div>
       </div>
 
       {(displaySubValue || note) && (
-        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-          {displaySubValue && <span className="font-medium text-slate-600">{displaySubValue}</span>}
-          {note && <span className="text-slate-400 text-[11px] truncate">{note}</span>}
+        <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 gap-2">
+          {displaySubValue && <span className="font-medium text-slate-600 truncate">{displaySubValue}</span>}
+          {note && <span className="text-slate-400 text-[11px] truncate shrink-0">{note}</span>}
         </div>
       )}
     </div>

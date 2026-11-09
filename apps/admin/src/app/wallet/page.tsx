@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Clock, Info, ExternalLink } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { PageHeader } from '@/components/PageHeader';
 import { WalletBalanceCard } from '@/components/WalletBalanceCard';
 import { WalletLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
@@ -78,11 +79,29 @@ export default function WalletPage() {
 
   return (
     <AdminShell
-      title="Ví Nhà Cung Cấp"
+      title="Ví đối tác"
       isLowBalance={wallet?.isLowBalance ?? false}
       isLoading={isLoading}
     >
-      <div className="space-y-6">
+      <div className="space-y-5">
+        <PageHeader
+          title="Ví Đối Tác SumiStore"
+          subtitle="Số dư tài khoản nạp trước dùng để tự động mua hàng"
+          actions={
+            <button
+              type="button"
+              onClick={refreshWallet}
+              disabled={isRefreshing}
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+            >
+              <Clock
+                className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`}
+              />
+              <span>{isRefreshing ? 'Đang kiểm tra...' : 'Kiểm tra lại số dư'}</span>
+            </button>
+          }
+        />
+
         {/* Loading / Error States */}
         {isLoading && <WalletLoadingSkeleton />}
 
