@@ -43,6 +43,17 @@ export function createWorkerRunner(options: RunnerOptions) {
       options.liveFulfillmentOnly,
     );
     if (!job) return false;
+    if (job.kind === 'CATALOG_SYNC')
+      console.info(
+        JSON.stringify({
+          service: 'worker',
+          event: 'queue.claim',
+          jobId: job.id,
+          kind: job.kind,
+          attempt: job.attempts,
+          leaseSeconds,
+        }),
+      );
     let fenceLost = false;
     const timer = setInterval(() => {
       void heartbeat(options.pool, job, leaseSeconds)

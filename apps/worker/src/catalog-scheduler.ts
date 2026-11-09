@@ -162,6 +162,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
 
 export function catalogJobHandler(options: SchedulerOptions) {
   return async (job: ClaimedJob) => {
+    const startedAt = Date.now();
     if (!options.sync) {
       await failJob(options.pool, job, 'SUPPLIER_CONFIG_OR_CONSENT_MISSING');
       return;
@@ -178,6 +179,18 @@ export function catalogJobHandler(options: SchedulerOptions) {
     }
     await options.sync.executeQueued(runId, input);
     const run = (await options.repository.runs(runId))[0];
+    console.info(
+      JSON.stringify({
+        service: 'catalog-worker',
+        event: 'catalog.job.end',
+        jobId: job.id,
+        runId,
+        kind: input.kind,
+        status: run?.status ?? 'MISSING',
+        errorCode: run?.errorCode ?? null,
+        durationMs: Date.now() - startedAt,
+      }),
+    );
     if (run?.status !== 'SUCCEEDED')
       await failJob(options.pool, job, run?.errorCode ?? 'CATALOG_SYNC_FAILED');
   };

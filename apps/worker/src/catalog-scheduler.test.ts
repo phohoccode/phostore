@@ -1,9 +1,9 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { isolatedTestDatabase } from '@sumistore/database';
+import { claimJob, completeJob, isolatedTestDatabase } from '@sumistore/database';
 import type { CatalogCategory, CatalogProduct, CatalogSource } from '@sumistore/sumistore';
 import { CatalogSync, CatalogRepository, type SyncPolicy } from '@sumistore/catalog';
-import { createCatalogScheduler } from './catalog-scheduler.js';
+import { catalogJobHandler, createCatalogScheduler } from './catalog-scheduler.js';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
@@ -118,4 +118,61 @@ test('two scheduler instances coalesce through the database advisory lock', asyn
   );
   await a.stop();
   await b.stop();
+});
+
+test('durable catalog job claims, persists atomically and completes its lease', async () => {
+  await db.pool.query('DELETE FROM store_products; DELETE FROM supplier_products; DELETE FROM categories; DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs');
+  const durableProduct: CatalogProduct = {
+    ...product,
+    externalId: 'durable-worker-product',
+    categoryId: 'durable-worker-category',
+    categoryName: 'Durable worker category',
+  };
+  const durableSource: CatalogSource = {
+    async categories() { return [{ externalId: durableProduct.categoryId!, name: durableProduct.categoryName! }]; },
+    async products(query) {
+      return { page: query.page ?? 1, limit: query.limit ?? 2, total: 1, products: [durableProduct] };
+    },
+    async product() { return durableProduct; },
+    async balance() { return 100; },
+  };
+  const sync = new CatalogSync(db.pool, durableSource, policy, true);
+  const runId = await sync.start({ kind: 'FULL', trigger: 'manual' }, 'test:durable');
+  const job = await claimJob(db.pool, 'worker-test', ['CATALOG_SYNC'], 60);
+  assert.ok(job);
+  await catalogJobHandler({
+    pool: db.pool,
+    sync,
+    repository: new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 1 }),
+  })(job);
+  assert.equal(await completeJob(db.pool, job), true);
+  await sync.executeQueued(runId, { kind: 'FULL' });
+  const run = (await db.pool.query('SELECT status,error_code,products_written FROM catalog_sync_runs WHERE id=$1', [runId])).rows[0];
+  const state = (await db.pool.query('SELECT state,attempts,last_error_code FROM worker_jobs WHERE id=$1', [job.id])).rows[0];
+  assert.deepEqual(run, { status: 'SUCCEEDED', error_code: null, products_written: 1 });
+  assert.deepEqual(state, { state: 'SUCCEEDED', attempts: 1, last_error_code: null });
+});
+
+test('durable catalog supplier failure records FAILED run and FAILED queue job', async () => {
+  await db.pool.query('DELETE FROM store_products; DELETE FROM supplier_products; DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs');
+  const failing = new CatalogSync(db.pool, {
+    async categories() { throw new Error('supplier unavailable'); },
+    async products() { throw new Error('unreachable'); },
+    async product() { throw new Error('unreachable'); },
+    async balance() { return 100; },
+  }, policy, true);
+  const runId = await failing.start({ kind: 'FULL' }, 'test:failure');
+  const job = await claimJob(db.pool, 'worker-test-failure', ['CATALOG_SYNC'], 60);
+  assert.ok(job);
+  await catalogJobHandler({
+    pool: db.pool,
+    sync: failing,
+    repository: new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 1 }),
+  })(job);
+  const run = (await db.pool.query('SELECT status,error_code,completed_at FROM catalog_sync_runs WHERE id=$1', [runId])).rows[0];
+  const state = (await db.pool.query('SELECT state,last_error_code,lease_token FROM worker_jobs WHERE id=$1', [job.id])).rows[0];
+  assert.equal(run.status, 'FAILED');
+  assert.equal(run.error_code, 'SYNC_INTERNAL_ERROR');
+  assert.ok(run.completed_at);
+  assert.deepEqual(state, { state: 'FAILED', last_error_code: 'SYNC_INTERNAL_ERROR', lease_token: null });
 });

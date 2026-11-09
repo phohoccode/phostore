@@ -32,6 +32,11 @@ export type SyncPolicy = {
   maxMissingBps: number;
 };
 const lockId = 73100002;
+type CatalogLogFields = Record<string, string | number | boolean | null | undefined>;
+function catalogLog(event: string, fields: CatalogLogFields): void {
+  // Structured, bounded operational telemetry. Never include supplier payloads or credentials.
+  console.info(JSON.stringify({ service: 'catalog-sync', event, ...fields }));
+}
 export class CatalogSync {
   private readonly active = new Set<Promise<void>>();
   private readonly abort = new AbortController();
@@ -83,7 +88,7 @@ export class CatalogSync {
       )
         throw new CatalogError('SYNC_ALREADY_RUNNING');
       await client.query(
-        "UPDATE catalog_sync_runs SET status='FAILED',error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
+        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
       );
       const row = (
         await client.query(
@@ -134,7 +139,7 @@ export class CatalogSync {
       // The advisory lock proves no direct executor is alive. Preserve durable
       // jobs above, and recover only an orphan left by the former API process.
       await client.query(
-        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp() WHERE status='RUNNING'",
+        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
       );
       const id = (
         await client.query(
@@ -225,7 +230,7 @@ export class CatalogSync {
         throw new CatalogError('WALLET_REFRESH_RATE_LIMITED', 429);
       // Holding the same lock as the worker proves any unqueued RUNNING row is orphaned.
       await client.query(
-        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp() WHERE status='RUNNING'",
+        "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
       );
       const id = (
         await client.query(
@@ -238,12 +243,15 @@ export class CatalogSync {
         [id, actor],
       );
       await this.execute(client, id, { kind: 'BALANCE' }, Math.min(this.policy.timeoutMs, 20000));
-      const run = (await client.query('SELECT status,error_code FROM catalog_sync_runs WHERE id=$1', [id]))
-        .rows[0];
+      const run = (
+        await client.query('SELECT status,error_code FROM catalog_sync_runs WHERE id=$1', [id])
+      ).rows[0];
       if (run?.status !== 'SUCCEEDED')
         throw new CatalogError(
           run?.error_code ?? 'SUPPLIER_BALANCE_REFRESH_FAILED',
-          ['SUPPLIER_TIMEOUT', 'SYNC_ABORTED'].includes(run?.error_code) ? 504 : 502,
+          ['SUPPLIER_TIMEOUT', 'SYNC_ABORTED', 'SYNC_TIMEOUT'].includes(run?.error_code)
+            ? 504
+            : 502,
         );
     } finally {
       if (locked)
@@ -264,21 +272,47 @@ export class CatalogSync {
     timeoutMs = this.policy.timeoutMs,
   ): Promise<void> {
     const signal = AbortSignal.any([this.abort.signal, AbortSignal.timeout(timeoutMs)]);
+    const deadline = Date.now() + timeoutMs;
+    const startedAt = Date.now();
+    const abortReason = () => (this.abort.signal.aborted ? 'shutdown' : 'deadline');
     let inTransaction = false;
     try {
       if (input.kind === 'BALANCE') {
+        catalogLog('phase.start', { runId: id, kind: input.kind, phase: 'supplier.balance' });
+        const supplierStarted = Date.now();
         const balance = await this.source.balance(signal);
+        catalogLog('phase.end', {
+          runId: id,
+          kind: input.kind,
+          phase: 'supplier.balance',
+          elapsedMs: Date.now() - supplierStarted,
+        });
         if (!Number.isSafeInteger(balance) || balance < 0)
           throw new SupplierHttpError(0, 'invalid_schema');
         signal.throwIfAborted();
         await client.query('BEGIN');
         inTransaction = true;
+        await this.configureTransaction(client, deadline);
         await client.query(
           'INSERT INTO supplier_balance_snapshots(amount_vnd,threshold_vnd,sync_run_id) VALUES($1,$2,$3)',
           [balance, this.policy.lowBalanceVnd, id],
         );
       } else {
+        const supplierStarted = Date.now();
+        catalogLog('phase.start', { runId: id, kind: input.kind, phase: 'supplier.categories' });
         const categories = await this.source.categories(signal);
+        const categoryIds = new Set<string>();
+        for (const category of categories) {
+          if (categoryIds.has(category.externalId)) throw new CatalogError('DUPLICATE_EXTERNAL_ID');
+          categoryIds.add(category.externalId);
+        }
+        catalogLog('phase.end', {
+          runId: id,
+          kind: input.kind,
+          phase: 'supplier.categories',
+          elapsedMs: Date.now() - supplierStarted,
+          categoriesSeen: categories.length,
+        });
         const products: CatalogProduct[] = [];
         if (input.kind === 'PRODUCT')
           products.push(await this.source.product(input.productId!, signal));
@@ -295,6 +329,7 @@ export class CatalogSync {
               ...(input.categoryId ? { categoryId: input.categoryId } : {}),
               ...(input.inStockOnly ? { inStockOnly: true } : {}),
             };
+            const pageStarted = Date.now();
             const result = await this.source.products(query, signal);
             if (
               result.page !== page ||
@@ -312,6 +347,15 @@ export class CatalogSync {
               'UPDATE catalog_sync_runs SET pages=$2,products_seen=$3,categories_seen=$4,heartbeat_at=now() WHERE id=$1',
               [id, page, products.length, categories.length],
             );
+            catalogLog('phase.end', {
+              runId: id,
+              kind: input.kind,
+              phase: 'supplier.products',
+              page,
+              elapsedMs: Date.now() - pageStarted,
+              productsSeen: products.length,
+              categoriesSeen: categories.length,
+            });
             if (products.length > total) throw new CatalogError('PAGINATION_CHANGED');
             if (products.length === total) {
               done = true;
@@ -325,31 +369,99 @@ export class CatalogSync {
         signal.throwIfAborted();
         await client.query('BEGIN');
         inTransaction = true;
-        await this.persist(client, id, products, categories, input.kind === 'FULL', signal);
+        await this.configureTransaction(client, deadline);
+        await this.persist(client, id, products, categories, input.kind, signal);
       }
       signal.throwIfAborted();
+      catalogLog('phase.start', { runId: id, kind: input.kind, phase: 'db.finalize' });
       await client.query(
         "UPDATE catalog_sync_runs SET status='SUCCEEDED',completed_at=clock_timestamp(),heartbeat_at=now(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1",
         [id],
       );
+      const commitStarted = Date.now();
       await client.query('COMMIT');
       inTransaction = false;
+      catalogLog('phase.end', {
+        runId: id,
+        kind: input.kind,
+        phase: 'commit',
+        commitMs: Date.now() - commitStarted,
+        elapsedMs: Date.now() - startedAt,
+        durationMs: Date.now() - startedAt,
+      });
     } catch (error) {
-      if (inTransaction) await client.query('ROLLBACK').catch(() => {});
+      if (inTransaction) {
+        await client.query('ROLLBACK').catch(() => {
+          catalogLog('phase.error', { runId: id, kind: input.kind, phase: 'rollback', errorCode: 'ROLLBACK_FAILED' });
+        });
+        catalogLog('phase.end', {
+          runId: id,
+          kind: input.kind,
+          phase: 'rollback',
+          elapsedMs: Date.now() - startedAt,
+        });
+      }
+      // COMMIT can be acknowledged ambiguously if the pooler connection drops.
+      // Read the durable row before writing FAILED so a committed snapshot is never replayed.
+      const observedStatus = await this.readRunStatus(id);
+      if (observedStatus === 'SUCCEEDED') {
+        catalogLog('commit.uncertain', { runId: id, kind: input.kind, durationMs: Date.now() - startedAt });
+        return;
+      }
       const code =
         error instanceof SupplierHttpError
           ? `SUPPLIER_${error.code.toUpperCase()}`
           : error instanceof CatalogError
             ? error.code
-            : signal.aborted
-              ? 'SYNC_ABORTED'
-              : 'SYNC_INTERNAL_ERROR';
-      await client
-        .query(
-          "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code=$2,completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1",
-          [id, code],
-        )
-        .catch(() => {});
+            : (error as { code?: unknown }).code === '57014'
+              ? 'DB_STATEMENT_TIMEOUT'
+              : (error as { code?: unknown }).code === '55P03'
+                ? 'DB_LOCK_TIMEOUT'
+                : signal.aborted
+                  ? this.abort.signal.aborted
+                    ? 'SYNC_ABORTED'
+                    : 'SYNC_TIMEOUT'
+                  : 'SYNC_INTERNAL_ERROR';
+      catalogLog('sync.failed', {
+        runId: id,
+        kind: input.kind,
+        errorCode: code,
+        abortReason: signal.aborted ? abortReason() : undefined,
+        durationMs: Date.now() - startedAt,
+      });
+      await this.markRunFailed(client, id, code);
+    }
+  }
+  private async configureTransaction(client: PoolClient, deadline: number): Promise<void> {
+    const remainingMs = Math.max(1, deadline - Date.now());
+    // SET LOCAL is transaction scoped and safe with Supabase Session Pooler.
+    await client.query(
+      "SELECT set_config('statement_timeout',$1,true), set_config('lock_timeout',$2,true)",
+      [`${remainingMs}ms`, `${Math.min(5000, Math.max(1, Math.floor(remainingMs * 0.8)))}ms`],
+    );
+  }
+  private async markRunFailed(client: PoolClient, id: string, code: string): Promise<void> {
+    const sql =
+      "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code=$2,completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1";
+    try {
+      await client.query(sql, [id, code]);
+    } catch {
+      try {
+        await this.pool.query(sql, [id, code]);
+      } catch {
+        catalogLog('sync.status_failed', { runId: id, errorCode: code });
+      }
+    }
+  }
+  private async readRunStatus(id: string): Promise<string | null> {
+    try {
+      const result = await this.pool.query<{ status: string }>(
+        'SELECT status FROM catalog_sync_runs WHERE id=$1',
+        [id],
+      );
+      return result.rows[0]?.status ?? null;
+    } catch {
+      return null;
     }
   }
   private async persist(
@@ -357,55 +469,113 @@ export class CatalogSync {
     id: string,
     products: CatalogProduct[],
     categories: CatalogCategory[],
-    full: boolean,
+    kind: SyncInput['kind'],
     signal: AbortSignal,
   ): Promise<void> {
+    const full = kind === 'FULL';
     const categoryMap = new Map(categories.map((c) => [c.externalId, c.name]));
     for (const p of products)
       if (p.categoryId && p.categoryName) categoryMap.set(p.categoryId, p.categoryName);
-    for (const [externalId, name] of categoryMap) {
+    const categoryRows = [...categoryMap].map(([external_id, name]) => ({ external_id, name }));
+    for (
+      let batchIndex = 0;
+      batchIndex < categoryRows.length;
+      batchIndex += this.policy.batchSize
+    ) {
       signal.throwIfAborted();
+      const batch = categoryRows.slice(batchIndex, batchIndex + this.policy.batchSize);
+      const started = Date.now();
       await client.query(
-        'INSERT INTO categories(supplier_category_id,name,active,fetched_at) VALUES($1,$2,true,now()) ON CONFLICT(supplier_category_id) DO UPDATE SET name=excluded.name,active=true,fetched_at=now()',
-        [externalId, name],
+        `WITH input AS (SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(external_id text,name text))
+         INSERT INTO categories(supplier_category_id,name,active,fetched_at)
+         SELECT external_id,name,true,now() FROM input
+         ON CONFLICT(supplier_category_id) DO UPDATE SET name=excluded.name,active=true,fetched_at=now()`,
+        [JSON.stringify(batch)],
       );
+      catalogLog('phase.end', {
+        runId: id,
+        kind,
+        phase: 'db.persist.categories',
+        batchIndex: Math.floor(batchIndex / this.policy.batchSize),
+        rowsWritten: batch.length,
+        elapsedMs: Date.now() - started,
+      });
     }
     let inserted = 0,
       updated = 0,
       unchanged = 0;
-    for (const p of products) {
+    const productRows = products.map((p) => ({
+      external_id: p.externalId,
+      category_id: p.categoryId ?? null,
+      title: p.title,
+      description: p.description ?? null,
+      cost_vnd: p.costVnd ?? null,
+      stock_count: p.stockCount ?? null,
+      stock_status: p.stockStatus,
+      active: p.active,
+      fingerprint: createHash('sha256').update(JSON.stringify(p)).digest('hex'),
+    }));
+    for (let batchIndex = 0; batchIndex < productRows.length; batchIndex += this.policy.batchSize) {
       signal.throwIfAborted();
-      const fingerprint = createHash('sha256').update(JSON.stringify(p)).digest('hex');
-      const prior = (
-        await client.query(
-          'SELECT payload_fingerprint FROM supplier_products WHERE supplier_product_id=$1',
-          [p.externalId],
-        )
-      ).rows[0];
-      if (!prior) inserted++;
-      else if (prior.payload_fingerprint === fingerprint) unchanged++;
-      else updated++;
-      const result = await client.query(
-        `INSERT INTO supplier_products(supplier_product_id,external_category_id,category_id,name,description,cost_price_vnd,stock_qty,stock_status,supplier_active,payload_fingerprint,last_seen_run_id,synced_at,raw_metadata)
-        VALUES($1,$2,(SELECT id FROM categories WHERE supplier_category_id=$2),$3,$4,$5,$6,$7,$8,$9,$10,now(),'{}')
-        ON CONFLICT(supplier_product_id) DO UPDATE SET external_category_id=excluded.external_category_id,category_id=excluded.category_id,name=excluded.name,description=COALESCE(excluded.description,supplier_products.description),cost_price_vnd=excluded.cost_price_vnd,stock_qty=excluded.stock_qty,stock_status=excluded.stock_status,supplier_active=excluded.supplier_active,payload_fingerprint=excluded.payload_fingerprint,last_seen_run_id=excluded.last_seen_run_id,synced_at=now(),raw_metadata='{}' RETURNING id`,
-        [
-          p.externalId,
-          p.categoryId,
-          p.title,
-          p.description,
-          p.costVnd,
-          p.stockCount,
-          p.stockStatus,
-          p.active,
-          fingerprint,
-          id,
-        ],
+      const batch = productRows.slice(batchIndex, batchIndex + this.policy.batchSize);
+      const started = Date.now();
+      const result = await client.query<{
+        inserted: number;
+        updated: number;
+        unchanged: number;
+        rows_written: number;
+      }>(
+        `WITH input AS (
+           SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(
+             external_id text, category_id text, title text, description text,
+             cost_vnd bigint, stock_count integer, stock_status text, active boolean, fingerprint text
+           )
+         ), existing AS (
+           SELECT sp.supplier_product_id,sp.payload_fingerprint
+           FROM supplier_products sp JOIN input i ON i.external_id=sp.supplier_product_id
+           FOR UPDATE
+         ), counts AS (
+           SELECT count(*) FILTER (WHERE e.supplier_product_id IS NULL)::integer AS inserted,
+                  count(*) FILTER (WHERE e.supplier_product_id IS NOT NULL AND e.payload_fingerprint IS DISTINCT FROM i.fingerprint)::integer AS updated,
+                  count(*) FILTER (WHERE e.supplier_product_id IS NOT NULL AND e.payload_fingerprint=i.fingerprint)::integer AS unchanged
+           FROM input i LEFT JOIN existing e ON e.supplier_product_id=i.external_id
+         ), upserted AS (
+           INSERT INTO supplier_products(
+             supplier_product_id,external_category_id,category_id,name,description,cost_price_vnd,stock_qty,stock_status,
+             supplier_active,payload_fingerprint,last_seen_run_id,synced_at,raw_metadata
+           )
+           SELECT i.external_id,i.category_id,c.id,i.title,i.description,i.cost_vnd,i.stock_count,i.stock_status,
+                  i.active,i.fingerprint,$2,now(),'{}'::jsonb
+           FROM input i LEFT JOIN categories c ON c.supplier_category_id=i.category_id
+           ON CONFLICT(supplier_product_id) DO UPDATE SET
+             external_category_id=excluded.external_category_id,category_id=excluded.category_id,name=excluded.name,
+             description=COALESCE(excluded.description,supplier_products.description),cost_price_vnd=excluded.cost_price_vnd,
+             stock_qty=excluded.stock_qty,stock_status=excluded.stock_status,supplier_active=excluded.supplier_active,
+             payload_fingerprint=excluded.payload_fingerprint,last_seen_run_id=excluded.last_seen_run_id,synced_at=now(),raw_metadata='{}'::jsonb
+           RETURNING id,supplier_product_id,name,description
+         ), store_rows AS (
+           INSERT INTO store_products(supplier_product_id,display_name,display_description,sellable)
+           SELECT u.id,u.name,u.description,false FROM upserted u
+           ON CONFLICT(supplier_product_id) DO NOTHING
+           RETURNING 1
+         )
+         SELECT counts.inserted,counts.updated,counts.unchanged,
+                (SELECT count(*)::integer FROM upserted) AS rows_written
+         FROM counts`,
+        [JSON.stringify(batch), id],
       );
-      await client.query(
-        'INSERT INTO store_products(supplier_product_id,display_name,display_description,sellable) VALUES($1,$2,$3,false) ON CONFLICT(supplier_product_id) DO NOTHING',
-        [result.rows[0].id, p.title, p.description],
-      );
+      const counts = result.rows[0] ?? { inserted: 0, updated: 0, unchanged: 0, rows_written: 0 };
+      inserted += Number(counts.inserted);
+      updated += Number(counts.updated);
+      unchanged += Number(counts.unchanged);
+      catalogLog('phase.end', {
+        runId: id,
+        kind,
+        phase: 'db.persist.products',
+        batchIndex: Math.floor(batchIndex / this.policy.batchSize),
+        rowsWritten: Number(counts.rows_written),
+        elapsedMs: Date.now() - started,
+      });
     }
     let unavailable = 0;
     if (full) {

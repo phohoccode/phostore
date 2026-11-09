@@ -132,8 +132,18 @@ async function run(kind: 'FULL' | 'BALANCE' = 'FULL') {
   return (await repo().runs(id))[0]!;
 }
 test('full sync twice is idempotent and defaults new products to unpublished', async () => {
-  assert.equal((await run()).status, 'SUCCEEDED');
-  assert.equal((await run()).status, 'SUCCEEDED');
+  const first = await run();
+  assert.equal(first.status, 'SUCCEEDED');
+  assert.deepEqual(
+    { inserted: first.insertedCount, updated: first.updatedCount, unchanged: first.unchangedCount },
+    { inserted: 3, updated: 0, unchanged: 0 },
+  );
+  const second = await run();
+  assert.equal(second.status, 'SUCCEEDED');
+  assert.deepEqual(
+    { inserted: second.insertedCount, updated: second.updatedCount, unchanged: second.unchangedCount },
+    { inserted: 0, updated: 0, unchanged: 3 },
+  );
   const list = await repo().list({});
   assert.equal(list.total, 3);
   assert.ok(list.items.every((p) => !p.isPublished && p.salePriceVnd === null));
@@ -141,6 +151,60 @@ test('full sync twice is idempotent and defaults new products to unpublished', a
     (await db.pool.query('SELECT count(*)::integer AS n FROM supplier_products')).rows[0].n,
     3,
   );
+});
+test('bulk partial sync handles 1000 products in bounded batches', async () => {
+  const bulkProducts = Array.from({ length: 1000 }, (_, i) => item(`bulk-${i}`, { categoryId: `bulk-category-${i % 111}`, categoryName: `Bulk category ${i % 111}` }));
+  const bulkCategories = Array.from({ length: 111 }, (_, i) => ({ externalId: `bulk-category-${i}`, name: `Bulk category ${i}` }));
+  const bulk = new CatalogSync(db.pool, {
+    async categories() { return bulkCategories; },
+    async products(q) {
+      const page = q.page ?? 1, limit = q.limit ?? 100;
+      return { page, limit, total: bulkProducts.length, products: bulkProducts.slice((page - 1) * limit, page * limit) };
+    },
+    async product(id) { return bulkProducts.find((product) => product.externalId === id)!; },
+    async balance() { return 1000; },
+  }, { ...policy, batchSize: 100, maxPages: 20 });
+  try {
+    const id = await bulk.start({ kind: 'PARTIAL' }, 'test:bulk');
+    await bulk.drain();
+    const run = (await repo().runs(id))[0]!;
+    assert.equal(run.status, 'SUCCEEDED');
+    assert.equal(run.productsWritten, 1000);
+    assert.equal(run.pages, 10);
+  } finally {
+    await db.pool.query("DELETE FROM store_products WHERE supplier_product_id IN (SELECT id FROM supplier_products WHERE supplier_product_id LIKE 'bulk-%')");
+    await db.pool.query("DELETE FROM supplier_products WHERE supplier_product_id LIKE 'bulk-%'");
+    await db.pool.query("DELETE FROM categories WHERE supplier_category_id LIKE 'bulk-category-%'");
+  }
+});
+test('product batch failure rolls back earlier batches and leaves no partial snapshot', async () => {
+  const batchProducts = ['batch-a', 'batch-b', 'fault-c', 'batch-d'].map((id) => item(id));
+  await db.pool.query(`
+    CREATE OR REPLACE FUNCTION fail_catalog_batch() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NEW.supplier_product_id='fault-c' THEN RAISE EXCEPTION 'CATALOG_BATCH_FAILURE'; END IF;
+      RETURN NEW;
+    END $$;
+  `);
+  await db.pool.query('CREATE TRIGGER fail_catalog_batch_trigger BEFORE INSERT OR UPDATE ON supplier_products FOR EACH ROW EXECUTE FUNCTION fail_catalog_batch()');
+  try {
+    const failing = new CatalogSync(db.pool, {
+      async categories() { return [{ externalId: 'batch-category', name: 'Batch category' }]; },
+      async products(q) {
+        const page = q.page ?? 1, limit = q.limit ?? 2;
+        return { page, limit, total: batchProducts.length, products: batchProducts.slice((page - 1) * limit, page * limit) };
+      },
+      async product(id) { return batchProducts.find((product) => product.externalId === id)!; },
+      async balance() { return 1000; },
+    }, { ...policy, batchSize: 2 });
+    const id = await failing.start({ kind: 'PARTIAL' }, 'test:batch-failure');
+    await failing.drain();
+    assert.equal((await repo().runs(id))[0]?.errorCode, 'SYNC_INTERNAL_ERROR');
+    assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM supplier_products WHERE supplier_product_id LIKE 'batch-%' OR supplier_product_id='fault-c'")).rows[0].n, 0);
+  } finally {
+    await db.pool.query('DROP TRIGGER fail_catalog_batch_trigger ON supplier_products');
+    await db.pool.query('DROP FUNCTION fail_catalog_batch()');
+  }
 });
 test('shop overrides survive supplier rename, category and cost update; margin warning changes without price edits', async () => {
   const row = (await repo().list({})).items.find((p) => p.supplier.externalId === 'a')!;
@@ -164,7 +228,12 @@ test('shop overrides survive supplier rename, category and cost update; margin w
     categoryId: '2',
     categoryName: 'New category',
   });
-  assert.equal((await run()).status, 'SUCCEEDED');
+  const changedRun = await run();
+  assert.equal(changedRun.status, 'SUCCEEDED');
+  assert.deepEqual(
+    { inserted: changedRun.insertedCount, updated: changedRun.updatedCount, unchanged: changedRun.unchangedCount },
+    { inserted: 0, updated: 1, unchanged: 2 },
+  );
   const next = await repo().detail(row.id);
   assert.equal(next.title, 'Shop custom name');
   assert.equal(next.description, 'Shop custom description');
@@ -300,6 +369,9 @@ test('zero vs unknown stock, partial disappearance, empty/shrunk full safety and
   );
 });
 test('duplicate IDs and changed pagination/page limit fail without writes', async () => {
+  categories = [{ externalId: '1', name: 'Duplicate' }, { externalId: '1', name: 'Duplicate again' }];
+  assert.equal((await run()).errorCode, 'DUPLICATE_EXTERNAL_ID');
+  categories = [{ externalId: '1', name: 'Source category' }];
   products = [item('a'), item('a')];
   assert.equal((await run()).errorCode, 'DUPLICATE_EXTERNAL_ID');
   products = [item('a'), item('b'), item('c')];
@@ -451,6 +523,59 @@ test('shutdown aborts an active GET sync, records a safe failure and releases it
   await blocked.close();
   assert.equal((await repo().runs(id))[0]?.errorCode, 'SYNC_ABORTED');
   assert.equal((await run()).status, 'SUCCEEDED');
+});
+test('deadline abort is classified separately from process shutdown', async () => {
+  const timed = new CatalogSync(db.pool, {
+    ...source,
+    async products(q) {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      return source.products(q);
+    },
+  }, { ...policy, timeoutMs: 10 });
+  const id = await timed.start({ kind: 'FULL' }, 'test:deadline');
+  await timed.drain();
+  assert.equal((await repo().runs(id))[0]?.errorCode, 'SYNC_TIMEOUT');
+});
+test('transaction statement timeout is classified as a database failure', async () => {
+  await db.pool.query(`
+    CREATE OR REPLACE FUNCTION slow_catalog_batch() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN PERFORM pg_sleep(0.2); RETURN NEW; END $$;
+  `);
+  await db.pool.query('CREATE TRIGGER slow_catalog_batch_trigger BEFORE INSERT OR UPDATE ON supplier_products FOR EACH ROW EXECUTE FUNCTION slow_catalog_batch()');
+  try {
+    const timed = new CatalogSync(db.pool, {
+      ...source,
+      async products(q) { return { page: q.page ?? 1, limit: q.limit ?? 2, total: 1, products: [item('db-timeout')] }; },
+    }, { ...policy, timeoutMs: 100 });
+    const id = await timed.start({ kind: 'PARTIAL' }, 'test:db-timeout');
+    await timed.drain();
+    assert.equal((await repo().runs(id))[0]?.errorCode, 'DB_STATEMENT_TIMEOUT');
+  } finally {
+    await db.pool.query('DROP TRIGGER slow_catalog_batch_trigger ON supplier_products');
+    await db.pool.query('DROP FUNCTION slow_catalog_batch()');
+  }
+});
+test('transaction lock timeout is classified and does not leave a running job', async () => {
+  await db.pool.query("INSERT INTO categories(supplier_category_id,name) VALUES('lock-category','Lock category') ON CONFLICT(supplier_category_id) DO NOTHING");
+  const blocker = await db.pool.connect();
+  await blocker.query('BEGIN');
+  await blocker.query("UPDATE categories SET name='Held lock' WHERE supplier_category_id='lock-category'");
+  try {
+    const locked = new CatalogSync(db.pool, {
+      ...source,
+      async categories() { return [{ externalId: 'lock-category', name: 'Lock category' }]; },
+      async products(q) { return { page: q.page ?? 1, limit: q.limit ?? 2, total: 1, products: [item('lock-product', { categoryId: 'lock-category', categoryName: 'Lock category' })] }; },
+    }, { ...policy, timeoutMs: 100 });
+    const id = await locked.start({ kind: 'PARTIAL' }, 'test:lock-timeout');
+    await locked.drain();
+    assert.equal((await repo().runs(id))[0]?.errorCode, 'DB_LOCK_TIMEOUT');
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+    await db.pool.query("DELETE FROM store_products WHERE supplier_product_id IN (SELECT id FROM supplier_products WHERE supplier_product_id='lock-product')");
+    await db.pool.query("DELETE FROM supplier_products WHERE supplier_product_id='lock-product'");
+    await db.pool.query("DELETE FROM categories WHERE supplier_category_id='lock-category'");
+  }
 });
 test('nonempty suspicious shrink and premature empty pages never commit source changes', async () => {
   products = [item('a')];
