@@ -102,3 +102,32 @@ Quá trình refactor P18 đã thống nhất toàn bộ hệ thống giao diện
    - `next lint`: 0 warnings, 0 errors.
    - `next build`: 16/16 routes biên dịch và xuất bản hoàn hảo.
 
+---
+
+## 4. Audit & Khắc phục Toàn diện Lỗi Co cụm / Tràn Badge trên Toàn ứng dụng
+- **Nguyên nhân gốc rễ**:
+  1. Trên màn hình hẹp (Mobile 390px), các thẻ bảng `<table>` chưa được gán `min-w-[...]` khiến trình duyệt tự động ép các cột lại quá mức.
+  2. Các thẻ `<th>`, `<td>` và thẻ chứa huy hiệu trạng thái (badge pill) thiếu thuộc tính CSS `whitespace-nowrap shrink-0`, khiến nội dung badge (ví dụ: *"ID che một phần"*) bị bẻ dòng thành 3 hàng chữ (*"ID che" / "một" / "phần"*), làm badge `rounded-full` bị biến dạng thành hình tròn/oval méo mó cao hơn 45px.
+  3. `PageHeader.tsx` nhận prop `badge` dạng chuỗi (ví dụ: `"1 người dùng"`) và render văn bản trần không bọc badge pill styling.
+- **Giải pháp áp dụng toàn diện (26 files)**:
+  1. **`PageHeader.tsx`**: Tự động phát hiện `typeof badge === 'string'` và bọc bằng huy hiệu pill tiêu chuẩn `inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200/60 whitespace-nowrap shrink-0`, đồng thời bọc ReactNode với `inline-flex shrink-0 whitespace-nowrap items-center`.
+  2. **`StatusBadge.tsx`**: Đảm bảo tất cả 11 biến thể huy hiệu nghiệp vụ (`BotHealthBadge`, `ComplianceBadge`, `OrderStatusBadge`, `SupplierStockBadge`, `ResolutionStatusBadge`, `RefundStatusBadge`, `OverdueBadge`...) có đầy đủ `whitespace-nowrap shrink-0` ở container và tất cả icon, dot bên trong có `shrink-0`.
+  3. **Bảng dữ liệu Data Tables (`/customers`, `/orders`, `/products`, `/payments`, `/fulfillment`)**:
+     - Bổ sung `min-w-[...]` an toàn (từ `560px` đến `700px`) cho thẻ `<table>` trong vùng `overflow-x-auto`, kích hoạt thanh trượt ngang mượt mà trên di động thay vì ép dẹp các cột.
+     - Toàn bộ `<th>` và các `<td>` chứa nhãn trạng thái/badge/thời gian đều được gán `whitespace-nowrap`.
+     - Huy hiệu PII (`ShieldCheck`) được cố định `inline-flex whitespace-nowrap shrink-0` cùng chữ `whitespace-nowrap`.
+  4. **Các component khác**:
+     - `WalletBalanceCard.tsx`: Huy hiệu Freshness `whitespace-nowrap shrink-0`.
+     - `CustomerDetailDrawer.tsx`, `PaymentDetailDrawer.tsx`, `FulfillmentDetailDrawer.tsx`, `OrderResolutionDrawer.tsx`: Cố định các huy hiệu trạng thái trong tiêu đề Drawer.
+     - `AdminHeader.tsx`: Huy hiệu vai trò tài khoản (`Quyền OWNER`) có `whitespace-nowrap shrink-0`.
+     - `AdminSidebar.tsx`: Huy hiệu số lượng cảnh báo mục menu có `whitespace-nowrap shrink-0`.
+     - `KpiCard.tsx`: Huy hiệu phụ có `whitespace-nowrap shrink-0`.
+     - `LoginForm.tsx`: Huy hiệu `"Admin"` có `inline-flex items-center whitespace-nowrap shrink-0`.
+     - `BotCommandsSection.tsx`, `BotMessagesSection.tsx`, `BotSyncCard.tsx`: Tất cả badge trạng thái lưu/đồng bộ đều có `whitespace-nowrap shrink-0`.
+- **Kết quả nghiệm thu Playwright trên Mobile 390px**:
+  - Huy hiệu tiêu đề `"1 người dùng"`: 92px × 22px (chiều cao chuẩn 1 dòng, `whiteSpace: nowrap`, `flexShrink: 0`).
+  - Huy hiệu PII `"ID che một phần"`: 122px × 22px (chiều cao chuẩn 1 dòng, `whiteSpace: nowrap`, `flexShrink: 0`, bo góc chuẩn `9999px`).
+  - Tiêu đề cột `NGÀY TẠO HỒ SƠ`: Hiển thị thẳng hàng 1 dòng duy nhất.
+  - Tỷ lệ vượt qua kiểm thử: **7/7 routes đạt PASS 100% (0 badge bị vỡ/bị co lại)**.
+
+

@@ -41,6 +41,15 @@
 - **Nguyên nhân**: Trong Tailwind CSS 3, thang đo chiều cao không có class `h-9.5`. Trình duyệt bỏ qua thuộc tính này và chỉ render input theo chiều cao tối thiểu của text line-height.
 - **Khắc phục**: Cập nhật sang class `h-10` (40px) chuẩn, kết hợp `text-sm`, tạo khoảng đệm trên dưới rộng rãi (10px padding), đồng bộ tuyệt đối với chiều cao của nút "Đăng nhập hệ thống" (`h-10 = 40px`). Xác minh thực tế qua Playwright đo đạc chính xác 40px x 334px.
 
+### 6. Lỗi Huy hiệu (Badge) bị chèn ép, bẻ dòng và co cụm trên Màn hình Nhỏ
+- **Triệu chứng**: Trên viewport Mobile 390px, cột "BẢO MẬT" trong bảng khách hàng có huy hiệu "ID che một phần" bị bẻ thành 3 dòng chữ ("ID che" / "một" / "phần"), co lại thành hình tròn dị dạng; tiêu đề cột "NGÀY TẠO HỒ SƠ" bị ngắt thành 2 dòng; huy hiệu đếm "1 người dùng" trong tiêu đề trang hiển thị trần trụi dạng text thường.
+- **Nguyên nhân**: Bảng `<table>` thiếu độ rộng tối thiểu (`min-w-[560px]`); các thẻ `<th>`, `<td>` và thẻ con `<span>` của badge thiếu `whitespace-nowrap shrink-0`; component `PageHeader` chưa bọc string badge bằng pill container.
+- **Khắc phục & Kiểm chứng**:
+  - Đã audit và đồng bộ trên 26 files (shared components, data tables, header, sidebar, drawers).
+  - Bổ sung `min-w-[560px..700px]` vào thẻ `table` kèm vùng cuộn `overflow-x-auto`.
+  - Gán `whitespace-nowrap shrink-0` cho tất cả badge pill và các cell chứa badge.
+  - Chạy kịch bản kiểm thử Playwright trên 7 route: 100% badge duy trì tỷ lệ 1 dòng tiêu chuẩn (chiều cao 22-23px, không có bất kỳ badge nào bị bẻ dòng hoặc vượt quá 30px). PASS 7/7 routes.
+
 ---
 
 ## Bảo toàn Logic Nghiệp vụ & Bảo mật (P08–P17)
