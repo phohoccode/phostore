@@ -75,10 +75,10 @@ services:
           'CMD',
           'node',
           '-e',
-          "fetch('http://127.0.0.1:3001/ready',{signal:AbortSignal.timeout(8000)}).then(async r=>{if(!r.ok) console.error(await r.text()); process.exit(r.ok?0:1)}).catch(e=>{console.error(e?.message||e); process.exit(1)})",
+          "fetch('http://127.0.0.1:3001/ready',{signal:AbortSignal.timeout(12000)}).then(async r=>{if(!r.ok) console.error(await r.text()); process.exit(r.ok?0:1)}).catch(e=>{console.error(e?.message||e); process.exit(1)})",
         ]
       interval: 10s
-      timeout: 10s
+      timeout: 15s
       retries: 6
       start_period: 30s
     networks: [internal]
