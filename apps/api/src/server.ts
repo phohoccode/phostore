@@ -205,7 +205,20 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     try {
       await boundedCheck(databaseCheck, timeoutMs);
       return { status: 'ready', database: 'available', requestId: request.id };
-    } catch {
+    } catch (error) {
+      const code =
+        error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+          ? error.code
+          : undefined;
+      const message = error instanceof Error ? error.message : '';
+      const reason =
+        code ||
+        (['DB_SCHEMA_NOT_READY', 'SELF_SIGNED_CERT_IN_CHAIN', 'ECONNREFUSED', 'ETIMEDOUT'].includes(
+          message,
+        )
+          ? message
+          : 'unavailable');
+      request.log.warn({ reason }, 'API readiness check failed');
       return reply
         .code(503)
         .send({ status: 'not_ready', database: 'unavailable', requestId: request.id });

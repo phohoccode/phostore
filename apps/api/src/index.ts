@@ -132,8 +132,14 @@ try {
     }),
   );
   await app.listen({ port, host: env.API_HOST });
-} catch {
-  app.log.error({ code: startupFailureCode }, 'API startup failed');
-  await app.close();
+} catch (error: unknown) {
+  app.log.error({ err: error, code: startupFailureCode }, 'API startup failed');
+
+  try {
+    await app.close();
+  } catch (closeError) {
+    app.log.error({ err: closeError }, 'API shutdown failed');
+  }
+
   process.exitCode = 1;
 }

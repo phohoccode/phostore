@@ -1,0 +1,16 @@
+# Mount the Supabase PostgreSQL Root CA into every runtime that can open a DB
+# connection. Keep the certificate outside the image and repository.
+# Set SUPABASE_CA_HOST_FILE to an absolute VPS path before running Compose.
+services:
+  api:
+    volumes:
+      - ${SUPABASE_CA_HOST_FILE:?set SUPABASE_CA_HOST_FILE}:/run/secrets/supabase-root.crt:ro
+  admin:
+    volumes:
+      - ${SUPABASE_CA_HOST_FILE:?set SUPABASE_CA_HOST_FILE}:/run/secrets/supabase-root.crt:ro
+  worker:
+    volumes:
+      - ${SUPABASE_CA_HOST_FILE:?set SUPABASE_CA_HOST_FILE}:/run/secrets/supabase-root.crt:ro
+  bot:
+    volumes:
+      - ${SUPABASE_CA_HOST_FILE:?set SUPABASE_CA_HOST_FILE}:/run/secrets/supabase-root.crt:ro

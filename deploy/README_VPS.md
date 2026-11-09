@@ -35,6 +35,8 @@ Set the same release ID inside the private file; shell variables override Compos
 
 Required names: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SESSION_ENCRYPTION_KEY_BASE64`, `ADMIN_ALLOWED_ORIGINS`. Later approved capabilities require Bot/callback/supplier/payOS credentials and historical fulfillment keys. Values remain outside Git. `ADMIN_API_ORIGIN=http://api:3001` is server-only; browsers use the same-origin BFF. Customer and Admin origins must be exact HTTPS origins. `SUPABASE_URL` is Auth, not database routing.
 
+For Supabase TLS verification, store the downloaded Root CA at `/etc/sumistore/prod-ca-2021.crt`, set `SUPABASE_CA_HOST_FILE` to that host path, and use `sslmode=verify-full&sslrootcert=%2Frun%2Fsecrets%2Fsupabase-root.crt` in `DATABASE_URL`. The `deploy/compose.supabase-ca.yml` override mounts the CA read-only into API, Admin, Worker and Bot. The certificate is never baked into an image.
+
 Initially keep payment/purchase **disabled**, polling/consent/bootstrap **false**, and maintenance **true**. DB settings can override maintenance, so inspect settings before future activation. No legacy `SALES_ENABLED`, `PAYOS_LIVE_ENABLED` or `LOCAL_DATABASE_URL`.
 
 ## Keys, build and configuration
@@ -46,7 +48,8 @@ Compose file secrets are read-only bind mounts, not encrypted secret storage. Lo
 ```bash
 # Set FULFILLMENT_KEYRING_HOST_FILE in the private env file.
 export FULFILLMENT_KEYRING_HOST_FILE=/etc/sumistore/fulfillment-keyring.json
-dc() { docker compose --env-file "$SUMISTORE_ENV_FILE" -f compose.production.yml -f deploy/compose.keyring.yml "$@"; }
+export SUPABASE_CA_HOST_FILE=/etc/sumistore/prod-ca-2021.crt
+dc() { docker compose --env-file "$SUMISTORE_ENV_FILE" -f compose.production.yml -f deploy/compose.supabase-ca.yml -f deploy/compose.keyring.yml "$@"; }
 # Omit the keyring override if ZIP/fulfillment is intentionally disabled and no keys exist.
 dc config --quiet
 dc --profile bot build --no-cache
