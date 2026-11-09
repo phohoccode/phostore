@@ -100,9 +100,9 @@ export function CustomerDetailDrawer({
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900">Chi tiết khách hàng</h3>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                      <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                      <span>
+                    <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 text-[11px] font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                      <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                      <span className="whitespace-nowrap">
                         {identityState === 'REDACTED' ? 'PII Đã ẩn' : 'ID đã che một phần'}
                       </span>
                     </span>

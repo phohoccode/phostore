@@ -58,7 +58,15 @@ export function PageHeader({
           <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
             {title}
           </h1>
-          {badge}
+          {badge && (
+            typeof badge === 'string' ? (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200/60 whitespace-nowrap shrink-0">
+                {badge}
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 whitespace-nowrap items-center">{badge}</span>
+            )
+          )}
           {subtitle && (
             <p className="w-full text-xs text-slate-500 font-normal sm:w-auto sm:border-l sm:border-slate-200 sm:pl-2.5">
               {subtitle}

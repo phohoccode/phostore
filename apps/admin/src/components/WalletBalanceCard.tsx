@@ -61,11 +61,11 @@ export function WalletBalanceCard({
               <h3 className="text-sm font-bold text-slate-900">Ví SumiStore</h3>
               {/* Freshness Status Badge */}
               <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
+                className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
                 title={meta.description}
               >
-                <span className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} />
-                {meta.label}
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} />
+                <span>{meta.label}</span>
               </span>
             </div>
             <p className="text-xs text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">

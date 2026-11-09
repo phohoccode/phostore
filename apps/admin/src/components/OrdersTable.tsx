@@ -158,7 +158,7 @@ export function OrdersTable({
                 <span>{tab.label}</span>
                 {tab.badge !== undefined && tab.badge > 0 && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
                       isActive ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-800'
                     }`}
                   >
@@ -199,17 +199,17 @@ export function OrdersTable({
           {/* Desktop Table View */}
           <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+              <table className="w-full min-w-[700px] text-left text-xs">
+                <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
                   <tr>
-                    <th scope="col" className="py-2.5 px-3.5">Mã đơn</th>
-                    <th scope="col" className="py-2.5 px-3.5">Khách hàng</th>
-                    <th scope="col" className="py-2.5 px-3.5">Sản phẩm</th>
-                    <th scope="col" className="py-2.5 px-3.5 text-center">SL</th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
+                    <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">SL</th>
                     <th
                       scope="col"
                       aria-sort={activeSortField === 'amountVnd' ? (activeSortAsc ? 'ascending' : 'descending') : 'none'}
-                      className="py-2.5 px-3.5 cursor-pointer hover:text-slate-800"
+                      className="py-2.5 px-3.5 cursor-pointer hover:text-slate-800 whitespace-nowrap"
                     >
                       <button type="button" className="flex items-center gap-1 uppercase" onClick={() => {
                         const nextAsc = activeSortField === 'amountVnd' ? !activeSortAsc : false;
@@ -219,11 +219,11 @@ export function OrdersTable({
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th scope="col" className="py-2.5 px-3.5">Trạng thái</th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái</th>
                     <th
                       scope="col"
                       aria-sort={activeSortField === 'createdAt' ? (activeSortAsc ? 'ascending' : 'descending') : 'none'}
-                      className="py-2.5 px-3.5 cursor-pointer hover:text-slate-800"
+                      className="py-2.5 px-3.5 cursor-pointer hover:text-slate-800 whitespace-nowrap"
                     >
                       <button type="button" className="flex items-center gap-1 uppercase" onClick={() => {
                         const nextAsc = activeSortField === 'createdAt' ? !activeSortAsc : false;
@@ -233,7 +233,7 @@ export function OrdersTable({
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th scope="col" className="py-2.5 px-3.5 text-right">Chi tiết</th>
+                    <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Chi tiết</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -333,12 +333,12 @@ export function OrdersTable({
                     : 'border-slate-200'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="font-mono text-xs font-bold text-brand-700">
                       {order.publicCode}
                     </span>
-                    <span className="ml-2 text-[10px] text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200">
+                    <span className="text-[10px] text-amber-700 bg-amber-50 px-1 py-0.5 rounded border border-amber-200 whitespace-nowrap shrink-0">
                       {order.paymentChannel || 'Chưa xác định'}{order.paymentMode === 'TEST' ? ' (Kiểm thử)' : ''}
                     </span>
                   </div>

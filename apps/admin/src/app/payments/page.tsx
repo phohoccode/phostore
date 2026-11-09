@@ -359,15 +359,15 @@ function PaymentsContent() {
             ) : (
               <div className="space-y-4">
                 <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200 shadow-subtle">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full min-w-[640px] text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider">
-                        <th scope="col" className="py-2.5 px-3.5">Mã đơn</th>
-                        <th scope="col" className="py-2.5 px-3.5">Sản phẩm</th>
-                        <th scope="col" className="py-2.5 px-3.5 text-right">Số tiền</th>
-                        <th scope="col" className="py-2.5 px-3.5">Trạng thái</th>
-                        <th scope="col" className="py-2.5 px-3.5">Thời gian</th>
-                        <th scope="col" className="py-2.5 px-3.5 text-right">Thao tác</th>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap">
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
+                        <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Số tiền</th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái</th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời gian</th>
+                        <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">

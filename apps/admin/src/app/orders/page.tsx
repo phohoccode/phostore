@@ -300,7 +300,7 @@ function OrdersContent() {
             <span>Tất cả đơn hàng</span>
             {!isLoading && (
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
                   activeTab === 'orders'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-100 text-slate-600'
@@ -324,7 +324,7 @@ function OrdersContent() {
             <span>Đơn cần xử lý & Hoàn tiền</span>
             {resolutionTotalCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
                   activeTab === 'resolutions'
                     ? 'bg-white/20 text-white'
                     : 'bg-amber-100 text-amber-800'

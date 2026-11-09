@@ -55,15 +55,15 @@ export function OrderResolutionsTable({
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-subtle overflow-hidden">
       {/* Desktop Table View */}
       <div className="hidden md:block overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full min-w-[700px] text-left border-collapse">
           <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              <th scope="col" className="py-2.5 px-3.5">Mã đơn</th>
-              <th scope="col" className="py-2.5 px-3.5">Sản phẩm</th>
-              <th scope="col" className="py-2.5 px-3.5">Số tiền đã trả</th>
-              <th scope="col" className="py-2.5 px-3.5">Thời điểm</th>
-              <th scope="col" className="py-2.5 px-3.5">Trạng thái xử lý</th>
-              <th scope="col" className="py-2.5 px-3.5 text-right">Thao tác</th>
+            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Số tiền đã trả</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời điểm</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái xử lý</th>
+              <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs">
@@ -145,7 +145,7 @@ export function OrderResolutionsTable({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
                   <ResolutionStatusBadge status={item.resolutionState} />
                   {item.slaOverdue && <OverdueBadge />}
                 </div>

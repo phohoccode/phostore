@@ -368,25 +368,25 @@ export default function DashboardOverviewPage() {
 
               {/* Right Col: System Health & Status */}
               <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
                   <div className="flex items-center gap-2">
-                    <Bot className="w-4 h-4 text-brand-600" />
+                    <Bot className="w-4 h-4 text-brand-600 shrink-0" />
                     <h3 className="text-sm font-semibold text-slate-800">Trạng thái Vận hành</h3>
                   </div>
                   <BotHealthBadge status={overview.botHealth} />
                 </div>
 
                 <div className="space-y-3 text-xs">
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
                     <span className="text-slate-600 font-medium">Worker Background</span>
-                    <span className="font-semibold text-slate-800">
+                    <span className="font-semibold text-slate-800 whitespace-nowrap shrink-0">
                       {overview.botHealth === 'ONLINE' ? 'Đang hoạt động' : 'Chưa có tín hiệu'}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
                     <span className="text-slate-600 font-medium">Cổng thanh toán QR</span>
-                    <span className="font-semibold text-brand-700 bg-emerald-50/70 px-2 py-0.5 rounded border border-emerald-100 text-[11px]">
+                    <span className="font-semibold text-brand-700 bg-emerald-50/70 px-2 py-0.5 rounded border border-emerald-100 text-[11px] whitespace-nowrap shrink-0">
                       {paymentMode === 'LIVE'
                         ? 'Đang hoạt động'
                         : paymentMode === 'TEST'
@@ -397,9 +397,9 @@ export default function DashboardOverviewPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
                     <span className="text-slate-600 font-medium">Đối tác SumiStore</span>
-                    <span className="font-semibold text-slate-700 bg-emerald-50/70 border-emerald-100 px-2 py-0.5 rounded border text-[11px]">
+                    <span className="font-semibold text-slate-700 bg-emerald-50/70 border-emerald-100 px-2 py-0.5 rounded border text-[11px] whitespace-nowrap shrink-0">
                       {supplierHealth === 'ONLINE'
                         ? 'Đã kết nối'
                         : supplierHealth === 'DEGRADED'

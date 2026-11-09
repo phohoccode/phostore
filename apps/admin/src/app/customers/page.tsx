@@ -224,14 +224,14 @@ export default function CustomersPage() {
 
             {/* Table */}
             <div className="overflow-x-auto rounded-xl bg-white border border-slate-200 shadow-xs">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[560px] text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider">
-                    <th className="py-2.5 px-3.5">Khách hàng</th>
-                    <th className="py-2.5 px-3.5">Bảo mật</th>
-                    <th className="py-2.5 px-3.5 text-center">Số đơn</th>
-                    <th className="py-2.5 px-3.5 text-right">Tổng chi tiêu</th>
-                    <th className="py-2.5 px-3.5">Ngày tạo hồ sơ</th>
+                  <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap">
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Bảo mật</th>
+                    <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Số đơn</th>
+                    <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Tổng chi tiêu</th>
+                    <th className="py-2.5 px-3.5 whitespace-nowrap">Ngày tạo hồ sơ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -248,7 +248,7 @@ export default function CustomersPage() {
                       tabIndex={0}
                       className="hover:bg-slate-50/70 focus-visible:bg-slate-50/80 focus-visible:outline-hidden transition-colors cursor-pointer"
                     >
-                      <td className="py-2.5 px-3.5 font-medium text-slate-900">
+                      <td className="py-2.5 px-3.5 font-medium text-slate-900 whitespace-nowrap">
                         {c.customerLabel}
                         {c.username && (
                           <div className="text-[11px] font-mono font-normal text-slate-500 mt-0.5">
@@ -261,23 +261,23 @@ export default function CustomersPage() {
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-3.5">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-full">
-                          <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                          <span>
+                      <td className="py-2.5 px-3.5 whitespace-nowrap">
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-full">
+                          <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                          <span className="whitespace-nowrap">
                             {c.identityState === 'REDACTED' ? 'PII đã ẩn' : 'ID che một phần'}
                           </span>
                         </span>
                       </td>
-                      <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 font-mono tabular-nums">
+                      <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 font-mono tabular-nums whitespace-nowrap">
                         {c.totalOrders}
                       </td>
-                      <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 font-mono tabular-nums">
+                      <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 font-mono tabular-nums whitespace-nowrap">
                         {formatCurrencyVnd(c.totalSpentVnd, 'Chưa xác định')}
                       </td>
                       <td className="py-2.5 px-3.5 text-slate-500 text-[11px] font-mono tabular-nums whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-slate-400" />
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                          <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                           <span>{formatShortDateTimeVi(c.lastOrderAt)}</span>
                         </span>
                       </td>

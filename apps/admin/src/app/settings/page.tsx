@@ -222,17 +222,17 @@ export default function SettingsPage() {
                         Cho phép khách tạo đơn và thanh toán trên Bot.
                       </p>
                     </div>
-                    <div>
+                    <div className="shrink-0">
                       {flags.paymentRuntimeMode === 'test' ||
                       flags.paymentRuntimeMode === 'live' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Đang bật
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Đang bật</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                          <XCircle className="w-3.5 h-3.5 text-slate-400" />
-                          Đang tắt
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                          <XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>Đang tắt</span>
                         </span>
                       )}
                     </div>
@@ -281,16 +281,16 @@ export default function SettingsPage() {
                         Gửi yêu cầu mua và trừ số dư ví SumiStore đối tác.
                       </p>
                     </div>
-                    <div>
+                    <div className="shrink-0">
                       {flags.purchaseRuntimeMode === 'live' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Đang bật
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Đang bật</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                          <Lock className="w-3.5 h-3.5 text-rose-600" />
-                          Chưa bật mua hàng thật
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                          <Lock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          <span>Chưa bật mua hàng thật</span>
                         </span>
                       )}
                     </div>
@@ -308,16 +308,16 @@ export default function SettingsPage() {
                         Thu tiền qua payOS. Hàng số trên Telegram tuân thủ chính sách Telegram Stars.
                       </p>
                     </div>
-                    <div>
+                    <div className="shrink-0">
                       {flags.paymentRuntimeMode === 'live' ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Đang bật
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Đang bật</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                          Chưa bật thanh toán thật
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span>Chưa bật thanh toán thật</span>
                         </span>
                       )}
                     </div>
@@ -333,16 +333,16 @@ export default function SettingsPage() {
                       </div>
                       <p className="text-xs text-slate-500">Lắng nghe và nhận tin nhắn Telegram.</p>
                     </div>
-                    <div>
+                    <div className="shrink-0">
                       {flags.botPollingEnabled ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Đang bật
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Đang bật</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                          <XCircle className="w-3.5 h-3.5 text-slate-400" />
-                          Đang tắt
+                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                          <XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>Đang tắt</span>
                         </span>
                       )}
                     </div>

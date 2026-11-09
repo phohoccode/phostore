@@ -106,8 +106,8 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
             Tải sản phẩm của bạn
           </h3>
         </div>
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-          <ShieldCheck className="w-3 h-3 text-emerald-600" />
+        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
+          <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
           <span>Sẵn sàng</span>
         </span>
       </div>

@@ -111,7 +111,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
               <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
               <div className="flex items-center justify-between w-full">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-base font-bold text-slate-900">
                       Chi tiết thanh toán payOS
                     </h3>

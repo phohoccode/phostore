@@ -139,7 +139,7 @@ export function LoginForm() {
                 <span className="font-bold text-sm text-slate-900 tracking-tight">
                   SumiStore
                 </span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/80">
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200/80 inline-flex items-center whitespace-nowrap shrink-0">
                   Admin
                 </span>
               </div>

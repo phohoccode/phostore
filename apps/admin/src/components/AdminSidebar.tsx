@@ -187,7 +187,7 @@ export function AdminSidebar({
                 </div>
                 {item.badge ? (
                   <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${item.badgeColor}`}
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${item.badgeColor}`}
                   >
                     {item.badge}
                   </span>

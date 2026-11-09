@@ -371,21 +371,21 @@ export default function ProductsPage() {
             ...prev,
             status: 'success',
             lastSyncedAt: run.completedAt,
-            message: `Đồng bộ ho?n tất: ${run.productsWritten} sản phẩm đ? cập nhật.`,
+            message: `Đồng bộ hoàn tất: ${run.productsWritten} sản phẩm đã cập nhật.`,
           }));
           if (loaded && stats)
             notifications.success(
               'catalogSync',
-              `${run.productsWritten} sản phẩm đ? được cập nhật.`,
+              `${run.productsWritten} sản phẩm đã được cập nhật.`,
               activeToastId,
             );
           else {
             notifications.dismiss(activeToastId);
             notifications.warning(
-              'Đồng bộ đ? ho?n tất',
-              'Chưa tải lại được đầy đủ dữ liệu m?n hình. H?y tải lại trang để kiểm tra.',
+              'Đồng bộ đã hoàn tất',
+              'Chưa tải lại được đầy đủ dữ liệu màn hình. Hãy tải lại trang để kiểm tra.',
             );
-            setMetadataError('Đ? đồng bộ nhưng chưa tải lại được đầy đủ dữ liệu.');
+            setMetadataError('Đã đồng bộ nhưng chưa tải lại được đầy đủ dữ liệu.');
           }
         } catch (error) {
           fail(error, activeToastId);
@@ -809,34 +809,34 @@ export default function ProductsPage() {
                 {/* Desktop Table View */}
                 <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+                    <table className="w-full min-w-[700px] text-left text-xs">
+                      <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
                         <tr>
-                          <th scope="col" className="py-2.5 px-3.5">
+                          <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                             Tên sản phẩm
                           </th>
-                          <th scope="col" className="py-2.5 px-3.5">
+                          <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                             Danh mục
                           </th>
-                          <th scope="col" className="py-2.5 px-3.5">
+                          <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                             <span className="flex items-center gap-1" title="Chỉ admin xem">
                               <span>Giá vốn</span>
-                              <Lock className="w-3 h-3 text-slate-400" />
+                              <Lock className="w-3 h-3 text-slate-400 shrink-0" />
                             </span>
                           </th>
-                          <th scope="col" className="py-2.5 px-3.5">
+                          <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                             Giá bán Bot
                           </th>
-                          <th scope="col" className="py-2.5 px-3.5">
+                          <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                             Lãi gộp (VND / %)
                           </th>
-                          <th scope="col" className="py-2.5 px-3.5 text-center">
+                          <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">
                             Nguồn hàng
                           </th>
-                          <th scope="col" className="py-2.5 px-3.5">
+                          <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                             Kinh doanh
                           </th>
-                          <th scope="col" className="py-2.5 px-3.5 text-right">
+                          <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">
                             Tác vụ
                           </th>
                         </tr>
@@ -949,33 +949,33 @@ export default function ProductsPage() {
                               {/* Owner Status */}
                               <td className="py-2.5 px-3.5 whitespace-nowrap">
                                 {isUnpriced ? (
-                                  <span className="px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-300">
+                                  <span className="inline-flex whitespace-nowrap shrink-0 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-300">
                                     Chờ đặt giá
                                   </span>
                                 ) : product.isPublished ? (
                                   product.effectiveSellable === false ? (
                                     <span
                                       title="Chủ shop đang bật bán nhưng nguồn hàng tạm dừng hoặc hết"
-                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200"
+                                      className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200"
                                     >
-                                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-amber-500" />
                                       <span>Đang bán (Tạm ngừng do nguồn)</span>
                                     </span>
                                   ) : (
                                     <span
                                       title="Đang mở bán trên bot"
-                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200"
+                                      className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200"
                                     >
-                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
                                       <span>Đang bán</span>
                                     </span>
                                   )
                                 ) : (
                                   <span
                                     title="Chủ shop đã tắt bán"
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200"
+                                    className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200"
                                   >
-                                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                                    <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-slate-400" />
                                     <span>Tắt bán</span>
                                   </span>
                                 )}
@@ -1086,7 +1086,7 @@ export default function ProductsPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 mb-1 inline-block">
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 mb-1 inline-block whitespace-nowrap shrink-0">
                               {product.categoryName}
                             </span>
                             <h4 className="text-sm font-bold text-slate-900 leading-snug break-all">
@@ -1099,7 +1099,7 @@ export default function ProductsPage() {
                             )}
                           </div>
                           {isUnpriced ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap shrink-0">
                               Chưa đặt giá
                             </span>
                           ) : (

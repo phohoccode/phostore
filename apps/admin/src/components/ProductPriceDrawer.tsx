@@ -315,13 +315,13 @@ export function ProductPriceDrawer({
                   {formatCurrencyVnd(cost, 'Chưa xác định')}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+              <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 gap-2">
                 <span className="text-slate-500">Tồn kho khả dụng từ nguồn:</span>
                 <span className="font-semibold text-slate-700">
                   {product.availableStock !== null ? `${product.availableStock} sản phẩm` : 'Chưa xác minh'}
                 </span>
               </div>
-              <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100">
+              <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 gap-2">
                 <span className="text-slate-500">Trạng thái nguồn hàng:</span>
                 <SupplierStockBadge
                     stale={product.warnings?.includes('SUPPLIER_DATA_STALE') || Boolean(product.supplierAvailability?.checkedAt && product.lastSyncedAt && Date.parse(product.supplierAvailability.checkedAt) >= Date.parse(product.lastSyncedAt) && product.supplierAvailability.freshness === 'STALE')}

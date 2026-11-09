@@ -220,8 +220,8 @@ export function AdminHeader({
               <div className="px-3 py-2 border-b border-slate-100">
                 <p className="text-xs font-semibold text-slate-800 truncate">{user?.name || 'Quản trị viên'}</p>
                 <p className="text-[11px] text-slate-500 truncate">{user?.email}</p>
-                <div className="mt-1.5 flex items-center gap-1 text-[10px] text-brand-700 font-medium bg-brand-50 px-2 py-0.5 rounded-full w-fit border border-brand-200/60">
-                  <ShieldCheck className="w-3 h-3" />
+                <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-brand-700 font-medium bg-brand-50 px-2 py-0.5 rounded-full w-fit border border-brand-200/60 whitespace-nowrap shrink-0">
+                  <ShieldCheck className="w-3 h-3 shrink-0" />
                   <span>Quyền {user?.role}</span>
                 </div>
               </div>

@@ -77,9 +77,9 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
 
         {/* Status Badge */}
         <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${meta.badgeClass}`}
+          className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${meta.badgeClass}`}
         >
-          <span className={`w-2 h-2 rounded-full ${meta.dotClass}`} />
+          <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`} />
           <span>{order.statusLabel || meta.label}</span>
         </span>
       </div>

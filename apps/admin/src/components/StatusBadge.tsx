@@ -118,7 +118,7 @@ export function BotHealthBadge({ status, showDot = true, className = '' }: BotHe
   return (
     <span
       title={meta.description}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${meta.badgeClass} ${className}`}
     >
       {showDot && (
         <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`} aria-hidden="true" />
@@ -192,7 +192,7 @@ export function ComplianceBadge({
   return (
     <span
       title={meta.description}
-      className={`inline-flex whitespace-nowrap items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${meta.badgeClass} ${className}`}
+      className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${meta.badgeClass} ${className}`}
     >
       <AlertOctagon className="w-3.5 h-3.5 text-amber-700 shrink-0" />
       <span>{meta.badge}</span>
