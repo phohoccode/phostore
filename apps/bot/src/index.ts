@@ -134,6 +134,23 @@ try {
     rateLimit: new UserRateLimit(env.BOT_RATE_LIMIT_PER_MINUTE),
   });
 } catch (error) {
+  const message = error instanceof Error ? error.message : '';
+  const errorCode =
+    error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : undefined;
+  const diagnostic =
+    errorCode ||
+    (message.startsWith('Invalid configuration:') ? message : undefined) ||
+    ([
+      'DB_CONFIG_INVALID',
+      'DB_SCHEMA_OUTDATED',
+      'SELF_SIGNED_CERT_IN_CHAIN',
+      'ECONNREFUSED',
+      'ETIMEDOUT',
+    ].includes(message)
+      ? message
+      : undefined);
   console.error(
     JSON.stringify({
       service: 'bot',
@@ -143,7 +160,8 @@ try {
           ? error.message
           : error instanceof Error && error.message === 'DB_SCHEMA_OUTDATED'
             ? 'DB_SCHEMA_OUTDATED: run pnpm db:where, then pnpm db:migrate before starting the Bot'
-            : 'Check local DB, test allowlist, callback secret, polling mode and credentials locally',
+            : diagnostic ||
+              'Check local DB, test allowlist, callback secret, polling mode and credentials locally',
     }),
   );
   process.exitCode = 1;

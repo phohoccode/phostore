@@ -100,6 +100,7 @@ services:
       APP_ENV: ${APP_ENV:-production}
       HOSTNAME: 0.0.0.0
       PORT: 3000
+      READY_TIMEOUT_MS: ${READY_TIMEOUT_MS:-5000}
       ADMIN_API_ORIGIN: http://api:3001
       CUSTOMER_WEB_BASE_URL: ${CUSTOMER_WEB_BASE_URL:?set CUSTOMER_WEB_BASE_URL}
       INTERNAL_API_BASE_URL: http://api:3001
@@ -126,10 +127,10 @@ services:
           'CMD',
           'node',
           '-e',
-          "fetch('http://127.0.0.1:3000/api/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+          "fetch('http://127.0.0.1:3000/api/ready',{signal:AbortSignal.timeout(12000)}).then(async r=>{if(!r.ok) console.error(await r.text()); process.exit(r.ok?0:1)}).catch(e=>{console.error(e?.message||e); process.exit(1)})",
         ]
       interval: 10s
-      timeout: 5s
+      timeout: 15s
       retries: 6
     networks: [internal]
 
