@@ -106,7 +106,7 @@ export const envSchema = z
     WORKER_HEARTBEAT_SECONDS: intFromEnv(15),
     CUSTOMER_LINK_TTL_SECONDS: intFromEnv(300),
     API_PORT: intFromEnv(3001),
-    READY_TIMEOUT_MS: intFromEnv(1500),
+    READY_TIMEOUT_MS: intFromEnv(5000),
   })
   .superRefine((env, ctx) => {
     const bounds: [string, number, number, number][] = [

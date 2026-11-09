@@ -28,9 +28,17 @@ try {
   );
   const migration = await pool
     .query<{ version: string | null }>(
-      `SELECT (SELECT version FROM schema_migrations ORDER BY applied_at DESC LIMIT 1) AS version`,
+      `SELECT version FROM public.schema_migrations ORDER BY applied_at DESC LIMIT 1`,
     )
-    .catch(() => ({ rows: [{ version: null }] }));
+    .catch(() => ({ rows: [] as { version: string | null }[] }));
+  if (!migration.rows[0]) {
+    const nativeMigration = await pool
+      .query<{ version: string | null }>(
+        `SELECT lpad(version,4,'0') AS version FROM supabase_migrations.schema_migrations ORDER BY version DESC LIMIT 1`,
+      )
+      .catch(() => ({ rows: [] as { version: string | null }[] }));
+    if (nativeMigration.rows[0]) migration.rows.push(nativeMigration.rows[0]);
+  }
   const tables = await pool.query<{ adminUsers: boolean; storeProducts: boolean }>(
     `SELECT to_regclass('public.admin_users') IS NOT NULL AS "adminUsers",
             to_regclass('public.store_products') IS NOT NULL AS "storeProducts"`,

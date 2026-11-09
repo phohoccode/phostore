@@ -26,6 +26,12 @@ function migrationManifest() {
   })());
 }
 
+function migrationVersionName(version: string): { version: string; name: string } {
+  const match = /^(\d{4})_(.+)\.sql$/.exec(version);
+  if (!match) throw new Error('DB_SCHEMA_NOT_READY');
+  return { version: match[1]!, name: match[2]! };
+}
+
 /** Read-only, scoped to the selected schema, bounded and single-flight. No migrations at startup. */
 export function createDatabaseReadiness(
   pool: Pool,
@@ -44,14 +50,44 @@ export function createDatabaseReadiness(
         const required = await migrationManifest();
         const schema = (await c.query('SELECT current_schema() AS name')).rows[0]?.name as string;
         if (!schema || !/^[A-Za-z0-9_]+$/.test(schema)) throw new Error();
-        const rows = (await c.query(`SELECT version,checksum FROM "${schema}".schema_migrations`))
-          .rows;
-        for (const file of required) {
-          const actual = rows.find((r) => r.version === file.version)?.checksum;
-          const historical =
-            file.version === '0026_p17_order_resolution.sql' &&
-            actual === '1892268ea5909f0d712d9baa596ad4eb3eff8cc2e335b8f80e19ab5f53f606a0';
-          if (actual !== file.checksum && !historical) throw new Error();
+        const publicLedger = (
+          await c.query(`SELECT to_regclass(format('%I.schema_migrations', $1::text)) IS NOT NULL AS present`, [
+            schema,
+          ])
+        ).rows[0]?.present;
+        if (publicLedger) {
+          const rows = (await c.query(`SELECT version,checksum FROM "${schema}".schema_migrations`))
+            .rows;
+          for (const file of required) {
+            const actual = rows.find((r) => r.version === file.version)?.checksum;
+            const historical =
+              file.version === '0026_p17_order_resolution.sql' &&
+              actual === '1892268ea5909f0d712d9baa596ad4eb3eff8cc2e335b8f80e19ab5f53f606a0';
+            if (actual !== file.checksum && !historical) throw new Error();
+          }
+        } else {
+          // Supabase Dashboard/CLI records applied migrations in its native
+          // ledger. Accept that ledger after validating the complete ordered
+          // version/name set; no migration SQL is rerun at startup.
+          const nativeLedger = (
+            await c.query(
+              `SELECT to_regclass('supabase_migrations.schema_migrations') IS NOT NULL AS present`,
+            )
+          ).rows[0]?.present;
+          if (!nativeLedger) throw new Error();
+          const rows = (
+            await c.query('SELECT version,name FROM supabase_migrations.schema_migrations ORDER BY version')
+          ).rows;
+          if (rows.length !== required.length) throw new Error();
+          for (const [index, file] of required.entries()) {
+            const expected = migrationVersionName(file.version);
+            const actual = rows[index];
+            if (
+              String(actual?.version ?? '').padStart(4, '0') !== expected.version ||
+              actual?.name !== expected.name
+            )
+              throw new Error();
+          }
         }
         const invariant = (
           await c.query(`SELECT
