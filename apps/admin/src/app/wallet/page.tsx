@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Clock, Info, ExternalLink } from 'lucide-react';
+import { RotateCcw, Clock, ExternalLink } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { WalletBalanceCard } from '@/components/WalletBalanceCard';
@@ -92,10 +92,10 @@ export default function WalletPage() {
               type="button"
               onClick={refreshWallet}
               disabled={isRefreshing}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-xs disabled:opacity-50"
             >
-              <Clock
-                className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin' : ''}`}
+              <RotateCcw
+                className={`w-3.5 h-3.5 text-slate-500 ${isRefreshing ? 'animate-spin text-brand-600' : ''}`}
               />
               <span>{isRefreshing ? 'Đang kiểm tra...' : 'Kiểm tra lại số dư'}</span>
             </button>
@@ -115,42 +115,37 @@ export default function WalletPage() {
 
         {/* Real Wallet Balance Card */}
         {!isLoading && !error && wallet && (
-          <div className="space-y-6">
-            <WalletBalanceCard
-              wallet={wallet}
-              onRefresh={refreshWallet}
-              isRefreshing={isRefreshing}
-            />
+          <div className="space-y-5">
+            <WalletBalanceCard wallet={wallet} />
 
-            {/* Transactions Notice */}
-            <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4">
+            {/* Partner Statement & History Card */}
+            <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-slate-500" />
-                  <h4 className="text-sm font-semibold text-slate-800">Lịch sử số dư</h4>
+                  <h4 className="text-sm font-semibold text-slate-900">Lịch sử số dư & Sao kê giao dịch</h4>
                 </div>
-                <span className="text-[11px] font-medium text-slate-400">SumiStore</span>
+                <span className="text-[11px] font-medium text-slate-400 font-mono">sumistore.me</span>
               </div>
 
-              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-600 space-y-2">
-                <div className="flex items-center gap-2 font-semibold text-slate-700">
-                  <Info className="w-4 h-4 text-brand-600 shrink-0" />
-                  <span>Chưa có lịch sử giao dịch.</span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
+                <div className="space-y-1 text-slate-600 max-w-xl">
+                  <p className="font-medium text-slate-700">
+                    Chi tiết nạp tiền, hoàn tiền và đối soát giao dịch gốc được quản lý trên cổng đối tác.
+                  </p>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    API kết nối hiện đồng bộ số dư tức thời sau mỗi lần mua sỉ tự động. Để xem danh sách sao kê ngân hàng đầy đủ, vui lòng truy cập cổng SumiStore.
+                  </p>
                 </div>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  API đối tác hiện chỉ cung cấp số dư tức thời. Xem sao kê tại cổng SumiStore.
-                </p>
-                <div className="pt-2">
-                  <a
-                    href="https://sumistore.me"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-brand-600 hover:text-brand-700 transition-colors shadow-2xs"
-                  >
-                    <span>Mở SumiStore</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                </div>
+                <a
+                  href="https://sumistore.me"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors shadow-xs shrink-0"
+                >
+                  <span>Mở cổng SumiStore</span>
+                  <ExternalLink className="w-3.5 h-3.5 text-slate-300" />
+                </a>
               </div>
             </div>
           </div>

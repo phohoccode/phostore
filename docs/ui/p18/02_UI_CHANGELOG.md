@@ -82,9 +82,16 @@ Quá trình refactor P18 đã thống nhất toàn bộ hệ thống giao diện
 - **`apps/admin/src/app/customers/page.tsx` (Khách hàng)**:
   - Tích hợp `PageHeader` hiển thị tổng số hồ sơ người dùng.
   - Đồng bộ bảng dữ liệu khách hàng: padding `py-2.5 px-3.5`, số đơn và tổng chi tiêu dùng `font-mono tabular-nums`, nhãn Telegram username có tiền tố `@`.
-- **`apps/admin/src/app/wallet/page.tsx` (Ví Đối tác SumiStore)**:
-  - Tích hợp `PageHeader` kèm nút Làm mới số dư.
-  - Cải tiến card số dư khả dụng với tiền tệ Việt Nam `font-mono tabular-nums`, cảnh báo hạn mức an toàn rõ ràng.
+- **`apps/admin/src/app/wallet/page.tsx` & `WalletBalanceCard.tsx` (Ví Đối tác SumiStore — Thiết kế lại Chuẩn Enterprise SaaS)**:
+  - **Loại bỏ nút trùng lặp**: Xóa nút "Kiểm tra lại số dư" thừa trong card, gom về duy nhất một nút tại `PageHeader` với biểu tượng `RotateCcw` và trạng thái quay mượt mà.
+  - **Dọn sạch xung đột màu sắc (Màu mè)**:
+    - Loại bỏ hoàn toàn viền vàng chói lóa bao quanh toàn bộ card (`border-amber-300 ring-1 ring-amber-100`), đưa về viền slate trung tính `border-slate-200/90 shadow-xs`.
+    - Thay thế ô vuông icon màu vàng bằng ô vuông brand mint tinh tế (`bg-brand-50 text-brand-600 border-brand-100/70`).
+    - Dẹp bỏ 2 khối hộp xám chia cắt lộn xộn (`bg-slate-50/80`), chuyển sang layout Hero 2 cột thoáng đãng và phân cấp rõ ràng.
+    - Xóa bỏ hộp thông báo màu xanh lam chói mắt (`bg-blue-50/70 border-blue-200`), chuyển ghi chú thanh toán payOS thành dòng chú thích footer tinh gọn (`border-t border-slate-100 text-[11px] text-slate-500`).
+    - Tinh chỉnh thông báo số dư thấp thành 1 banner cảnh báo màu hổ phách nhẹ nhàng, không lấn át giao diện.
+  - **Thiết kế lại khối Sao kê & Lịch sử**: Chuyển thẻ rỗng lồng hộp thành thẻ "Lịch sử số dư & Sao kê giao dịch" chuẩn chỉnh, có nút mở nhanh cổng đối tác `sumistore.me`.
+  - **Đồng bộ Skeleton**: Cập nhật `WalletLoadingSkeleton` khớp chính xác 100% với cấu trúc card mới.
 - **`apps/admin/src/app/settings/page.tsx` (Cài đặt Hệ thống)**:
   - Tích hợp `PageHeader` và tab bar chuẩn.
   - Thay thế badge trạng thái thủ công bằng các token chuẩn.
