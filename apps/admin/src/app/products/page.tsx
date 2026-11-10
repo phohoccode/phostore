@@ -955,11 +955,19 @@ export default function ProductsPage() {
                                 ) : product.isPublished ? (
                                   product.effectiveSellable === false ? (
                                     <span
-                                      title="Chủ shop đang bật bán nhưng nguồn hàng tạm dừng hoặc hết"
+                                      title={
+                                        product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
+                                          ? 'Cần duyệt tên hiển thị trước khi hiện trên bot'
+                                          : 'Chủ shop đang bật bán nhưng nguồn hàng tạm dừng hoặc hết'
+                                      }
                                       className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200"
                                     >
                                       <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-amber-500" />
-                                      <span>Đang bán (Tạm ngừng do nguồn)</span>
+                                      <span>
+                                        {product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
+                                          ? 'Đang bán (Chưa duyệt tên)'
+                                          : 'Đang bán (Tạm ngừng do nguồn)'}
+                                      </span>
                                     </span>
                                   ) : (
                                     <span

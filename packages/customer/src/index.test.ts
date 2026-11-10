@@ -91,9 +91,20 @@ test('new unpublished catalog stays empty; price/publish-only edit does not appr
   const { shop } = await product(false);
   assert.equal((await repo.products(null, 1)).total, 0);
   assert.deepEqual(await repo.categories(), []);
-  await admin.update(shop, { version: 1, salePriceVnd: 25000, isPublished: true }, 'test:admin');
+  await assert.rejects(
+    admin.update(shop, { version: 1, salePriceVnd: 25000, isPublished: true }, 'test:admin'),
+    (error: unknown) => {
+      assert.deepEqual((error as { reasonCodes: string[] }).reasonCodes, [
+        'TITLE_APPROVAL_REQUIRED',
+      ]);
+      return true;
+    },
+  );
+  assert.equal((await admin.detail(shop)).version, 1);
+  assert.equal((await admin.detail(shop)).isPublished, false);
+  await admin.update(shop, { version: 1, salePriceVnd: 25000 }, 'test:admin');
   assert.equal((await repo.products(null, 1)).total, 0);
-  await admin.update(shop, { version: 2, title: 'Đã duyệt tên' }, 'test:admin');
+  await admin.update(shop, { version: 2, title: 'Đã duyệt tên', isPublished: true }, 'test:admin');
   const p = (await repo.products(null, 1)).items[0]!;
   assert.equal(p.title, 'Đã duyệt tên');
   assert.equal(p.description, null);

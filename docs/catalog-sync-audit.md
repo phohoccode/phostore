@@ -6,6 +6,10 @@
 
 The API and worker both construct the runtime with `durable: true`. The local CLI remains direct/non-durable. Both use the single runtime `DATABASE_URL`; local integration tests use an isolated schema on the local PostgreSQL container.
 
+The production Compose file now passes the same customer visibility thresholds to `api`/`worker`/`bot`: `SUPPLIER_DATA_MAX_AGE_SECONDS`, `MIN_GROSS_MARGIN_BPS`, and `COST_INCREASE_HALT_BPS`. It also passes `BOT_CATALOG_PAGE_SIZE` and `BOT_LOW_STOCK_THRESHOLD` to the bot. Previously, the bot fell back to the 60-second/default filters while Admin/API could use different `.env` values. This configuration mismatch can make a product appear published in Admin but disappear from Telegram; the affected VPS values have not yet been verified.
+
+The customer repository already required an explicit title approval in `STORE_PRODUCT_UPDATED` audit metadata. The Admin repository now exposes this same gate as `TITLE_APPROVAL_REQUIRED` and rejects activation without approval, instead of accepting a publish-only edit that the bot would hide. Saving an explicitly reviewed title, including the same text, records approval transactionally. Existing price, margin, freshness, stock and preflight protections remain in force.
+
 ## Evidence and changes
 
 The previous persist path performed one fingerprint `SELECT`, one supplier upsert and one store insert per product, plus one category statement per category. Running the `HEAD` implementation against the same isolated PostgreSQL fixture measured 1,712 client round trips for 527 products and 111 categories. This is a local before measurement, not a claim about the VPS.
@@ -53,13 +57,71 @@ WHERE datname=current_database() AND state<>'idle'
 
 Look for `supplier.categories`, `supplier.products`, `db.persist.categories`, `db.persist.products`, `db.finalize`, `commit` or `rollback` events. A deadline is recorded as `SYNC_TIMEOUT`; process shutdown remains `SYNC_ABORTED`.
 
-## Deploy/rollback guardrails
+For the specific case where Admin shows a published row but Telegram does not, inspect the affected product with the following read-only query. Replace the three policy values with the **actual values inside the bot container**; the values below illustrate a 3,000-second freshness window and 10% thresholds. Do not change production thresholds just to make a product visible.
 
-Build and deploy the existing stack while preserving the Supabase CA mount and shared proxy:
-
-```powershell
-pnpm build
-docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/compose.supabase-ca.yml --profile bot up -d --build api worker bot
+```sql
+WITH policy(max_age_seconds,min_margin_bps,cost_increase_halt_bps) AS (
+  VALUES (3000,1000,1000)
+)
+SELECT s.id,s.display_name,s.sellable,s.sale_price_vnd,p.cost_price_vnd,
+       s.reviewed_cost_price_vnd,p.stock_status,p.stock_qty,p.supplier_active,
+       now()-p.synced_at AS supplier_age,
+       array_remove(ARRAY[
+         CASE WHEN NOT s.sellable THEN 'NOT_PUBLISHED' END,
+         CASE WHEN s.overrides_updated_at IS NULL OR NOT EXISTS (
+           SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id
+             AND a.action='STORE_PRODUCT_UPDATED'
+             AND (a.metadata->'fields') ? 'title'
+         ) THEN 'TITLE_APPROVAL_REQUIRED' END,
+         CASE WHEN s.sale_price_vnd IS NULL THEN 'PRICE_REQUIRED' END,
+         CASE WHEN p.cost_price_vnd IS NULL THEN 'COST_UNKNOWN' END,
+         CASE WHEN p.stock_status='UNKNOWN' THEN 'STOCK_UNKNOWN' END,
+         CASE WHEN p.stock_status='OUT_OF_STOCK' THEN 'OUT_OF_STOCK' END,
+         CASE WHEN NOT p.supplier_active THEN 'SUPPLIER_UNAVAILABLE' END,
+         CASE WHEN now()-p.synced_at > make_interval(secs=>policy.max_age_seconds)
+           THEN 'SUPPLIER_DATA_STALE' END,
+         CASE WHEN (s.sale_price_vnd-p.cost_price_vnd)::numeric*10000
+                     < s.sale_price_vnd::numeric*greatest(s.margin_floor_bps,policy.min_margin_bps)
+           THEN 'MARGIN_BELOW_MINIMUM' END,
+         CASE WHEN p.cost_price_vnd>s.reviewed_cost_price_vnd
+                   AND (p.cost_price_vnd-s.reviewed_cost_price_vnd)::numeric*10000
+                     > s.reviewed_cost_price_vnd::numeric*policy.cost_increase_halt_bps
+           THEN 'COST_INCREASE_REVIEW_REQUIRED' END,
+         CASE WHEN p.availability_checked_at>=p.synced_at
+                   AND p.availability_status<>'AVAILABLE'
+           THEN 'PREFLIGHT_'||p.availability_status END
+       ],NULL) AS blocked_reasons
+FROM store_products s
+JOIN supplier_products p ON p.id=s.supplier_product_id
+CROSS JOIN policy
+WHERE s.display_name ILIKE '%CHAT GPT PLUS JSON CODEX%'
+   OR p.name ILIKE '%CHAT GPT PLUS JSON CODEX%'
+ORDER BY s.id;
 ```
 
-Do not restart the Docker daemon or shared proxy. If verification fails, redeploy the previous image/tag with the same compose files; no catalog migration is required for this change.
+Telegram also requires a valid price, positive stock, fresh supplier data, supplier active status, approved title and a margin above the configured floor. Admin and Bot must use the same `SUPPLIER_DATA_MAX_AGE_SECONDS`, `MIN_GROSS_MARGIN_BPS`, and `COST_INCREASE_HALT_BPS` values.
+
+An empty `blocked_reasons` array means that the persisted row passes these gates at query time, provided the policy values match the runtime. Check the database target and consumer bot identity if it is still absent. If title approval is missing, review the product in Admin, save its display name, and enable selling. If the data is stale, resolve the sync failure and refresh supplier data. Reopen `/products` after deployment/repair; an old Telegram message is not refreshed automatically.
+
+## Deploy/rollback guardrails
+
+On the VPS, use the existing release procedure to select the new immutable `SUMISTORE_RELEASE` and keep the current production environment and Supabase CA file. Validate and build all changed services before recreating them. Include `admin` so that the new validation message is deployed:
+
+```bash
+docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/compose.supabase-ca.yml --profile bot config --quiet
+docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/compose.supabase-ca.yml --profile bot build api admin worker bot
+docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/compose.supabase-ca.yml --profile bot up -d --no-deps api admin worker bot
+docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/compose.supabase-ca.yml --profile bot ps
+docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/compose.supabase-ca.yml --profile bot logs --since=5m bot worker
+```
+
+The bot's `database_ready` startup event includes the parsed `catalogVisibility` settings. Compare only these allowlisted environment values across containers (this command does not print database URLs, credentials or all container environment variables):
+
+```bash
+for service in api worker bot; do
+  printf '%s: ' "$service"
+  docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/compose.supabase-ca.yml --profile bot exec -T "$service" node -e 'const keys=["SUPPLIER_DATA_MAX_AGE_SECONDS","MIN_GROSS_MARGIN_BPS","COST_INCREASE_HALT_BPS"]; console.log(JSON.stringify(Object.fromEntries(keys.map(k=>[k,process.env[k]??"unset"]))))'
+done
+```
+
+Do not restart the Docker daemon or shared proxy. If verification fails, select the previous release tag and recreate the same four services with `up -d --no-deps --no-build` and the same compose files/CA mount. Do not rebuild the old tag from the new checkout. No catalog migration is required for this visibility change. `compose.shared-proxy.yml` is maintained on the VPS and is absent from this checkout, so the complete merged production stack must be validated there.

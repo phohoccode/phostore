@@ -37,7 +37,8 @@ export const listQuerySchema = z
   })
   .strict();
 type Row = QueryResultRow;
-const select = `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
+const select = `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
 function safeMoney(value: unknown): number | null {
   if (value == null) return null;
   const number = Number(value);
@@ -111,6 +112,7 @@ export class CatalogRepository {
     if (!r.supplier_active) warnings.push('SUPPLIER_UNAVAILABLE');
     if (r.stock_status === 'UNKNOWN') warnings.push('STOCK_UNKNOWN');
     if (r.stock_status === 'OUT_OF_STOCK') warnings.push('OUT_OF_STOCK');
+    if (!r.title_approved || !r.overrides_updated_at) warnings.push('TITLE_APPROVAL_REQUIRED');
     const effective = Boolean(r.sellable) && warnings.length === 0;
     const status =
       !r.sellable || !r.supplier_active
@@ -251,6 +253,10 @@ export class CatalogRepository {
       if (r.version !== p.version) throw new CatalogError('STALE_PRODUCT_VERSION');
       const next = {
         ...r,
+        // The title supplied in this transaction becomes the explicit customer-safe approval
+        // recorded by the audit write below. A price/publish-only edit must remain blocked.
+        title_approved: Boolean(r.title_approved) || p.title !== undefined,
+        overrides_updated_at: r.overrides_updated_at ?? new Date(),
         display_name: p.title ?? r.display_name,
         display_description: p.description !== undefined ? p.description : r.display_description,
         sale_price_vnd: p.salePriceVnd !== undefined ? p.salePriceVnd : r.sale_price_vnd,

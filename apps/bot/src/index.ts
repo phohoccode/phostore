@@ -65,6 +65,13 @@ try {
           database: target.database,
           sslMode: target.sslMode,
         },
+        catalogVisibility: {
+          maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+          minMarginBps: env.MIN_GROSS_MARGIN_BPS,
+          costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
+          pageSize: env.BOT_CATALOG_PAGE_SIZE,
+          lowStockThreshold: env.BOT_LOW_STOCK_THRESHOLD,
+        },
       }),
     );
   }

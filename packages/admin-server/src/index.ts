@@ -169,6 +169,7 @@ const publishReasonCodes = new Set([
   'SUPPLIER_UNAVAILABLE',
   'STOCK_UNKNOWN',
   'OUT_OF_STOCK',
+  'TITLE_APPROVAL_REQUIRED',
 ]);
 function safePublishReasonCodes(value: unknown): string[] {
   if (!Array.isArray(value)) return [];

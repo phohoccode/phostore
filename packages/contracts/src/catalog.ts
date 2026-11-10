@@ -8,6 +8,7 @@ export const CATALOG_PUBLISH_REASON_CODES = [
   'SUPPLIER_UNAVAILABLE',
   'STOCK_UNKNOWN',
   'OUT_OF_STOCK',
+  'TITLE_APPROVAL_REQUIRED',
 ] as const;
 export type CatalogPublishReasonCode = (typeof CATALOG_PUBLISH_REASON_CODES)[number];
 /** Only these operational codes may cross the admin error boundary. */

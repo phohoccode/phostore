@@ -204,7 +204,10 @@ test('catalog publish validation keeps safe reason codes for the admin UI', asyn
       assert.equal(new Headers(options?.headers).get('x-request-id'), 'publish-safe-id');
       return response(
         {
-          error: { code: 'PUBLISH_VALIDATION_FAILED', reasonCodes: ['SUPPLIER_DATA_STALE', 'SECRET_LEAK'] },
+          error: {
+            code: 'PUBLISH_VALIDATION_FAILED',
+            reasonCodes: ['SUPPLIER_DATA_STALE', 'TITLE_APPROVAL_REQUIRED', 'SECRET_LEAK'],
+          },
           requestId: 'publish-safe-id',
         },
         422,
@@ -213,7 +216,7 @@ test('catalog publish validation keeps safe reason codes for the admin UI', asyn
   });
   await assert.rejects(client.updateCatalogProduct('00000000-0000-4000-8000-000000000001', { version: 1, isPublished: true }), (error: unknown) => {
     assert.ok(error instanceof AdminServerApiError);
-    assert.deepEqual(error.reasonCodes, ['SUPPLIER_DATA_STALE']);
+    assert.deepEqual(error.reasonCodes, ['SUPPLIER_DATA_STALE', 'TITLE_APPROVAL_REQUIRED']);
     assert.equal(error.requestId, 'publish-safe-id');
     return true;
   });

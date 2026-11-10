@@ -7,6 +7,7 @@ const CATALOG_PUBLISH_REASON_CODES = [
   'SUPPLIER_UNAVAILABLE',
   'STOCK_UNKNOWN',
   'OUT_OF_STOCK',
+  'TITLE_APPROVAL_REQUIRED',
 ] as const;
 type CatalogPublishReasonCode = (typeof CATALOG_PUBLISH_REASON_CODES)[number];
 
@@ -16,6 +17,7 @@ export function catalogPublishReasonCodes(value: unknown): CatalogPublishReasonC
 }
 
 const labels: Record<CatalogPublishReasonCode, string> = {
+  TITLE_APPROVAL_REQUIRED: 'duyệt tên hiển thị',
   PRICE_REQUIRED: 'giá bán hợp lệ',
   COST_UNKNOWN: 'giá vốn từ nhà cung cấp',
   MARGIN_BELOW_MINIMUM: 'biên lợi nhuận tối thiểu',

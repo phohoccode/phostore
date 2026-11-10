@@ -125,6 +125,42 @@ test('failed activation reports the exact gate and rolls back product, version a
     await db.pool.query('DELETE FROM supplier_products WHERE id=$1', [supplier]);
   }
 });
+test('admin effective sellability exposes the same title approval gate used by Telegram', async () => {
+  const supplier = (
+    await db.pool.query(
+      "INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES($1,'legacy row',10000,5,'IN_STOCK',true) RETURNING id",
+      [randomUUID()],
+    )
+  ).rows[0].id;
+  const shop = (
+    await db.pool.query(
+      "INSERT INTO store_products(supplier_product_id,display_name,sale_price_vnd,sellable,overrides_updated_at) VALUES($1,'legacy row',25000,true,now()) RETURNING id",
+      [supplier],
+    )
+  ).rows[0].id;
+  try {
+    const dto = await repo().detail(shop);
+    assert.equal(dto.isPublished, true);
+    assert.equal(dto.effectiveSellable, false);
+    assert.ok(dto.warnings.includes('TITLE_APPROVAL_REQUIRED'));
+    const disabled = await repo().update(shop, { version: 1, isPublished: false }, 'test:admin');
+    assert.equal(disabled.isPublished, false);
+    await assert.rejects(
+      repo().update(shop, { version: 2, isPublished: true }, 'test:admin'),
+      /PUBLISH_VALIDATION_FAILED/,
+    );
+    const approved = await repo().update(
+      shop,
+      { version: 2, title: 'legacy row', isPublished: true },
+      'test:admin',
+    );
+    assert.equal(approved.effectiveSellable, true);
+    assert.ok(!approved.warnings.includes('TITLE_APPROVAL_REQUIRED'));
+  } finally {
+    await db.pool.query('DELETE FROM store_products WHERE id=$1', [shop]);
+    await db.pool.query('DELETE FROM supplier_products WHERE id=$1', [supplier]);
+  }
+});
 async function run(kind: 'FULL' | 'BALANCE' = 'FULL') {
   const engine = sync();
   const id = await engine.start({ kind }, 'test:operator');

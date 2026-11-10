@@ -40,6 +40,7 @@ export interface NormalizedAdminError {
 }
 
 const reasonText: Record<string, string> = {
+  TITLE_APPROVAL_REQUIRED: 'Hãy mở phần chỉnh sửa và lưu tên hiển thị để duyệt sản phẩm cho khách.',
   PRICE_REQUIRED: 'Sản phẩm chưa có giá bán.',
   COST_UNKNOWN: 'Chưa xác định được giá vốn.',
   MARGIN_BELOW_MINIMUM: 'Giá bán chưa đạt biên lợi nhuận tối thiểu.',
