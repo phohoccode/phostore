@@ -228,7 +228,10 @@ test('registered command menu matches handlers, aliases work and retired wallet 
   for (const item of BOT_COMMANDS) await s.bot.handleUpdate(command(`/${item.command}`));
   for (const name of ['products', 'cancel']) await s.bot.handleUpdate(command(`/${name}`));
   assert.equal(s.texts().length, BOT_COMMANDS.length + 2);
-  assert.deepEqual(BOT_COMMANDS.map(c => c.command), ['start', 'menu', 'products', 'orders', 'support', 'paysupport', 'help', 'terms']);
+  assert.deepEqual(
+    BOT_COMMANDS.map((c) => c.command),
+    ['start', 'menu', 'products', 'orders', 'support', 'paysupport', 'help', 'terms'],
+  );
   assert.ok(BOT_COMMANDS.every((c) => !['nap', 'sodu'].includes(c.command)));
   const count = s.texts().length;
   for (const name of ['nap', 'sodu']) await s.bot.handleUpdate(command(`/${name}`));
@@ -241,7 +244,16 @@ test('P17 status and refund callbacks stay owner-bound and render safe actions',
   const repository = Object.create(repo) as typeof repo;
   repository.orderResolution = async (owner, code) => {
     calls.push(`status:${owner}:${code}`);
-    return { publicCode: code, paymentState: 'PAID', purchaseState: 'RECONCILING', fulfillmentState: 'NOT_READY', resolutionState: refundRequested ? 'REFUND_REQUESTED' : 'RECONCILING', refundStatus: refundRequested ? 'REQUESTED' : null, refundConsiderationAmountVnd: 25000, canRequestRefund: !refundRequested };
+    return {
+      publicCode: code,
+      paymentState: 'PAID',
+      purchaseState: 'RECONCILING',
+      fulfillmentState: 'NOT_READY',
+      resolutionState: refundRequested ? 'REFUND_REQUESTED' : 'RECONCILING',
+      refundStatus: refundRequested ? 'REQUESTED' : null,
+      refundConsiderationAmountVnd: 25000,
+      canRequestRefund: !refundRequested,
+    };
   };
   repository.requestRefund = async (owner, code) => {
     calls.push(`refund:${owner}:${code}`);
@@ -257,7 +269,7 @@ test('P17 status and refund callbacks stay owner-bound and render safe actions',
   await s.bot.handleUpdate(callback('refundrequest:SSP17BOT'));
   assert.deepEqual(calls, ['status:101:SSP17BOT', 'refund:101:SSP17BOT', 'status:101:SSP17BOT']);
   assert.match(s.texts().at(-1)!, /Đã tiếp nhận yêu cầu/);
-    assert.match(s.texts().at(-1)!, /25\.000/);
+  assert.match(s.texts().at(-1)!, /25\.000/);
   await s.bot.handleUpdate(callback('ordercheck:SSP17BOT', 202));
   assert.deepEqual(calls.at(-1), 'status:202:SSP17BOT');
 });
@@ -451,7 +463,10 @@ test('active webhook refuses polling without deleting or modifying webhook', asy
 test('PostgreSQL consumer lock rejects second local process and can be reacquired after release', async () => {
   const release = await pollingLock(db.pool, 'test-lock-token');
   try {
-    await assert.rejects(pollingLock(db.pool, 'test-lock-token'), /TELEGRAM_CONSUMER_ALREADY_RUNNING/);
+    await assert.rejects(
+      pollingLock(db.pool, 'test-lock-token'),
+      /TELEGRAM_CONSUMER_ALREADY_RUNNING/,
+    );
   } finally {
     await release();
   }
@@ -789,9 +804,79 @@ test('DB failures render only a safe Vietnamese message with no raw provider/SQL
       orders: () => Promise.resolve([]),
     },
   });
-  await s.bot.handleUpdate(command('/start'));
-  assert.match(s.texts()[0]!, /Chưa tải được thông tin/);
-  assert.doesNotMatch(JSON.stringify(s.calls), /PRIVATE_TOKEN_SQL/);
+  const logs: string[] = [];
+  const originalInfo = console.info;
+  const originalError = console.error;
+  console.info = (value: string) => logs.push(value);
+  console.error = (value: string) => logs.push(value);
+  try {
+    await s.bot.handleUpdate(command('/start'));
+    assert.match(s.texts()[0]!, /Chưa tải được thông tin/);
+    assert.doesNotMatch(JSON.stringify(s.calls), /PRIVATE_TOKEN_SQL/);
+    const events = logs.map((line) => JSON.parse(line));
+    const failure = events.find((event) => event.code === 'UPDATE_FAILED');
+    const summary = events.find((event) => event.event === 'update.completed');
+    const received = events.find((event) => event.event === 'update.received');
+    const dbPhase = events.find((event) => event.event === 'db.repository');
+    const sendPhase = events.find((event) => event.event === 'telegram.send');
+    assert.equal(received.correlationId, summary.correlationId);
+    assert.equal(summary.correlationId, failure.correlationId);
+    assert.equal(dbPhase.correlationId, summary.correlationId);
+    assert.equal(sendPhase.correlationId, summary.correlationId);
+    assert.ok(Number.isFinite(dbPhase.durationMs));
+    assert.ok(Number.isFinite(sendPhase.durationMs));
+    assert.equal(summary.outcome, 'handler_error');
+    assert.ok(Number.isFinite(summary.durationMs));
+    assert.doesNotMatch(logs.join('\n'), /PRIVATE_TOKEN_SQL|updateId|first_name|username/);
+  } finally {
+    console.info = originalInfo;
+    console.error = originalError;
+  }
+});
+test('concurrent callbacks keep phase correlation separate and ACK before slow catalog reads', async () => {
+  await approved();
+  const slowRepository = new Proxy(repo, {
+    get(target, property, receiver) {
+      if (property === 'categories')
+        return async () => {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          return target.categories();
+        };
+      const value = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const s = setup({ repository: slowRepository });
+  const logs: string[] = [];
+  const originalInfo = console.info;
+  console.info = (line: string) => logs.push(line);
+  try {
+    await Promise.all([
+      s.bot.handleUpdate(callback('cats:1', 101)),
+      s.bot.handleUpdate(callback('cats:1', 202)),
+    ]);
+    const events = logs.map((line) => JSON.parse(line));
+    const received = events.filter((event) => event.event === 'update.received');
+    assert.equal(received.length, 2);
+    assert.notEqual(received[0].correlationId, received[1].correlationId);
+    for (const start of received) {
+      const phases = events.filter((event) => event.correlationId === start.correlationId);
+      const ack = phases.findIndex((event) => event.event === 'telegram.ack');
+      const read = phases.findIndex((event) => event.event === 'db.repository');
+      assert.ok(ack >= 0 && read > ack);
+      const catalog = phases.find((event) => event.method === 'categories');
+      assert.equal(catalog.outcome, 'succeeded');
+      assert.ok(catalog.durationMs >= 15);
+      assert.ok(phases.some((event) => event.event === 'telegram.send'));
+      assert.equal(phases.at(-1).event, 'update.completed');
+    }
+    assert.doesNotMatch(
+      logs.join('\n'),
+      /PRIVATE_SOURCE|PRIVATE_DESCRIPTION|first_name|username|chat_instance/,
+    );
+  } finally {
+    console.info = originalInfo;
+  }
 });
 test('P14 trusts sender profiles, refreshes changed metadata and ignores group identities', async () => {
   let writes = 0;
@@ -933,6 +1018,87 @@ test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -
   );
 });
 
+test('checkout/QR phases retain correlation and failed photo timing without leaking payment data', async () => {
+  await approved();
+  const product = (await repo.products(null, 1)).items[0]!;
+  const provider = new SyntheticQrProvider();
+  let creates = 0;
+  const create = provider.create.bind(provider);
+  provider.create = async (input) => {
+    creates++;
+    return create(input);
+  };
+  const payments = new PaymentEngine(db.pool, provider, {
+    enabled: true,
+    testMode: true,
+    botTestMode: true,
+    testUserIds: ['101'],
+    liveEnabled: false,
+    customer: { callbackSecret: 'test-only-secret-at-least-32-characters', maxAgeSeconds: 60 },
+  });
+  const s = setup({ payments, testMode: true, testUserIds: ['101'] });
+  await s.bot.handleUpdate(callback(`qty:${product.id}`));
+  await draftAction(s, '1');
+  const draft = (await repo.drafts.current('101', '101'))!;
+  const logs: string[] = [];
+  const originalInfo = console.info;
+  console.info = (line: string) => logs.push(line);
+  try {
+    s.failNextPhoto();
+    await s.bot.handleUpdate(callback(`q:${draft.token}:${draft.revision}:pay`));
+    const payment = (await payments.list()).items[0]!;
+    await s.bot.handleUpdate(callback(`payqr:${payment.token}`));
+    await s.bot.handleUpdate(callback(`paycheck:${payment.token}`));
+    await s.bot.handleUpdate(callback(`paycancel:${payment.token}`));
+    const events = logs.map((line) => JSON.parse(line));
+    const starts = events.filter((event) => event.event === 'update.received');
+    assert.equal(starts.length, 4);
+    const groups = starts.map((start) =>
+      events.filter((event) => event.correlationId === start.correlationId),
+    );
+    for (const phases of groups) {
+      assert.equal(phases.at(-1).event, 'update.completed');
+      assert.ok(phases.at(-1).dbQueryCount > 0);
+      assert.ok(phases.at(-1).dbAcquireCount > 0);
+      assert.ok(phases.at(-1).dbQueryTotalMs >= 0);
+      for (const phase of phases.filter((event) => event.event !== 'update.received'))
+        assert.ok(Number.isFinite(phase.durationMs) && phase.durationMs >= 0);
+    }
+    assert.ok(groups[0]!.some((event) => event.event === 'payment.checkout'));
+    for (const phases of groups.slice(0, 2)) {
+      assert.ok(phases.some((event) => event.event === 'payment.qr'));
+      assert.ok(phases.some((event) => event.event === 'payment.qr_render'));
+    }
+    assert.deepEqual(
+      groups[0]!
+        .filter((event) => event.event === 'telegram.payment_send')
+        .map((event) => event.outcome),
+      ['failed', 'succeeded'],
+    );
+    assert.ok(
+      groups[1]!.some(
+        (event) => event.event === 'telegram.payment_send' && event.outcome === 'succeeded',
+      ),
+    );
+    assert.ok(groups[2]!.some((event) => event.event === 'payment.check'));
+    assert.ok(groups[3]!.some((event) => event.event === 'payment.status'));
+    for (const phases of groups.slice(2))
+      assert.ok(!phases.some((event) => event.event === 'payment.qr'));
+    assert.equal(creates, 1);
+    assert.equal(s.calls.filter((call) => call.method === 'sendPhoto').length, 2);
+    assert.ok(s.texts().some((text) => text.includes('Chưa xác nhận được việc gửi ảnh QR')));
+    const serialized = logs.join('\n');
+    for (const secret of [payment.token, payment.publicCode, draft.token, product.id])
+      assert.ok(!serialized.includes(secret));
+    assert.doesNotMatch(
+      serialized,
+      /PRIVATE_SOURCE|PRIVATE_DESCRIPTION|TEST_ONLY|ISOLATED_PHOTO_TIMEOUT|LOCAL_TEST_ONLY|first_name|username/,
+    );
+  } finally {
+    console.info = originalInfo;
+  }
+});
+
 test('LIVE adapter fixture: quantity → signed intent → photo retry → verified receipt → notification (no external I/O)', async () => {
   await approved();
   await db.pool.query('UPDATE supplier_products SET cost_price_vnd=1000,stock_qty=20');
@@ -1036,7 +1202,8 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
         payments.checkout(product.id, String(owner), 'different-quantity', 2),
         /ACTIVE_ORDER_DIFFERENT_QUANTITY/,
       );
-    if (quantity === 3) assert.ok(s.texts().some((t) => t.includes('Chưa xác nhận được việc gửi ảnh QR')));
+    if (quantity === 3)
+      assert.ok(s.texts().some((t) => t.includes('Chưa xác nhận được việc gửi ảnh QR')));
     const getsBefore = gets;
     await s.bot.handleUpdate(callback(`payqr:${row.callback_token}`, owner));
     assert.equal(gets, getsBefore, 'resend reads persisted QR without provider I/O');
@@ -1207,12 +1374,14 @@ test('P12 paginated orders, per-update content, secure links and owner isolation
   assert.match(s.texts()[0]!, /Hết hạn/);
   assert.doesNotMatch(s.texts()[0]!, /PRIVATE-OTHER|P12-5|token=|password/);
   let message = s.calls.find((c) => c.method === 'sendMessage')!;
-  const entities = (message.payload.entities as Array<{
-    offset: number;
-    length: number;
-    url: string;
-    type: string;
-  }>).filter((entity) => entity.type === 'text_link');
+  const entities = (
+    message.payload.entities as Array<{
+      offset: number;
+      length: number;
+      url: string;
+      type: string;
+    }>
+  ).filter((entity) => entity.type === 'text_link');
   assert.equal(entities.length, 5);
   const inlineKeyboard = (
     message.payload.reply_markup as {

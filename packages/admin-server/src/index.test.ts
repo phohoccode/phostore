@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { currentPerformanceTrace } from '@sumistore/config';
 import {
   AdminServerApiError,
   AdminServerAuthError,
@@ -10,14 +11,61 @@ import {
 
 const token = 'synthetic.session.token_for_server_tests';
 const session = { getAccessToken: async () => token };
+test('BFF telemetry covers body consumption and retry using the same redacted correlation ID', async () => {
+  const logs: string[] = [];
+  const originalInfo = console.info;
+  console.info = (line: string) => logs.push(line);
+  const ids: string[] = [];
+  let calls = 0;
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async (_url, init) => {
+      const id = new Headers(init?.headers).get('x-request-id')!;
+      assert.equal(currentPerformanceTrace()?.correlationId, id);
+      ids.push(id);
+      if (++calls === 1) return response({ error: 'PRIVATE_FAILURE' }, 503);
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            setTimeout(() => {
+              controller.enqueue(new TextEncoder().encode('{"data":[]}'));
+              controller.close();
+            }, 25);
+          },
+        }),
+      );
+    },
+  });
+  try {
+    assert.deepEqual(await client.getCatalogCategories(), []);
+    assert.equal(ids.length, 2);
+    assert.equal(ids[0], ids[1]);
+    const summary = JSON.parse(logs[0]!);
+    assert.equal(summary.correlationId, ids[0]);
+    assert.equal(summary.bffApiCount, 1);
+    assert.equal(summary.bffApiFailed, 0);
+    assert.ok(summary.bffApiTotalMs >= 110);
+    assert.doesNotMatch(logs.join('\n'), /PRIVATE_FAILURE|synthetic.session|catalog\/categories/);
+    assert.equal(currentPerformanceTrace(), undefined);
+  } finally {
+    console.info = originalInfo;
+  }
+});
 test('P17 server client preserves revisions and evidence without retrying Owner mutations', async () => {
   const id = '00000000-0000-4000-8000-000000000001';
   const payload = { revision: 3, reference: 'isolated-reference', hash: 'a'.repeat(64) };
   let calls = 0;
-  const client = createAdminServerClient({ apiOrigin: 'http://127.0.0.1:3001', session, maxGetRetries: 2,
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    maxGetRetries: 2,
     fetchImpl: async (url, init) => {
       calls++;
-      assert.equal(new URL(String(url)).pathname, `/admin/order-resolutions/${id}/PENDING_CONFIRMATION`);
+      assert.equal(
+        new URL(String(url)).pathname,
+        `/admin/order-resolutions/${id}/PENDING_CONFIRMATION`,
+      );
       assert.equal(init?.method, 'POST');
       assert.equal(init?.cache, 'no-store');
       assert.deepEqual(JSON.parse(String(init?.body)), payload);
@@ -26,7 +74,9 @@ test('P17 server client preserves revisions and evidence without retrying Owner 
     },
   });
   await assert.rejects(client.updateOrderResolution(id, 'PENDING_CONFIRMATION', payload), {
-    statusCode: 409, code: 'REVISION_CONFLICT', requestId: 'p17-test',
+    statusCode: 409,
+    code: 'REVISION_CONFLICT',
+    requestId: 'p17-test',
   });
   assert.equal(calls, 1);
 });
@@ -48,24 +98,45 @@ test('P16C recovery actions use exact authenticated paths, bounded request and n
   const id = '00000000-0000-4000-8000-000000000001';
   for (const action of ['manualReviewFulfillment', 'retryFulfillmentDelivery'] as const) {
     let calls = 0;
-    const client = createAdminServerClient({ apiOrigin: 'http://127.0.0.1:3001', session,
+    const client = createAdminServerClient({
+      apiOrigin: 'http://127.0.0.1:3001',
+      session,
       fetchImpl: async (url, init) => {
         calls++;
-        assert.equal(new URL(String(url)).pathname, `/admin/fulfillment/${id}/${action === 'manualReviewFulfillment' ? 'manual-review' : 'retry-delivery'}`);
-        assert.equal(init?.body, '{}'); assert.equal(init?.method, 'POST');
-        assert.ok(init?.signal); assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${token}`);
-        return response({ error: { code: 'DELIVERY_RETRY_UNSAFE' }, requestId: 'qa-correlation' }, 409);
-      } });
-    await assert.rejects(client[action](id), { code: 'DELIVERY_RETRY_UNSAFE', statusCode: 409, requestId: 'qa-correlation' });
+        assert.equal(
+          new URL(String(url)).pathname,
+          `/admin/fulfillment/${id}/${action === 'manualReviewFulfillment' ? 'manual-review' : 'retry-delivery'}`,
+        );
+        assert.equal(init?.body, '{}');
+        assert.equal(init?.method, 'POST');
+        assert.ok(init?.signal);
+        assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${token}`);
+        return response(
+          { error: { code: 'DELIVERY_RETRY_UNSAFE' }, requestId: 'qa-correlation' },
+          409,
+        );
+      },
+    });
+    await assert.rejects(client[action](id), {
+      code: 'DELIVERY_RETRY_UNSAFE',
+      statusCode: 409,
+      requestId: 'qa-correlation',
+    });
     assert.equal(calls, 1);
   }
-  const malformed = createAdminServerClient({ apiOrigin: 'http://127.0.0.1:3001', session, fetchImpl: async () => response({ success: true }) });
+  const malformed = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async () => response({ success: true }),
+  });
   await assert.rejects(malformed.manualReviewFulfillment(id), { code: 'ADMIN_INVALID_RESPONSE' });
 });
 test('wallet refresh uses a single authenticated server POST and never retries upstream errors', async () => {
   let calls = 0;
   const client = createAdminServerClient({
-    apiOrigin: 'http://127.0.0.1:3001', session, maxGetRetries: 2,
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    maxGetRetries: 2,
     fetchImpl: async (input, init) => {
       calls++;
       assert.equal(String(input), 'http://127.0.0.1:3001/admin/supplier/wallet/refresh');
@@ -173,9 +244,14 @@ test('catalog reads, versioned PATCH and sync polling use exact paths, no-store 
   assert.equal(calls.find((c) => c.method === 'POST')!.body, JSON.stringify({ kind: 'FULL' }));
 });
 test('API origin, IDs, errors and non-idempotent requests fail closed', async () => {
-  assert.doesNotThrow(()=>createAdminServerClient({apiOrigin:'http://api:3001',session}));
-  for(const origin of ['http://api:3002','http://api.evil.test:3001','http://api:3001/path','http://user:pass@api:3001'])
-    assert.throws(()=>createAdminServerClient({apiOrigin:origin,session}));
+  assert.doesNotThrow(() => createAdminServerClient({ apiOrigin: 'http://api:3001', session }));
+  for (const origin of [
+    'http://api:3002',
+    'http://api.evil.test:3001',
+    'http://api:3001/path',
+    'http://user:pass@api:3001',
+  ])
+    assert.throws(() => createAdminServerClient({ apiOrigin: origin, session }));
   assert.throws(() => createAdminServerClient({ apiOrigin: 'http://evil.test', session }));
   const client = createAdminServerClient({
     apiOrigin: 'http://127.0.0.1:3001',
@@ -214,14 +290,28 @@ test('catalog publish validation keeps safe reason codes for the admin UI', asyn
       );
     },
   });
-  await assert.rejects(client.updateCatalogProduct('00000000-0000-4000-8000-000000000001', { version: 1, isPublished: true }), (error: unknown) => {
-    assert.ok(error instanceof AdminServerApiError);
-    assert.deepEqual(error.reasonCodes, ['SUPPLIER_DATA_STALE', 'TITLE_APPROVAL_REQUIRED']);
-    assert.equal(error.requestId, 'publish-safe-id');
-    return true;
-  });
+  await assert.rejects(
+    client.updateCatalogProduct('00000000-0000-4000-8000-000000000001', {
+      version: 1,
+      isPublished: true,
+    }),
+    (error: unknown) => {
+      assert.ok(error instanceof AdminServerApiError);
+      assert.deepEqual(error.reasonCodes, ['SUPPLIER_DATA_STALE', 'TITLE_APPROVAL_REQUIRED']);
+      assert.equal(error.requestId, 'publish-safe-id');
+      return true;
+    },
+  );
   assert.equal(calls, 1);
-  assert.throws(() => createAdminServerClient({ apiOrigin: 'http://localhost:3001', session, requestId: 'unsafe\r\nheader' }), /ADMIN_REQUEST_ID_INVALID/);
+  assert.throws(
+    () =>
+      createAdminServerClient({
+        apiOrigin: 'http://localhost:3001',
+        session,
+        requestId: 'unsafe\r\nheader',
+      }),
+    /ADMIN_REQUEST_ID_INVALID/,
+  );
 });
 test('a GET may refresh an expired server session once; PATCH is never retried after auth failure', async () => {
   let tokenValue = 'initial.session.token_value_12345';

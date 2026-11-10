@@ -1,5 +1,10 @@
 import type { Pool } from '@sumistore/database';
 import {
+  createPerformanceTrace,
+  runWithPerformanceTrace,
+  performanceSummary,
+} from '@sumistore/config';
+import {
   claimJob,
   completeJob,
   failJob,
@@ -43,6 +48,8 @@ export function createWorkerRunner(options: RunnerOptions) {
       options.liveFulfillmentOnly,
     );
     if (!job) return false;
+    const jobStartedAt = Date.now();
+    const trace = createPerformanceTrace(job.id);
     if (job.kind === 'CATALOG_SYNC')
       console.info(
         JSON.stringify({
@@ -55,8 +62,10 @@ export function createWorkerRunner(options: RunnerOptions) {
         }),
       );
     let fenceLost = false;
+    let outcome = 'running';
+    let errorCode: string | undefined;
     const timer = setInterval(() => {
-      void heartbeat(options.pool, job, leaseSeconds)
+      void runWithPerformanceTrace(trace, () => heartbeat(options.pool, job, leaseSeconds))
         .then((ok) => {
           if (!ok) fenceLost = true;
           options.onProgress?.(ok);
@@ -66,27 +75,46 @@ export function createWorkerRunner(options: RunnerOptions) {
           options.onProgress?.(false);
         });
     }, heartbeatSeconds * 1000);
-    try {
-      const handler = options.handlers[job.kind];
-      if (!handler) throw new Error('HANDLER_NOT_REGISTERED');
-      await handler(job, controller.signal);
-      if (controller.signal.aborted)
-        await failJob(options.pool, job, 'SHUTDOWN_RELEASE', new Date());
-      else if (!fenceLost) await completeJob(options.pool, job);
-    } catch {
-      if (job.kind === 'DELIVERY' || job.kind === 'PURCHASE') {
-        // Keep STARTED dispatch records leased for the fulfillment recovery path.
-        // Never generically requeue an ambiguous external side effect.
-      } else if (!fenceLost)
-        await failJob(
-          options.pool,
-          job,
-          'HANDLER_FAILED',
-          new Date(Date.now() + retryBackoffMs(job.attempts)),
+    await runWithPerformanceTrace(trace, async () => {
+      try {
+        const handler = options.handlers[job.kind];
+        if (!handler) throw new Error('HANDLER_NOT_REGISTERED');
+        await handler(job, controller.signal);
+        if (controller.signal.aborted) {
+          outcome = 'shutdown_release';
+          await failJob(options.pool, job, 'SHUTDOWN_RELEASE', new Date());
+        } else if (!fenceLost) {
+          const completed = await completeJob(options.pool, job);
+          outcome = completed ? 'succeeded' : 'completion_not_applied';
+        } else outcome = 'lease_lost';
+      } catch {
+        errorCode = 'HANDLER_FAILED';
+        if (job.kind === 'DELIVERY' || job.kind === 'PURCHASE') {
+          // Keep STARTED dispatch records leased for the fulfillment recovery path.
+          // Never generically requeue an ambiguous external side effect.
+          outcome = 'external_side_effect_requires_reconciliation';
+        } else if (!fenceLost) {
+          const retryAt = new Date(Date.now() + retryBackoffMs(job.attempts));
+          const failed = await failJob(options.pool, job, errorCode, retryAt);
+          outcome = failed ? 'retry_scheduled' : 'failure_update_not_applied';
+        } else outcome = 'lease_lost';
+      } finally {
+        clearInterval(timer);
+        console.info(
+          JSON.stringify({
+            service: 'worker',
+            event: 'queue.handler.end',
+            correlationId: trace.correlationId,
+            ...performanceSummary(trace),
+            jobId: job.id,
+            kind: job.kind,
+            outcome,
+            ...(errorCode ? { errorCode } : {}),
+            durationMs: Date.now() - jobStartedAt,
+          }),
         );
-    } finally {
-      clearInterval(timer);
-    }
+      }
+    });
     return true;
   }
   return {

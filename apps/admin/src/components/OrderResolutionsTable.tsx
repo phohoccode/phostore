@@ -90,10 +90,10 @@ export function OrderResolutionsTable({
                   <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate" title={productTitle}>
                     {productTitle}
                   </td>
-                  <td className="py-2.5 px-3.5 font-bold text-slate-900 whitespace-nowrap font-mono tabular-nums">
+                  <td className="py-2.5 px-3.5 font-bold text-slate-900 whitespace-nowrap tabular-nums">
                     {formatCurrencyVnd(paidAmount, 'Chưa xác minh')}
                   </td>
-                  <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap font-mono tabular-nums">
+                  <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap tabular-nums">
                     {formatShortDateTimeVi(item.lastUpdatedAt)}
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">

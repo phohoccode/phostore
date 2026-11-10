@@ -287,7 +287,7 @@ export function FulfillmentDetailDrawer({
                 </div>
                 <div>
                   <span className="text-slate-400 text-[11px]">Khách Telegram:</span>
-                  <p className="font-mono font-semibold text-slate-800 mt-0.5">
+                  <p className="font-semibold text-slate-800 mt-0.5">
                     {fulfillment.customerTg}
                   </p>
                 </div>
@@ -363,7 +363,7 @@ export function FulfillmentDetailDrawer({
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Tiến trình Vận hành Đơn hàng
                 </h4>
-                <span className="text-[11px] text-slate-400 font-mono">Giờ ICT (UTC+7)</span>
+                <span className="text-[11px] text-slate-400 tabular-nums">Giờ ICT (UTC+7)</span>
               </div>
 
               <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
@@ -400,7 +400,7 @@ export function FulfillmentDetailDrawer({
                           >
                             {timelineEventLabel(step.step)}
                           </span>
-                          <span className="text-[11px] text-slate-400 font-mono">{step.time}</span>
+                          <span className="text-[11px] text-slate-400 tabular-nums">{step.time}</span>
                         </div>
                         {step.note && (
                           <p

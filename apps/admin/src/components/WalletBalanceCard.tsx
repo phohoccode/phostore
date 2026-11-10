@@ -62,7 +62,7 @@ export function WalletBalanceCard({
             <p className="text-xs text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
               <Clock className="w-3.5 h-3.5" />
               <span>Kiểm tra (UTC+7):</span>
-              <span className="font-medium text-slate-600">
+              <span className="font-medium text-slate-600 tabular-nums">
                 {formatDateTimeVi(wallet.supplierBalanceCheckedAt)}
               </span>
             </p>
@@ -109,7 +109,7 @@ export function WalletBalanceCard({
           </span>
           <div className="flex items-baseline gap-2.5 flex-wrap">
             <span
-              className={`text-3xl sm:text-4xl font-extrabold tracking-tight font-mono tabular-nums ${
+              className={`text-3xl sm:text-4xl font-extrabold tracking-tight tabular-nums ${
                 isLow ? 'text-amber-900' : 'text-slate-900'
               }`}
             >
@@ -131,7 +131,7 @@ export function WalletBalanceCard({
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
             Ngưỡng cảnh báo an toàn
           </span>
-          <div className="text-lg sm:text-xl font-bold text-slate-700 font-mono tabular-nums">
+          <div className="text-lg sm:text-xl font-bold text-slate-700 tabular-nums">
             {formatCurrencyVnd(wallet.lowBalanceThresholdVnd)}
           </div>
           <p className="text-xs text-slate-400">

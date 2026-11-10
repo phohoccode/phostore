@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { loadEnvFile } from '@sumistore/config';
+import { loadEnvFile, currentPerformanceTrace, performanceSummary } from '@sumistore/config';
 import { isolatedTestDatabase, enqueueJob } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 
@@ -35,6 +35,10 @@ test(
         handlers: {
           DELIVERY: async (row) => {
             assert.equal(row.id, job.id);
+            const trace = currentPerformanceTrace();
+            assert.equal(trace?.correlationId, job.id);
+            await pool.query('SELECT 1');
+            assert.equal(performanceSummary(trace!).dbQueryCount, 1);
             deliveries++;
           },
         },

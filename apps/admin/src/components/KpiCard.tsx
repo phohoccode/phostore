@@ -9,7 +9,7 @@ interface KpiCardProps {
   subValue?: string;
   subtext?: string;
   icon: LucideIcon;
-  variant?: 'default' | 'success' | 'warning' | 'info';
+  variant?: 'default' | 'success' | 'warning' | 'info'| "danger";
   note?: string;
   badge?: string;
 }
@@ -46,6 +46,11 @@ export function KpiCard({
       iconBox: 'bg-sky-50 text-sky-600 border border-sky-100',
       valueColor: 'text-slate-900',
     },
+    danger: {
+      card: 'bg-white border-red-200 hover:border-red-300 ring-1 ring-red-100',
+      iconBox: 'bg-red-50 text-red-600 border border-red-200',
+      valueColor: 'text-red-900',
+    },
   }[variant];
 
   return (
@@ -58,7 +63,7 @@ export function KpiCard({
             {title}
           </p>
           <div className="flex items-baseline gap-2 flex-wrap">
-            <span className={`text-xl sm:text-2xl font-bold tracking-tight font-mono tabular-nums ${variantStyles.valueColor}`}>
+            <span className={`text-xl sm:text-2xl font-bold tracking-tight tabular-nums ${variantStyles.valueColor}`}>
               {value}
             </span>
             {badge && (

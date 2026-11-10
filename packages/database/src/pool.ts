@@ -1,4 +1,9 @@
-import { Pool, type PoolConfig, type QueryResultRow } from 'pg';
+import { Pool, type PoolClient, type PoolConfig, type QueryResultRow } from 'pg';
+import {
+  beginPerformancePhase,
+  currentPerformanceTrace,
+  runWithPerformanceTrace,
+} from '@sumistore/config';
 
 export type RuntimeAppEnv = 'development' | 'test' | 'production';
 export type DatabaseKind = 'local_docker' | 'supabase_postgres';
@@ -21,6 +26,102 @@ const localHosts = new Set([
   'host.docker.internal',
   'gateway.docker.internal',
 ]);
+const instrumentedPools = new WeakSet<Pool>();
+const instrumentedClients = new WeakSet<PoolClient>();
+
+function instrumentClient(client: PoolClient): PoolClient {
+  if (instrumentedClients.has(client)) return client;
+  instrumentedClients.add(client);
+  const originalQuery = client.query.bind(client) as (...args: unknown[]) => unknown;
+  client.query = ((...args: unknown[]) => {
+    // Streaming Query/Submittable objects own their event/callback lifecycle.
+    // Leave them untouched; ordinary promise/callback query calls are measured.
+    const config = args[0];
+    if (config && typeof config === 'object' && 'submit' in config) return originalQuery(...args);
+    const trace = currentPerformanceTrace();
+    const finish = beginPerformancePhase('dbQuery');
+    const last = args.at(-1);
+    const configCallback =
+      config && typeof config === 'object' && 'callback' in config ? config.callback : undefined;
+    const callback = typeof last === 'function' ? last : configCallback;
+    if (typeof callback === 'function') {
+      const measuredCallback = function (this: unknown, ...callbackArgs: unknown[]) {
+        finish(!callbackArgs[0]);
+        return runWithPerformanceTrace(trace, () => Reflect.apply(callback, this, callbackArgs));
+      };
+      if (typeof last === 'function') args[args.length - 1] = measuredCallback;
+      else args[0] = { ...(config as Record<string, unknown>), callback: measuredCallback };
+      try {
+        return originalQuery(...args);
+      } catch (error) {
+        finish(false);
+        throw error;
+      }
+    }
+    try {
+      const result = originalQuery(...args);
+      if (result && typeof (result as PromiseLike<unknown>).then === 'function')
+        return Promise.resolve(result).then(
+          (value) => {
+            finish(true);
+            return value;
+          },
+          (error) => {
+            finish(false);
+            throw error;
+          },
+        );
+      finish(true);
+      return result;
+    } catch (error) {
+      finish(false);
+      throw error;
+    }
+  }) as PoolClient['query'];
+  return client;
+}
+
+function instrumentPool(pool: Pool): Pool {
+  if (instrumentedPools.has(pool)) return pool;
+  instrumentedPools.add(pool);
+  const originalConnect = pool.connect.bind(pool) as (...args: unknown[]) => unknown;
+  pool.connect = ((...args: unknown[]) => {
+    const trace = currentPerformanceTrace();
+    const finish = beginPerformancePhase('dbAcquire');
+    const callback = args[0];
+    if (typeof callback === 'function') {
+      args[0] = (error: unknown, client: PoolClient, release: () => void) => {
+        finish(!error);
+        if (client) instrumentClient(client);
+        runWithPerformanceTrace(trace, () =>
+          (callback as (...values: unknown[]) => unknown)(error, client, release),
+        );
+      };
+      try {
+        return originalConnect(...args);
+      } catch (error) {
+        finish(false);
+        throw error;
+      }
+    }
+    try {
+      return Promise.resolve(originalConnect(...args)).then(
+        (client) => {
+          finish(true);
+          return instrumentClient(client as PoolClient);
+        },
+        (error) => {
+          finish(false);
+          throw error;
+        },
+      );
+    } catch (error) {
+      finish(false);
+      throw error;
+    }
+  }) as Pool['connect'];
+  return pool;
+}
 
 function parsePostgresUrl(url: string): URL {
   let parsed: URL;
@@ -76,16 +177,18 @@ export function createRuntimePool(
 ): Pool {
   const url = runtimeDatabaseUrl(env);
   const target = databaseTarget(url, (env.APP_ENV || 'development') as RuntimeAppEnv);
-  return new Pool({
-    ...extra,
-    connectionString: url,
-    max: extra.max ?? 8,
-    connectionTimeoutMillis: extra.connectionTimeoutMillis ?? 3000,
-    idleTimeoutMillis: extra.idleTimeoutMillis ?? 30000,
-    query_timeout: extra.query_timeout ?? 10000,
-    statement_timeout: extra.statement_timeout ?? 10000,
-    ...(target.sslMode === 'require' ? { ssl: { rejectUnauthorized: true } } : {}),
-  });
+  return instrumentPool(
+    new Pool({
+      ...extra,
+      connectionString: url,
+      max: extra.max ?? 8,
+      connectionTimeoutMillis: extra.connectionTimeoutMillis ?? 3000,
+      idleTimeoutMillis: extra.idleTimeoutMillis ?? 30000,
+      query_timeout: extra.query_timeout ?? 10000,
+      statement_timeout: extra.statement_timeout ?? 10000,
+      ...(target.sslMode === 'require' ? { ssl: { rejectUnauthorized: true } } : {}),
+    }),
+  );
 }
 
 export function localDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
@@ -114,7 +217,7 @@ export function createLocalPool(
   env: NodeJS.ProcessEnv = process.env,
   extra: PoolConfig = {},
 ): Pool {
-  return new Pool({ ...extra, connectionString: localDatabaseUrl(env), max: 8 });
+  return instrumentPool(new Pool({ ...extra, connectionString: localDatabaseUrl(env), max: 8 }));
 }
 export async function one<T extends QueryResultRow>(
   pool: Pool,

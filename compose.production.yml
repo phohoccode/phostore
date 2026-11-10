@@ -27,6 +27,7 @@ services:
       NODE_ENV: production
       APP_ENV: ${APP_ENV:-production}
       INTEGRATION_MODE: ${INTEGRATION_MODE:-live}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       API_HOST: 0.0.0.0
       API_PORT: 3001
       READY_TIMEOUT_MS: ${READY_TIMEOUT_MS:-5000}
@@ -80,6 +81,7 @@ services:
       PAYOS_MAX_RETRIES: ${PAYOS_MAX_RETRIES:-0}
       PAYMENT_LINK_TTL_SECONDS: ${PAYMENT_LINK_TTL_SECONDS:-900}
       SALES_MAINTENANCE: ${SALES_MAINTENANCE:-true}
+      CUSTOMER_LINK_TTL_SECONDS: ${CUSTOMER_LINK_TTL_SECONDS:-300}
     expose: ['3001']
     ports:
       - '127.0.0.1:${SUMISTORE_API_PORT_HOST:?select verified free API loopback port}:3001'
@@ -112,6 +114,7 @@ services:
       ENV_FILE: /dev/null
       NODE_ENV: production
       APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       HOSTNAME: 0.0.0.0
       PORT: 3000
       READY_TIMEOUT_MS: ${READY_TIMEOUT_MS:-5000}
@@ -131,6 +134,7 @@ services:
       SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:?set SUPABASE_SERVICE_ROLE_KEY}
+      CUSTOMER_LINK_TTL_SECONDS: ${CUSTOMER_LINK_TTL_SECONDS:-300}
     depends_on:
       api:
         condition: service_healthy
@@ -165,6 +169,7 @@ services:
       ENV_FILE: /dev/null
       NODE_ENV: production
       APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       PURCHASE_RUNTIME_MODE: ${PURCHASE_RUNTIME_MODE:-disabled}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
@@ -187,6 +192,7 @@ services:
       SUPPLIER_LOW_BALANCE_THRESHOLD_VND: ${SUPPLIER_LOW_BALANCE_THRESHOLD_VND:-100000}
       WORKER_LEASE_SECONDS: ${WORKER_LEASE_SECONDS:-60}
       WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-15}
+      CUSTOMER_LINK_TTL_SECONDS: ${CUSTOMER_LINK_TTL_SECONDS:-300}
     healthcheck:
       test: ['CMD', 'node', 'dist/health.js']
       interval: 15s
@@ -214,6 +220,7 @@ services:
       ENV_FILE: /dev/null
       NODE_ENV: production
       APP_ENV: ${APP_ENV:-production}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_UPDATE_MODE: ${TELEGRAM_UPDATE_MODE:-polling}
@@ -250,6 +257,7 @@ services:
       PAYMENT_LINK_TTL_SECONDS: ${PAYMENT_LINK_TTL_SECONDS:-900}
       SALES_MAINTENANCE: ${SALES_MAINTENANCE:-true}
       CUSTOMER_WEB_BASE_URL: ${CUSTOMER_WEB_BASE_URL:?set CUSTOMER_WEB_BASE_URL}
+      CUSTOMER_LINK_TTL_SECONDS: ${CUSTOMER_LINK_TTL_SECONDS:-300}
     healthcheck:
       test: ['CMD', 'node', 'dist/health.js']
       interval: 30s

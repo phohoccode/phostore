@@ -6,6 +6,25 @@ import { callbackButton, copyButton, vnd } from './presenters.js';
 import { formatBotTime } from '@sumistore/contracts';
 import { telegramPresentation } from './reliability.js';
 
+export type PaymentPhaseLogger = (event: string, durationMs: number, outcome: string) => void;
+
+async function measurePhase<T>(
+  phase: PaymentPhaseLogger | undefined,
+  event: string,
+  call: () => Promise<T>,
+): Promise<T> {
+  const startedAt = Date.now();
+  let outcome = 'succeeded';
+  try {
+    return await call();
+  } catch (error) {
+    outcome = 'failed';
+    throw error;
+  } finally {
+    phase?.(event, Date.now() - startedAt, outcome);
+  }
+}
+
 const labels = {
   CREATE_PENDING: 'Đang chuẩn bị',
   CREATE_UNKNOWN: 'Chưa rõ kết quả tạo QR; cần kiểm tra',
@@ -17,7 +36,10 @@ const labels = {
   FAILED: 'Không tạo được thanh toán',
 };
 const clean = (s: string) =>
-  s.replace(/[\r\n]/g, ' ').slice(0, 180).replace(/[\uD800-\uDBFF]$/, '');
+  s
+    .replace(/[\r\n]/g, ' ')
+    .slice(0, 180)
+    .replace(/[\uD800-\uDBFF]$/, '');
 export function paymentCaption(p: PaymentView) {
   const summary = `${clean(p.title)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.amountVnd)}`;
   const hint =
@@ -103,27 +125,33 @@ async function paymentMessage(
   text: string,
   entities: MessageEntity[],
   keyboard: InlineKeyboard,
+  phase?: PaymentPhaseLogger,
 ) {
+  const send = <T>(call: () => Promise<T>) => measurePhase(phase, 'telegram.payment_send', call);
   const message = ctx.callbackQuery?.message;
   if (message) {
     try {
       if ('photo' in message && message.photo && text.length <= 1024) {
-        await telegramPresentation(keyboard, (markup) =>
-          ctx.editMessageCaption({
-            caption: text,
-            caption_entities: entities,
-            reply_markup: markup,
-          }),
+        await send(() =>
+          telegramPresentation(keyboard, (markup) =>
+            ctx.editMessageCaption({
+              caption: text,
+              caption_entities: entities,
+              reply_markup: markup,
+            }),
+          ),
         );
         return;
       }
       if ('text' in message) {
-        await telegramPresentation(keyboard, (markup) =>
-          ctx.editMessageText(text, {
-            entities,
-            reply_markup: markup,
-            link_preview_options: { is_disabled: true },
-          }),
+        await send(() =>
+          telegramPresentation(keyboard, (markup) =>
+            ctx.editMessageText(text, {
+              entities,
+              reply_markup: markup,
+              link_preview_options: { is_disabled: true },
+            }),
+          ),
         );
         return;
       }
@@ -142,18 +170,24 @@ async function paymentMessage(
         throw error;
     }
   }
-  await telegramPresentation(keyboard, (markup) =>
-    ctx.reply(text, {
-      entities,
-      reply_markup: markup,
-      link_preview_options: { is_disabled: true },
-    }),
+  await send(() =>
+    telegramPresentation(keyboard, (markup) =>
+      ctx.reply(text, {
+        entities,
+        reply_markup: markup,
+        link_preview_options: { is_disabled: true },
+      }),
+    ),
   );
 }
 
-export async function confirmCancellation(ctx: Context, p: PaymentView) {
+export async function confirmCancellation(
+  ctx: Context,
+  p: PaymentView,
+  phase?: PaymentPhaseLogger,
+) {
   const screen = cancelPaymentScreen(p);
-  await paymentMessage(ctx, screen.text, paymentEntities(p), screen.keyboard);
+  await paymentMessage(ctx, screen.text, paymentEntities(p), screen.keyboard, phase);
 }
 
 export async function showPayment(
@@ -161,6 +195,7 @@ export async function showPayment(
   engine: PaymentEngine,
   p: PaymentView,
   resendQr = false,
+  phase?: PaymentPhaseLogger,
 ) {
   const text = paymentCaption(p);
   const entities = paymentEntities(p);
@@ -168,27 +203,34 @@ export async function showPayment(
   // Status/cancel callbacks update the existing payment message. Only checkout
   // and explicit payqr request QR bytes; neither ever replays checkout here.
   if (!resendQr && ctx.callbackQuery?.data?.startsWith('pay')) {
-    await paymentMessage(ctx, text, entities, keyboard);
+    await paymentMessage(ctx, text, entities, keyboard, phase);
     return;
   }
-  const qr = p.status === 'PENDING' ? await engine.qr(p.token, String(ctx.from!.id)) : null;
-  if (!qr) return paymentMessage(ctx, text, entities, keyboard);
+  const qr =
+    p.status === 'PENDING'
+      ? await measurePhase(phase, 'payment.qr', () => engine.qr(p.token, String(ctx.from!.id)))
+      : null;
+  if (!qr) return paymentMessage(ctx, text, entities, keyboard, phase);
   try {
-    const png = await qrPng(qr, p.mode);
-    await telegramPresentation(keyboard, (markup) =>
-      ctx.replyWithPhoto(new InputFile(png, 'payos-checkout.png'), {
-        caption: text,
-        caption_entities: entities,
-        reply_markup: markup,
-      }),
+    const png = await measurePhase(phase, 'payment.qr_render', () => qrPng(qr, p.mode));
+    await measurePhase(phase, 'telegram.payment_send', () =>
+      telegramPresentation(keyboard, (markup) =>
+        ctx.replyWithPhoto(new InputFile(png, 'payos-checkout.png'), {
+          caption: text,
+          caption_entities: entities,
+          reply_markup: markup,
+        }),
+      ),
     );
   } catch {
     // Telegram may have accepted a timed-out photo. Do not claim NOT_SENT or
     // blindly resend; the explicit resend action always reuses this intent.
-    await telegramPresentation(keyboard, (markup) =>
-      ctx.reply(
-        `${text}\n\nChưa xác nhận được việc gửi ảnh QR. Kiểm tra tin nhắn trước đó; nếu chưa thấy, bấm Gửi lại QR để dùng cùng đơn này.`,
-        { entities, reply_markup: markup },
+    await measurePhase(phase, 'telegram.payment_send', () =>
+      telegramPresentation(keyboard, (markup) =>
+        ctx.reply(
+          `${text}\n\nChưa xác nhận được việc gửi ảnh QR. Kiểm tra tin nhắn trước đó; nếu chưa thấy, bấm Gửi lại QR để dùng cùng đơn này.`,
+          { entities, reply_markup: markup },
+        ),
       ),
     );
   }

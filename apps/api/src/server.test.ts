@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Writable } from 'node:stream';
 import pino from 'pino';
 import { createApi, LOG_REDACT_PATHS } from './server.js';
+import { isolatedTestDatabase } from '@sumistore/database';
+import { currentPerformanceTrace } from '@sumistore/config';
 
 const quiet = () => pino({ level: 'silent' });
 
@@ -209,5 +211,85 @@ test('logs omit webhook bodies, query values, secret headers and error messages'
     );
   } finally {
     await app.close();
+  }
+});
+
+test('request summaries retain validated correlation ID and measure milliseconds', async () => {
+  let output = '';
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      output += String(chunk);
+      callback();
+    },
+  });
+  const app = createApi({
+    logger: pino({ level: 'info', redact: LOG_REDACT_PATHS }, stream),
+    checkDatabase: () => new Promise((resolve) => setTimeout(resolve, 25)),
+    readyTimeoutMs: 1000,
+  });
+  try {
+    const response = await app.inject({
+      url: '/ready?private=hidden-value',
+      headers: { 'x-request-id': 'performance-test-123' },
+    });
+    assert.equal(response.statusCode, 200);
+    const events = output
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    const completed = events.find((event) => event.msg === 'request completed');
+    assert.equal(completed.requestId, 'performance-test-123');
+    assert.equal(completed.route, '/ready');
+    assert.ok(completed.durationMs >= 20, 'duration must be expressed in milliseconds');
+    assert.doesNotMatch(output, /hidden-value/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('concurrent HTTP requests attribute actual database work to their own summary', async () => {
+  const db = await isolatedTestDatabase();
+  let output = '';
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      output += String(chunk);
+      callback();
+    },
+  });
+  const app = createApi({
+    logger: pino({ level: 'info', redact: LOG_REDACT_PATHS }, stream),
+    verifyAdmin: async () => {
+      const id = currentPerformanceTrace()?.correlationId;
+      assert.ok(id);
+      for (let i = 0; i < (id === 'request-with-two' ? 2 : 1); i++)
+        await db.pool.query('SELECT pg_sleep(0.01), $1::text AS private', ['DO_NOT_LOG_SQL_VALUE']);
+      return null;
+    },
+  });
+  try {
+    const responses = await Promise.all(
+      ['request-with-two', 'request-with-one'].map((id) =>
+        app.inject({ url: '/admin/status', headers: { 'x-request-id': id } }),
+      ),
+    );
+    assert.ok(responses.every((response) => response.statusCode === 401));
+    const events = output
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((event) => event.msg === 'request completed');
+    assert.equal(events.length, 2);
+    for (const event of events) {
+      const count = event.requestId === 'request-with-two' ? 2 : 1;
+      assert.equal(event.dbQueryCount, count);
+      assert.equal(event.dbAcquireCount, count);
+      assert.equal(event.dbQueryFailed, 0);
+      assert.ok(event.dbQueryTotalMs >= 8 * count);
+    }
+    assert.doesNotMatch(output, /DO_NOT_LOG_SQL_VALUE|pg_sleep/);
+    assert.equal(currentPerformanceTrace(), undefined);
+  } finally {
+    await app.close();
+    await db.close();
   }
 });

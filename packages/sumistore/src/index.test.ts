@@ -1,5 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
+  createPerformanceTrace,
+  currentPerformanceTrace,
+  performanceSummary,
+  runWithPerformanceTrace,
+} from '@sumistore/config';
+import {
   createSupplierAdapter,
   MockSumistoreClient,
   purchaseDisabled,
@@ -8,6 +14,44 @@ import {
   SupplierHttpError,
 } from './index.js';
 describe('SumiStore Partner GET boundary', () => {
+  it('measures complete bodies and failures without exposing query, key or payload', async () => {
+    const trace = createPerformanceTrace('supplier-trace-test');
+    let calls = 0;
+    const client = new SumistoreClient({
+      liveReadOnly: true,
+      apiKey: 'PRIVATE_SUPPLIER_KEY',
+      minIntervalMs: 0,
+      fetchImpl: async () => {
+        expect(currentPerformanceTrace()?.correlationId).toBe(trace.correlationId);
+        calls++;
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              setTimeout(() => {
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    calls === 1 ? '{"private":"PRIVATE_PAYLOAD"}' : 'PRIVATE_INVALID_JSON',
+                  ),
+                );
+                controller.close();
+              }, 20);
+            },
+          }),
+        );
+      },
+    });
+    await runWithPerformanceTrace(trace, async () => {
+      expect(await client.products({ search: 'PRIVATE_SEARCH' })).toEqual({
+        private: 'PRIVATE_PAYLOAD',
+      });
+      await expect(client.balance()).rejects.toMatchObject({ code: 'invalid_json' });
+    });
+    const summary = performanceSummary(trace);
+    expect(summary.supplierHttpCount).toBe(2);
+    expect(summary.supplierHttpFailed).toBe(1);
+    expect(summary.supplierHttpTotalMs).toBeGreaterThanOrEqual(30);
+    expect(JSON.stringify(summary)).not.toMatch(/PRIVATE/);
+  });
   it('explicit test mock does not call network', async () => {
     const transport = vi.fn(() => {
       throw new Error('network forbidden');

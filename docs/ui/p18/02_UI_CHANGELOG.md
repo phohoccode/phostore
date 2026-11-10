@@ -137,4 +137,23 @@ Quá trình refactor P18 đã thống nhất toàn bộ hệ thống giao diện
   - Tiêu đề cột `NGÀY TẠO HỒ SƠ`: Hiển thị thẳng hàng 1 dòng duy nhất.
   - Tỷ lệ vượt qua kiểm thử: **7/7 routes đạt PASS 100% (0 badge bị vỡ/bị co lại)**.
 
+---
+
+### Bổ sung 2: Audit & Chuẩn hóa Font chữ Be Vietnam Pro toàn Dashboard
+- **Vấn đề phát hiện**:
+  1. `apps/admin/src/app/layout.tsx` chỉ khai báo `weight: ['400', '500', '600', '700']` (thiếu `300`, `800`) và chỉ gán `beVietnamPro.variable` lên `<html>`, chưa gắn `beVietnamPro.className` và `font-sans` trực tiếp vào `<body>`.
+  2. `apps/admin/src/app/globals.css` vẫn giữ `font-feature-settings: "cv02", "cv03", "cv04", "cv11"` vốn dành cho font Inter, chưa khai báo `font-family` rõ ràng ở `@layer base` cho `html`, `body`, cũng như quy tắc `font-family: inherit` cho form controls (`input`, `button`, `select`, `textarea`), và thiếu `@import` Google Fonts CDN dự phòng.
+  3. `apps/admin/src/components/RevenueChart.tsx` chưa chỉ định `fontFamily` cho các nhãn SVG `<XAxis>` và `<YAxis>`.
+  4. Nhiều thành phần UI (`KpiCard`, `WalletBalanceCard`, bảng `/customers`, `/orders`, `/payments`, `/fulfillment`, `/products`, `/settings`, các Drawer và section Bot Content) gắn nhầm class `font-mono` cho các chỉ số KPI, số tiền VNĐ, số lượng, thời gian và nhãn tiếng Việt, khiến khoảng 50% chữ số/tiền tệ trên dashboard hiển thị bằng font Consolas monospace thay vì Be Vietnam Pro.
+- **Thay đổi đã thực hiện**:
+  1. **`apps/admin/src/app/layout.tsx`**: Tải đầy đủ weights `['300', '400', '500', '600', '700', '800']` của `Be_Vietnam_Pro`; gán `${beVietnamPro.variable} font-sans` lên `<html>` và `${beVietnamPro.className} font-sans` lên `<body>`.
+  2. **`apps/admin/src/app/globals.css`**: Bổ sung `@import` Google Fonts Be Vietnam Pro làm fallback; bỏ `font-feature-settings` của Inter; thêm `@layer base` cho `html`, `body` và ép `button, input, optgroup, select, textarea` kế thừa `font-family: inherit`; định nghĩa `.tabular-nums` sử dụng `font-variant-numeric: tabular-nums; font-feature-settings: "tnum"`.
+  3. **`apps/admin/tailwind.config.ts`**: Bổ sung fallback stack đầy đủ cho `fontFamily.sans` và cấu hình rõ `fontFamily.mono`.
+  4. **`apps/admin/src/components/RevenueChart.tsx`**: Gắn explicit `fontFamily` (`var(--font-be-vietnam-pro), "Be Vietnam Pro", sans-serif`) vào `XAxis` và `YAxis` ticks cùng `font-sans` + `tabular-nums` trên Tooltip.
+  5. **Chuẩn hóa `font-mono` → `tabular-nums` (Be Vietnam Pro)** tại: `KpiCard.tsx`, `WalletBalanceCard.tsx`, `customers/page.tsx`, `fulfillment/page.tsx`, `orders/page.tsx`, `OrdersTable.tsx`, `OrderResolutionsTable.tsx`, `payments/page.tsx`, `products/page.tsx`, `settings/page.tsx`, `page.tsx` (Overview), `PaymentDetailDrawer.tsx`, `FulfillmentDetailDrawer.tsx`, `OrderDetailDrawer.tsx`, `OrderResolutionDrawer.tsx`, `BotMessagesSection.tsx`, `BotCommandsSection.tsx`, `LoadingSkeleton.tsx`. Giữ lại `font-mono` đúng chỗ cho mã đơn hàng, mã tham chiếu, lệnh bot và hash SHA-256.
+- **Kết quả kiểm thử Playwright & Build**:
+  - `pnpm --filter @sumistore/admin typecheck`, `lint`, `build`: **0 errors, 0 warnings**, compile thành công 16/16 routes.
+  - Playwright Computed Style Audit trên toàn bộ 10 routes (`/login`, `/`, `/products`, `/orders`, `/payments`, `/fulfillment`, `/customers`, `/wallet`, `/settings`, `/settings/bot-content`): **0 phần tử sai font (`nonBeVietnamCount: 0` trên tất cả 10/10 routes)**.
+
+
 

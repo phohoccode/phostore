@@ -2,6 +2,16 @@ import { z } from 'zod';
 import { config as loadDotenv } from 'dotenv';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+export {
+  createPerformanceTrace,
+  currentPerformanceTrace,
+  runWithPerformanceTrace,
+  beginPerformancePhase,
+  measurePerformancePhase,
+  performanceSummary,
+  type PerformanceTrace,
+  type PerformancePhase,
+} from './performance.js';
 
 const optionalString = z.preprocess(
   (value) => (value === '' ? undefined : value),

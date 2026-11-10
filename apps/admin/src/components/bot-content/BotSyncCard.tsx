@@ -94,7 +94,7 @@ export function BotSyncCard({
         </div>
 
         {/* Right Action */}
-        <div className="shrink-0 flex sm:flex-col items-center sm:items-end justify-between sm:justify-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+        <div className="shrink-0 flex flex-col items-center sm:items-end justify-between sm:justify-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
           <button
             type="button"
             onClick={onSync}

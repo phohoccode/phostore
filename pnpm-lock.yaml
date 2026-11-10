@@ -267,6 +267,9 @@ importers:
 
   packages/admin-server:
     dependencies:
+      '@sumistore/config':
+        specifier: workspace:*
+        version: link:../config
       '@sumistore/contracts':
         specifier: workspace:*
         version: link:../contracts

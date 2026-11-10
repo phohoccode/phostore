@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool, PoolClient, QueryConfig, QueryResult, QueryResultRow } from 'pg';
 import {
   SupplierHttpError,
   type CatalogSource,
@@ -33,6 +33,12 @@ export type SyncPolicy = {
 };
 const lockId = 73100002;
 type CatalogLogFields = Record<string, string | number | boolean | null | undefined>;
+type CatalogTransaction = {
+  query<T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    values?: unknown[],
+  ): Promise<QueryResult<T>>;
+};
 function catalogLog(event: string, fields: CatalogLogFields): void {
   // Structured, bounded operational telemetry. Never include supplier payloads or credentials.
   console.info(JSON.stringify({ service: 'catalog-sync', event, ...fields }));
@@ -40,6 +46,8 @@ function catalogLog(event: string, fields: CatalogLogFields): void {
 export class CatalogSync {
   private readonly active = new Set<Promise<void>>();
   private readonly abort = new AbortController();
+  private readonly discardClients = new WeakSet<PoolClient>();
+  private readonly releasedClients = new WeakSet<PoolClient>();
   constructor(
     private readonly pool: Pool,
     private readonly source: CatalogSource,
@@ -102,18 +110,13 @@ export class CatalogSync {
         [id, actor, input.kind],
       );
       const task = this.execute(client, id, input).finally(async () => {
-        await client
-          .query('SELECT pg_advisory_unlock($1,hashtext(current_schema()))', [lockId])
-          .catch(() => {});
-        client.release();
+        await this.releaseClient(client, true, id);
       });
       this.active.add(task);
       void task.finally(() => this.active.delete(task)).catch(() => {});
       return id;
     } catch (error) {
-      if (locked)
-        await client.query('SELECT pg_advisory_unlock($1,hashtext(current_schema()))', [lockId]);
-      client.release();
+      await this.releaseClient(client, locked);
       throw error;
     }
   }
@@ -158,10 +161,13 @@ export class CatalogSync {
       await client.query('COMMIT');
       return id;
     } catch (error) {
-      await client.query('ROLLBACK');
+      await client.query('ROLLBACK').catch(() => {
+        this.discardClients.add(client);
+        catalogLog('cleanup.failed', { phase: 'queue.rollback', errorCode: 'ROLLBACK_FAILED' });
+      });
       throw error;
     } finally {
-      client.release();
+      await this.releaseClient(client, false);
     }
   }
   /** Worker executes an already persisted job. A committed snapshot is never replayed. */
@@ -180,11 +186,7 @@ export class CatalogSync {
       if (!row) throw new CatalogError('SYNC_RUN_NOT_FOUND', 404);
       if (row.status === 'RUNNING') await this.execute(client, id, input);
     } finally {
-      if (locked)
-        await client
-          .query('SELECT pg_advisory_unlock($1,hashtext(current_schema()))', [lockId])
-          .catch(() => {});
-      client.release();
+      await this.releaseClient(client, locked, id);
     }
   }
   async drain(): Promise<void> {
@@ -254,11 +256,7 @@ export class CatalogSync {
             : 502,
         );
     } finally {
-      if (locked)
-        await client
-          .query('SELECT pg_advisory_unlock($1,hashtext(current_schema()))', [lockId])
-          .catch(() => {});
-      client.release();
+      await this.releaseClient(client, locked);
     }
   }
   async close(): Promise<void> {
@@ -275,7 +273,9 @@ export class CatalogSync {
     const deadline = Date.now() + timeoutMs;
     const startedAt = Date.now();
     const abortReason = () => (this.abort.signal.aborted ? 'shutdown' : 'deadline');
+    const transaction = this.transaction(client, deadline, signal);
     let inTransaction = false;
+    let commitAttempted = false;
     try {
       if (input.kind === 'BALANCE') {
         catalogLog('phase.start', { runId: id, kind: input.kind, phase: 'supplier.balance' });
@@ -290,16 +290,23 @@ export class CatalogSync {
         if (!Number.isSafeInteger(balance) || balance < 0)
           throw new SupplierHttpError(0, 'invalid_schema');
         signal.throwIfAborted();
+        const txStarted = Date.now();
         await client.query('BEGIN');
         inTransaction = true;
-        await this.configureTransaction(client, deadline);
-        await client.query(
+        catalogLog('phase.end', {
+          runId: id,
+          kind: input.kind,
+          phase: 'db.transaction.begin',
+          elapsedMs: Date.now() - txStarted,
+          remainingMs: Math.max(0, deadline - Date.now()),
+        });
+        await transaction.query(
           'INSERT INTO supplier_balance_snapshots(amount_vnd,threshold_vnd,sync_run_id) VALUES($1,$2,$3)',
           [balance, this.policy.lowBalanceVnd, id],
         );
       } else {
-        const supplierStarted = Date.now();
         catalogLog('phase.start', { runId: id, kind: input.kind, phase: 'supplier.categories' });
+        const categoryFetchStarted = Date.now();
         const categories = await this.source.categories(signal);
         const categoryIds = new Set<string>();
         for (const category of categories) {
@@ -310,7 +317,7 @@ export class CatalogSync {
           runId: id,
           kind: input.kind,
           phase: 'supplier.categories',
-          elapsedMs: Date.now() - supplierStarted,
+          elapsedMs: Date.now() - categoryFetchStarted,
           categoriesSeen: categories.length,
         });
         const products: CatalogProduct[] = [];
@@ -331,6 +338,7 @@ export class CatalogSync {
             };
             const pageStarted = Date.now();
             const result = await this.source.products(query, signal);
+            const supplierPageElapsedMs = Date.now() - pageStarted;
             if (
               result.page !== page ||
               result.limit !== this.policy.batchSize ||
@@ -343,16 +351,31 @@ export class CatalogSync {
               ids.add(product.externalId);
               products.push(product);
             }
-            await client.query(
-              'UPDATE catalog_sync_runs SET pages=$2,products_seen=$3,categories_seen=$4,heartbeat_at=now() WHERE id=$1',
-              [id, page, products.length, categories.length],
-            );
             catalogLog('phase.end', {
               runId: id,
               kind: input.kind,
               phase: 'supplier.products',
               page,
-              elapsedMs: Date.now() - pageStarted,
+              elapsedMs: supplierPageElapsedMs,
+              productsSeen: products.length,
+              categoriesSeen: categories.length,
+            });
+            const progressStarted = Date.now();
+            await this.updateProgress(
+              client,
+              id,
+              page,
+              products.length,
+              categories.length,
+              deadline,
+              signal,
+            );
+            catalogLog('phase.end', {
+              runId: id,
+              kind: input.kind,
+              phase: 'db.progress',
+              page,
+              elapsedMs: Date.now() - progressStarted,
               productsSeen: products.length,
               categoriesSeen: categories.length,
             });
@@ -367,19 +390,27 @@ export class CatalogSync {
           if (!done) throw new CatalogError('PAGE_LIMIT_REACHED');
         }
         signal.throwIfAborted();
+        const txStarted = Date.now();
         await client.query('BEGIN');
         inTransaction = true;
-        await this.configureTransaction(client, deadline);
-        await this.persist(client, id, products, categories, input.kind, signal);
+        catalogLog('phase.end', {
+          runId: id,
+          kind: input.kind,
+          phase: 'db.transaction.begin',
+          elapsedMs: Date.now() - txStarted,
+          remainingMs: Math.max(0, deadline - Date.now()),
+        });
+        await this.persist(transaction, id, products, categories, input.kind, signal);
       }
       signal.throwIfAborted();
       catalogLog('phase.start', { runId: id, kind: input.kind, phase: 'db.finalize' });
-      await client.query(
+      await transaction.query(
         "UPDATE catalog_sync_runs SET status='SUCCEEDED',completed_at=clock_timestamp(),heartbeat_at=now(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1",
         [id],
       );
       const commitStarted = Date.now();
-      await client.query('COMMIT');
+      commitAttempted = true;
+      await transaction.query('COMMIT');
       inTransaction = false;
       catalogLog('phase.end', {
         runId: id,
@@ -392,7 +423,16 @@ export class CatalogSync {
     } catch (error) {
       if (inTransaction) {
         await client.query('ROLLBACK').catch(() => {
-          catalogLog('phase.error', { runId: id, kind: input.kind, phase: 'rollback', errorCode: 'ROLLBACK_FAILED' });
+          this.discardClients.add(client);
+          // Release transaction/row locks before status recovery on another connection.
+          client.release(true);
+          this.releasedClients.add(client);
+          catalogLog('phase.error', {
+            runId: id,
+            kind: input.kind,
+            phase: 'rollback',
+            errorCode: 'ROLLBACK_FAILED',
+          });
         });
         catalogLog('phase.end', {
           runId: id,
@@ -403,9 +443,13 @@ export class CatalogSync {
       }
       // COMMIT can be acknowledged ambiguously if the pooler connection drops.
       // Read the durable row before writing FAILED so a committed snapshot is never replayed.
-      const observedStatus = await this.readRunStatus(id);
+      const observedStatus = commitAttempted ? await this.readRunStatus(id) : null;
       if (observedStatus === 'SUCCEEDED') {
-        catalogLog('commit.uncertain', { runId: id, kind: input.kind, durationMs: Date.now() - startedAt });
+        catalogLog('commit.uncertain', {
+          runId: id,
+          kind: input.kind,
+          durationMs: Date.now() - startedAt,
+        });
         return;
       }
       const code =
@@ -432,22 +476,99 @@ export class CatalogSync {
       await this.markRunFailed(client, id, code);
     }
   }
-  private async configureTransaction(client: PoolClient, deadline: number): Promise<void> {
-    const remainingMs = Math.max(1, deadline - Date.now());
-    // SET LOCAL is transaction scoped and safe with Supabase Session Pooler.
-    await client.query(
-      "SELECT set_config('statement_timeout',$1,true), set_config('lock_timeout',$2,true)",
-      [`${remainingMs}ms`, `${Math.min(5000, Math.max(1, Math.floor(remainingMs * 0.8)))}ms`],
-    );
+  private transaction(
+    client: PoolClient,
+    deadline: number,
+    signal: AbortSignal,
+  ): CatalogTransaction {
+    const remaining = () => {
+      signal.throwIfAborted();
+      const milliseconds = deadline - Date.now();
+      if (milliseconds <= 0) throw new CatalogError('SYNC_TIMEOUT');
+      return milliseconds;
+    };
+    return {
+      async query<T extends QueryResultRow>(text: string, values?: unknown[]) {
+        const budget = remaining();
+        // Recalculate before EVERY statement, including finalization and COMMIT.
+        // Transaction-local settings do not leak through a Session Pooler.
+        const configure: QueryConfig & { query_timeout: number } = {
+          text: "SELECT set_config('statement_timeout',$1,true), set_config('lock_timeout',$2,true)",
+          values: [`${budget}ms`, `${Math.min(5000, Math.max(1, Math.floor(budget * 0.8)))}ms`],
+          query_timeout: budget + 1000,
+        };
+        await client.query(configure);
+        const statement: QueryConfig & { query_timeout: number } = {
+          text,
+          ...(values ? { values } : {}),
+          query_timeout: remaining() + 1000,
+        };
+        return client.query<T>(statement);
+      },
+    };
+  }
+  private async updateProgress(
+    client: PoolClient,
+    id: string,
+    page: number,
+    productsSeen: number,
+    categoriesSeen: number,
+    deadline: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    signal.throwIfAborted();
+    const budget = deadline - Date.now();
+    if (budget <= 0) throw new CatalogError('SYNC_TIMEOUT');
+    const lockTimeout = Math.min(5000, Math.max(1, Math.floor(budget * 0.8)));
+    // This is an autocommit progress statement, so SET LOCAL cannot be issued
+    // separately. A materialized CTE keeps both settings transaction-local to
+    // this single statement and avoids leaking them through a Session Pooler.
+    const query: QueryConfig & { query_timeout: number } = {
+      text: `WITH settings AS MATERIALIZED (
+               SELECT set_config('statement_timeout',$5,true),
+                      set_config('lock_timeout',$6,true)
+             )
+             UPDATE catalog_sync_runs r
+                SET pages=$2,products_seen=$3,categories_seen=$4,heartbeat_at=now()
+               FROM settings
+              WHERE r.id=$1`,
+      values: [id, page, productsSeen, categoriesSeen, `${budget}ms`, `${lockTimeout}ms`],
+      query_timeout: budget + 1000,
+    };
+    await client.query(query);
+    signal.throwIfAborted();
+  }
+  private async releaseClient(client: PoolClient, locked: boolean, runId?: string): Promise<void> {
+    if (this.releasedClients.has(client)) return;
+    if (locked && !this.discardClients.has(client)) {
+      try {
+        const unlocked = await client.query(
+          'SELECT pg_advisory_unlock($1,hashtext(current_schema())) AS unlocked',
+          [lockId],
+        );
+        if (unlocked.rows[0]?.unlocked !== true) throw new Error('LOCK_NOT_HELD');
+      } catch {
+        this.discardClients.add(client);
+        catalogLog('cleanup.failed', {
+          runId,
+          phase: 'advisory.unlock',
+          errorCode: 'UNLOCK_FAILED',
+        });
+      }
+    }
+    // A failed rollback/unlock must never return a possibly locked session to the pool.
+    client.release(this.discardClients.has(client));
   }
   private async markRunFailed(client: PoolClient, id: string, code: string): Promise<void> {
     const sql =
-      "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code=$2,completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1";
+      "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code=$2,completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE id=$1 AND status='RUNNING'";
     try {
+      if (this.discardClients.has(client)) throw new Error('CLIENT_UNUSABLE');
       await client.query(sql, [id, code]);
     } catch {
       try {
         await this.pool.query(sql, [id, code]);
+        catalogLog('sync.status_recovered', { runId: id, errorCode: code });
       } catch {
         catalogLog('sync.status_failed', { runId: id, errorCode: code });
       }
@@ -461,11 +582,12 @@ export class CatalogSync {
       );
       return result.rows[0]?.status ?? null;
     } catch {
+      catalogLog('sync.status_unavailable', { runId: id, errorCode: 'DB_UNAVAILABLE' });
       return null;
     }
   }
   private async persist(
-    client: PoolClient,
+    client: CatalogTransaction,
     id: string,
     products: CatalogProduct[],
     categories: CatalogCategory[],
@@ -582,12 +704,14 @@ export class CatalogSync {
       const previous = await client.query(
         "SELECT id FROM catalog_sync_runs WHERE kind='FULL' AND status='SUCCEEDED' LIMIT 1",
       );
-      const missing = (
-        await client.query(
-          'SELECT count(*)::integer AS count FROM supplier_products WHERE supplier_active AND last_seen_run_id IS DISTINCT FROM $1',
-          [id],
-        )
-      ).rows[0].count as number;
+      const missing = Number(
+        (
+          await client.query(
+            'SELECT count(*)::integer AS count FROM supplier_products WHERE supplier_active AND last_seen_run_id IS DISTINCT FROM $1',
+            [id],
+          )
+        ).rows[0]?.count ?? 0,
+      );
       if (products.length === 0) throw new CatalogError('EMPTY_CATALOG');
       if (
         previous.rowCount &&

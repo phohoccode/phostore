@@ -21,7 +21,7 @@ The production template `.env.production.example` now documents these knobs and 
 ## Deliberate exclusions
 
 - Production Worker scheduling reads `settings.catalog_sync_interval_seconds` in PostgreSQL. The ENV variable is the API's display fallback and the optional local scheduler's input; passing it to Worker would not change its actual schedule. Configure the production schedule in Admin.
-- `LOG_LEVEL` and `CUSTOMER_LINK_TTL_SECONDS` are declared in the shared schema but currently have no runtime consumer. Adding them to Compose would not make those settings functional.
+- `LOG_LEVEL` and `CUSTOMER_LINK_TTL_SECONDS` are now forwarded to every production service and documented in `.env.production.example`. They currently retain their shared-schema defaults because no code path consumes them yet; forwarding them keeps the production environment complete for future consumers without changing current behavior.
 - `NEXT_PUBLIC_SUPABASE_*` and `SUPABASE_ANON_KEY` are optional login fallbacks. Production already supplies server-side `SUPABASE_URL` and the required service role key; no public auth variables are required for this server-mediated flow.
 - `TEST_DATABASE_URL` and `LOCAL_DATABASE_ALLOW_NONLOOPBACK` belong to local test helpers. Production keeps a single `DATABASE_URL` and verified TLS.
 - The API fulfillment read repository only reads safe database projections; it does not load decryption keys. The optional Admin session key comparison in the shared keyring helper runs in Admin, where both keys are available. No Admin session secret was copied to Worker.
@@ -36,6 +36,37 @@ The production template `.env.production.example` now documents these knobs and 
 - Confirmed polling plus a configured webhook is rejected by the Bot's real config validator.
 - Validated the combined production Compose + `deploy/compose.supabase-ca.yml`; all four services retain their read-only CA mounts and production safety defaults.
 - No container started, no provider contacted, no database written. The VPS's private `compose.shared-proxy.yml` is absent locally, so validate that complete merge on VPS.
+
+## Follow-up check — 2026-11-10
+
+Rechecked the current Compose mappings against the shared schema and the actual
+API, Bot, Worker and Admin consumers. No additional runtime environment mapping
+was missing. In particular, `SUPPLIER_DATA_MAX_AGE_SECONDS`, both margin/cost
+thresholds, supplier preflight credentials/consent and payOS transport/expiry
+settings are already passed to their consumers. The deliberate exclusions above
+still apply; DB pool/query timeout values are currently code options, not ENV
+settings.
+
+Added the missing optional `TELEGRAM_WEBHOOK_SECRET` entry to
+`.env.production.example`. Compose already forwards it to API. Leave it empty
+for polling; this addition does not enable webhook consumption.
+
+The production template now also includes the host-only paths
+`SUPABASE_CA_HOST_FILE` and `FULFILLMENT_KEYRING_HOST_FILE`. They are consumed
+only by the corresponding Compose override files and are never injected into
+application containers. This prevents `:?set ...` interpolation failures when
+the documented CA/keyring overrides are enabled.
+
+Local verification repeated with exit code 0: three Compose renders (template
+fixture values, custom fixture values and a polling/webhook conflict), 291 assertions
+including custom-value mappings, valid runtime schema checks plus one expected
+validation rejection, four read-only CA mounts in each valid render,
+and template coverage for all 71 interpolation
+variables in the base production Compose. An explicit temporary `--env-file`
+prevented loading the repository `.env`. No containers or provider calls were
+started. A separate synthetic `config --quiet` also passed with both
+`deploy/compose.supabase-ca.yml` and `deploy/compose.keyring.yml` enabled. The
+private shared-proxy override and actual VPS values remain unverified.
 
 ## Apply on VPS
 

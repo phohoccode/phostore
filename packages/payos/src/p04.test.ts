@@ -1,5 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
+  createPerformanceTrace,
+  performanceSummary,
+  runWithPerformanceTrace,
+} from '@sumistore/config';
+import {
   LiveQrPayosAdapter,
   PayosWebhookVerificationError,
   SdkQrTestAdapter,
@@ -285,16 +290,26 @@ describe('P04 official payOS SDK 2.0.5 offline contract', () => {
       maxRetries: 0,
     });
     const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
-    const created = await adapter.create({
-      orderCode: 1000000001,
-      amount: 25000,
-      description: 'LIVE_ORDER',
-      returnUrl: 'https://shop.example/return',
-      cancelUrl: 'https://shop.example/cancel',
-      expiredAt: 2000000000,
-    });
+    const trace = createPerformanceTrace('payos-live-test');
+    const created = await runWithPerformanceTrace(trace, () =>
+      adapter.create({
+        orderCode: 1000000001,
+        amount: 25000,
+        description: 'LIVE_ORDER',
+        returnUrl: 'https://shop.example/return',
+        cancelUrl: 'https://shop.example/cancel',
+        expiredAt: 2000000000,
+      }),
+    );
     expect(created.qrCode).not.toContain('TEST_ONLY');
-    expect((await adapter.get(1000000001)).status).toBe('PENDING');
+    expect((await runWithPerformanceTrace(trace, () => adapter.get(1000000001))).status).toBe(
+      'PENDING',
+    );
+    expect(performanceSummary(trace).payosHttpCount).toBe(2);
+    expect(performanceSummary(trace).payosHttpFailed).toBe(0);
+    expect(JSON.stringify(performanceSummary(trace))).not.toMatch(
+      /live-client|live-api|live-checksum|LIVE_ORDER|qrCode/,
+    );
   });
   it('accepts a signed bank-prefixed description longer than the request limit and preserves it', async () => {
     const sdk = liveSdk({

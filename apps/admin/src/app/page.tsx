@@ -332,7 +332,7 @@ export default function DashboardOverviewPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-2">
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
                     <p className="text-xs text-slate-500 font-medium">Tổng thu khách trả</p>
-                    <p className="text-base font-bold text-slate-900">
+                    <p className="text-base font-bold text-slate-900 tabular-nums">
                       {formatCurrencyVnd(overview.revenueVnd)}
                     </p>
                     <p className="text-[10px] text-slate-400">Doanh thu thanh toán hợp lệ</p>
@@ -340,7 +340,7 @@ export default function DashboardOverviewPage() {
 
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-1">
                     <p className="text-xs text-slate-500 font-medium">Giá vốn ước tính</p>
-                    <p className="text-base font-bold text-slate-900">
+                    <p className="text-base font-bold text-slate-900 tabular-nums">
                       {formatCurrencyVnd(overview.supplierCostVnd, 'Chưa xác định')}
                     </p>
                     <p className="text-[10px] text-slate-400">Theo giá vốn khi đặt đơn</p>
@@ -348,7 +348,7 @@ export default function DashboardOverviewPage() {
 
                   <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-100 space-y-1">
                     <p className="text-xs text-emerald-800 font-medium">Lợi nhuận gộp ước tính</p>
-                    <p className="text-base font-bold text-emerald-700">
+                    <p className="text-base font-bold text-emerald-700 tabular-nums">
                       {formatCurrencyVnd(overview.grossProfitVnd, 'Chưa xác định')}
                     </p>
                     <p className="text-[10px] text-emerald-600">

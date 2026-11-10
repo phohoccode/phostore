@@ -383,7 +383,7 @@ export default function SettingsPage() {
                   >
                     <span>Trạng thái Worker: <strong className="text-slate-700">{schedulerText}</strong></span>
                     {scheduler?.lastSuccessAt && (
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         Thành công gần nhất: {formatShortDateTimeVi(scheduler.lastSuccessAt)}
                       </span>
                     )}
@@ -400,7 +400,7 @@ export default function SettingsPage() {
                       </span>
                     )}
                     {!schedulerStale && !schedulePending && scheduler?.nextRunAt && (
-                      <span className="font-mono tabular-nums">
+                      <span className="tabular-nums">
                         Lần tiếp theo: {formatShortDateTimeVi(scheduler.nextRunAt)}
                       </span>
                     )}
@@ -417,14 +417,14 @@ export default function SettingsPage() {
                         Thời gian dữ liệu giá/tồn kho còn được xem là mới.
                       </p>
                     </div>
-                    <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-lg font-mono tabular-nums">
+                    <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-lg tabular-nums">
                       {flags.supplierDataMaxAgeSeconds} giây
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 pt-1">
-                  <div className="text-[11px] text-slate-400 font-mono tabular-nums">
+                  <div className="text-[11px] text-slate-400 tabular-nums">
                     Cập nhật lần cuối: {formatShortDateTimeVi(settings.updatedAt)}
                   </div>
 

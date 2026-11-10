@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { setTimeout as delay } from 'node:timers/promises';
+import { beginPerformancePhase } from '@sumistore/config';
 
 export const SUPPLIER_ORIGIN = 'https://sumistore.me';
 export const SUPPLIER_PATHS = {
@@ -172,6 +173,7 @@ export class SumistoreClient {
     await this.throttle(signal);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const finish = beginPerformancePhase('supplierHttp');
     try {
       const response = await this.fetchImpl(new URL(path, SUPPLIER_ORIGIN), {
         method: 'GET',
@@ -188,7 +190,9 @@ export class SumistoreClient {
           Math.min(60000, Math.max(0, Number(response.headers.get('retry-after')) * 1000 || 0)),
         );
       try {
-        return body ? JSON.parse(body) : null;
+        const value = body ? JSON.parse(body) : null;
+        finish(true);
+        return value;
       } catch {
         throw new SupplierHttpError(response.status, 'invalid_json');
       }
@@ -199,6 +203,7 @@ export class SumistoreClient {
         throw new SupplierHttpError(0, 'timeout');
       throw new SupplierHttpError(0, 'network_error');
     } finally {
+      finish(false);
       clearTimeout(timer);
     }
   }
@@ -238,36 +243,42 @@ export class SumistoreClient {
   async purchaseOnce(request: SupplierPurchaseRequest): Promise<{ status: number; body: unknown }> {
     if (this.circuitUntil > Date.now()) throw new SupplierHttpError(503, 'circuit_open');
     await this.throttle();
-    let response: Response;
+    const finish = beginPerformancePhase('supplierHttp');
     try {
-      response = await this.fetchImpl(new URL(SUPPLIER_PATHS.orders, SUPPLIER_ORIGIN), {
-        method: 'POST',
-        redirect: 'error',
-        signal: AbortSignal.timeout(this.timeoutMs),
-        headers: {
-          'X-Partner-API-Key': this.options.apiKey,
-          accept: 'application/json',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
-          product_id: request.productId,
-          quantity: request.quantity,
-          partner_ref: request.partnerRef,
-        }),
-      });
-    } catch {
-      this.recordStatus(0);
-      throw new SupplierHttpError(0, 'purchase_unknown');
+      let response: Response;
+      try {
+        response = await this.fetchImpl(new URL(SUPPLIER_PATHS.orders, SUPPLIER_ORIGIN), {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(this.timeoutMs),
+          headers: {
+            'X-Partner-API-Key': this.options.apiKey,
+            accept: 'application/json',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({
+            product_id: request.productId,
+            quantity: request.quantity,
+            partner_ref: request.partnerRef,
+          }),
+        });
+      } catch {
+        this.recordStatus(0);
+        throw new SupplierHttpError(0, 'purchase_unknown');
+      }
+      this.recordStatus(response.status);
+      const raw = await readBounded(response, Math.min(this.maxBodyBytes, 262144));
+      let body: unknown;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        body = null;
+      }
+      finish(response.ok);
+      return { status: response.status, body };
+    } finally {
+      finish(false);
     }
-    this.recordStatus(response.status);
-    const raw = await readBounded(response, Math.min(this.maxBodyBytes, 262144));
-    let body: unknown;
-    try {
-      body = JSON.parse(raw);
-    } catch {
-      body = null;
-    }
-    return { status: response.status, body };
   }
   async diagnostics(): Promise<ReadOnlySummary[]> {
     const output: ReadOnlySummary[] = [];

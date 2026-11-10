@@ -170,7 +170,7 @@ export default function CustomersPage() {
                 <span className="inline-block w-16 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
               ) : (
                 <>
-                  Tìm thấy <strong className="text-slate-800 font-mono tabular-nums">{totalCount}</strong> hồ sơ
+                  Tìm thấy <strong className="text-slate-800 tabular-nums">{totalCount}</strong> hồ sơ
                 </>
               )}
             </span>
@@ -202,7 +202,7 @@ export default function CustomersPage() {
               <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <p className="text-xs text-slate-500 font-medium">Tổng số khách hàng</p>
-                  <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">{totalCount}</p>
+                  <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{totalCount}</p>
                 </div>
                 <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
                   <Users className="w-5 h-5" />
@@ -212,7 +212,7 @@ export default function CustomersPage() {
               <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <p className="text-xs text-slate-500 font-medium">Chi tiêu trang hiện tại</p>
-                  <p className="text-2xl font-bold text-brand-700 font-mono tabular-nums mt-0.5">
+                  <p className="text-2xl font-bold text-brand-700 tabular-nums mt-0.5">
                     {formatCurrencyVnd(totalSpentAll, 'Chưa xác định')}
                   </p>
                 </div>
@@ -251,7 +251,7 @@ export default function CustomersPage() {
                       <td className="py-2.5 px-3.5 font-medium text-slate-900 whitespace-nowrap">
                         {c.customerLabel}
                         {c.username && (
-                          <div className="text-[11px] font-mono font-normal text-slate-500 mt-0.5">
+                          <div className="text-[11px] font-normal text-slate-500 mt-0.5">
                             @{c.username.replace(/^@/, '')}
                           </div>
                         )}
@@ -269,13 +269,13 @@ export default function CustomersPage() {
                           </span>
                         </span>
                       </td>
-                      <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 font-mono tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 tabular-nums whitespace-nowrap">
                         {c.totalOrders}
                       </td>
-                      <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 font-mono tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 tabular-nums whitespace-nowrap">
                         {formatCurrencyVnd(c.totalSpentVnd, 'Chưa xác định')}
                       </td>
-                      <td className="py-2.5 px-3.5 text-slate-500 text-[11px] font-mono tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-3.5 text-slate-500 text-[11px] tabular-nums whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 whitespace-nowrap">
                           <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                           <span>{formatShortDateTimeVi(c.lastOrderAt)}</span>
@@ -290,7 +290,7 @@ export default function CustomersPage() {
             {/* Pagination */}
             {totalPages > 1 && (
               <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500">
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   Trang {page} / {totalPages}
                 </span>
                 <div className="flex items-center gap-1.5">

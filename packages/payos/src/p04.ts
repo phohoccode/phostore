@@ -1,6 +1,7 @@
 import { PayOS } from '@payos/node';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { measurePerformancePhase } from '@sumistore/config';
 
 export const PLATFORM_POLICY = 'PLATFORM_COMPLIANCE_BLOCKED' as const;
 // Banks can prepend a routing reference (e.g. "CS31LXTMV75 ") to the
@@ -147,7 +148,9 @@ async function verifyWebhook(sdk: PayOS, body: unknown): Promise<PayosFact> {
   }
   let data: Awaited<ReturnType<PayOS['webhooks']['verify']>>;
   try {
-    data = await sdk.webhooks.verify({ ...parsed.data, success: parsed.data.success === true });
+    data = await measurePerformancePhase('payosHttp', () =>
+      sdk.webhooks.verify({ ...parsed.data, success: parsed.data.success === true }),
+    );
   } catch {
     throw new PayosWebhookVerificationError('SIGNATURE_VERIFICATION');
   }
@@ -334,10 +337,12 @@ export class LiveQrPayosAdapter implements QrPayosPort {
     const req = parsed.data;
     let response: unknown;
     try {
-      response = await this.sdk.paymentRequests.create(req, {
-        maxRetries: 0,
-        timeout: this.limits.timeoutMs,
-      });
+      response = await measurePerformancePhase('payosHttp', () =>
+        this.sdk.paymentRequests.create(req, {
+          maxRetries: 0,
+          timeout: this.limits.timeoutMs,
+        }),
+      );
     } catch {
       throw new PayosCreateError('PROVIDER_REQUEST');
     }
@@ -355,10 +360,12 @@ export class LiveQrPayosAdapter implements QrPayosPort {
   async get(orderCode: number): Promise<PayosFact> {
     integer.parse(orderCode);
     const r = remoteLink.parse(
-      await this.sdk.paymentRequests.get(orderCode, {
-        maxRetries: this.limits.maxRetries,
-        timeout: this.limits.timeoutMs,
-      }),
+      await measurePerformancePhase('payosHttp', () =>
+        this.sdk.paymentRequests.get(orderCode, {
+          maxRetries: this.limits.maxRetries,
+          timeout: this.limits.timeoutMs,
+        }),
+      ),
     );
     if (r.orderCode !== orderCode) throw new Error('PAYOS_STATUS_INVALID');
     const status =
@@ -389,10 +396,12 @@ export class LiveQrPayosAdapter implements QrPayosPort {
   }
   async cancel(orderCode: number): Promise<PayosFact> {
     integer.parse(orderCode);
-    const r = await this.sdk.paymentRequests.cancel(orderCode, 'Customer cancellation', {
-      maxRetries: this.limits.maxRetries,
-      timeout: this.limits.timeoutMs,
-    });
+    const r = await measurePerformancePhase('payosHttp', () =>
+      this.sdk.paymentRequests.cancel(orderCode, 'Customer cancellation', {
+        maxRetries: this.limits.maxRetries,
+        timeout: this.limits.timeoutMs,
+      }),
+    );
     if (r.orderCode !== orderCode) throw new Error('PAYOS_STATUS_INVALID');
     return this.get(orderCode);
   }

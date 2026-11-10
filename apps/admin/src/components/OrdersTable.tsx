@@ -276,12 +276,12 @@ export function OrdersTable({
                         </td>
 
                         {/* Quantity */}
-                        <td className="py-2.5 px-3.5 text-center font-medium text-slate-600 font-mono tabular-nums">
+                        <td className="py-2.5 px-3.5 text-center font-medium text-slate-600 tabular-nums">
                           {order.quantity}
                         </td>
 
                         {/* Amount */}
-                        <td className="py-2.5 px-3.5 font-bold text-slate-900 whitespace-nowrap font-mono tabular-nums">
+                        <td className="py-2.5 px-3.5 font-bold text-slate-900 whitespace-nowrap tabular-nums">
                           {formatCurrencyVnd(order.amountVnd, 'Chưa xác định')}
                         </td>
 
@@ -295,7 +295,7 @@ export function OrdersTable({
                         </td>
 
                         {/* Created At */}
-                        <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap font-mono tabular-nums">
+                        <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap tabular-nums">
                           {formatShortDateTimeVi(order.createdAt)}
                         </td>
 

@@ -51,6 +51,7 @@ import {
 } from '@/lib/admin-data-provider';
 import { useNotifications } from '@/lib/notifications';
 import { friendlyError } from '@/lib/admin-feedback';
+import { pollCatalogSyncRun } from '@/lib/catalog-sync-poll';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 type FilterTab = 'ALL' | 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNPRICED' | 'ATTENTION';
@@ -112,8 +113,6 @@ export default function ProductsPage() {
     setSearch(params.get('search') ?? '');
   }, []);
 
-  // Poll timer ref for sync run
-  const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
   const syncAbortRef = useRef<AbortController | null>(null);
   const syncStartingRef = useRef(false);
   const syncToastRef = useRef<string | null>(null);
@@ -275,7 +274,6 @@ export default function ProductsPage() {
   // Cleanup polling timer on unmount
   useEffect(() => {
     return () => {
-      if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
       syncAbortRef.current?.abort();
       if (syncToastRef.current) {
         notifications.dismiss(syncToastRef.current);
@@ -328,27 +326,18 @@ export default function ProductsPage() {
       notifications.error(error, 'catalogSync', failedToastId);
     };
     const beginPolling = (runId: string, activeToastId: string) => {
-      let polls = 0;
       const poll = async () => {
-        if (controller.signal.aborted) return;
-        if (++polls > 40) {
-          fail(new AdminApiError('', 0, 'SYNC_TIMEOUT'), activeToastId);
-          return;
-        }
         try {
-          const run = await dataProvider.getCatalogSyncRun(runId, {
+          const run = await pollCatalogSyncRun({
             signal: controller.signal,
-          });
-          if (controller.signal.aborted) return;
-          if (run.status === 'RUNNING') {
-            setSyncInfo((prev) => ({
+            read: (signal) => dataProvider.getCatalogSyncRun(runId, { signal }),
+            onProgress: (progress) => setSyncInfo((prev) => ({
               ...prev,
               status: 'running',
-              message: `Đã bắt đầu đồng bộ. Đang đọc trang ${run.pages}, đã thấy ${run.productsSeen} sản phẩm.`,
-            }));
-            pollTimerRef.current = setTimeout(poll, 1500);
-            return;
-          }
+              message: `Đã bắt đầu đồng bộ. Đang đọc trang ${progress.pages}, đã thấy ${progress.productsSeen} sản phẩm.`,
+            })),
+          });
+          if (controller.signal.aborted) return;
           if (run.status !== 'SUCCEEDED') {
             fail(new AdminApiError('', 422, 'SYNC_FAILED'), activeToastId);
             return;
@@ -391,7 +380,7 @@ export default function ProductsPage() {
           fail(error, activeToastId);
         }
       };
-      if (!controller.signal.aborted) pollTimerRef.current = setTimeout(poll, 1000);
+      void poll();
     };
     setSyncInfo((prev) => ({ ...prev, status: 'running' }));
     try {
@@ -635,7 +624,7 @@ export default function ProductsPage() {
                 subValue="Tạm dừng bán tự động"
                 icon={AlertCircle}
                 variant={
-                  outOfStockProducts !== null && outOfStockProducts > 0 ? 'warning' : 'default'
+                  outOfStockProducts !== null && outOfStockProducts > 0 ? 'danger' : 'default'
                 }
               />
               <KpiCard
@@ -745,9 +734,9 @@ export default function ProductsPage() {
                       key={tab.id}
                       type="button"
                       onClick={() => setStatusFilter(tab.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-xl text-xs font-medium transition-colors ${
                         isActive
-                          ? 'bg-slate-900 text-white font-semibold shadow-xs'
+                          ? 'bg-brand-500 text-white font-semibold shadow-xs'
                           : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
                       }`}
                     >
@@ -755,7 +744,7 @@ export default function ProductsPage() {
                       <span
                         className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                           isActive
-                            ? 'bg-slate-700 text-white'
+                            ? 'bg-white text-black'
                             : tab.badgeColor || 'bg-slate-100 text-slate-600'
                         }`}
                       >
@@ -888,12 +877,12 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Supplier Cost (Admin Only) */}
-                              <td className="py-2.5 px-3.5 text-slate-600 whitespace-nowrap font-medium font-mono tabular-nums">
+                              <td className="py-2.5 px-3.5 text-slate-600 whitespace-nowrap font-medium tabular-nums">
                                 {formatCurrencyVnd(cost, 'Chưa xác định')}
                               </td>
 
                               {/* Sale Price */}
-                              <td className="py-2.5 px-3.5 whitespace-nowrap font-mono tabular-nums">
+                              <td className="py-2.5 px-3.5 whitespace-nowrap tabular-nums">
                                 {isUnpriced ? (
                                   <span className="text-amber-700 font-semibold text-xs bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md inline-block">
                                     Chưa đặt giá
@@ -906,7 +895,7 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Margin */}
-                              <td className="py-2.5 px-3.5 whitespace-nowrap font-mono tabular-nums">
+                              <td className="py-2.5 px-3.5 whitespace-nowrap tabular-nums">
                                 {isUnpriced ? (
                                   <span className="text-slate-400">—</span>
                                 ) : (

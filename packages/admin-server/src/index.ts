@@ -26,6 +26,12 @@ import type {
   PaymentStatus,
   AdminOrderResolutionDto,
 } from '@sumistore/contracts';
+import {
+  createPerformanceTrace,
+  measurePerformancePhase,
+  performanceSummary,
+  runWithPerformanceTrace,
+} from '@sumistore/config';
 
 export type AdminAccessToken = {
   accessToken: string;
@@ -250,6 +256,32 @@ export class AdminServerClient {
     body?: unknown,
     timeoutMs = this.timeoutMs,
   ): Promise<T> {
+    const trace = createPerformanceTrace(this.options.requestId ?? randomUUID());
+    try {
+      return await runWithPerformanceTrace(trace, () =>
+        measurePerformancePhase('bffApi', () =>
+          this.requestInternal<T>(method, path, trace.correlationId, session, body, timeoutMs),
+        ),
+      );
+    } finally {
+      console.info(
+        JSON.stringify({
+          service: 'admin-bff',
+          event: 'request.completed',
+          correlationId: trace.correlationId,
+          ...performanceSummary(trace),
+        }),
+      );
+    }
+  }
+  private async requestInternal<T>(
+    method: 'GET' | 'PATCH' | 'POST',
+    path: string,
+    correlationId: string,
+    session: AdminSession | undefined,
+    body: unknown,
+    timeoutMs: number,
+  ): Promise<T> {
     let current = session ?? (await requireAdmin(this.options.session));
     const url = new URL(path.replace(/^\//, ''), `${this.origin.toString().replace(/\/$/, '')}/`);
     const attempts = method === 'GET' ? this.maxGetRetries + 1 : 1;
@@ -265,7 +297,7 @@ export class AdminServerClient {
           headers: {
             accept: 'application/json',
             authorization: `Bearer ${current.accessToken}`,
-            'x-request-id': this.options.requestId ?? randomUUID(),
+            'x-request-id': correlationId,
             ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),

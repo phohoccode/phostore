@@ -293,7 +293,7 @@ function OrdersContent() {
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activeTab === 'orders'
                 ? 'bg-brand-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                : 'text-slate-600 border border-slate-200 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
             <ShoppingCart className="w-4 h-4" />
@@ -317,7 +317,7 @@ function OrdersContent() {
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activeTab === 'resolutions'
                 ? 'bg-brand-500 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                : 'text-slate-600 border border-slate-200 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
             <ShieldAlert className="w-4 h-4" />
@@ -376,7 +376,7 @@ function OrdersContent() {
                 {!isLoading && totalPages > 1 && (
                   <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
                     <span>
-                      Trang <strong className="font-semibold text-slate-800 font-mono tabular-nums">{page}</strong> / <span className="font-mono tabular-nums">{totalPages}</span> ({totalCount} đơn)
+                      Trang <strong className="font-semibold text-slate-800 tabular-nums">{page}</strong> / <span className="tabular-nums">{totalPages}</span> ({totalCount} đơn)
                     </span>
                     <div className="flex items-center gap-1">
                       <button
@@ -472,7 +472,7 @@ function OrdersContent() {
                     <span className="inline-block w-14 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
                   ) : (
                     <>
-                      Tổng: <strong className="text-slate-800 font-mono tabular-nums">{resolutionTotalCount}</strong> đơn
+                      Tổng: <strong className="text-slate-800 tabular-nums">{resolutionTotalCount}</strong> đơn
                     </>
                   )}
                 </span>

@@ -180,6 +180,58 @@ test('stable bounded pagination traverses all products and rejects invalid categ
   await assert.rejects(repo.products(null, 0), /invalid_page/);
   await assert.rejects(repo.products(null, 10001), /invalid_page/);
 });
+
+test('checkout snapshot uses two queries and preserves source identity, policy and public redaction', async () => {
+  const { shop, supplier } = await product();
+  const productView = (await repo.products(null, 1)).items[0]!;
+  const external = (await db.pool.query('SELECT supplier_product_id FROM supplier_products WHERE id=$1', [supplier])).rows[0].supplier_product_id;
+  const queries: string[] = [];
+  const measured = {
+    query: ((text: string, values?: unknown[]) => {
+      queries.push(text);
+      return db.pool.query(text, values);
+    }) as typeof db.pool.query,
+  };
+  const read = new CustomerRepository(measured, { callbackSecret: secret, maxAgeSeconds: 60 });
+  assert.deepEqual(await read.checkoutSnapshot(productView.id, false), {
+    shopId: shop, supplierProductId: external, title: productView.title,
+    version: productView.version, unitPriceVnd: 25000, costVnd: 10000, stockQty: 8,
+  });
+  assert.equal(queries.length, 2);
+  assert.ok(!queries[0]!.includes('audit_logs'));
+  assert.ok(!JSON.stringify(await read.product(productView.id)).includes(external));
+  await db.pool.query("UPDATE supplier_products SET availability_checked_at=clock_timestamp(),availability_status='UNKNOWN' WHERE id=$1", [supplier]);
+  // Preflight must be able to retry a failed observation, while the final
+  // checkout snapshot must continue to fail closed until supplier verification.
+  assert.ok(await read.checkoutSnapshot(productView.id, false));
+  assert.equal(await read.checkoutSnapshot(productView.id, true), null);
+  await db.pool.query('UPDATE store_products SET sellable=false WHERE id=$1', [shop]);
+  assert.equal(await read.checkoutSnapshot(productView.id, false), null);
+});
+
+test('checkout snapshot still holds both product row locks until transaction completion', async () => {
+  const { shop, supplier } = await product();
+  const productView = (await repo.products(null, 1)).items[0]!;
+  const locked = await db.pool.connect();
+  const competing = await db.pool.connect();
+  try {
+    await locked.query('BEGIN');
+    const checkout = new CustomerRepository(locked, { callbackSecret: secret, maxAgeSeconds: 60 });
+    assert.ok(await checkout.checkoutSnapshot(productView.id));
+    for (const [table, id] of [['store_products', shop], ['supplier_products', supplier]]) {
+      await competing.query('BEGIN');
+      await competing.query("SET LOCAL lock_timeout='75ms'");
+      await assert.rejects(competing.query(`UPDATE ${table} SET updated_at=now() WHERE id=$1`, [id]),
+        (error: unknown) => (error as { code: string }).code === '55P03');
+      await competing.query('ROLLBACK');
+    }
+  } finally {
+    await locked.query('ROLLBACK');
+    await competing.query('ROLLBACK');
+    locked.release();
+    competing.release();
+  }
+});
 test('published edits cannot make an unavailable supplier buyable; stock recovery and unpublish are reflected by bot reads', async () => {
   const { shop, supplier } = await product();
   const token = (await repo.products(null, 1)).items[0]!.id;

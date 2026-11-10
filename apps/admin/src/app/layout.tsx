@@ -5,7 +5,7 @@ import { RouteProviders } from '@/components/RouteProviders';
 import NextTopLoader from 'nextjs-toploader';
 
 const beVietnamPro = Be_Vietnam_Pro({
-  weight: ['400', '500', '600', '700'],
+  weight: ['300', '400', '500', '600', '700', '800'],
   subsets: ['latin', 'vietnamese'],
   display: 'swap',
   variable: '--font-be-vietnam-pro',
@@ -22,8 +22,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className={beVietnamPro.variable}>
-      <body className="min-h-screen bg-surface-bg text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900">
+    <html lang="vi" className={`${beVietnamPro.variable} font-sans`}>
+      <body
+        className={`${beVietnamPro.className} font-sans min-h-screen bg-surface-bg text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900`}
+      >
         <NextTopLoader
           color="#35977D"
           initialPosition={0.08}
@@ -41,4 +43,5 @@ export default function RootLayout({
     </html>
   );
 }
+
 

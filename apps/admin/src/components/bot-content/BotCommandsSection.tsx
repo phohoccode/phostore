@@ -125,12 +125,12 @@ export function BotCommandsSection({
 
                 <div className="flex items-center justify-between text-[11px] text-slate-400">
                   <span className="truncate max-w-xs">
-                    Mặc định: <code className="font-mono text-slate-600">{field.default}</code>
+                    Mặc định: <span className="font-medium text-slate-600">{field.default}</span>
                   </span>
                   <span
-                    className={
+                    className={`tabular-nums ${
                       currentValue.length >= field.maxLength ? 'text-amber-600 font-semibold' : ''
-                    }
+                    }`}
                   >
                     {currentValue.length}/{field.maxLength}
                   </span>

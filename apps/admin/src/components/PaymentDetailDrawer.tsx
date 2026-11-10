@@ -216,7 +216,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                   </div>
                   <div>
                     <span className="text-slate-400 text-[11px]">Khách hàng Telegram:</span>
-                    <p className="font-semibold text-slate-800 mt-0.5 font-mono">
+                    <p className="font-semibold text-slate-800 mt-0.5">
                       {payment.customerTg}
                     </p>
                   </div>
@@ -345,7 +345,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                   <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                     Quy trình thanh toán và chuyển giao
                   </h4>
-                  <span className="text-[11px] text-slate-400 font-mono">Giờ ICT (UTC+7)</span>
+                  <span className="text-[11px] text-slate-400 tabular-nums">Giờ ICT (UTC+7)</span>
                 </div>
 
                 <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
@@ -385,7 +385,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                             >
                               {timelineEventLabel(step.step)}
                             </span>
-                            <span className="text-[11px] text-slate-400 font-mono">
+                            <span className="text-[11px] text-slate-400 tabular-nums">
                               {step.time}
                             </span>
                           </div>

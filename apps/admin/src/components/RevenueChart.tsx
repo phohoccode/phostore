@@ -54,12 +54,20 @@ export function RevenueChart({ data }: RevenueChartProps) {
             dataKey="time"
             tickLine={false}
             axisLine={{ stroke: '#E2E8F0' }}
-            tick={{ fontSize: 11, fill: '#94A3B8' }}
+            tick={{
+              fontSize: 11,
+              fill: '#94A3B8',
+              fontFamily: 'var(--font-be-vietnam-pro), "Be Vietnam Pro", sans-serif',
+            }}
           />
           <YAxis
             tickLine={false}
             axisLine={false}
-            tick={{ fontSize: 11, fill: '#94A3B8' }}
+            tick={{
+              fontSize: 11,
+              fill: '#94A3B8',
+              fontFamily: 'var(--font-be-vietnam-pro), "Be Vietnam Pro", sans-serif',
+            }}
             tickFormatter={(value) => `${(value / 1000000).toFixed(1)}M`}
           />
           <Tooltip
@@ -67,14 +75,14 @@ export function RevenueChart({ data }: RevenueChartProps) {
               if (active && payload && payload.length) {
                 const pData = payload[0].payload as ChartDataPoint;
                 return (
-                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-elevated text-xs space-y-1.5">
-                    <p className="font-semibold text-slate-700">Khung giờ: {pData.time}</p>
+                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-elevated text-xs space-y-1.5 font-sans">
+                    <p className="font-semibold text-slate-700">Khung giờ: <span className="tabular-nums">{pData.time}</span></p>
                     <div className="flex items-center justify-between gap-4">
                       <span className="flex items-center gap-1.5 text-slate-500">
                         <span className="w-2 h-2 rounded-full bg-brand-500" />
                         Doanh thu:
                       </span>
-                      <span className="font-bold text-slate-900">
+                      <span className="font-bold text-slate-900 tabular-nums">
                         {formatCurrencyVnd(pData.revenue)}
                       </span>
                     </div>
@@ -83,12 +91,12 @@ export function RevenueChart({ data }: RevenueChartProps) {
                         <span className="w-2 h-2 rounded-full bg-sky-500" />
                         Lợi nhuận gộp ước tính:
                       </span>
-                      <span className="font-bold text-brand-700">
+                      <span className="font-bold text-brand-700 tabular-nums">
                         {formatCurrencyVnd(pData.profit, 'Chưa xác định giá vốn')}
                       </span>
                     </div>
                     <div className="pt-1 border-t border-slate-100 text-[11px] text-slate-400">
-                      Đã thanh toán: {pData.orders} đơn
+                      Đã thanh toán: <span className="tabular-nums font-semibold text-slate-600">{pData.orders}</span> đơn
                     </div>
                   </div>
                 );

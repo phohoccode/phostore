@@ -180,7 +180,7 @@ export function OrdersTableSkeleton({ rows = 8 }: { rows?: number }) {
             {Array.from({ length: rows }).map((_, i) => (
               <tr key={i}>
                 <td className="py-3.5 px-4">
-                  <div className="h-4 w-20 bg-slate-200 rounded font-mono" />
+                  <div className="h-4 w-20 bg-slate-200 rounded" />
                 </td>
                 <td className="py-3.5 px-4">
                   <div className="h-3.5 w-24 bg-slate-200 rounded" />
@@ -215,7 +215,7 @@ export function OrdersTableSkeleton({ rows = 8 }: { rows?: number }) {
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle space-y-3">
             <div className="flex items-center justify-between">
-              <div className="h-4 w-20 bg-slate-200 rounded font-mono" />
+              <div className="h-4 w-20 bg-slate-200 rounded" />
               <div className="h-5 w-20 bg-slate-100 rounded-full" />
             </div>
             <div className="space-y-1">
@@ -392,8 +392,8 @@ export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
             {Array.from({ length: rows }).map((_, i) => (
               <tr key={i}>
                 <td className="py-3.5 px-4 space-y-1">
-                  <div className="h-4 w-24 bg-slate-200 rounded font-mono" />
-                  <div className="h-3 w-16 bg-slate-100 rounded font-mono" />
+                  <div className="h-4 w-24 bg-slate-200 rounded" />
+                  <div className="h-3 w-16 bg-slate-100 rounded" />
                 </td>
                 <td className="py-3.5 px-4">
                   <div className="h-3.5 w-24 bg-slate-200 rounded" />
@@ -424,7 +424,7 @@ export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle space-y-3">
             <div className="flex items-center justify-between">
-              <div className="h-4 w-24 bg-slate-200 rounded font-mono" />
+              <div className="h-4 w-24 bg-slate-200 rounded" />
               <div className="h-5 w-20 bg-slate-100 rounded-full" />
             </div>
             <div className="space-y-1">
@@ -494,7 +494,7 @@ export function FulfillmentTableSkeleton({ rows = 8 }: { rows?: number }) {
             {Array.from({ length: rows }).map((_, i) => (
               <tr key={i}>
                 <td className="py-3.5 px-4 space-y-1">
-                  <div className="h-4 w-24 bg-slate-200 rounded font-mono" />
+                  <div className="h-4 w-24 bg-slate-200 rounded" />
                   <div className="h-3 w-20 bg-slate-100 rounded" />
                 </td>
                 <td className="py-3.5 px-4">
@@ -526,7 +526,7 @@ export function FulfillmentTableSkeleton({ rows = 8 }: { rows?: number }) {
         {Array.from({ length: 4 }).map((_, i) => (
           <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle space-y-3">
             <div className="flex items-center justify-between">
-              <div className="h-4 w-20 bg-slate-200 rounded font-mono" />
+              <div className="h-4 w-20 bg-slate-200 rounded" />
               <div className="h-5 w-24 bg-slate-100 rounded-full" />
             </div>
             <div className="h-3.5 w-36 bg-slate-200 rounded" />
@@ -601,7 +601,7 @@ export function CustomersTableSkeleton({ rows = 8 }: { rows?: number }) {
                   </div>
                 </td>
                 <td className="py-3.5 px-4">
-                  <div className="h-3.5 w-24 bg-slate-100 rounded font-mono" />
+                  <div className="h-3.5 w-24 bg-slate-100 rounded" />
                 </td>
                 <td className="py-3.5 px-4">
                   <div className="h-4 w-12 bg-slate-200 rounded" />
@@ -733,7 +733,7 @@ export function SettingsLoadingSkeleton() {
             <div className="space-y-1.5 flex-1">
               <div className="flex items-center gap-2">
                 <div className="h-4 w-44 bg-slate-200 rounded" />
-                <div className="h-3.5 w-32 bg-slate-100 rounded font-mono" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
               </div>
               <div className="h-3 w-72 bg-slate-100 rounded" />
             </div>
@@ -937,7 +937,7 @@ export function DrawerDetailLoadingSkeleton({
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 rounded" />
-                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
               </div>
             </div>
           </div>
@@ -955,7 +955,7 @@ export function DrawerDetailLoadingSkeleton({
             <div className="flex items-center justify-between pb-2 border-b border-slate-100">
               <div className="space-y-1.5">
                 <div className="h-2.5 w-16 bg-slate-200 rounded" />
-                <div className="h-4 w-32 bg-slate-200 rounded font-mono" />
+                <div className="h-4 w-32 bg-slate-200 rounded" />
               </div>
               <div className="h-6 w-24 bg-slate-100 rounded-lg" />
             </div>
@@ -966,7 +966,7 @@ export function DrawerDetailLoadingSkeleton({
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 rounded" />
-                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
               </div>
             </div>
           </div>
@@ -1030,7 +1030,7 @@ export function DrawerDetailLoadingSkeleton({
             <div className="grid grid-cols-2 gap-3 text-xs pt-1">
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 rounded" />
-                <div className="h-3.5 w-32 bg-slate-100 rounded font-mono" />
+                <div className="h-3.5 w-32 bg-slate-100 rounded" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 rounded" />
@@ -1083,11 +1083,11 @@ export function DrawerDetailLoadingSkeleton({
                   className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100"
                 >
                   <div className="space-y-1">
-                    <div className="h-3.5 w-28 bg-slate-200 rounded font-mono" />
+                    <div className="h-3.5 w-28 bg-slate-200 rounded" />
                     <div className="h-2.5 w-20 bg-slate-100 rounded" />
                   </div>
                   <div className="space-y-1 text-right">
-                    <div className="h-3.5 w-20 bg-slate-200 rounded ml-auto font-mono" />
+                    <div className="h-3.5 w-20 bg-slate-200 rounded ml-auto" />
                     <div className="h-4 w-16 bg-slate-100 rounded-full ml-auto" />
                   </div>
                 </div>
@@ -1125,7 +1125,7 @@ export function DrawerDetailLoadingSkeleton({
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 rounded" />
-                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 rounded" />
@@ -1155,7 +1155,7 @@ export function DrawerDetailLoadingSkeleton({
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 rounded" />
-                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 rounded" />
@@ -1188,7 +1188,7 @@ export function DrawerDetailLoadingSkeleton({
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 rounded" />
-                <div className="h-3.5 w-28 bg-slate-100 rounded font-mono" />
+                <div className="h-3.5 w-28 bg-slate-100 rounded" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 rounded" />
@@ -1196,7 +1196,7 @@ export function DrawerDetailLoadingSkeleton({
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-28 bg-slate-200 rounded" />
-                <div className="h-3.5 w-24 bg-slate-100 rounded font-mono" />
+                <div className="h-3.5 w-24 bg-slate-100 rounded" />
               </div>
             </div>
           </div>

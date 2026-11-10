@@ -354,7 +354,7 @@ export function OrderResolutionDrawer({
                       </span>
                     )}
                     {resolution?.revision != null && (
-                      <span className="text-[11px] font-mono text-slate-400">
+                      <span className="text-[11px] tabular-nums text-slate-400">
                         • Phiên bản: #{resolution.revision}
                       </span>
                     )}
@@ -778,7 +778,7 @@ export function OrderResolutionDrawer({
                                             ? 'Từ chối yêu cầu hoàn tiền'
                                             : event.action}
                                 </span>
-                                <span className="text-[11px] font-mono text-slate-400">
+                                <span className="text-[11px] tabular-nums text-slate-400">
                                   {formatShortDateTimeVi(event.createdAt)}
                                 </span>
                               </div>

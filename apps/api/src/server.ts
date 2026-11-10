@@ -9,6 +9,12 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Pool } from 'pg';
 import pino from 'pino';
 import { z } from 'zod';
+import {
+  createPerformanceTrace,
+  runWithPerformanceTrace,
+  performanceSummary,
+  type PerformanceTrace,
+} from '@sumistore/config';
 import { registerCatalogRoutes, type CatalogApi } from './catalog-routes.js';
 import { registerPaymentRoutes } from './payment-routes.js';
 import { websiteCheckoutOwner, type PaymentEngine } from '@sumistore/payments';
@@ -109,12 +115,20 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
   const logger: FastifyBaseLogger =
     options.logger ?? pino({ level: 'info', redact: LOG_REDACT_PATHS });
   const app = Fastify({ ...commonOptions, loggerInstance: logger });
+  const requestStartedAt = new WeakMap<object, bigint>();
+  const requestTraces = new WeakMap<object, PerformanceTrace>();
+  app.addHook('onRequest', (request, _reply, done) => {
+    const trace = createPerformanceTrace(request.id);
+    requestTraces.set(request, trace);
+    runWithPerformanceTrace(trace, done);
+  });
   // Provider webhooks are authenticated cryptographically, but a bounded per-IP
   // guard prevents unauthenticated bodies from consuming all verification/DB work.
   const webhookWindows = new Map<string, { startedAt: number; count: number }>();
   const webhookWindowMs = 60_000;
   const webhookMaxPerWindow = 120;
   app.addHook('onRequest', async (request, reply) => {
+    requestStartedAt.set(request, process.hrtime.bigint());
     if (request.method !== 'POST' || request.raw.url?.split('?')[0] !== '/webhooks/payos') return;
     const now = Date.now();
     if (webhookWindows.size > 2048) {
@@ -164,12 +178,19 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     reply.header('x-content-type-options', 'nosniff');
   });
   app.addHook('onResponse', async (request, reply) => {
+    const trace = requestTraces.get(request);
+    const startedAt = requestStartedAt.get(request);
+    const durationMs = startedAt
+      ? Math.round(Number(process.hrtime.bigint() - startedAt) / 10_000) / 100
+      : undefined;
     request.log.info(
       {
         requestId: request.id,
         method: request.method,
         route: request.routeOptions.url ?? 'unmatched',
         statusCode: reply.statusCode,
+        ...(trace ? performanceSummary(trace) : {}),
+        ...(durationMs === undefined ? {} : { durationMs }),
       },
       'request completed',
     );

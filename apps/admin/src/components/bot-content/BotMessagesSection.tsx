@@ -296,8 +296,11 @@ export function BotMessagesSection({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                   <div className="flex items-center gap-2">
                     {field.variables.length > 0 && (
-                      <span className="text-brand-700 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-md font-mono text-[10px]">
-                        Biến hỗ trợ: {field.variables.map((v) => `{${v}}`).join(', ')}
+                      <span className="text-brand-700 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-md text-[10px]">
+                        Biến hỗ trợ:{' '}
+                        <code className="font-mono font-semibold">
+                          {field.variables.map((v) => `{${v}}`).join(', ')}
+                        </code>
                       </span>
                     )}
                     <span className="truncate max-w-md hidden sm:inline">
@@ -306,7 +309,7 @@ export function BotMessagesSection({
                   </div>
 
                   <span
-                    className={`font-mono ${
+                    className={`tabular-nums ${
                       currentValue.length >= field.maxLength
                         ? 'text-amber-600 font-bold'
                         : 'text-slate-400'

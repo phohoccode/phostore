@@ -71,7 +71,7 @@ const iso = (value: Date | string) => new Date(value).toISOString();
 // P02 copies source text on initial sync. Only explicit admin text edits approve it for customers.
 const titleApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title')`;
 const descriptionApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description')`;
-const safeProductSql = `SELECT s.id,s.version,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_checked_at,p.category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+const safeProductSql = `SELECT s.id,s.version,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.supplier_product_id,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_checked_at,p.category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
 export class CustomerRepository implements CustomerReadRepository {
   readonly drafts: ShoppingDraftRepository;
   private readonly pageSize: number;
@@ -273,7 +273,12 @@ export class CustomerRepository implements CustomerReadRepository {
   /** Backend-only checkout projection; call inside a transaction. Never serialize to customers. */
   async checkoutSnapshot(t: string, lock = true) {
     if (!/^p[A-Za-z0-9_-]{18}$/.test(t)) return null;
-    const candidates = await this.rows('WHERE s.sellable=true ORDER BY s.id');
+    // Resolve the opaque token using IDs only. Policy is re-evaluated below on
+    // the current row (and under locks for checkout), never from a cached DTO.
+    const candidates = (
+      await this.pool.query('SELECT id FROM store_products WHERE sellable=true ORDER BY id LIMIT 10001')
+    ).rows;
+    if (candidates.length > 10000) throw new Error('customer_catalog_limit');
     const candidate = candidates.find((r) =>
       equal(t, token('p', String(r.id), this.options.callbackSecret)),
     );
@@ -284,21 +289,11 @@ export class CustomerRepository implements CustomerReadRepository {
     );
     const r = locked.rows[0];
     if (!r || !this.can(r, !lock)) return null;
-    const version = (
-      await this.pool.query('SELECT version FROM store_products WHERE id=$1', [r.id])
-    ).rows[0].version as number;
     return {
       shopId: String(r.id),
-      supplierProductId: String(
-        (
-          await this.pool.query(
-            'SELECT supplier_product_id FROM supplier_products WHERE id=(SELECT supplier_product_id FROM store_products WHERE id=$1)',
-            [r.id],
-          )
-        ).rows[0]!.supplier_product_id,
-      ),
+      supplierProductId: String(r.supplier_product_id),
       title: String(r.display_name),
-      version,
+      version: Number(r.version),
       unitPriceVnd: money(r.sale_price_vnd)!,
       costVnd: money(r.cost_price_vnd, true)!,
       stockQty: Number(r.stock_qty),

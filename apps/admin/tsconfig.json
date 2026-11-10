@@ -69,7 +69,8 @@
     ".next-p10/types/**/*.ts",
     ".next-p10-browser/types/**/*.ts",
     ".next-p12-browser/types/**/*.ts",
-    ".next-dev/types/**/*.ts"
+    ".next-dev/types/**/*.ts",
+    ".next-performance/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

@@ -2,6 +2,8 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import type { Pool, PoolClient } from 'pg';
 import { isolatedTestDatabase } from '@sumistore/database';
 import type { CatalogProduct, CatalogSource, CatalogCategory } from '@sumistore/sumistore';
 import { CatalogSync, type SyncPolicy } from './sync.js';
@@ -612,6 +614,269 @@ test('transaction lock timeout is classified and does not leave a running job', 
     await db.pool.query("DELETE FROM supplier_products WHERE supplier_product_id='lock-product'");
     await db.pool.query("DELETE FROM categories WHERE supplier_category_id='lock-category'");
   }
+});
+test('page progress updates obey the remaining DB lock deadline', async () => {
+  let releaseProducts!: () => void;
+  const productsReady = new Promise<void>((resolve) => {
+    releaseProducts = resolve;
+  });
+  const progressSource: CatalogSource = {
+    async categories() {
+      return [{ externalId: 'progress-category', name: 'Progress category' }];
+    },
+    async products(q) {
+      await productsReady;
+      return {
+        page: q.page ?? 1,
+        limit: q.limit ?? 2,
+        total: 1,
+        products: [item('progress-product', { categoryId: 'progress-category' })],
+      };
+    },
+    async product() {
+      return item('progress-product', { categoryId: 'progress-category' });
+    },
+    async balance() {
+      return 1000;
+    },
+  };
+  const engine = new CatalogSync(db.pool, progressSource, { ...policy, timeoutMs: 250 });
+  const id = await engine.start({ kind: 'PARTIAL' }, 'test:progress-lock');
+  const blocker = await db.pool.connect();
+  await blocker.query('BEGIN');
+  await blocker.query('SELECT id FROM catalog_sync_runs WHERE id=$1 FOR UPDATE', [id]);
+  releaseProducts();
+  const draining = engine.drain();
+  let observedWait = false;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const waiting = (
+      await db.pool.query(
+        "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE state='active' AND query LIKE 'WITH settings AS MATERIALIZED%' AND wait_event_type='Lock') AS waiting",
+      )
+    ).rows[0]?.waiting;
+    if (waiting) {
+      observedWait = true;
+      break;
+    }
+    await delay(10);
+  }
+  assert.equal(observedWait, true, 'the progress UPDATE must reach a real PostgreSQL lock wait');
+  await delay(350);
+  const stillActive = (
+    await db.pool.query(
+      "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE state='active' AND query LIKE 'WITH settings AS MATERIALIZED%') AS active",
+    )
+  ).rows[0]?.active;
+  assert.equal(stillActive, false, 'progress UPDATE must stop at its DB-side deadline');
+  await blocker.query('ROLLBACK');
+  blocker.release();
+  await draining;
+  const run = (await repo().runs(id))[0]!;
+  assert.equal(run.status, 'FAILED');
+  assert.equal(run.errorCode, 'DB_LOCK_TIMEOUT');
+  await db.pool.query(
+    "DELETE FROM store_products WHERE supplier_product_id IN (SELECT id FROM supplier_products WHERE supplier_product_id='progress-product')",
+  );
+  await db.pool.query("DELETE FROM supplier_products WHERE supplier_product_id='progress-product'");
+  await db.pool.query("DELETE FROM categories WHERE supplier_category_id='progress-category'");
+});
+test('shutdown while PostgreSQL waits on a row lock rolls back and releases the executor', async () => {
+  await db.pool.query("INSERT INTO categories(supplier_category_id,name) VALUES('shutdown-lock','Original')");
+  const blocker = await db.pool.connect();
+  const holderPid = (await blocker.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  let engine: CatalogSync | undefined;
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query("UPDATE categories SET name='Uncommitted' WHERE supplier_category_id='shutdown-lock'");
+    engine = new CatalogSync(db.pool, {
+      ...source,
+      async categories() { return [{ externalId: 'shutdown-lock', name: 'New snapshot' }]; },
+      async product() { return item('shutdown-lock-product', { categoryId: 'shutdown-lock', categoryName: 'New snapshot' }); },
+    }, { ...policy, timeoutMs: 1000 });
+    const id = await engine.start({ kind: 'PRODUCT', productId: 'shutdown-lock-product' }, 'test:shutdown-db-lock');
+    const observeDeadline = Date.now() + 900;
+    let waiting = false;
+    while (Date.now() < observeDeadline) {
+      waiting = (await db.pool.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1::int=ANY(pg_blocking_pids(pid))) AS waiting', [holderPid])).rows[0].waiting;
+      if (waiting) break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.equal(waiting, true, 'observe the real PostgreSQL lock wait before requesting shutdown');
+    const shutdownAt = Date.now();
+    await engine.close();
+    assert.ok(Date.now() - shutdownAt < 2000, 'close must finish within the finite DB budget plus cleanup');
+    const result = (await repo().runs(id))[0]!;
+    assert.equal(result.status, 'FAILED');
+    assert.equal(result.errorCode, 'DB_LOCK_TIMEOUT');
+    assert.ok(result.completedAt);
+    assert.equal((await db.pool.query("SELECT count(*)::int n FROM supplier_products WHERE supplier_product_id='shutdown-lock-product'")).rows[0].n, 0);
+    assert.equal((await db.pool.query("SELECT name FROM categories WHERE supplier_category_id='shutdown-lock'")).rows[0].name, 'Original');
+    // The blocker is still alive here; the unrelated balance sync proves the
+    // catalog executor's advisory lock was released rather than leaked.
+    const next = new CatalogSync(db.pool, source, policy);
+    const nextId = await next.start({ kind: 'BALANCE' }, 'test:after-shutdown-lock');
+    await next.drain();
+    assert.equal((await repo().runs(nextId))[0]?.status, 'SUCCEEDED');
+  } finally {
+    await engine?.close();
+    await blocker.query('ROLLBACK');
+    blocker.release();
+    await db.pool.query("DELETE FROM categories WHERE supplier_category_id='shutdown-lock'");
+  }
+});
+
+test('each batch receives a decreasing DB deadline and transaction settings do not leak', async () => {
+  const before = (await db.pool.query('SHOW statement_timeout')).rows[0].statement_timeout;
+  await db.pool.query(`
+    CREATE TABLE deadline_budgets(budget_ms integer);
+    CREATE FUNCTION record_catalog_budget() RETURNS trigger LANGUAGE plpgsql AS $catalog_budget$
+    BEGIN
+      IF NEW.supplier_product_id LIKE 'deadline-budget-%' THEN
+        INSERT INTO deadline_budgets VALUES ((extract(epoch FROM current_setting('statement_timeout')::interval)*1000)::integer);
+        PERFORM pg_sleep(0.05);
+      END IF;
+      RETURN NEW;
+    END $catalog_budget$;
+    CREATE TRIGGER record_catalog_budget BEFORE INSERT ON supplier_products FOR EACH ROW EXECUTE FUNCTION record_catalog_budget();
+  `);
+  try {
+    const rows = Array.from({ length: 3 }, (_, i) => item(`deadline-budget-${i}`));
+    const engine = new CatalogSync(
+      db.pool,
+      {
+        ...source,
+        async products(q) {
+          return {
+            page: q.page ?? 1,
+            limit: 1,
+            total: rows.length,
+            products: [rows[(q.page ?? 1) - 1]!],
+          };
+        },
+      },
+      { ...policy, batchSize: 1 },
+    );
+    const id = await engine.start({ kind: 'PARTIAL' }, 'test:budgets');
+    await engine.drain();
+    assert.equal((await repo().runs(id))[0]?.status, 'SUCCEEDED');
+    const budgets = (
+      await db.pool.query('SELECT budget_ms FROM deadline_budgets ORDER BY budget_ms DESC')
+    ).rows.map((r) => r.budget_ms as number);
+    assert.equal(budgets.length, 3);
+    assert.ok(budgets[0]! - budgets[1]! >= 40, 'second batch must use the remaining deadline');
+    assert.ok(budgets[1]! - budgets[2]! >= 40, 'third batch must use the remaining deadline');
+    assert.equal((await db.pool.query('SHOW statement_timeout')).rows[0].statement_timeout, before);
+  } finally {
+    await db.pool.query(
+      'DROP TRIGGER record_catalog_budget ON supplier_products; DROP FUNCTION record_catalog_budget(); DROP TABLE deadline_budgets',
+    );
+    await db.pool.query(
+      "DELETE FROM store_products WHERE supplier_product_id IN (SELECT id FROM supplier_products WHERE supplier_product_id LIKE 'deadline-budget-%')",
+    );
+    await db.pool.query(
+      "DELETE FROM supplier_products WHERE supplier_product_id LIKE 'deadline-budget-%'",
+    );
+  }
+});
+test('a failed advisory unlock destroys the session and another executor can acquire the lock', async () => {
+  const client = await db.pool.connect();
+  const pid = (await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  const query = client.query.bind(client);
+  client.query = ((...args: unknown[]) => {
+    if (typeof args[0] === 'string' && args[0].includes('pg_advisory_unlock('))
+      return Promise.reject(new Error('PRIVATE_UNLOCK_FAILURE'));
+    return Reflect.apply(query, client, args);
+  }) as PoolClient['query'];
+  // This pool facade only injects an unlock transport failure into a real PostgreSQL session.
+  const facade = {
+    connect: async () => client,
+    query: db.pool.query.bind(db.pool),
+  } as unknown as Pool;
+  const engine = new CatalogSync(facade, source, policy);
+  const id = await engine.start({ kind: 'PARTIAL' }, 'test:unlock-failure');
+  await engine.drain();
+  assert.equal((await repo().runs(id))[0]?.status, 'SUCCEEDED');
+  assert.equal(
+    (await db.pool.query('SELECT count(*)::int n FROM pg_stat_activity WHERE pid=$1', [pid]))
+      .rows[0].n,
+    0,
+  );
+  assert.equal((await run()).status, 'SUCCEEDED');
+});
+test('rollback transport failure destroys the transaction before durable failure recovery', async () => {
+  const client = await db.pool.connect();
+  const pid = (await client.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  const query = client.query.bind(client);
+  client.query = ((...args: unknown[]) => {
+    const text = typeof args[0] === 'string' ? args[0] : (args[0] as { text: string }).text;
+    if (text === 'ROLLBACK') return Promise.reject(new Error('PRIVATE_ROLLBACK_FAILURE'));
+    const result = Reflect.apply(query, client, args);
+    if (text.includes("SET status='SUCCEEDED'"))
+      return result.then(() => {
+        throw new Error('PRIVATE_FINALIZE_FAILURE');
+      });
+    return result;
+  }) as PoolClient['query'];
+  const facade = {
+    connect: async () => client,
+    query: db.pool.query.bind(db.pool),
+  } as unknown as Pool;
+  const engine = new CatalogSync(
+    facade,
+    {
+      ...source,
+      async product() {
+        return item('rollback-transport');
+      },
+    },
+    policy,
+  );
+  const id = await engine.start(
+    { kind: 'PRODUCT', productId: 'rollback-transport' },
+    'test:rollback-transport',
+  );
+  await engine.drain();
+  const run = (await repo().runs(id))[0]!;
+  assert.equal(run.status, 'FAILED');
+  assert.equal(run.errorCode, 'SYNC_INTERNAL_ERROR');
+  assert.ok(run.completedAt);
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT count(*)::int n FROM supplier_products WHERE supplier_product_id='rollback-transport'",
+      )
+    ).rows[0].n,
+    0,
+  );
+  assert.equal(
+    (await db.pool.query('SELECT count(*)::int n FROM pg_stat_activity WHERE pid=$1', [pid]))
+      .rows[0].n,
+    0,
+  );
+});
+test('an unobservable committed run is never overwritten as FAILED after a lost commit acknowledgment', async () => {
+  const client = await db.pool.connect();
+  const query = client.query.bind(client);
+  client.query = ((...args: unknown[]) => {
+    const text = typeof args[0] === 'string' ? args[0] : (args[0] as { text: string }).text;
+    const result = Reflect.apply(query, client, args);
+    if (text === 'COMMIT')
+      return result.then(() => {
+        throw new Error('PRIVATE_COMMIT_ACK_LOST');
+      });
+    return result;
+  }) as PoolClient['query'];
+  const facade = {
+    connect: async () => client,
+    query: async () => {
+      throw new Error('PRIVATE_STATUS_READ_UNAVAILABLE');
+    },
+  } as unknown as Pool;
+  const engine = new CatalogSync(facade, source, policy);
+  const id = await engine.start({ kind: 'PARTIAL' }, 'test:commit-ack');
+  await engine.drain();
+  client.query = query;
+  assert.equal((await repo().runs(id))[0]?.status, 'SUCCEEDED');
 });
 test('nonempty suspicious shrink and premature empty pages never commit source changes', async () => {
   products = [item('a')];

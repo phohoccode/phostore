@@ -477,7 +477,7 @@ export function OrderDetailDrawer({
                             >
                               {tl.step}
                             </span>
-                            <span className="text-[11px] text-slate-400 font-mono">{tl.time}</span>
+                            <span className="text-[11px] text-slate-400 tabular-nums">{tl.time}</span>
                           </div>
                           {tl.note && (
                             <p className="text-[11px] text-slate-500 bg-slate-50 p-1.5 rounded-lg border border-slate-100">

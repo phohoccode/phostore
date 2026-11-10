@@ -292,7 +292,7 @@ function FulfillmentContent() {
               </div>
 
               <span className="text-xs text-slate-500 font-medium">
-                Tổng: <strong className="text-slate-800 font-mono tabular-nums">{totalCount}</strong> bản ghi
+                Tổng: <strong className="text-slate-800 tabular-nums">{totalCount}</strong> bản ghi
               </span>
             </div>
 
@@ -335,7 +335,7 @@ function FulfillmentContent() {
                           <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate" title={r.productTitle}>
                             {r.productTitle}
                           </td>
-                          <td className="py-2.5 px-3.5 text-center font-bold text-slate-900 font-mono tabular-nums">
+                          <td className="py-2.5 px-3.5 text-center font-bold text-slate-900 tabular-nums">
                             {r.quantity}
                           </td>
                           <td className="py-2.5 px-3.5 whitespace-nowrap">
@@ -344,7 +344,7 @@ function FulfillmentContent() {
                           <td className="py-2.5 px-3.5 whitespace-nowrap">
                             <DeliveryStatusBadge status={r.deliveryState} />
                           </td>
-                          <td className="py-2.5 px-3.5 text-slate-500 font-mono tabular-nums">
+                          <td className="py-2.5 px-3.5 text-slate-500 tabular-nums">
                             {formatShortDateTimeVi(r.updatedAt)}
                           </td>
                           <td className="py-2.5 px-3.5 text-right">
@@ -363,7 +363,7 @@ function FulfillmentContent() {
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
                     <span>
-                      Trang <strong className="font-semibold text-slate-800 font-mono tabular-nums">{currentPage}</strong> / <span className="font-mono tabular-nums">{totalPages}</span> ({totalCount} đơn)
+                      Trang <strong className="font-semibold text-slate-800 tabular-nums">{currentPage}</strong> / <span className="tabular-nums">{totalPages}</span> ({totalCount} đơn)
                     </span>
                     <div className="flex items-center gap-1">
                       <button

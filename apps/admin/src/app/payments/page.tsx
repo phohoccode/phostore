@@ -383,14 +383,14 @@ function PaymentsContent() {
                           <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate" title={p.productTitle}>
                             {p.productTitle}
                           </td>
-                          <td className="py-2.5 px-3.5 text-right font-bold text-slate-900 font-mono tabular-nums">
+                          <td className="py-2.5 px-3.5 text-right font-bold text-slate-900 tabular-nums">
                             {formatCurrencyVnd(p.amountVnd)}
                           </td>
                           <td className="py-2.5 px-3.5 whitespace-nowrap">
                             <PaymentStatusBadge status={p.status} />
                           </td>
 
-                          <td className="py-2.5 px-3.5 text-slate-500 font-mono tabular-nums">
+                          <td className="py-2.5 px-3.5 text-slate-500 tabular-nums">
                             {formatShortDateTimeVi(p.createdAt)}
                           </td>
                           <td className="py-2.5 px-3.5 text-right">
@@ -409,7 +409,7 @@ function PaymentsContent() {
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
                     <span>
-                      Trang <strong className="font-semibold text-slate-800 font-mono tabular-nums">{currentPage}</strong> / <span className="font-mono tabular-nums">{totalPages}</span> ({totalCount} giao dịch)
+                      Trang <strong className="font-semibold text-slate-800 tabular-nums">{currentPage}</strong> / <span className="tabular-nums">{totalPages}</span> ({totalCount} giao dịch)
                     </span>
                     <div className="flex items-center gap-1">
                       <button

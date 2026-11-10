@@ -42,8 +42,9 @@ Tất cả màu chữ và nền đều đảm bảo tỷ lệ tương phản t�
 ## 3. Hệ thống Typography & Spacing Scale (Density 8/10)
 
 ### 3.1 Typography
-- **Font gia đình:** `Be Vietnam Pro` (chuyên tối ưu tiếng Việt chuẩn Unicode, không lỗi dấu).
-- **Font số liệu / Mã:** `font-mono tabular-nums` (cho Public Code, số tiền VNĐ, mã giao dịch, thời gian).
+- **Font gia đình chính thức:** `Be Vietnam Pro` (đầy đủ weights 300–800, subsets `latin` + `vietnamese`, tối ưu tiếng Việt chuẩn Unicode, áp dụng toàn cục cho cả text, form controls, biểu đồ SVG, KPI, bảng giá và thời gian).
+- **Số liệu căn cột:** `tabular-nums` trên nền `Be Vietnam Pro` (cho số tiền VNĐ, KPI, số lượng, tỷ lệ %, thời gian, phân trang để thẳng hàng nhưng giữ đồng bộ chữ số).
+- **Font kỹ thuật / Mã hệ thống:** `font-mono` (chỉ áp dụng cho mã đơn `Public Code`, mã tham chiếu `Transaction Ref`, mã băm SHA-256, lệnh Bot `/command`, URL/domain).
 - **Thang phân cấp chữ:**
   - **H1 (Page Title):** `text-lg font-bold tracking-tight text-slate-900 sm:text-xl`
   - **H2 (Section Title):** `text-sm font-semibold text-slate-800`

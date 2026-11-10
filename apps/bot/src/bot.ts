@@ -1,6 +1,12 @@
 import { Bot, GrammyError, type Context } from 'grammy';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import {
+  createPerformanceTrace,
+  runWithPerformanceTrace,
+  performanceSummary,
+} from '@sumistore/config';
 import type { CustomerReadRepository } from '@sumistore/customer';
 import {
   createPreview,
@@ -39,6 +45,8 @@ export type BotRuntimeOptions = {
   pollingHealth?: (ready: boolean) => Promise<void>;
 };
 export type BotRuntime = { bot: Bot; startPolling: () => Promise<void>; stopPolling: () => void };
+type BotTrace = { correlationId: string; outcome: string };
+const botTraceContext = new AsyncLocalStorage<string>();
 export const defaultContent: ui.StoreContent = {
   name: 'SumiStore',
   support: BOT_SUPPORT_TEXT,
@@ -46,6 +54,12 @@ export const defaultContent: ui.StoreContent = {
     'Chỉ chọn sản phẩm phù hợp nhu cầu và đọc kỹ mô tả, thời hạn sử dụng, điều kiện bảo hành. Không chia sẻ thông tin tài khoản nhạy cảm. Chính sách xử lý lỗi và hoàn tiền được hỗ trợ xem xét theo từng đơn; không cam kết hoàn tiền tự động.',
 };
 export const BOT_COMMANDS = botCommands();
+function updateKind(ctx: Context): 'callback' | 'command' | 'message' | 'update' {
+  if (ctx.callbackQuery) return 'callback';
+  if (ctx.message?.text?.startsWith('/')) return 'command';
+  if (ctx.message) return 'message';
+  return 'update';
+}
 export async function registerMenu(bot: Bot, values: BotContentValues = {}): Promise<void> {
   for (const type of ['default', 'all_private_chats'] as const)
     await telegramCall(() => bot.api.setMyCommands(botCommands(values), { scope: { type } }));
@@ -64,19 +78,33 @@ async function render(
   ctx: Context,
   screen: ui.Screen,
   reply?: BotRuntimeOptions['reply'],
+  phase?: (event: string, durationMs: number, outcome: string) => void,
 ): Promise<void> {
+  const send = async <T>(call: () => Promise<T>): Promise<T> => {
+    const startedAt = Date.now();
+    try {
+      const result = await call();
+      phase?.('telegram.send', Date.now() - startedAt, 'succeeded');
+      return result;
+    } catch (error) {
+      phase?.('telegram.send', Date.now() - startedAt, 'failed');
+      throw error;
+    }
+  };
   if (reply) {
-    await reply(ctx, screen.text);
+    await send(() => reply(ctx, screen.text));
     return;
   }
   if (ctx.callbackQuery?.message && 'text' in ctx.callbackQuery.message) {
     try {
-      await telegramPresentation(screen.keyboard, (markup) =>
-        ctx.editMessageText(screen.text, {
-          reply_markup: markup,
-          ...(screen.entities ? { entities: screen.entities } : {}),
-          link_preview_options: { is_disabled: true },
-        }),
+      await send(() =>
+        telegramPresentation(screen.keyboard, (markup) =>
+          ctx.editMessageText(screen.text, {
+            reply_markup: markup,
+            ...(screen.entities ? { entities: screen.entities } : {}),
+            link_preview_options: { is_disabled: true },
+          }),
+        ),
       );
       return;
     } catch (error) {
@@ -94,16 +122,27 @@ async function render(
         throw error;
     }
   }
-  await telegramPresentation(screen.keyboard, (markup) =>
-    ctx.reply(screen.text, {
-      reply_markup: markup,
-      ...(screen.entities ? { entities: screen.entities } : {}),
-      link_preview_options: { is_disabled: true },
-    }),
+  await send(() =>
+    telegramPresentation(screen.keyboard, (markup) =>
+      ctx.reply(screen.text, {
+        reply_markup: markup,
+        ...(screen.entities ? { entities: screen.entities } : {}),
+        link_preview_options: { is_disabled: true },
+      }),
+    ),
   );
 }
-async function acknowledge(ctx: Context): Promise<void> {
-  if (ctx.callbackQuery) await telegramCall(() => ctx.answerCallbackQuery()).catch(() => {});
+async function acknowledge(
+  ctx: Context,
+  phase?: (event: string, durationMs: number, outcome: string) => void,
+): Promise<void> {
+  if (!ctx.callbackQuery) return;
+  const startedAt = Date.now();
+  let outcome = 'succeeded';
+  await telegramCall(() => ctx.answerCallbackQuery()).catch(() => {
+    outcome = 'failed';
+  });
+  phase?.('telegram.ack', Date.now() - startedAt, outcome);
 }
 export function createBot(options: BotRuntimeOptions): BotRuntime {
   if (!options.token) throw new Error('TELEGRAM_BOT_TOKEN is required');
@@ -115,7 +154,38 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   const content = options.content ?? defaultContent;
   const rate = options.rateLimit ?? new UserRateLimit();
   const allowed = new Set(options.testUserIds ?? []);
-  const drafts = options.repository?.drafts;
+  const traces = new WeakMap<Context, BotTrace>();
+  const repository = options.repository
+    ? new Proxy(options.repository, {
+        get(target, property, receiver) {
+          const value = Reflect.get(target, property, receiver);
+          if (typeof value !== 'function') return value;
+          return async (...args: unknown[]) => {
+            const startedAt = Date.now();
+            let outcome = 'succeeded';
+            try {
+              return await Reflect.apply(value, target, args);
+            } catch (error) {
+              outcome = 'failed';
+              throw error;
+            } finally {
+              // The method name is operational metadata only; arguments and rows stay private.
+              console.info(
+                JSON.stringify({
+                  service: 'bot',
+                  event: 'db.repository',
+                  method: String(property),
+                  outcome,
+                  durationMs: Date.now() - startedAt,
+                  correlationId: botTraceContext.getStore(),
+                }),
+              );
+            }
+          };
+        },
+      })
+    : undefined;
+  const drafts = repository?.drafts;
   // Only hashes/times are cached, bounded per process. Repeated callbacks do not write profiles.
   const profiles = new Map<string, { hash: string; checkedAt: number }>();
   if (
@@ -124,27 +194,84 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     (!options.testMode || !allowed.size)
   )
     throw new Error('PAYMENT_TEST_GATE_REQUIRED');
-  const show = (ctx: Context, s: ui.Screen) => render(ctx, s, options.reply);
+  const phaseFor = (ctx: Context) => (event: string, durationMs: number, outcome: string) =>
+    console.info(
+      JSON.stringify({
+        service: 'bot',
+        event,
+        correlationId: traces.get(ctx)?.correlationId,
+        outcome,
+        durationMs,
+      }),
+    );
+  const paymentCall = async <T>(
+    ctx: Context,
+    method: string,
+    call: () => Promise<T>,
+  ): Promise<T> => {
+    const startedAt = Date.now();
+    let outcome = 'succeeded';
+    try {
+      return await call();
+    } catch (error) {
+      outcome = 'failed';
+      throw error;
+    } finally {
+      phaseFor(ctx)(`payment.${method}`, Date.now() - startedAt, outcome);
+    }
+  };
+  const show = (ctx: Context, s: ui.Screen) => render(ctx, s, options.reply, phaseFor(ctx));
+  bot.use(async (ctx, next) => {
+    const startedAt = Date.now();
+    const trace = { correlationId: randomUUID(), outcome: 'completed' };
+    const performanceTrace = createPerformanceTrace(trace.correlationId);
+    traces.set(ctx, trace);
+    console.info(
+      JSON.stringify({
+        service: 'bot',
+        event: 'update.received',
+        correlationId: trace.correlationId,
+        updateKind: updateKind(ctx),
+      }),
+    );
+    try {
+      await runWithPerformanceTrace(performanceTrace, () =>
+        botTraceContext.run(trace.correlationId, next),
+      );
+    } catch (error) {
+      trace.outcome = 'middleware_error';
+      throw error;
+    } finally {
+      console.info(
+        JSON.stringify({
+          service: 'bot',
+          event: 'update.completed',
+          ...performanceSummary(performanceTrace),
+          correlationId: trace.correlationId,
+          updateKind: updateKind(ctx),
+          outcome: trace.outcome,
+          durationMs: Date.now() - startedAt,
+        }),
+      );
+    }
+  });
   bot.use(async (ctx, next) => {
     if (options.testMode && !allowed.has(String(ctx.from?.id ?? ''))) return;
     if (!ctx.from || ctx.from.is_bot) return;
     if (ctx.chat?.type !== 'private') {
       if (!options.testMode) {
-        await acknowledge(ctx);
+        await acknowledge(ctx, phaseFor(ctx));
         await show(ctx, {
           ...ui.privateOnly(),
         });
       }
       return;
     }
-    await acknowledge(ctx);
+    await acknowledge(ctx, phaseFor(ctx));
     if (!rate.allow(String(ctx.from.id))) return;
     try {
-      if (!options.repository) throw new Error('customer_repository_required');
-      const claimed = await options.repository.claimUpdate(
-        ctx.update.update_id,
-        updateHash(ctx.update),
-      );
+      if (!repository) throw new Error('customer_repository_required');
+      const claimed = await repository.claimUpdate(ctx.update.update_id, updateHash(ctx.update));
       if (!claimed) return;
       const owner = String(ctx.from.id);
       const profile = {
@@ -155,7 +282,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       const hash = updateHash(profile);
       const previous = profiles.get(owner);
       if (!previous || previous.hash !== hash || Date.now() - previous.checkedAt > 300000) {
-        await options.repository.ensureCustomer(owner, profile);
+        await repository.ensureCustomer(owner, profile);
         if (profiles.size >= 1000) profiles.delete(profiles.keys().next().value!);
         profiles.set(owner, { hash, checkedAt: Date.now() });
       }
@@ -164,12 +291,14 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       const values = (await options.loadContent?.()) ?? {};
       await ui.contentContext.run(values, next);
     } catch {
+      const trace = traces.get(ctx);
+      if (trace) trace.outcome = 'handler_error';
       console.error(
         JSON.stringify({
           service: 'bot',
           code: 'UPDATE_FAILED',
-          correlationId: randomUUID(),
-          updateId: ctx.update.update_id,
+          correlationId: traces.get(ctx)?.correlationId,
+          updateKind: updateKind(ctx),
         }),
       );
       const values = (await options.loadContent?.().catch(() => ({}))) ?? {};
@@ -186,13 +315,13 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     }
   });
   const catalog = async (ctx: Context, page = 1) => {
-    if (!options.repository) {
+    if (!repository) {
       await show(ctx, ui.errorScreen());
       return;
     }
-    const items = await options.repository.categories();
+    const items = await repository.categories();
     if (items.length === 0) {
-      const all = await options.repository.products(null, 1);
+      const all = await repository.products(null, 1);
       await show(ctx, all.total ? ui.products(all) : ui.empty());
       return;
     }
@@ -200,16 +329,16 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   };
   const myOrders = async (ctx: Context, page = 1) => {
     if (!Number.isSafeInteger(page) || page < 1 || page > 10000) return show(ctx, ui.unavailable());
-    if (!options.repository) {
+    if (!repository) {
       await show(ctx, ui.errorScreen());
       return;
     }
     const owner = String(ctx.from!.id);
-    const orders = await options.repository.orders(owner, page, 5);
+    const orders = await repository.orders(owner, page, 5);
     const hasNext =
       orders.length === 5 &&
       page < 10000 &&
-      (await options.repository.orders(owner, page + 1, 5)).length > 0;
+      (await repository.orders(owner, page + 1, 5)).length > 0;
     let links: Record<string, string> = {};
     if (options.orderLinks && orders.length) {
       try {
@@ -312,7 +441,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       return;
     }
     if (draft.stage !== 'CUSTOM') return;
-    const product = await options.repository?.product(draft.productToken);
+    const product = await repository?.product(draft.productToken);
     if (!product?.canPreview) return show(ctx, ui.unavailable());
     const quantity = parseQuantity(ctx.message.text);
     if (quantity === null)
@@ -343,7 +472,6 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       );
     const [action, id, page, operation] = data.split(':');
     if (action === 'ordercheck' || action === 'refundrequest') {
-      const repository = options.repository;
       if (!repository?.orderResolution) return show(ctx, ui.errorScreen());
       if (action === 'refundrequest') {
         if (!repository.requestRefund) return show(ctx, ui.errorScreen());
@@ -358,9 +486,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       );
     }
     if (action === 'orderopen') {
-      if (!options.repository?.orderResolution || !options.orderLinks)
-        return show(ctx, ui.unavailable());
-      await options.repository.orderResolution(owner, id!);
+      if (!repository?.orderResolution || !options.orderLinks) return show(ctx, ui.unavailable());
+      await repository.orderResolution(owner, id!);
       const links = await options.orderLinks(owner, [id!]);
       if (!links[id!]) return show(ctx, ui.unavailable());
       try {
@@ -383,30 +510,32 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     ) {
       if (!options.payments?.enabled) return show(ctx, ui.errorScreen());
       if (action === 'paycancel') {
-        const current = await options.payments.status(id!, owner);
+        const current = await paymentCall(ctx, 'status', () =>
+          options.payments!.status(id!, owner),
+        );
         if (['PENDING', 'CREATE_UNKNOWN', 'CREATE_PENDING'].includes(current.status))
-          return confirmCancellation(ctx, current);
-        return showPayment(ctx, options.payments, current);
+          return confirmCancellation(ctx, current, phaseFor(ctx));
+        return showPayment(ctx, options.payments, current, false, phaseFor(ctx));
       }
       const payment =
         action === 'payqr'
-          ? await options.payments.status(id!, owner)
+          ? await paymentCall(ctx, 'status', () => options.payments!.status(id!, owner))
           : action === 'paycheck'
-            ? await options.payments.check(id!, owner)
-            : await options.payments.cancel(id!, owner);
-      return showPayment(ctx, options.payments, payment, action === 'payqr');
+            ? await paymentCall(ctx, 'check', () => options.payments!.check(id!, owner))
+            : await paymentCall(ctx, 'cancel', () => options.payments!.cancel(id!, owner));
+      return showPayment(ctx, options.payments, payment, action === 'payqr', phaseFor(ctx));
     }
     if (action === 'cats') return catalog(ctx, Number(id));
-    if (!options.repository) return show(ctx, ui.errorScreen());
+    if (!repository) return show(ctx, ui.errorScreen());
     if (action === 'list')
       return show(
         ctx,
-        ui.products(await options.repository.products(id === 'all' ? null : id!, Number(page))),
+        ui.products(await repository.products(id === 'all' ? null : id!, Number(page))),
       );
     if (action === 'q') {
       const draft = await drafts?.current(owner, chat, id!);
       if (!draft || draft.revision !== Number(page)) return show(ctx, ui.expiredDraft());
-      const product = await options.repository.product(draft.productToken);
+      const product = await repository.product(draft.productToken);
       if (!product?.canPreview) return show(ctx, ui.unavailable());
       if (operation === 'custom' || operation === 'change') {
         const changed = await drafts!.change(
@@ -449,17 +578,19 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
           ),
         );
       try {
-        const payment = await options.payments.checkout(
-          product.id,
-          owner,
-          `${draft.token}_${draft.revision}`,
-          draft.quantity,
-          { token: draft.token, revision: draft.revision, chat },
+        const payment = await paymentCall(ctx, 'checkout', () =>
+          options.payments!.checkout(
+            product.id,
+            owner,
+            `${draft.token}_${draft.revision}`,
+            draft.quantity!,
+            { token: draft.token, revision: draft.revision, chat },
+          ),
         );
-        await showPayment(ctx, options.payments, payment);
+        await showPayment(ctx, options.payments, payment, false, phaseFor(ctx));
       } catch (error) {
         if (error instanceof PaymentError && error.code === 'QUOTE_CHANGED') {
-          const latest = await options.repository.product(product.id);
+          const latest = await repository.product(product.id);
           if (latest?.canPreview)
             return confirm(
               ctx,
@@ -486,7 +617,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       }
       return;
     }
-    const product = await options.repository.product(id!);
+    const product = await repository.product(id!);
     if (!product) return show(ctx, ui.unavailable());
     if (action === 'detail') return show(ctx, ui.detail(product));
     return begin(ctx, product);
@@ -506,6 +637,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       running = true;
       controller = new AbortController();
       let release: (() => Promise<void>) | undefined;
+      let maintenance: Promise<void> | undefined;
       try {
         await options.pollingHealth?.(false);
         release = await options.acquirePolling?.();
@@ -521,20 +653,65 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             status: options.testMode ? 'polling_test_mode' : 'polling',
           }),
         );
+        const runPaymentMaintenance = async () => {
+          if (!options.payments?.enabled) return;
+          const startedAt = Date.now();
+          const maintenanceCall = async <T>(method: string, call: () => Promise<T>): Promise<T> => {
+            const phaseStartedAt = Date.now();
+            let outcome = 'succeeded';
+            try {
+              return await call();
+            } catch (error) {
+              outcome = 'failed';
+              throw error;
+            } finally {
+              console.info(
+                JSON.stringify({
+                  service: 'bot',
+                  event: `payment.${method}`,
+                  outcome,
+                  durationMs: Date.now() - phaseStartedAt,
+                }),
+              );
+            }
+          };
+          const expired = await maintenanceCall('expireDue', () => options.payments!.expireDue());
+          const drained = await maintenanceCall('drain', () => options.payments!.drain());
+          await maintenanceCall('notifications', () =>
+            options.payments!.notifications(async (user, view) => {
+              if (!options.testMode || allowed.has(user))
+                await telegramPresentation(paymentKeyboard(view), (markup) =>
+                  bot.api.sendMessage(Number(user), paymentCaption(view), {
+                    reply_markup: markup,
+                    entities: paymentEntities(view),
+                  }),
+                );
+            }),
+          );
+          console.info(
+            JSON.stringify({
+              service: 'bot',
+              event: 'payment.maintenance',
+              expired,
+              drained,
+              durationMs: Date.now() - startedAt,
+            }),
+          );
+        };
         while (!controller.signal.aborted) {
           try {
-            if (options.payments?.enabled) {
-              await options.payments.expireDue();
-              await options.payments.drain();
-              await options.payments.notifications(async (user, view) => {
-                if (!options.testMode || allowed.has(user))
-                  await telegramPresentation(paymentKeyboard(view), (markup) =>
-                    bot.api.sendMessage(Number(user), paymentCaption(view), {
-                      reply_markup: markup,
-                      entities: paymentEntities(view),
-                    }),
+            // One maintenance pass can run beside polling; slow notifications
+            // must not delay receiving or acknowledging customer updates.
+            if (!maintenance && options.payments?.enabled) {
+              maintenance = runPaymentMaintenance()
+                .catch(() => {
+                  console.error(
+                    JSON.stringify({ service: 'bot', code: 'PAYMENT_MAINTENANCE_FAILED' }),
                   );
-              });
+                })
+                .finally(() => {
+                  maintenance = undefined;
+                });
             }
             const updates = await bot.api.getUpdates(
               {
@@ -568,9 +745,15 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
           }
         }
       } finally {
-        running = false;
+        // Retain the singleton consumer lock until all maintenance writes and
+        // notification sends finish; a replacement consumer must not overlap.
+        await maintenance;
         await options.pollingHealth?.(false).catch(() => {});
-        await release?.();
+        try {
+          await release?.();
+        } finally {
+          running = false;
+        }
       }
     },
     stopPolling: () => controller?.abort(),
