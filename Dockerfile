@@ -12,6 +12,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps ./apps
 COPY packages ./packages
 COPY supabase ./supabase
+COPY scripts/prepare-admin-build.mjs ./scripts/prepare-admin-build.mjs
 RUN pnpm install --frozen-lockfile
 RUN find apps packages -name '*.tsbuildinfo' -delete
 RUN pnpm -r --filter '!@sumistore/admin' --if-present build

@@ -50,6 +50,17 @@ Liveness trả HTTP 200 không chứng minh DB/schema/provider sẵn sàng. Đă
 
 ## Kiểm tra phát triển
 
+Nếu Next báo `Cannot find module './impl'` từ `next/dist/build/webpack-build`, dependency local có thể đã bị xóa một phần. Next 14 dọn output cũ bằng cách đi theo junction/symlink trong `standalone/node_modules`. Script build/dev của Admin hiện gỡ riêng output standalone bằng thao tác không đi theo liên kết trước khi gọi Next, giữ nguyên cache và dependency. Dừng tiến trình Next cũ trước khi khôi phục dependency theo lockfile:
+
+```powershell
+pnpm --filter @sumistore/admin install --force --frozen-lockfile --ignore-scripts
+pnpm dev
+```
+
+Không cần đổi phiên bản Next, xóa lockfile hay sửa source UI để xử lý lỗi này. Kiểm thử bảo vệ junction: `node --test scripts/prepare-admin-build.test.mjs`.
+
+Chỉ chạy một build cho mỗi `ADMIN_BUILD_DIR`. Hai lệnh build đồng thời dùng `.next` có thể xóa manifest của nhau; khi cần build QA song song, đặt `ADMIN_BUILD_DIR=.next-qa` riêng cho tiến trình QA. Cổng `3000` đang có Admin chạy thì dừng terminal dev cũ trước khi mở thêm cùng cổng.
+
 Các lệnh có sẵn: `pnpm typecheck`, `pnpm lint`, `pnpm test`; suite DB cần cấu hình local và sử dụng schema cách ly. Các workspace package phải được build trước. `pnpm build` build cả Next và backend; Next production build cần NODE_ENV production. Root lint không bao phủ UI Admin; không coi đây là kiểm tra giao diện đầy đủ.
 
 Runbook sequential trước đây nhắc `node --import tsx tests/browser/operational-routes-real.mjs`. File vẫn tồn tại nhưng harness này có thể đổi maintenance và đọc ví nhà cung cấp; chỉ chạy khi có quyền, test identity và DB local phù hợp. Bộ cách ly tương ứng là `tests/browser/operational-routes-isolated.mjs`. Không gọi chúng như smoke chỉ đọc, không chạy giao dịch thật hoặc production migration để xác minh tài liệu. Cleanup này chỉ đối chiếu lệnh và source, không thực thi các harness.
