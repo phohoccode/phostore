@@ -1,0 +1,752 @@
+{
+  "label": "after-sql-read-100",
+  "revision": "f1dee61202097db02d778b2948db13a67c28b623",
+  "node": "v22.13.1",
+  "environment": "Windows local PostgreSQL; synthetic Telegram RTT and TEST payment provider; no live supplier/payOS",
+  "size": 527,
+  "telegramMs": 25,
+  "concurrency": 1,
+  "results": [
+    {
+      "action": "start",
+      "n": 100,
+      "first": {
+        "telegramMs": 36.452600000000075,
+        "sends": 1,
+        "catalogRows": 0,
+        "catalogBytes": 0,
+        "photos": 0,
+        "visibleMs": 44.87580000000003,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 3,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.15,
+        "dbAcquireMaxMs": 0.09,
+        "dbQueryCount": 3,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 4.41,
+        "dbQueryMaxMs": 1.89,
+        "correlationId": "ca9a1205-3abd-458d-bd8a-ad0ec7d18caa",
+        "updateKind": "command",
+        "outcome": "completed",
+        "durationMs": 44,
+        "totalMs": 45.31979999999999
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 30.90650000000005,
+        "p95": 31.810999999999694,
+        "p99": 31.989300000000185
+      },
+      "totalMs": {
+        "p50": 31.013500000000022,
+        "p95": 31.954600000000028,
+        "p99": 32.07999999999993
+      },
+      "ackMs": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0
+      },
+      "telegramMs": {
+        "p50": 27.235200000000077,
+        "p95": 28.496700000000146,
+        "p99": 28.727100000000064
+      },
+      "dbQueryCount": {
+        "p50": 2,
+        "p95": 2,
+        "p99": 2
+      },
+      "dbQueryTotalMs": {
+        "p50": 3.12,
+        "p95": 3.7,
+        "p99": 3.94
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.06,
+        "p95": 0.08,
+        "p99": 0.1
+      },
+      "catalogRows": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0
+      },
+      "catalogBytes": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0
+      }
+    },
+    {
+      "action": "menu",
+      "n": 100,
+      "first": {
+        "telegramMs": 56.88209999999981,
+        "sends": 1,
+        "catalogRows": 0,
+        "catalogBytes": 0,
+        "photos": 0,
+        "ackMs": 30.13760000000002,
+        "visibleMs": 61.62580000000071,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 2,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.08,
+        "dbAcquireMaxMs": 0.05,
+        "dbQueryCount": 2,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 3.07,
+        "dbQueryMaxMs": 2.35,
+        "correlationId": "7547ed53-b5d2-4de6-bb11-d296d2dd7c41",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 62,
+        "totalMs": 61.80150000000049
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 62.17269999999917,
+        "p95": 63.21669999999904,
+        "p99": 63.53939999999966
+      },
+      "totalMs": {
+        "p50": 62.29489999999896,
+        "p95": 63.43080000000009,
+        "p99": 63.67460000000028
+      },
+      "ackMs": {
+        "p50": 31.034899999999652,
+        "p95": 31.65899999999965,
+        "p99": 31.981400000000576
+      },
+      "telegramMs": {
+        "p50": 57.68339999999989,
+        "p95": 59.22049999999945,
+        "p99": 59.93189999999959
+      },
+      "dbQueryCount": {
+        "p50": 2,
+        "p95": 2,
+        "p99": 2
+      },
+      "dbQueryTotalMs": {
+        "p50": 3.65,
+        "p95": 4.35,
+        "p99": 4.64
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.07,
+        "p95": 0.1,
+        "p99": 0.14
+      },
+      "catalogRows": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0
+      },
+      "catalogBytes": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0
+      }
+    },
+    {
+      "action": "categories",
+      "n": 100,
+      "first": {
+        "telegramMs": 67.10729999999967,
+        "sends": 1,
+        "catalogRows": 111,
+        "catalogBytes": 9437,
+        "photos": 0,
+        "ackMs": 30.589899999999034,
+        "visibleMs": 77.08399999999892,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 3,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.09,
+        "dbAcquireMaxMs": 0.04,
+        "dbQueryCount": 3,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 8.03,
+        "dbQueryMaxMs": 4.1,
+        "correlationId": "068bb1b8-38a7-4a20-894c-7571cf40faff",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 77,
+        "totalMs": 77.21209999999883
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 77.43419999999969,
+        "p95": 78.54579999999987,
+        "p99": 78.8038000000015
+      },
+      "totalMs": {
+        "p50": 77.57040000000052,
+        "p95": 78.72340000000077,
+        "p99": 78.9304000000011
+      },
+      "ackMs": {
+        "p50": 30.97320000000036,
+        "p95": 31.54320000000007,
+        "p99": 31.88010000000031
+      },
+      "telegramMs": {
+        "p50": 68.77039999999761,
+        "p95": 69.94880000000194,
+        "p99": 70.49519999999939
+      },
+      "dbQueryCount": {
+        "p50": 3,
+        "p95": 3,
+        "p99": 3
+      },
+      "dbQueryTotalMs": {
+        "p50": 7.47,
+        "p95": 8.6,
+        "p99": 9.27
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.09,
+        "p95": 0.12,
+        "p99": 0.15
+      },
+      "catalogRows": {
+        "p50": 111,
+        "p95": 111,
+        "p99": 111
+      },
+      "catalogBytes": {
+        "p50": 9437,
+        "p95": 9437,
+        "p99": 9437
+      }
+    },
+    {
+      "action": "list",
+      "n": 100,
+      "first": {
+        "telegramMs": 68.51499999999942,
+        "sends": 1,
+        "catalogRows": 7,
+        "catalogBytes": 4354,
+        "photos": 0,
+        "ackMs": 30.55580000000191,
+        "visibleMs": 92.77660000000105,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 3,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.09,
+        "dbAcquireMaxMs": 0.06,
+        "dbQueryCount": 3,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 8.95,
+        "dbQueryMaxMs": 4.4,
+        "correlationId": "2064f9b6-62cd-4e18-9be8-4aa276bef3a1",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 93,
+        "totalMs": 92.90469999999914
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 77.3025000000016,
+        "p95": 78.51179999999658,
+        "p99": 78.6202000000012
+      },
+      "totalMs": {
+        "p50": 77.44040000000314,
+        "p95": 78.70539999999892,
+        "p99": 78.78770000000077
+      },
+      "ackMs": {
+        "p50": 30.898599999996804,
+        "p95": 31.56590000000142,
+        "p99": 31.772899999999936
+      },
+      "telegramMs": {
+        "p50": 67.76599999999962,
+        "p95": 69.13960000000225,
+        "p99": 69.38769999999931
+      },
+      "dbQueryCount": {
+        "p50": 3,
+        "p95": 3,
+        "p99": 3
+      },
+      "dbQueryTotalMs": {
+        "p50": 8.31,
+        "p95": 9.23,
+        "p99": 9.69
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.09,
+        "p95": 0.13,
+        "p99": 0.15
+      },
+      "catalogRows": {
+        "p50": 7,
+        "p95": 7,
+        "p99": 7
+      },
+      "catalogBytes": {
+        "p50": 4354,
+        "p95": 4354,
+        "p99": 4354
+      }
+    },
+    {
+      "action": "pagination",
+      "n": 100,
+      "first": {
+        "telegramMs": 66.89939999999842,
+        "sends": 1,
+        "catalogRows": 7,
+        "catalogBytes": 4352,
+        "photos": 0,
+        "ackMs": 30.038400000001275,
+        "visibleMs": 77.22829999999885,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 3,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.12,
+        "dbAcquireMaxMs": 0.09,
+        "dbQueryCount": 3,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 9.01,
+        "dbQueryMaxMs": 4.36,
+        "correlationId": "0ae6b7eb-297f-4606-8767-d4376ac09c26",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 77,
+        "totalMs": 77.34479999999894
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 77.3686000000016,
+        "p95": 78.18089999999938,
+        "p99": 78.57740000000194
+      },
+      "totalMs": {
+        "p50": 77.5431000000026,
+        "p95": 78.31010000000242,
+        "p99": 78.73410000000149
+      },
+      "ackMs": {
+        "p50": 30.936600000000908,
+        "p95": 31.646600000000035,
+        "p99": 31.934100000002218
+      },
+      "telegramMs": {
+        "p50": 67.77049999999872,
+        "p95": 68.91869999999835,
+        "p99": 69.53830000000016
+      },
+      "dbQueryCount": {
+        "p50": 3,
+        "p95": 3,
+        "p99": 3
+      },
+      "dbQueryTotalMs": {
+        "p50": 8.46,
+        "p95": 9.22,
+        "p99": 9.94
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.08,
+        "p95": 0.11,
+        "p99": 0.14
+      },
+      "catalogRows": {
+        "p50": 7,
+        "p95": 7,
+        "p99": 7
+      },
+      "catalogBytes": {
+        "p50": 4352,
+        "p95": 4352,
+        "p99": 4352
+      }
+    },
+    {
+      "action": "detail",
+      "n": 100,
+      "first": {
+        "telegramMs": 70.01989999999932,
+        "sends": 1,
+        "catalogRows": 528,
+        "catalogBytes": 24848,
+        "photos": 0,
+        "ackMs": 31.233399999997346,
+        "visibleMs": 77.91339999999764,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 4,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.12,
+        "dbAcquireMaxMs": 0.05,
+        "dbQueryCount": 4,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 6.38,
+        "dbQueryMaxMs": 2.5,
+        "correlationId": "4b11a6e1-042f-44d7-b576-3670ffd79271",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 78,
+        "totalMs": 78.01729999999952
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 77.34249999999884,
+        "p95": 78.47939999999653,
+        "p99": 78.83619999999792
+      },
+      "totalMs": {
+        "p50": 77.50329999999667,
+        "p95": 78.61639999999898,
+        "p99": 78.95079999999871
+      },
+      "ackMs": {
+        "p50": 30.90280000000348,
+        "p95": 31.711899999994785,
+        "p99": 31.95100000000093
+      },
+      "telegramMs": {
+        "p50": 69.17220000000088,
+        "p95": 70.66399999999703,
+        "p99": 71.07519999999931
+      },
+      "dbQueryCount": {
+        "p50": 4,
+        "p95": 4,
+        "p99": 4
+      },
+      "dbQueryTotalMs": {
+        "p50": 7.21,
+        "p95": 8.03,
+        "p99": 8.63
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.1,
+        "p95": 0.13,
+        "p99": 0.16
+      },
+      "catalogRows": {
+        "p50": 528,
+        "p95": 528,
+        "p99": 528
+      },
+      "catalogBytes": {
+        "p50": 24848,
+        "p95": 24848,
+        "p99": 24848
+      }
+    },
+    {
+      "action": "quantity",
+      "n": 100,
+      "first": {
+        "telegramMs": 66.34139999999752,
+        "sends": 1,
+        "catalogRows": 528,
+        "catalogBytes": 24848,
+        "photos": 0,
+        "ackMs": 29.817299999995157,
+        "visibleMs": 76.44969999999739,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 5,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.12,
+        "dbAcquireMaxMs": 0.04,
+        "dbQueryCount": 5,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 8.45,
+        "dbQueryMaxMs": 2.62,
+        "correlationId": "98a8dc3a-8606-437f-ab74-b51ed1b9fadd",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 76,
+        "totalMs": 76.58339999999589
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 77.41489999999612,
+        "p95": 78.3047000000006,
+        "p99": 78.708000000006
+      },
+      "totalMs": {
+        "p50": 77.5830999999962,
+        "p95": 78.4452999999994,
+        "p99": 78.82880000000296
+      },
+      "ackMs": {
+        "p50": 31.00789999999688,
+        "p95": 31.647799999998824,
+        "p99": 31.823100000001432
+      },
+      "telegramMs": {
+        "p50": 67.00920000000042,
+        "p95": 68.35169999999198,
+        "p99": 68.74000000000524
+      },
+      "dbQueryCount": {
+        "p50": 5,
+        "p95": 5,
+        "p99": 5
+      },
+      "dbQueryTotalMs": {
+        "p50": 9.34,
+        "p95": 10.3,
+        "p99": 10.44
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.11,
+        "p95": 0.15,
+        "p99": 0.17
+      },
+      "catalogRows": {
+        "p50": 528,
+        "p95": 528,
+        "p99": 528
+      },
+      "catalogBytes": {
+        "p50": 24848,
+        "p95": 24848,
+        "p99": 24848
+      }
+    },
+    {
+      "action": "quantity_change",
+      "n": 100,
+      "first": {
+        "telegramMs": 77.98750000000291,
+        "sends": 1,
+        "catalogRows": 528,
+        "catalogBytes": 24848,
+        "photos": 0,
+        "ackMs": 39.98540000000503,
+        "visibleMs": 87.63190000000031,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 5,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.1,
+        "dbAcquireMaxMs": 0.05,
+        "dbQueryCount": 5,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 8.23,
+        "dbQueryMaxMs": 3.12,
+        "correlationId": "12973bf3-1d47-4620-a836-d39e3f1d71e9",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 88,
+        "totalMs": 87.77260000000388
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 72.35090000000491,
+        "p95": 73.87939999999799,
+        "p99": 86.81500000000233
+      },
+      "totalMs": {
+        "p50": 72.5373999999938,
+        "p95": 73.98990000000049,
+        "p99": 86.9823000000033
+      },
+      "ackMs": {
+        "p50": 26.085500000001048,
+        "p95": 27.21190000000206,
+        "p99": 40.34429999999702
+      },
+      "telegramMs": {
+        "p50": 63.43260000000737,
+        "p95": 65.21210000000428,
+        "p99": 78.06919999999809
+      },
+      "dbQueryCount": {
+        "p50": 5,
+        "p95": 5,
+        "p99": 5
+      },
+      "dbQueryTotalMs": {
+        "p50": 7.76,
+        "p95": 9.08,
+        "p99": 11.47
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.1,
+        "p95": 0.13,
+        "p99": 0.14
+      },
+      "catalogRows": {
+        "p50": 528,
+        "p95": 528,
+        "p99": 528
+      },
+      "catalogBytes": {
+        "p50": 24848,
+        "p95": 24848,
+        "p99": 24848
+      }
+    },
+    {
+      "action": "checkout",
+      "n": 100,
+      "first": {
+        "telegramMs": 60.65469999999914,
+        "sends": 1,
+        "catalogRows": 528,
+        "catalogBytes": 24848,
+        "photos": 1,
+        "ackMs": 25.182999999997264,
+        "visibleMs": 132.72609999999986,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 10,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.37,
+        "dbAcquireMaxMs": 0.08,
+        "dbQueryCount": 34,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 33.07,
+        "dbQueryMaxMs": 2.3,
+        "correlationId": "2edd79dc-94eb-4f2f-ba4f-7d222480ae60",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 133,
+        "totalMs": 132.8946999999971
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 103.5306000000055,
+        "p95": 117.33649999999761,
+        "p99": 130.59109999999782
+      },
+      "totalMs": {
+        "p50": 103.69870000000083,
+        "p95": 117.46390000000247,
+        "p99": 130.72969999999623
+      },
+      "ackMs": {
+        "p50": 25.948499999998603,
+        "p95": 38.666299999997136,
+        "p99": 40.04529999999795
+      },
+      "telegramMs": {
+        "p50": 61.83160000000498,
+        "p95": 72.78959999998915,
+        "p99": 76.05789999999979
+      },
+      "dbQueryCount": {
+        "p50": 34,
+        "p95": 34,
+        "p99": 34
+      },
+      "dbQueryTotalMs": {
+        "p50": 29.38,
+        "p95": 36.12,
+        "p99": 47.51
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.16,
+        "p95": 0.23,
+        "p99": 0.26
+      },
+      "catalogRows": {
+        "p50": 528,
+        "p95": 528,
+        "p99": 528
+      },
+      "catalogBytes": {
+        "p50": 24848,
+        "p95": 24848,
+        "p99": 24848
+      }
+    },
+    {
+      "action": "qr",
+      "n": 100,
+      "first": {
+        "telegramMs": 68.7152999999962,
+        "sends": 1,
+        "catalogRows": 0,
+        "catalogBytes": 0,
+        "photos": 1,
+        "ackMs": 30.442699999999604,
+        "visibleMs": 91.46929999999702,
+        "service": "bot",
+        "event": "update.completed",
+        "dbAcquireCount": 4,
+        "dbAcquireFailed": 0,
+        "dbAcquireTotalMs": 0.08,
+        "dbAcquireMaxMs": 0.03,
+        "dbQueryCount": 7,
+        "dbQueryFailed": 0,
+        "dbQueryTotalMs": 9.63,
+        "dbQueryMaxMs": 3.2,
+        "correlationId": "c8ea94b0-4fb3-4a93-94a9-8a187b2d7772",
+        "updateKind": "callback",
+        "outcome": "completed",
+        "durationMs": 92,
+        "totalMs": 91.68330000000424
+      },
+      "errorRate": 0,
+      "visibleMs": {
+        "p50": 92.12870000000112,
+        "p95": 93.70290000000386,
+        "p99": 93.86960000000545
+      },
+      "totalMs": {
+        "p50": 92.33490000000165,
+        "p95": 93.87050000000454,
+        "p99": 94.04280000001017
+      },
+      "ackMs": {
+        "p50": 30.885500000003958,
+        "p95": 31.63430000000517,
+        "p99": 31.739199999996345
+      },
+      "telegramMs": {
+        "p50": 66.56620000000112,
+        "p95": 70.40219999999681,
+        "p99": 70.9198999999935
+      },
+      "dbQueryCount": {
+        "p50": 7,
+        "p95": 7,
+        "p99": 7
+      },
+      "dbQueryTotalMs": {
+        "p50": 10.92,
+        "p95": 15.53,
+        "p99": 16
+      },
+      "dbAcquireTotalMs": {
+        "p50": 0.08,
+        "p95": 0.1,
+        "p99": 0.11
+      },
+      "catalogRows": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0
+      },
+      "catalogBytes": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0
+      }
+    }
+  ],
+  "rssBytes": 112463872,
+  "eventLoopP95Ms": 20.725759
+}

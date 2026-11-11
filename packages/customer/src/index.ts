@@ -1,5 +1,9 @@
 import { requestOrderRefund, verifiedCapturedPaymentSql } from './refund-request.js';
-export { requestOrderRefund, RefundRequestError, verifiedCapturedPaymentSql } from './refund-request.js';
+export {
+  requestOrderRefund,
+  RefundRequestError,
+  verifiedCapturedPaymentSql,
+} from './refund-request.js';
 export * from './order-access.js';
 export { customerOrderStatusLabels } from '@sumistore/contracts';
 import { customerOrderState } from '@sumistore/contracts';
@@ -41,8 +45,23 @@ export type CustomerReadRepository = {
   products(categoryToken: string | null, page: number): Promise<CustomerProductPage>;
   product(token: string): Promise<CustomerProduct | null>;
   orders(telegramUserId: string, page?: number, pageSize?: number): Promise<CustomerOrder[]>;
-  orderResolution?(telegramUserId: string, publicCode: string): Promise<{ publicCode: string; paymentState: string; purchaseState: string; fulfillmentState: string; resolutionState: string; refundStatus: string | null; canRequestRefund: boolean; refundConsiderationAmountVnd?: number | null }>;
-  requestRefund?(telegramUserId: string, publicCode: string): Promise<{ publicCode: string; resolutionState: string; refundStatus: string }>;
+  orderResolution?(
+    telegramUserId: string,
+    publicCode: string,
+  ): Promise<{
+    publicCode: string;
+    paymentState: string;
+    purchaseState: string;
+    fulfillmentState: string;
+    resolutionState: string;
+    refundStatus: string | null;
+    canRequestRefund: boolean;
+    refundConsiderationAmountVnd?: number | null;
+  }>;
+  requestRefund?(
+    telegramUserId: string,
+    publicCode: string,
+  ): Promise<{ publicCode: string; resolutionState: string; refundStatus: string }>;
   drafts?: ShoppingDraftRepository;
 };
 export type CustomerRepositoryOptions = {
@@ -72,6 +91,7 @@ const iso = (value: Date | string) => new Date(value).toISOString();
 const titleApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title')`;
 const descriptionApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description')`;
 const safeProductSql = `SELECT s.id,s.version,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.supplier_product_id,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_checked_at,p.category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+const safeProductBody = safeProductSql.slice('SELECT '.length);
 export class CustomerRepository implements CustomerReadRepository {
   readonly drafts: ShoppingDraftRepository;
   private readonly pageSize: number;
@@ -139,11 +159,6 @@ export class CustomerRepository implements CustomerReadRepository {
     );
     return r.rowCount === 1;
   }
-  private async rows(extra = '', values: unknown[] = []): Promise<Row[]> {
-    const rows = (await this.pool.query(`${safeProductSql} ${extra} LIMIT 10001`, values)).rows;
-    if (rows.length > 10000) throw new Error('customer_catalog_limit');
-    return rows;
-  }
   private can(r: Row, ignoreObservation = false): boolean {
     const price = money(r.sale_price_vnd),
       cost = money(r.cost_price_vnd, true);
@@ -209,20 +224,59 @@ export class CustomerRepository implements CustomerReadRepository {
   private categoryToken(id: string) {
     return token('c', id, this.options.callbackSecret);
   }
+  /**
+   * Keep the public visibility policy in SQL so list/category reads do not
+   * transfer the entire catalog and filter it in Node. `can()` remains the
+   * final projection guard for defense in depth and checkout rechecks.
+   */
+  private eligibleWhere(start = 1, extra: string[] = []) {
+    let index = start;
+    const values: unknown[] = [];
+    const maxAge = Math.max(0, Math.floor(this.options.maxAgeSeconds));
+    const minMargin = Math.max(0, Math.floor(this.options.minMarginBps ?? 1000));
+    const halt = Math.max(0, Math.floor(this.options.costIncreaseHaltBps ?? 1000));
+    const ageParam = `$${index++}`;
+    const marginParam = `$${index++}`;
+    const haltParam = `$${index++}`;
+    values.push(maxAge, minMargin, halt);
+    return {
+      where: [
+        's.sellable=true',
+        's.overrides_updated_at IS NOT NULL',
+        titleApproved,
+        'p.supplier_active=true',
+        `p.stock_status='IN_STOCK'`,
+        'p.stock_qty IS NOT NULL',
+        'p.stock_qty >= 1',
+        's.sale_price_vnd IS NOT NULL',
+        's.sale_price_vnd > 0',
+        'p.cost_price_vnd IS NOT NULL',
+        'p.cost_price_vnd >= 0',
+        `p.synced_at >= now() - (${ageParam}::int * interval '1 second')`,
+        `(p.availability_checked_at IS NULL OR p.availability_checked_at < p.synced_at OR p.availability_status='AVAILABLE')`,
+        `(s.sale_price_vnd-p.cost_price_vnd)*10000 >= s.sale_price_vnd*GREATEST(s.margin_floor_bps,${marginParam}::int)`,
+        `(s.reviewed_cost_price_vnd IS NULL OR p.cost_price_vnd <= s.reviewed_cost_price_vnd OR (s.reviewed_cost_price_vnd > 0 AND (p.cost_price_vnd-s.reviewed_cost_price_vnd)*10000 <= s.reviewed_cost_price_vnd*${haltParam}::int))`,
+        ...extra,
+      ].join(' AND '),
+      values,
+    };
+  }
   async categories(): Promise<CustomerCategory[]> {
-    const rows = await this.rows('WHERE s.sellable=true ORDER BY c.name,c.id');
-    const map = new Map<string, { name: string; count: number }>();
-    for (const r of rows)
-      if (this.can(r) && r.category_id) {
-        const id = String(r.category_id);
-        const current = map.get(id) ?? { name: String(r.category_name ?? 'Khác'), count: 0 };
-        current.count++;
-        map.set(id, current);
-      }
-    return [...map.entries()].map(([id, v]) => ({
-      id: this.categoryToken(id),
-      name: v.name,
-      productCount: v.count,
+    const eligible = this.eligibleWhere();
+    const rows = await this.pool.query(
+      `SELECT p.category_id AS id, c.name, COUNT(*)::int AS product_count
+       FROM store_products s
+       JOIN supplier_products p ON p.id=s.supplier_product_id
+       JOIN categories c ON c.id=p.category_id
+       WHERE ${eligible.where}
+       GROUP BY p.category_id,c.id,c.name
+       ORDER BY c.name,c.id`,
+      eligible.values,
+    );
+    return rows.rows.map((r) => ({
+      id: this.categoryToken(String(r.id)),
+      name: String(r.name ?? 'Khác'),
+      productCount: Number(r.product_count),
     }));
   }
   private async resolveCategory(t: string | null): Promise<string | null> {
@@ -245,29 +299,45 @@ export class CustomerRepository implements CustomerReadRepository {
         hasNext: false,
         categoryId: null,
       };
-    const rows = await this.rows(
-      category
-        ? 'WHERE s.sellable=true AND p.category_id=$1 ORDER BY s.sort_order,s.id'
-        : 'WHERE s.sellable=true ORDER BY s.sort_order,s.id',
-      category ? [category] : [],
-    );
-    const safe = rows.filter((r) => this.can(r));
     const start = (page - 1) * this.pageSize;
+    const extra = category ? [`p.category_id=$4`] : [];
+    const eligible = this.eligibleWhere(1, extra);
+    const values = category
+      ? [...eligible.values, category, this.pageSize + 1, start]
+      : [...eligible.values, this.pageSize + 1, start];
+    const limitParam = category ? '$5' : '$4';
+    const offsetParam = category ? '$6' : '$5';
+    const rows = await this.pool.query(
+      `WITH eligible AS (SELECT ${safeProductBody} WHERE ${eligible.where})
+       SELECT eligible.*, COUNT(*) OVER()::int AS total_count
+       FROM eligible
+       ORDER BY sort_order,id
+       LIMIT ${limitParam} OFFSET ${offsetParam}`,
+      values,
+    );
+    const total = Number(rows.rows[0]?.total_count ?? 0);
     return {
-      items: safe.slice(start, start + this.pageSize).map((r) => this.publicProduct(r)),
+      items: rows.rows.slice(0, this.pageSize).map((r) => this.publicProduct(r)),
       page,
       pageSize: this.pageSize,
-      total: safe.length,
-      hasNext: start + this.pageSize < safe.length,
+      total,
+      hasNext: start + this.pageSize < total,
       categoryId: categoryToken,
     };
   }
   async product(t: string): Promise<CustomerProduct | null> {
     if (!/^p[A-Za-z0-9_-]{18}$/.test(t)) return null;
-    const rows = await this.rows(
-      `WHERE s.sellable=true AND s.overrides_updated_at IS NOT NULL AND ${titleApproved} ORDER BY s.id`,
+    const candidates = await this.pool.query(
+      `SELECT s.id FROM store_products s WHERE s.sellable=true AND s.overrides_updated_at IS NOT NULL AND ${titleApproved} ORDER BY s.id LIMIT 10001`,
     );
-    const row = rows.find((r) => equal(t, token('p', String(r.id), this.options.callbackSecret)));
+    if (candidates.rows.length > 10000) throw new Error('customer_catalog_limit');
+    const candidate = candidates.rows.find((r) =>
+      equal(t, token('p', String(r.id), this.options.callbackSecret)),
+    );
+    if (!candidate) return null;
+    const row = (
+      await this.pool.query(`${safeProductSql} WHERE s.id=$1 LIMIT 1`, [String(candidate.id)])
+    ).rows[0];
     return row ? this.publicProduct(row) : null;
   }
   /** Backend-only checkout projection; call inside a transaction. Never serialize to customers. */
@@ -276,7 +346,9 @@ export class CustomerRepository implements CustomerReadRepository {
     // Resolve the opaque token using IDs only. Policy is re-evaluated below on
     // the current row (and under locks for checkout), never from a cached DTO.
     const candidates = (
-      await this.pool.query('SELECT id FROM store_products WHERE sellable=true ORDER BY id LIMIT 10001')
+      await this.pool.query(
+        'SELECT id FROM store_products WHERE sellable=true ORDER BY id LIMIT 10001',
+      )
     ).rows;
     if (candidates.length > 10000) throw new Error('customer_catalog_limit');
     const candidate = candidates.find((r) =>
@@ -336,18 +408,37 @@ export class CustomerRepository implements CustomerReadRepository {
     });
   }
   async orderResolution(telegramUserId: string, publicCode: string) {
-    const r = (await this.pool.query(`SELECT o.public_code,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS order_resolution_state,r.status refund_status,pay.amount_vnd AS captured_amount_vnd
+    const r = (
+      await this.pool.query(
+        `SELECT o.public_code,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS order_resolution_state,r.status refund_status,pay.amount_vnd AS captured_amount_vnd
       FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN refund_requests r ON r.order_id=o.id
       LEFT JOIN LATERAL (${verifiedCapturedPaymentSql}) pay ON true
-      WHERE o.public_code=$1 AND c.telegram_user_id=$2 AND o.owner_telegram_snapshot=$2`, [publicCode, telegramUserId])).rows[0];
+      WHERE o.public_code=$1 AND c.telegram_user_id=$2 AND o.owner_telegram_snapshot=$2`,
+        [publicCode, telegramUserId],
+      )
+    ).rows[0];
     if (!r) throw new Error('ORDER_NOT_FOUND');
-    return { publicCode: String(r.public_code), paymentState: String(r.payment_state), purchaseState: String(r.purchase_state), fulfillmentState: String(r.fulfillment_state), resolutionState: String(r.order_resolution_state), refundStatus: r.refund_status ? String(r.refund_status) : null, refundConsiderationAmountVnd: r.captured_amount_vnd == null ? null : Number(r.captured_amount_vnd), canRequestRefund: r.payment_state === 'PAID' && r.fulfillment_state !== 'DELIVERED' && r.refund_state === 'NONE' && !r.refund_status && r.captured_amount_vnd != null };
+    return {
+      publicCode: String(r.public_code),
+      paymentState: String(r.payment_state),
+      purchaseState: String(r.purchase_state),
+      fulfillmentState: String(r.fulfillment_state),
+      resolutionState: String(r.order_resolution_state),
+      refundStatus: r.refund_status ? String(r.refund_status) : null,
+      refundConsiderationAmountVnd:
+        r.captured_amount_vnd == null ? null : Number(r.captured_amount_vnd),
+      canRequestRefund:
+        r.payment_state === 'PAID' &&
+        r.fulfillment_state !== 'DELIVERED' &&
+        r.refund_state === 'NONE' &&
+        !r.refund_status &&
+        r.captured_amount_vnd != null,
+    };
   }
   async requestRefund(telegramUserId: string, publicCode: string) {
     if (!('connect' in this.pool)) throw new Error('REFUND_UNAVAILABLE');
     return requestOrderRefund(this.pool as Pool, telegramUserId, publicCode);
   }
-
 }
 export function createPreview(product: CustomerProduct, quantity: number): CustomerPreview | null {
   if (
