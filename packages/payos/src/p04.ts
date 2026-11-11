@@ -5,6 +5,11 @@ import { measurePerformancePhase } from '@sumistore/config';
 
 export const PLATFORM_POLICY = 'PLATFORM_COMPLIANCE_BLOCKED' as const;
 export const PAYOS_SDK_VERSION = '2.0.5' as const;
+/** Stable across API/checksum key rotation; identifies the configured payOS channel. */
+export const payosMerchantFingerprint = (baseURL: string, clientId: string) =>
+  createHash('sha256')
+    .update(`payos-channel:v1:${new URL(baseURL).origin}:${clientId}`)
+    .digest('hex');
 // Banks can prepend a routing reference (e.g. "CS31LXTMV75 ") to the
 // merchant's description. Only accept a separate prefix and the exact order text.
 export function payosDescriptionMatches(actual: string, requested: string) {
@@ -215,12 +220,17 @@ export type PayosFact = {
   linkId: string;
   reference: string;
   amount: number;
+  /** Amount encoded in the remote link (GET exposes this even before capture). */
+  linkAmount?: number;
   currency: string;
   status: 'PAID' | 'PENDING' | 'EXPIRED' | 'CANCELED' | 'PAYMENT_REVIEW';
   eventKey: string;
+  description?: string;
+  createdAt?: string;
 };
 export interface QrPayosPort {
   readonly mode: 'TEST' | 'LIVE';
+  readonly merchantFingerprint?: string;
   create(input: CreateQrRequest): Promise<{
     orderCode: number;
     amount: number;
@@ -345,7 +355,17 @@ async function verifyWebhook(sdk: PayOS, body: unknown): Promise<PayosFact> {
   } catch {
     throw new PayosWebhookVerificationError('SIGNATURE_VERIFICATION');
   }
-  return fact(data, data.code === '00' ? 'PAID' : 'PAYMENT_REVIEW');
+  return fact(
+    {
+      orderCode: data.orderCode,
+      amount: data.amount,
+      currency: data.currency,
+      paymentLinkId: data.paymentLinkId,
+      reference: data.reference,
+      description: data.description,
+    },
+    data.code === '00' ? 'PAID' : 'PAYMENT_REVIEW',
+  );
 }
 const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const remoteLink = z.object({
@@ -355,6 +375,7 @@ const remoteLink = z.object({
   amountPaid: z.number().int().safe().nonnegative(),
   amountRemaining: z.number().int().safe().nonnegative(),
   status: z.enum(['PENDING', 'CANCELLED', 'UNDERPAID', 'PAID', 'EXPIRED', 'PROCESSING', 'FAILED']),
+  createdAt: z.string().max(128).optional(),
   transactions: z
     .array(
       z.object({
@@ -368,19 +389,25 @@ function fact(
   data: {
     orderCode: number;
     amount: number;
+    linkAmount?: number;
     currency: string;
     paymentLinkId: string;
     reference: string;
+    description?: string;
+    createdAt?: string;
   },
   status: PayosFact['status'],
 ): PayosFact {
   return {
     orderCode: data.orderCode,
     amount: data.amount,
+    ...(data.linkAmount === undefined ? {} : { linkAmount: data.linkAmount }),
     currency: data.currency,
     linkId: data.paymentLinkId,
     reference: data.reference,
     status,
+    ...(data.description === undefined ? {} : { description: data.description }),
+    ...(data.createdAt === undefined ? {} : { createdAt: data.createdAt }),
     eventKey: digest([
       data.orderCode,
       data.paymentLinkId,
@@ -448,12 +475,14 @@ export class SdkQrTestAdapter implements QrPayosPort {
       {
         orderCode: r.orderCode,
         amount: r.amountPaid,
+        linkAmount: r.amount,
         currency: 'VND',
         paymentLinkId: r.id,
         reference:
           r.transactions.length === 1
             ? r.transactions[0]!.reference
             : `status:${r.id}:${r.amountPaid}`,
+        ...(r.createdAt === undefined ? {} : { createdAt: r.createdAt }),
       },
       status,
     );
@@ -497,7 +526,7 @@ const liveLink = z.object({
   paymentLinkId: z.string().min(1).max(128),
   // The 25-character limit applies to the request, before the bank adds its prefix.
   description: z.string().min(1).max(100),
-  status: z.string().min(1).max(32),
+  status: z.literal('PENDING'),
   checkoutUrl: liveUrl,
   qrCode: z
     .string()
@@ -510,10 +539,13 @@ const liveLink = z.object({
 /** Production payOS adapter. It never downgrades to the synthetic provider. */
 export class LiveQrPayosAdapter implements QrPayosPort {
   readonly mode = 'LIVE' as const;
+  readonly merchantFingerprint: string;
   constructor(
     private readonly sdk: PayOS,
     private readonly limits: { timeoutMs: number; maxRetries: number },
   ) {
+    if (!Number.isInteger(limits.timeoutMs) || limits.timeoutMs < 1 || limits.timeoutMs > 15000)
+      throw new Error('PAYOS_TIMEOUT_OUT_OF_RANGE');
     if (
       !sdk.clientId ||
       !sdk.apiKey ||
@@ -521,6 +553,7 @@ export class LiveQrPayosAdapter implements QrPayosPort {
       sdk.baseURL === 'https://example.invalid'
     )
       throw new Error('PAYOS_LIVE_CREDENTIALS_REQUIRED');
+    this.merchantFingerprint = payosMerchantFingerprint(sdk.baseURL, sdk.clientId);
   }
   async create(input: CreateQrRequest) {
     const parsed = liveRequest.safeParse(input);
@@ -580,7 +613,8 @@ export class LiveQrPayosAdapter implements QrPayosPort {
     try {
       response = await measurePerformancePhase('payosHttp', () =>
         this.sdk.paymentRequests.get(orderCode, {
-          maxRetries: this.limits.maxRetries,
+          // PaymentEngine owns the bounded GET/backoff budget across processes.
+          maxRetries: 0,
           timeout: this.limits.timeoutMs,
         }),
       );
@@ -638,12 +672,14 @@ export class LiveQrPayosAdapter implements QrPayosPort {
       {
         orderCode: r.orderCode,
         amount: r.amountPaid,
+        linkAmount: r.amount,
         currency: 'VND',
         paymentLinkId: r.id,
         reference:
           r.transactions.length === 1
             ? r.transactions[0]!.reference
             : `status:${r.id}:${r.amountPaid}`,
+        ...(r.createdAt === undefined ? {} : { createdAt: r.createdAt }),
       },
       status,
     );
@@ -654,7 +690,7 @@ export class LiveQrPayosAdapter implements QrPayosPort {
     try {
       response = await measurePerformancePhase('payosHttp', () =>
         this.sdk.paymentRequests.cancel(orderCode, 'Customer cancellation', {
-          maxRetries: this.limits.maxRetries,
+          maxRetries: 0,
           timeout: this.limits.timeoutMs,
         }),
       );
@@ -703,20 +739,40 @@ export function liveSdk(input: {
   const parsed = new URL(input.baseURL);
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password)
     throw new Error('PAYOS_BASE_URL_INVALID');
-  return new PayOS({
+  const sdk: PayOS = new PayOS({
     clientId: input.clientId,
     apiKey: input.apiKey,
     checksumKey: input.checksumKey,
     baseURL: parsed.origin,
-    ...(input.fetchImpl ? { fetch: input.fetchImpl } : {}),
+    // SDK 2.0.5 checks a signature only when present. Require one for successful
+    // live responses, including GET, before allowing the SDK to expose data.
+    fetch: async (url, init) => {
+      const response = await (input.fetchImpl ?? fetch)(url, init);
+      if (response.ok) {
+        const envelope = await response.clone().json();
+        if (envelope?.code === '00' && envelope.data) {
+          if (
+            typeof envelope.signature !== 'string' ||
+            envelope.signature !==
+              (await sdk.crypto.createSignatureFromObj(envelope.data, sdk.checksumKey))
+          )
+            throw new Error('PAYOS_RESPONSE_SIGNATURE_INVALID');
+        }
+      }
+      return response;
+    },
     maxRetries: input.maxRetries ?? 0,
     timeout: input.timeoutMs ?? 10000,
     logLevel: 'off',
   });
+  return sdk;
 }
 /** Explicit synthetic provider. Never selected as fallback after a live integration failure. */
 export class SyntheticQrProvider implements QrPayosPort {
   readonly mode = 'TEST' as const;
+  readonly merchantFingerprint = createHash('sha256')
+    .update('sumistore-test-merchant:v1')
+    .digest('hex');
   private readonly links = new Map<
     number,
     { amount: number; id: string; state: PayosFact['status'] }

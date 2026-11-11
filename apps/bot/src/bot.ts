@@ -279,7 +279,23 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     const startedAt = Date.now();
     let outcome = 'succeeded';
     try {
-      return await call();
+      const result = await call();
+      if (method === 'checkout' && result && typeof result === 'object' && 'status' in result) {
+        const status = String(result.status);
+        outcome =
+          'checkoutOutcome' in result
+            ? String(result.checkoutOutcome)
+            : status === 'PENDING'
+              ? 'PAYOS_LINK_CREATED'
+              : status === 'PAID'
+                ? 'VERIFIED_PAYMENT_RECORDED'
+                : status === 'CREATE_UNKNOWN'
+                  ? 'PAYMENT_UNKNOWN'
+                  : status === 'PAYMENT_REVIEW'
+                    ? 'RECONCILE_REQUIRED'
+                    : 'FAILED';
+      }
+      return result;
     } catch (error) {
       outcome = 'failed';
       throw error;
@@ -698,7 +714,16 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             event: 'bot.checkout.completed',
             correlationId: traces.get(ctx)?.correlationId,
             operation: 'create_payment_link',
-            outcome: payment.status.toLowerCase(),
+            outcome:
+              payment.checkoutOutcome ??
+              (payment.status === 'PENDING'
+                ? 'PAYOS_LINK_CREATED'
+                : payment.status === 'CREATE_UNKNOWN'
+                  ? 'PAYMENT_UNKNOWN'
+                  : payment.status === 'PAYMENT_REVIEW'
+                    ? 'RECONCILE_REQUIRED'
+                    : 'FAILED'),
+            paymentStatus: payment.status,
             durationMs: performance.now() - checkoutStartedAt,
           }),
         );

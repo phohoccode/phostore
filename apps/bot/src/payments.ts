@@ -43,8 +43,11 @@ const clean = (s: string) =>
     .replace(/[\uD800-\uDBFF]$/, '');
 export function paymentCaption(p: PaymentView) {
   const summary = `${clean(p.title)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.amountVnd)}`;
-  const hint =
-    p.status === 'PENDING'
+  const reconciliationRequired =
+    p.checkoutOutcome === 'RECONCILE_REQUIRED' || p.checkoutOutcome === 'PAYMENT_UNKNOWN';
+  const hint = reconciliationRequired
+    ? 'Chưa xác nhận được kết quả thanh toán. Kiểm tra cùng đơn này hoặc dùng /paysupport; không tạo thêm thanh toán nếu đã chuyển khoản.'
+    : p.status === 'PENDING'
       ? 'Quét QR trong chat để thanh toán đúng số tiền và thời hạn. Nếu đã chuyển khoản, kiểm tra trạng thái và không thanh toán lại.'
       : p.status === 'PAID'
         ? 'Đã ghi nhận thanh toán. Theo dõi giao hàng tại Đơn hàng; bạn không cần thanh toán lại.'
@@ -52,7 +55,7 @@ export function paymentCaption(p: PaymentView) {
           ? 'Không chuyển khoản theo QR này. Nếu bạn đã chuyển khoản, liên hệ /paysupport kèm mã đơn.'
           : 'Chưa xác nhận được kết quả thanh toán. Kiểm tra cùng đơn này hoặc dùng /paysupport; không tạo thêm thanh toán nếu đã chuyển khoản.';
   if (p.mode === 'LIVE')
-    return `💳 Thanh toán đơn hàng\n\n${summary}\nMã đơn: ${p.publicCode}${p.transferDescription ? `\nNội dung chuyển khoản: ${p.transferDescription}` : ''}\nHạn thanh toán: ${formatBotTime(p.expiresAt)} (giờ Việt Nam)\nTrạng thái: ${labels[p.status]}\n\n${hint}`;
+    return `💳 Thanh toán đơn hàng\n\n${summary}\nMã đơn: ${p.publicCode}${p.transferDescription && !reconciliationRequired ? `\nNội dung chuyển khoản: ${p.transferDescription}` : ''}\nHạn thanh toán: ${formatBotTime(p.expiresAt)} (giờ Việt Nam)\nTrạng thái: ${reconciliationRequired ? 'Đang đối soát thanh toán' : labels[p.status]}\n\n${hint}`;
   return `🧪 TEST — KHÔNG CHUYỂN KHOẢN\n\nMã đơn: ${p.publicCode}\n${summary}\nHạn thanh toán: ${formatBotTime(p.expiresAt)} (giờ Việt Nam)\nTrạng thái: ${labels[p.status]}\n\nQR tổng hợp để kiểm thử, không phải VietQR ngân hàng. Không dùng để chuyển tiền. Chưa mở mua/giao hàng thật.`;
 }
 export function paymentEntities(p: PaymentView): MessageEntity[] {
@@ -76,18 +79,23 @@ export function paymentEntities(p: PaymentView): MessageEntity[] {
 }
 export function paymentKeyboard(p: PaymentView) {
   const k = new InlineKeyboard();
+  const reconciliationRequired =
+    p.checkoutOutcome === 'RECONCILE_REQUIRED' || p.checkoutOutcome === 'PAYMENT_UNKNOWN';
   copyButton(k, 'copy', '📋 Sao chép mã đơn', p.publicCode).row();
   if (
     p.mode === 'LIVE' &&
     p.status === 'PENDING' &&
+    !reconciliationRequired &&
     p.transferDescription &&
     p.transferDescription.length <= 256
   )
     copyButton(k, 'copy', '📋 Sao chép nội dung chuyển khoản', p.transferDescription).row();
-  if (p.status === 'PENDING') callbackButton(k, 'qr', '📷 Gửi lại QR', `payqr:${p.token}`).row();
+  if (p.status === 'PENDING' && !reconciliationRequired)
+    callbackButton(k, 'qr', '📷 Gửi lại QR', `payqr:${p.token}`).row();
   if (['PENDING', 'CREATE_UNKNOWN', 'CREATE_PENDING'].includes(p.status)) {
     callbackButton(k, 'refresh', '🔄 Kiểm tra thanh toán', `paycheck:${p.token}`).row();
-    callbackButton(k, 'cancel', '✖️ Hủy đơn chưa thanh toán', `paycancel:${p.token}`).row();
+    if (!reconciliationRequired)
+      callbackButton(k, 'cancel', '✖️ Hủy đơn chưa thanh toán', `paycancel:${p.token}`).row();
   }
   callbackButton(k, 'order', '📦 Đơn hàng', 'orders');
   callbackButton(k, 'home', '🏠 Menu chính', 'home');

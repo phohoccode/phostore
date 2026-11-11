@@ -164,6 +164,11 @@ export class PaymentEngine {
   private mode(): 'TEST' | 'LIVE' {
     return this.options.mode ?? this.provider.mode;
   }
+  private merchantFingerprint() {
+    if (this.provider.merchantFingerprint) return this.provider.merchantFingerprint;
+    if (this.mode() === 'LIVE') throw new PaymentError('PAYOS_MERCHANT_BINDING_REQUIRED', 503);
+    return hash('sumistore-test-merchant:v1');
+  }
   private log(level: 'info' | 'warn' | 'error', fields: Record<string, unknown>, message: string) {
     const logger = this.options.logger;
     if (logger?.[level]) {
@@ -192,6 +197,8 @@ export class PaymentEngine {
       diagnostics?: PayosDiagnostics;
       outcome?: string;
       reconciliationNeeded?: boolean;
+      intentId?: string;
+      orderId?: string;
     },
   ) {
     const diagnostics = fields.diagnostics;
@@ -201,18 +208,27 @@ export class PaymentEngine {
       provider: 'payos',
       operation: fields.operation,
       sdkVersion: PAYOS_SDK_VERSION,
-      httpMethod: fields.operation === 'lookup_payment_link' ? 'GET' : 'POST',
-      endpointTemplate:
-        fields.operation === 'lookup_payment_link'
-          ? '/v2/payment-requests/{orderCode}'
-          : fields.operation === 'cancel_payment_link'
-            ? '/v2/payment-requests/{orderCode}/cancel'
-            : '/v2/payment-requests',
+      ...(['create_payment_link', 'lookup_payment_link', 'cancel_payment_link'].includes(
+        fields.operation,
+      )
+        ? {
+            httpMethod: fields.operation === 'lookup_payment_link' ? 'GET' : 'POST',
+            endpointTemplate:
+              fields.operation === 'lookup_payment_link'
+                ? '/v2/payment-requests/{orderCode}'
+                : fields.operation === 'cancel_payment_link'
+                  ? '/v2/payment-requests/{orderCode}/cancel'
+                  : '/v2/payment-requests',
+          }
+        : {}),
       environment: this.mode().toLowerCase(),
-      ...(this.requestId() ? { requestId: this.requestId() } : {}),
-      ...(fields.durationMs === undefined
-        ? {}
-        : { durationMs: Math.max(0, Math.round(fields.durationMs)) }),
+      ...(this.provider.merchantFingerprint
+        ? { merchantFingerprint: this.provider.merchantFingerprint }
+        : {}),
+      ...(fields.intentId ? { intentId: fields.intentId } : {}),
+      ...(fields.orderId ? { orderId: fields.orderId } : {}),
+      ...(this.requestId() ? { requestId: this.requestId(), correlationId: this.requestId() } : {}),
+      durationMs: Math.max(0, Math.round(fields.durationMs ?? 0)),
       ...(fields.orderCode === undefined
         ? {}
         : { orderCodeMasked: this.orderCodeMasked(fields.orderCode) }),
@@ -236,6 +252,10 @@ export class PaymentEngine {
               : { reconciliationNeeded: fields.reconciliationNeeded }),
           }),
       ...(currentPerformanceTrace() ? performanceSummary(currentPerformanceTrace()!) : {}),
+      ...(fields.outcome ? { outcome: fields.outcome } : {}),
+      ...(fields.reconciliationNeeded === undefined
+        ? {}
+        : { reconciliationNeeded: fields.reconciliationNeeded }),
     };
     const level = event.endsWith('.outcome_unknown')
       ? 'error'
@@ -276,6 +296,10 @@ export class PaymentEngine {
     }
   }
   private view(r: Row): PaymentView {
+    const reconciliationRequired =
+      r.status === 'CREATE_UNKNOWN' ||
+      r.status === 'PAYMENT_REVIEW' ||
+      (r.status === 'PENDING' && r.create_outcome === 'UNKNOWN');
     const result: PaymentView = {
       token: String(r.callback_token),
       publicCode: String(r.public_code),
@@ -287,9 +311,23 @@ export class PaymentEngine {
       status: r.status as PaymentStatus,
       mode: r.mode,
       policy: r.sales_channel === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
+      ...(reconciliationRequired
+        ? {
+            checkoutOutcome:
+              r.status === 'CREATE_UNKNOWN'
+                ? ('PAYMENT_UNKNOWN' as const)
+                : ('RECONCILE_REQUIRED' as const),
+          }
+        : {}),
     };
-    if (r.transfer_description) result.transferDescription = String(r.transfer_description);
-    if (r.sales_channel === 'WEBSITE') {
+    if (r.transfer_description && !reconciliationRequired)
+      result.transferDescription = String(r.transfer_description);
+    if (
+      r.sales_channel === 'WEBSITE' &&
+      r.status === 'PENDING' &&
+      !reconciliationRequired &&
+      new Date(r.payment_expires_at) > this.now()
+    ) {
       if (r.checkout_url) result.checkoutUrl = String(r.checkout_url);
       if (r.qr_payload) result.qrPayload = String(r.qr_payload);
     }
@@ -340,6 +378,7 @@ export class PaymentEngine {
     expected?: { token: string; revision: number; chat: string },
   ): Promise<PaymentView> {
     this.allow(user);
+    this.emitPayos('payment.checkout.started', { operation: 'checkout', outcome: 'STARTED' });
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(checkoutKey)) throw new PaymentError('INVALID_CHECKOUT_KEY');
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100)
       throw new PaymentError('INVALID_QUANTITY');
@@ -354,7 +393,8 @@ export class PaymentEngine {
     ).rows[0];
     if (prior) {
       if (prior.quantity !== quantity) throw new PaymentError('CHECKOUT_CONFLICT');
-      return this.view(prior);
+      const result = await this.status(String(prior.callback_token), user);
+      return this.checkoutResult(result, false);
     }
     const availability = await this.options.supplierPreflight?.(productToken, quantity);
     if (availability && availability.status !== 'AVAILABLE') {
@@ -399,7 +439,11 @@ export class PaymentEngine {
       if (this.mode() === 'LIVE') {
         const active = (
           await c.query(
-            `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND o.payment_expires_at>$5 ORDER BY i.created_at DESC LIMIT 1`,
+            `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND
+              ((i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND o.payment_expires_at>$5) OR
+               i.status='PAYMENT_REVIEW' OR
+               (i.status<>'PAID' AND i.create_outcome IN ('RESERVED','UNKNOWN','ALREADY_EXISTS','NEEDS_MANUAL_RECONCILIATION')))
+              ORDER BY i.created_at DESC LIMIT 1`,
             [user, productToken, this.mode(), this.channel(), this.now()],
           )
         ).rows[0];
@@ -468,7 +512,13 @@ export class PaymentEngine {
           snapshot.supplierProductId,
         ],
       );
-      const orderCode = (await c.query("SELECT nextval('payos_order_code_seq') AS n")).rows[0]!.n;
+      const merchantFingerprint = this.merchantFingerprint();
+      const orderCode = (
+        await c.query('SELECT reserve_payos_order_code($1,$2) AS n', [
+          merchantFingerprint,
+          this.mode(),
+        ])
+      ).rows[0]!.n;
       const pid = (
         await c.query(
           "INSERT INTO payments(order_id,provider,payos_order_code,amount_vnd,currency,status) VALUES($1,'PAYOS',$2,$3,'VND','PENDING') RETURNING id",
@@ -477,7 +527,7 @@ export class PaymentEngine {
       ).rows[0]!.id;
       const intent = (
         await c.query(
-          "INSERT INTO payment_intents(order_id,payment_id,idempotency_key,callback_token,product_token,status,mode,sales_channel,payment_provider,currency,order_code) VALUES($1,$2,$3,$4,$5,'CREATE_UNKNOWN',$7,$8,'PAYOS','VND',$6) RETURNING id",
+          "INSERT INTO payment_intents(order_id,payment_id,idempotency_key,callback_token,product_token,status,mode,sales_channel,payment_provider,currency,order_code,merchant_fingerprint,create_outcome,reconcile_lease_until) VALUES($1,$2,$3,$4,$5,'CREATE_PENDING',$7,$8,'PAYOS','VND',$6,$9,'RESERVED',$10) RETURNING id",
           [
             oid,
             pid,
@@ -487,6 +537,8 @@ export class PaymentEngine {
             orderCode,
             this.mode(),
             this.channel(),
+            merchantFingerprint,
+            new Date(this.now().getTime() + 60_000),
           ],
         )
       ).rows[0]!;
@@ -496,16 +548,26 @@ export class PaymentEngine {
         `create:${intent.id}`,
         'CREATE_RESERVED',
         null,
-        'CREATE_UNKNOWN',
+        'CREATE_PENDING',
       );
       return { r: (await c.query(`${select} WHERE i.id=$1`, [intent.id])).rows[0]!, create: true };
     });
+    let linkCreated = false;
     if (reservation.create) {
       const r = reservation.r;
+      this.emitPayos('payment.code.reserved', {
+        operation: 'reserve_order_code',
+        orderCode: r.order_code,
+        intentId: r.id,
+        orderId: r.order_id,
+        outcome: 'LOCAL_INTENT_CREATED',
+      });
       const startedAt = performance.now();
-      this.emitPayos('payos.create.started', {
+      this.emitPayos('payos.create.requested', {
         operation: 'create_payment_link',
         orderCode: r.order_code,
+        intentId: r.id,
+        orderId: r.order_id,
         durationMs: 0,
       });
       try {
@@ -552,7 +614,7 @@ export class PaymentEngine {
             result.paymentLinkId,
           ]);
           await c.query(
-            "UPDATE payment_intents SET qr_payload=$2,checkout_url=$3,transfer_description=$4,status=CASE WHEN status='CREATE_UNKNOWN' THEN 'PENDING' ELSE status END WHERE id=$1",
+            "UPDATE payment_intents SET qr_payload=$2,checkout_url=$3,transfer_description=$4,create_outcome='LINK_CREATED',reconcile_lease_until=NULL,status=CASE WHEN status IN ('CREATE_PENDING','CREATE_UNKNOWN') THEN 'PENDING' ELSE status END WHERE id=$1",
             [r.id, result.qrCode, result.checkoutUrl, result.description],
           );
           await this.audit(
@@ -561,16 +623,19 @@ export class PaymentEngine {
             `link:${r.id}`,
             'LINK_CREATED',
             current.status,
-            current.status === 'CREATE_UNKNOWN' ? 'PENDING' : current.status,
+            ['CREATE_PENDING', 'CREATE_UNKNOWN'].includes(current.status)
+              ? 'PENDING'
+              : current.status,
           );
         });
         this.emitPayos('payos.create.response_received', {
           operation: 'create_payment_link',
           orderCode: r.order_code,
           durationMs: performance.now() - startedAt,
-          outcome: 'succeeded',
+          outcome: 'PAYOS_LINK_CREATED',
           reconciliationNeeded: false,
         });
+        linkCreated = true;
       } catch (error) {
         const reason = error instanceof PayosCreateError ? error.stage : 'VALIDATION_OR_STORAGE';
         const diagnostics =
@@ -590,27 +655,41 @@ export class PaymentEngine {
                   isOutcomeAmbiguous: true,
                   sdkErrorName: null,
                 };
-        this.emitPayos(
-          diagnostics?.isOutcomeAmbiguous ? 'payos.create.outcome_unknown' : 'payos.create.failed',
-          {
-            operation: 'create_payment_link',
-            orderCode: r.order_code,
-            durationMs: performance.now() - startedAt,
-            ...(diagnostics ? { diagnostics } : {}),
-            outcome: diagnostics?.outcome ?? 'unknown',
-            reconciliationNeeded: diagnostics?.reconciliationNeeded ?? true,
-          },
-        );
+        this.emitPayos('payos.create.failed', {
+          operation: 'create_payment_link',
+          orderCode: r.order_code,
+          durationMs: performance.now() - startedAt,
+          ...(diagnostics ? { diagnostics } : {}),
+          outcome:
+            diagnostics.providerCode === '231'
+              ? 'PAYOS_ALREADY_EXISTS'
+              : diagnostics.isOutcomeAmbiguous
+                ? 'PAYMENT_UNKNOWN'
+                : 'FAILED',
+          reconciliationNeeded:
+            diagnostics.providerCode === '231' || diagnostics.reconciliationNeeded,
+        });
         // Ambiguous create result remains durable. Never retry POST on a second click.
         await this.tx(async (c) => {
           const current = await this.owned(String(r.callback_token), user, c, true);
           const definitiveRejection =
-            diagnostics.outcome === 'rejected' && !diagnostics.isOutcomeAmbiguous;
+            diagnostics.providerCode !== '231' &&
+            diagnostics.outcome === 'rejected' &&
+            !diagnostics.isOutcomeAmbiguous;
           const nextStatus =
-            definitiveRejection && current.status === 'CREATE_UNKNOWN' ? 'FAILED' : current.status;
-          if (definitiveRejection && current.status === 'CREATE_UNKNOWN')
+            definitiveRejection && ['CREATE_PENDING', 'CREATE_UNKNOWN'].includes(current.status)
+              ? 'FAILED'
+              : current.status === 'CREATE_PENDING'
+                ? 'CREATE_UNKNOWN'
+                : current.status;
+          if (definitiveRejection && ['CREATE_PENDING', 'CREATE_UNKNOWN'].includes(current.status))
             await c.query(
-              "UPDATE payment_intents SET status='FAILED' WHERE id=$1 AND status='CREATE_UNKNOWN'",
+              "UPDATE payment_intents SET status='FAILED',create_outcome='REJECTED',reconcile_lease_until=NULL WHERE id=$1 AND status IN ('CREATE_PENDING','CREATE_UNKNOWN')",
+              [r.id],
+            );
+          else if (current.status === 'CREATE_PENDING')
+            await c.query(
+              "UPDATE payment_intents SET status='CREATE_UNKNOWN',create_outcome='UNKNOWN' WHERE id=$1 AND status='CREATE_PENDING'",
               [r.id],
             );
           else if (current.status === 'CREATE_UNKNOWN')
@@ -630,10 +709,209 @@ export class PaymentEngine {
             current.status,
             nextStatus,
           );
+          if (!definitiveRejection && current.status !== 'PAID')
+            await c.query(
+              'UPDATE payment_intents SET create_outcome=$2,reconcile_lease_until=NULL WHERE id=$1',
+              [r.id, diagnostics.providerCode === '231' ? 'ALREADY_EXISTS' : 'UNKNOWN'],
+            );
         });
+        if (
+          this.mode() === 'LIVE' &&
+          (diagnostics.providerCode === '231' || diagnostics.isOutcomeAmbiguous)
+        )
+          await this.reconcileCreate(String(r.callback_token), user);
       }
     }
-    return this.status(String(reservation.r.callback_token), user);
+    return this.checkoutResult(
+      await this.status(String(reservation.r.callback_token), user),
+      linkCreated,
+    );
+  }
+  private checkoutResult(view: PaymentView, created: boolean): PaymentView {
+    const checkoutOutcome =
+      view.checkoutOutcome ??
+      (view.status === 'PENDING'
+        ? created
+          ? 'PAYOS_LINK_CREATED'
+          : 'PAYOS_LINK_REUSED'
+        : view.status === 'PAID'
+          ? 'VERIFIED_PAYMENT_RECORDED'
+          : view.status === 'CREATE_PENDING'
+            ? 'LOCAL_INTENT_CREATED'
+            : view.status === 'CREATE_UNKNOWN'
+              ? 'PAYMENT_UNKNOWN'
+              : view.status === 'PAYMENT_REVIEW'
+                ? 'RECONCILE_REQUIRED'
+                : 'FAILED');
+    this.emitPayos('payment.checkout.completed', {
+      operation: 'checkout',
+      outcome: checkoutOutcome,
+      reconciliationNeeded: ['PAYMENT_UNKNOWN', 'RECONCILE_REQUIRED'].includes(checkoutOutcome),
+    });
+    return { ...view, checkoutOutcome };
+  }
+  /** Requires a row lock. Never rewrites captured history or queues fulfillment. */
+  private async manualReview(c: PoolClient, r: Row, reason: string) {
+    if (r.status === 'PAID') return;
+    await c.query(
+      "UPDATE payment_intents SET status='PAYMENT_REVIEW',create_outcome='NEEDS_MANUAL_RECONCILIATION',reconcile_lease_until=NULL WHERE id=$1",
+      [r.id],
+    );
+    await c.query(
+      "UPDATE orders SET payment_state='PAYMENT_RECONCILING' WHERE id=$1 AND payment_state IN ('PENDING_PAYMENT','PAYMENT_EXPIRED','PAYMENT_MISMATCH')",
+      [r.order_id],
+    );
+    await c.query("UPDATE payments SET status='RECONCILING' WHERE id=$1 AND status<>'PAID'", [
+      r.payment_id,
+    ]);
+    await this.audit(c, r.id, `manual:${r.id}:${reason}`, reason, r.status, 'PAYMENT_REVIEW');
+  }
+  private remoteBindingMatches(r: Row, fact: PayosFact) {
+    return (
+      Number(r.order_code) === fact.orderCode &&
+      fact.currency === 'VND' &&
+      fact.linkAmount === Number(r.total_snapshot_vnd) &&
+      Boolean(r.payos_payment_link_id) &&
+      r.payos_payment_link_id === fact.linkId &&
+      (!r.merchant_fingerprint || r.merchant_fingerprint === this.provider.merchantFingerprint)
+    );
+  }
+  /** One GET per durable claim, at most three attempts across all processes.
+   * A remote orderCode/amount match alone is deliberately insufficient. */
+  private async reconcileCreate(token: string, user: string): Promise<PaymentView> {
+    const claim = await this.tx(async (c) => {
+      const r = await this.owned(token, user, c, true);
+      if (['PAID', 'PAYMENT_REVIEW', 'FAILED', 'CANCELED', 'EXPIRED'].includes(r.status))
+        return null;
+      if (r.reconcile_lease_until && new Date(r.reconcile_lease_until) > this.now()) return null;
+      if (r.reconcile_after && new Date(r.reconcile_after) > this.now()) return null;
+      if (r.reconcile_attempts >= 3) {
+        await this.manualReview(c, r, 'NEEDS_MANUAL_RECONCILIATION');
+        return null;
+      }
+      const attempt = Number(r.reconcile_attempts) + 1;
+      await c.query(
+        "UPDATE payment_intents SET status=CASE WHEN status='CREATE_PENDING' THEN 'CREATE_UNKNOWN' ELSE status END,reconcile_attempts=$2,reconcile_lease_until=$3 WHERE id=$1",
+        [r.id, attempt, new Date(this.now().getTime() + 60_000)],
+      );
+      return { r, attempt };
+    });
+    if (!claim) return this.status(token, user);
+    const { r, attempt } = claim;
+    const startedAt = performance.now();
+    let fact: PayosFact;
+    try {
+      fact = await this.provider.get(Number(r.order_code));
+      this.emitPayos('payos.get.completed', {
+        operation: 'lookup_payment_link',
+        orderCode: r.order_code,
+        intentId: r.id,
+        orderId: r.order_id,
+        durationMs: performance.now() - startedAt,
+        outcome: fact.status,
+        reconciliationNeeded: true,
+      });
+    } catch (error) {
+      const diagnostics = error instanceof PayosProviderError ? error.diagnostics : undefined;
+      this.emitPayos('payos.get.completed', {
+        operation: 'lookup_payment_link',
+        orderCode: r.order_code,
+        intentId: r.id,
+        durationMs: performance.now() - startedAt,
+        ...(diagnostics ? { diagnostics } : {}),
+        outcome: 'PAYMENT_UNKNOWN',
+        reconciliationNeeded: true,
+      });
+      await this.tx(async (c) => {
+        const current = await this.owned(token, user, c, true);
+        if (current.status === 'PAID' || current.reconcile_attempts !== attempt) return;
+        // 101 after 231 can be eventual consistency. 401 is not retryable;
+        // timeouts, 429 and malformed responses consume the same bounded budget.
+        if (attempt >= 3 || diagnostics?.httpStatus === 401 || diagnostics?.httpStatus === 403)
+          await this.manualReview(c, current, 'NEEDS_MANUAL_RECONCILIATION');
+        else
+          await c.query(
+            'UPDATE payment_intents SET reconcile_lease_until=NULL,reconcile_after=$2 WHERE id=$1',
+            [r.id, new Date(this.now().getTime() + [1000, 5000, 30000][attempt - 1]!)],
+          );
+        await this.audit(
+          c,
+          r.id,
+          `recheck:${r.id}:${attempt}`,
+          'RECONCILE_DEFERRED',
+          current.status,
+          attempt >= 3 ? 'PAYMENT_REVIEW' : current.status,
+        );
+      });
+      this.emitPayos('payment.reconcile.result', {
+        operation: 'lookup_payment_link',
+        orderCode: r.order_code,
+        intentId: r.id,
+        outcome: 'RECONCILE_REQUIRED',
+        reconciliationNeeded: true,
+      });
+      return this.status(token, user);
+    }
+    let outcome = 'RECONCILE_REQUIRED';
+    await this.tx(async (c) => {
+      const current = await this.owned(token, user, c, true);
+      if (current.status === 'PAID') {
+        outcome = 'VERIFIED_PAYMENT_RECORDED';
+        return;
+      }
+      if (current.reconcile_attempts !== attempt) return;
+      if (!this.remoteBindingMatches(current, fact)) {
+        await this.manualReview(
+          c,
+          current,
+          current.create_outcome === 'ALREADY_EXISTS'
+            ? 'PAYMENT_ORDER_CODE_COLLISION'
+            : 'PAYMENT_OWNERSHIP_UNPROVEN',
+        );
+        return;
+      }
+      if (
+        fact.status === 'PENDING' &&
+        current.qr_payload &&
+        current.checkout_url &&
+        new Date(current.payment_expires_at) > this.now() &&
+        current.status === 'CREATE_UNKNOWN'
+      ) {
+        await c.query(
+          "UPDATE payment_intents SET status='PENDING',create_outcome='LINK_CREATED',reconcile_lease_until=NULL,reconcile_after=NULL WHERE id=$1",
+          [r.id],
+        );
+        await this.audit(
+          c,
+          r.id,
+          `recovered:${r.id}`,
+          'LINK_RECONCILED',
+          current.status,
+          'PENDING',
+        );
+        outcome = 'PAYOS_LINK_REUSED';
+      } else {
+        // GET has no guaranteed checkoutUrl/QR. A paid GET is signed but cannot
+        // substitute for the verified webhook required by fulfillment.
+        await this.manualReview(
+          c,
+          current,
+          fact.status === 'PAID'
+            ? 'VERIFIED_PAYMENT_WEBHOOK_REQUIRED'
+            : fact.status === 'PENDING'
+              ? 'PAYMENT_QR_RECOVERY_REQUIRED'
+              : 'PROVIDER_REVIEW',
+        );
+      }
+    });
+    this.emitPayos('payment.reconcile.result', {
+      operation: 'lookup_payment_link',
+      orderCode: r.order_code,
+      intentId: r.id,
+      outcome,
+      reconciliationNeeded: outcome === 'RECONCILE_REQUIRED',
+    });
+    return this.status(token, user);
   }
   async status(token: string, user: string): Promise<PaymentView> {
     this.allow(user);
@@ -655,7 +933,10 @@ export class PaymentEngine {
   }
   async qr(token: string, user: string): Promise<string | null> {
     const r = await this.owned(token, user);
-    return r.status === 'PENDING' && new Date(r.payment_expires_at) > this.now() && r.qr_payload
+    return r.status === 'PENDING' &&
+      r.create_outcome !== 'UNKNOWN' &&
+      new Date(r.payment_expires_at) > this.now() &&
+      r.qr_payload
       ? String(r.qr_payload)
       : null;
   }
@@ -663,7 +944,9 @@ export class PaymentEngine {
     return this.tx(async (c) => {
       const rows = (
         await c.query(
-          `${select} WHERE i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND o.payment_expires_at<=$1 FOR UPDATE OF i,o,p SKIP LOCKED LIMIT 100`,
+          `${select} WHERE i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING')
+            AND NOT (i.mode='LIVE' AND i.status IN ('CREATE_PENDING','CREATE_UNKNOWN'))
+            AND o.payment_expires_at<=$1 FOR UPDATE OF i,o,p SKIP LOCKED LIMIT 100`,
           [this.now()],
         )
       ).rows;
@@ -684,6 +967,10 @@ export class PaymentEngine {
   }
   async check(token: string, user: string): Promise<PaymentView> {
     const r = await this.owned(token, user);
+    if (this.mode() === 'LIVE' && ['CREATE_PENDING', 'CREATE_UNKNOWN'].includes(r.status))
+      return this.reconcileCreate(token, user);
+    if (['PAID', 'PAYMENT_REVIEW', 'FAILED', 'EXPIRED', 'CANCELED'].includes(r.status))
+      return this.status(token, user);
     const startedAt = performance.now();
     this.emitPayos('payos.reconcile.started', {
       operation: 'lookup_payment_link',
@@ -739,32 +1026,84 @@ export class PaymentEngine {
     }
     if (!fact && lastError) throw new PaymentError('PROVIDER_STATUS_UNAVAILABLE', 503);
     if (fact) {
-      this.emitPayos('payos.lookup.completed', {
+      this.emitPayos('payos.get.completed', {
         operation: 'lookup_payment_link',
         orderCode: r.order_code,
         durationMs: performance.now() - startedAt,
         outcome: fact.status === 'PAYMENT_REVIEW' ? 'review' : fact.status.toLowerCase(),
-        reconciliationNeeded: false,
+        reconciliationNeeded: this.mode() === 'LIVE' && fact.status === 'PAID',
       });
+    }
+    if (fact && this.mode() === 'LIVE') {
+      const current = await this.owned(token, user);
+      if (!this.remoteBindingMatches(current, fact)) {
+        await this.tx(async (c) =>
+          this.manualReview(
+            c,
+            await this.owned(token, user, c, true),
+            'PAYMENT_ORDER_CODE_COLLISION',
+          ),
+        );
+        this.emitPayos('payment.reconcile.result', {
+          operation: 'lookup_payment_link',
+          orderCode: r.order_code,
+          intentId: r.id,
+          outcome: 'RECONCILE_REQUIRED',
+          reconciliationNeeded: true,
+        });
+        return this.status(token, user);
+      }
+      if (fact.status === 'PAID') {
+        // Keep PENDING eligible for a later verified webhook, but suppress all
+        // payment instructions and replacement checkouts while receipt is pending.
+        await this.tx(async (c) => {
+          const current = await this.owned(token, user, c, true);
+          if (current.status !== 'PENDING') return;
+          await c.query("UPDATE payment_intents SET create_outcome='UNKNOWN' WHERE id=$1", [
+            current.id,
+          ]);
+          await this.audit(
+            c,
+            current.id,
+            `await-webhook:${current.id}`,
+            'VERIFIED_PAYMENT_WEBHOOK_REQUIRED',
+            current.status,
+            current.status,
+          );
+        });
+      }
     }
     if (fact && !(this.mode() === 'LIVE' && fact.status === 'PAID'))
       await this.ingest(fact, 'RECONCILE');
     if (fact)
-      this.emitPayos('payos.reconcile.resolved', {
+      this.emitPayos('payment.reconcile.result', {
         operation: 'lookup_payment_link',
         orderCode: r.order_code,
         durationMs: performance.now() - startedAt,
-        outcome: fact.status.toLowerCase(),
-        reconciliationNeeded: false,
+        outcome:
+          this.mode() === 'LIVE' && fact.status === 'PAID'
+            ? 'RECONCILE_REQUIRED'
+            : fact.status.toLowerCase(),
+        reconciliationNeeded: this.mode() === 'LIVE' && fact.status === 'PAID',
       });
     return this.status(token, user);
   }
   async cancel(token: string, user: string): Promise<PaymentView> {
     const before = await this.owned(token, user);
-    if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED'].includes(before.status))
+    if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED', 'FAILED'].includes(before.status))
       return this.view(before);
+    if (
+      this.mode() === 'LIVE' &&
+      (['CREATE_PENDING', 'CREATE_UNKNOWN'].includes(before.status) ||
+        !before.payos_payment_link_id)
+    )
+      return this.reconcileCreate(token, user);
     const state = await this.provider.get(Number(before.order_code));
-    if (this.mode() === 'LIVE' && state.status === 'PAID') return this.status(token, user);
+    if (
+      this.mode() === 'LIVE' &&
+      (!this.remoteBindingMatches(before, state) || state.status === 'PAID')
+    )
+      return this.check(token, user);
     await this.ingest(state, 'RECONCILE');
     const current = await this.owned(token, user);
     if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED'].includes(current.status))
@@ -806,19 +1145,22 @@ export class PaymentEngine {
       fact.orderCode <= 0 ||
       !Number.isSafeInteger(fact.amount) ||
       fact.amount < 0 ||
+      (fact.linkAmount !== undefined &&
+        (!Number.isSafeInteger(fact.linkAmount) || fact.linkAmount < 0)) ||
       fact.eventKey.length > 128 ||
       !fact.reference ||
       fact.reference.length > 128 ||
       !fact.linkId ||
       fact.linkId.length > 128 ||
       fact.currency.length > 10 ||
+      (fact.description !== undefined && fact.description.length > 1000) ||
       !['PAID', 'PENDING', 'EXPIRED', 'CANCELED', 'PAYMENT_REVIEW'].includes(fact.status)
     )
       throw new PaymentError('INVALID_PAYMENT_FACT');
     const eventKey = hash(`${source}:${fact.eventKey}`);
     // Durable verified projection: no account numbers, descriptions, raw response or signature retained.
     await this.pool.query(
-      'INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,currency,remote_status,mode,signature_verified) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(event_key) DO NOTHING',
+      'INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,link_amount,currency,remote_status,mode,signature_verified,remote_description,remote_created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(event_key) DO NOTHING',
       [
         eventKey,
         source,
@@ -826,10 +1168,15 @@ export class PaymentEngine {
         fact.linkId,
         fact.reference,
         fact.amount,
+        fact.linkAmount ?? null,
         fact.currency,
         fact.status,
         this.mode(),
         signatureVerified,
+        fact.description && /^(?:[A-Za-z0-9]{1,32} )?SS[A-F0-9]{16}$/.test(fact.description)
+          ? fact.description
+          : null,
+        fact.createdAt && Number.isFinite(Date.parse(fact.createdAt)) ? fact.createdAt : null,
       ],
     );
     await this.drain();
@@ -881,13 +1228,34 @@ export class PaymentEngine {
         if (
           e.mode !== r.mode ||
           (r.mode === 'LIVE' &&
+            r.merchant_fingerprint &&
+            r.merchant_fingerprint !== this.provider.merchantFingerprint) ||
+          (r.mode === 'LIVE' &&
             e.remote_status === 'PAID' &&
             (!e.signature_verified || e.source !== 'WEBHOOK')) ||
           e.currency !== 'VND' ||
           (r.payos_payment_link_id && e.link_id !== r.payos_payment_link_id)
         )
           reason = 'ASSOCIATION_MISMATCH';
+        else if (
+          r.mode === 'LIVE' &&
+          !r.payos_payment_link_id &&
+          !(
+            e.source === 'WEBHOOK' &&
+            e.signature_verified &&
+            r.merchant_fingerprint === this.provider.merchantFingerprint &&
+            e.remote_description &&
+            payosDescriptionMatches(e.remote_description, String(r.public_code))
+          )
+        )
+          reason = 'PAYMENT_OWNERSHIP_UNPROVEN';
         else if (e.remote_status === 'PAID' && Number(e.amount) !== Number(r.total_snapshot_vnd))
+          reason = 'AMOUNT_MISMATCH';
+        else if (
+          e.source === 'RECONCILE' &&
+          e.link_amount != null &&
+          Number(e.link_amount) !== Number(r.total_snapshot_vnd)
+        )
           reason = 'AMOUNT_MISMATCH';
         else if (e.remote_status === 'PAYMENT_REVIEW') reason = 'PROVIDER_REVIEW';
         else if (

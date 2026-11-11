@@ -39,7 +39,7 @@ before(async () => {
 });
 beforeEach(async () => {
   await db.pool.query(
-    'TRUNCATE customers,categories,audit_logs,payment_event_inbox,payment_events,payment_notifications,payment_intents,payments,worker_jobs,orders CASCADE',
+    'TRUNCATE customers,categories,audit_logs,payment_event_inbox,payment_events,payment_notifications,payment_intents,payments,worker_jobs,orders,payos_code_authority CASCADE',
   );
   provider = new SyntheticQrProvider();
   now = new Date();
@@ -85,6 +85,7 @@ test('LIVE maintenance uses DB override then ENV fallback and never posts when b
   let creates = 0;
   const provider: QrPayosPort = {
     mode: 'LIVE',
+    merchantFingerprint: '1'.repeat(64),
     create: async (request) => {
       creates++;
       return {
@@ -487,6 +488,109 @@ test('20 simultaneous buy clicks reserve one order and one provider POST', async
   assert.equal(new Set(results.map((p) => p.token)).size, 1);
   assert.equal(calls, 1);
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
+});
+
+test('two engine instances reserve 100 production-wide order codes without collisions or cross-binding', async () => {
+  const { token: t } = await token();
+  const a = new PaymentEngine(db.pool, new SyntheticQrProvider(), {
+    ...opts(),
+    testUserIds: ['101', '102'],
+  });
+  const b = new PaymentEngine(db.pool, new SyntheticQrProvider(), {
+    ...opts(),
+    testUserIds: ['101', '102'],
+  });
+  const views = await Promise.all(
+    Array.from({ length: 100 }, (_, n) =>
+      (n % 2 ? b : a).checkout(t, n % 2 ? '102' : '101', `allocator-${n}`),
+    ),
+  );
+  assert.equal(new Set(views.map((v) => v.token)).size, 100);
+  const bindings = (
+    await db.pool.query(
+      `SELECT i.order_code,p.payos_order_code,i.order_id,p.order_id AS payment_order_id
+       FROM payment_intents i JOIN payments p ON p.id=i.payment_id
+      WHERE i.order_code >= 1000000000 ORDER BY i.order_code`,
+    )
+  ).rows;
+  assert.equal(bindings.length, 100);
+  assert.equal(new Set(bindings.map((r) => String(r.order_code))).size, 100);
+  assert.ok(
+    bindings.every(
+      (r) =>
+        String(r.order_code) === String(r.payos_order_code) && r.order_id === r.payment_order_id,
+    ),
+  );
+});
+
+test('231 never creates a replacement code or reuses an unbound remote link', async () => {
+  const { token: t } = await token();
+  let creates = 0,
+    gets = 0;
+  const collision: QrPayosPort = {
+    mode: 'LIVE',
+    merchantFingerprint: '2'.repeat(64),
+    create: async () => {
+      creates++;
+      throw new PayosCreateError('PROVIDER_REQUEST', {
+        failureCategory: 'PROVIDER_BUSINESS_REJECTED',
+        providerCode: '231',
+        providerDescSafe: 'Đơn thanh toán đã tồn tại',
+        httpStatus: 200,
+        phase: 'request',
+        outcome: 'rejected',
+        reconciliationNeeded: false,
+        isOutcomeAmbiguous: false,
+      });
+    },
+    get: async (orderCode) => {
+      gets++;
+      return {
+        orderCode,
+        amount: 0,
+        linkAmount: 25000,
+        linkId: 'remote-old-link',
+        reference: 'status:remote-old-link:0',
+        currency: 'VND',
+        status: 'EXPIRED',
+        eventKey: `get-${gets}`,
+      };
+    },
+    cancel: async () => {
+      throw new Error('CANCEL_MUST_NOT_RUN');
+    },
+    verify: async () => {
+      throw new Error('VERIFY_MUST_NOT_RUN');
+    },
+  };
+  const live = new PaymentEngine(db.pool, collision, {
+    ...opts(),
+    mode: 'LIVE',
+    channel: 'TELEGRAM_QR',
+    testMode: false,
+    botTestMode: false,
+    testUserIds: [],
+    returnUrl: 'https://shop.example/return',
+    cancelUrl: 'https://shop.example/cancel',
+  });
+  const p = await live.checkout(t, '101', 'remote-collision');
+  assert.equal(p.status, 'PAYMENT_REVIEW');
+  assert.equal(p.checkoutOutcome, 'RECONCILE_REQUIRED');
+  assert.equal(creates, 1);
+  assert.equal(gets, 1);
+  const row = (
+    await db.pool.query(
+      'SELECT status,create_outcome,order_code FROM payment_intents WHERE callback_token=$1',
+      [p.token],
+    )
+  ).rows[0]!;
+  assert.equal(row.status, 'PAYMENT_REVIEW');
+  assert.equal(row.create_outcome, 'NEEDS_MANUAL_RECONCILIATION');
+  assert.equal(
+    (await db.pool.query("SELECT count(*)::int n FROM worker_jobs WHERE kind='PURCHASE'")).rows[0]!
+      .n,
+    0,
+  );
 });
 
 test('quantity snapshots multiply correctly, reject stock and overflow, and bind idempotency to one quantity', async () => {

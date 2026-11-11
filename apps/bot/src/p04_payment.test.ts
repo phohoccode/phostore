@@ -9,7 +9,13 @@ const decodeQr = jsQR as unknown as (
   width: number,
   height: number,
 ) => { data: string } | null;
-import { paymentCaption, paymentEntities, qrPng, paymentKeyboard, showPayment } from './payments.js';
+import {
+  paymentCaption,
+  paymentEntities,
+  qrPng,
+  paymentKeyboard,
+  showPayment,
+} from './payments.js';
 
 const view = {
   token: 'abcdefghijklmnopqrstuvwx',
@@ -105,36 +111,72 @@ describe('P04 Telegram QR presentation', () => {
       if ('callback_data' in b) assert.ok(Buffer.byteLength(b.callback_data) <= 64);
   });
   it('highlights and copies order code and live transfer description', () => {
-    const live = { ...view, mode: 'LIVE' as const, transferDescription: `CS31LXTMV75 ${view.publicCode}` };
+    const live = {
+      ...view,
+      mode: 'LIVE' as const,
+      transferDescription: `CS31LXTMV75 ${view.publicCode}`,
+    };
     const buttons = paymentKeyboard(live).inline_keyboard.flat();
     assert.ok(buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.publicCode));
-    assert.ok(buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.transferDescription));
+    assert.ok(
+      buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.transferDescription),
+    );
     const entities = paymentEntities(live);
-    assert.ok(entities.some((e) => e.type === 'code' && paymentCaption(live).slice(e.offset, e.offset + e.length) === live.publicCode));
+    assert.ok(
+      entities.some(
+        (e) =>
+          e.type === 'code' &&
+          paymentCaption(live).slice(e.offset, e.offset + e.length) === live.publicCode,
+      ),
+    );
   });
   it('rejects non-test/oversized QR payloads', async () => {
     await assert.rejects(qrPng('VND|real-bank-account'), /NON_PAYMENT_QR_REJECTED/);
     await assert.rejects(qrPng('TEST_ONLY|' + 'x'.repeat(2048)));
   });
   it('preserves the exact transfer description and UTF-16 entity offsets', () => {
-    const live = { ...view, title: '🛍️ <b>Sản phẩm</b>', mode: 'LIVE' as const,
-      transferDescription: 'A'.repeat(256) };
+    const live = {
+      ...view,
+      title: '🛍️ <b>Sản phẩm</b>',
+      mode: 'LIVE' as const,
+      transferDescription: 'A'.repeat(256),
+    };
     const caption = paymentCaption(live);
     const highlighted = paymentEntities(live).map((e) => ({
-      type: e.type, text: caption.slice(e.offset, e.offset + e.length),
+      type: e.type,
+      text: caption.slice(e.offset, e.offset + e.length),
     }));
     assert.deepEqual(highlighted, [
       { type: 'code', text: live.publicCode },
       { type: 'code', text: live.transferDescription },
       { type: 'bold', text: '25.000\u00a0₫' },
     ]);
-    assert.ok(paymentKeyboard(live).inline_keyboard.flat().some(
-      (b) => 'copy_text' in b && b.copy_text.text === live.transferDescription,
-    ));
+    assert.ok(
+      paymentKeyboard(live)
+        .inline_keyboard.flat()
+        .some((b) => 'copy_text' in b && b.copy_text.text === live.transferDescription),
+    );
     for (const status of ['PAID', 'EXPIRED', 'CANCELED'] as const) {
       const buttons = paymentKeyboard({ ...live, status }).inline_keyboard.flat();
       assert.ok(buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.publicCode));
-      assert.ok(!buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.transferDescription));
+      assert.ok(
+        !buttons.some((b) => 'copy_text' in b && b.copy_text.text === live.transferDescription),
+      );
     }
+  });
+  it('hides QR, transfer instructions, and cancel controls while reconciliation is required', () => {
+    const pending = {
+      ...view,
+      mode: 'LIVE' as const,
+      checkoutOutcome: 'RECONCILE_REQUIRED' as const,
+      transferDescription: `CS31LXTMV75 ${view.publicCode}`,
+    };
+    assert.match(paymentCaption(pending), /Chưa xác nhận được kết quả thanh toán/);
+    assert.doesNotMatch(paymentCaption(pending), /Nội dung chuyển khoản/);
+    const buttons = paymentKeyboard(pending).inline_keyboard.flat();
+    assert.ok(
+      !buttons.some((b) => 'callback_data' in b && /payqr|paycancel/.test(b.callback_data)),
+    );
+    assert.ok(buttons.some((b) => 'callback_data' in b && b.callback_data.startsWith('paycheck:')));
   });
 });

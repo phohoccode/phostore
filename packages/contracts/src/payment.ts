@@ -22,6 +22,14 @@ export type PaymentView = {
   status: PaymentStatus;
   mode: PaymentMode;
   policy: PaymentPolicy;
+  checkoutOutcome?:
+    | 'LOCAL_INTENT_CREATED'
+    | 'PAYOS_LINK_CREATED'
+    | 'PAYOS_LINK_REUSED'
+    | 'RECONCILE_REQUIRED'
+    | 'PAYMENT_UNKNOWN'
+    | 'FAILED'
+    | 'VERIFIED_PAYMENT_RECORDED';
   checkoutUrl?: string;
   qrPayload?: string;
   transferDescription?: string;

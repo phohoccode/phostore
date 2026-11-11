@@ -33,6 +33,169 @@ const body = () => ({
   },
 });
 describe('P04 official payOS SDK 2.0.5 offline contract', () => {
+  it('LIVE transport requires signed success and never retries POST/GET on malformed/HTTP/timeout failures', async () => {
+    const req = {
+      orderCode: 1000000001,
+      amount: 25000,
+      description: 'SAFE_ORDER',
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+      expiredAt: 2000000000,
+    };
+    for (const mode of ['unsigned', 'bad-signature', 'json', '429', '401', 'timeout'] as const) {
+      let calls = 0;
+      const sdk = liveSdk({
+        clientId: 'fixture',
+        apiKey: 'fixture',
+        checksumKey: key,
+        baseURL: 'https://provider.example',
+        maxRetries: 4,
+        fetchImpl: async () => {
+          calls++;
+          if (mode === 'timeout') throw new ConnectionTimeoutError();
+          if (mode === 'json') return new Response('{bad-json');
+          if (mode === '429' || mode === '401') return new Response('{}', { status: Number(mode) });
+          return new Response(
+            JSON.stringify({
+              code: '00',
+              data: req,
+              ...(mode === 'bad-signature' ? { signature: '0'.repeat(64) } : {}),
+            }),
+          );
+        },
+      });
+      const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 4 });
+      await expect(adapter.create(req)).rejects.toBeInstanceOf(PayosCreateError);
+      expect(calls).toBe(1);
+      await expect(adapter.get(req.orderCode)).rejects.toThrow();
+      expect(calls).toBe(2);
+    }
+  });
+  it('LIVE GET maps pending/processing/paid/cancelled/expired conservatively using signed envelopes', async () => {
+    let status = 'PENDING';
+    const sdk = liveSdk({
+      clientId: 'fixture',
+      apiKey: 'fixture',
+      checksumKey: key,
+      baseURL: 'https://provider.example',
+      fetchImpl: async () => {
+        const data = {
+          id: 'link',
+          orderCode: 1000000001,
+          amount: 25000,
+          amountPaid: status === 'PAID' ? 25000 : 0,
+          amountRemaining: status === 'PAID' ? 0 : 25000,
+          status,
+          createdAt: '2026-11-11T00:00:00Z',
+          transactions:
+            status === 'PAID' ? [{ reference: 'fixture-reference', amount: 25000 }] : [],
+        };
+        return new Response(
+          JSON.stringify({
+            code: '00',
+            data,
+            signature: await sdk.crypto.createSignatureFromObj(data, key),
+          }),
+        );
+      },
+    });
+    const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
+    for (const [remote, expected] of [
+      ['PENDING', 'PENDING'],
+      ['PROCESSING', 'PAYMENT_REVIEW'],
+      ['PAID', 'PAID'],
+      ['CANCELLED', 'CANCELED'],
+      ['EXPIRED', 'EXPIRED'],
+    ]) {
+      status = remote!;
+      expect(await adapter.get(1000000001)).toMatchObject({
+        status: expected,
+        linkAmount: 25000,
+        linkId: 'link',
+      });
+    }
+  });
+  it('LIVE create rejects unsafe order numbers before transport and accepts the JS safe maximum', async () => {
+    let calls = 0;
+    const sdk = liveSdk({
+      clientId: 'fixture',
+      apiKey: 'fixture',
+      checksumKey: key,
+      baseURL: 'https://provider.example',
+      fetchImpl: async (_url, init) => {
+        calls++;
+        const data = {
+          ...JSON.parse(String(init?.body)),
+          currency: 'VND',
+          status: 'PENDING',
+          paymentLinkId: 'link',
+          checkoutUrl: 'https://provider.example/private',
+          qrCode: 'PRIVATE_QR',
+        };
+        return new Response(
+          JSON.stringify({
+            code: '00',
+            data,
+            signature: await sdk.crypto.createSignatureFromObj(data, key),
+          }),
+        );
+      },
+    });
+    const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
+    const req = {
+      orderCode: 1000000001,
+      amount: 25000,
+      description: 'SAFE_ORDER',
+      returnUrl: 'https://shop.example/return',
+      cancelUrl: 'https://shop.example/cancel',
+      expiredAt: 2000000000,
+    };
+    for (const orderCode of [0, -1, 1.1, Number.MAX_SAFE_INTEGER + 1])
+      await expect(adapter.create({ ...req, orderCode })).rejects.toMatchObject({
+        stage: 'REQUEST_VALIDATION',
+      });
+    expect(calls).toBe(0);
+    expect((await adapter.create({ ...req, orderCode: Number.MAX_SAFE_INTEGER })).orderCode).toBe(
+      Number.MAX_SAFE_INTEGER,
+    );
+    expect(calls).toBe(1);
+  });
+  it('classifies HTTP 200/provider 231 as a business collision without treating it as success', async () => {
+    const sdk = liveSdk({
+      clientId: 'fixture-client',
+      apiKey: 'fixture-api',
+      checksumKey: key,
+      baseURL: 'https://provider.example',
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            code: '231',
+            desc: 'Đơn thanh toán đã tồn tại',
+            data: null,
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+    const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
+    await expect(
+      adapter.create({
+        orderCode: 1000000001,
+        amount: 25000,
+        description: 'SAFE_ORDER',
+        returnUrl: 'https://shop.example/return',
+        cancelUrl: 'https://shop.example/cancel',
+        expiredAt: 2000000000,
+      }),
+    ).rejects.toMatchObject({
+      diagnostics: {
+        failureCategory: 'PROVIDER_BUSINESS_REJECTED',
+        providerCode: '231',
+        httpStatus: 200,
+        outcome: 'rejected',
+        isOutcomeAmbiguous: false,
+      },
+    });
+  });
   it('maps a PayOS business rejection into safe diagnostics without swallowing code or desc', async () => {
     const sdk = liveSdk({
       clientId: 'fixture-client',
