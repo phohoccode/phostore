@@ -165,6 +165,7 @@ export type CatalogSchedulerDto = {
   lastSuccessAt?: string | null;
   lastRunStatus?: string | null;
   appliedIntervalSeconds?: number;
+  configSource?: 'env' | 'admin';
 };
 export type AdminSettingsDto = {
   available: boolean;

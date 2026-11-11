@@ -26,7 +26,7 @@ Only variable names and redacted targets are recorded here. Secret values, passw
 | `SUMISTORE_BASE_URL`, `SUMISTORE_PARTNER_API_KEY` | catalog/provider | key must be real; origin is fixed to the partner API |
 | `LIVE_READ_ONLY_CONSENT` | catalog/provider | only explicit `true` enables supplier GET/sync; false blocks with `SUPPLIER_CONFIG_OR_CONSENT_MISSING` |
 | `SUMISTORE_REQUEST_TIMEOUT_MS`, `SUMISTORE_MAX_RETRIES`, `SUMISTORE_MIN_INTERVAL_MS` | provider | bounded timeout/retry/rate interval |
-| `CATALOG_SYNC_INTERVAL_SECONDS`, `CATALOG_SYNC_BATCH_SIZE`, `CATALOG_SYNC_MAX_PAGES`, `CATALOG_SYNC_TIMEOUT_MS`, `CATALOG_MAX_MISSING_BPS` | catalog | scheduler is opt-in and interval is 0 or at least 300 seconds |
+| `CATALOG_SYNC_INTERVAL_SECONDS`, `CATALOG_SYNC_BATCH_SIZE`, `CATALOG_SYNC_MAX_PAGES`, `CATALOG_SYNC_TIMEOUT_MS`, `CATALOG_MAX_MISSING_BPS` | catalog | Worker sync default is 900 seconds; ENV reconciles deployment-managed DB settings, while owner overrides remain authoritative |
 | `SUPPLIER_DATA_MAX_AGE_SECONDS`, `SUPPLIER_LOW_BALANCE_THRESHOLD_VND`, `MIN_GROSS_MARGIN_BPS`, `COST_INCREASE_HALT_BPS` | catalog/bot | freshness, wallet warning and sellability policy |
 | `PAYMENT_RUNTIME_MODE`, `PURCHASE_RUNTIME_MODE` | payment/fulfillment | `disabled`, `test`, or `live`; Telegram QR cannot use payment `live` |
 | `PAYOS_BASE_URL`, `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_WEBHOOK_URL`, `PAYOS_REQUEST_TIMEOUT_MS`, `PAYOS_MAX_RETRIES` | payment adapter | validated credentials and bounded transport settings for website LIVE checkout |

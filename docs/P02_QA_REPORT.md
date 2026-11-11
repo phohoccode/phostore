@@ -37,7 +37,7 @@ Date: 2026-11-02. All commands ran from `E:\phohoccodeshop_bot`. No secret value
 
 ## PASS / NOT RUN / blockers
 
-- PASS: P02 client, strict observed DTO parser, migrations, local sync, real GET sync, admin contract/routes, auth boundary, scheduler opt-in, tests and docs.
+- PASS: P02 client, strict observed DTO parser, migrations, local sync, real GET sync, admin contract/routes, auth boundary, ENV-driven scheduler reconciliation, tests and docs.
 - NOT RUN: production/remote migration; API remote DB rollout; Admin browser session wiring; supplier POST/order lookup import; payOS create/cancel/refund/webhook; Telegram send/webhook registration; purchase/reconciliation; automatic alert delivery.
 - UNVERIFIED: Partner `partner_ref` idempotency and reconciliation, order retention/lookup semantics, formal rate quota/error envelope, long-term IDs/sort/filter snapshot behavior, resale/white-label rights, full supplier permission. These remain P05/commercial gates.
 

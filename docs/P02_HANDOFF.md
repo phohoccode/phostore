@@ -58,7 +58,7 @@ Start `pnpm dev:api` with the explicit local DB environment. Local override take
 
 Gemini's future server provider should supply a valid access token, read paginated `/admin/catalog/products`, PATCH with version, and poll `/admin/catalog/sync-runs/:id`. Cost/balance are admin-only. Missing credentials/member/session => 401; missing supplier consent => sync 503. Browser login/session integration and live admin enrollment verification are NOT RUN in P02; the verifier/authorization paths are tested with synthetic auth transport and real local DB.
 
-Scheduler is disabled by default. In a separate terminal, set CATALOG_SYNC_INTERVAL_SECONDS >=300 and LIVE_READ_ONLY_CONSENT=true, then run `pnpm catalog:schedule:local -- --live-read-only`. Choose a matching freshness TTL. This scheduler is optional, is not installed as a service and was not left running. Its DB lock prevents overlap with manual sync.
+The production Worker uses `CATALOG_SYNC_INTERVAL_SECONDS=900` by default and reconciles that deployment-managed value into PostgreSQL every scheduler tick. Set it to `0` to disable deployment-managed scheduling, or choose a supported cadence of at least 300 seconds. An owner-edited Admin setting remains authoritative. For the local CLI, set the ENV and `LIVE_READ_ONLY_CONSENT=true`, then run `pnpm catalog:schedule:local -- --live-read-only`. Choose a matching freshness TTL. The DB lock prevents overlap with manual sync.
 
 ## Follow-up gates
 

@@ -81,7 +81,7 @@ describe('configuration', () => {
     ).toThrow();
   });
   it('bounds sync rate, pagination and scheduler configuration', () => {
-    expect(parseEnv({}).CATALOG_SYNC_INTERVAL_SECONDS).toBe(0);
+    expect(parseEnv({}).CATALOG_SYNC_INTERVAL_SECONDS).toBe(900);
     for (const input of [
       { SUMISTORE_MAX_RETRIES: '6' },
       { CATALOG_SYNC_BATCH_SIZE: '101' },

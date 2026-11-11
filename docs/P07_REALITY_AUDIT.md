@@ -16,7 +16,7 @@ Date: 2026-11-03. This is an evidence audit of the current repository, not a cla
 | Admin BFF | Gemini `apps/admin/src/app/api/admin/[...path]/route.ts` | generic proxy currently | accepts browser `Authorization` | no server session lookup | forwards arbitrary path/method to API base | static build only | no path/method allowlist, no origin/CSRF, error detail leakage | Gemini | Critical |
 | Admin auth UI | Gemini `auth-context.tsx` | client context | `DEMO` default, sessionStorage token | no server session | token can be browser supplied | UI report is static only | HttpOnly/PKCE/server membership not proven | Gemini | Critical |
 | Runtime mock providers | Gemini `mock-dashboard.ts`, mock provider classes | UI-only fixtures | none | no DB provenance | demo data | no production runtime proof | UI must remove mock selection for real mode | Gemini | High |
-| Freshness | config + catalog/customer guards | `SUPPLIER_DATA_MAX_AGE_SECONDS` default 60 | n/a | supplier `synced_at` | sync scheduler interval default 0, enabled interval >=300 | config/catalog tests | operator must choose aligned TTL/cadence; stale data becomes unsellable | Codex/Ops | High |
+| Freshness | config + catalog/customer guards | `SUPPLIER_DATA_MAX_AGE_SECONDS` default 60 | n/a | supplier `synced_at` | ENV-driven sync scheduler default 900 seconds, supported interval >=300 | config/catalog tests | operator must choose aligned TTL/cadence; stale data becomes unsellable | Codex/Ops | High |
 
 ## Evidence conclusions
 

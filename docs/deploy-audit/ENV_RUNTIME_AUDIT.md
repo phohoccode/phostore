@@ -20,7 +20,7 @@ The production template `.env.production.example` now documents these knobs and 
 
 ## Deliberate exclusions
 
-- Production Worker scheduling reads `settings.catalog_sync_interval_seconds` in PostgreSQL. The ENV variable is the API's display fallback and the optional local scheduler's input; passing it to Worker would not change its actual schedule. Configure the production schedule in Admin.
+- Production Worker receives `CATALOG_SYNC_INTERVAL_SECONDS` and reconciles it into `settings.catalog_sync_interval_seconds` every scheduler tick when the row is deployment-managed (`updated_by IS NULL`). The default is 900 seconds (15 minutes). An owner-edited Admin value remains authoritative; setting ENV to 0 disables only deployment-managed scheduling.
 - `LOG_LEVEL` and `CUSTOMER_LINK_TTL_SECONDS` are now forwarded to every production service and documented in `.env.production.example`. They currently retain their shared-schema defaults because no code path consumes them yet; forwarding them keeps the production environment complete for future consumers without changing current behavior.
 - `NEXT_PUBLIC_SUPABASE_*` and `SUPABASE_ANON_KEY` are optional login fallbacks. Production already supplies server-side `SUPABASE_URL` and the required service role key; no public auth variables are required for this server-mediated flow.
 - `TEST_DATABASE_URL` and `LOCAL_DATABASE_ALLOW_NONLOOPBACK` belong to local test helpers. Production keeps a single `DATABASE_URL` and verified TLS.

@@ -15,7 +15,7 @@
 - [x] Add additive catalog/sync-run/balance migrations, RLS, local isolated schema tests and repeatable seed.
 - [x] Sync catalog/balance idempotently with pagination guards, advisory lock, rollback on failure, safe disappearance handling and low-balance snapshots.
 - [x] Preserve shop title/description/price/publish/version; add margin/cost-review warnings, stale-write validation and audit actor.
-- [x] Add authenticated admin catalog/read-model/sync routes, health/freshness contract and scheduler opt-in.
+- [x] Add authenticated admin catalog/read-model/sync routes, health/freshness contract and ENV-driven scheduler reconciliation.
 - [ ] Resolve partner_ref idempotency, order history semantics, rate quota, resale rights and white-label claims (P05/commercial gate).
 
 ## P03-P04

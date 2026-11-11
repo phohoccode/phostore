@@ -120,6 +120,72 @@ test('two scheduler instances coalesce through the database advisory lock', asyn
   await b.stop();
 });
 
+test('deployment ENV default is persisted while owner overrides remain authoritative', async () => {
+  await db.pool.query(
+    "DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs; UPDATE settings SET value='{\"seconds\":300}',updated_by=NULL WHERE key='catalog_sync_interval_seconds'",
+  );
+  const scheduler = createCatalogScheduler({
+    pool: db.pool,
+    sync: undefined,
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
+    intervalSeconds: 900,
+    now: () => 3_000_000,
+  });
+  await scheduler.tick();
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT value->>'seconds' AS seconds FROM settings WHERE key='catalog_sync_interval_seconds'",
+      )
+    ).rows[0].seconds,
+    '900',
+  );
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT value->>'configSource' AS source FROM settings WHERE key='catalog_sync_scheduler'",
+      )
+    ).rows[0].source,
+    'env',
+  );
+  await scheduler.stop();
+
+  const owner = (
+    await db.pool.query(
+      "INSERT INTO admin_users(auth_subject,role) VALUES('scheduler-owner','OWNER') RETURNING id",
+    )
+  ).rows[0].id;
+  await db.pool.query(
+    "UPDATE settings SET value='{\"seconds\":600}',updated_by=$1 WHERE key='catalog_sync_interval_seconds'",
+    [owner],
+  );
+  const overridden = createCatalogScheduler({
+    pool: db.pool,
+    sync: undefined,
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
+    intervalSeconds: 900,
+    now: () => 3_000_000,
+  });
+  await overridden.tick();
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT value->>'seconds' AS seconds FROM settings WHERE key='catalog_sync_interval_seconds'",
+      )
+    ).rows[0].seconds,
+    '600',
+  );
+  await overridden.stop();
+});
+
 test('durable catalog job claims, persists atomically and completes its lease', async () => {
   await db.pool.query('DELETE FROM store_products; DELETE FROM supplier_products; DELETE FROM categories; DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs');
   const durableProduct: CatalogProduct = {

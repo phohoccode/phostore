@@ -17,7 +17,7 @@ test('settings store persists catalog interval and returns scheduler state', asy
   await db.pool.query("INSERT INTO admin_users(auth_subject,role) VALUES($1,'OWNER')", [subject]);
   const store = createAdminSettingsStore(db.pool, parseEnv({ APP_ENV: 'test' }));
   const before = await store.read();
-  assert.equal(before.values?.catalogSyncIntervalSeconds, 300);
+  assert.equal(before.values?.catalogSyncIntervalSeconds, 900);
   const after = await store.update(
     { salesMaintenance: false, catalogSyncIntervalSeconds: 600 },
     subject,

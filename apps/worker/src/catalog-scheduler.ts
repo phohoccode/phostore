@@ -13,6 +13,8 @@ export type SchedulerOptions = {
   pool: Pool;
   sync: CatalogSync | undefined;
   repository: CatalogRepository;
+  /** Deployment-managed default. Owner-edited DB settings remain authoritative. */
+  intervalSeconds?: number;
   now?: () => number;
 };
 
@@ -37,12 +39,25 @@ export function createCatalogScheduler(options: SchedulerOptions) {
       const now = options.now?.() ?? Date.now();
       const rows = (
         await client.query(
-          "SELECT key,value,updated_at FROM settings WHERE key IN ('catalog_sync_interval_seconds','catalog_sync_scheduler')",
+          "SELECT key,value,updated_at,updated_by FROM settings WHERE key IN ('catalog_sync_interval_seconds','catalog_sync_scheduler')",
         )
       ).rows;
       const config = rows.find((r) => r.key === 'catalog_sync_interval_seconds');
       const previous = rows.find((r) => r.key === 'catalog_sync_scheduler')?.value ?? {};
-      const seconds = Number(config?.value?.seconds ?? 0);
+      const envSeconds = options.intervalSeconds;
+      const storedSeconds = Number(config?.value?.seconds ?? 0);
+      const deploymentManaged = Boolean(
+        envSeconds !== undefined && (!config || config.updated_by == null),
+      );
+      const seconds = deploymentManaged ? envSeconds! : storedSeconds;
+      if (deploymentManaged && (!config || storedSeconds !== seconds)) {
+        await client.query(
+          `INSERT INTO settings(key,value,updated_by)
+           VALUES('catalog_sync_interval_seconds',jsonb_build_object('seconds',$1::integer),NULL)
+           ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=NULL,updated_at=now()`,
+          [seconds],
+        );
+      }
       const supported = CATALOG_INTERVALS.includes(seconds as (typeof CATALOG_INTERVALS)[number]);
       const latest = (
         await client.query(
@@ -111,6 +126,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
             lastSuccessAt,
             lastRunStatus: latest?.status ?? null,
             appliedIntervalSeconds: seconds,
+            configSource: deploymentManaged ? 'env' : 'admin',
             lastEnqueuedAt: previous.lastEnqueuedAt ?? null,
           }),
         ],

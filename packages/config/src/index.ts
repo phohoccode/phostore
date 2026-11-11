@@ -35,6 +35,8 @@ const intFromEnv = (fallback: number) =>
     return Number(value);
   }, z.number().int().nonnegative());
 
+export const DEFAULT_CATALOG_SYNC_INTERVAL_SECONDS = 900;
+
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -63,7 +65,7 @@ export const envSchema = z
     SUMISTORE_REQUEST_TIMEOUT_MS: intFromEnv(10000),
     SUMISTORE_MAX_RETRIES: intFromEnv(0),
     SUMISTORE_MIN_INTERVAL_MS: intFromEnv(600),
-    CATALOG_SYNC_INTERVAL_SECONDS: intFromEnv(0),
+    CATALOG_SYNC_INTERVAL_SECONDS: intFromEnv(DEFAULT_CATALOG_SYNC_INTERVAL_SECONDS),
     CATALOG_SYNC_BATCH_SIZE: intFromEnv(100),
     CATALOG_SYNC_MAX_PAGES: intFromEnv(100),
     CATALOG_SYNC_TIMEOUT_MS: intFromEnv(120000),

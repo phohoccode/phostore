@@ -86,6 +86,7 @@ try {
     pool,
     sync: catalogRuntime.sync,
     repository: catalogRuntime.repository,
+    intervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
   });
   console.log(
     JSON.stringify({
