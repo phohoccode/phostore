@@ -36,7 +36,11 @@ export type BotRuntimeOptions = {
   testUserIds?: string[];
   repository?: CustomerReadRepository;
   content?: ui.StoreContent;
-  reply?: (ctx: Context, text: string) => Promise<unknown>;
+  reply?: (
+    ctx: Context,
+    text: string,
+    options?: Record<string, unknown>,
+  ) => Promise<unknown>;
   acquirePolling?: () => Promise<() => Promise<void>>;
   rateLimit?: UserRateLimit;
   payments?: PaymentEngine;
@@ -91,11 +95,19 @@ async function render(
       throw error;
     }
   };
+  const messageOptions = {
+    reply_markup: screen.replyKeyboard ?? screen.keyboard,
+    ...(screen.entities ? { entities: screen.entities } : {}),
+    link_preview_options: { is_disabled: true },
+  };
   if (reply) {
-    await send(() => reply(ctx, screen.text));
+    await send(() => reply(ctx, screen.text, messageOptions));
     return;
   }
-  if (ctx.callbackQuery?.message && 'text' in ctx.callbackQuery.message) {
+  // Telegram does not accept ReplyKeyboardMarkup on editMessageText. Home is
+  // the refresh point for the persistent keyboard, so send a new message when
+  // it is reached from an inline callback.
+  if (!screen.replyKeyboard && ctx.callbackQuery?.message && 'text' in ctx.callbackQuery.message) {
     try {
       await send(() =>
         telegramPresentation(screen.keyboard, (markup) =>
@@ -123,13 +135,15 @@ async function render(
     }
   }
   await send(() =>
-    telegramPresentation(screen.keyboard, (markup) =>
-      ctx.reply(screen.text, {
-        reply_markup: markup,
-        ...(screen.entities ? { entities: screen.entities } : {}),
-        link_preview_options: { is_disabled: true },
-      }),
-    ),
+    screen.replyKeyboard
+      ? ctx.reply(screen.text, messageOptions)
+      : telegramPresentation(screen.keyboard, (markup) =>
+          ctx.reply(screen.text, {
+            reply_markup: markup,
+            ...(screen.entities ? { entities: screen.entities } : {}),
+            link_preview_options: { is_disabled: true },
+          }),
+        ),
   );
 }
 async function acknowledge(
@@ -431,6 +445,16 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   bot.command('paysupport', (ctx) => show(ctx, ui.support(content, true)));
   bot.command('cancel', (ctx) => show(ctx, ui.home(content)));
   bot.on('message:text', async (ctx) => {
+    const route = ui.replyKeyboardRoute(ctx.message.text);
+    if (route) {
+      await drafts?.clear(String(ctx.from.id), String(ctx.chat.id));
+      if (route === 'catalog') return catalog(ctx);
+      if (route === 'orders') return myOrders(ctx);
+      if (route === 'support') return show(ctx, ui.support(content));
+      if (route === 'help') return show(ctx, ui.help());
+      if (route === 'terms') return show(ctx, ui.terms(content));
+      return show(ctx, ui.home(content));
+    }
     const draft = await drafts?.current(String(ctx.from.id), String(ctx.chat.id));
     // Ignore ordinary chat text outside a custom-quantity session; commands have
     // already been handled above and must not produce an expiry message.

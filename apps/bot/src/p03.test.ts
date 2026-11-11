@@ -85,6 +85,7 @@ async function approved(count = 1) {
   return ids;
 }
 function command(text: string, user = 101, group = false): Update {
+  const commandLength = text.indexOf(' ') === -1 ? text.length : text.indexOf(' ');
   return {
     update_id: ++sequence,
     message: {
@@ -95,7 +96,7 @@ function command(text: string, user = 101, group = false): Update {
         : { id: user, type: 'private', first_name: 'Test' },
       from: { id: user, is_bot: false, first_name: 'Test' },
       text,
-      entities: [{ offset: 0, length: text.length, type: 'bot_command' }],
+      entities: [{ offset: 0, length: commandLength, type: 'bot_command' }],
     },
   };
 }
@@ -480,10 +481,63 @@ test('/start and informational commands render complete Vietnamese menus and tru
     await s.bot.handleUpdate(command(cmd));
   assert.equal(s.texts().length, 6);
   assert.match(s.texts()[0]!, /Chào mừng/);
-  assert.match(buttons(s.calls[0]!), /cats:1/);
+  const startMarkup = s.calls[0]!.payload.reply_markup as {
+    keyboard: Array<Array<{ text: string }>>;
+    resize_keyboard: boolean;
+    is_persistent: boolean;
+    one_time_keyboard: boolean;
+  };
+  assert.deepEqual(
+    startMarkup.keyboard.flat().map((button) => button.text),
+    ui.replyKeyboardRoutes().map((entry) => entry.label),
+  );
+  assert.equal(startMarkup.resize_keyboard, true);
+  assert.equal(startMarkup.is_persistent, true);
+  assert.equal(startMarkup.one_time_keyboard, false);
   assert.match(s.texts()[4]!, /không thanh toán lại/);
   assert.match(s.texts()[5]!, /chưa có đơn hàng/);
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM customers')).rows[0].n, 1);
+});
+test('persistent reply keyboard dispatches only exact verified routes and survives /start payloads', async () => {
+  await approved();
+  const s = setup();
+  await s.bot.handleUpdate(command('/start referral_demo'));
+  const first = s.calls.find((call) => call.method === 'sendMessage')!;
+  const markup = first.payload.reply_markup as {
+    keyboard: Array<Array<{ text: string }>>;
+    is_persistent: boolean;
+    resize_keyboard: boolean;
+    one_time_keyboard: boolean;
+    input_field_placeholder?: string;
+  };
+  assert.equal(markup.is_persistent, true);
+  assert.equal(markup.resize_keyboard, true);
+  assert.equal(markup.one_time_keyboard, false);
+  assert.ok(markup.input_field_placeholder);
+  assert.deepEqual(markup.keyboard.map((row) => row.length), [2, 2, 2]);
+  assert.deepEqual(
+    ui.replyKeyboard(['A', 'B', 'C', 'D', 'E']).keyboard.map((row) => row.length),
+    [2, 2, 1],
+  );
+  for (const entry of ui.replyKeyboardRoutes())
+    assert.equal(ui.replyKeyboardRoute(entry.label), entry.route);
+  assert.equal(ui.replyKeyboardRoute('Sản phẩm'), undefined);
+
+  const labels = ui.replyKeyboardRoutes().map((entry) => entry.label);
+  await s.bot.handleUpdate(textMessage(labels[0]!));
+  assert.match(s.texts().at(-1)!, /Danh mục/);
+  await s.bot.handleUpdate(textMessage(labels[1]!));
+  assert.match(s.texts().at(-1)!, /chưa có đơn hàng/);
+  await s.bot.handleUpdate(textMessage(labels[2]!));
+  assert.match(s.texts().at(-1)!, /Hỗ trợ/);
+  await s.bot.handleUpdate(textMessage(labels[3]!));
+  assert.match(s.texts().at(-1)!, /Hướng dẫn/);
+  await s.bot.handleUpdate(textMessage(labels[4]!));
+  assert.match(s.texts().at(-1)!, /Điều khoản/);
+  await s.bot.handleUpdate(textMessage(labels[5]!));
+  const restored = s.calls.filter((call) => call.method === 'sendMessage').at(-1)!;
+  assert.ok('keyboard' in (restored.payload.reply_markup as object));
+  assert.equal(s.calls.filter((call) => call.method === 'answerCallbackQuery').length, 0);
 });
 test('empty/unpublished catalog has a helpful screen and never lists supplier items', async () => {
   const ids = await approved();
@@ -513,7 +567,16 @@ test('commands and callbacks navigate category/list/detail/preview/back/home usi
   assert.match(s.texts()[2]!, /25\.000/);
   assert.match(s.texts()[3]!, /Chọn số lượng/);
   assert.equal(s.calls.filter((c) => c.method === 'answerCallbackQuery').length, 7);
-  assert.equal(s.calls.filter((c) => c.method === 'editMessageText').length, 7);
+  assert.equal(s.calls.filter((c) => c.method === 'editMessageText').length, 6);
+  assert.equal(
+    s.calls.filter(
+      (c) =>
+        c.method === 'sendMessage' &&
+        c.payload.reply_markup &&
+        'keyboard' in (c.payload.reply_markup as object),
+    ).length,
+    1,
+  );
   for (const call of s.calls) {
     assert.equal(call.payload.parse_mode, undefined);
     assert.doesNotMatch(
@@ -737,17 +800,17 @@ test('per-user rate limit bounds rendering and resets at window boundary', async
   assert.equal(rate.allow('x', 60000), true);
   const s = setup({ rateLimit: new UserRateLimit(1) });
   await s.bot.handleUpdate(command('/help'));
-  await s.bot.handleUpdate(callback('home'));
+  await s.bot.handleUpdate(callback('support'));
   assert.equal(s.texts().length, 1);
   assert.equal(s.calls.filter((c) => c.method === 'answerCallbackQuery').length, 1);
 });
 test('message-not-modified is a no-op; uneditable messages fall back to reply', async () => {
   const s = setup();
   s.setEditError(error400('Bad Request: message is not modified'));
-  await s.bot.handleUpdate(callback('home'));
+  await s.bot.handleUpdate(callback('support'));
   assert.equal(s.calls.filter((c) => c.method === 'sendMessage').length, 0);
   s.setEditError(error400("Bad Request: message can't be edited"));
-  await s.bot.handleUpdate(callback('home'));
+  await s.bot.handleUpdate(callback('support'));
   assert.equal(s.calls.filter((c) => c.method === 'sendMessage').length, 1);
 });
 test('Telegram 429 honors short retry-after and rejects long waits or repeated failures', async () => {

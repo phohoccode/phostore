@@ -1,5 +1,5 @@
 import { customerOrderStatusLabels, customerFrontendOrigin } from '@sumistore/customer';
-import { InlineKeyboard } from 'grammy';
+import { InlineKeyboard, Keyboard } from 'grammy';
 import type { MessageEntity } from 'grammy/types';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
@@ -26,6 +26,8 @@ import type {
 export type Screen = {
   text: string;
   keyboard: InlineKeyboard;
+  /** Reply keyboards can only be attached to a newly sent message. */
+  replyKeyboard?: Keyboard;
   entities?: MessageEntity[];
 };
 export function callbackButton(
@@ -69,6 +71,52 @@ export function homeKeyboard() {
   callbackButton(keyboard, 'terms', '📋 Điều khoản', 'terms');
   return keyboard;
 }
+export type ReplyKeyboardRoute =
+  | 'catalog'
+  | 'orders'
+  | 'support'
+  | 'help'
+  | 'terms'
+  | 'home';
+type ReplyKeyboardRouteDefinition = {
+  route: ReplyKeyboardRoute;
+  contentKey?: string;
+  fallback: string;
+};
+const replyKeyboardRouteDefinitions: readonly ReplyKeyboardRouteDefinition[] = [
+  { route: 'catalog', contentKey: 'menu.productsLabel', fallback: '🛍 Sản phẩm' },
+  { route: 'orders', contentKey: 'menu.ordersLabel', fallback: '📦 Đơn hàng' },
+  { route: 'support', contentKey: 'menu.supportLabel', fallback: '💬 Hỗ trợ' },
+  { route: 'help', contentKey: 'menu.helpLabel', fallback: 'ℹ️ Hướng dẫn' },
+  { route: 'terms', fallback: '📋 Điều khoản' },
+  { route: 'home', contentKey: 'menu.homeLabel', fallback: '🏠 Menu chính' },
+];
+export function replyKeyboardRoutes(): ReadonlyArray<{
+  route: ReplyKeyboardRoute;
+  label: string;
+  aliases: readonly string[];
+}> {
+  return replyKeyboardRouteDefinitions.map(({ route, contentKey, fallback }) => {
+    const label = contentKey ? copy(contentKey) : fallback;
+    return { route, label, aliases: label === fallback ? [] : [fallback] };
+  });
+}
+export function replyKeyboardRoute(text: string): ReplyKeyboardRoute | undefined {
+  for (const { route, label, aliases } of replyKeyboardRoutes())
+    if (text === label || aliases.includes(text)) return route;
+  return undefined;
+}
+export function replyKeyboard(
+  labels = replyKeyboardRoutes().map(({ label }) => label),
+): Keyboard {
+  const keyboard = new Keyboard();
+  for (let index = 0; index < labels.length; index += 2) {
+    keyboard.text(labels[index]!);
+    if (labels[index + 1]) keyboard.text(labels[index + 1]!);
+    if (index + 2 < labels.length) keyboard.row();
+  }
+  return keyboard.persistent().resized().oneTime(false).placeholder('Chọn lối tắt bên dưới');
+}
 export function navigation(back = 'cats:1') {
   const keyboard = new InlineKeyboard();
   if (back !== 'home') callbackButton(keyboard, 'back', '⬅️ Quay lại', back);
@@ -78,6 +126,7 @@ export function navigation(back = 'cats:1') {
 export const home = (content: StoreContent): Screen => ({
   text: `${copy('welcome.title', { storeName: clip(contentContext.getStore()?.['store.name'] ?? content.name, 80) })}\n\n${copy('welcome.body')}`,
   keyboard: homeKeyboard(),
+  replyKeyboard: replyKeyboard(),
 });
 export const privateOnly = (): Screen => ({
   text: 'Mở cuộc trò chuyện riêng với bot để xem sản phẩm và đơn hàng của bạn.',
