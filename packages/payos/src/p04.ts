@@ -227,6 +227,9 @@ export type PayosFact = {
   eventKey: string;
   description?: string;
   createdAt?: string;
+  transactionCount?: number;
+  /** Only set by the signature-enforcing LIVE transport. */
+  signedMerchantFingerprint?: string;
 };
 export interface QrPayosPort {
   readonly mode: 'TEST' | 'LIVE';
@@ -376,6 +379,7 @@ const remoteLink = z.object({
   amountRemaining: z.number().int().safe().nonnegative(),
   status: z.enum(['PENDING', 'CANCELLED', 'UNDERPAID', 'PAID', 'EXPIRED', 'PROCESSING', 'FAILED']),
   createdAt: z.string().max(128).optional(),
+  description: z.string().min(1).max(100).optional(),
   transactions: z
     .array(
       z.object({
@@ -395,6 +399,7 @@ function fact(
     reference: string;
     description?: string;
     createdAt?: string;
+    transactionCount?: number;
   },
   status: PayosFact['status'],
 ): PayosFact {
@@ -408,6 +413,7 @@ function fact(
     status,
     ...(data.description === undefined ? {} : { description: data.description }),
     ...(data.createdAt === undefined ? {} : { createdAt: data.createdAt }),
+    ...(data.transactionCount === undefined ? {} : { transactionCount: data.transactionCount }),
     eventKey: digest([
       data.orderCode,
       data.paymentLinkId,
@@ -483,6 +489,7 @@ export class SdkQrTestAdapter implements QrPayosPort {
             ? r.transactions[0]!.reference
             : `status:${r.id}:${r.amountPaid}`,
         ...(r.createdAt === undefined ? {} : { createdAt: r.createdAt }),
+        transactionCount: r.transactions.length,
       },
       status,
     );
@@ -668,7 +675,7 @@ export class LiveQrPayosAdapter implements QrPayosPort {
             : r.status === 'PENDING'
               ? 'PENDING'
               : 'PAYMENT_REVIEW';
-    return fact(
+    return { ...fact(
       {
         orderCode: r.orderCode,
         amount: r.amountPaid,
@@ -682,7 +689,10 @@ export class LiveQrPayosAdapter implements QrPayosPort {
         ...(r.createdAt === undefined ? {} : { createdAt: r.createdAt }),
       },
       status,
-    );
+    ), transactionCount: r.transactions.length,
+       ...(signatureEnforcingSdks.has(this.sdk) ? { signedMerchantFingerprint: this.merchantFingerprint } : {}),
+       ...(r.description === undefined ? {} : { description: r.description }) };
+
   }
   async cancel(orderCode: number): Promise<PayosFact> {
     integer.parse(orderCode);
@@ -725,6 +735,7 @@ export class LiveQrPayosAdapter implements QrPayosPort {
   }
 }
 
+const signatureEnforcingSdks = new WeakSet<PayOS>();
 export function liveSdk(input: {
   clientId: string;
   apiKey: string;
@@ -765,6 +776,7 @@ export function liveSdk(input: {
     timeout: input.timeoutMs ?? 10000,
     logLevel: 'off',
   });
+  signatureEnforcingSdks.add(sdk);
   return sdk;
 }
 /** Explicit synthetic provider. Never selected as fallback after a live integration failure. */

@@ -461,7 +461,7 @@ export class CustomerRepository implements CustomerReadRepository {
       throw new Error('INVALID_ORDER_PAGE');
     if (!/^[0-9]{1,30}$/.test(telegramUserId)) return [];
     const rows = await this.pool.query(
-      `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,i.status AS intent_status,o.purchase_state,o.fulfillment_state,o.created_at,o.payment_mode,COALESCE(o.product_title_snapshot,CASE WHEN ${titleApproved} THEN s.display_name END) AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id LEFT JOIN payment_intents i ON i.order_id=o.id WHERE c.telegram_user_id=$1 AND (o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot=$1) ORDER BY o.created_at DESC,o.id DESC LIMIT $2 OFFSET $3`,
+      `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,i.status AS intent_status,o.purchase_state,o.fulfillment_state,o.created_at,o.payment_mode,COALESCE(o.product_title_snapshot,CASE WHEN ${titleApproved} THEN s.display_name END) AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL WHERE c.telegram_user_id=$1 AND (o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot=$1) ORDER BY o.created_at DESC,o.id DESC LIMIT $2 OFFSET $3`,
       [telegramUserId, pageSize, (page - 1) * pageSize],
     );
     return rows.rows.map((r) => {
@@ -492,7 +492,7 @@ export class CustomerRepository implements CustomerReadRepository {
       await this.pool.query(
         `SELECT o.public_code,o.product_title_snapshot,o.total_snapshot_vnd,o.canceled_at,o.payment_expires_at,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,${customerCancellationColumns},p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS order_resolution_state,r.status refund_status,pay.amount_vnd AS captured_amount_vnd
       FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN refund_requests r ON r.order_id=o.id
-      LEFT JOIN payment_intents i ON i.order_id=o.id LEFT JOIN payments p ON p.id=i.payment_id
+      LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL LEFT JOIN payments p ON p.id=i.payment_id
       LEFT JOIN LATERAL (${verifiedCapturedPaymentSql}) pay ON true
       WHERE o.public_code=$1 AND c.telegram_user_id=$2 AND o.owner_telegram_snapshot=$2`,
         [publicCode, telegramUserId],

@@ -226,7 +226,7 @@ function orderWhere(query: AdminOrderQuery, values: unknown[]): string[] {
 const orderSource = `FROM orders o
   LEFT JOIN store_products sp ON sp.id=o.store_product_id
   LEFT JOIN LATERAL (SELECT p.* FROM payments p WHERE p.order_id=o.id ORDER BY p.created_at DESC,p.id DESC LIMIT 1) p ON true
-  LEFT JOIN payment_intents i ON i.order_id=o.id`;
+  LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL`;
 const orderSelect = `
   SELECT o.id,o.public_code,o.store_product_id,o.quantity,o.created_at,o.updated_at,o.payment_state,o.payment_mode,
     o.sales_channel,o.purchase_state,o.fulfillment_state,o.refund_state,o.customer_id,o.canceled_at,o.cancellation_reason,
@@ -384,7 +384,7 @@ export class AdminReadRepository {
             sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_spend_vnd
         FROM customers c
         LEFT JOIN orders o ON o.customer_id=c.id
-        LEFT JOIN payment_intents i ON i.order_id=o.id
+        LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
         WHERE ${where.join(' AND ')}
         GROUP BY c.id,c.created_at
         ORDER BY c.created_at DESC,c.id DESC
@@ -445,7 +445,7 @@ export class AdminReadRepository {
           CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' AND o.cost_price_snapshot_vnd IS NULL)>0 THEN NULL
             ELSE COALESCE(sum(o.cost_price_snapshot_vnd::numeric*o.quantity) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE'),0) END AS estimated_live_cost,
           CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL)>0 THEN sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_amount
-        FROM orders o LEFT JOIN payment_intents i ON i.order_id=o.id
+        FROM orders o LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
         WHERE o.created_at >= $1::timestamptz AND o.created_at < $2::timestamptz`,
       values: [query.from, query.to],
     });

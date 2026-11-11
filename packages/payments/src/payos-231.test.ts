@@ -222,6 +222,95 @@ test('231 with a durable trusted link recovers only with persisted QR material; 
   }
 });
 
+test('231 historical terminal collision reissues a bounded new attempt and returns persisted QR', async () => {
+  const port = new Fixture();
+  let creates = 0;
+  port.onCreate = async () => {
+    creates++;
+    if (creates === 1) throw collision();
+  };
+  port.onGet = async () =>
+    port.fact({
+      status: 'EXPIRED',
+      amount: 0,
+      transactionCount: 0,
+      createdAt: new Date(clock.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      description: 'SS0000000000000000',
+      signedMerchantFingerprint: port.merchantFingerprint,
+      linkId: 'historical-link',
+    });
+  const engine = new PaymentEngine(db.pool, port, options());
+  const result = await engine.checkout(product, '123456789', 'reissue', 1);
+  assert.equal(result.status, 'PENDING');
+  assert.equal(result.checkoutOutcome, 'PAYOS_COLLISION_RECOVERED');
+  assert.equal(port.posts, 2);
+  const rows = (await db.pool.query(
+    "SELECT attempt_no,status,order_code,superseded_by,qr_payload FROM payment_intents ORDER BY attempt_no",
+  )).rows;
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0]!.status, 'FAILED');
+  assert.equal(rows[1]!.attempt_no, 2);
+  assert.notEqual(String(rows[0]!.order_code), String(rows[1]!.order_code));
+  assert.ok(rows[1]!.qr_payload);
+  const repeats = await Promise.all(Array.from({length:20},()=>new PaymentEngine(db.pool,port,options()).checkout(product,'123456789','reissue',1)));
+  assert.ok(repeats.every(v=>v.token===result.token));
+  assert.equal(port.posts,2);
+  await assert.rejects(engine.qr(result.token,'999'),/PAYMENT_NOT_FOUND/);
+});
+
+function historicalFact(port: Fixture, overrides: Partial<PayosFact> = {}): PayosFact {
+  return port.fact({status:'EXPIRED',amount:0,transactionCount:0,
+    createdAt:new Date(clock.getTime()-172800000).toISOString(),
+    description:'SS0000000000000000',signedMerchantFingerprint:port.merchantFingerprint,
+    linkId:'historical-link',...overrides});
+}
+
+test('historical collision proof rejects money, missing identity/signature, wrong merchant/code and clock anomalies',async()=>{
+  const cases: Partial<PayosFact>[]=[
+    {amount:1},{transactionCount:1},{description:'unrecognized'},
+    {signedMerchantFingerprint:'b'.repeat(64)},
+    {createdAt:new Date(clock.getTime()+1000).toISOString()},
+    {createdAt:new Date(clock.getTime()-1000).toISOString()},
+    {createdAt:'not-a-time'},{orderCode:1},{currency:'USD'},
+    {status:'PENDING'},{status:'PAID'},{status:'PAYMENT_REVIEW'},
+  ];
+  for (const [i,override] of cases.entries()) {
+    const port=new Fixture();
+    port.onGet=async()=>historicalFact(port,override);
+    const engine=new PaymentEngine(db.pool,port,options());
+    const view=await engine.checkout(product,String(9000+i),'unsafe-proof');
+    assert.equal(view.status,'PAYMENT_REVIEW',JSON.stringify(override));
+    assert.equal(port.posts,1);
+    assert.equal(await engine.qr(view.token,String(9000+i)),null);
+  }
+});
+
+test('repeated proven collisions stop at three attempts; restart and clicks cannot reset budget',async()=>{
+  const port=new Fixture();
+  port.onGet=async()=>historicalFact(port);
+  const engine=new PaymentEngine(db.pool,port,options());
+  const view=await engine.checkout(product,'123','bounded');
+  assert.equal(view.status,'PAYMENT_REVIEW');
+  assert.equal(port.posts,3);
+  assert.equal(port.gets,3);
+  const rows=(await db.pool.query('SELECT attempt_no,superseded_by FROM payment_intents ORDER BY attempt_no')).rows;
+  assert.deepEqual(rows.map(r=>r.attempt_no),[1,2,3]);
+  assert.equal(rows.filter(r=>!r.superseded_by).length,1);
+  await new PaymentEngine(db.pool,port,options()).checkout(product,'123','bounded');
+  assert.equal(port.posts,3);
+});
+
+test('replacement POST outcome unknown never creates a third attempt even with terminal GET',async()=>{
+  const port=new Fixture();
+  port.onCreate=async()=>{ if(port.posts===1) throw collision(); throw new Error('lost-response'); };
+  port.onGet=async()=>historicalFact(port);
+  const engine=new PaymentEngine(db.pool,port,options());
+  const view=await engine.checkout(product,'123','lost-replacement');
+  assert.equal(view.status,'PAYMENT_REVIEW');
+  assert.equal(port.posts,2);
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM payment_intents')).rows[0]!.n,2);
+});
+
 test('two instances racing the same callback reserve one intent and POST at most once', async () => {
   const port = new Fixture();
   let enter!: () => void, release!: () => void;

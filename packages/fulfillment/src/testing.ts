@@ -232,7 +232,7 @@ export async function syntheticPaidFixture(
   const view = await payment.checkout(product.id, owner, randomUUID());
   const row = (
     await pool.query(
-      'SELECT o.id,i.order_code,p.payos_payment_link_id FROM orders o JOIN payment_intents i ON i.order_id=o.id JOIN payments p ON p.id=i.payment_id WHERE o.public_code=$1',
+      'SELECT o.id,i.order_code,p.payos_payment_link_id FROM orders o JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL JOIN payments p ON p.id=i.payment_id WHERE o.public_code=$1',
       [view.publicCode],
     )
   ).rows[0]!;

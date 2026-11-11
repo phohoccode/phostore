@@ -1263,6 +1263,7 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
   await db.pool.query('UPDATE store_products SET sale_price_vnd=10000');
   const requests: CreateQrRequest[] = [];
   const canceled = new Set<number>();
+  let collisionCode: number | undefined;
   let remotePaid = false;
   let gets = 0;
   const sdk = liveSdk({
@@ -1275,6 +1276,10 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
       if (String(url).endsWith('/payment-requests')) {
         const request = JSON.parse(String(init?.body)) as CreateQrRequest;
         requests.push(request);
+        if (request.amount === 50000 && collisionCode === undefined) {
+          collisionCode = request.orderCode;
+          return new Response(JSON.stringify({ code: '231', desc: 'Historical collision' }));
+        }
         data = {
           ...request,
           currency: 'VND',
@@ -1300,6 +1305,14 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
             ? [{ reference: 'isolated-bank-ref', amount: request.amount }]
             : [],
         };
+        if (orderCode === collisionCode)
+          Object.assign(data, {
+            status: 'EXPIRED',
+            amountPaid: 0,
+            transactions: [],
+            createdAt: new Date(Date.now() - 172800000).toISOString(),
+            description: 'SS0000000000000000',
+          });
       }
       return new Response(
         JSON.stringify({
@@ -1343,7 +1356,7 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
     await Promise.all(Array.from({ length: 12 }, () => s.bot.handleUpdate(callback(buy, owner))));
     const row = (
       await db.pool.query(
-        'SELECT i.*,o.public_code,o.total_snapshot_vnd,o.sale_price_snapshot_vnd,o.quantity,o.payment_expires_at,p.amount_vnd,p.payos_payment_link_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id WHERE o.owner_telegram_snapshot=$1',
+        'SELECT i.*,o.public_code,o.total_snapshot_vnd,o.sale_price_snapshot_vnd,o.quantity,o.payment_expires_at,p.amount_vnd,p.payos_payment_link_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id WHERE o.owner_telegram_snapshot=$1 ORDER BY i.attempt_no DESC LIMIT 1',
         [String(owner)],
       )
     ).rows[0]!;
@@ -1354,7 +1367,24 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
     assert.equal(Number(row.amount_vnd), Number(row.total_snapshot_vnd));
     assert.equal(row.quantity, quantity);
     assert.equal(row.payos_payment_link_id, `fixture-${request.orderCode}`);
-    assert.equal(requests.length, [1, 2, 3, 5, 10].indexOf(quantity) + 1);
+    assert.equal(requests.length, [1, 2, 3, 5, 6][[1, 2, 3, 5, 10].indexOf(quantity)]);
+    if (quantity === 5) {
+      assert.equal(row.attempt_no, 2);
+      assert.notEqual(Number(row.order_code), collisionCode);
+      assert.ok(
+        s.calls.some(
+          (c) => c.method === 'sendPhoto' && String(c.payload.caption).includes(row.public_code),
+        ),
+        'replacement checkout sends the new QR photo',
+      );
+      const beforeJobs=(await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n;
+      const oldData={orderCode:collisionCode,amount:request.amount,description:'SS0000000000000000',paymentLinkId:`fixture-${collisionCode}`,currency:'VND',reference:'old-bank-ref',accountNumber:'ISOLATED',transactionDateTime:new Date().toISOString(),code:'00',desc:'fixture'};
+      await payments.webhook({code:'00',desc:'fixture',data:oldData,signature:await sdk.crypto.createSignatureFromObj(oldData,sdk.checksumKey)});
+      assert.equal((await payments.status(row.callback_token,String(owner))).status,'PENDING');
+      assert.equal((await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n,beforeJobs);
+      assert.equal((await db.pool.query("SELECT result FROM payment_event_inbox WHERE order_code=$1",[collisionCode])).rows[0]!.result,'SUPERSEDED_ATTEMPT');
+      assert.equal((await repo.orders(String(owner))).length,1);
+    }
     if (quantity === 3)
       await assert.rejects(
         payments.checkout(product.id, String(owner), 'different-quantity', 2),
@@ -1484,14 +1514,14 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
         quantity,
         unitPriceVnd: 10000,
         amountVnd: request.amount,
-        providerPostsForCheckout: 1,
+        providerPostsForCheckout: quantity === 5 ? 2 : 1,
         qrDecodedMatchesPersisted: true,
         externalProviderPosts: 0,
         actualTelegramSends: 0,
       }),
     );
   }
-  assert.equal(requests.length, 5);
+  assert.equal(requests.length, 6);
   assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 5);
 });
 

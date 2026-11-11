@@ -30,6 +30,7 @@ export type PaymentView = {
     | 'LOCAL_INTENT_CREATED'
     | 'PAYOS_LINK_CREATED'
     | 'PAYOS_LINK_REUSED'
+    | 'PAYOS_COLLISION_RECOVERED'
     | 'RECONCILE_REQUIRED'
     | 'PAYMENT_UNKNOWN'
     | 'FAILED'

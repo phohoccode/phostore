@@ -24,3 +24,13 @@ test('0034 allocates CSPRNG codes and leaves the legacy sequence dormant', async
     await db.close();
   }
 });
+
+test('0035 permits a bounded attempt chain while keeping one active attempt', async () => {
+  const db = await isolatedTestDatabase({ throughMigration: '0033_customer_order_cancellation.sql' });
+  try {
+    await db.pool.query(await readFile(new URL('../../../supabase/migrations/0034_payos_random_order_code.sql', import.meta.url), 'utf8'));
+    await db.pool.query(await readFile(new URL('../../../supabase/migrations/0035_payos_payment_attempts.sql', import.meta.url), 'utf8'));
+    const columns = await db.pool.query("SELECT column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='payment_intents' AND column_name IN ('attempt_no','superseded_by','supersedes_intent_id')");
+    assert.equal(new Set(columns.rows.map((r) => r.column_name)).size, 3);
+  } finally { await db.close(); }
+});

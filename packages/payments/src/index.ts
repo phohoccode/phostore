@@ -393,7 +393,7 @@ export class PaymentEngine {
     );
     const prior = (
       await this.pool.query(
-        `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 LIMIT 1`,
+        `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 AND i.superseded_by IS NULL LIMIT 1`,
         [user, idempotency],
       )
     ).rows[0];
@@ -420,7 +420,7 @@ export class PaymentEngine {
       ]);
       const existing = (
         await c.query(
-          `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 LIMIT 1`,
+          `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 AND i.superseded_by IS NULL LIMIT 1`,
           [user, idempotency],
         )
       ).rows[0];
@@ -445,7 +445,7 @@ export class PaymentEngine {
       if (this.mode() === 'LIVE') {
         const active = (
           await c.query(
-            `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND
+            `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL AND
               ((i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND o.payment_expires_at>$5) OR
                (i.status='PENDING' AND i.cancellation_state<>'NONE') OR
                i.status='PAYMENT_REVIEW' OR
@@ -559,9 +559,12 @@ export class PaymentEngine {
       );
       return { r: (await c.query(`${select} WHERE i.id=$1`, [intent.id])).rows[0]!, create: true };
     });
+    if (reservation.create) return this.createReserved(reservation.r, user);
+    return this.checkoutResult(await this.status(String(reservation.r.callback_token), user), false);
+  }
+  private async createReserved(r: Row, user: string): Promise<PaymentView> {
     let linkCreated = false;
-    if (reservation.create) {
-      const r = reservation.r;
+    {
       this.emitPayos('payment.code.reserved', {
         operation: 'reserve_order_code',
         orderCode: r.order_code,
@@ -725,12 +728,14 @@ export class PaymentEngine {
         if (
           this.mode() === 'LIVE' &&
           (diagnostics.providerCode === '231' || diagnostics.isOutcomeAmbiguous)
-        )
-          await this.reconcileCreate(String(r.callback_token), user);
+        ) {
+          const reconciled = await this.reconcileCreate(String(r.callback_token), user);
+          return this.checkoutResult(reconciled, false);
+        }
       }
     }
     return this.checkoutResult(
-      await this.status(String(reservation.r.callback_token), user),
+      await this.status(String(r.callback_token), user),
       linkCreated,
     );
   }
@@ -782,6 +787,44 @@ export class PaymentEngine {
       r.payos_payment_link_id === fact.linkId &&
       (!r.merchant_fingerprint || r.merchant_fingerprint === this.provider.merchantFingerprint)
     );
+  }
+  private collisionCanBeReissued(r: Row, fact: PayosFact) {
+    const remoteTime = Date.parse(String(fact.createdAt));
+    const reservedTime = new Date(r.created_at).getTime();
+    const remoteOrder = fact.description?.match(/^(?:[A-Za-z0-9]{1,32} )?(SS[A-F0-9]{16})$/)?.[1];
+    return (
+      r.status === 'CREATE_UNKNOWN' && !r.superseded_by &&
+      r.create_outcome === 'ALREADY_EXISTS' &&
+      r.attempt_no < 3 && r.payment_state === 'PENDING_PAYMENT' &&
+      r.purchase_state === 'NOT_QUEUED' && r.fulfillment_state === 'NOT_READY' &&
+      r.refund_state === 'NONE' && r.cancellation_state === 'NONE' &&
+      new Date(r.payment_expires_at) > this.now() &&
+      fact.orderCode === Number(r.order_code) && fact.currency === 'VND' &&
+      fact.signedMerchantFingerprint === this.merchantFingerprint() &&
+      r.merchant_fingerprint === fact.signedMerchantFingerprint &&
+      ['EXPIRED', 'CANCELED'].includes(fact.status) &&
+      fact.amount === 0 &&
+      fact.transactionCount === 0 &&
+      Number.isFinite(remoteTime) && remoteTime > 0 &&
+      remoteTime < reservedTime - 24 * 60 * 60 * 1000 &&
+      reservedTime <= this.now().getTime() + 60_000 &&
+      Boolean(remoteOrder) && remoteOrder !== r.public_code &&
+      Boolean(fact.linkId) && !r.payos_payment_link_id && !r.qr_payload && !r.checkout_url
+    );
+  }
+  /** Called under the original intent/order lock. Commit replacement before POST. */
+  private async reserveReplacement(c: PoolClient, current: Row, fact: PayosFact): Promise<Row> {
+    const id = randomUUID();
+    const code = (await c.query('SELECT reserve_payos_order_code($1,$2) AS n', [this.merchantFingerprint(), this.mode()])).rows[0]!.n;
+    await c.query("UPDATE payment_intents SET status='FAILED',create_outcome='REJECTED',superseded_by=$2,reconcile_lease_until=NULL WHERE id=$1", [current.id, id]);
+    await c.query("UPDATE payments SET status='EXPIRED' WHERE id=$1 AND status='PENDING'", [current.payment_id]);
+    const payment = (await c.query("INSERT INTO payments(order_id,provider,payos_order_code,amount_vnd,currency,status) VALUES($1,'PAYOS',$2,$3,'VND','PENDING') RETURNING id", [current.order_id, code, current.total_snapshot_vnd])).rows[0]!;
+    await c.query(`INSERT INTO payment_intents(id,order_id,payment_id,idempotency_key,callback_token,product_token,mode,sales_channel,order_code,merchant_fingerprint,create_outcome,reconcile_lease_until,attempt_no,supersedes_intent_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'RESERVED',$11,$12,$13)`,
+      [id,current.order_id,payment.id,current.idempotency_key,randomBytes(18).toString('base64url'),current.product_token,this.mode(),this.channel(),code,this.merchantFingerprint(),new Date(this.now().getTime()+60_000),current.attempt_no+1,current.id]);
+    await this.audit(c,current.id,`collision:${current.id}`,'HISTORICAL_231_COLLISION',current.status,'FAILED',JSON.stringify([fact.linkId,fact.createdAt,fact.description,fact.status]));
+    await this.audit(c,id,`create:${id}`,'CREATE_RESERVED',null,'CREATE_PENDING');
+    return (await c.query(`${select} WHERE i.id=$1`,[id])).rows[0]!;
   }
   /** One GET per durable claim, at most three attempts across all processes.
    * A remote orderCode/amount match alone is deliberately insufficient. */
@@ -860,14 +903,20 @@ export class PaymentEngine {
       return this.status(token, user);
     }
     let outcome = 'RECONCILE_REQUIRED';
+    let replacement: Row | undefined;
     await this.tx(async (c) => {
       const current = await this.owned(token, user, c, true);
       if (current.status === 'PAID') {
         outcome = 'VERIFIED_PAYMENT_RECORDED';
         return;
       }
-      if (current.reconcile_attempts !== attempt) return;
+      if (current.reconcile_attempts !== attempt || current.superseded_by || current.status !== 'CREATE_UNKNOWN') return;
       if (!this.remoteBindingMatches(current, fact)) {
+        if (this.collisionCanBeReissued(current, fact)) {
+          replacement = await this.reserveReplacement(c, current, fact);
+          outcome = 'PAYOS_COLLISION_RECOVERED';
+          return;
+        }
         await this.manualReview(
           c,
           current,
@@ -911,6 +960,11 @@ export class PaymentEngine {
         );
       }
     });
+    if (replacement) {
+      const view = await this.createReserved(replacement, user);
+      this.emitPayos('payos.collision.recovered', { operation: 'reissue_payment_link', intentId: replacement.id, orderId: replacement.order_id, outcome: view.status === 'PENDING' ? 'PAYOS_COLLISION_RECOVERED' : 'RECONCILIATION_REQUIRED', reconciliationNeeded: view.status !== 'PENDING' });
+      return { ...view, checkoutOutcome: view.status === 'PENDING' ? ('PAYOS_COLLISION_RECOVERED' as const) : 'RECONCILE_REQUIRED' };
+    }
     this.emitPayos('payment.reconcile.result', {
       operation: 'lookup_payment_link',
       orderCode: r.order_code,
@@ -1103,6 +1157,7 @@ export class PaymentEngine {
   }
   async cancel(token: string, user: string): Promise<PaymentView> {
     const before = await this.owned(token, user);
+    if (before.superseded_by) return this.status(token, user);
     await this.requestCustomerOrderCancellation(user, String(before.public_code));
     return this.status(token, user);
   }
@@ -1116,7 +1171,7 @@ export class PaymentEngine {
     const intent = await this.tx(async c => {
       const r = (await c.query(`${select} WHERE o.public_code=$1 AND o.owner_telegram_snapshot=$2
         AND (i.sales_channel='WEBSITE' OR EXISTS(SELECT 1 FROM customers cu WHERE cu.id=o.customer_id AND cu.telegram_user_id=$2))
-        AND i.mode=$3 AND i.sales_channel=$4 FOR UPDATE OF i,o,p`,
+        AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL FOR UPDATE OF i,o,p`,
         [publicCode,user,this.mode(),this.channel()])).rows[0];
       if (!r) throw new PaymentError('ORDER_NOT_FOUND',404);
       const policy = customerCancellationPolicy(r, this.now());
@@ -1313,6 +1368,13 @@ export class PaymentEngine {
             "UPDATE payment_event_inbox SET processed_at=now(),result='UNKNOWN_ORDER' WHERE id=$1",
             [e.id],
           );
+          return true;
+        }
+        if (r.superseded_by) {
+          // The collided remote link was never owned by this checkout. Retain
+          // receipts for investigation without touching the active order/payment.
+          await this.audit(c, r.id, e.event_key, 'SUPERSEDED_ATTEMPT_WEBHOOK', r.status, r.status, e.reference);
+          await c.query("UPDATE payment_event_inbox SET processed_at=now(),result='SUPERSEDED_ATTEMPT',intent_id=$2 WHERE id=$1", [e.id,r.id]);
           return true;
         }
         let reason: string | null = null;

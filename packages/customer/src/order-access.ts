@@ -255,7 +255,7 @@ export class CustomerOrderAccess {
         p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS state,
         r.status AS refund_status,pay.amount_vnd AS captured_amount_vnd,${customerCancellationColumns}
         FROM orders o LEFT JOIN refund_requests r ON r.order_id=o.id
-        LEFT JOIN payment_intents i ON i.order_id=o.id LEFT JOIN payments p ON p.id=i.payment_id
+        LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL LEFT JOIN payments p ON p.id=i.payment_id
         LEFT JOIN LATERAL (${verifiedCapturedPaymentSql}) pay ON true
         WHERE o.id=$1`,
           [r.id],
