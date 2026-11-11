@@ -33,6 +33,7 @@ const statuses = [
 const stateSql = `CASE WHEN o.fulfillment_state='DELIVERY_UNCERTAIN' THEN 'DELIVERY_UNCERTAIN' WHEN o.fulfillment_state='DELIVERED' THEN 'DELIVERED' WHEN o.fulfillment_state='DELIVERY_FAILED' THEN 'DELIVERY_FAILED' WHEN o.fulfillment_state='DELIVERING' THEN 'DELIVERING' WHEN s.state='PURCHASED' THEN 'READY_TO_DELIVER' WHEN s.state='FAILED' THEN 'PURCHASE_FAILED' WHEN s.state='RECONCILING' THEN 'RECONCILING' WHEN s.state='PURCHASING' THEN 'PURCHASING' WHEN s.state='QUEUED' THEN 'QUEUED' ELSE 'NOT_STARTED' END`;
 const source = `FROM orders o LEFT JOIN supplier_purchases s ON s.order_id=o.id LEFT JOIN reconciliation_cases r ON r.order_id=o.id WHERE o.payment_mode IN ('TEST','LIVE')`;
 const select = `SELECT o.id,o.public_code,o.product_title_snapshot,o.quantity,o.payment_state,o.payment_mode,o.created_at,GREATEST(o.updated_at,s.updated_at) updated_at,s.supplier_order_code,s.attempt_count,COALESCE((SELECT max(d.attempt_no) FROM delivery_attempts d JOIN fulfillments f ON f.id=d.fulfillment_id WHERE f.order_id=o.id),0)::int delivery_count,r.reason_code,${stateSql} status ${source}`;
+const listSelect = select.replace('SELECT ', 'SELECT count(*) OVER()::int total_count, ');
 function view(r: QueryResultRow): FulfillmentView {
   const status = r.status as FulfillmentStatus;
   return {
@@ -112,6 +113,7 @@ export class FulfillmentReadRepository {
       limit?: number;
       status?: FulfillmentStatus;
       attentionOnly?: boolean;
+      search?: string;
     } = {},
   ): Promise<FulfillmentPage> {
     const page = query.page ?? 1,
@@ -126,17 +128,20 @@ export class FulfillmentReadRepository {
       (query.status && !statuses.includes(query.status))
     )
       throw new FulfillmentError('INVALID_QUERY', 400);
-    const where = ` AND ($1::text IS NULL OR ${stateSql}=$1) AND (NOT $2::boolean OR r.status='OPEN' OR ${stateSql} IN ('RECONCILING','PURCHASE_FAILED','DELIVERY_FAILED','DELIVERY_UNCERTAIN'))`;
-    const values = [query.status ?? null, query.attentionOnly ?? false];
-    const total = Number(
-      (await this.pool.query(`SELECT count(*) ${source}${where}`, values)).rows[0]!.count,
-    );
+    const search = query.search?.trim() || null;
+    const values = [query.status ?? null, query.attentionOnly ?? false, search ? `%${search}%` : null];
+    const where = ` AND ($1::text IS NULL OR ${stateSql}=$1) AND (NOT $2::boolean OR r.status='OPEN' OR ${stateSql} IN ('RECONCILING','PURCHASE_FAILED','DELIVERY_FAILED','DELIVERY_UNCERTAIN')) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,'') ILIKE $3 OR COALESCE(s.supplier_order_code,'') ILIKE $3)`;
     const rows = (
       await this.pool.query(
-        `${select}${where} ORDER BY o.created_at DESC,o.id LIMIT $3 OFFSET $4`,
+        `${listSelect}${where} ORDER BY o.created_at DESC,o.id LIMIT $4 OFFSET $5`,
         [...values, limit, (page - 1) * limit],
       )
     ).rows;
+    const total = rows[0]
+      ? Number(rows[0].total_count)
+      : Number(
+          (await this.pool.query(`SELECT count(*) ${source}${where}`, values)).rows[0]?.count ?? 0,
+        );
     return { items: rows.map(view), page, limit, total };
   }
   async detail(id: string): Promise<FulfillmentDetail> {

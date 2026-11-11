@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -71,6 +71,7 @@ function FulfillmentContent() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
   const hasLoadedFulfillmentRef = React.useRef(false);
+  const previousSearchRef = useRef(debouncedSearchQuery);
 
   const fetchFulfillments = useCallback(
     async (signal?: AbortSignal) => {
@@ -83,6 +84,7 @@ function FulfillmentContent() {
               page: currentPage,
               limit: pageSize,
               status: statusFilter === 'ALL' ? undefined : (statusFilter as any),
+              search: debouncedSearchQuery.trim() || undefined,
             },
             { signal },
           ),
@@ -114,27 +116,25 @@ function FulfillmentContent() {
         setIsLoading(false);
       }
     },
-    [dataProvider, currentPage, pageSize, statusFilter, handleAuthError],
+    [dataProvider, currentPage, pageSize, statusFilter, debouncedSearchQuery, handleAuthError],
   );
 
   useEffect(() => {
+    if (previousSearchRef.current !== debouncedSearchQuery) {
+      previousSearchRef.current = debouncedSearchQuery;
+      if (currentPage !== 1) {
+        setCurrentPage(1);
+        return;
+      }
+    }
     const controller = new AbortController();
     fetchFulfillments(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [fetchFulfillments]);
+  }, [fetchFulfillments, debouncedSearchQuery, currentPage]);
 
-  const displayedRows = useMemo(() => {
-    if (!debouncedSearchQuery.trim()) return rows;
-    const q = debouncedSearchQuery.toLowerCase();
-    return rows.filter(
-      (r) =>
-        r.publicCode.toLowerCase().includes(q) ||
-        r.productTitle.toLowerCase().includes(q) ||
-        (r.supplierRef && r.supplierRef.toLowerCase().includes(q)),
-    );
-  }, [rows, debouncedSearchQuery]);
+  const displayedRows = rows;
 
   const handleOpenDetail = async (row: FulfillmentUiRow) => {
     setSelectedRow({ ...row, detailLoading: true });

@@ -99,6 +99,28 @@ test('health counts durable queued jobs, excluding completed and permanently fai
   assert.equal((await read.health()).deliveryQueued, 0);
   assert.equal((await read.detail(f.orderId)).purchaseStatus, 'DELIVERY_FAILED');
 });
+
+test('fulfillment list searches across the full result set with one paginated query', async () => {
+  const fixture = await syntheticPaidFixture(db.pool, options);
+  let queryCount = 0;
+  const query = ((...args: unknown[]) => {
+    queryCount++;
+    return (db.pool.query as unknown as (...input: unknown[]) => unknown)(...args);
+  }) as unknown as typeof db.pool.query;
+  const read = new FulfillmentReadRepository({
+    query,
+  });
+  const page = await read.list({ page: 1, limit: 15, search: 'TEST approved' });
+  assert.equal(page.total, 1);
+  assert.equal(page.items.length, 1);
+  assert.equal(page.items[0]?.orderId, fixture.orderId);
+  assert.equal(queryCount, 1);
+  queryCount = 0;
+  const emptyPage = await read.list({ page: 2, limit: 1, search: 'TEST approved' });
+  assert.equal(emptyPage.items.length, 0);
+  assert.equal(emptyPage.total, 1);
+  assert.equal(queryCount, 2);
+});
 test('P16C paid-undelivered includes reconciling purchases independently from purchased-undelivered', async () => {
   await syntheticPaidFixture(db.pool, options);
   const { engine } = setup('timeout');

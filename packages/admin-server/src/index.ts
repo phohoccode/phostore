@@ -101,6 +101,7 @@ export type FulfillmentQuery = {
   page?: number;
   limit?: number;
   status?: FulfillmentStatus;
+  search?: string;
 };
 export type ReconciliationQuery = { page?: number; limit?: number };
 export type AdminOrderListQuery = {

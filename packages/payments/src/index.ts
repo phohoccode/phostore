@@ -842,20 +842,22 @@ export class PaymentEngine {
       throw new PaymentError('INVALID_QUERY', 400);
     const search = query.search?.trim() || null;
     const pattern = search ? `%${search}%` : null;
-    const total = Number(
-      (
-        await this.pool.query(
-          "SELECT count(*) FROM payment_intents i JOIN orders o ON o.id=i.order_id WHERE ($1::text IS NULL OR i.status=$1) AND ($2::text IS NULL OR o.public_code ILIKE $2 OR COALESCE(o.product_title_snapshot,'') ILIKE $2)",
-          [query.status ?? null, pattern],
-        )
-      ).rows[0]!.count,
-    );
     const rows = (
       await this.pool.query(
-        `${select} WHERE ($1::text IS NULL OR i.status=$1) AND ($2::text IS NULL OR o.public_code ILIKE $2 OR COALESCE(o.product_title_snapshot,'') ILIKE $2) ORDER BY i.created_at DESC,i.id LIMIT $3 OFFSET $4`,
+        `${select.replace('SELECT i.*', 'SELECT count(*) OVER()::int total_count,i.*')} WHERE ($1::text IS NULL OR i.status=$1) AND ($2::text IS NULL OR o.public_code ILIKE $2 OR COALESCE(o.product_title_snapshot,'') ILIKE $2) ORDER BY i.created_at DESC,i.id LIMIT $3 OFFSET $4`,
         [query.status ?? null, pattern, limit, (page - 1) * limit],
       )
     ).rows;
+    const total = rows[0]
+      ? Number(rows[0].total_count)
+      : Number(
+          (
+            await this.pool.query(
+              "SELECT count(*) FROM payment_intents i JOIN orders o ON o.id=i.order_id WHERE ($1::text IS NULL OR i.status=$1) AND ($2::text IS NULL OR o.public_code ILIKE $2 OR COALESCE(o.product_title_snapshot,'') ILIKE $2)",
+              [query.status ?? null, pattern],
+            )
+          ).rows[0]?.count ?? 0,
+        );
     return {
       items: rows.map((r) => ({
         ...this.view(r),

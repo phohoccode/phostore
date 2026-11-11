@@ -225,8 +225,9 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
       const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
       const status = searchParams.get('status') as any;
+      const search = searchParams.get('search') || undefined;
 
-      const data = await client.listFulfillments({ page, limit, status });
+      const data = await client.listFulfillments({ page, limit, status, search });
       return successResponse(data, requestId);
     }
 

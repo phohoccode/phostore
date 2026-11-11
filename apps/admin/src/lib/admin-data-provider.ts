@@ -141,7 +141,7 @@ export interface AdminDataProvider {
 
   // Fulfillment
   getFulfillments(
-    query?: { page?: number; limit?: number; status?: string },
+    query?: { page?: number; limit?: number; status?: string; search?: string },
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
   getFulfillment(id: string, options?: RequestOptions): Promise<FulfillmentDetail>;
@@ -428,13 +428,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   // Fulfillment
   async getFulfillments(
-    query?: { page?: number; limit?: number; status?: string },
+    query?: { page?: number; limit?: number; status?: string; search?: string },
     options?: RequestOptions,
   ): Promise<FulfillmentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
     if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
+    if (query?.search?.trim()) sp.set('search', query.search.trim());
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<FulfillmentPage>(`fulfillment${q}`, { signal: options?.signal });

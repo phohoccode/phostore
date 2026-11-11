@@ -79,6 +79,7 @@ export interface FulfillmentDataProvider {
     page?: number;
     limit?: number;
     status?: FulfillmentStatus;
+    search?: string;
   }): Promise<FulfillmentPage>;
   getFulfillment(id: string): Promise<FulfillmentDetail>;
   getFulfillmentHealth(): Promise<FulfillmentHealth>;

@@ -105,8 +105,11 @@ test('P05 admin routes require inherited bearer/member auth; expose bounded safe
       (await app.inject({ url: '/admin/fulfillment?status=FAKE', headers })).statusCode,
       400,
     );
+    const searched = await app.inject({ url: '/admin/fulfillment?search=TEST%20approved', headers });
+    assert.equal(searched.statusCode, 200);
+    assert.equal((searched.json().data as FulfillmentPage).total, 1);
     assert.equal(
-      (await app.inject({ url: '/admin/fulfillment?search=secret', headers })).statusCode,
+      (await app.inject({ url: `/admin/fulfillment?search=${'x'.repeat(201)}`, headers })).statusCode,
       400,
     );
     assert.equal(

@@ -330,7 +330,8 @@ export class AdminReadRepository {
     const skip = addParam(values, offset);
     const result = await this.pool.query({
       text: `
-        SELECT c.id,c.created_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,
+        SELECT count(*) OVER()::int AS total_count,
+          c.id,c.created_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,
           count(o.id)::int AS order_count,
           count(o.id) FILTER (WHERE o.payment_state='PAID')::int AS paid_order_count,
           count(o.id) FILTER (WHERE o.fulfillment_state='DELIVERED')::int AS delivered_order_count,
@@ -350,16 +351,21 @@ export class AdminReadRepository {
       values,
     });
     const items = result.rows.map((row) => mapCustomer(row, role));
-    const countValues = values.slice(0, values.length - 2);
-    const totalResult = await this.pool.query({
-      text: `SELECT count(*)::int AS total FROM customers c WHERE ${where.join(' AND ')}`,
-      values: countValues,
-    });
+    const total = result.rows[0]
+      ? requiredInteger(result.rows[0].total_count)
+      : requiredInteger(
+          (
+            await this.pool.query({
+              text: `SELECT count(*)::int AS total FROM customers c WHERE ${where.join(' AND ')}`,
+              values: values.slice(0, -2),
+            })
+          ).rows[0]?.total ?? 0,
+        );
     return {
       items,
       page: query.page,
       limit: query.limit,
-      total: requiredInteger(totalResult.rows[0]?.total ?? 0),
+      total,
     };
   }
 

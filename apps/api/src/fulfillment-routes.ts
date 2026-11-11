@@ -5,6 +5,7 @@ const query = z
   .object({
     page: z.coerce.number().int().min(1).max(100000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(25),
+    search: z.string().trim().max(200).optional(),
     status: z
       .enum([
         'NOT_STARTED',
@@ -54,6 +55,7 @@ export function registerFulfillmentRoutes(app: FastifyInstance, repo: Fulfillmen
         page: q.data.page,
         limit: q.data.limit,
         ...(q.data.status ? { status: q.data.status } : {}),
+        ...(q.data.search ? { search: q.data.search } : {}),
       }),
       requestId: req.id,
     };
@@ -61,7 +63,15 @@ export function registerFulfillmentRoutes(app: FastifyInstance, repo: Fulfillmen
   app.get('/fulfillment/reconciliation', async (req, reply) => {
     const q = query.omit({ status: true }).safeParse(req.query);
     if (!q.success) return invalidQuery(req, reply, q.error.issues);
-    return { data: await repo.list({ ...q.data, attentionOnly: true }), requestId: req.id };
+    return {
+      data: await repo.list({
+        page: q.data.page,
+        limit: q.data.limit,
+        attentionOnly: true,
+        ...(q.data.search ? { search: q.data.search } : {}),
+      }),
+      requestId: req.id,
+    };
   });
   app.get('/fulfillment/health', async (req) => ({ data: await repo.health(), requestId: req.id }));
   app.get('/fulfillment/metrics', async (req) => ({
