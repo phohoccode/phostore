@@ -410,6 +410,8 @@ export function orders(
         PAID: 'Đã thanh toán',
         PENDING_PAYMENT: 'Chờ thanh toán',
         PAYMENT_EXPIRED: 'Hết hạn',
+        PAYMENT_CANCELING: 'Đang kiểm tra hủy',
+        PAYMENT_CANCELED: 'Đã hủy',
         PAYMENT_MISMATCH: 'Sai lệch',
         PAYMENT_RECONCILING: 'Đối soát',
         NOT_QUEUED: 'Chưa mua',
@@ -449,7 +451,7 @@ export function orders(
   for (const o of items.slice(0, 10)) {
     const link = links[o.publicCode];
     const canCopyLink = copyLinks && link && link.length <= 256;
-    const canCheck = o.paymentState === 'PAID' && /^SS[A-Z0-9]{1,32}$/.test(o.publicCode);
+    const canCheck = Boolean(o.paymentState) && /^SS[A-Z0-9]{1,32}$/.test(o.publicCode);
     if (!(link && !copyLinks) && !canCopyLink && !canCheck) continue;
     keyboard.row();
     if (link && !copyLinks)
@@ -457,7 +459,7 @@ export function orders(
     else if (canCopyLink)
       copyButton(keyboard, 'copy', `📋 Sao chép link ${o.publicCode}`, link);
     if (canCheck)
-      callbackButton(keyboard, 'order', `🔎 ${o.publicCode}`, `ordercheck:${o.publicCode}`);
+      callbackButton(keyboard, 'order', `🔎 Mở đơn ${o.publicCode}`, `ordercheck:${o.publicCode}`);
   }
   return { text, keyboard, entities };
 }
@@ -470,6 +472,9 @@ export function orderResolution(
     resolutionState: string;
     refundStatus: string | null;
     canRequestRefund: boolean;
+    canCancel?: boolean;
+    title?: string;
+    amountVnd?: number;
     refundConsiderationAmountVnd?: number | null;
   },
   canOpen = false,
@@ -484,6 +489,10 @@ export function orderResolution(
   const keyboard = new InlineKeyboard();
   copyButton(keyboard, 'copy', '📋 Sao chép mã đơn', order.publicCode).row();
   callbackButton(keyboard, 'order', '🔎 Kiểm tra trạng thái', `ordercheck:${order.publicCode}`);
+  if (order.canCancel) {
+    keyboard.row();
+    callbackButton(keyboard, 'cancel', '❌ Hủy đơn', `ordercancel:${order.publicCode}`);
+  }
   if (order.canRequestRefund) {
     keyboard.row();
     callbackButton(
@@ -506,6 +515,8 @@ export function orderResolution(
     PAYMENT_EXPIRED: 'Hết hạn',
     PAYMENT_RECONCILING: 'Đang đối soát',
     PAYMENT_MISMATCH: 'Cần kiểm tra',
+    PAYMENT_CANCELING: 'Đang kiểm tra hủy',
+    PAYMENT_CANCELED: 'Đã hủy',
   };
   const purchaseLabel: Record<string, string> = {
     PURCHASED: 'Đã mua',
@@ -523,10 +534,31 @@ export function orderResolution(
     DELIVERY_UNCERTAIN: 'Cần xác minh giao',
   };
   return {
-    text: `📦 Đơn ${order.publicCode}\n\nThanh toán: ${paymentLabel[order.paymentState] ?? 'Cần hỗ trợ'}\nMua từ nguồn: ${purchaseLabel[order.purchaseState] ?? 'Cần hỗ trợ'}\nGiao hàng: ${deliveryLabel[order.fulfillmentState] ?? 'Cần hỗ trợ'}\n${order.refundStatus ? `Hoàn tiền: ${refund[order.refundStatus] ?? 'Đang kiểm tra'}\n` : ''}${order.refundConsiderationAmountVnd != null ? `Số tiền có thể xem xét: ${vnd(order.refundConsiderationAmountVnd)}\n` : ''}\n${order.paymentState === 'PAID' ? 'Bạn không cần thanh toán lại.' : 'Chưa có xác nhận thanh toán thành công.'}${order.refundStatus && order.refundStatus !== 'REFUNDED' ? '\nYêu cầu hoàn tiền chưa phải là xác nhận tiền đã hoàn.' : ''}`,
+    text: `📦 Đơn ${order.publicCode}\n\nThanh toán: ${paymentLabel[order.paymentState] ?? 'Cần hỗ trợ'}\nMua từ nguồn: ${purchaseLabel[order.purchaseState] ?? 'Cần hỗ trợ'}\nGiao hàng: ${deliveryLabel[order.fulfillmentState] ?? 'Cần hỗ trợ'}\n${order.refundStatus ? `Hoàn tiền: ${refund[order.refundStatus] ?? 'Đang kiểm tra'}\n` : ''}${order.refundConsiderationAmountVnd != null ? `Số tiền có thể xem xét: ${vnd(order.refundConsiderationAmountVnd)}\n` : ''}\n${order.paymentState === 'PAID' ? 'Bạn không cần thanh toán lại.' : order.paymentState === 'PAYMENT_CANCELED' ? 'Đơn đã hủy. QR cũ không còn hiệu lực.' : 'Chưa có xác nhận thanh toán thành công.'}${order.refundStatus && order.refundStatus !== 'REFUNDED' ? '\nYêu cầu hoàn tiền chưa phải là xác nhận tiền đã hoàn.' : ''}`,
     entities: [{ type: 'code', offset: '📦 Đơn '.length, length: order.publicCode.length }],
     keyboard,
   };
+}
+export function orderCancellationConfirmation(order: { publicCode: string; title?: string; amountVnd?: number }): Screen {
+  const keyboard = new InlineKeyboard();
+  callbackButton(keyboard, 'cancel', '✅ Xác nhận hủy', `ordercancelconfirm:${order.publicCode}`).row();
+  callbackButton(keyboard, 'back', '↩️ Giữ đơn', `ordercancelkeep:${order.publicCode}`).row();
+  callbackButton(keyboard, 'order', '📦 Đơn hàng', 'orders');
+  return { text: `❌ Hủy đơn ${order.publicCode}\n\n${clip(order.title ?? 'Sản phẩm', 180)}\nSố tiền: ${order.amountVnd == null ? 'Đang kiểm tra' : vnd(order.amountVnd)}\n\nBạn muốn hủy đơn này? Đơn chưa thanh toán sẽ không thể tiếp tục thanh toán sau khi hủy.`, keyboard };
+}
+export function orderCancellationResult(order: { publicCode: string; paymentState: string }, outcome: string): Screen {
+  const keyboard = new InlineKeyboard();
+  callbackButton(keyboard, 'order', '🔎 Xem lại đơn', `ordercheck:${order.publicCode}`).row();
+  callbackButton(keyboard, 'order', '📦 Đơn hàng', 'orders');
+  callbackButton(keyboard, 'home', '🏠 Menu chính', 'home');
+  const text = outcome === 'CANCELED' || order.paymentState === 'PAYMENT_CANCELED'
+    ? `✅ Đã hủy đơn ${order.publicCode}. QR cũ không còn hiệu lực. Nếu đã chuyển khoản, hãy kiểm tra lại đơn hoặc liên hệ hỗ trợ.`
+    : outcome === 'PAID' || order.paymentState === 'PAID'
+      ? `💳 Đơn ${order.publicCode} đã được thanh toán, không thể hủy tại đây. Hãy xem chi tiết đơn hoặc liên hệ hỗ trợ.`
+      : outcome === 'EXPIRED'
+        ? `⌛ Đơn ${order.publicCode} đã hết hạn thanh toán; trạng thái này khác với hủy đơn.`
+        : `⚠️ Chưa thể xác nhận hủy đơn ${order.publicCode}. Hệ thống đang kiểm tra trạng thái thanh toán. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.`;
+  return { text, keyboard };
 }
 export function errorScreen(retry?: string): Screen {
   const keyboard = new InlineKeyboard();

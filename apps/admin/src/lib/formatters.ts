@@ -142,6 +142,7 @@ export interface StatusMeta {
 }
 
 export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
+  CANCEL_PENDING: { label: 'Đang kiểm tra hủy', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200', dotClass: 'bg-amber-500', description: 'Đang xác minh hủy liên kết thanh toán', isAttention: true },
   UNKNOWN: { label: 'Chưa xác định', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', description: 'Chưa xác định trạng thái đơn' },
   CREATE_PENDING: { label: 'Đang khởi tạo QR', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400 animate-pulse', description: 'Đang kết nối payOS để sinh mã VietQR' },
   CREATE_UNKNOWN: { label: 'Khởi tạo bất định', badgeClass: 'bg-amber-100 text-amber-900 border-amber-300', dotClass: 'bg-amber-500', description: 'Chưa rõ trạng thái tạo link thanh toán trên payOS', isAttention: true },
@@ -353,6 +354,7 @@ export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
 // ==========================================
 
 export const PAYMENT_STATE_META: Record<PaymentState, StatusMeta> = {
+  CANCEL_PENDING: { label: 'Đang kiểm tra hủy', badgeClass: 'bg-amber-50 text-amber-800 border-amber-200', dotClass: 'bg-amber-500', description: 'Đang xác minh hủy liên kết thanh toán', isAttention: true },
   UNKNOWN: { label: 'Chưa xác định', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', description: 'Chưa xác định thanh toán' },
   PENDING: {
     label: 'Chờ chuyển khoản',

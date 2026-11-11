@@ -71,7 +71,8 @@ test('order list keeps paid status and pagination while only opening links for l
   for (const data of ['orders:1', 'orders:3', 'ordercheck:SSORDER0', 'support', 'home'])
     assert.ok(buttons.some((button) => 'callback_data' in button && button.callback_data === data));
   assert.ok(buttons.every((button) => !('copy_text' in button)));
-  assert.ok(buttons.every((button) => !button.text.includes('SSORDER1')));
+  assert.ok(buttons.some((button) => 'callback_data' in button && button.callback_data==='ordercheck:SSORDER1'));
+  assert.ok(buttons.every((button) => !('url' in button) || button.url===link));
 });
 
 test('Telegram URL fallback copies the private link rather than the order code', () => {

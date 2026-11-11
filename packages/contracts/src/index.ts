@@ -50,6 +50,7 @@ export interface AdminOrder {
 }
 export * from './catalog.js';
 export * from './customer.js';
+export * from './order-cancellation.js';
 export * from './payment.js';
 export * from './fulfillment.js';
 export * from './admin.js';

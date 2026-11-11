@@ -9,6 +9,7 @@ const statuses = [
   'PAID',
   'EXPIRED',
   'CANCELED',
+  'CANCEL_PENDING',
   'PAYMENT_REVIEW',
   'FAILED',
 ] as const;

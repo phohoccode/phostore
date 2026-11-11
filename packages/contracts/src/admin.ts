@@ -8,6 +8,7 @@ export const ADMIN_ORDER_STATES = [
   'PENDING_PAYMENT',
   'CREATE_PENDING',
   'CREATE_UNKNOWN',
+  'CANCEL_PENDING',
   'PAID',
   'PAYMENT_REVIEW',
   'EXPIRED',
@@ -56,6 +57,8 @@ export type AdminOrderDto = {
   deliveryState: AdminOrderDeliveryState;
   refundState: 'NONE' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
   needsAttention: boolean;
+  canceledAt?: string | null;
+  cancellationReason?: string | null;
   customerDisplay?: string;
 };
 

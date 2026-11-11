@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { canRetryDeliverySql, canManualReviewSql } from '@sumistore/fulfillment';
 import { readRevenueTimeline } from './revenue-timeline.js';
 import { PAYMENT_STATUSES } from '@sumistore/contracts';
+import { paymentIntentStatusSql } from '@sumistore/payments';
 import type { OverviewTimelineRange } from '@sumistore/contracts';
 import type {
   AdminCustomerDetail,
@@ -41,10 +42,12 @@ export type AdminOverviewQuery = { from: string; to: string };
 type Row = Record<string, unknown>;
 
 // The intent is authoritative when present; historical orders retain their legacy mapping.
-const paymentStatusSql = `CASE WHEN i.status IN (${PAYMENT_STATUSES.map((status) => `'${status}'`).join(',')}) THEN i.status
+const paymentStatusSql = `CASE WHEN i.status IN (${PAYMENT_STATUSES.map((status) => `'${status}'`).join(',')}) THEN ${paymentIntentStatusSql}
   WHEN o.payment_state='PENDING_PAYMENT' THEN 'PENDING'
   WHEN o.payment_state='PAID' THEN 'PAID'
   WHEN o.payment_state='PAYMENT_EXPIRED' THEN 'EXPIRED'
+  WHEN o.payment_state='PAYMENT_CANCELED' THEN 'CANCELED'
+  WHEN o.payment_state='PAYMENT_CANCELING' THEN 'CANCEL_PENDING'
   WHEN o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING') THEN 'PAYMENT_REVIEW'
   ELSE 'UNKNOWN' END`;
 const orderAttentionSql = `((${paymentStatusSql})='PAYMENT_REVIEW' OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR o.refund_state='REFUND_PENDING')`;
@@ -160,6 +163,8 @@ function mapOrder(row: Row, role: AdminCustomerRole = 'admin'): AdminOrderDto {
         ? row.refund_state
         : 'UNKNOWN',
     needsAttention: Boolean(row.needs_attention),
+    canceledAt: row.canceled_at ? iso(row.canceled_at) : null,
+    cancellationReason: row.cancellation_reason ? String(row.cancellation_reason) : null,
     customerDisplay: customer.customerDisplay,
   };
 }
@@ -198,6 +203,7 @@ function orderWhere(query: AdminOrderQuery, values: unknown[]): string[] {
   } else if (status) {
     const statusMap: Record<string, string> = {
       PENDING_PAYMENT: `(${paymentStatusSql})='PENDING'`,
+      CANCEL_PENDING: `(${paymentStatusSql})='CANCEL_PENDING'`,
       ...Object.fromEntries(PAYMENT_STATUSES.filter((state) => state !== 'PENDING').map((state) => [state, `(${paymentStatusSql})='${state}'`])),
       UNKNOWN: `(${orderStateSql})='UNKNOWN'`,
       QUEUED: "o.purchase_state='QUEUED'",
@@ -223,7 +229,7 @@ const orderSource = `FROM orders o
   LEFT JOIN payment_intents i ON i.order_id=o.id`;
 const orderSelect = `
   SELECT o.id,o.public_code,o.store_product_id,o.quantity,o.created_at,o.updated_at,o.payment_state,o.payment_mode,
-    o.sales_channel,o.purchase_state,o.fulfillment_state,o.refund_state,o.customer_id,
+    o.sales_channel,o.purchase_state,o.fulfillment_state,o.refund_state,o.customer_id,o.canceled_at,o.cancellation_reason,
     COALESCE(o.product_title_snapshot,sp.display_name) AS product_title,
     COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) AS amount_vnd,
     p.status AS payment_row_status,p.id AS payment_id,p.payos_order_code,p.provider_transaction_id,

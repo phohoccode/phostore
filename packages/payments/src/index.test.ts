@@ -730,7 +730,7 @@ test('verified inbox survives enqueue DB failure; a restarted handler atomically
   });
   assert.deepEqual(notices, ['PAID']);
 });
-test('cancel race never overwrites PAID; remote paid beats cancel and a late paid after cancel requires review', async () => {
+test('cancel race never overwrites PAID; an on-time receipt overtakes cancel and a late receipt requires review', async () => {
   const { token: t } = await token(),
     p = await engine.checkout(t, '101', 'race');
   const paid = await factFor(p);
@@ -741,7 +741,12 @@ test('cancel race never overwrites PAID; remote paid beats cancel and a late pai
   const p2 = await engine.checkout(t, '101', 'canceled');
   assert.equal((await engine.cancel(p2.token, '101')).status, 'CANCELED');
   await engine.ingest(await factFor(p2), 'WEBHOOK');
-  assert.equal((await engine.status(p2.token, '101')).status, 'PAYMENT_REVIEW');
+  assert.equal((await engine.status(p2.token, '101')).status, 'PAID');
+  const p3 = await engine.checkout(t, '101', 'canceled-late');
+  assert.equal((await engine.cancel(p3.token, '101')).status, 'CANCELED');
+  now = new Date(now.getTime() + 901000);
+  await engine.ingest(await factFor(p3), 'WEBHOOK');
+  assert.equal((await engine.status(p3.token, '101')).status, 'PAYMENT_REVIEW');
   await engine.ingest(
     { ...paid, eventKey: paid.eventKey + 'cancel', status: 'CANCELED', amount: 0 },
     'RECONCILE',

@@ -98,7 +98,7 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
   };
 
   const isOngoingStatus =
-    order && (order.status === 'PENDING_PAYMENT' || order.status === 'PROCESSING');
+    order && ['PENDING_PAYMENT', 'PROCESSING', 'CANCELING'].includes(order.status);
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col antialiased text-slate-800">
@@ -134,6 +134,11 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
 
             {/* 1. Status Banner with 3-Step Progress */}
             <OrderStatusBanner order={order} />
+            {order.canCancel && (
+              <p className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">
+                Muốn hủy đơn chưa thanh toán? Quay lại Telegram Bot, mở Đơn hàng → Mở đơn → Hủy đơn để xác nhận.
+              </p>
+            )}
 
             {/* 2. Authenticated Delivery ZIP Card (if DELIVERED and available) */}
             <DeliveryZipCard

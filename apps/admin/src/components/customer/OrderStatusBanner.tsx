@@ -39,7 +39,7 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
   const isPaidOrBeyond = ['PAID', 'PROCESSING', 'DELIVERED'].includes(order.status);
   const isProcessingOrBeyond = ['PROCESSING', 'DELIVERED'].includes(order.status);
   const isDelivered = order.status === 'DELIVERED';
-  const isExpired = order.status === 'EXPIRED';
+  const isExpired = ['EXPIRED', 'CANCELED', 'CANCELING'].includes(order.status);
   const isAttention = order.status === 'ATTENTION';
 
   return (

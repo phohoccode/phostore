@@ -68,7 +68,7 @@ export async function registerMenu(bot: Bot, values: BotContentValues = {}): Pro
   await telegramCall(() => bot.api.setChatMenuButton({ menu_button: { type: 'commands' } }));
 }
 const callbacks =
-  /^(home|orders(?::[1-9][0-9]{0,4})?|support|help|terms|paysupport|cats:[1-9][0-9]{0,3}|list:(all|c[A-Za-z0-9_-]{18}):[1-9][0-9]{0,3}|(detail|qty):p[A-Za-z0-9_-]{18}|q:[A-Za-z0-9_-]{24}:[1-9][0-9]{0,6}:([1-5]|custom|change|pay)|pay(check|cancel|cancelconfirm|qr):[A-Za-z0-9_-]{24})$/;
+  /^(home|orders(?::[1-9][0-9]{0,4})?|support|help|terms|paysupport|cats:[1-9][0-9]{0,3}|list:(all|c[A-Za-z0-9_-]{18}):[1-9][0-9]{0,3}|(detail|qty):p[A-Za-z0-9_-]{18}|q:[A-Za-z0-9_-]{24}:[1-9][0-9]{0,6}:([1-5]|custom|change|pay)|pay(check|cancel|cancelconfirm|qr):[A-Za-z0-9_-]{24}|ordercancel(?:confirm|keep)?:SS[A-Z0-9]{1,32})$/;
 export function isBotCallback(data: string): boolean {
   return (
     Buffer.byteLength(data, 'utf8') <= 64 &&
@@ -120,7 +120,7 @@ async function render(
         Boolean(ctx.callbackQuery) &&
         !active &&
         !callbackData.startsWith('cats:') &&
-        !/^(?:ordercheck|refundrequest|orderopen):/.test(callbackData);
+        !/^(?:ordercheck|refundrequest|orderopen|ordercancel(?:confirm|keep)?):/.test(callbackData);
       const canEdit = Boolean(
         !reply &&
         !screen.replyKeyboard &&
@@ -399,7 +399,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       const retry =
         readCallback &&
         isBotCallback(readCallback) &&
-        /^(cats:|list:|detail:|orders(?::|$)|ordercheck:)/.test(readCallback)
+        /^(cats:|list:|detail:|orders(?::|$)|ordercheck:|ordercancel(?:confirm|keep)?:)/.test(readCallback)
           ? readCallback
           : ctx.message?.text?.match(/^\/(products|danhmuc)(?:@\w+)?$/)
             ? 'cats:1'
@@ -560,7 +560,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     const data = rawData.startsWith('notice:') ? rawData.slice('notice:'.length) : rawData;
     const owner = String(ctx.from.id),
       chat = String(ctx.chat!.id);
-    if (!data.startsWith('q:') && !data.startsWith('pay') && !data.startsWith('ordercheck:'))
+    if (!data.startsWith('q:') && !data.startsWith('pay') && !data.startsWith('ordercheck:') && !data.startsWith('ordercancel'))
       await drafts?.clear(owner, chat);
     if (data === 'home') return show(ctx, ui.home(content));
     if (data === 'orders' || data.startsWith('orders:'))
@@ -575,8 +575,20 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             : ui.support(content, data === 'paysupport'),
       );
     const [action, id, page, operation] = data.split(':');
-    if (action === 'ordercheck' || action === 'refundrequest') {
+    if (action === 'ordercheck' || action === 'refundrequest' || action === 'ordercancel' || action === 'ordercancelconfirm' || action === 'ordercancelkeep') {
       if (!repository?.orderResolution) return show(ctx, ui.errorScreen());
+      if (action === 'ordercancelkeep')
+        return show(ctx, ui.orderResolution(await repository.orderResolution(owner, id!), Boolean(options.orderLinks)));
+      if (action === 'ordercancel') {
+        const detail = await repository.orderResolution(owner, id!);
+        return show(ctx, detail.canCancel ? ui.orderCancellationConfirmation(detail) : ui.orderResolution(detail, Boolean(options.orderLinks)));
+      }
+      if (action === 'ordercancelconfirm') {
+        if (!options.payments?.enabled) return show(ctx, ui.errorScreen());
+        const result = await paymentCall(ctx, 'orderCancel', () => options.payments!.requestCustomerOrderCancellation(owner, id!));
+        const detail = await repository.orderResolution(owner, id!);
+        return show(ctx, ui.orderCancellationResult(detail, result.outcome));
+      }
       if (action === 'refundrequest') {
         if (!repository.requestRefund) return show(ctx, ui.errorScreen());
         await repository.requestRefund(owner, id!);
@@ -833,6 +845,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
           };
           const expired = await maintenanceCall('expireDue', () => options.payments!.expireDue());
           const drained = await maintenanceCall('drain', () => options.payments!.drain());
+          if (typeof options.payments!.recoverCancellations === 'function')
+            await maintenanceCall('recoverCancellations', () => options.payments!.recoverCancellations());
           await maintenanceCall('notifications', () =>
             options.payments!.notifications(async (user, view) => {
               if (!options.testMode || allowed.has(user))

@@ -1,9 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
 import { verifiedCapturedPaymentSql } from './refund-request.js';
+import { customerCancellationColumns } from './cancellation-policy.js';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import {
   customerOrderState,
+  customerOrderPaymentState,
+  canCustomerCancelOrder,
   customerOrderStatusLabels,
   type CustomerOrderWebView,
 } from '@sumistore/contracts';
@@ -250,8 +253,9 @@ export class CustomerOrderAccess {
         await c.query(
           `SELECT
         p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS state,
-        r.status AS refund_status,pay.amount_vnd AS captured_amount_vnd
+        r.status AS refund_status,pay.amount_vnd AS captured_amount_vnd,${customerCancellationColumns}
         FROM orders o LEFT JOIN refund_requests r ON r.order_id=o.id
+        LEFT JOIN payment_intents i ON i.order_id=o.id LEFT JOIN payments p ON p.id=i.payment_id
         LEFT JOIN LATERAL (${verifiedCapturedPaymentSql}) pay ON true
         WHERE o.id=$1`,
           [r.id],
@@ -261,6 +265,7 @@ export class CustomerOrderAccess {
         payment_state: r.payment_state,
         purchase_state: r.purchase_state,
         fulfillment_state: r.fulfillment_state,
+        intent_status: resolution.intent_status,
       });
       const metadata = r.delivery_metadata_snapshot ?? {};
       const text = (key: string) =>
@@ -272,11 +277,14 @@ export class CustomerOrderAccess {
         unitPriceVnd: Number(r.sale_price_snapshot_vnd),
         totalVnd: Number(r.total_snapshot_vnd ?? Number(r.sale_price_snapshot_vnd) * r.quantity),
         createdAt: new Date(r.created_at).toISOString(),
-        paymentState: r.payment_state,
+        paymentState: customerOrderPaymentState(r.payment_state,resolution.intent_status),
         purchaseState: r.purchase_state,
         fulfillmentState: r.fulfillment_state,
         status,
         statusLabel: customerOrderStatusLabels[status],
+        canCancel: canCustomerCancelOrder({ ...r, ...resolution }),
+        canceledAt: r.canceled_at ? new Date(r.canceled_at).toISOString() : null,
+        cancellationReason: r.cancellation_reason ?? null,
         expiresAt: r.payment_expires_at ? new Date(r.payment_expires_at).toISOString() : null,
         description: text('description'),
         usageGuide: text('instructions'),

@@ -61,6 +61,20 @@ export interface StatusMeta {
 }
 
 export const CUSTOMER_STATUS_META: Record<CustomerOrderStatus, StatusMeta> = {
+  CANCELING: {
+    label: 'Đang kiểm tra hủy',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500 animate-pulse',
+    step: 1,
+    stepDescription: 'Hệ thống đang xác minh trạng thái thanh toán để hủy đơn an toàn.',
+  },
+  CANCELED: {
+    label: 'Đã hủy',
+    badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
+    dotClass: 'bg-slate-400',
+    step: 1,
+    stepDescription: 'Đơn đã hủy và QR cũ không còn hiệu lực.',
+  },
   PENDING_PAYMENT: {
     label: 'Chờ thanh toán',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',

@@ -11,6 +11,8 @@ export function timelineEventLabel(kind: string): string {
     WEBHOOK_EXPIRED: 'Webhook ghi nhận hết hạn',
     RECONCILE_EXPIRED: 'Đối soát ghi nhận hết hạn',
     EXPIRED: 'Quá hạn thanh toán',
+    CUSTOMER_CANCEL_REQUESTED: 'Khách hàng yêu cầu hủy đơn',
+    CANCEL_REQUIRES_REVIEW: 'Cần xác minh yêu cầu hủy',
     ASSOCIATION_MISMATCH: 'Lệch thông tin liên kết thanh toán',
     AMOUNT_MISMATCH: 'Lệch số tiền thanh toán',
     PROVIDER_REVIEW: 'Cổng thanh toán yêu cầu đối soát',

@@ -9,7 +9,7 @@ import type { Update } from 'grammy/types';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository } from '@sumistore/catalog';
 import { CustomerRepository } from '@sumistore/customer';
-import { createBot, registerMenu, BOT_COMMANDS, type BotRuntimeOptions } from './bot.js';
+import { createBot, registerMenu, BOT_COMMANDS, isBotCallback, type BotRuntimeOptions } from './bot.js';
 import { pollingLock } from './polling-lock.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
 import { paymentCaption, paymentKeyboard } from './payments.js';
@@ -204,6 +204,71 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
 const error400 = (text: string) =>
   new GrammyError('test', { ok: false, error_code: 400, description: text }, 'editMessageText', {});
 const buttons = (call: Call) => JSON.stringify(call.payload.reply_markup ?? {});
+
+test('customer cancellation callbacks validate bytes and grammar; list/detail/confirm/keep/cancel stay owner-bound', async () => {
+  await approved();
+  const provider = new SyntheticQrProvider();
+  let remoteCancels=0;
+  const cancel=provider.cancel.bind(provider);
+  provider.cancel=async code=>{remoteCancels++;return cancel(code);};
+  const payments=new PaymentEngine(db.pool,provider,{
+    enabled:true,testMode:true,botTestMode:true,testUserIds:['101'],customer:{callbackSecret:'test-only-secret-at-least-32-characters',maxAgeSeconds:3600},
+  });
+  const product=(await repo.products(null,1)).items[0]!;
+  const payment=await payments.checkout(product.id,'101','customer-order-cancel');
+  const code=payment.publicCode;
+  const s=setup({payments,testMode:true,testUserIds:['101']});
+  for(const action of ['ordercancel','ordercancelconfirm','ordercancelkeep']) {
+    assert.equal(isBotCallback(`${action}:${code}`),true);
+    assert.equal(isBotCallback(`${action}:${code}:extra`),false);
+    assert.equal(isBotCallback(`${action}:SS${'A'.repeat(60)}`),false);
+  }
+  await s.bot.handleUpdate(command('/orders'));
+  assert.match(buttons(s.calls.at(-1)!),new RegExp(`ordercheck:${code}`));
+  assert.doesNotMatch(buttons(s.calls.at(-1)!),/ordercancel/);
+  await s.bot.handleUpdate(callback(`ordercheck:${code}`));
+  assert.match(buttons(s.calls.at(-1)!),new RegExp(`ordercancel:${code}`));
+  const before=(await db.pool.query('SELECT updated_at,cancellation_state FROM payment_intents')).rows[0];
+  await s.bot.handleUpdate(callback(`ordercancel:${code}`));
+  assert.match(s.texts().at(-1)!,/Số tiền: 25\.000/);
+  assert.match(s.texts().at(-1)!,/không thể tiếp tục thanh toán sau khi hủy/);
+  assert.match(buttons(s.calls.at(-1)!),/Xác nhận hủy/);assert.match(buttons(s.calls.at(-1)!),/Giữ đơn/);
+  await s.bot.handleUpdate(callback(`ordercancelkeep:${code}`));
+  assert.equal(remoteCancels,0);
+  assert.deepEqual((await db.pool.query('SELECT updated_at,cancellation_state FROM payment_intents')).rows[0],before);
+  await s.bot.handleUpdate(callback(`ordercancelconfirm:${code}`));
+  assert.match(s.texts().at(-1)!,/Đã hủy đơn/);assert.equal(remoteCancels,1);
+  await s.bot.handleUpdate(callback(`ordercancelconfirm:${code}`));
+  assert.equal(remoteCancels,1);
+  await s.bot.handleUpdate(callback(`ordercheck:${code}`));
+  assert.match(s.texts().at(-1)!,/Thanh toán: Đã hủy/);
+  assert.doesNotMatch(buttons(s.calls.at(-1)!),/ordercancel/);
+  const state=(await db.pool.query('SELECT payment_state FROM orders')).rows[0]!.payment_state;
+  assert.equal(state,'PAYMENT_CANCELED');
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n,0);
+  assert.ok(s.calls.findIndex(c=>c.method==='answerCallbackQuery')<s.calls.findIndex(c=>c.method==='editMessageText'));
+});
+
+test('customer cancellation rechecks stale state and never leaks details through another user or protected message', async () => {
+  await approved();
+  const payments=new PaymentEngine(db.pool,new SyntheticQrProvider(),{
+    enabled:true,testMode:true,botTestMode:true,testUserIds:['101','202'],customer:{callbackSecret:'test-only-secret-at-least-32-characters',maxAgeSeconds:3600},
+  });
+  const payment=await payments.checkout((await repo.products(null,1)).items[0]!.id,'101','customer-owner');
+  const s=setup({payments,testMode:true,testUserIds:['101','202']});
+  await s.bot.handleUpdate(callback(`ordercancel:${payment.publicCode}`,202));
+  assert.doesNotMatch(s.texts().at(-1)!,new RegExp(payment.publicCode));
+  await s.bot.handleUpdate(callback(`ordercancelconfirm:${payment.publicCode}`,202));
+  assert.equal((await db.pool.query('SELECT cancellation_state FROM payment_intents')).rows[0]!.cancellation_state,'NONE');
+  await db.pool.query("UPDATE payment_intents SET status='PAYMENT_REVIEW'");
+  await db.pool.query("UPDATE orders SET payment_state='PAYMENT_RECONCILING'");
+  await s.bot.handleUpdate(callback(`ordercancel:${payment.publicCode}`));
+  assert.doesNotMatch(buttons(s.calls.at(-1)!),/ordercancelconfirm/);
+  await s.bot.handleUpdate(callback(`ordercancelconfirm:${payment.publicCode}`));
+  assert.match(s.texts().at(-1)!,/Chưa thể xác nhận hủy đơn/);
+  assert.equal((await db.pool.query('SELECT payment_state FROM orders')).rows[0]!.payment_state,'PAYMENT_RECONCILING');
+  assert.equal(s.calls.filter(c=>c.method==='deleteMessage').length,0);
+});
 function textMessage(text: string, user = 101): Update {
   const update = command(text, user);
   if ('message' in update && update.message) delete update.message.entities;
@@ -247,6 +312,7 @@ test('P17 status and refund callbacks stay owner-bound and render safe actions',
     calls.push(`status:${owner}:${code}`);
     return {
       publicCode: code,
+      title: 'Sản phẩm', amountVnd: 25000, canCancel: false, canceledAt: null,
       paymentState: 'PAID',
       purchaseState: 'RECONCILING',
       fulfillmentState: 'NOT_READY',
@@ -279,6 +345,7 @@ test('protected recovery callbacks never edit or delete the worker notification'
   const repository = Object.create(repo) as typeof repo;
   repository.orderResolution = async (_owner, code) => ({
     publicCode: code,
+    title: 'Sản phẩm', amountVnd: 25000, canCancel: false, canceledAt: null,
     paymentState: 'PAID',
     purchaseState: 'RECONCILING',
     fulfillmentState: 'NOT_READY',

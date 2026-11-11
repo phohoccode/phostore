@@ -45,7 +45,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
   };
 
   // Case 1: EXPIRED or PENDING_PAYMENT -> No delivery section shown
-  if (order.status === 'EXPIRED' || order.status === 'PENDING_PAYMENT') {
+  if (['EXPIRED', 'PENDING_PAYMENT', 'CANCELED', 'CANCELING'].includes(order.status)) {
     return null;
   }
 

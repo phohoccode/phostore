@@ -33,6 +33,7 @@ const VALID_PAYMENT_FILTERS = new Set<string>([
   'PENDING',
   'CREATE_PENDING',
   'CREATE_UNKNOWN',
+  'CANCEL_PENDING',
   'PAID',
   'EXPIRED',
   'CANCELED',
@@ -428,6 +429,7 @@ function PaymentsContent() {
                     <option value="PAID">Đã thanh toán</option>
                     <option value="EXPIRED">Đã hết hạn</option>
                     <option value="CANCELED">Đã hủy</option>
+                    <option value="CANCEL_PENDING">Đang kiểm tra hủy</option>
                     <option value="PAYMENT_REVIEW">Cần đối soát</option>
                     <option value="FAILED">Thất bại</option>
                   </select>

@@ -8,7 +8,8 @@ export const PAYMENT_STATUSES = [
   'PAYMENT_REVIEW',
   'FAILED',
 ] as const;
-export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+/** CANCEL_PENDING is a read projection; the intent remains PENDING for receipts. */
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number] | 'CANCEL_PENDING';
 export type PaymentMode = 'TEST' | 'LIVE';
 export type PaymentPolicy = 'PLATFORM_COMPLIANCE_BLOCKED' | 'NONE';
 export type PaymentView = {
@@ -22,6 +23,9 @@ export type PaymentView = {
   status: PaymentStatus;
   mode: PaymentMode;
   policy: PaymentPolicy;
+  cancellationState?: string;
+  canceledAt?: string | null;
+  cancellationReason?: string | null;
   checkoutOutcome?:
     | 'LOCAL_INTENT_CREATED'
     | 'PAYOS_LINK_CREATED'

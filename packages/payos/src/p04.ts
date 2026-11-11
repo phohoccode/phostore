@@ -465,9 +465,9 @@ export class SdkQrTestAdapter implements QrPayosPort {
           ? 'PAID'
           : 'PAYMENT_REVIEW'
         : r.status === 'CANCELLED'
-          ? 'CANCELED'
+          ? r.amountPaid===0 && r.transactions.length===0 ? 'CANCELED' : 'PAYMENT_REVIEW'
           : r.status === 'EXPIRED'
-            ? 'EXPIRED'
+            ? r.amountPaid===0 && r.transactions.length===0 ? 'EXPIRED' : 'PAYMENT_REVIEW'
             : r.status === 'PENDING'
               ? 'PENDING'
               : 'PAYMENT_REVIEW';
@@ -662,9 +662,9 @@ export class LiveQrPayosAdapter implements QrPayosPort {
           ? 'PAID'
           : 'PAYMENT_REVIEW'
         : r.status === 'CANCELLED'
-          ? 'CANCELED'
+          ? r.amountPaid === 0 && r.transactions.length === 0 ? 'CANCELED' : 'PAYMENT_REVIEW'
           : r.status === 'EXPIRED'
-            ? 'EXPIRED'
+            ? r.amountPaid === 0 && r.transactions.length === 0 ? 'EXPIRED' : 'PAYMENT_REVIEW'
             : r.status === 'PENDING'
               ? 'PENDING'
               : 'PAYMENT_REVIEW';

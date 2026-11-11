@@ -28,7 +28,7 @@ export type CustomerOrder = {
   productTitle: string;
   quantity: number;
   amountVnd: number;
-  state: 'PENDING_PAYMENT' | 'PAID' | 'PROCESSING' | 'DELIVERED' | 'EXPIRED' | 'ATTENTION';
+  state: 'PENDING_PAYMENT' | 'CANCELING' | 'CANCELED' | 'PAID' | 'PROCESSING' | 'DELIVERED' | 'EXPIRED' | 'ATTENTION';
   createdAt: string;
 };
 export type CustomerPreview = {
@@ -42,6 +42,8 @@ export type CustomerPreview = {
 
 export const customerOrderStatusLabels: Record<CustomerOrder['state'], string> = {
   PENDING_PAYMENT: 'Chờ thanh toán',
+  CANCELING: 'Đang kiểm tra hủy đơn',
+  CANCELED: 'Đã hủy',
   PAID: 'Đã thanh toán',
   PROCESSING: 'Đang xử lý',
   DELIVERED: 'Đã giao',
@@ -52,8 +54,11 @@ export function customerOrderState(r: {
   payment_state: string;
   purchase_state: string;
   fulfillment_state: string;
+  intent_status?: string;
 }): CustomerOrder['state'] {
-  return r.payment_state === 'PAYMENT_EXPIRED'
+  return customerOrderPaymentState(r.payment_state,r.intent_status) === 'PAYMENT_CANCELED' ? 'CANCELED'
+    : r.payment_state === 'PAYMENT_CANCELING' ? 'CANCELING'
+    : r.payment_state === 'PAYMENT_EXPIRED'
     ? 'EXPIRED'
     : r.payment_state !== 'PAID' && r.payment_state !== 'PENDING_PAYMENT'
       ? 'ATTENTION'
@@ -67,6 +72,10 @@ export function customerOrderState(r: {
             : r.purchase_state === 'NOT_QUEUED'
               ? 'PAID'
               : 'PROCESSING';
+}
+/** Preserve historical DB rows where old cancellation was projected as expiry. */
+export function customerOrderPaymentState(paymentState: string, intentStatus?: string): string {
+  return paymentState!=='PAID' && intentStatus==='CANCELED' ? 'PAYMENT_CANCELED' : paymentState;
 }
 export type CustomerOrderWebView = {
   publicCode: string;
@@ -91,4 +100,7 @@ export type CustomerOrderWebView = {
   refundStatus: import('./admin.js').RefundRequestStatus | null;
   refundConsiderationAmountVnd: number | null;
   canRequestRefund: boolean;
+  canCancel: boolean;
+  canceledAt: string | null;
+  cancellationReason?: string | null;
 };

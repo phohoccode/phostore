@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
-import { CustomerRepository, type CustomerRepositoryOptions } from '@sumistore/customer';
+import { CustomerRepository, customerCancellationColumns, type CustomerRepositoryOptions } from '@sumistore/customer';
 import type {
   AdminPaymentListItem,
   PaymentView,
@@ -12,7 +12,7 @@ import type {
   AdminPaymentDetail,
   PaymentEventSummary,
 } from '@sumistore/contracts';
-import { BOT_SUPPORT_TEXT } from '@sumistore/contracts';
+import { BOT_SUPPORT_TEXT, customerCancellationPolicy } from '@sumistore/contracts';
 import {
   DisabledQrPayosPort,
   LiveQrPayosAdapter,
@@ -58,9 +58,11 @@ export class PaymentWebhookVerificationError extends PaymentError {
 }
 type Row = QueryResultRow;
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+export const paymentIntentStatusSql = `(CASE WHEN i.status='PENDING' AND i.cancellation_state<>'NONE' THEN 'CANCEL_PENDING' ELSE i.status END)`;
+const paymentIntentStatus = (r: Row): PaymentStatus => r.status==='PENDING' && r.cancellation_state!=='NONE' ? 'CANCEL_PENDING' : r.status as PaymentStatus;
 export const websiteCheckoutOwner = (checkoutKey: string) =>
   `web:${hash(checkoutKey).slice(0, 48)}`;
-const select = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,p.payos_payment_link_id,p.provider_transaction_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
+const select = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
 const PAYMENT_REVIEW_SQL = `(i.status='PAYMENT_REVIEW' OR (i.status='FAILED' AND o.refund_state<>'REFUNDED' AND NOT EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='RESOLVED')))`;
 const adminSelect = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.customer_id,o.refund_state,p.payos_order_code,p.payos_payment_link_id,p.provider_transaction_id,p.provider_event_id,p.received_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,inbox.inbox_exists,inbox.signature_verified,inbox.processed_at AS inbox_processed_at,review_ev.kind AS review_event_kind,(${PAYMENT_REVIEW_SQL}) AS needs_review FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN LATERAL (SELECT true AS inbox_exists,e.signature_verified,e.processed_at FROM payment_event_inbox e WHERE (p.provider_event_id IS NOT NULL AND e.event_key=p.provider_event_id) OR e.intent_id=i.id ORDER BY e.signature_verified DESC,e.processed_at DESC NULLS LAST,e.received_at DESC LIMIT 1) inbox ON true LEFT JOIN LATERAL (SELECT pe.kind FROM payment_events pe WHERE pe.intent_id=i.id AND pe.next_status='PAYMENT_REVIEW' ORDER BY pe.created_at DESC,pe.id DESC LIMIT 1) review_ev ON true`;
 function maskTelegramId(value: string | null): string | null {
@@ -297,6 +299,7 @@ export class PaymentEngine {
   }
   private view(r: Row): PaymentView {
     const reconciliationRequired =
+      (r.status==='PENDING' && ['PENDING','UNKNOWN','REJECTED'].includes(r.cancellation_state)) ||
       r.status === 'CREATE_UNKNOWN' ||
       r.status === 'PAYMENT_REVIEW' ||
       (r.status === 'PENDING' && r.create_outcome === 'UNKNOWN');
@@ -308,7 +311,10 @@ export class PaymentEngine {
       quantity: Number(r.quantity),
       amountVnd: Number(r.total_snapshot_vnd),
       expiresAt: new Date(r.payment_expires_at).toISOString(),
-      status: r.status as PaymentStatus,
+      status: paymentIntentStatus(r),
+      cancellationState: r.cancellation_state,
+      canceledAt: r.canceled_at ? new Date(r.canceled_at).toISOString() : null,
+      cancellationReason: r.cancellation_reason ?? null,
       mode: r.mode,
       policy: r.sales_channel === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
       ...(reconciliationRequired
@@ -441,6 +447,7 @@ export class PaymentEngine {
           await c.query(
             `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND
               ((i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND o.payment_expires_at>$5) OR
+               (i.status='PENDING' AND i.cancellation_state<>'NONE') OR
                i.status='PAYMENT_REVIEW' OR
                (i.status<>'PAID' AND i.create_outcome IN ('RESERVED','UNKNOWN','ALREADY_EXISTS','NEEDS_MANUAL_RECONCILIATION')))
               ORDER BY i.created_at DESC LIMIT 1`,
@@ -934,6 +941,7 @@ export class PaymentEngine {
   async qr(token: string, user: string): Promise<string | null> {
     const r = await this.owned(token, user);
     return r.status === 'PENDING' &&
+      r.cancellation_state === 'NONE' &&
       r.create_outcome !== 'UNKNOWN' &&
       new Date(r.payment_expires_at) > this.now() &&
       r.qr_payload
@@ -945,6 +953,7 @@ export class PaymentEngine {
       const rows = (
         await c.query(
           `${select} WHERE i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING')
+            AND i.cancellation_state='NONE'
             AND NOT (i.mode='LIVE' AND i.status IN ('CREATE_PENDING','CREATE_UNKNOWN'))
             AND o.payment_expires_at<=$1 FOR UPDATE OF i,o,p SKIP LOCKED LIMIT 100`,
           [this.now()],
@@ -967,6 +976,10 @@ export class PaymentEngine {
   }
   async check(token: string, user: string): Promise<PaymentView> {
     const r = await this.owned(token, user);
+    if (['PENDING','UNKNOWN'].includes(r.cancellation_state)) {
+      await this.recoverCancellation(String(r.id));
+      return this.status(token, user);
+    }
     if (this.mode() === 'LIVE' && ['CREATE_PENDING', 'CREATE_UNKNOWN'].includes(r.status))
       return this.reconcileCreate(token, user);
     if (['PAID', 'PAYMENT_REVIEW', 'FAILED', 'EXPIRED', 'CANCELED'].includes(r.status))
@@ -1090,27 +1103,105 @@ export class PaymentEngine {
   }
   async cancel(token: string, user: string): Promise<PaymentView> {
     const before = await this.owned(token, user);
-    if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED', 'FAILED'].includes(before.status))
-      return this.view(before);
-    if (
-      this.mode() === 'LIVE' &&
-      (['CREATE_PENDING', 'CREATE_UNKNOWN'].includes(before.status) ||
-        !before.payos_payment_link_id)
-    )
-      return this.reconcileCreate(token, user);
-    const state = await this.provider.get(Number(before.order_code));
-    if (
-      this.mode() === 'LIVE' &&
-      (!this.remoteBindingMatches(before, state) || state.status === 'PAID')
-    )
-      return this.check(token, user);
-    await this.ingest(state, 'RECONCILE');
-    const current = await this.owned(token, user);
-    if (['PAID', 'PAYMENT_REVIEW', 'CANCELED', 'EXPIRED'].includes(current.status))
-      return this.view(current);
-    const canceled = await this.provider.cancel(Number(current.order_code));
-    await this.ingest(canceled, 'RECONCILE');
+    await this.requestCustomerOrderCancellation(user, String(before.public_code));
     return this.status(token, user);
+  }
+  /** Public codes are locators, never authority. Both immutable owner and current
+   * customer binding are checked again inside the transaction on every request. */
+  async requestCustomerOrderCancellation(user: string, publicCode: string): Promise<{
+    outcome: 'CANCELED' | 'PAID' | 'EXPIRED' | 'DENIED' | 'RECONCILE';
+  }> {
+    this.allow(user);
+    if (!/^SS[A-Z0-9]{1,32}$/.test(publicCode)) throw new PaymentError('ORDER_NOT_FOUND', 404);
+    const intent = await this.tx(async c => {
+      const r = (await c.query(`${select} WHERE o.public_code=$1 AND o.owner_telegram_snapshot=$2
+        AND (i.sales_channel='WEBSITE' OR EXISTS(SELECT 1 FROM customers cu WHERE cu.id=o.customer_id AND cu.telegram_user_id=$2))
+        AND i.mode=$3 AND i.sales_channel=$4 FOR UPDATE OF i,o,p`,
+        [publicCode,user,this.mode(),this.channel()])).rows[0];
+      if (!r) throw new PaymentError('ORDER_NOT_FOUND',404);
+      const policy = customerCancellationPolicy(r, this.now());
+      if (policy === 'ALLOW') {
+        await c.query("UPDATE payment_intents SET cancellation_state='PENDING',cancellation_requested_at=now() WHERE id=$1",[r.id]);
+        await c.query("UPDATE orders SET payment_state='PAYMENT_CANCELING' WHERE id=$1",[r.order_id]);
+        await this.audit(c,r.id,`cancel-request:${r.id}`,'CUSTOMER_CANCEL_REQUESTED',r.status,r.status);
+      }
+      return {id:String(r.id), token:String(r.callback_token), status:String(r.status), policy, recover:policy==='ALLOW' || ['PENDING','UNKNOWN'].includes(r.cancellation_state)};
+    });
+    if (intent.recover) await this.recoverCancellation(intent.id);
+    else if (intent.policy==='RECONCILE' && this.mode()==='LIVE' && ['CREATE_PENDING','CREATE_UNKNOWN'].includes(intent.status))
+      await this.reconcileCreate(intent.token,user);
+    const r = (await this.pool.query(`${select} WHERE i.id=$1`,[intent.id])).rows[0]!;
+    return {outcome:r.status==='PAID' ? 'PAID' : r.status==='CANCELED' ? 'CANCELED' : r.status==='EXPIRED' ? 'EXPIRED'
+      : intent.policy==='DENY' && !intent.recover && r.status!=='PAYMENT_REVIEW' && r.payment_state!=='PAYMENT_RECONCILING' ? 'DENIED' : 'RECONCILE'};
+  }
+  /** Durable lease shared by Local/VPS. A retry always GETs the same bound link
+   * before considering another cancel; never creates a payment or changes codes. */
+  private async recoverCancellation(id: string): Promise<void> {
+    const lease = randomUUID();
+    const claim = await this.tx(async c => {
+      const r = (await c.query(`${select} WHERE i.id=$1 AND i.mode=$2 AND i.sales_channel=$3 FOR UPDATE OF i,o,p`,[id,this.mode(),this.channel()])).rows[0];
+      if (!r || !['PENDING','UNKNOWN'].includes(r.cancellation_state) || r.status!=='PENDING' ||
+        (r.cancellation_lease_until && new Date(r.cancellation_lease_until)>this.now())) return null;
+      if (r.cancellation_attempts>=10) {
+        await c.query("UPDATE payment_intents SET cancellation_state='REJECTED',create_outcome='UNKNOWN',cancellation_lease_token=NULL,cancellation_lease_until=NULL WHERE id=$1",[id]);
+        await c.query("UPDATE orders SET payment_state='PAYMENT_RECONCILING' WHERE id=$1 AND payment_state='PAYMENT_CANCELING'",[r.order_id]);
+        await this.audit(c,id,`cancel-review:${id}`,'CANCEL_REQUIRES_REVIEW',r.status,r.status);
+        return null;
+      }
+      await c.query("UPDATE payment_intents SET cancellation_lease_token=$2,cancellation_lease_until=$3,cancellation_attempts=cancellation_attempts+1 WHERE id=$1",
+        [id,lease,new Date(this.now().getTime()+90_000)]);
+      return r;
+    });
+    if (!claim) return;
+    try {
+      let fact = await this.provider.get(Number(claim.order_code));
+      if (!this.cancellationBindingMatches(claim,fact)) throw new Error('CANCEL_BINDING_UNPROVEN');
+      if (fact.status==='PENDING') {
+        // Recheck after GET: an independently processed webhook may already own
+        // the order. Do not hold a database transaction during network calls.
+        const safe = await this.tx(async c => {
+          const r = (await c.query(`${select} WHERE i.id=$1 FOR UPDATE OF i,o,p`,[id])).rows[0]!;
+          return r.cancellation_lease_token===lease && r.status==='PENDING' &&
+            r.payment_state==='PAYMENT_CANCELING' && r.purchase_state==='NOT_QUEUED' &&
+            r.fulfillment_state==='NOT_READY' && r.refund_state==='NONE' &&
+            r.provider_status==='PENDING' && !r.provider_transaction_id && !r.cancellation_blocked;
+        });
+        if (!safe) throw new Error('CANCEL_STATE_CHANGED');
+        fact = await this.provider.cancel(Number(claim.order_code));
+        if (!this.cancellationBindingMatches(claim,fact)) throw new Error('CANCEL_BINDING_UNPROVEN');
+      }
+      if (fact.status==='PAID' && this.mode()==='LIVE') {
+        // GET/cancel cannot authenticate settlement. Keep the signed-webhook
+        // path eligible and hide payment instructions until it arrives.
+        throw new Error('VERIFIED_PAYMENT_WEBHOOK_REQUIRED');
+      }
+      if (!['CANCELED','EXPIRED','PAID'].includes(fact.status)) throw new Error('CANCEL_NOT_CONFIRMED');
+      await this.ingest(fact,'RECONCILE');
+    } catch (error) {
+      const diagnostics = error instanceof PayosProviderError ? error.diagnostics : undefined;
+      this.log('warn',{service:'payments',event:'payment.cancel.deferred',intentId:id,
+        ...(diagnostics ? {failureCategory:diagnostics.failureCategory,providerCode:diagnostics.providerCode,httpStatus:diagnostics.httpStatus} : {}),
+        reconciliationNeeded:true},'Cancellation not confirmed');
+      // If the provider succeeded but storage failed, this durable request
+      // survives. Recovery sees CANCELED on its next GET and commits once.
+      await this.pool.query("UPDATE payment_intents SET cancellation_state='UNKNOWN',cancellation_lease_token=NULL,cancellation_lease_until=$3 WHERE id=$1 AND cancellation_lease_token=$2 AND status='PENDING'",
+        [id,lease,new Date(this.now().getTime()+30_000)]).catch(()=>{});
+    }
+  }
+  private cancellationBindingMatches(r: Row, fact: PayosFact) {
+    return Number(r.order_code)===fact.orderCode && r.payos_payment_link_id===fact.linkId &&
+      (fact.status==='PAID' || fact.amount===0) &&
+      fact.currency==='VND' && (this.mode()==='LIVE' ? this.remoteBindingMatches(r,fact)
+        : fact.linkAmount===undefined || fact.linkAmount===Number(r.total_snapshot_vnd));
+  }
+  async recoverCancellations(limit=10): Promise<number> {
+    if (!Number.isInteger(limit) || limit<1 || limit>100) throw new PaymentError('INVALID_RECOVERY_LIMIT');
+    if (!this.enabled) return 0;
+    const rows = (await this.pool.query(`SELECT id FROM payment_intents WHERE mode=$1 AND sales_channel=$2
+      AND cancellation_state IN ('PENDING','UNKNOWN') AND status='PENDING'
+      AND (cancellation_lease_until IS NULL OR cancellation_lease_until<=$3) ORDER BY updated_at,id LIMIT $4`,[this.mode(),this.channel(),this.now(),limit])).rows;
+    for (const r of rows) await this.recoverCancellation(String(r.id));
+    return rows.length;
   }
   async webhook(body: unknown) {
     let fact: PayosFact;
@@ -1257,12 +1348,14 @@ export class PaymentEngine {
           Number(e.link_amount) !== Number(r.total_snapshot_vnd)
         )
           reason = 'AMOUNT_MISMATCH';
-        else if (e.remote_status === 'PAYMENT_REVIEW') reason = 'PROVIDER_REVIEW';
+        else if (e.remote_status === 'PAYMENT_REVIEW' ||
+          (['CANCELED','EXPIRED'].includes(e.remote_status) && Number(e.amount)!==0)) reason = 'PROVIDER_REVIEW';
         else if (
           e.remote_status === 'PAID' &&
           r.status !== 'PAID' &&
           (new Date(r.payment_expires_at) <= this.now() ||
-            ['EXPIRED', 'CANCELED', 'FAILED', 'PAYMENT_REVIEW'].includes(r.status))
+            ['EXPIRED', 'FAILED', 'PAYMENT_REVIEW'].includes(r.status) ||
+            (r.status==='CANCELED' && !r.cancellation_requested_at))
         )
           reason = 'LATE_OR_CLOSED_PAYMENT';
         if (e.remote_status === 'PAID') {
@@ -1285,7 +1378,7 @@ export class PaymentEngine {
             next = 'PAYMENT_REVIEW';
             await c.query("UPDATE payment_intents SET status='PAYMENT_REVIEW' WHERE id=$1", [r.id]);
             await c.query(
-              "UPDATE orders SET payment_state='PAYMENT_RECONCILING' WHERE id=$1 AND payment_state IN ('PENDING_PAYMENT','PAYMENT_EXPIRED','PAYMENT_MISMATCH')",
+              "UPDATE orders SET payment_state='PAYMENT_RECONCILING' WHERE id=$1 AND payment_state IN ('PENDING_PAYMENT','PAYMENT_CANCELING','PAYMENT_CANCELED','PAYMENT_EXPIRED','PAYMENT_MISMATCH')",
               [r.order_id],
             );
             await c.query(
@@ -1300,9 +1393,9 @@ export class PaymentEngine {
             "UPDATE payments SET status='PAID',provider_transaction_id=$2,provider_event_id=$3,payos_payment_link_id=COALESCE(payos_payment_link_id,$4),received_at=now() WHERE id=$1",
             [r.payment_id, e.reference, e.event_key, e.link_id],
           );
-          await c.query("UPDATE payment_intents SET status='PAID' WHERE id=$1", [r.id]);
+          await c.query("UPDATE payment_intents SET status='PAID',cancellation_state=CASE WHEN cancellation_state<>'NONE' THEN 'REJECTED' ELSE 'NONE' END,cancellation_lease_until=NULL,cancellation_lease_token=NULL WHERE id=$1", [r.id]);
           await c.query(
-            "UPDATE orders SET payment_state='PAID' WHERE id=$1 AND payment_state='PENDING_PAYMENT'",
+            "UPDATE orders SET payment_state='PAID',canceled_at=NULL,cancellation_reason=NULL WHERE id=$1 AND payment_state IN ('PENDING_PAYMENT','PAYMENT_CANCELING','PAYMENT_CANCELED','PAYMENT_RECONCILING')",
             [r.order_id],
           );
           await c.query(
@@ -1315,16 +1408,18 @@ export class PaymentEngine {
           ['PENDING', 'CREATE_PENDING', 'CREATE_UNKNOWN'].includes(r.status)
         ) {
           next = e.remote_status as PaymentStatus;
-          await c.query('UPDATE payment_intents SET status=$2 WHERE id=$1', [r.id, next]);
+          await c.query("UPDATE payment_intents SET status=$2,cancellation_state=CASE WHEN $2='CANCELED' THEN 'CONFIRMED' WHEN cancellation_state<>'NONE' THEN 'REJECTED' ELSE 'NONE' END,cancellation_lease_until=NULL,cancellation_lease_token=NULL WHERE id=$1", [r.id, next]);
           await c.query(
-            "UPDATE orders SET payment_state='PAYMENT_EXPIRED' WHERE id=$1 AND payment_state='PENDING_PAYMENT'",
-            [r.order_id],
+            `UPDATE orders SET payment_state=$2,canceled_at=CASE WHEN $2='PAYMENT_CANCELED' THEN now() ELSE NULL END,
+            cancellation_reason=CASE WHEN $2='PAYMENT_CANCELED' THEN $3 ELSE NULL END
+            WHERE id=$1 AND payment_state IN ('PENDING_PAYMENT','PAYMENT_CANCELING')`,
+            [r.order_id,next==='CANCELED' ? 'PAYMENT_CANCELED' : 'PAYMENT_EXPIRED', r.cancellation_requested_at ? 'CUSTOMER_REQUEST' : 'PROVIDER_CANCELED'],
           );
           await c.query("UPDATE payments SET status=$2 WHERE id=$1 AND status='PENDING'", [
             r.payment_id,
             next === 'CANCELED' ? 'CANCELLED' : 'EXPIRED',
           ]);
-          await this.notice(c, r.id, next);
+          if (!(next==='CANCELED' && r.cancellation_requested_at)) await this.notice(c, r.id, next);
         }
         await this.audit(
           c,
@@ -1430,7 +1525,7 @@ export class PaymentEngine {
       quantity: Number(r.quantity),
       amountVnd: Number(r.total_snapshot_vnd),
       expiresAt: new Date(r.payment_expires_at).toISOString(),
-      status: r.status as PaymentStatus,
+      status: paymentIntentStatus(r),
       mode: r.mode,
       policy: r.sales_channel === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
       ...(r.transfer_description ? { transferDescription: String(r.transfer_description) } : {}),
@@ -1489,7 +1584,7 @@ export class PaymentEngine {
     const search = query.search?.trim() || null;
     const pattern = search ? `%${search}%` : null;
     const attentionOnly = Boolean(query.attentionOnly);
-    const whereSql = `WHERE ($1::text IS NULL OR i.status=$1) AND (NOT $2::boolean OR ${PAYMENT_REVIEW_SQL}) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,'') ILIKE $3 OR i.order_code::text ILIKE $3)`;
+    const whereSql = `WHERE ($1::text IS NULL OR ${paymentIntentStatusSql}=$1) AND (NOT $2::boolean OR ${PAYMENT_REVIEW_SQL}) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,'') ILIKE $3 OR i.order_code::text ILIKE $3)`;
     const rows = (
       await this.pool.query(
         `${adminSelect.replace('SELECT i.*', 'SELECT count(*) OVER()::int total_count,i.*')} ${whereSql} ORDER BY i.created_at DESC,i.id LIMIT $4 OFFSET $5`,

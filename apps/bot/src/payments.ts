@@ -30,6 +30,7 @@ const labels = {
   CREATE_PENDING: 'Đang chuẩn bị',
   CREATE_UNKNOWN: 'Chưa rõ kết quả tạo QR; cần kiểm tra',
   PENDING: 'Chờ thanh toán',
+  CANCEL_PENDING: 'Đang kiểm tra hủy đơn',
   PAID: 'Đã thanh toán, đang chờ xử lý',
   EXPIRED: 'Hết hạn',
   CANCELED: 'Đã hủy',
