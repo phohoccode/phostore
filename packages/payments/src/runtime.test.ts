@@ -17,6 +17,12 @@ const env = {
   BOT_TEST_USER_IDS: '101',
   PAYMENT_LINK_TTL_SECONDS: 900,
   SALES_MAINTENANCE: true,
+  LIVE_READ_ONLY_CONSENT: true,
+  SUMISTORE_PARTNER_API_KEY: 'fixture-supplier-key',
+  SUMISTORE_BASE_URL: 'https://sumistore.me',
+  SUMISTORE_REQUEST_TIMEOUT_MS: 1000,
+  SUMISTORE_MAX_RETRIES: 0,
+  SUMISTORE_MIN_INTERVAL_MS: 0,
 };
 // Factory initialization must never query a DB or call the provider.
 const pool = {} as Pool;
@@ -77,4 +83,26 @@ test('live configuration failures disable both channels and TEST still requires 
       ),
     /PAYMENT_TEST_GATE_REQUIRED/,
   );
+});
+
+test('live factory reports safe names for every missing production prerequisite', () => {
+  const runtime = createPaymentRuntime(
+    pool,
+    {
+      ...env,
+      PAYOS_API_KEY: '',
+      PAYMENT_RETURN_URL: undefined,
+      LIVE_READ_ONLY_CONSENT: false,
+      SUMISTORE_PARTNER_API_KEY: undefined,
+    },
+    { channel: 'TELEGRAM_QR', customer },
+  );
+  assert.equal(runtime.reason, 'PAYMENT_CONFIGURATION_UNAVAILABLE');
+  assert.deepEqual(runtime.missing, [
+    'PAYOS_API_KEY',
+    'PAYMENT_RETURN_URL',
+    'LIVE_READ_ONLY_CONSENT',
+    'SUMISTORE_PARTNER_API_KEY',
+  ]);
+  assert.equal(runtime.engine.enabled, false);
 });

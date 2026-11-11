@@ -358,6 +358,12 @@ test('runtime factory wires live payOS for both channels while preserving Telegr
     BOT_TEST_USER_IDS: '',
     PAYMENT_LINK_TTL_SECONDS: 900,
     SALES_MAINTENANCE: false,
+    LIVE_READ_ONLY_CONSENT: true,
+    SUMISTORE_PARTNER_API_KEY: 'isolated-supplier-key',
+    SUMISTORE_BASE_URL: 'https://sumistore.me',
+    SUMISTORE_REQUEST_TIMEOUT_MS: 1000,
+    SUMISTORE_MAX_RETRIES: 0,
+    SUMISTORE_MIN_INTERVAL_MS: 0,
   };
   const customer = {
     callbackSecret: 'runtime-quantity-test-secret-at-least-32',

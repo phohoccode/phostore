@@ -326,11 +326,20 @@ export class MockSumistoreClient implements SupplierAdapter {
 export const supplierProductShape = z.record(z.unknown());
 export type SupplierProduct = z.infer<typeof supplierProductShape>;
 
+export type SupplierAdapterEnv = {
+  LIVE_READ_ONLY_CONSENT?: string | boolean | undefined;
+  SUMISTORE_PARTNER_API_KEY?: string | undefined;
+  SUMISTORE_BASE_URL?: string | undefined;
+  SUMISTORE_REQUEST_TIMEOUT_MS?: string | number | undefined;
+  SUMISTORE_MAX_RETRIES?: string | number | undefined;
+  SUMISTORE_MIN_INTERVAL_MS?: string | number | undefined;
+};
+
 export function createSupplierAdapter(
-  env: NodeJS.ProcessEnv = process.env,
+  env: SupplierAdapterEnv = process.env,
   fetchImpl?: FetchLike,
 ): SumistoreClient {
-  if (env.LIVE_READ_ONLY_CONSENT?.toLowerCase() !== 'true')
+  if (String(env.LIVE_READ_ONLY_CONSENT ?? '').toLowerCase() !== 'true')
     throw new Error('Live read-only calls require LIVE_READ_ONLY_CONSENT=true');
   if (!env.SUMISTORE_PARTNER_API_KEY || /^replace_me/i.test(env.SUMISTORE_PARTNER_API_KEY))
     throw new Error('SUMISTORE_PARTNER_API_KEY is missing');

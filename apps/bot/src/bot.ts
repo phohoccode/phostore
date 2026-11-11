@@ -589,6 +589,13 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         );
         await showPayment(ctx, options.payments, payment, false, phaseFor(ctx));
       } catch (error) {
+        console.warn(
+          JSON.stringify({
+            service: 'bot',
+            code: 'PAYMENT_CHECKOUT_FAILED',
+            reason: error instanceof PaymentError ? error.code : 'UNKNOWN',
+          }),
+        );
         if (error instanceof PaymentError && error.code === 'QUOTE_CHANGED') {
           const latest = await repository.product(product.id);
           if (latest?.canPreview)

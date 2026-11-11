@@ -127,10 +127,21 @@ try {
                   ).issueLinks(owner, codes),
               }
             : {}),
-          payments: createPaymentRuntime(pool, env, {
-            channel: 'TELEGRAM_QR',
-            customer: customerOptions,
-          }).engine,
+          payments: (() => {
+            const paymentRuntime = createPaymentRuntime(pool!, env, {
+              channel: 'TELEGRAM_QR',
+              customer: customerOptions,
+            });
+            if (paymentRuntime.reason)
+              console.log(
+                JSON.stringify({
+                  service: 'bot',
+                  paymentStatus: paymentRuntime.reason,
+                  ...(paymentRuntime.missing ? { missing: paymentRuntime.missing } : {}),
+                }),
+              );
+            return paymentRuntime.engine;
+          })(),
         }
       : {}),
     content: {

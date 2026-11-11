@@ -27,6 +27,7 @@ import {
   createSupplierAdapter,
   LiveCatalogSource,
   SupplierAvailabilityService,
+  type SupplierAdapterEnv,
   type AvailabilityResult,
 } from '@sumistore/sumistore';
 export type { PaymentView } from '@sumistore/contracts';
@@ -925,10 +926,16 @@ export class PaymentEngine {
   }
 }
 
-export function createStockPreflight(pool: Pool, customer: CustomerRepositoryOptions) {
+export function createStockPreflight(
+  pool: Pool,
+  customer: CustomerRepositoryOptions,
+  supplierEnv: SupplierAdapterEnv = process.env,
+) {
   let service: SupplierAvailabilityService | undefined;
   try {
-    service = new SupplierAvailabilityService(new LiveCatalogSource(createSupplierAdapter()));
+    service = new SupplierAvailabilityService(
+      new LiveCatalogSource(createSupplierAdapter(supplierEnv)),
+    );
   } catch {
     /* Missing read consent fails closed at checkout. */
   }
@@ -959,39 +966,93 @@ export function createStockPreflight(pool: Pool, customer: CustomerRepositoryOpt
     return result;
   };
 }
+
+type PaymentRuntimeEnv = {
+  PAYMENT_RUNTIME_MODE: 'disabled' | 'test' | 'live';
+  PAYOS_CLIENT_ID?: string | undefined;
+  PAYOS_API_KEY?: string | undefined;
+  PAYOS_CHECKSUM_KEY?: string | undefined;
+  PAYOS_BASE_URL: string;
+  PAYOS_REQUEST_TIMEOUT_MS: number;
+  PAYOS_MAX_RETRIES: number;
+  PAYMENT_RETURN_URL?: string | undefined;
+  PAYMENT_CANCEL_URL?: string | undefined;
+  BOT_TEST_MODE: boolean;
+  BOT_TEST_USER_IDS: string;
+  PAYMENT_LINK_TTL_SECONDS: number;
+  SALES_MAINTENANCE: boolean;
+  LIVE_READ_ONLY_CONSENT?: boolean | undefined;
+  SUMISTORE_PARTNER_API_KEY?: string | undefined;
+  SUMISTORE_BASE_URL?: string | undefined;
+  SUMISTORE_REQUEST_TIMEOUT_MS?: number | undefined;
+  SUMISTORE_MAX_RETRIES?: number | undefined;
+  SUMISTORE_MIN_INTERVAL_MS?: number | undefined;
+};
+
+/** Safe names only; values and provider responses are never included. */
+export function livePaymentConfigurationIssues(env: PaymentRuntimeEnv): string[] {
+  const issues: string[] = [];
+  const credentials: [string, string | undefined][] = [
+    ['PAYOS_CLIENT_ID', env.PAYOS_CLIENT_ID],
+    ['PAYOS_API_KEY', env.PAYOS_API_KEY],
+    ['PAYOS_CHECKSUM_KEY', env.PAYOS_CHECKSUM_KEY],
+  ];
+  for (const [name, value] of credentials)
+    if (!value || /^(replace_me|placeholder|<)/i.test(value)) issues.push(name);
+
+  try {
+    const url = new URL(env.PAYOS_BASE_URL ?? '');
+    if (url.protocol !== 'https:' || url.username || url.password) issues.push('PAYOS_BASE_URL');
+  } catch {
+    issues.push('PAYOS_BASE_URL');
+  }
+  for (const [name, value] of [
+    ['PAYMENT_RETURN_URL', env.PAYMENT_RETURN_URL],
+    ['PAYMENT_CANCEL_URL', env.PAYMENT_CANCEL_URL],
+  ] as const) {
+    try {
+      const url = new URL(value ?? '');
+      if (
+        url.protocol !== 'https:' ||
+        url.username ||
+        url.password ||
+        url.hostname.endsWith('.invalid')
+      )
+        issues.push(name);
+    } catch {
+      issues.push(name);
+    }
+  }
+  if (env.LIVE_READ_ONLY_CONSENT !== true) issues.push('LIVE_READ_ONLY_CONSENT');
+  if (
+    !env.SUMISTORE_PARTNER_API_KEY ||
+    /^(replace_me|placeholder|<)/i.test(env.SUMISTORE_PARTNER_API_KEY)
+  )
+    issues.push('SUMISTORE_PARTNER_API_KEY');
+  if (
+    env.SUMISTORE_BASE_URL &&
+    env.SUMISTORE_BASE_URL.replace(/\/$/, '') !== 'https://sumistore.me'
+  )
+    issues.push('SUMISTORE_BASE_URL');
+  return [...new Set(issues)];
+}
+
 export function createPaymentRuntime(
   pool: Pool,
-  env: {
-    PAYMENT_RUNTIME_MODE: 'disabled' | 'test' | 'live';
-    PAYOS_CLIENT_ID?: string | undefined;
-    PAYOS_API_KEY?: string | undefined;
-    PAYOS_CHECKSUM_KEY?: string | undefined;
-    PAYOS_BASE_URL: string;
-    PAYOS_REQUEST_TIMEOUT_MS: number;
-    PAYOS_MAX_RETRIES: number;
-    PAYMENT_RETURN_URL?: string | undefined;
-    PAYMENT_CANCEL_URL?: string | undefined;
-    BOT_TEST_MODE: boolean;
-    BOT_TEST_USER_IDS: string;
-    PAYMENT_LINK_TTL_SECONDS: number;
-    SALES_MAINTENANCE: boolean;
-  },
+  env: PaymentRuntimeEnv,
   options: { channel: 'TELEGRAM_QR' | 'WEBSITE'; customer: CustomerRepositoryOptions },
 ) {
-  const common = {
+  const commonBase = {
     ...options,
     botTestMode: env.BOT_TEST_MODE,
     testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
     ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
     salesMaintenance: env.SALES_MAINTENANCE,
-    ...(env.PAYMENT_RUNTIME_MODE === 'live'
-      ? { supplierPreflight: createStockPreflight(pool, options.customer) }
-      : {}),
   };
   if (env.PAYMENT_RUNTIME_MODE === 'test' && options.channel === 'WEBSITE')
     return {
       engine: new PaymentEngine(pool, new DisabledQrPayosPort(), {
-        ...common,
+        ...commonBase,
         enabled: false,
         mode: 'LIVE',
         testMode: false,
@@ -1001,7 +1062,7 @@ export function createPaymentRuntime(
   if (env.PAYMENT_RUNTIME_MODE === 'test')
     return {
       engine: new PaymentEngine(pool, new SyntheticQrProvider(), {
-        ...common,
+        ...commonBase,
         enabled: true,
         mode: 'TEST',
         testMode: true,
@@ -1010,10 +1071,19 @@ export function createPaymentRuntime(
     };
   let reason = 'PAYMENT_DISABLED';
   if (env.PAYMENT_RUNTIME_MODE === 'live') {
+    const issues = livePaymentConfigurationIssues(env);
+    if (issues.length)
+      return {
+        engine: new PaymentEngine(pool, new DisabledQrPayosPort(), {
+          ...commonBase,
+          enabled: false,
+          mode: 'LIVE',
+          testMode: false,
+        }),
+        reason: 'PAYMENT_CONFIGURATION_UNAVAILABLE',
+        missing: issues,
+      };
     try {
-      const credentials = [env.PAYOS_CLIENT_ID, env.PAYOS_API_KEY, env.PAYOS_CHECKSUM_KEY];
-      if (credentials.some((value) => !value || /^(replace_me|placeholder|<)/i.test(value)))
-        throw new Error('PAYOS_CREDENTIALS_UNAVAILABLE');
       const provider = new LiveQrPayosAdapter(
         liveSdk({
           clientId: env.PAYOS_CLIENT_ID!,
@@ -1027,7 +1097,15 @@ export function createPaymentRuntime(
       );
       return {
         engine: new PaymentEngine(pool, provider, {
-          ...common,
+          ...commonBase,
+          supplierPreflight: createStockPreflight(pool, options.customer, {
+            LIVE_READ_ONLY_CONSENT: env.LIVE_READ_ONLY_CONSENT,
+            SUMISTORE_PARTNER_API_KEY: env.SUMISTORE_PARTNER_API_KEY,
+            SUMISTORE_BASE_URL: env.SUMISTORE_BASE_URL,
+            SUMISTORE_REQUEST_TIMEOUT_MS: env.SUMISTORE_REQUEST_TIMEOUT_MS,
+            SUMISTORE_MAX_RETRIES: env.SUMISTORE_MAX_RETRIES,
+            SUMISTORE_MIN_INTERVAL_MS: env.SUMISTORE_MIN_INTERVAL_MS,
+          }),
           enabled: true,
           mode: 'LIVE',
           testMode: false,
@@ -1042,7 +1120,7 @@ export function createPaymentRuntime(
   }
   return {
     engine: new PaymentEngine(pool, new DisabledQrPayosPort(), {
-      ...common,
+      ...commonBase,
       enabled: false,
       mode: 'LIVE',
       testMode: false,

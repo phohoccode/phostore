@@ -29,7 +29,7 @@ function configured(name: string, options: { required?: boolean; placeholder?: b
   add(name, 'CONFIGURED', 'set');
 }
 
-function configuredUrl(name: string, required: boolean) {
+function configuredUrl(name: string, required: boolean, httpsOnly = false) {
   const value = env[name]?.trim();
   if (!value)
     return add(name, required ? 'INVALID' : 'MISSING', required ? 'required' : 'not set', required);
@@ -38,8 +38,11 @@ function configuredUrl(name: string, required: boolean) {
     if (url.username || url.password || url.search || url.hash)
       return add(name, 'INVALID', 'credentials/query are not allowed', required);
     if (
-      url.protocol !== 'https:' &&
-      !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))
+      (httpsOnly && url.protocol !== 'https:') ||
+      (!httpsOnly &&
+        url.protocol !== 'https:' &&
+        !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))) ||
+      url.hostname.endsWith('.invalid')
     )
       return add(name, 'INVALID', 'HTTPS is required outside local development', required);
     add(name, 'CONFIGURED', `${url.protocol}//${url.hostname}`);
@@ -193,6 +196,36 @@ else if (paymentMode === 'live') {
   configured('PAYOS_CLIENT_ID', { required: true, placeholder: true });
   configured('PAYOS_API_KEY', { required: true, placeholder: true });
   configured('PAYOS_CHECKSUM_KEY', { required: true, placeholder: true });
+  const payosBase = env.PAYOS_BASE_URL?.trim();
+  if (!payosBase) add('PAYOS_BASE_URL', 'INVALID', 'required for live payment', true);
+  else {
+    try {
+      const url = new URL(payosBase);
+      if (url.protocol !== 'https:' || url.username || url.password)
+        add('PAYOS_BASE_URL', 'INVALID', 'HTTPS origin without credentials required', true);
+      else add('PAYOS_BASE_URL', 'CONFIGURED', `${url.protocol}//${url.hostname}`);
+    } catch {
+      add('PAYOS_BASE_URL', 'INVALID', 'invalid URL', true);
+    }
+  }
+  configuredUrl('PAYMENT_RETURN_URL', true, true);
+  configuredUrl('PAYMENT_CANCEL_URL', true, true);
+  if (env.LIVE_READ_ONLY_CONSENT?.toLowerCase() !== 'true')
+    add(
+      'PAYMENT_LIVE_READ_ONLY_CONSENT',
+      'INVALID',
+      'LIVE_READ_ONLY_CONSENT=true is required for checkout stock verification',
+      true,
+    );
+  const supplierKey = env.SUMISTORE_PARTNER_API_KEY?.trim();
+  if (!supplierKey || /^(replace_me|placeholder|change_me)/i.test(supplierKey))
+    add(
+      'PAYMENT_SUPPLIER_PARTNER_KEY',
+      'INVALID',
+      'SUMISTORE_PARTNER_API_KEY is required for checkout stock verification',
+      true,
+    );
+  else add('PAYMENT_SUPPLIER_PARTNER_KEY', 'CONFIGURED', 'checkout stock verification enabled');
   add('PAYMENT_RUNTIME_MODE', 'CONFIGURED', 'live website payment capability');
 } else add('PAYMENT_RUNTIME_MODE', 'CONFIGURED', paymentMode);
 const purchaseMode = env.PURCHASE_RUNTIME_MODE ?? 'disabled';
