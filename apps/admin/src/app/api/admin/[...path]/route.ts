@@ -244,8 +244,9 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
     if (routeKey === 'fulfillment/reconciliation') {
       const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
       const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+      const search = searchParams.get('search') || undefined;
 
-      const data = await client.getFulfillmentReconciliation({ page, limit });
+      const data = await client.getFulfillmentReconciliation({ page, limit, search });
       return successResponse(data, requestId);
     }
 
@@ -267,7 +268,8 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       const sort = searchParams.get('sort') as 'createdAt' | 'amountVnd' | undefined;
       const direction = searchParams.get('direction') as 'asc' | 'desc' | undefined;
 
-      const data = await client.listOrders({ page, limit, status, search, from, to, sort, direction });
+      const publicCode = searchParams.get('publicCode') || undefined;
+      const data = await client.listOrders({ page, limit, status, search, publicCode, from, to, sort, direction });
       return successResponse(data, requestId);
     }
 

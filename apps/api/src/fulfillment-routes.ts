@@ -50,26 +50,34 @@ export function registerFulfillmentRoutes(app: FastifyInstance, repo: Fulfillmen
   app.get('/fulfillment', async (req, reply) => {
     const q = query.safeParse(req.query);
     if (!q.success) return invalidQuery(req, reply, q.error.issues);
+    const role = req.adminIdentity?.role === 'owner' ? 'owner' : 'admin';
     return {
-      data: await repo.list({
-        page: q.data.page,
-        limit: q.data.limit,
-        ...(q.data.status ? { status: q.data.status } : {}),
-        ...(q.data.search ? { search: q.data.search } : {}),
-      }),
+      data: await repo.list(
+        {
+          page: q.data.page,
+          limit: q.data.limit,
+          ...(q.data.status ? { status: q.data.status } : {}),
+          ...(q.data.search ? { search: q.data.search } : {}),
+        },
+        role,
+      ),
       requestId: req.id,
     };
   });
   app.get('/fulfillment/reconciliation', async (req, reply) => {
     const q = query.omit({ status: true }).safeParse(req.query);
     if (!q.success) return invalidQuery(req, reply, q.error.issues);
+    const role = req.adminIdentity?.role === 'owner' ? 'owner' : 'admin';
     return {
-      data: await repo.list({
-        page: q.data.page,
-        limit: q.data.limit,
-        attentionOnly: true,
-        ...(q.data.search ? { search: q.data.search } : {}),
-      }),
+      data: await repo.list(
+        {
+          page: q.data.page,
+          limit: q.data.limit,
+          attentionOnly: true,
+          ...(q.data.search ? { search: q.data.search } : {}),
+        },
+        role,
+      ),
       requestId: req.id,
     };
   });
@@ -82,7 +90,8 @@ export function registerFulfillmentRoutes(app: FastifyInstance, repo: Fulfillmen
     const p = z.object({ id: z.string().uuid() }).safeParse(req.params);
     if (!p.success)
       return reply.code(400).send({ error: { code: 'INVALID_ID' }, requestId: req.id });
-    return { data: await repo.detail(p.data.id), requestId: req.id };
+    const role = req.adminIdentity?.role === 'owner' ? 'owner' : 'admin';
+    return { data: await repo.detail(p.data.id, role), requestId: req.id };
   });
   for (const action of ['retry-delivery', 'manual-review'] as const) {
     app.post(`/fulfillment/:id/${action}`, async (req, reply) => {

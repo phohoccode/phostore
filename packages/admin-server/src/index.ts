@@ -103,8 +103,9 @@ export type FulfillmentQuery = {
   status?: FulfillmentStatus;
   search?: string;
 };
-export type ReconciliationQuery = { page?: number; limit?: number };
+export type ReconciliationQuery = { page?: number; limit?: number; search?: string };
 export type AdminOrderListQuery = {
+  publicCode?: string | undefined;
   page?: number;
   limit?: number;
   status?: string;

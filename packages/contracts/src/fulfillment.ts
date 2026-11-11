@@ -10,20 +10,41 @@ export type FulfillmentStatus =
   | 'DELIVERY_FAILED'
   | 'DELIVERY_UNCERTAIN';
 export type FulfillmentMode = 'TEST' | 'LIVE';
+export type FulfillmentDecisionGuidance =
+  | 'WAIT_RECONCILING_NO_RETRY'
+  | 'DELIVERY_RETRY_ONLY_NO_PURCHASE'
+  | 'PURCHASE_FAILED_PREPARE_REFUND'
+  | 'DELIVERY_UNCERTAIN_VERIFY_FIRST'
+  | 'POLICY_BLOCKED_TEST_MODE'
+  | 'NORMAL_AUTOMATIC_FLOW';
+export type FulfillmentAllowedActions = {
+  canRetryDelivery: boolean;
+  canManualReview: boolean;
+};
 export type FulfillmentView = {
   orderId: string;
   publicCode: string;
   productTitle: string;
   quantity: number;
+  amountVnd: number | null;
+  customerRef: string;
+  customerDisplay: string | null;
+  customerIdMasked: string | null;
   paymentStatus: string;
   purchaseStatus: FulfillmentStatus;
   safeReasonCode: string | null;
+  safeReasonMessage: string | null;
+  decisionGuidance: FulfillmentDecisionGuidance;
   supplierOrderRefRedacted: string | null;
   createdAt: string;
   updatedAt: string;
+  deliveredAt: string | null;
   purchaseAttemptCount: number;
   deliveryAttemptCount: number;
   needsAttention: boolean;
+  refundState: 'NONE' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
+  reconciliationCaseStatus: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | null;
+  allowedActions: FulfillmentAllowedActions;
   mode: FulfillmentMode;
 };
 export type FulfillmentEvent = {
@@ -84,5 +105,9 @@ export interface FulfillmentDataProvider {
   getFulfillment(id: string): Promise<FulfillmentDetail>;
   getFulfillmentHealth(): Promise<FulfillmentHealth>;
   getFulfillmentMetrics(): Promise<FulfillmentMetrics>;
-  getFulfillmentReconciliation(query: { page?: number; limit?: number }): Promise<FulfillmentPage>;
+  getFulfillmentReconciliation(query: {
+    page?: number;
+    limit?: number;
+    search?: string;
+  }): Promise<FulfillmentPage>;
 }

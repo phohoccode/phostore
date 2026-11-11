@@ -35,18 +35,32 @@ try {
     await expect(page.locator('tbody tr').first()).toContainText('QA-0');
   }, 'TEST_ONLY');
   await step('server search and drawer data use the actual contract', async () => {
-    await page.getByPlaceholder('Tìm mã đơn, tên sản phẩm...').fill('QA-30');
-    await page.getByRole('button', { name: 'Xem chi tiết đơn QA-30', exact: true }).click();
+    await page.getByPlaceholder('Tìm theo mã đơn, khách hàng, tên sản phẩm...').fill('QA-30');
+    const opener = page.getByRole('button', { name: 'Xem chi tiết đơn QA-30', exact: true });
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Chi tiết đơn hàng', exact: true });
+    await expect(dialog.getByRole('button', { name: 'Đóng chi tiết đơn hàng' })).toBeFocused();
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('Tab');
+      await expect.poll(() => dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    }
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press('Shift+Tab');
+      await expect.poll(() => dialog.evaluate(element => element.contains(document.activeElement))).toBe(true);
+    }
     await expect(page.getByText('Chưa có sự kiện xử lý', { exact: true })).toBeVisible();
-    await expect(page.getByText('Chưa có mã tham chiếu', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Đóng chi tiết đơn hàng' }).click();
-    await page.getByPlaceholder('Tìm mã đơn, tên sản phẩm...').fill('');
+    await expect(page.getByRole('link', { name: /Mở Vận hành đơn/ }).first()).toBeVisible();
+    await expect(page.getByText('Thử giao lại', { exact: true })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await page.getByPlaceholder('Tìm theo mã đơn, khách hàng, tên sản phẩm...').fill('');
     await qa.settle();
   }, 'TEST_ONLY');
   await step('status select and tabs stay synchronized and clear filters', async () => {
     await page.getByRole('button', { name: 'Đã giao', exact: true }).click();
     await expect(page.getByRole('combobox')).toHaveValue('DELIVERED');
-    await expect(page.getByText('Chưa có đơn hàng nào', { exact: true })).toBeVisible();
+    await expect(page.getByText('Không tìm thấy đơn hàng', { exact: true })).toBeVisible();
     await page.getByRole('combobox').selectOption('ALL');
     await expect(page.getByRole('button', { name: 'Xem chi tiết đơn QA-0', exact: true })).toBeVisible();
     await page.getByRole('combobox').selectOption('PENDING_PAYMENT');
@@ -66,6 +80,22 @@ try {
     await page.waitForTimeout(2000);
     expect(qa.report.network.length).toBe(count);
     await qa.screenshot('orders-after');
+  }, 'TEST_ONLY');
+  await step('exact public-code deep links survive refresh and reject partial matches', async () => {
+    await page.goto(qa.origin + '/orders?order=QA-3');
+    const dialog = page.getByRole('dialog', { name: 'Chi tiết đơn hàng', exact: true });
+    await expect(dialog.getByText('QA-3', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('QA-30', { exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(dialog.getByText('QA-3', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.goto(qa.origin + '/orders?order=QA-30&orderId=malformed');
+    await expect(dialog.getByText('QA-30', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.goto(qa.origin + '/orders?order=QA-');
+    await expect(page.getByText(/Không tìm thấy đơn hàng "QA-" trong hệ thống/)).toBeVisible();
+    await expect(dialog).toHaveCount(0);
   }, 'TEST_ONLY');
 } catch {
   process.exitCode = 1;

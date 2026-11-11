@@ -38,6 +38,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@sumistore/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@sumistore/customer':
         specifier: workspace:*
         version: link:../../packages/customer
@@ -435,6 +438,9 @@ importers:
 
   packages/payments:
     dependencies:
+      '@sumistore/config':
+        specifier: workspace:*
+        version: link:../config
       '@sumistore/contracts':
         specifier: workspace:*
         version: link:../contracts

@@ -1,12 +1,14 @@
-export type PaymentStatus =
-  | 'CREATE_PENDING'
-  | 'CREATE_UNKNOWN'
-  | 'PENDING'
-  | 'PAID'
-  | 'EXPIRED'
-  | 'CANCELED'
-  | 'PAYMENT_REVIEW'
-  | 'FAILED';
+export const PAYMENT_STATUSES = [
+  'CREATE_PENDING',
+  'CREATE_UNKNOWN',
+  'PENDING',
+  'PAID',
+  'EXPIRED',
+  'CANCELED',
+  'PAYMENT_REVIEW',
+  'FAILED',
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export type PaymentMode = 'TEST' | 'LIVE';
 export type PaymentPolicy = 'PLATFORM_COMPLIANCE_BLOCKED' | 'NONE';
 export type PaymentView = {
@@ -24,10 +26,24 @@ export type PaymentView = {
   qrPayload?: string;
   transferDescription?: string;
 };
-export type AdminPaymentListItem = PaymentView & {
+export type AdminPaymentListItem = Omit<PaymentView, 'token' | 'checkoutUrl' | 'qrPayload'> & {
   id: string;
+  orderId: string;
   createdAt: string;
   updatedAt: string;
+  payosOrderCode: number | null;
+  payosPaymentLinkId: string | null;
+  safeTransactionRef: string | null;
+  paidAt: string | null;
+  salesChannel: 'TELEGRAM_QR' | 'WEBSITE' | 'UNKNOWN';
+  customerRef: string;
+  customerDisplay: string | null;
+  customerIdMasked: string | null;
+  signatureVerified: boolean | null;
+  idempotentProcessed: boolean | null;
+  reconciliationReason: string | null;
+  refundState: 'NONE' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
+  needsReview: boolean;
 };
 export type PaymentEventSummary = {
   id: string;
@@ -51,8 +67,14 @@ export type PaymentHealth = {
 export type PaymentMetrics = {
   currency: 'VND';
   mode: 'DISABLED' | 'TEST' | 'LIVE';
+  totalCount: number;
   paidCount: number;
   paidAmountVnd: number;
+  pendingCount: number;
+  pendingAmountVnd: number;
+  expiredCount: number;
+  canceledCount: number;
+  failedCount: number;
   reviewCount: number;
 };
 export type PaymentPage = {
@@ -72,5 +94,9 @@ export interface PaymentDataProvider {
   getPayment(id: string): Promise<AdminPaymentDetail>;
   getPaymentHealth(): Promise<PaymentHealth>;
   getPaymentMetrics(): Promise<PaymentMetrics>;
-  getReconciliationQueue(query: { page?: number; limit?: number }): Promise<PaymentPage>;
+  getReconciliationQueue(query: {
+    page?: number;
+    limit?: number;
+    search?: string;
+  }): Promise<PaymentPage>;
 }

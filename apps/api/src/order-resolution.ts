@@ -1,4 +1,5 @@
 import { requestOrderRefund, verifiedCapturedPaymentSql } from '@sumistore/customer';
+import { canRetryDeliverySql, canManualReviewSql } from '@sumistore/fulfillment';
 import type { Pool, QueryResultRow } from 'pg';
 import type { AdminOrderResolutionDto } from '@sumistore/contracts';
 
@@ -46,7 +47,7 @@ function dto(row: QueryResultRow, verifierAvailable = false): AdminOrderResoluti
       && !['DELIVERING','DELIVERY_UNCERTAIN','DELIVERED'].includes(row.fulfillment_state)
       && !row.refund_dispatch_conflict,
     canVerifyRefund: Boolean(verifierAvailable && row.refund_status === 'PENDING_CONFIRMATION' && row.refund_state === 'REFUND_PENDING'),
-    needsAttention: row.payment_state === 'PAID' && row.fulfillment_state !== 'DELIVERED' && row.refund_state !== 'REFUNDED',
+    needsAttention: Boolean(row.needs_attention),
     timeline: row.timeline ?? [],
     revision: row.revision == null ? null : Number(row.revision),
     lastUpdatedAt: new Date(row.last_updated_at).toISOString(),
@@ -62,15 +63,20 @@ function dto(row: QueryResultRow, verifierAvailable = false): AdminOrderResoluti
       source: row.stock_source == null ? null : String(row.stock_source),
     } : null,
     canRetryDelivery: Boolean(row.can_retry_delivery),
+    allowedActions: {
+      canRetryDelivery: Boolean(row.can_retry_delivery),
+      canManualReview: Boolean(row.can_manual_review),
+    },
     slaDueAt: row.sla_due_at ? new Date(row.sla_due_at).toISOString() : null,
     slaOverdue: Boolean(row.sla_overdue),
   };
 }
 const resolution = 'p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status)';
+const resolutionAttentionSql = "(o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED' AND o.refund_state<>'REFUNDED')";
 const refundDispatchConflict = `EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=o.id AND j.kind IN ('PURCHASE','DELIVERY') AND j.state='RUNNING')
  OR EXISTS(SELECT 1 FROM fulfillment_delivery_parts p JOIN fulfillments f ON f.id=p.fulfillment_id
    WHERE f.order_id=o.id AND p.state IN ('SENT','SENDING','SEND_UNKNOWN'))`;
-const select = `SELECT o.id order_id,o.owner_telegram_snapshot,o.public_code,o.product_title_snapshot,o.quantity,o.total_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,GREATEST(o.updated_at,r.updated_at,s.updated_at,n.updated_at) AS last_updated_at,${resolution} AS order_resolution_state,
+const select = `SELECT o.id order_id,o.owner_telegram_snapshot,o.public_code,o.product_title_snapshot,o.quantity,o.total_snapshot_vnd,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,GREATEST(o.updated_at,r.updated_at,s.updated_at,n.updated_at) AS last_updated_at,${resolution} AS order_resolution_state,${resolutionAttentionSql} AS needs_attention,
  (CASE WHEN o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED' AND o.refund_state<>'REFUNDED' THEN o.created_at + interval '24 hours' END) AS sla_due_at,
  (o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED' AND o.refund_state<>'REFUNDED' AND o.created_at + interval '24 hours' < now()) AS sla_overdue,
  (${refundDispatchConflict}) AS refund_dispatch_conflict,
@@ -79,14 +85,11 @@ const select = `SELECT o.id order_id,o.owner_telegram_snapshot,o.public_code,o.p
  s.state AS supplier_state,s.attempt_count AS purchase_attempt_count,
  sp.availability_status AS stock_status,sp.availability_checked_at AS stock_checked_at,sp.availability_source AS stock_source,
  n.event AS notice_event,n.state AS notice_state,n.updated_at AS notice_updated_at,
- (o.payment_state='PAID' AND s.state='PURCHASED' AND o.fulfillment_state='DELIVERY_FAILED' AND o.refund_state='NONE'
-  AND EXISTS(SELECT 1 FROM worker_jobs j JOIN fulfillments f ON f.order_id=j.aggregate_id
-    WHERE j.aggregate_id=o.id AND j.kind='DELIVERY' AND j.state='FAILED' AND j.payload->>'phase'='P08_LIVE'
-      AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='PENDING')
-      AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state IN ('SENDING','SEND_UNKNOWN'))
-      AND NOT EXISTS(SELECT 1 FROM delivery_attempts a WHERE a.fulfillment_id=f.id AND a.outcome IN ('STARTED','UNCERTAIN')))) AS can_retry_delivery
+ ${canRetryDeliverySql('o', 's')} AS can_retry_delivery,
+ ${canManualReviewSql('o', 'rc')} AS can_manual_review
  FROM orders o LEFT JOIN refund_requests r ON r.order_id=o.id
  LEFT JOIN supplier_purchases s ON s.order_id=o.id
+ LEFT JOIN reconciliation_cases rc ON rc.order_id=o.id
  LEFT JOIN store_products product ON product.id=o.store_product_id
  LEFT JOIN supplier_products sp ON sp.supplier='SUMISTORE'
    AND ((o.supplier_product_snapshot IS NOT NULL AND sp.supplier_product_id=o.supplier_product_snapshot)
@@ -107,6 +110,8 @@ export class OrderResolutionService {
   }
   async list(status?: string, page = 1, limit = 25, overdue = false) {
     const values: unknown[] = []; const where: string[] = ["o.payment_state='PAID'"];
+    // The default queue contains unresolved work; terminal history remains available by status.
+    if (!status) where.push(resolutionAttentionSql);
     if (status) { values.push(status); where.push(`${resolution}=$${values.length}`); }
     if (overdue) where.push("o.fulfillment_state<>'DELIVERED' AND o.refund_state<>'REFUNDED' AND o.created_at + interval '24 hours' < now()");
     values.push(limit, (page - 1) * limit);

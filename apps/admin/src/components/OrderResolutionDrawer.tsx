@@ -24,11 +24,13 @@ import {
 import type { AdminOrderResolutionDto, AdminOrderDetail } from '@sumistore/contracts';
 import { ResolutionStatusBadge, OverdueBadge, RefundStatusBadge } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
-import { Portal } from './Portal';
+import { ModalDialog } from './ModalDialog';
+import { OperationalTimeline } from './OperationalTimeline';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { friendlyError } from '@/lib/admin-feedback';
+import { executeFulfillmentAction, getFulfillmentActionAvailability } from '@/lib/fulfillment-actions';
 import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
 
 interface OrderResolutionDrawerProps {
@@ -70,11 +72,16 @@ export function OrderResolutionDrawer({
   // Verification modal
   const [showVerifyConfirm, setShowVerifyConfirm] = useState(false);
 
+  // Inline confirm for quick retry-delivery & footer error feedback
+  const [confirmRetryDelivery, setConfirmRetryDelivery] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const fetchDetail = useCallback(
     async (signal?: AbortSignal) => {
       if (!orderId) return;
       setIsLoading(true);
       setError(null);
+      setActionError(null);
       try {
         const [resData, ordData] = await Promise.allSettled([
           dataProvider.getOrderResolution(orderId, { signal }),
@@ -111,6 +118,8 @@ export function OrderResolutionDrawer({
       setShowEvidenceForm(false);
       setShowRejectConfirm(false);
       setShowVerifyConfirm(false);
+      setConfirmRetryDelivery(false);
+      setActionError(null);
       setEvidenceReference('');
       setEvidenceHash('');
       setEvidenceError(null);
@@ -121,25 +130,6 @@ export function OrderResolutionDrawer({
       setError(null);
     }
   }, [isOpen, orderId, fetchDetail]);
-
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && isOpen) {
-        if (showEvidenceForm) setShowEvidenceForm(false);
-        else if (showRejectConfirm) setShowRejectConfirm(false);
-        else if (showVerifyConfirm) setShowVerifyConfirm(false);
-        else onClose();
-      }
-    }
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [isOpen, showEvidenceForm, showRejectConfirm, showVerifyConfirm, onClose]);
 
   if (!isOpen || !orderId) return null;
 
@@ -276,20 +266,37 @@ export function OrderResolutionDrawer({
     }
   };
 
-  // 5. Action: Retry delivery (calls fulfillment retry)
+  const fulfillmentAvailability = getFulfillmentActionAvailability(resolution, user?.role);
+
+  // 5. Action: Retry delivery (via shared canonical fulfillment action + policy)
   const handleRetryDelivery = async () => {
-    if (actionLock.current || !resolution || !isOwner) return;
+    if (actionLock.current || !resolution || !fulfillmentAvailability.canRetryDelivery) return;
     actionLock.current = true;
     setActionLoading('retry-delivery');
+    setActionError(null);
 
     try {
-      await dataProvider.retryFulfillmentDelivery(resolution.orderId);
-      notifications.success('retryDelivery');
-      await fetchDetail();
-      onResolutionUpdated?.(resolution.orderId);
-    } catch (err: unknown) {
-      if (!handleAuthError(err)) {
-        notifications.error(err, 'retryDelivery');
+      const result = await executeFulfillmentAction({
+        orderId: resolution.orderId,
+        action: 'retry-delivery',
+        userRole: user?.role,
+        subject: resolution,
+        dataProvider,
+        handleAuthError,
+        onSuccess: async () => {
+          setConfirmRetryDelivery(false);
+          await fetchDetail();
+          onResolutionUpdated?.(resolution.orderId);
+        },
+        onAfterRefresh: async () => {
+          setConfirmRetryDelivery(false);
+          await fetchDetail();
+        },
+        onNotifySuccess: (key) => notifications.success(key),
+        onNotifyError: (err, key) => notifications.error(err, key),
+      });
+      if (!result.ok && result.message) {
+        setActionError(result.message);
       }
     } finally {
       actionLock.current = false;
@@ -302,13 +309,13 @@ export function OrderResolutionDrawer({
   const verifiedCapturedAmount = resolution?.capturedAmountVnd ?? null;
 
   return (
-    <Portal>
-      <div
-        className="fixed inset-0 z-50 overflow-hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Xử lý đơn hàng & hoàn tiền"
-      >
+    <ModalDialog label="Xử lý đơn hàng & hoàn tiền" onClose={onClose} onEscape={() => {
+      if (showEvidenceForm) setShowEvidenceForm(false);
+      else if (showRejectConfirm) setShowRejectConfirm(false);
+      else if (showVerifyConfirm) setShowVerifyConfirm(false);
+      else if (confirmRetryDelivery) setConfirmRetryDelivery(false);
+      else onClose();
+    }}>
         {/* Backdrop */}
         <div
           role="presentation"
@@ -375,6 +382,7 @@ export function OrderResolutionDrawer({
                     type="button"
                     onClick={onClose}
                     aria-label="Đóng chi tiết"
+                    data-dialog-initial-focus
                     className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
                   >
                     <X className="w-5 h-5" />
@@ -756,42 +764,34 @@ export function OrderResolutionDrawer({
                       <Clock className="w-4 h-4 text-slate-500" />
                       Lịch sử xử lý yêu cầu
                     </h4>
-                    {resolution.timeline.length === 0 ? (
-                      <p className="text-xs text-slate-500">Chưa có sự kiện xử lý nào được ghi nhận.</p>
-                    ) : (
-                      <div className="relative pl-5 space-y-3.5 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                        {resolution.timeline.map((event, idx) => (
-                          <div key={idx} className="relative flex items-start gap-2.5 text-xs">
-                            <div className="absolute -left-5 mt-1 w-2.5 h-2.5 rounded-full bg-brand-500 ring-4 ring-white shrink-0" />
-                            <div className="flex-1 space-y-0.5">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-slate-800">
-                                  {event.action === 'REQUESTED'
-                                    ? 'Khách gửi yêu cầu hoàn tiền'
-                                    : event.action === 'REVIEW'
-                                      ? 'Admin tiếp nhận xem xét'
-                                      : event.action === 'PENDING_CONFIRMATION'
-                                        ? 'Ghi nhận chứng từ (Chờ xác nhận)'
-                                        : event.action === 'REFUNDED'
-                                          ? 'Đã xác minh và hoàn tất hoàn tiền'
-                                          : event.action === 'REJECTED'
-                                            ? 'Từ chối yêu cầu hoàn tiền'
-                                            : event.action}
-                                </span>
-                                <span className="text-[11px] tabular-nums text-slate-400">
-                                  {formatShortDateTimeVi(event.createdAt)}
-                                </span>
-                              </div>
-                              {event.actor && (
-                                <p className="text-[11px] text-slate-500">
-                                  Người thực hiện: <span className="font-mono text-slate-700">{event.actor}</span>
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <OperationalTimeline
+                      items={resolution.timeline.map((event, idx) => ({
+                        id: `${event.action}-${event.createdAt}-${idx}`,
+                        label:
+                          event.action === 'REQUESTED'
+                            ? 'Khách gửi yêu cầu hoàn tiền'
+                            : event.action === 'REVIEW'
+                              ? 'Admin tiếp nhận xem xét'
+                              : event.action === 'PENDING_CONFIRMATION'
+                                ? 'Ghi nhận chứng từ (Chờ xác nhận)'
+                                : event.action === 'REFUNDED'
+                                  ? 'Đã xác minh và hoàn tất hoàn tiền'
+                                  : event.action === 'REJECTED'
+                                    ? 'Từ chối yêu cầu hoàn tiền'
+                                    : event.action,
+                        time: event.createdAt,
+                        status:
+                          event.action === 'REFUNDED'
+                            ? 'completed'
+                            : event.action === 'REJECTED'
+                              ? 'failed'
+                              : idx === resolution.timeline.length - 1
+                                ? 'current'
+                                : 'completed',
+                        actor: event.actor ?? null,
+                      }))}
+                      emptyMessage="Chưa có sự kiện xử lý nào được ghi nhận."
+                    />
                   </div>
                 </>
               )}
@@ -802,6 +802,49 @@ export function OrderResolutionDrawer({
               {resolution && !isOwner && (
                 <div className="text-[11px] text-amber-800 bg-amber-50 p-2 rounded-xl border border-amber-200 font-medium">
                   Tài khoản của bạn có quyền xem (Viewer/Member). Chỉ Chủ sở hữu (Owner) mới có quyền thao tác xử lý hoàn tiền hoặc thử giao lại.
+                </div>
+              )}
+
+              {actionError && (
+                <div className="text-[11px] text-rose-700 bg-rose-50 p-2.5 rounded-xl border border-rose-200 font-medium flex items-center justify-between gap-2">
+                  <span>{actionError}</span>
+                  <button
+                    type="button"
+                    onClick={() => fetchDetail()}
+                    className="font-semibold underline shrink-0"
+                  >
+                    Tải lại
+                  </button>
+                </div>
+              )}
+
+              {confirmRetryDelivery && fulfillmentAvailability.canRetryDelivery && (
+                <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] text-amber-900 font-medium">
+                    Xác nhận gửi lại mã sản phẩm qua Telegram cho đơn{' '}
+                    <span className="font-mono font-bold">{resolution?.publicCode}</span>?
+                  </p>
+                  <div className="flex items-center gap-2 ml-auto">
+                    <button
+                      type="button"
+                      disabled={actionLoading !== null}
+                      onClick={() => setConfirmRetryDelivery(false)}
+                      className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-slate-700 font-medium hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionLoading !== null}
+                      onClick={handleRetryDelivery}
+                      className="px-3 py-1 rounded-lg bg-brand-600 text-white font-semibold hover:bg-brand-700 disabled:opacity-50 inline-flex items-center gap-1"
+                    >
+                      {actionLoading === 'retry-delivery' && (
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                      )}
+                      <span>Xác nhận thử giao lại</span>
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -858,12 +901,12 @@ export function OrderResolutionDrawer({
                     </button>
                   )}
 
-                  {/* Action: RETRY DELIVERY */}
-                  {resolution?.canRetryDelivery && isOwner && (
+                  {/* Action: RETRY DELIVERY (only via canonical shared availability + confirm) */}
+                  {fulfillmentAvailability.canRetryDelivery && !confirmRetryDelivery && (
                     <button
                       type="button"
                       disabled={actionLoading !== null}
-                      onClick={handleRetryDelivery}
+                      onClick={() => setConfirmRetryDelivery(true)}
                       className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
                     >
                       <RefreshCw
@@ -871,6 +914,17 @@ export function OrderResolutionDrawer({
                       />
                       <span>Thử giao lại</span>
                     </button>
+                  )}
+
+                  {resolution && (
+                    <Link
+                      href={`/fulfillment?order=${encodeURIComponent(resolution.publicCode)}&orderId=${encodeURIComponent(resolution.orderId)}`}
+                      onClick={onClose}
+                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-brand-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+                    >
+                      <Truck className="w-3.5 h-3.5 text-brand-600" />
+                      <span>Mở Vận hành đơn</span>
+                    </Link>
                   )}
                 </div>
 
@@ -885,8 +939,7 @@ export function OrderResolutionDrawer({
             </div>
           </div>
         </div>
-      </div>
-    </Portal>
+    </ModalDialog>
   );
 }
 

@@ -150,7 +150,6 @@ export function PaymentStatusBadge({
     switch (status) {
       case 'PAID':
         return <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />;
-      case 'PENDING_PAYMENT':
       case 'PENDING':
         return <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0 animate-pulse" />;
       case 'CREATE_PENDING':

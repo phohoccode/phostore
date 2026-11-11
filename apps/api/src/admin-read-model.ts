@@ -1,5 +1,8 @@
+import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
+import { canRetryDeliverySql, canManualReviewSql } from '@sumistore/fulfillment';
 import { readRevenueTimeline } from './revenue-timeline.js';
+import { PAYMENT_STATUSES } from '@sumistore/contracts';
 import type { OverviewTimelineRange } from '@sumistore/contracts';
 import type {
   AdminCustomerDetail,
@@ -18,6 +21,7 @@ type Page = { page: number; limit: number };
 export type AdminOrderQuery = Page & {
   status?: string | undefined;
   search?: string | undefined;
+  publicCode?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
   customerRef?: string | undefined;
@@ -36,7 +40,23 @@ export type AdminOverviewQuery = { from: string; to: string };
 
 type Row = Record<string, unknown>;
 
+// The intent is authoritative when present; historical orders retain their legacy mapping.
+const paymentStatusSql = `CASE WHEN i.status IN (${PAYMENT_STATUSES.map((status) => `'${status}'`).join(',')}) THEN i.status
+  WHEN o.payment_state='PENDING_PAYMENT' THEN 'PENDING'
+  WHEN o.payment_state='PAID' THEN 'PAID'
+  WHEN o.payment_state='PAYMENT_EXPIRED' THEN 'EXPIRED'
+  WHEN o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING') THEN 'PAYMENT_REVIEW'
+  ELSE 'UNKNOWN' END`;
+const orderAttentionSql = `((${paymentStatusSql})='PAYMENT_REVIEW' OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR o.refund_state='REFUND_PENDING')`;
+const orderStateSql = `CASE
+  WHEN o.refund_state IN ('REFUNDED','REFUND_PENDING') THEN o.refund_state
+  WHEN o.fulfillment_state IN ('DELIVERING','DELIVERED','DELIVERY_FAILED','DELIVERY_UNCERTAIN') THEN o.fulfillment_state
+  WHEN o.purchase_state IN ('QUEUED','PURCHASING','RECONCILING','PURCHASE_FAILED','PURCHASED') THEN o.purchase_state
+  WHEN (${paymentStatusSql})='PENDING' THEN 'PENDING_PAYMENT'
+  ELSE (${paymentStatusSql}) END`;
+
 function integer(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
   const n = typeof value === 'number' ? value : Number(value);
   return Number.isSafeInteger(n) ? n : null;
 }
@@ -54,32 +74,7 @@ function nullableVnd(value: unknown): number | null {
   return value === null || value === undefined ? null : integer(value);
 }
 function mapPaymentStatus(row: Row): AdminOrderDto['paymentStatus'] {
-  const intent = typeof row.intent_status === 'string' ? row.intent_status : null;
-  if (
-    intent &&
-    [
-      'CREATE_PENDING',
-      'CREATE_UNKNOWN',
-      'PENDING',
-      'PAID',
-      'EXPIRED',
-      'CANCELED',
-      'PAYMENT_REVIEW',
-      'FAILED',
-    ].includes(intent)
-  )
-    return intent as AdminOrderDto['paymentStatus'];
-  return (
-    (
-      {
-        PENDING_PAYMENT: 'PENDING',
-        PAID: 'PAID',
-        PAYMENT_EXPIRED: 'EXPIRED',
-        PAYMENT_MISMATCH: 'PAYMENT_REVIEW',
-        PAYMENT_RECONCILING: 'PAYMENT_REVIEW',
-      } as Record<string, AdminOrderDto['paymentStatus']>
-    )[String(row.payment_state)] ?? 'UNKNOWN'
-  );
+  return row.payment_status as AdminOrderDto['paymentStatus'];
 }
 function mapMode(row: Row): AdminOrderDto['mode'] {
   const value = row.intent_mode ?? row.payment_mode;
@@ -118,33 +113,28 @@ function mapDelivery(value: unknown): AdminOrderDto['deliveryState'] {
     )[String(value)] ?? 'UNKNOWN'
   );
 }
-function mapOrderState(
-  row: Row,
-  paymentStatus: AdminOrderDto['paymentStatus'],
-): AdminOrderDto['orderState'] {
-  const refund = row.refund_state;
-  if (refund === 'REFUNDED') return 'REFUNDED';
-  if (refund === 'REFUND_PENDING') return 'REFUND_PENDING';
-  const delivery = mapDelivery(row.fulfillment_state);
-  if (delivery !== 'NOT_STARTED' && delivery !== 'UNKNOWN') return delivery;
-  const purchase = mapPurchase(row.purchase_state);
-  if (purchase !== 'NOT_STARTED' && purchase !== 'UNKNOWN') return purchase;
-  if (paymentStatus === 'PAID') return 'PAID';
-  if (paymentStatus === 'PENDING' || paymentStatus === 'CREATE_PENDING') return 'PENDING_PAYMENT';
-  return 'UNKNOWN';
+function mapOrderCustomer(row: Row, role: AdminCustomerRole = 'admin') {
+  const idShort = String(row.customer_id).slice(0, 8);
+  if (role !== 'owner') {
+    return { customerDisplay: `Khách hàng #${idShort}`, customerIdMasked: null };
+  }
+  const first = row.telegram_first_name == null ? '' : String(row.telegram_first_name).trim();
+  const last = row.telegram_last_name == null ? '' : String(row.telegram_last_name).trim();
+  const username = row.telegram_username ? String(row.telegram_username) : null;
+  const customerDisplay =
+    first || last
+      ? [first, last].filter(Boolean).join(' ')
+      : username
+        ? `@${username}`
+        : `Khách hàng #${idShort}`;
+  return {
+    customerDisplay,
+    customerIdMasked: maskTelegramId(row.telegram_user_id ? String(row.telegram_user_id) : null),
+  };
 }
-function needsAttention(row: Row, paymentStatus: AdminOrderDto['paymentStatus']): boolean {
-  return (
-    paymentStatus === 'PAYMENT_REVIEW' ||
-    row.purchase_state === 'RECONCILING' ||
-    row.purchase_state === 'PURCHASE_FAILED' ||
-    row.fulfillment_state === 'DELIVERY_FAILED' ||
-    row.fulfillment_state === 'DELIVERY_UNCERTAIN' ||
-    row.refund_state === 'REFUND_PENDING'
-  );
-}
-function mapOrder(row: Row): AdminOrderDto {
+function mapOrder(row: Row, role: AdminCustomerRole = 'admin'): AdminOrderDto {
   const paymentStatus = mapPaymentStatus(row);
+  const customer = mapOrderCustomer(row, role);
   return {
     id: String(row.id),
     publicCode: String(row.public_code),
@@ -156,7 +146,7 @@ function mapOrder(row: Row): AdminOrderDto {
     amountVnd: nullableVnd(row.amount_vnd),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
-    orderState: mapOrderState(row, paymentStatus),
+    orderState: row.order_state as AdminOrderDto['orderState'],
     paymentStatus,
     channel: mapChannel(row),
     mode: mapMode(row),
@@ -169,7 +159,8 @@ function mapOrder(row: Row): AdminOrderDto {
       row.refund_state === 'REFUNDED'
         ? row.refund_state
         : 'UNKNOWN',
-    needsAttention: needsAttention(row, paymentStatus),
+    needsAttention: Boolean(row.needs_attention),
+    customerDisplay: customer.customerDisplay,
   };
 }
 
@@ -177,29 +168,38 @@ function addParam(values: unknown[], value: unknown): string {
   values.push(value);
   return `$${values.length}`;
 }
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function orderWhere(query: AdminOrderQuery, values: unknown[]): string[] {
   const where = ['1=1'];
+  if (query.publicCode) where.push(`lower(o.public_code)=lower(${addParam(values, query.publicCode)})`);
   if (query.customerRef) where.push(`o.customer_id=${addParam(values, query.customerRef)}::uuid`);
   if (query.from) where.push(`o.created_at >= ${addParam(values, query.from)}::timestamptz`);
   if (query.to) where.push(`o.created_at < ${addParam(values, query.to)}::timestamptz`);
   if (query.search?.trim()) {
-    const q = `%${query.search.trim()}%`;
+    const trimmed = query.search.trim();
+    const q = `%${trimmed}%`;
     const param = addParam(values, q);
-    where.push(
-      `(o.public_code ILIKE ${param} OR COALESCE(o.product_title_snapshot,sp.display_name,'') ILIKE ${param})`,
-    );
+    const matches = [
+      `o.public_code ILIKE ${param}`,
+      `COALESCE(o.product_title_snapshot,sp.display_name,'') ILIKE ${param}`,
+      `COALESCE(p.payos_order_code,i.order_code)::text ILIKE ${param}`,
+      `p.payos_payment_link_id ILIKE ${param}`,
+      `left(encode(sha256(convert_to(p.provider_transaction_id,'UTF8')),'hex'),16) ILIKE ${param}`,
+    ];
+    if (uuidPattern.test(trimmed)) {
+      const uuidParam = addParam(values, trimmed);
+      matches.push(`o.id=${uuidParam}::uuid`, `o.customer_id=${uuidParam}::uuid`);
+    }
+    where.push(`(${matches.join(' OR ')})`);
   }
   const status = query.status;
   if (status === 'ATTENTION') {
-    where.push(
-      "(o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING') OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR o.refund_state='REFUND_PENDING')",
-    );
+    where.push(orderAttentionSql);
   } else if (status) {
     const statusMap: Record<string, string> = {
-      PENDING_PAYMENT: "o.payment_state='PENDING_PAYMENT'",
-      PAID: "o.payment_state='PAID'",
-      PAYMENT_REVIEW: "o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING')",
-      EXPIRED: "o.payment_state='PAYMENT_EXPIRED'",
+      PENDING_PAYMENT: `(${paymentStatusSql})='PENDING'`,
+      ...Object.fromEntries(PAYMENT_STATUSES.filter((state) => state !== 'PENDING').map((state) => [state, `(${paymentStatusSql})='${state}'`])),
+      UNKNOWN: `(${orderStateSql})='UNKNOWN'`,
       QUEUED: "o.purchase_state='QUEUED'",
       PURCHASING: "o.purchase_state='PURCHASING'",
       RECONCILING: "o.purchase_state='RECONCILING'",
@@ -217,17 +217,29 @@ function orderWhere(query: AdminOrderQuery, values: unknown[]): string[] {
   return where;
 }
 
-const orderSelect = `
-  SELECT o.id,o.public_code,o.quantity,o.created_at,o.updated_at,o.payment_state,o.payment_mode,
-    o.sales_channel,o.purchase_state,o.fulfillment_state,o.refund_state,o.customer_id,
-    COALESCE(o.product_title_snapshot,sp.display_name) AS product_title,
-    COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) AS amount_vnd,
-    p.status AS payment_row_status,p.id AS payment_id,
-    i.id AS payment_intent_id,i.status AS intent_status,i.mode AS intent_mode,i.sales_channel AS intent_channel
-  FROM orders o
+const orderSource = `FROM orders o
   LEFT JOIN store_products sp ON sp.id=o.store_product_id
   LEFT JOIN LATERAL (SELECT p.* FROM payments p WHERE p.order_id=o.id ORDER BY p.created_at DESC,p.id DESC LIMIT 1) p ON true
   LEFT JOIN payment_intents i ON i.order_id=o.id`;
+const orderSelect = `
+  SELECT o.id,o.public_code,o.store_product_id,o.quantity,o.created_at,o.updated_at,o.payment_state,o.payment_mode,
+    o.sales_channel,o.purchase_state,o.fulfillment_state,o.refund_state,o.customer_id,
+    COALESCE(o.product_title_snapshot,sp.display_name) AS product_title,
+    COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) AS amount_vnd,
+    p.status AS payment_row_status,p.id AS payment_id,p.payos_order_code,p.provider_transaction_id,
+    i.id AS payment_intent_id,i.status AS intent_status,i.mode AS intent_mode,i.sales_channel AS intent_channel,i.order_code AS intent_order_code,
+    (${paymentStatusSql}) AS payment_status,(${orderStateSql}) AS order_state,${orderAttentionSql} AS needs_attention,
+    c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,
+    s.last_error_code AS purchase_error_code,rc.reason_code AS case_reason_code,
+    last_delivery.error_code AS delivery_error_code,
+    (CASE WHEN o.fulfillment_state='DELIVERED' THEN (SELECT max(da.attempted_at) FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome='SENT') END) AS delivered_at,
+    ${canRetryDeliverySql('o', 's')} AS can_retry_delivery,
+    ${canManualReviewSql('o', 'rc')} AS can_manual_review
+  ${orderSource}
+  LEFT JOIN customers c ON c.id=o.customer_id
+  LEFT JOIN supplier_purchases s ON s.order_id=o.id
+  LEFT JOIN reconciliation_cases rc ON rc.order_id=o.id
+  LEFT JOIN LATERAL (SELECT da.error_code FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome IN ('FAILED','UNCERTAIN') AND da.error_code IS NOT NULL ORDER BY da.attempted_at DESC, da.attempt_no DESC LIMIT 1) last_delivery ON true`;
 
 export class AdminReadRepository {
   revenueTimeline(range: OverviewTimelineRange) {
@@ -238,7 +250,10 @@ export class AdminReadRepository {
     private readonly maxAgeSeconds = 60,
   ) {}
 
-  async listOrders(query: AdminOrderQuery): Promise<AdminOrderPage> {
+  async listOrders(
+    query: AdminOrderQuery,
+    role: AdminCustomerRole = 'admin',
+  ): Promise<AdminOrderPage> {
     const values: unknown[] = [];
     const where = orderWhere(query, values).join(' AND ');
     const offset = (query.page - 1) * query.limit;
@@ -250,10 +265,10 @@ export class AdminReadRepository {
         : 'o.created_at';
     const direction = query.direction === 'asc' ? 'ASC' : 'DESC';
     const result = await this.pool.query({
-      text: `${orderSelect.replace('FROM orders', ', count(*) OVER() AS total_count FROM orders')} WHERE ${where} ORDER BY ${orderBy} ${direction},o.id ${direction} LIMIT ${limit} OFFSET ${skip}`,
+      text: `${orderSelect.replace('SELECT o.id', 'SELECT count(*) OVER() AS total_count,o.id')} WHERE ${where} ORDER BY ${orderBy} ${direction},o.id ${direction} LIMIT ${limit} OFFSET ${skip}`,
       values,
     });
-    const items = result.rows.map(mapOrder);
+    const items = result.rows.map((row) => mapOrder(row, role));
     const total = result.rows[0]
       ? requiredInteger(result.rows[0].total_count)
       : await this.countOrders(query);
@@ -264,20 +279,24 @@ export class AdminReadRepository {
     const values: unknown[] = [];
     const where = orderWhere(query, values).join(' AND ');
     const result = await this.pool.query({
-      text: `SELECT count(*)::int AS total FROM orders o LEFT JOIN store_products sp ON sp.id=o.store_product_id WHERE ${where}`,
+      text: `SELECT count(*)::int AS total ${orderSource} WHERE ${where}`,
       values,
     });
     return requiredInteger(result.rows[0]?.total ?? 0);
   }
 
-  async getOrder(id: string): Promise<AdminOrderDetail | null> {
+  async getOrder(
+    id: string,
+    role: AdminCustomerRole = 'admin',
+  ): Promise<AdminOrderDetail | null> {
     const result = await this.pool.query({
       text: `${orderSelect} WHERE o.id=$1::uuid`,
       values: [id],
     });
     const row = result.rows[0] as Row | undefined;
     if (!row) return null;
-    const order = mapOrder(row);
+    const order = mapOrder(row, role);
+    const customer = mapOrderCustomer(row, role);
     const events = await this.pool.query({
       text: `
         SELECT id::text,kind,previous_status AS previous_state,next_status AS next_state,NULL::text AS reason_code,reference_hash,created_at
@@ -286,7 +305,7 @@ export class AdminReadRepository {
         SELECT id::text,kind,previous_state,next_state,reason_code,reference_hash,created_at
         FROM purchase_events WHERE order_id=$2::uuid
         UNION ALL
-        SELECT da.id::text,'DELIVERY_'||da.outcome,NULL::text,NULL::text,da.error_code,NULL::text,da.attempted_at
+        SELECT da.id::text,'DELIVERY_'||da.outcome,NULL::text,CASE WHEN da.outcome='SENT' THEN 'DELIVERED' WHEN da.outcome='FAILED' THEN 'DELIVERY_FAILED' WHEN da.outcome='UNCERTAIN' THEN 'DELIVERY_UNCERTAIN' ELSE 'DELIVERING' END,da.error_code,NULL::text,da.attempted_at
         FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=$2::uuid
         ORDER BY created_at ASC,id ASC`,
       values: [row.payment_intent_id, id],
@@ -300,11 +319,27 @@ export class AdminReadRepository {
       referenceHash: event.reference_hash === null ? null : String(event.reference_hash),
       createdAt: iso(event.created_at),
     }));
+    const safeReasonCode =
+      row.case_reason_code ?? row.purchase_error_code ?? row.delivery_error_code ?? null;
+    const payosOrderCode = integer(row.payos_order_code ?? row.intent_order_code);
     return {
       ...order,
+      storeProductId: row.store_product_id ? String(row.store_product_id) : null,
       paymentIntentId: row.payment_intent_id ? String(row.payment_intent_id) : null,
       paymentId: row.payment_id ? String(row.payment_id) : null,
+      payosOrderCode,
+      safePaymentRef: row.provider_transaction_id
+        ? createHash('sha256').update(String(row.provider_transaction_id)).digest('hex').slice(0, 16)
+        : null,
+      deliveredAt: row.delivered_at ? iso(row.delivered_at) : null,
+      safeReasonCode: safeReasonCode ? String(safeReasonCode) : null,
       customerRef: String(row.customer_id),
+      customerDisplay: customer.customerDisplay,
+      customerIdMasked: customer.customerIdMasked,
+      allowedActions: {
+        canRetryDelivery: role === 'owner' && Boolean(row.can_retry_delivery),
+        canManualReview: role === 'owner' && Boolean(row.can_manual_review),
+      },
       timeline,
     };
   }
@@ -398,7 +433,7 @@ export class AdminReadRepository {
         SELECT count(*)::int AS total,
           count(*) FILTER (WHERE o.payment_state='PAID')::int AS paid,
           count(*) FILTER (WHERE o.fulfillment_state='DELIVERED')::int AS delivered,
-          count(*) FILTER (WHERE o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING') OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR o.refund_state='REFUND_PENDING')::int AS attention,
+          count(*) FILTER (WHERE ${orderAttentionSql})::int AS attention,
           COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='TEST' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS test_amount,
           COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS live_amount,
           CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' AND o.cost_price_snapshot_vnd IS NULL)>0 THEN NULL

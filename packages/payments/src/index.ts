@@ -1,7 +1,9 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { CustomerRepository, type CustomerRepositoryOptions } from '@sumistore/customer';
 import type {
+  AdminPaymentListItem,
   PaymentView,
   PaymentStatus,
   PaymentHealth,
@@ -18,7 +20,10 @@ import {
   liveSdk,
   PLATFORM_POLICY,
   PayosCreateError,
+  PayosProviderError,
+  PAYOS_SDK_VERSION,
   PayosWebhookVerificationError,
+  type PayosDiagnostics,
   payosDescriptionMatches,
   type QrPayosPort,
   type PayosFact,
@@ -30,6 +35,7 @@ import {
   type SupplierAdapterEnv,
   type AvailabilityResult,
 } from '@sumistore/sumistore';
+import { currentPerformanceTrace, performanceSummary } from '@sumistore/config';
 export type { PaymentView } from '@sumistore/contracts';
 export { PLATFORM_POLICY };
 export class PaymentError extends Error {
@@ -55,6 +61,32 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 export const websiteCheckoutOwner = (checkoutKey: string) =>
   `web:${hash(checkoutKey).slice(0, 48)}`;
 const select = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,p.payos_payment_link_id,p.provider_transaction_id FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
+const PAYMENT_REVIEW_SQL = `(i.status='PAYMENT_REVIEW' OR (i.status='FAILED' AND o.refund_state<>'REFUNDED' AND NOT EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='RESOLVED')))`;
+const adminSelect = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.customer_id,o.refund_state,p.payos_order_code,p.payos_payment_link_id,p.provider_transaction_id,p.provider_event_id,p.received_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,inbox.inbox_exists,inbox.signature_verified,inbox.processed_at AS inbox_processed_at,review_ev.kind AS review_event_kind,(${PAYMENT_REVIEW_SQL}) AS needs_review FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN LATERAL (SELECT true AS inbox_exists,e.signature_verified,e.processed_at FROM payment_event_inbox e WHERE (p.provider_event_id IS NOT NULL AND e.event_key=p.provider_event_id) OR e.intent_id=i.id ORDER BY e.signature_verified DESC,e.processed_at DESC NULLS LAST,e.received_at DESC LIMIT 1) inbox ON true LEFT JOIN LATERAL (SELECT pe.kind FROM payment_events pe WHERE pe.intent_id=i.id AND pe.next_status='PAYMENT_REVIEW' ORDER BY pe.created_at DESC,pe.id DESC LIMIT 1) review_ev ON true`;
+function maskTelegramId(value: string | null): string | null {
+  if (!value) return null;
+  if (value.length <= 4) return '*'.repeat(value.length);
+  return `${value.slice(0, 2)}${'*'.repeat(Math.max(2, value.length - 4))}${value.slice(-2)}`;
+}
+function mapAdminCustomer(r: Row, role: 'admin' | 'owner' = 'admin') {
+  const idShort = String(r.customer_id).slice(0, 8);
+  if (role !== 'owner') {
+    return { customerDisplay: `Khách hàng #${idShort}`, customerIdMasked: null };
+  }
+  const first = r.telegram_first_name == null ? '' : String(r.telegram_first_name).trim();
+  const last = r.telegram_last_name == null ? '' : String(r.telegram_last_name).trim();
+  const username = r.telegram_username ? String(r.telegram_username) : null;
+  const customerDisplay =
+    first || last
+      ? [first, last].filter(Boolean).join(' ')
+      : username
+        ? `@${username}`
+        : `Khách hàng #${idShort}`;
+  return {
+    customerDisplay,
+    customerIdMasked: maskTelegramId(r.telegram_user_id ? String(r.telegram_user_id) : null),
+  };
+}
 export type PaymentOptions = {
   now?: () => Date;
   enabled: boolean;
@@ -70,6 +102,12 @@ export type PaymentOptions = {
   customer: CustomerRepositoryOptions;
   ttlSeconds?: number;
   supplierPreflight?: (productToken: string, quantity: number) => Promise<AvailabilityResult>;
+  logger?: PaymentLogger;
+};
+export type PaymentLogger = {
+  info?: (fields: Record<string, unknown>, message?: string) => void;
+  warn?: (fields: Record<string, unknown>, message?: string) => void;
+  error?: (fields: Record<string, unknown>, message?: string) => void;
 };
 export class PaymentEngine {
   private now() {
@@ -125,6 +163,88 @@ export class PaymentEngine {
   }
   private mode(): 'TEST' | 'LIVE' {
     return this.options.mode ?? this.provider.mode;
+  }
+  private log(level: 'info' | 'warn' | 'error', fields: Record<string, unknown>, message: string) {
+    const logger = this.options.logger;
+    if (logger?.[level]) {
+      logger[level]!(fields, message);
+      return;
+    }
+    const line = JSON.stringify(fields);
+    if (level === 'error') console.error(line);
+    else if (level === 'warn') console.warn(line);
+    else console.info(line);
+  }
+  private requestId(): string | undefined {
+    return currentPerformanceTrace()?.correlationId;
+  }
+  private orderCodeMasked(value: unknown): string | undefined {
+    if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+    const text = String(value);
+    return text.length <= 4 ? '*'.repeat(text.length) : `***${text.slice(-4)}`;
+  }
+  private emitPayos(
+    event: string,
+    fields: {
+      operation: string;
+      orderCode?: unknown;
+      durationMs?: number;
+      diagnostics?: PayosDiagnostics;
+      outcome?: string;
+      reconciliationNeeded?: boolean;
+    },
+  ) {
+    const diagnostics = fields.diagnostics;
+    const payload: Record<string, unknown> = {
+      event,
+      service: 'payments',
+      provider: 'payos',
+      operation: fields.operation,
+      sdkVersion: PAYOS_SDK_VERSION,
+      httpMethod: fields.operation === 'lookup_payment_link' ? 'GET' : 'POST',
+      endpointTemplate:
+        fields.operation === 'lookup_payment_link'
+          ? '/v2/payment-requests/{orderCode}'
+          : fields.operation === 'cancel_payment_link'
+            ? '/v2/payment-requests/{orderCode}/cancel'
+            : '/v2/payment-requests',
+      environment: this.mode().toLowerCase(),
+      ...(this.requestId() ? { requestId: this.requestId() } : {}),
+      ...(fields.durationMs === undefined
+        ? {}
+        : { durationMs: Math.max(0, Math.round(fields.durationMs)) }),
+      ...(fields.orderCode === undefined
+        ? {}
+        : { orderCodeMasked: this.orderCodeMasked(fields.orderCode) }),
+      ...(diagnostics
+        ? {
+            failureCategory: diagnostics.failureCategory,
+            providerCode: diagnostics.providerCode,
+            providerDescSafe: diagnostics.providerDescSafe,
+            httpStatus: diagnostics.httpStatus,
+            networkCauseCode: diagnostics.networkCauseCode,
+            phase: diagnostics.phase,
+            outcome: diagnostics.outcome,
+            reconciliationNeeded: diagnostics.reconciliationNeeded,
+            isOutcomeAmbiguous: diagnostics.isOutcomeAmbiguous,
+            sdkErrorName: diagnostics.sdkErrorName,
+          }
+        : {
+            ...(fields.outcome ? { outcome: fields.outcome } : {}),
+            ...(fields.reconciliationNeeded === undefined
+              ? {}
+              : { reconciliationNeeded: fields.reconciliationNeeded }),
+          }),
+      ...(currentPerformanceTrace() ? performanceSummary(currentPerformanceTrace()!) : {}),
+    };
+    const level = event.endsWith('.outcome_unknown')
+      ? 'error'
+      : event.endsWith('.failed')
+        ? diagnostics?.outcome === 'rejected'
+          ? 'warn'
+          : 'error'
+        : 'info';
+    this.log(level, payload, event);
   }
   private channel(): 'TELEGRAM_QR' | 'WEBSITE' {
     return this.options.channel ?? 'TELEGRAM_QR';
@@ -382,6 +502,12 @@ export class PaymentEngine {
     });
     if (reservation.create) {
       const r = reservation.r;
+      const startedAt = performance.now();
+      this.emitPayos('payos.create.started', {
+        operation: 'create_payment_link',
+        orderCode: r.order_code,
+        durationMs: 0,
+      });
       try {
         const result = await this.provider.create({
           orderCode: Number(r.order_code),
@@ -438,34 +564,71 @@ export class PaymentEngine {
             current.status === 'CREATE_UNKNOWN' ? 'PENDING' : current.status,
           );
         });
+        this.emitPayos('payos.create.response_received', {
+          operation: 'create_payment_link',
+          orderCode: r.order_code,
+          durationMs: performance.now() - startedAt,
+          outcome: 'succeeded',
+          reconciliationNeeded: false,
+        });
       } catch (error) {
         const reason = error instanceof PayosCreateError ? error.stage : 'VALIDATION_OR_STORAGE';
-        // Never log raw SDK/SQL errors: they can contain credentials or customer data.
-        console.warn(
-          JSON.stringify({
-            service: 'payments',
-            code: 'PAYMENT_CREATE_UNKNOWN',
-            orderCode: Number(r.order_code),
-            stage: reason,
-          }),
+        const diagnostics =
+          error instanceof PayosCreateError
+            ? error.diagnostics
+            : error instanceof PayosProviderError
+              ? error.diagnostics
+              : {
+                  failureCategory: 'PROVIDER_SDK_ERROR' as const,
+                  providerCode: null,
+                  providerDescSafe: null,
+                  httpStatus: null,
+                  networkCauseCode: null,
+                  phase: 'request' as const,
+                  outcome: 'unknown' as const,
+                  reconciliationNeeded: true,
+                  isOutcomeAmbiguous: true,
+                  sdkErrorName: null,
+                };
+        this.emitPayos(
+          diagnostics?.isOutcomeAmbiguous ? 'payos.create.outcome_unknown' : 'payos.create.failed',
+          {
+            operation: 'create_payment_link',
+            orderCode: r.order_code,
+            durationMs: performance.now() - startedAt,
+            ...(diagnostics ? { diagnostics } : {}),
+            outcome: diagnostics?.outcome ?? 'unknown',
+            reconciliationNeeded: diagnostics?.reconciliationNeeded ?? true,
+          },
         );
         // Ambiguous create result remains durable. Never retry POST on a second click.
         await this.tx(async (c) => {
-          await this.audit(
-            c,
-            r.id,
-            `unknown:${r.id}`,
-            'CREATE_UNKNOWN',
-            'CREATE_UNKNOWN',
-            'CREATE_UNKNOWN',
-          );
+          const current = await this.owned(String(r.callback_token), user, c, true);
+          const definitiveRejection =
+            diagnostics.outcome === 'rejected' && !diagnostics.isOutcomeAmbiguous;
+          const nextStatus =
+            definitiveRejection && current.status === 'CREATE_UNKNOWN' ? 'FAILED' : current.status;
+          if (definitiveRejection && current.status === 'CREATE_UNKNOWN')
+            await c.query(
+              "UPDATE payment_intents SET status='FAILED' WHERE id=$1 AND status='CREATE_UNKNOWN'",
+              [r.id],
+            );
+          else if (current.status === 'CREATE_UNKNOWN')
+            await this.audit(
+              c,
+              r.id,
+              `unknown:${r.id}`,
+              'CREATE_UNKNOWN',
+              'CREATE_UNKNOWN',
+              'CREATE_UNKNOWN',
+            );
           await this.audit(
             c,
             r.id,
             `create-failure:${r.id}`,
             `CREATE_FAILURE_${reason}`,
-            null,
-            null,
+            current.status,
+            nextStatus,
           );
         });
       }
@@ -521,17 +684,79 @@ export class PaymentEngine {
   }
   async check(token: string, user: string): Promise<PaymentView> {
     const r = await this.owned(token, user);
+    const startedAt = performance.now();
+    this.emitPayos('payos.reconcile.started', {
+      operation: 'lookup_payment_link',
+      orderCode: r.order_code,
+      durationMs: 0,
+    });
     let fact: PayosFact | undefined;
+    let lastError: unknown;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         fact = await this.provider.get(Number(r.order_code));
         break;
-      } catch {
-        if (attempt === 1) throw new PaymentError('PROVIDER_STATUS_UNAVAILABLE', 503);
+      } catch (error) {
+        lastError = error;
+        if (attempt === 1) {
+          const diagnostics = error instanceof PayosProviderError ? error.diagnostics : undefined;
+          this.emitPayos('payos.lookup.failed', {
+            operation: 'lookup_payment_link',
+            orderCode: r.order_code,
+            durationMs: performance.now() - startedAt,
+            ...(diagnostics ? { diagnostics } : {}),
+            outcome: 'failed',
+            reconciliationNeeded: true,
+          });
+          // A provider NOT_FOUND/business response is a lookup result only. It
+          // never proves that another order's create request was absent.
+          if (diagnostics?.providerCode === '101' && diagnostics.outcome === 'rejected')
+            return this.status(token, user);
+          this.emitPayos('payos.reconcile.deferred', {
+            operation: 'lookup_payment_link',
+            orderCode: r.order_code,
+            durationMs: performance.now() - startedAt,
+            ...(diagnostics ? { diagnostics } : {}),
+            outcome: 'unknown',
+            reconciliationNeeded: true,
+          });
+          throw new PaymentError('PROVIDER_STATUS_UNAVAILABLE', 503);
+        }
+        const diagnostics = error instanceof PayosProviderError ? error.diagnostics : undefined;
+        if (diagnostics?.outcome === 'rejected') {
+          this.emitPayos('payos.lookup.failed', {
+            operation: 'lookup_payment_link',
+            orderCode: r.order_code,
+            durationMs: performance.now() - startedAt,
+            diagnostics,
+            outcome: 'rejected',
+            reconciliationNeeded: false,
+          });
+          if (diagnostics.providerCode === '101') return this.status(token, user);
+          throw new PaymentError('PROVIDER_STATUS_REJECTED', 422);
+        }
       }
+    }
+    if (!fact && lastError) throw new PaymentError('PROVIDER_STATUS_UNAVAILABLE', 503);
+    if (fact) {
+      this.emitPayos('payos.lookup.completed', {
+        operation: 'lookup_payment_link',
+        orderCode: r.order_code,
+        durationMs: performance.now() - startedAt,
+        outcome: fact.status === 'PAYMENT_REVIEW' ? 'review' : fact.status.toLowerCase(),
+        reconciliationNeeded: false,
+      });
     }
     if (fact && !(this.mode() === 'LIVE' && fact.status === 'PAID'))
       await this.ingest(fact, 'RECONCILE');
+    if (fact)
+      this.emitPayos('payos.reconcile.resolved', {
+        operation: 'lookup_payment_link',
+        orderCode: r.order_code,
+        durationMs: performance.now() - startedAt,
+        outcome: fact.status.toLowerCase(),
+        reconciliationNeeded: false,
+      });
     return this.status(token, user);
   }
   async cancel(token: string, user: string): Promise<PaymentView> {
@@ -821,13 +1046,66 @@ export class PaymentEngine {
         await c.query('UPDATE payment_notifications SET sent_at=now() WHERE id=$1', [n.id]);
       });
   }
+  private adminItem(r: Row, role: 'admin' | 'owner' = 'admin'): AdminPaymentListItem {
+    const customer = mapAdminCustomer(r, role);
+    const payosOrderCodeRaw = r.payos_order_code ?? r.order_code;
+    const payosOrderCodeNum = payosOrderCodeRaw == null ? null : Number(payosOrderCodeRaw);
+    const idempotentProcessed = r.inbox_exists === true ? r.inbox_processed_at != null : null;
+    const signatureVerified =
+      r.signature_verified === true ? true : r.signature_verified === false ? false : null;
+    return {
+      id: String(r.id),
+      orderId: String(r.order_id),
+      publicCode: String(r.public_code),
+      title: String(r.product_title_snapshot),
+      unitPriceVnd: Number(r.sale_price_snapshot_vnd),
+      quantity: Number(r.quantity),
+      amountVnd: Number(r.total_snapshot_vnd),
+      expiresAt: new Date(r.payment_expires_at).toISOString(),
+      status: r.status as PaymentStatus,
+      mode: r.mode,
+      policy: r.sales_channel === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
+      ...(r.transfer_description ? { transferDescription: String(r.transfer_description) } : {}),
+      createdAt: new Date(r.created_at).toISOString(),
+      updatedAt: new Date(r.updated_at).toISOString(),
+      payosOrderCode: Number.isSafeInteger(payosOrderCodeNum) ? payosOrderCodeNum : null,
+      payosPaymentLinkId: r.payos_payment_link_id ? String(r.payos_payment_link_id) : null,
+      safeTransactionRef: r.provider_transaction_id
+        ? hash(String(r.provider_transaction_id)).slice(0, 16)
+        : null,
+      paidAt: r.received_at ? new Date(r.received_at).toISOString() : null,
+      salesChannel:
+        r.sales_channel === 'TELEGRAM_QR' || r.sales_channel === 'WEBSITE'
+          ? (r.sales_channel as 'TELEGRAM_QR' | 'WEBSITE')
+          : ('UNKNOWN' as const),
+      customerRef: String(r.customer_id),
+      customerDisplay: customer.customerDisplay,
+      customerIdMasked: customer.customerIdMasked,
+      signatureVerified,
+      idempotentProcessed,
+      reconciliationReason: r.review_event_kind
+        ? String(r.review_event_kind)
+        : r.status === 'FAILED'
+          ? 'PAYMENT_CREATE_FAILED'
+          : null,
+      refundState:
+        r.refund_state === 'NONE' ||
+        r.refund_state === 'REFUND_PENDING' ||
+        r.refund_state === 'REFUNDED'
+          ? (r.refund_state as 'NONE' | 'REFUND_PENDING' | 'REFUNDED')
+          : ('UNKNOWN' as const),
+      needsReview: Boolean(r.needs_review),
+    };
+  }
   async list(
     query: {
       page?: number;
       limit?: number;
       status?: PaymentStatus;
+      attentionOnly?: boolean;
       search?: string | undefined;
     } = {},
+    role: 'admin' | 'owner' = 'admin',
   ): Promise<PaymentPage> {
     const page = query.page ?? 1,
       limit = query.limit ?? 25;
@@ -842,10 +1120,12 @@ export class PaymentEngine {
       throw new PaymentError('INVALID_QUERY', 400);
     const search = query.search?.trim() || null;
     const pattern = search ? `%${search}%` : null;
+    const attentionOnly = Boolean(query.attentionOnly);
+    const whereSql = `WHERE ($1::text IS NULL OR i.status=$1) AND (NOT $2::boolean OR ${PAYMENT_REVIEW_SQL}) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,'') ILIKE $3 OR i.order_code::text ILIKE $3)`;
     const rows = (
       await this.pool.query(
-        `${select.replace('SELECT i.*', 'SELECT count(*) OVER()::int total_count,i.*')} WHERE ($1::text IS NULL OR i.status=$1) AND ($2::text IS NULL OR o.public_code ILIKE $2 OR COALESCE(o.product_title_snapshot,'') ILIKE $2) ORDER BY i.created_at DESC,i.id LIMIT $3 OFFSET $4`,
-        [query.status ?? null, pattern, limit, (page - 1) * limit],
+        `${adminSelect.replace('SELECT i.*', 'SELECT count(*) OVER()::int total_count,i.*')} ${whereSql} ORDER BY i.created_at DESC,i.id LIMIT $4 OFFSET $5`,
+        [query.status ?? null, attentionOnly, pattern, limit, (page - 1) * limit],
       )
     ).rows;
     const total = rows[0]
@@ -853,30 +1133,25 @@ export class PaymentEngine {
       : Number(
           (
             await this.pool.query(
-              "SELECT count(*) FROM payment_intents i JOIN orders o ON o.id=i.order_id WHERE ($1::text IS NULL OR i.status=$1) AND ($2::text IS NULL OR o.public_code ILIKE $2 OR COALESCE(o.product_title_snapshot,'') ILIKE $2)",
-              [query.status ?? null, pattern],
+              `SELECT count(*) FROM payment_intents i JOIN orders o ON o.id=i.order_id ${whereSql}`,
+              [query.status ?? null, attentionOnly, pattern],
             )
           ).rows[0]?.count ?? 0,
         );
     return {
-      items: rows.map((r) => ({
-        ...this.view(r),
-        id: String(r.id),
-        createdAt: new Date(r.created_at).toISOString(),
-        updatedAt: new Date(r.updated_at).toISOString(),
-      })),
+      items: rows.map((r) => this.adminItem(r, role)),
       page,
       limit,
       total,
     };
   }
-  async detail(id: string): Promise<AdminPaymentDetail> {
+  async detail(id: string, role: 'admin' | 'owner' = 'admin'): Promise<AdminPaymentDetail> {
     if (!/^[a-f0-9-]{36}$/i.test(id)) throw new PaymentError('INVALID_ID', 400);
-    const r = (await this.pool.query(`${select} WHERE i.id=$1`, [id])).rows[0];
+    const r = (await this.pool.query(`${adminSelect} WHERE i.id=$1`, [id])).rows[0];
     if (!r) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
     const events = (
       await this.pool.query(
-        'SELECT * FROM payment_events WHERE intent_id=$1 ORDER BY created_at,id LIMIT 100',
+        'SELECT * FROM payment_events WHERE intent_id=$1 ORDER BY created_at ASC,id ASC LIMIT 100',
         [id],
       )
     ).rows.map((e) => ({
@@ -888,10 +1163,7 @@ export class PaymentEngine {
       createdAt: new Date(e.created_at).toISOString(),
     })) as PaymentEventSummary[];
     return {
-      ...this.view(r),
-      id: String(r.id),
-      createdAt: new Date(r.created_at).toISOString(),
-      updatedAt: new Date(r.updated_at).toISOString(),
+      ...this.adminItem(r, role),
       events,
       purchaseBlocked: true,
     };
@@ -913,17 +1185,35 @@ export class PaymentEngine {
   async metrics(): Promise<PaymentMetrics> {
     const r = (
       await this.pool.query(
-        "SELECT count(*) FILTER(WHERE i.status='PAID')::int AS paid,COALESCE(sum(o.total_snapshot_vnd) FILTER(WHERE i.status='PAID'),0)::text AS amount,count(*) FILTER(WHERE i.status='PAYMENT_REVIEW')::int AS review FROM payment_intents i JOIN orders o ON o.id=i.order_id",
+        `SELECT
+          count(*)::int AS total,
+          count(*) FILTER(WHERE i.status='PAID')::int AS paid,
+          COALESCE(sum(COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity)) FILTER(WHERE i.status='PAID'),0)::text AS amount,
+          count(*) FILTER(WHERE i.status IN ('PENDING','CREATE_PENDING','CREATE_UNKNOWN'))::int AS pending,
+          COALESCE(sum(COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity)) FILTER(WHERE i.status IN ('PENDING','CREATE_PENDING','CREATE_UNKNOWN')),0)::text AS pending_amount,
+          count(*) FILTER(WHERE i.status='EXPIRED')::int AS expired,
+          count(*) FILTER(WHERE i.status='CANCELED')::int AS canceled,
+          count(*) FILTER(WHERE i.status='FAILED')::int AS failed,
+          count(*) FILTER(WHERE ${PAYMENT_REVIEW_SQL})::int AS review
+        FROM payment_intents i JOIN orders o ON o.id=i.order_id`,
       )
     ).rows[0]!;
     const amount = Number(r.amount);
-    if (!Number.isSafeInteger(amount)) throw new PaymentError('METRICS_OUT_OF_RANGE', 500);
+    const pendingAmount = Number(r.pending_amount);
+    if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(pendingAmount))
+      throw new PaymentError('METRICS_OUT_OF_RANGE', 500);
     return {
       currency: 'VND',
       mode: this.enabled ? this.mode() : 'DISABLED',
-      paidCount: r.paid,
+      totalCount: Number(r.total),
+      paidCount: Number(r.paid),
       paidAmountVnd: amount,
-      reviewCount: r.review,
+      pendingCount: Number(r.pending),
+      pendingAmountVnd: pendingAmount,
+      expiredCount: Number(r.expired),
+      canceledCount: Number(r.canceled),
+      failedCount: Number(r.failed),
+      reviewCount: Number(r.review),
     };
   }
 }

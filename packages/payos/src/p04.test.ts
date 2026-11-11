@@ -6,12 +6,14 @@ import {
 } from '@sumistore/config';
 import {
   LiveQrPayosAdapter,
+  PayosCreateError,
   PayosWebhookVerificationError,
   SdkQrTestAdapter,
   liveSdk,
   testSdk,
   PLATFORM_POLICY,
 } from './p04.js';
+import { BadRequestError, ConnectionTimeoutError } from '@payos/node';
 const key = 'p04-test-checksum-not-a-secret';
 const body = () => ({
   code: '00',
@@ -31,6 +33,110 @@ const body = () => ({
   },
 });
 describe('P04 official payOS SDK 2.0.5 offline contract', () => {
+  it('maps a PayOS business rejection into safe diagnostics without swallowing code or desc', async () => {
+    const sdk = liveSdk({
+      clientId: 'fixture-client',
+      apiKey: 'fixture-api',
+      checksumKey: key,
+      baseURL: 'https://provider.example',
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            code: '101',
+            desc: 'Mã thanh toán không tồn tại https://private.example/pay?token=secret-token',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+    const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
+    await expect(
+      adapter.create({
+        orderCode: 1000000001,
+        amount: 25000,
+        description: 'SAFE_ORDER',
+        returnUrl: 'https://shop.example/return',
+        cancelUrl: 'https://shop.example/cancel',
+        expiredAt: 2000000000,
+      }),
+    ).rejects.toMatchObject({
+      stage: 'PROVIDER_REQUEST',
+      diagnostics: {
+        failureCategory: 'PROVIDER_BUSINESS_REJECTED',
+        providerCode: '101',
+        isOutcomeAmbiguous: false,
+        outcome: 'rejected',
+      },
+    });
+    try {
+      await adapter.create({
+        orderCode: 1000000001,
+        amount: 25000,
+        description: 'SAFE_ORDER',
+        returnUrl: 'https://shop.example/return',
+        cancelUrl: 'https://shop.example/cancel',
+        expiredAt: 2000000000,
+      });
+    } catch (error) {
+      expect(error).toBeInstanceOf(PayosCreateError);
+      expect(JSON.stringify(error)).not.toContain('private.example');
+      expect(JSON.stringify(error)).not.toContain('secret-token');
+      expect((error as PayosCreateError).diagnostics.providerDescSafe).toContain('[redacted-url]');
+    }
+  });
+
+  it('preserves timeout and HTTP diagnostics and marks create outcome ambiguous only when appropriate', async () => {
+    const sdk = liveSdk({
+      clientId: 'fixture-client',
+      apiKey: 'fixture-api',
+      checksumKey: key,
+      baseURL: 'https://provider.example',
+      fetchImpl: async () => {
+        throw new Error('transport should be replaced');
+      },
+    });
+    const timeoutSdk = sdk.paymentRequests.create;
+    sdk.paymentRequests.create = async () => {
+      throw new ConnectionTimeoutError();
+    };
+    const adapter = new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 });
+    await expect(
+      adapter.create({
+        orderCode: 1000000001,
+        amount: 25000,
+        description: 'SAFE_ORDER',
+        returnUrl: 'https://shop.example/return',
+        cancelUrl: 'https://shop.example/cancel',
+        expiredAt: 2000000000,
+      }),
+    ).rejects.toMatchObject({
+      diagnostics: {
+        failureCategory: 'PROVIDER_TIMEOUT',
+        isOutcomeAmbiguous: true,
+        reconciliationNeeded: true,
+      },
+    });
+    sdk.paymentRequests.create = async () => {
+      throw new BadRequestError(400, {}, 'invalid request', new Headers());
+    };
+    await expect(
+      adapter.create({
+        orderCode: 1000000001,
+        amount: 25000,
+        description: 'SAFE_ORDER',
+        returnUrl: 'https://shop.example/return',
+        cancelUrl: 'https://shop.example/cancel',
+        expiredAt: 2000000000,
+      }),
+    ).rejects.toMatchObject({
+      diagnostics: {
+        failureCategory: 'PROVIDER_HTTP_ERROR',
+        httpStatus: 400,
+        outcome: 'unknown',
+        isOutcomeAmbiguous: true,
+      },
+    });
+    sdk.paymentRequests.create = timeoutSdk;
+  });
   it.each(['TEST', 'LIVE'] as const)(
     '%s webhook rejection distinguishes payload and signature without retaining sensitive input',
     async (mode) => {

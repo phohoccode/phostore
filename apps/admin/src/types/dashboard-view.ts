@@ -1,20 +1,14 @@
+import type {
+  AdminOrderPaymentStatus,
+  AdminOrderState,
+  FulfillmentAllowedActions,
+  FulfillmentDecisionGuidance as ContractFulfillmentDecisionGuidance,
+  PaymentPolicy,
+} from '@sumistore/contracts';
+
 export type CurrencyVnd = number;
 
-export type OrderStatus =
-  | 'PENDING_PAYMENT'
-  | 'PAID'
-  | 'QUEUED'
-  | 'PURCHASING'
-  | 'RECONCILING'
-  | 'PURCHASE_FAILED'
-  | 'PURCHASED'
-  | 'DELIVERING'
-  | 'DELIVERED'
-  | 'DELIVERY_FAILED'
-  | 'DELIVERY_UNCERTAIN'
-  | 'REFUND_PENDING'
-  | 'REFUNDED'
-  | 'UNKNOWN';
+export type OrderStatus = AdminOrderState;
 
 export type ProductStatus = 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNKNOWN';
 
@@ -78,6 +72,7 @@ export interface AdminProduct {
 export interface AdminOrder {
   id: string;
   publicCode: string;
+  storeProductId?: string | null;
   customerLabel: string;
   productTitle: string;
   quantity: number;
@@ -87,26 +82,33 @@ export interface AdminOrder {
   updatedAt?: string;
   needsAttention?: boolean;
   // Extended timeline info for drawer detail
-  customerTgId?: string;
+  customerTgId?: string | null;
   paymentChannel?: string;
   paymentMode?: 'TEST' | 'LIVE' | 'UNKNOWN';
   detailError?: string;
   detailLoading?: boolean;
-  paymentId?: string;
+  paymentId?: string | null;
+  paymentIntentId?: string | null;
+  payosOrderCode?: number | null;
   paymentStatus?: PaymentState;
-  safePaymentRef?: string;
+  safePaymentRef?: string | null;
   // P05 purchase & delivery status
   purchaseState?: PurchaseUiState;
   deliveryState?: DeliveryUiState;
+  refundState?: 'NONE' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
+  deliveredAt?: string | null;
   supplierOrderId?: string | null;
   errorReason?: string | null;
   safeReasonCode?: string | null;
+  allowedActions?: FulfillmentAllowedActions;
   deliveredContent?: string | null;
   timeline?: Array<{
+    id?: string;
     step: string;
     time: string;
     status: 'completed' | 'current' | 'failed' | 'pending';
     note?: string;
+    referenceHash?: string | null;
   }>;
 }
 
@@ -183,24 +185,21 @@ export interface ChartDataPoint {
 // P04 PAYOS PAYMENTS & RECONCILIATION TYPES
 // ==========================================
 
-export type PaymentState =
-  | 'PENDING_PAYMENT'
-  | 'PENDING'
-  | 'CREATE_PENDING'
-  | 'CREATE_UNKNOWN'
-  | 'PAID'
-  | 'EXPIRED'
-  | 'CANCELED'
-  | 'PAYMENT_REVIEW'
-  | 'FAILED'
-  | 'UNKNOWN';
+export type PaymentState = AdminOrderPaymentStatus;
 
 export type PaymentChannel = 'PAYOS_VIETQR';
 
 export type ReconciliationReason =
   | 'WEBHOOK_SIGNATURE_MISMATCH'
+  | 'ASSOCIATION_MISMATCH'
   | 'AMOUNT_MISMATCH'
+  | 'PROVIDER_REVIEW'
   | 'LATE_PAYMENT'
+  | 'LATE_OR_CLOSED_PAYMENT'
+  | 'REFERENCE_REUSED'
+  | 'ADDITIONAL_PAYMENT'
+  | 'UNKNOWN_ORDER'
+  | 'PAYMENT_CREATE_FAILED'
   | 'DOUBLE_NOTIFICATION'
   | 'UNRESOLVED_STATUS'
   | 'MANUAL_REVIEW_REQUIRED';
@@ -208,50 +207,58 @@ export type ReconciliationReason =
 export type ReconciliationPriority = 'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW';
 
 export interface PaymentTimelineStep {
+  id?: string;
   step: string;
   time: string;
   status: 'completed' | 'current' | 'failed' | 'pending';
   note?: string;
+  referenceHash?: string | null;
 }
 
 export interface AdminPayment {
   id: string;
-  orderCode: string; // Mã đơn công khai, vd: SMS-261102-0941
-  customerTg: string; // Telegram khách (rút gọn, vd: @nam_tech hoặc tg_849...)
-  productTitle: string; // Tên gói dịch vụ
-  amountVnd: CurrencyVnd; // Số tiền giao dịch (VND)
-  status: PaymentState; // Trạng thái thanh toán
-  createdAt: string; // Thời gian khởi tạo đơn & QR
-  expiresAt: string | null; // Thời hạn thanh toán nếu provider cung cấp
-  paidAt?: string | null; // Thời điểm nhận webhook thành công
+  orderId: string;
+  orderCode: string;
+  customerTg: string | null;
+  customerIdMasked?: string | null;
+  productTitle: string;
+  quantity?: number;
+  amountVnd: CurrencyVnd;
+  status: PaymentState;
+  createdAt: string;
+  updatedAt?: string;
+  expiresAt: string | null;
+  paidAt?: string | null;
   payosOrderCode: number | string | null;
   payosPaymentLinkId: string | null;
   safeTransactionRef: string | null;
-  webhookReceivedAt?: string | null; // Thời điểm nhận webhook HMAC
-  isChecksumVerified: boolean | null;
-  isIdempotentProcessed: boolean | null;
-  reconciliationReason?: ReconciliationReason | null; // Lý do đưa vào hàng chờ đối soát
-  reconciliationPriority?: ReconciliationPriority; // Mức độ ưu tiên xử lý
-  reconciliationAction?: string | null; // Hướng dẫn xử lý cho quản trị viên
-  complianceStatus: 'PLATFORM_COMPLIANCE_BLOCKED'; // Cảnh báo bắt buộc: Bán hàng số trong Telegram Bot bằng QR vi phạm chính sách Stars
-  isTestMode: boolean; // Cờ khẳng định chế độ kiểm thử nội bộ (Test-Only)
-  fulfillmentStatus?: string; // P05 onward fulfillment status for verified paid orders
+  salesChannel?: 'TELEGRAM_QR' | 'WEBSITE' | 'UNKNOWN';
+  webhookReceivedAt?: string | null;
+  signatureVerified: boolean | null;
+  idempotentProcessed: boolean | null;
+  reconciliationReason?: string | null;
+  reconciliationPriority?: ReconciliationPriority;
+  reconciliationAction?: string | null;
+  complianceStatus: PaymentPolicy;
+  isTestMode: boolean;
+  refundState?: 'NONE' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
+  needsReview?: boolean;
+  fulfillmentStatus?: string;
   timeline: PaymentTimelineStep[];
   detailLoading?: boolean;
   detailError?: string | null;
 }
 
 export interface PaymentsSummary {
-  pendingCount: number; // Đang chờ chuyển khoản
-  paidCount: number; // Đã thanh toán thành công
-  expiredCount: number; // Hết hạn / Đã hủy
-  reviewCount: number; // Cần đối soát (PAYMENT_REVIEW + FAILED)
-  totalCollectedVnd: CurrencyVnd; // Tổng tiền đã thanh toán (VND)
-  pendingAmountVnd: CurrencyVnd; // Tiền đang chờ xử lý (VND)
-  totalPayments?: number;
-  paidAmountVnd?: CurrencyVnd;
-  failedCount?: number;
-  reconciliationCount?: number;
+  totalCount: number;
+  pendingCount: number; // PENDING + CREATE_PENDING + CREATE_UNKNOWN
+  paidCount: number; // PAID
+  expiredCount: number; // EXPIRED
+  canceledCount: number; // CANCELED
+  failedCount: number; // FAILED
+  reviewCount: number; // Canonical reconciliation queue count (PAYMENT_REVIEW + unclosed FAILED)
+  totalCollectedVnd: CurrencyVnd;
+  pendingAmountVnd: CurrencyVnd;
 }
 
 export interface PaymentConnectorStatus {
@@ -286,44 +293,53 @@ export type DeliveryUiState =
   | 'DELIVERY_FAILED'
   | 'DELIVERY_UNCERTAIN';
 
-export type FulfillmentDecisionGuidance =
-  | 'WAIT_RECONCILING_NO_RETRY' // Đang chờ đối soát - Tuyệt đối không gửi lại lệnh mua
-  | 'DELIVERY_RETRY_ONLY_NO_PURCHASE' // Chỉ thử gửi lại Telegram, KHÔNG BAO GIỜ mua lại
-  | 'PURCHASE_FAILED_PREPARE_REFUND' // Mua thất bại dứt khoát - Chuẩn bị hoàn tiền
-  | 'DELIVERY_UNCERTAIN_VERIFY_FIRST' // Gửi bất định - Kiểm tra chat trước để tránh gửi trùng
-  | 'POLICY_BLOCKED_TEST_MODE' // Bị chặn do chính sách Telegram Stars
-  | 'NORMAL_AUTOMATIC_FLOW'; // Chu trình bình thường
+export type FulfillmentDecisionGuidance = ContractFulfillmentDecisionGuidance;
 
 export interface FulfillmentTimelineStep {
+  id?: string;
   step: string;
   time: string;
   status: 'completed' | 'current' | 'failed' | 'pending';
   note?: string;
+  referenceHash?: string | null;
   isWarning?: boolean;
 }
 
 export interface FulfillmentUiRow {
   detailLoading?: boolean;
+  detailError?: string | null;
   id: string;
   orderId: string;
   publicCode: string;
   productTitle: string;
-  customerTg: string; // Tên Telegram khách an toàn (ví dụ: @nam_tech hoặc tg_849...)
+  customerTg: string | null;
+  customerIdMasked?: string | null;
   quantity: number;
   amountVnd: CurrencyVnd | null;
-  paymentState: string; // ví dụ: "PAID (TEST)"
+  paymentState: string;
   purchaseState: PurchaseUiState;
   deliveryState: DeliveryUiState;
   mode: 'TEST' | 'LIVE';
   needsAttention: boolean;
   safeReasonCode: string | null;
   safeReasonMessage?: string | null;
-  supplierRef?: string | null; // Mã yêu cầu SumiStore đã che bớt bí mật (e.g. SUMI-REQ-9942)
+  supplierRef?: string | null;
+  purchaseAttemptCount?: number;
+  deliveryAttemptCount?: number;
   attempts: number;
   createdAt: string;
   updatedAt: string;
   deliveredAt?: string | null;
+  refundState?: 'NONE' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
+  reconciliationCaseStatus?: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED' | null;
+  allowedActions?: FulfillmentAllowedActions;
   decisionGuidance?: FulfillmentDecisionGuidance;
+  recoveryNotification?: {
+    state: string;
+    attempts: number;
+    sentAt: string | null;
+    lastErrorCode: string | null;
+  } | null;
   timeline: FulfillmentTimelineStep[];
 }
 

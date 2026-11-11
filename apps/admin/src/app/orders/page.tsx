@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   ShoppingCart,
   CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
@@ -28,6 +29,14 @@ import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { orderView } from '@/lib/order-view';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function parsePositiveInt(raw: string | null, fallback = 1): number {
+  if (!raw) return fallback;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 ? n : fallback;
+}
+
 function OrdersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -35,26 +44,34 @@ function OrdersContent() {
   const tabParam = searchParams.get('tab') === 'resolutions' ? 'resolutions' : 'orders';
   const searchParam = searchParams.get('search') || '';
   const statusParam = searchParams.get('status') || 'ALL';
+  const sortParam = searchParams.get('sort') === 'amountVnd' ? 'amountVnd' : 'createdAt';
+  const dirParam = searchParams.get('dir') === 'asc' ? 'asc' : 'desc';
+  const pageParam = parsePositiveInt(searchParams.get('page'), 1);
   const resolutionStatusParam = searchParams.get('resolutionStatus') || 'ALL';
   const overdueParam = searchParams.get('overdue') === 'true';
+  const resolutionPageParam = parsePositiveInt(searchParams.get('resolutionPage'), 1);
+  const orderParam = searchParams.get('order')?.trim() || '';
+  const orderIdParam = searchParams.get('orderId')?.trim() || '';
 
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
 
   // Tab switch
   const [activeTab, setActiveTab] = useState<'orders' | 'resolutions'>(tabParam);
+  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
 
   // --- TAB 1: ALL ORDERS ---
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [page, setPage] = useState(1);
+  const [ordersAttentionCount, setOrdersAttentionCount] = useState<number | null>(null);
+  const [page, setPage] = useState(pageParam);
   const limit = 25;
 
   const [search, setSearch] = useState(searchParam);
   const debouncedSearch = useDebouncedValue(search);
   const [selectedStatus, setSelectedStatus] = useState<string>(statusParam);
-  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>('createdAt');
-  const [sortAsc, setSortAsc] = useState(false);
+  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>(sortParam);
+  const [sortAsc, setSortAsc] = useState(dirParam === 'asc');
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,11 +80,15 @@ function OrdersContent() {
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
+  const detailRequestRef = useRef(0);
+  const detailAbortRef = useRef<AbortController | null>(null);
+  const prevDebouncedSearchRef = useRef(debouncedSearch);
+  const handledDeepLinkRef = useRef<string>('');
 
   // --- TAB 2: RESOLUTIONS ---
   const [resolutions, setResolutions] = useState<AdminOrderResolutionDto[]>([]);
   const [resolutionTotalCount, setResolutionTotalCount] = useState(0);
-  const [resolutionPage, setResolutionPage] = useState(1);
+  const [resolutionPage, setResolutionPage] = useState(resolutionPageParam);
   const [selectedResolutionStatus, setSelectedResolutionStatus] = useState<string>(resolutionStatusParam);
   const [isOverdueOnly, setIsOverdueOnly] = useState<boolean>(overdueParam);
   const [isResolutionLoading, setIsResolutionLoading] = useState(false);
@@ -78,20 +99,75 @@ function OrdersContent() {
   const [resolutionDrawerOpen, setResolutionDrawerOpen] = useState(false);
   const resolutionRequestRef = useRef<AbortController | null>(null);
 
-  // Sync active tab with URL search params
+  // React to URL navigation (Back/Forward or incoming deep links)
   useEffect(() => {
     setActiveTab(tabParam);
-  }, [tabParam]);
+    setSelectedStatus(statusParam);
+    setSortField(sortParam);
+    setSortAsc(dirParam === 'asc');
+    setPage(pageParam);
+    setSearch((prev) => (prev === searchParam ? prev : searchParam));
+    setSelectedResolutionStatus(resolutionStatusParam);
+    setIsOverdueOnly(overdueParam);
+    setResolutionPage(resolutionPageParam);
+  }, [
+    tabParam,
+    searchParam,
+    statusParam,
+    sortParam,
+    dirParam,
+    pageParam,
+    resolutionStatusParam,
+    overdueParam,
+    resolutionPageParam,
+  ]);
+
+  // Reset pagination when debounced search text changes
+  useEffect(() => {
+    if (prevDebouncedSearchRef.current !== debouncedSearch) {
+      prevDebouncedSearchRef.current = debouncedSearch;
+      setPage(1);
+    }
+  }, [debouncedSearch]);
+
+  // Synchronize filter/tab/sort/page state back to URL
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (activeTab === 'resolutions') next.set('tab', 'resolutions');
+    if (debouncedSearch.trim()) next.set('search', debouncedSearch.trim());
+    if (selectedStatus !== 'ALL') next.set('status', selectedStatus);
+    if (sortField !== 'createdAt') next.set('sort', sortField);
+    if (sortAsc) next.set('dir', 'asc');
+    if (page > 1) next.set('page', String(page));
+    if (selectedResolutionStatus !== 'ALL') next.set('resolutionStatus', selectedResolutionStatus);
+    if (isOverdueOnly) next.set('overdue', 'true');
+    if (resolutionPage > 1) next.set('resolutionPage', String(resolutionPage));
+    if (orderParam) next.set('order', orderParam);
+    if (orderIdParam) next.set('orderId', orderIdParam);
+
+    const nextStr = next.toString();
+    const currStr = searchParams.toString();
+    if (nextStr !== currStr) {
+      router.replace(nextStr ? `/orders?${nextStr}` : '/orders', { scroll: false });
+    }
+  }, [
+    activeTab,
+    debouncedSearch,
+    selectedStatus,
+    sortField,
+    sortAsc,
+    page,
+    selectedResolutionStatus,
+    isOverdueOnly,
+    resolutionPage,
+    orderParam,
+    orderIdParam,
+    router,
+    searchParams,
+  ]);
 
   const handleTabChange = (tab: 'orders' | 'resolutions') => {
     setActiveTab(tab);
-    const params = new URLSearchParams(searchParams.toString());
-    if (tab === 'resolutions') {
-      params.set('tab', 'resolutions');
-    } else {
-      params.delete('tab');
-    }
-    router.replace(`/orders?${params.toString()}`, { scroll: false });
   };
 
   // 1. Fetch Orders (Tab 1)
@@ -124,6 +200,9 @@ function OrdersContent() {
 
         setOrders(mapped);
         setTotalCount(res.total);
+        if (selectedStatus === 'ATTENTION' && !debouncedSearch.trim()) {
+          setOrdersAttentionCount(res.total);
+        }
         setIsLoading(false);
       } catch (err: unknown) {
         if (requestSignal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -208,40 +287,167 @@ function OrdersContent() {
     }
   }, [fetchResolutions, activeTab]);
 
-  // Initial load for resolution count to display badge on tab
+  const refreshGlobalCounts = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const requests: Promise<unknown>[] = [];
+        if (!(activeTab === 'orders' && selectedStatus === 'ATTENTION' && !debouncedSearch.trim())) {
+          requests.push(
+            dataProvider.getOrders({ status: 'ATTENTION', limit: 1 }, { signal }).then((res) => {
+              if (!signal?.aborted) setOrdersAttentionCount(res.total);
+            }),
+          );
+        }
+        if (activeTab !== 'resolutions') {
+          requests.push(
+            dataProvider.getOrderResolutions({ limit: 1 }, { signal }).then((res) => {
+              if (!signal?.aborted) {
+                setResolutionTotalCount(res.total);
+              }
+            }),
+          );
+        }
+        await Promise.allSettled(requests);
+      } catch {
+        // Non-fatal badge count fallback
+      }
+    },
+    [dataProvider, activeTab, selectedStatus, debouncedSearch],
+  );
+
+  // Load global attention + resolution badge counts without duplicating active-tab calls
   useEffect(() => {
     const controller = new AbortController();
-    dataProvider
-      .getOrderResolutions({ limit: 1 }, { signal: controller.signal })
-      .then((res) => {
-        setResolutionTotalCount(res.total);
-      })
-      .catch(() => {});
+    refreshGlobalCounts(controller.signal);
     return () => controller.abort();
-  }, [dataProvider]);
+  }, [refreshGlobalCounts]);
 
-  const handleSelectOrder = async (order: AdminOrder) => {
-    setSelectedOrder({ ...order, detailLoading: true });
-    setDrawerOpen(true);
-    try {
-      const detail = await dataProvider.getOrder(order.id);
-      setSelectedOrder((prev) => {
-        if (!prev || prev.id !== order.id) return prev;
-        return orderView(detail);
-      });
-    } catch (err: unknown) {
-      if (handleAuthError(err)) return;
-      setSelectedOrder((current) =>
-        current?.id === order.id
-          ? {
-              ...current,
-              detailLoading: false,
-              detailError: 'Không thể tải chi tiết. Đóng và mở lại để thử lại.',
-            }
-          : current,
+  const fetchOrderDetailById = useCallback(
+    async (id: string, fallbackOrder?: AdminOrder) => {
+      detailAbortRef.current?.abort();
+      const controller = new AbortController();
+      detailAbortRef.current = controller;
+      const reqId = ++detailRequestRef.current;
+
+      setSelectedOrder(
+        fallbackOrder
+          ? { ...fallbackOrder, detailLoading: true, detailError: undefined }
+          : {
+              id,
+              publicCode: orderParam || id.slice(0, 8),
+              customerLabel: '—',
+              productTitle: 'Đang tải thông tin...',
+              quantity: 1,
+              amountVnd: null,
+              status: 'UNKNOWN',
+              createdAt: new Date().toISOString(),
+              detailLoading: true,
+            },
       );
-    }
+      setDrawerOpen(true);
+
+      try {
+        const detail = await dataProvider.getOrder(id, { signal: controller.signal });
+        if (detailRequestRef.current !== reqId || controller.signal.aborted) return;
+        setSelectedOrder(orderView(detail));
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (detailRequestRef.current !== reqId) return;
+        if (handleAuthError(err)) return;
+        setSelectedOrder((current) =>
+          current?.id === id
+            ? {
+                ...current,
+                detailLoading: false,
+                detailError: friendlyError(err),
+              }
+            : current,
+        );
+      }
+    },
+    [dataProvider, handleAuthError, orderParam],
+  );
+
+  const handleSelectOrder = (order: AdminOrder) => {
+    setDeepLinkNotice(null);
+    void fetchOrderDetailById(order.id, order);
   };
+
+  const clearOrderDeepLinkParams = useCallback(() => {
+    if (!searchParams.get('order') && !searchParams.get('orderId')) return;
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete('order');
+    next.delete('orderId');
+    const nextStr = next.toString();
+    router.replace(nextStr ? `/orders?${nextStr}` : '/orders', { scroll: false });
+  }, [router, searchParams]);
+
+  // Auto-open OrderDetailDrawer or OrderResolutionDrawer when navigated via deep link (?order= / ?orderId=)
+  useEffect(() => {
+    if (!orderParam && !orderIdParam) {
+      handledDeepLinkRef.current = '';
+      setDeepLinkNotice(null);
+      return;
+    }
+
+    const deepKey = `${tabParam}|${orderIdParam}|${orderParam}`;
+    if (handledDeepLinkRef.current === deepKey) return;
+    handledDeepLinkRef.current = deepKey;
+
+    if (tabParam === 'resolutions' && orderIdParam && UUID_REGEX.test(orderIdParam)) {
+      setSelectedResolutionId(orderIdParam);
+      setResolutionDrawerOpen(true);
+      setDeepLinkNotice(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    (async () => {
+      setDeepLinkNotice(null);
+      try {
+        const uuidLookupKey = [orderParam, orderIdParam].find((value) => UUID_REGEX.test(value));
+        const lookupKey = uuidLookupKey || orderParam || orderIdParam;
+        if (uuidLookupKey) {
+          await fetchOrderDetailById(uuidLookupKey);
+          return;
+        }
+        const found = await dataProvider.getOrders(
+          { publicCode: lookupKey, limit: 2 },
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        const exactMatch = found.items.length === 1 ? found.items.find(
+          (o) => o.id === lookupKey || o.publicCode.toLowerCase() === lookupKey.toLowerCase(),
+        ) : undefined;
+
+        if (!exactMatch) {
+          setDeepLinkNotice(
+            `Không tìm thấy đơn hàng "${lookupKey}" trong hệ thống (có thể đã bị xóa hoặc liên kết không hợp lệ).`,
+          );
+          return;
+        }
+        await fetchOrderDetailById(exactMatch.id, orderView(exactMatch));
+      } catch (err: unknown) {
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (handleAuthError(err)) return;
+        setDeepLinkNotice(
+          `Không thể mở chi tiết đơn từ liên kết "${orderParam || orderIdParam}": ${friendlyError(err)}`,
+        );
+      }
+    })();
+
+    return () => {
+      controller.abort();
+      // A canceled lookup must be retryable when Strict Mode replays this effect.
+      if (handledDeepLinkRef.current === deepKey) handledDeepLinkRef.current = '';
+    };
+  }, [tabParam, orderParam, orderIdParam, dataProvider, fetchOrderDetailById, handleAuthError]);
+
+  useEffect(() => {
+    return () => {
+      detailAbortRef.current?.abort();
+    };
+  }, []);
 
   const handleOpenResolutionFromOrder = (orderId: string) => {
     setSelectedResolutionId(orderId);
@@ -251,18 +457,12 @@ function OrdersContent() {
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
   const resolutionTotalPages = Math.max(1, Math.ceil(resolutionTotalCount / limit));
 
-  const ordersAttentionCount = orders.filter(
-    (o) =>
-      o.status === 'RECONCILING' ||
-      o.status === 'PURCHASE_FAILED' ||
-      o.status === 'DELIVERY_FAILED' ||
-      o.status === 'REFUND_PENDING',
-  ).length;
+  const shellAttentionCount = ordersAttentionCount ?? undefined;
 
   return (
     <AdminShell
       title="Đơn hàng"
-      attentionCount={Math.max(ordersAttentionCount, resolutionTotalCount)}
+      attentionCount={shellAttentionCount}
       isLoading={activeTab === 'orders' ? isLoading : isResolutionLoading}
     >
       <div className="space-y-5">
@@ -284,6 +484,26 @@ function OrdersContent() {
             </button>
           }
         />
+
+        {/* Deep-link lookup warning if order missing/gone */}
+        {deepLinkNotice && (
+          <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50 flex items-center justify-between gap-3 text-xs text-amber-900">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>{deepLinkNotice}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDeepLinkNotice(null);
+                clearOrderDeepLinkParams();
+              }}
+              className="text-xs font-semibold text-amber-800 hover:underline shrink-0"
+            >
+              Đóng thông báo
+            </button>
+          </div>
+        )}
 
         {/* Navigation Tabs */}
         <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
@@ -359,6 +579,7 @@ function OrdersContent() {
                   searchValue={search}
                   onSearchChange={setSearch}
                   initialFilter={selectedStatus}
+                  attentionCount={ordersAttentionCount ?? undefined}
                   onStatusChange={(value) => {
                     setSelectedStatus(value);
                     setPage(1);
@@ -408,15 +629,11 @@ function OrdersContent() {
               <OrderDetailDrawer
                 order={selectedOrder}
                 isOpen={drawerOpen}
-                onClose={() => setDrawerOpen(false)}
-                onOpenResolution={handleOpenResolutionFromOrder}
-                onOrderUpdated={async (id) => {
-                  await fetchOrders();
-                  try {
-                    const refreshed = await dataProvider.getOrder(id);
-                    setSelectedOrder(orderView(refreshed));
-                  } catch {}
+                onClose={() => {
+                  setDrawerOpen(false);
+                  clearOrderDeepLinkParams();
                 }}
+                onOpenResolution={handleOpenResolutionFromOrder}
               />
             )}
           </div>
@@ -541,18 +758,31 @@ function OrdersContent() {
               </div>
             )}
 
-            {/* Resolution Drawer */}
-            <OrderResolutionDrawer
-              orderId={selectedResolutionId}
-              isOpen={resolutionDrawerOpen}
-              onClose={() => setResolutionDrawerOpen(false)}
-              onResolutionUpdated={async () => {
-                await fetchResolutions();
-                await fetchOrders();
-              }}
-            />
           </div>
         )}
+
+        {/* Resolution Drawer (accessible from both Tab 1 OrderDetailDrawer and Tab 2 list) */}
+        <OrderResolutionDrawer
+          orderId={selectedResolutionId}
+          isOpen={resolutionDrawerOpen}
+          onClose={() => {
+            setResolutionDrawerOpen(false);
+            if (tabParam === 'resolutions' && orderIdParam) {
+              clearOrderDeepLinkParams();
+            }
+          }}
+          onResolutionUpdated={async (updatedOrderId) => {
+            await Promise.allSettled([
+              activeTab === 'resolutions' ? fetchResolutions() : fetchOrders(),
+              refreshGlobalCounts(),
+              selectedOrder?.id === updatedOrderId
+                ? dataProvider
+                    .getOrder(updatedOrderId)
+                    .then((detail) => setSelectedOrder(orderView(detail)))
+                : Promise.resolve(),
+            ]);
+          }}
+        />
       </div>
     </AdminShell>
   );

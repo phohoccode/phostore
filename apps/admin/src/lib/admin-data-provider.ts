@@ -148,7 +148,7 @@ export interface AdminDataProvider {
   getFulfillmentHealth(options?: RequestOptions): Promise<FulfillmentHealth>;
   getFulfillmentMetrics(options?: RequestOptions): Promise<FulfillmentMetrics>;
   getFulfillmentReconciliation(
-    query?: { page?: number; limit?: number },
+    query?: { page?: number; limit?: number; search?: string },
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
   manualReviewFulfillment(id: string, options?: RequestOptions): Promise<{ review: boolean }>;
@@ -157,6 +157,7 @@ export interface AdminDataProvider {
   // Orders & Dashboard ()
   getOrders(
     query?: {
+      publicCode?: string;
       page?: number;
       limit?: number;
       status?: string;
@@ -454,12 +455,13 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getFulfillmentReconciliation(
-    query?: { page?: number; limit?: number },
+    query?: { page?: number; limit?: number; search?: string },
     options?: RequestOptions,
   ): Promise<FulfillmentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
+    if (query?.search?.trim()) sp.set('search', query.search.trim());
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<FulfillmentPage>(`fulfillment/reconciliation${q}`, {
       signal: options?.signal,
@@ -491,6 +493,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   // Orders ()
   async getOrders(
     query?: {
+      publicCode?: string;
       page?: number;
       limit?: number;
       status?: string;
@@ -512,8 +515,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.sort) sp.set('sort', query.sort);
     if (query?.direction) sp.set('direction', query.direction);
 
-    const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<AdminOrderPage>(`orders${q}`, { signal: options?.signal });
+    const exactQuery = new URLSearchParams(sp);
+    if (query?.publicCode) exactQuery.set('publicCode', query.publicCode);
+    return this.fetchApi<AdminOrderPage>(`orders${exactQuery.size ? `?${exactQuery}` : ''}`, { signal: options?.signal });
   }
 
   async getOrder(id: string, options?: RequestOptions): Promise<AdminOrderDetail> {

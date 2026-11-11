@@ -7,6 +7,7 @@ import type {
   FulfillmentDetail,
   FulfillmentHealth,
   FulfillmentMetrics,
+  FulfillmentDecisionGuidance,
 } from '@sumistore/contracts';
 
 export class FulfillmentError extends Error {
@@ -31,29 +32,131 @@ const statuses = [
   'DELIVERY_UNCERTAIN',
 ];
 const stateSql = `CASE WHEN o.fulfillment_state='DELIVERY_UNCERTAIN' THEN 'DELIVERY_UNCERTAIN' WHEN o.fulfillment_state='DELIVERED' THEN 'DELIVERED' WHEN o.fulfillment_state='DELIVERY_FAILED' THEN 'DELIVERY_FAILED' WHEN o.fulfillment_state='DELIVERING' THEN 'DELIVERING' WHEN s.state='PURCHASED' THEN 'READY_TO_DELIVER' WHEN s.state='FAILED' THEN 'PURCHASE_FAILED' WHEN s.state='RECONCILING' THEN 'RECONCILING' WHEN s.state='PURCHASING' THEN 'PURCHASING' WHEN s.state='QUEUED' THEN 'QUEUED' ELSE 'NOT_STARTED' END`;
-const source = `FROM orders o LEFT JOIN supplier_purchases s ON s.order_id=o.id LEFT JOIN reconciliation_cases r ON r.order_id=o.id WHERE o.payment_mode IN ('TEST','LIVE')`;
-const select = `SELECT o.id,o.public_code,o.product_title_snapshot,o.quantity,o.payment_state,o.payment_mode,o.created_at,GREATEST(o.updated_at,s.updated_at) updated_at,s.supplier_order_code,s.attempt_count,COALESCE((SELECT max(d.attempt_no) FROM delivery_attempts d JOIN fulfillments f ON f.id=d.fulfillment_id WHERE f.order_id=o.id),0)::int delivery_count,r.reason_code,${stateSql} status ${source}`;
+export const FULFILLMENT_ATTENTION_SQL = `(r.status='OPEN' OR ${stateSql} IN ('RECONCILING','PURCHASE_FAILED','DELIVERY_FAILED','DELIVERY_UNCERTAIN'))`;
+
+export function canRetryDeliverySql(orderAlias = 'o', purchaseAlias = 's'): string {
+  return `(${orderAlias}.payment_state='PAID' AND ${purchaseAlias}.state='PURCHASED' AND ${orderAlias}.fulfillment_state='DELIVERY_FAILED' AND ${orderAlias}.refund_state='NONE'
+    AND EXISTS(SELECT 1 FROM worker_jobs j JOIN fulfillments f ON f.order_id=j.aggregate_id
+      WHERE j.aggregate_id=${orderAlias}.id AND j.kind='DELIVERY' AND j.state='FAILED' AND j.payload->>'phase'='P08_LIVE'
+        AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='PENDING')
+        AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state IN ('SENDING','SEND_UNKNOWN'))
+        AND NOT EXISTS(SELECT 1 FROM delivery_attempts a WHERE a.fulfillment_id=f.id AND a.outcome IN ('STARTED','UNCERTAIN'))))`;
+}
+
+export function canManualReviewSql(orderAlias = 'o', caseAlias = 'r'): string {
+  return `(${orderAlias}.payment_mode='LIVE' AND ${orderAlias}.fulfillment_state<>'DELIVERED'
+    AND EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=${orderAlias}.id AND j.kind IN ('PURCHASE','DELIVERY'))
+    AND NOT EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=${orderAlias}.id AND j.kind IN ('PURCHASE','DELIVERY') AND j.state='RUNNING')
+    AND (${caseAlias}.status IS DISTINCT FROM 'OPEN' OR EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=${orderAlias}.id AND j.kind IN ('PURCHASE','DELIVERY') AND j.state='QUEUED')))`;
+}
+
+const source = `FROM orders o LEFT JOIN store_products sp ON sp.id=o.store_product_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN supplier_purchases s ON s.order_id=o.id LEFT JOIN reconciliation_cases r ON r.order_id=o.id LEFT JOIN LATERAL (SELECT da.error_code FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome IN ('FAILED','UNCERTAIN') AND da.error_code IS NOT NULL ORDER BY da.attempted_at DESC, da.attempt_no DESC LIMIT 1) last_delivery ON true WHERE o.payment_mode IN ('TEST','LIVE')`;
+const select = `SELECT o.id,o.public_code,o.customer_id,COALESCE(o.product_title_snapshot,sp.display_name) AS product_title,o.quantity,COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) AS amount_vnd,o.payment_state,o.payment_mode,o.refund_state,o.created_at,GREATEST(o.updated_at,s.updated_at) updated_at,s.supplier_order_code,s.attempt_count,COALESCE((SELECT max(d.attempt_no) FROM delivery_attempts d JOIN fulfillments f ON f.id=d.fulfillment_id WHERE f.order_id=o.id),0)::int delivery_count,(CASE WHEN o.fulfillment_state='DELIVERED' THEN (SELECT max(da.attempted_at) FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome='SENT') END) AS delivered_at,COALESCE(r.reason_code,s.last_error_code,last_delivery.error_code) AS reason_code,r.status AS case_status,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,${canRetryDeliverySql()} AS can_retry_delivery,${canManualReviewSql()} AS can_manual_review,(${FULFILLMENT_ATTENTION_SQL}) AS attention_flag,${stateSql} status ${source}`;
 const listSelect = select.replace('SELECT ', 'SELECT count(*) OVER()::int total_count, ');
-function view(r: QueryResultRow): FulfillmentView {
+
+function maskTelegramId(value: string | null): string | null {
+  if (!value) return null;
+  if (value.length <= 4) return '*'.repeat(value.length);
+  return `${value.slice(0, 2)}${'*'.repeat(Math.max(2, value.length - 4))}${value.slice(-2)}`;
+}
+function mapCustomer(r: QueryResultRow, role: 'admin' | 'owner' = 'admin') {
+  const idShort = String(r.customer_id).slice(0, 8);
+  if (role !== 'owner') {
+    return { customerDisplay: `Khách hàng #${idShort}`, customerIdMasked: null };
+  }
+  const first = r.telegram_first_name == null ? '' : String(r.telegram_first_name).trim();
+  const last = r.telegram_last_name == null ? '' : String(r.telegram_last_name).trim();
+  const username = r.telegram_username ? String(r.telegram_username) : null;
+  const customerDisplay =
+    first || last
+      ? [first, last].filter(Boolean).join(' ')
+      : username
+        ? `@${username}`
+        : `Khách hàng #${idShort}`;
+  return {
+    customerDisplay,
+    customerIdMasked: maskTelegramId(r.telegram_user_id ? String(r.telegram_user_id) : null),
+  };
+}
+const reasonMessages: Record<string, string> = {
+  AMOUNT_MISMATCH: 'Số tiền thanh toán chưa khớp. Cần đối soát.',
+  LATE_PAYMENT: 'Thanh toán được ghi nhận sau thời hạn.',
+  WEBHOOK_SIGNATURE_MISMATCH: 'Chưa xác minh được thông báo thanh toán.',
+  BOT_BLOCKED: 'Không thể gửi tin do khách hàng đã chặn bot.',
+  USER_UNAVAILABLE: 'Hiện không thể gửi tin đến khách hàng.',
+  RATE_LIMITED: 'Đã chạm giới hạn gửi yêu cầu. Hãy chờ trước khi kiểm tra lại.',
+  TRANSPORT_UNKNOWN: 'Chưa xác định kết quả kết nối. Cần đối soát kết quả trước khi thao tác.',
+  OUT_OF_STOCK: 'Nguồn tạm hết hàng.',
+  SUPPLIER_CONFIRMED_OUT_OF_STOCK: 'Nhà cung cấp xác nhận tạm hết hàng.',
+  INSUFFICIENT_QTY: 'Nguồn không đủ số lượng yêu cầu.',
+  PRODUCT_UNAVAILABLE: 'Sản phẩm tạm thời không khả dụng từ nguồn.',
+  SUPPLIER_UNREACHABLE: 'Không thể kiểm tra nguồn hàng. Thử lại.',
+  SUPPLIER_PRICE_CHANGED: 'Giá vốn nguồn đã thay đổi. Cần kiểm tra lại.',
+  ADMIN_MANUAL_REVIEW: 'Đã chuyển sang hàng đợi xử lý đối soát.',
+  DELIVERY_RETRY_UNSAFE: 'Chưa đủ điều kiện an toàn để thử giao lại.',
+  MANUAL_REVIEW_UNAVAILABLE: 'Đơn hàng không ở trạng thái cần đánh dấu xử lý.',
+  DELIVERY_INELIGIBLE: 'Đơn hàng không đủ điều kiện giao hàng tự động.',
+  POLICY_BLOCKED_STARS_REQUIRED: 'Thao tác bị giới hạn bởi chính sách kênh thanh toán.',
+};
+function decisionGuidanceFor(
+  status: FulfillmentStatus,
+  safeReasonCode: string | null,
+): FulfillmentDecisionGuidance {
+  if (status === 'RECONCILING') return 'WAIT_RECONCILING_NO_RETRY';
+  if (status === 'DELIVERY_FAILED') return 'DELIVERY_RETRY_ONLY_NO_PURCHASE';
+  if (status === 'PURCHASE_FAILED') return 'PURCHASE_FAILED_PREPARE_REFUND';
+  if (status === 'DELIVERY_UNCERTAIN') return 'DELIVERY_UNCERTAIN_VERIFY_FIRST';
+  if (safeReasonCode === 'POLICY_BLOCKED_STARS_REQUIRED') return 'POLICY_BLOCKED_TEST_MODE';
+  return 'NORMAL_AUTOMATIC_FLOW';
+}
+function nullableVnd(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+function view(r: QueryResultRow, role: 'admin' | 'owner' = 'admin'): FulfillmentView {
   const status = r.status as FulfillmentStatus;
+  const safeReasonCode = r.reason_code ? String(r.reason_code) : null;
+  const customer = mapCustomer(r, role);
+  const caseStatus =
+    r.case_status === 'OPEN' || r.case_status === 'ACKNOWLEDGED' || r.case_status === 'RESOLVED'
+      ? (r.case_status as 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED')
+      : null;
   return {
     orderId: String(r.id),
     publicCode: String(r.public_code),
-    productTitle: String(r.product_title_snapshot),
+    productTitle: r.product_title == null ? 'Chưa có tên sản phẩm' : String(r.product_title),
     quantity: Number(r.quantity),
+    amountVnd: nullableVnd(r.amount_vnd),
+    customerRef: String(r.customer_id),
+    customerDisplay: customer.customerDisplay,
+    customerIdMasked: customer.customerIdMasked,
     paymentStatus: String(r.payment_state),
     purchaseStatus: status,
-    safeReasonCode: r.reason_code ?? null,
+    safeReasonCode,
+    safeReasonMessage: safeReasonCode
+      ? (reasonMessages[safeReasonCode] ?? 'Có thông tin cần kiểm tra. Hãy đối chiếu trạng thái hiện tại.')
+      : null,
+    decisionGuidance: decisionGuidanceFor(status, safeReasonCode),
     supplierOrderRefRedacted: r.supplier_order_code
       ? digest(String(r.supplier_order_code)).slice(0, 16)
       : null,
     createdAt: new Date(r.created_at).toISOString(),
     updatedAt: new Date(r.updated_at).toISOString(),
+    deliveredAt: r.delivered_at ? new Date(r.delivered_at).toISOString() : null,
     purchaseAttemptCount: Number(r.attempt_count ?? 0),
-    deliveryAttemptCount: r.delivery_count,
-    needsAttention:
-      r.reason_code != null ||
-      ['RECONCILING', 'PURCHASE_FAILED', 'DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(status),
+    deliveryAttemptCount: Number(r.delivery_count ?? 0),
+    needsAttention: Boolean(r.attention_flag),
+    refundState:
+      r.refund_state === 'NONE' || r.refund_state === 'REFUND_PENDING' || r.refund_state === 'REFUNDED'
+        ? (r.refund_state as 'NONE' | 'REFUND_PENDING' | 'REFUNDED')
+        : 'UNKNOWN',
+    reconciliationCaseStatus: caseStatus,
+    allowedActions: {
+      canRetryDelivery: role === 'owner' && Boolean(r.can_retry_delivery),
+      canManualReview: role === 'owner' && Boolean(r.can_manual_review),
+    },
     mode: r.payment_mode === 'LIVE' ? 'LIVE' : 'TEST',
   };
 }
@@ -115,6 +218,7 @@ export class FulfillmentReadRepository {
       attentionOnly?: boolean;
       search?: string;
     } = {},
+    role: 'admin' | 'owner' = 'admin',
   ): Promise<FulfillmentPage> {
     const page = query.page ?? 1,
       limit = query.limit ?? 25;
@@ -130,7 +234,7 @@ export class FulfillmentReadRepository {
       throw new FulfillmentError('INVALID_QUERY', 400);
     const search = query.search?.trim() || null;
     const values = [query.status ?? null, query.attentionOnly ?? false, search ? `%${search}%` : null];
-    const where = ` AND ($1::text IS NULL OR ${stateSql}=$1) AND (NOT $2::boolean OR r.status='OPEN' OR ${stateSql} IN ('RECONCILING','PURCHASE_FAILED','DELIVERY_FAILED','DELIVERY_UNCERTAIN')) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,'') ILIKE $3 OR COALESCE(s.supplier_order_code,'') ILIKE $3)`;
+    const where = ` AND ($1::text IS NULL OR ${stateSql}=$1) AND (NOT $2::boolean OR ${FULFILLMENT_ATTENTION_SQL}) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,sp.display_name,'') ILIKE $3 OR COALESCE(s.supplier_order_code,'') ILIKE $3)`;
     const rows = (
       await this.pool.query(
         `${listSelect}${where} ORDER BY o.created_at DESC,o.id LIMIT $4 OFFSET $5`,
@@ -142,19 +246,20 @@ export class FulfillmentReadRepository {
       : Number(
           (await this.pool.query(`SELECT count(*) ${source}${where}`, values)).rows[0]?.count ?? 0,
         );
-    return { items: rows.map(view), page, limit, total };
+    return { items: rows.map((row) => view(row, role)), page, limit, total };
   }
-  async detail(id: string): Promise<FulfillmentDetail> {
+  async detail(id: string, role: 'admin' | 'owner' = 'admin'): Promise<FulfillmentDetail> {
     if (!/^[a-f0-9-]{36}$/i.test(id)) throw new FulfillmentError('INVALID_ID', 400);
     const row = (await this.pool.query(`${select} AND o.id=$1`, [id])).rows[0];
     if (!row) throw new FulfillmentError('FULFILLMENT_NOT_FOUND', 404);
     const events = (
       await this.pool.query(
-        `SELECT * FROM (SELECT id,kind,previous_state,next_state,reason_code,reference_hash,created_at FROM purchase_events WHERE order_id=$1
-         UNION ALL SELECT e.id,e.kind,e.previous_status,e.next_status,NULL::text,e.reference_hash,e.created_at FROM payment_events e JOIN payment_intents i ON i.id=e.intent_id WHERE i.order_id=$1
-         UNION ALL SELECT id,action,NULL::text,metadata->>'state',metadata->>'failureCode',NULL::text,created_at
+        `SELECT * FROM (SELECT id::text,kind,previous_state,next_state,reason_code,reference_hash,created_at FROM purchase_events WHERE order_id=$1
+         UNION ALL SELECT e.id::text,e.kind,e.previous_status,e.next_status,NULL::text,e.reference_hash,e.created_at FROM payment_events e JOIN payment_intents i ON i.id=e.intent_id WHERE i.order_id=$1
+         UNION ALL SELECT da.id::text,'DELIVERY_'||da.outcome,NULL::text,CASE WHEN da.outcome='SENT' THEN 'DELIVERED' WHEN da.outcome='FAILED' THEN 'DELIVERY_FAILED' WHEN da.outcome='UNCERTAIN' THEN 'DELIVERY_UNCERTAIN' ELSE 'DELIVERING' END,da.error_code,NULL::text,da.attempted_at FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=$1
+         UNION ALL SELECT id::text,action,NULL::text,metadata->>'state',metadata->>'failureCode',NULL::text,created_at
            FROM audit_logs WHERE aggregate_id=$1 AND aggregate_type='order' AND action='RECOVERY_NOTIFICATION_STATE'
-         ) timeline ORDER BY created_at,id LIMIT 100`,
+         ) timeline ORDER BY created_at ASC,id ASC LIMIT 100`,
         [id],
       )
     ).rows.map((r) => ({
@@ -173,7 +278,7 @@ export class FulfillmentReadRepository {
       )
     ).rows[0];
     return {
-      ...view(row),
+      ...view(row, role),
       events,
       secretsRedacted: true,
       recoveryNotification: notice
@@ -232,7 +337,7 @@ export class FulfillmentReadRepository {
   async metrics(): Promise<FulfillmentMetrics> {
     const r = (
       await this.pool.query(
-        `SELECT count(*) FILTER(WHERE s.state='PURCHASED')::int purchased,count(*) FILTER(WHERE o.fulfillment_state='DELIVERED')::int delivered,count(*) FILTER(WHERE r.status='OPEN')::int review,count(*) FILTER(WHERE o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN'))::int failure,count(*) FILTER(WHERE o.payment_mode='LIVE')::int live_count ${source}`,
+        `SELECT count(*) FILTER(WHERE s.state='PURCHASED')::int purchased,count(*) FILTER(WHERE o.fulfillment_state='DELIVERED')::int delivered,count(*) FILTER(WHERE ${FULFILLMENT_ATTENTION_SQL})::int review,count(*) FILTER(WHERE o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN'))::int failure,count(*) FILTER(WHERE o.payment_mode='LIVE')::int live_count ${source}`,
       )
     ).rows[0]!;
     return {

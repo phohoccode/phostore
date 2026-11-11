@@ -1,5 +1,19 @@
-import type { AdminOrderDto, AdminOrderDetail } from '@sumistore/contracts';
-import type { AdminOrder } from '@/types/dashboard-view';
+import type {
+  AdminOrderDto,
+  AdminOrderDetail,
+  AdminPaymentDetail,
+  AdminPaymentListItem,
+  FulfillmentDetail,
+  FulfillmentView,
+  PaymentMetrics,
+} from '@sumistore/contracts';
+import type {
+  AdminOrder,
+  AdminPayment,
+  FulfillmentUiRow,
+  PaymentsSummary,
+} from '@/types/dashboard-view';
+import { domainReasonLabel, timelineEventLabel } from './admin-display';
 import { formatDateTimeVi } from './formatters';
 
 export type PaidUndeliveredInfo = {
@@ -57,7 +71,7 @@ export function getPaidUndeliveredReason(order: {
     };
   }
 
-  // 3. Lỗi giao hàng
+  // 3. Lỗi giao hàng / giao bất định
   if (
     order.deliveryState === 'DELIVERY_FAILED' ||
     order.deliveryState === 'DELIVERY_UNCERTAIN' ||
@@ -66,9 +80,18 @@ export function getPaidUndeliveredReason(order: {
   ) {
     return {
       isPaidUndelivered: true,
-      label: 'Đã thanh toán · Lỗi giao hàng',
-      subtext: order.deliveryState === 'DELIVERY_UNCERTAIN' ? 'Chưa xác nhận kết quả gửi. Cần kiểm tra trước khi thử lại.' : 'Chưa gửi được tin cho khách.',
-      badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+      label:
+        order.deliveryState === 'DELIVERY_UNCERTAIN'
+          ? 'Đã thanh toán · Giao bất định'
+          : 'Đã thanh toán · Lỗi giao hàng',
+      subtext:
+        order.deliveryState === 'DELIVERY_UNCERTAIN'
+          ? 'Chưa xác nhận kết quả gửi. Cần kiểm tra trước khi thử lại.'
+          : 'Chưa gửi được tin cho khách.',
+      badgeClass:
+        order.deliveryState === 'DELIVERY_UNCERTAIN'
+          ? 'bg-amber-50 text-amber-800 border-amber-200'
+          : 'bg-rose-50 text-rose-700 border-rose-200',
       reasonCode: order.safeReasonCode || order.errorReason || null,
     };
   }
@@ -83,12 +106,38 @@ export function getPaidUndeliveredReason(order: {
   };
 }
 
+function sortByCreatedAsc<T extends { createdAt: string; id?: string }>(events: readonly T[]): T[] {
+  return [...events].sort((a, b) => {
+    const timeDiff = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    if (Number.isFinite(timeDiff) && timeDiff !== 0) return timeDiff;
+    return (a.id ?? '').localeCompare(b.id ?? '');
+  });
+}
+
+function eventStatusFor(kind: string, nextState: string | null | undefined): 'completed' | 'current' | 'failed' {
+  const next = nextState ?? '';
+  if (
+    kind.startsWith('CREATE_FAILURE') ||
+    /FAILED|MISMATCH|REFERENCE_REUSED|UNKNOWN_ORDER|ADDITIONAL_PAYMENT/.test(kind) ||
+    /FAILED/.test(next)
+  ) {
+    return 'failed';
+  }
+  if (/REVIEW|UNCERTAIN|RECONCIL|CREATE_UNKNOWN/.test(next) || /UNCERTAIN|REVIEW/.test(kind)) {
+    return 'current';
+  }
+  return 'completed';
+}
+
 export function orderView(order: AdminOrderDto | AdminOrderDetail): AdminOrder {
-  let latestReasonCode: string | null = null;
-  if ('timeline' in order && Array.isArray(order.timeline)) {
-    for (let i = order.timeline.length - 1; i >= 0; i--) {
-      if (order.timeline[i]?.reasonCode) {
-        latestReasonCode = order.timeline[i].reasonCode;
+  const isDetail = 'timeline' in order;
+  const sortedTimeline = isDetail && Array.isArray(order.timeline) ? sortByCreatedAsc(order.timeline) : [];
+
+  let latestReasonCode: string | null = isDetail ? order.safeReasonCode : null;
+  if (!latestReasonCode) {
+    for (let i = sortedTimeline.length - 1; i >= 0; i--) {
+      if (sortedTimeline[i]?.reasonCode) {
+        latestReasonCode = sortedTimeline[i].reasonCode;
         break;
       }
     }
@@ -97,7 +146,11 @@ export function orderView(order: AdminOrderDto | AdminOrderDetail): AdminOrder {
   return {
     id: order.id,
     publicCode: order.publicCode,
-    customerLabel: 'Khách hàng',
+    storeProductId: isDetail ? order.storeProductId : undefined,
+    customerLabel:
+      (isDetail ? order.customerDisplay : order.customerDisplay) ??
+      `Khách hàng #${order.id.slice(0, 8)}`,
+    customerTgId: isDetail ? order.customerIdMasked : undefined,
     productTitle: order.productTitle ?? 'Chưa có tên sản phẩm',
     quantity: order.quantity,
     amountVnd: order.amountVnd,
@@ -105,64 +158,164 @@ export function orderView(order: AdminOrderDto | AdminOrderDetail): AdminOrder {
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     needsAttention: order.needsAttention,
-    paymentChannel: { TELEGRAM_QR: 'payOS VietQR', TELEGRAM_STARS: 'Telegram Stars', WEBSITE: 'Website', UNKNOWN: 'Chưa xác định' }[order.channel],
+    paymentChannel: {
+      TELEGRAM_QR: 'payOS VietQR (Bot)',
+      TELEGRAM_STARS: 'Telegram Stars',
+      WEBSITE: 'payOS VietQR (Web)',
+      UNKNOWN: 'Chưa xác định',
+    }[order.channel],
     paymentMode: order.mode,
     paymentStatus: order.paymentStatus,
     purchaseState: order.purchaseStatus === 'PURCHASED' ? 'CONFIRMED' : order.purchaseStatus,
     deliveryState: order.deliveryState,
+    refundState: order.refundState,
+    deliveredAt: isDetail ? order.deliveredAt : undefined,
     errorReason: latestReasonCode,
     safeReasonCode: latestReasonCode,
-    ...('timeline' in order ? {
-      paymentId: order.paymentId ?? undefined,
-      timeline: order.timeline.map(event => ({
-        step: event.kind.startsWith('DELIVERY') ? 'Cập nhật giao hàng' : event.kind.startsWith('WEBHOOK') ? 'Cập nhật thanh toán' : 'Cập nhật xử lý đơn',
-        time: formatDateTimeVi(event.createdAt),
-        status: /FAILED|REVIEW|UNCERTAIN/.test(event.nextState ?? event.kind) ? 'failed' as const : 'completed' as const,
-        note: event.reasonCode ?? undefined,
-      })),
-    } : {}),
+    ...(isDetail
+      ? {
+          paymentId: order.paymentId,
+          paymentIntentId: order.paymentIntentId,
+          payosOrderCode: order.payosOrderCode,
+          safePaymentRef: order.safePaymentRef,
+          allowedActions: order.allowedActions,
+          timeline: sortedTimeline.map((event) => ({
+            id: event.id,
+            step: timelineEventLabel(event.kind),
+            time: formatDateTimeVi(event.createdAt),
+            status: eventStatusFor(event.kind, event.nextState),
+            note: event.reasonCode ? domainReasonLabel(event.reasonCode) : undefined,
+            referenceHash: event.referenceHash,
+          })),
+        }
+      : {}),
   };
 }
 
+export function paymentView(item: AdminPaymentListItem | AdminPaymentDetail): AdminPayment {
+  const isDetail = 'events' in item;
+  const sortedEvents = isDetail && Array.isArray(item.events) ? sortByCreatedAsc(item.events) : [];
+  const mismatchKinds = new Set([
+    'ASSOCIATION_MISMATCH',
+    'AMOUNT_MISMATCH',
+    'PROVIDER_REVIEW',
+    'LATE_OR_CLOSED_PAYMENT',
+    'REFERENCE_REUSED',
+    'ADDITIONAL_PAYMENT',
+    'UNKNOWN_ORDER',
+  ]);
 
-export function fulfillmentView(i: import('@sumistore/contracts').FulfillmentView): import('@/types/dashboard-view').FulfillmentUiRow {
   return {
-          id: i.orderId,
-          orderId: i.orderId,
-          publicCode: i.publicCode,
-          productTitle: i.productTitle,
-          customerTg: 'Chưa cung cấp',
-          quantity: i.quantity,
-          amountVnd: null,
-          paymentState: i.paymentStatus,
-          purchaseState: [
-            'NOT_STARTED',
-            'QUEUED',
-            'PURCHASING',
-            'RECONCILING',
-            'PURCHASE_FAILED',
-          ].includes(i.purchaseStatus)
-            ? (i.purchaseStatus as any)
-            : 'CONFIRMED',
-          deliveryState:
-            i.purchaseStatus === 'DELIVERING'
-              ? 'DELIVERING'
-              : i.purchaseStatus === 'DELIVERED'
-                ? 'DELIVERED'
-                : i.purchaseStatus === 'DELIVERY_FAILED'
-                  ? 'DELIVERY_FAILED'
-                  : i.purchaseStatus === 'DELIVERY_UNCERTAIN'
-                    ? 'DELIVERY_UNCERTAIN'
-                    : i.purchaseStatus === 'READY_TO_DELIVER'
-                      ? 'READY'
-                      : 'NOT_STARTED',
-          mode: i.mode,
-          needsAttention: i.needsAttention,
-          safeReasonCode: i.safeReasonCode,
-          supplierRef: i.supplierOrderRefRedacted,
-          attempts: i.purchaseAttemptCount + i.deliveryAttemptCount,
-          createdAt: i.createdAt,
-          updatedAt: i.updatedAt,
-          timeline: [],
-        };
+    id: item.id,
+    orderId: item.orderId,
+    orderCode: item.publicCode,
+    customerTg: item.customerDisplay ?? null,
+    customerIdMasked: item.customerIdMasked ?? null,
+    productTitle: item.title,
+    quantity: item.quantity,
+    amountVnd: item.amountVnd,
+    status: item.status,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
+    expiresAt: item.expiresAt ?? null,
+    paidAt: item.paidAt ?? null,
+    payosOrderCode: item.payosOrderCode ?? null,
+    payosPaymentLinkId: item.payosPaymentLinkId ?? null,
+    safeTransactionRef: item.safeTransactionRef ?? null,
+    salesChannel: item.salesChannel,
+    signatureVerified: item.signatureVerified ?? null,
+    idempotentProcessed: item.idempotentProcessed ?? null,
+    reconciliationReason: item.reconciliationReason ?? null,
+    complianceStatus: item.policy,
+    isTestMode: item.mode === 'TEST',
+    refundState: item.refundState,
+    needsReview: item.needsReview,
+    timeline: sortedEvents.map((event) => ({
+      id: event.id,
+      step: timelineEventLabel(event.kind),
+      time: formatDateTimeVi(event.createdAt),
+      status: eventStatusFor(event.kind, event.nextStatus),
+      note:
+        mismatchKinds.has(event.kind) || event.kind.startsWith('CREATE_FAILURE')
+          ? domainReasonLabel(event.kind)
+          : undefined,
+      referenceHash: event.referenceHash,
+    })),
+  };
+}
+
+export function mapPaymentsSummary(metrics: PaymentMetrics): PaymentsSummary {
+  return {
+    totalCount: metrics.totalCount,
+    pendingCount: metrics.pendingCount,
+    paidCount: metrics.paidCount,
+    expiredCount: metrics.expiredCount,
+    canceledCount: metrics.canceledCount,
+    failedCount: metrics.failedCount,
+    reviewCount: metrics.reviewCount,
+    totalCollectedVnd: metrics.paidAmountVnd,
+    pendingAmountVnd: metrics.pendingAmountVnd,
+  };
+}
+
+export function fulfillmentView(i: FulfillmentView | FulfillmentDetail): FulfillmentUiRow {
+  const isDetail = 'events' in i;
+  const sortedEvents = isDetail && Array.isArray(i.events) ? sortByCreatedAsc(i.events) : [];
+  return {
+    id: i.orderId,
+    orderId: i.orderId,
+    publicCode: i.publicCode,
+    productTitle: i.productTitle,
+    customerTg: i.customerDisplay ?? null,
+    customerIdMasked: i.customerIdMasked ?? null,
+    quantity: i.quantity,
+    amountVnd: i.amountVnd ?? null,
+    paymentState: i.paymentStatus,
+    purchaseState: [
+      'NOT_STARTED',
+      'QUEUED',
+      'PURCHASING',
+      'RECONCILING',
+      'PURCHASE_FAILED',
+    ].includes(i.purchaseStatus)
+      ? (i.purchaseStatus as FulfillmentUiRow['purchaseState'])
+      : 'CONFIRMED',
+    deliveryState:
+      i.purchaseStatus === 'DELIVERING'
+        ? 'DELIVERING'
+        : i.purchaseStatus === 'DELIVERED'
+          ? 'DELIVERED'
+          : i.purchaseStatus === 'DELIVERY_FAILED'
+            ? 'DELIVERY_FAILED'
+            : i.purchaseStatus === 'DELIVERY_UNCERTAIN'
+              ? 'DELIVERY_UNCERTAIN'
+              : i.purchaseStatus === 'READY_TO_DELIVER'
+                ? 'READY'
+                : 'NOT_STARTED',
+    mode: i.mode,
+    needsAttention: i.needsAttention,
+    safeReasonCode: i.safeReasonCode,
+    safeReasonMessage:
+      i.safeReasonMessage ?? (i.safeReasonCode ? domainReasonLabel(i.safeReasonCode) : null),
+    supplierRef: i.supplierOrderRefRedacted,
+    purchaseAttemptCount: i.purchaseAttemptCount,
+    deliveryAttemptCount: i.deliveryAttemptCount,
+    attempts: i.purchaseAttemptCount + i.deliveryAttemptCount,
+    createdAt: i.createdAt,
+    updatedAt: i.updatedAt,
+    deliveredAt: i.deliveredAt ?? null,
+    refundState: i.refundState,
+    reconciliationCaseStatus: i.reconciliationCaseStatus,
+    allowedActions: i.allowedActions,
+    decisionGuidance: i.decisionGuidance,
+    recoveryNotification: isDetail ? i.recoveryNotification ?? null : undefined,
+    timeline: sortedEvents.map((event) => ({
+      id: event.id,
+      step: timelineEventLabel(event.kind),
+      time: formatDateTimeVi(event.createdAt),
+      status: eventStatusFor(event.kind, event.nextState),
+      note: event.reasonCode ? domainReasonLabel(event.reasonCode) : undefined,
+      referenceHash: event.referenceHash,
+    })),
+  };
 }

@@ -1062,11 +1062,15 @@ test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -
   assert.equal(creates, 1);
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
   const payment = (await payments.list()).items[0]!;
+  const paymentToken = String(
+    (await db.pool.query('SELECT callback_token FROM payment_intents WHERE order_id=$1', [payment.orderId])).rows[0]!
+      .callback_token,
+  );
   assert.equal(payment.quantity, 3);
   assert.equal(payment.amountVnd, 75000);
-  assert.match((await payments.qr(payment.token, '101'))!, /\|75000$/);
+  assert.match((await payments.qr(paymentToken, '101'))!, /\|75000$/);
   const before = s.calls.length;
-  await s.bot.handleUpdate(callback(`paycheck:${payment.token}`, 202));
+  await s.bot.handleUpdate(callback(`paycheck:${paymentToken}`, 202));
   assert.doesNotMatch(
     JSON.stringify(
       s.calls.slice(before).map((c) => ({
@@ -1093,7 +1097,7 @@ test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -
     },
     'WEBHOOK',
   );
-  await s.bot.handleUpdate(callback(`paycheck:${payment.token}`));
+  await s.bot.handleUpdate(callback(`paycheck:${paymentToken}`));
   assert.match(s.texts().at(-1)!, /Đã thanh toán, đang chờ xử lý/);
   assert.doesNotMatch(
     JSON.stringify(s.calls.map((c) => ({ ...c, payload: { ...c.payload, photo: undefined } }))),
@@ -1130,9 +1134,13 @@ test('checkout/QR phases retain correlation and failed photo timing without leak
     s.failNextPhoto();
     await s.bot.handleUpdate(callback(`q:${draft.token}:${draft.revision}:pay`));
     const payment = (await payments.list()).items[0]!;
-    await s.bot.handleUpdate(callback(`payqr:${payment.token}`));
-    await s.bot.handleUpdate(callback(`paycheck:${payment.token}`));
-    await s.bot.handleUpdate(callback(`paycancel:${payment.token}`));
+    const paymentToken = String(
+      (await db.pool.query('SELECT callback_token FROM payment_intents WHERE order_id=$1', [payment.orderId])).rows[0]!
+        .callback_token,
+    );
+    await s.bot.handleUpdate(callback(`payqr:${paymentToken}`));
+    await s.bot.handleUpdate(callback(`paycheck:${paymentToken}`));
+    await s.bot.handleUpdate(callback(`paycancel:${paymentToken}`));
     const events = logs.map((line) => JSON.parse(line));
     const starts = events.filter((event) => event.event === 'update.received');
     assert.equal(starts.length, 4);
@@ -1171,7 +1179,7 @@ test('checkout/QR phases retain correlation and failed photo timing without leak
     assert.equal(s.calls.filter((call) => call.method === 'sendPhoto').length, 2);
     assert.ok(s.texts().some((text) => text.includes('Chưa xác nhận được việc gửi ảnh QR')));
     const serialized = logs.join('\n');
-    for (const secret of [payment.token, payment.publicCode, draft.token, product.id])
+    for (const secret of [paymentToken, payment.publicCode, draft.token, product.id])
       assert.ok(!serialized.includes(secret));
     assert.doesNotMatch(
       serialized,

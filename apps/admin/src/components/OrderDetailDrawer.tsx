@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   X,
@@ -17,31 +17,33 @@ import {
   QrCode,
   Lock,
   Truck,
-  Send,
   RefreshCw,
 } from 'lucide-react';
-import { AdminOrder, PurchaseUiState, DeliveryUiState } from '@/types/dashboard-view';
-import { formatCurrencyVnd, formatDateTimeVi, PAYMENT_STATE_META } from '@/lib/formatters';
+import { AdminOrder, AdminProduct, PurchaseUiState, DeliveryUiState } from '@/types/dashboard-view';
+import { formatCurrencyVnd, formatDateTimeVi, formatOrderPaymentStateLabel } from '@/lib/formatters';
 import {
   OrderStatusBadge,
   PurchaseStatusBadge,
   DeliveryStatusBadge,
   PaidUndeliveredBadge,
+  SupplierStockBadge,
 } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
-import { Portal } from './Portal';
+import { ModalDialog } from './ModalDialog';
+import { OperationalTimeline } from './OperationalTimeline';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
-import { useNotifications } from '@/lib/notifications';
+import { AdminApiError } from '@/lib/admin-errors';
 import { friendlyError } from '@/lib/admin-feedback';
+import { pollCatalogSyncRun } from '@/lib/catalog-sync-poll';
 import { getPaidUndeliveredReason } from '@/lib/order-view';
+import { productView } from '@/lib/product-view';
 import { domainReasonLabel } from '@/lib/admin-display';
 
 interface OrderDetailDrawerProps {
   order: AdminOrder | null;
   isOpen: boolean;
   onClose: () => void;
-  onOrderUpdated?: (orderId: string) => void;
   onOpenResolution?: (orderId: string) => void;
 }
 
@@ -49,31 +51,135 @@ export function OrderDetailDrawer({
   order,
   isOpen,
   onClose,
-  onOrderUpdated,
   onOpenResolution,
 }: OrderDetailDrawerProps) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [stockPanelOpen, setStockPanelOpen] = useState(false);
+  const [stockLoading, setStockLoading] = useState(false);
+  const [stockSyncing, setStockSyncing] = useState(false);
+  const [stockError, setStockError] = useState<string | null>(null);
+  const [stockResult, setStockResult] = useState<{
+    product: AdminProduct;
+    supplierExternalId: string | null;
+  } | null>(null);
+  const stockRequestRef = useRef<AbortController | null>(null);
+  const stockSectionRef = useRef<HTMLDivElement | null>(null);
   const copy = useAdminClipboard();
   const dataProvider = useAdminDataProvider();
   const { user, handleAuthError } = useAdminAuth();
-  const actionLock = React.useRef(false);
-  const notifications = useNotifications();
 
   useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
+    stockRequestRef.current?.abort();
+    stockRequestRef.current = null;
+    setStockPanelOpen(false);
+    setStockLoading(false);
+    setStockSyncing(false);
+    setStockError(null);
+    setStockResult(null);
+  }, [order?.id, isOpen]);
+
+  useEffect(() => {
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      stockRequestRef.current?.abort();
     };
-  }, [isOpen, onClose]);
+  }, []);
+
+  const handleCheckStock = useCallback(async () => {
+    if (!order) return;
+    setStockPanelOpen(true);
+    setStockError(null);
+    if (!order.storeProductId) {
+      setStockResult(null);
+      setStockError('Đơn hàng không gắn mã sản phẩm để tra cứu tồn kho.');
+      return;
+    }
+
+    stockRequestRef.current?.abort();
+    const controller = new AbortController();
+    stockRequestRef.current = controller;
+    setStockLoading(true);
+    try {
+      const dto = await dataProvider.getCatalogProduct(order.storeProductId, {
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      setStockResult({
+        product: productView(dto),
+        supplierExternalId: dto.supplier?.externalId ?? null,
+      });
+      setTimeout(() => {
+        stockSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 50);
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (handleAuthError(err)) return;
+      setStockError(friendlyError(err));
+    } finally {
+      if (stockRequestRef.current === controller) {
+        setStockLoading(false);
+      }
+    }
+  }, [order, dataProvider, handleAuthError]);
+
+  const handleLiveSyncStock = useCallback(async () => {
+    if (!order?.storeProductId || !stockResult?.supplierExternalId || user?.role !== 'OWNER') {
+      return;
+    }
+    stockRequestRef.current?.abort();
+    const controller = new AbortController();
+    stockRequestRef.current = controller;
+    setStockSyncing(true);
+    setStockError(null);
+    try {
+      let runId: string | null = null;
+      try {
+        const started = await dataProvider.triggerCatalogSync(
+          { kind: 'PRODUCT', productId: stockResult.supplierExternalId },
+          { signal: controller.signal },
+        );
+        runId = started.id;
+      } catch (err: unknown) {
+        if (err instanceof AdminApiError && err.code === 'SYNC_ALREADY_RUNNING') {
+          const runs = await dataProvider.getCatalogSyncRuns({ signal: controller.signal });
+          const running = runs.find((r) => r.status === 'RUNNING');
+          runId = running?.id ?? null;
+        } else {
+          throw err;
+        }
+      }
+
+      if (runId) {
+        const finalRun = await pollCatalogSyncRun({
+          read: (sig) => dataProvider.getCatalogSyncRun(runId!, { signal: sig }),
+          onProgress: () => undefined,
+          signal: controller.signal,
+          timeoutMs: 60_000,
+        });
+        if (finalRun.status === 'FAILED') {
+          setStockError('Đồng bộ tồn kho từ nguồn thất bại. Vui lòng thử lại sau.');
+        }
+      }
+
+      const refreshed = await dataProvider.getCatalogProduct(order.storeProductId, {
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted) {
+        setStockResult({
+          product: productView(refreshed),
+          supplierExternalId: refreshed.supplier?.externalId ?? stockResult.supplierExternalId,
+        });
+      }
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (handleAuthError(err)) return;
+      setStockError(friendlyError(err));
+    } finally {
+      if (stockRequestRef.current === controller) {
+        setStockSyncing(false);
+      }
+    }
+  }, [order?.storeProductId, stockResult?.supplierExternalId, user?.role, dataProvider, handleAuthError]);
 
   if (!isOpen || !order) return null;
 
@@ -123,65 +229,16 @@ export function OrderDetailDrawer({
           ? 'DELIVERY_FAILED'
           : 'NOT_STARTED');
 
-  const canRetryDelivery =
-    user?.role === 'OWNER' &&
-    !order.detailLoading &&
-    order.safeReasonCode !== 'DETAIL_UNAVAILABLE' &&
-    computedDeliveryState === 'DELIVERY_FAILED' &&
-    computedPurchaseState === 'CONFIRMED' &&
-    order.status !== 'DELIVERED';
-  const canManualReview =
-    user?.role === 'OWNER' &&
-    !order.detailLoading &&
-    order.safeReasonCode !== 'DETAIL_UNAVAILABLE' &&
-    order.paymentMode !== 'TEST' &&
-    (order.needsAttention ||
-      computedPurchaseState === 'RECONCILING' ||
-      computedPurchaseState === 'PURCHASE_FAILED' ||
-      computedDeliveryState === 'DELIVERY_FAILED' ||
-      !!paidUndelivered) &&
-    order.status !== 'DELIVERED';
+  const fulfillmentHref = order.publicCode
+    ? `/fulfillment?order=${encodeURIComponent(order.publicCode)}&orderId=${encodeURIComponent(order.id)}`
+    : `/fulfillment?orderId=${encodeURIComponent(order.id)}`;
 
-  const handleManualReview = async () => {
-    if (actionLock.current || !order || user?.role !== 'OWNER') return;
-    actionLock.current = true;
-    setActionLoading('manual-review');
-    try {
-      await dataProvider.manualReviewFulfillment(order.id);
-      notifications.success('manualReview');
-      await onOrderUpdated?.(order.id);
-    } catch (err: unknown) {
-      if (!handleAuthError(err)) notifications.error(err, 'manualReview');
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
-
-  const handleRetryDelivery = async () => {
-    if (actionLock.current || !order || user?.role !== 'OWNER') return;
-    actionLock.current = true;
-    setActionLoading('retry-delivery');
-    try {
-      await dataProvider.retryFulfillmentDelivery(order.id);
-      notifications.success('retryDelivery');
-      await onOrderUpdated?.(order.id);
-    } catch (err: unknown) {
-      if (!handleAuthError(err)) notifications.error(err, 'retryDelivery');
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
+  const paymentsHref = order.publicCode
+    ? `/payments?order=${encodeURIComponent(order.publicCode)}&search=${encodeURIComponent(order.publicCode)}`
+    : `/payments?search=${encodeURIComponent(order.id)}`;
 
   return (
-    <Portal>
-      <div
-        className="fixed inset-0 z-50 overflow-hidden"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Chi tiết đơn hàng"
-      >
+    <ModalDialog label="Chi tiết đơn hàng" onClose={onClose}>
         {/* Backdrop */}
         <div
           role="presentation"
@@ -233,6 +290,7 @@ export function OrderDetailDrawer({
                   type="button"
                   onClick={onClose}
                   aria-label="Đóng chi tiết đơn hàng"
+                  data-dialog-initial-focus
                   className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
                 >
                   <X className="w-5 h-5" />
@@ -326,20 +384,20 @@ export function OrderDetailDrawer({
                       <span className="text-slate-400">Phương thức thanh toán:</span>
                       <p className="font-medium text-slate-800 flex items-center gap-1 mt-0.5">
                         <QrCode className="w-3.5 h-3.5 text-brand-600" />
-                        {order.paymentChannel || 'Chưa xác định'}
+                        {order.paymentChannel || '—'}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400">Mã tham chiếu thanh toán:</span>
-                      <p className="font-mono font-medium text-slate-800 mt-0.5">
-                        {order.safePaymentRef || 'Chưa có mã tham chiếu'}
+                      <span className="text-slate-400">Mã lệnh payOS / tham chiếu:</span>
+                      <p className="font-mono font-medium text-slate-800 mt-0.5 break-all">
+                        {order.payosOrderCode ? `#${order.payosOrderCode}` : '—'}
+                        {order.safePaymentRef ? ` · ${order.safePaymentRef}` : ''}
                       </p>
                     </div>
                     <div>
                       <span className="text-slate-400">Trạng thái thanh toán:</span>
                       <p className="font-medium text-slate-700 mt-0.5">
-                        {PAYMENT_STATE_META[order.paymentStatus ?? 'UNKNOWN']?.label ||
-                          'Chưa xác định'}
+                        {formatOrderPaymentStateLabel(order.paymentStatus)}
                       </p>
                     </div>
                     <div>
@@ -348,11 +406,11 @@ export function OrderDetailDrawer({
                         {formatDateTimeVi(order.updatedAt || order.createdAt)}
                       </p>
                     </div>
-                    {order.errorReason && (
+                    {(order.errorReason || order.safeReasonCode) && (
                       <div className="col-span-2 pt-1 border-t border-slate-100">
                         <span className="text-slate-400">Ghi nhận:</span>
                         <p className="font-medium text-amber-800 mt-0.5">
-                          {domainReasonLabel(order.errorReason)}
+                          {domainReasonLabel(order.errorReason ?? order.safeReasonCode ?? '')}
                         </p>
                       </div>
                     )}
@@ -362,7 +420,7 @@ export function OrderDetailDrawer({
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
                     <span className="text-[11px] text-slate-400">Xem chi tiết thanh toán:</span>
                     <Link
-                      href={`/payments?search=${order.publicCode}`}
+                      href={paymentsHref}
                       onClick={onClose}
                       className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
                     >
@@ -380,11 +438,11 @@ export function OrderDetailDrawer({
                     Tiến trình Vận hành Đơn
                   </h4>
                   <Link
-                    href={`/fulfillment?order=${order.publicCode}`}
+                    href={fulfillmentHref}
                     onClick={onClose}
                     className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
                   >
-                    Mở trang Vận hành <ExternalLink className="w-3 h-3" />
+                    Mở Vận hành đơn <ExternalLink className="w-3 h-3" />
                   </Link>
                 </div>
 
@@ -400,7 +458,133 @@ export function OrderDetailDrawer({
                     <DeliveryStatusBadge status={computedDeliveryState} />
                   </div>
                 </div>
+
+                {order.deliveredAt && (
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-slate-400">Thời điểm giao thành công:</span>
+                    <span className="font-medium text-emerald-700">
+                      {formatDateTimeVi(order.deliveredAt)}
+                    </span>
+                  </div>
+                )}
+
+                {order.safeReasonCode === 'DETAIL_UNAVAILABLE' && (
+                  <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                    Chưa có hồ sơ vận hành chi tiết cho đơn này trong hệ thống.
+                  </p>
+                )}
               </div>
+
+              {/* Live Catalog Stock Check Card */}
+              {stockPanelOpen && (
+                <div
+                  ref={stockSectionRef}
+                  className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white"
+                >
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <ShoppingBag className="w-4 h-4 text-brand-600" />
+                      Kiểm tra tồn kho sản phẩm
+                    </h4>
+                    {user?.role === 'OWNER' && stockResult?.supplierExternalId && (
+                      <button
+                        type="button"
+                        disabled={stockLoading || stockSyncing}
+                        onClick={handleLiveSyncStock}
+                        className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${stockSyncing ? 'animate-spin' : ''}`} />
+                        <span>{stockSyncing ? 'Đang đồng bộ...' : 'Đồng bộ lại nguồn'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {stockLoading ? (
+                    <div className="flex items-center gap-2 text-xs text-slate-600 py-2">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-brand-600" />
+                      <span>Đang tải dữ liệu tồn kho mới nhất từ catalog...</span>
+                    </div>
+                  ) : stockError ? (
+                    <div className="space-y-2 text-xs">
+                      <p className="text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5">
+                        {stockError}
+                      </p>
+                      {order.storeProductId && (
+                        <button
+                          type="button"
+                          onClick={handleCheckStock}
+                          className="text-xs font-semibold text-brand-600 hover:underline"
+                        >
+                          Thử kiểm tra lại
+                        </button>
+                      )}
+                    </div>
+                  ) : stockResult ? (
+                    <div className="space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-medium text-slate-800 truncate">
+                          {stockResult.product.title}
+                        </span>
+                        <SupplierStockBadge
+                          stale={stockResult.product.supplierAvailability?.freshness === 'STALE'}
+                          status={
+                            stockSyncing
+                              ? 'UPDATING'
+                              : stockResult.product.stockStatus ?? 'UNKNOWN'
+                          }
+                          availableStock={stockResult.product.availableStock}
+                          reason={stockResult.product.supplierAvailability?.reason}
+                          checkedAt={
+                            stockResult.product.supplierAvailability?.checkedAt ??
+                            stockResult.product.lastSyncedAt
+                          }
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 border border-slate-100 rounded-xl p-2.5">
+                        <div>
+                          <span className="text-slate-400 block">Tồn kho ghi nhận:</span>
+                          <span className="font-semibold text-slate-800">
+                            {stockResult.product.availableStock !== null &&
+                            stockResult.product.availableStock !== undefined
+                              ? `${stockResult.product.availableStock} (đơn cần ${order.quantity})`
+                              : '—'}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-400 block">Lần kiểm tra gần nhất:</span>
+                          <span className="font-medium text-slate-700">
+                            {stockResult.product.supplierAvailability?.checkedAt ||
+                            stockResult.product.lastSyncedAt
+                              ? formatDateTimeVi(
+                                  stockResult.product.supplierAvailability?.checkedAt ??
+                                    stockResult.product.lastSyncedAt,
+                                )
+                              : '—'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {stockResult.product.availableStock !== null &&
+                        stockResult.product.availableStock !== undefined &&
+                        stockResult.product.availableStock < order.quantity && (
+                          <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                            Số lượng tồn kho hiện tại ({stockResult.product.availableStock}) nhỏ hơn
+                            số lượng đơn đặt ({order.quantity}).
+                          </p>
+                        )}
+
+                      {(!stockResult.product.stockStatus ||
+                        stockResult.product.stockStatus === 'UNKNOWN') && (
+                        <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                          Chưa có xác nhận tồn kho mới từ nhà cung cấp; hệ thống không tự đánh dấu
+                          còn hàng.
+                        </p>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              )}
 
               {/* Customer details card */}
               <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white">
@@ -411,12 +595,12 @@ export function OrderDetailDrawer({
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between items-center">
                     <span className="text-slate-400">Tên hiển thị:</span>
-                    <span className="font-medium text-slate-800">{order.customerLabel}</span>
+                    <span className="font-medium text-slate-800">{order.customerLabel || '—'}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-slate-400">Telegram Chat ID:</span>
+                    <span className="text-slate-400">Mã định danh Telegram:</span>
                     <code className="font-mono text-[11px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
-                      {order.customerTgId || 'Chưa cung cấp'}
+                      {order.customerTgId || '—'}
                     </code>
                   </div>
                 </div>
@@ -440,55 +624,19 @@ export function OrderDetailDrawer({
                 <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Quy trình xử lý đơn hàng
                 </h4>
-                <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                  {!order.detailLoading && !order.detailError && !order.timeline?.length && (
-                    <p className="text-xs text-slate-500">Chưa có sự kiện xử lý</p>
-                  )}
-                  {(order.timeline ?? []).map((tl, idx) => {
-                    const isDone = tl.status === 'completed';
-                    const isFail = tl.status === 'failed';
-                    const isCurr = tl.status === 'current';
-
-                    return (
-                      <div key={idx} className="relative flex items-start gap-3">
-                        <div
-                          className={`absolute -left-5 mt-1 w-2.5 h-2.5 rounded-full ring-4 ring-white shrink-0 ${
-                            isDone
-                              ? 'bg-emerald-500'
-                              : isFail
-                                ? 'bg-rose-500'
-                                : isCurr
-                                  ? 'bg-amber-500 animate-ping'
-                                  : 'bg-slate-300'
-                          }`}
-                        />
-                        <div className="flex-1 space-y-0.5">
-                          <div className="flex items-center justify-between text-xs">
-                            <span
-                              className={`font-medium ${
-                                isDone
-                                  ? 'text-slate-800'
-                                  : isFail
-                                    ? 'text-rose-700 font-semibold'
-                                    : isCurr
-                                      ? 'text-amber-800 font-semibold'
-                                      : 'text-slate-500'
-                              }`}
-                            >
-                              {tl.step}
-                            </span>
-                            <span className="text-[11px] text-slate-400 tabular-nums">{tl.time}</span>
-                          </div>
-                          {tl.note && (
-                            <p className="text-[11px] text-slate-500 bg-slate-50 p-1.5 rounded-lg border border-slate-100">
-                              {tl.note}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                {!order.detailLoading && !order.detailError && (
+                  <OperationalTimeline
+                    items={(order.timeline ?? []).map((tl, idx) => ({
+                      id: tl.id ?? `order-tl-${idx}`,
+                      label: tl.step,
+                      time: tl.time,
+                      status: tl.status,
+                      note: tl.note,
+                      referenceHash: tl.referenceHash ?? null,
+                    }))}
+                    emptyMessage="Chưa có sự kiện xử lý"
+                  />
+                )}
               </div>
                 </>
               )}
@@ -497,65 +645,45 @@ export function OrderDetailDrawer({
             {/* Footer actions */}
             <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/products?search=${encodeURIComponent(order.productTitle)}`}
-                  onClick={onClose}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+                <button
+                  type="button"
+                  disabled={stockLoading || stockSyncing}
+                  onClick={handleCheckStock}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
                 >
                   <ShoppingBag className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Kiểm tra tồn kho</span>
-                </Link>
+                  <span>{stockLoading ? 'Đang kiểm tra...' : 'Kiểm tra tồn kho'}</span>
+                </button>
 
                 <Link
-                  href={`/fulfillment?order=${order.publicCode}`}
+                  href={fulfillmentHref}
                   onClick={onClose}
                   className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-brand-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
                 >
                   <Truck className="w-3.5 h-3.5 text-brand-600" />
-                  <span>Xem xử lý</span>
+                  <span>Mở Vận hành đơn</span>
                 </Link>
 
-                {onOpenResolution && (order.status === 'REFUND_PENDING' || order.status === 'RECONCILING' || order.status === 'DELIVERY_FAILED' || order.needsAttention) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenResolution(order.id);
-                    }}
-                    className="px-3 py-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
-                  >
-                    <ShieldAlert className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Xử lý & Hoàn tiền</span>
-                  </button>
-                )}
-
-                {canRetryDelivery && (
-                  <button
-                    type="button"
-                    disabled={actionLoading !== null}
-                    onClick={handleRetryDelivery}
-                    className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
-                  >
-                    <RefreshCw
-                      className={`w-3.5 h-3.5 ${actionLoading === 'retry-delivery' ? 'animate-spin' : ''}`}
-                    />
-                    <span>Thử giao lại</span>
-                  </button>
-                )}
-
-                {canManualReview && (
-                  <button
-                    type="button"
-                    disabled={actionLoading !== null}
-                    onClick={handleManualReview}
-                    className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
-                  >
-                    <ShieldAlert
-                      className={`w-3.5 h-3.5 text-amber-700 ${actionLoading === 'manual-review' ? 'animate-spin' : ''}`}
-                    />
-                    <span>Đánh dấu cần xử lý</span>
-                  </button>
-                )}
+                {onOpenResolution &&
+                  (order.status === 'REFUND_PENDING' ||
+                    order.status === 'RECONCILING' ||
+                    order.status === 'PURCHASE_FAILED' ||
+                    order.status === 'DELIVERY_FAILED' ||
+                    order.status === 'DELIVERY_UNCERTAIN' ||
+                    (order.refundState && order.refundState !== 'NONE') ||
+                    order.needsAttention) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenResolution(order.id);
+                      }}
+                      className="px-3 py-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+                    >
+                      <ShieldAlert className="w-3.5 h-3.5 text-purple-600" />
+                      <span>Xử lý & Hoàn tiền</span>
+                    </button>
+                  )}
               </div>
 
               <button
@@ -568,7 +696,6 @@ export function OrderDetailDrawer({
             </div>
           </div>
         </div>
-      </div>
-    </Portal>
+    </ModalDialog>
   );
 }

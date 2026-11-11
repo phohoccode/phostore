@@ -7,6 +7,8 @@ import {
   SyntheticQrProvider,
   SdkQrTestAdapter,
   LiveQrPayosAdapter,
+  PayosCreateError,
+  PayosProviderError,
   liveSdk,
   testSdk,
   type PayosFact,
@@ -283,24 +285,59 @@ async function token() {
 }
 test('P15 preflight blocks new QR and outbox survives send failure with owner-bound dedupe', async () => {
   const { token: t } = await token();
-  for (const status of ['OUT_OF_STOCK','INSUFFICIENT_QTY','UNKNOWN','SUPPLIER_UNREACHABLE','PRODUCT_UNAVAILABLE','SUPPLIER_PRICE_CHANGED'] as const) {
-    const guarded = new PaymentEngine(db.pool, provider, { ...opts(), supplierPreflight: async () => ({status,stockQty:0,unitCostVnd:10000,checkedAt:new Date().toISOString(),reason:status}) });
-    await assert.rejects(guarded.checkout(t,'101',randomUUID()), /SUPPLIER_/);
+  for (const status of [
+    'OUT_OF_STOCK',
+    'INSUFFICIENT_QTY',
+    'UNKNOWN',
+    'SUPPLIER_UNREACHABLE',
+    'PRODUCT_UNAVAILABLE',
+    'SUPPLIER_PRICE_CHANGED',
+  ] as const) {
+    const guarded = new PaymentEngine(db.pool, provider, {
+      ...opts(),
+      supplierPreflight: async () => ({
+        status,
+        stockQty: 0,
+        unitCostVnd: 10000,
+        checkedAt: new Date().toISOString(),
+        reason: status,
+      }),
+    });
+    await assert.rejects(guarded.checkout(t, '101', randomUUID()), /SUPPLIER_/);
   }
-  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0].n,0);
-  const paid = await engine.checkout(t,'101');
-  await engine.ingest(await factFor(paid),'WEBHOOK');
-  const order = (await db.pool.query('SELECT id FROM orders WHERE public_code=$1',[paid.publicCode])).rows[0];
-  await db.pool.query("INSERT INTO recovery_notifications(order_id,reason_code) VALUES($1,'OUT_OF_STOCK') ON CONFLICT DO NOTHING",[order.id]);
-  await engine.recoveryNotifications(async () => { throw new Error('offline'); });
-  assert.equal((await db.pool.query('SELECT last_error_code FROM recovery_notifications')).rows[0].last_error_code,'TELEGRAM_NOTICE_FAILED');
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0].n, 0);
+  const paid = await engine.checkout(t, '101');
+  await engine.ingest(await factFor(paid), 'WEBHOOK');
+  const order = (
+    await db.pool.query('SELECT id FROM orders WHERE public_code=$1', [paid.publicCode])
+  ).rows[0];
+  await db.pool.query(
+    "INSERT INTO recovery_notifications(order_id,reason_code) VALUES($1,'OUT_OF_STOCK') ON CONFLICT DO NOTHING",
+    [order.id],
+  );
+  await engine.recoveryNotifications(async () => {
+    throw new Error('offline');
+  });
+  assert.equal(
+    (await db.pool.query('SELECT last_error_code FROM recovery_notifications')).rows[0]
+      .last_error_code,
+    'TELEGRAM_NOTICE_FAILED',
+  );
   await db.pool.query('UPDATE recovery_notifications SET next_attempt_at=now()');
   const sent: string[] = [];
-  const send = async (owner: string, message: string) => { assert.equal(owner,'101'); assert.match(message,/không cần thanh toán lại/); sent.push(message); };
-  await Promise.all([engine.recoveryNotifications(send),engine.recoveryNotifications(send)]);
+  const send = async (owner: string, message: string) => {
+    assert.equal(owner, '101');
+    assert.match(message, /không cần thanh toán lại/);
+    sent.push(message);
+  };
+  await Promise.all([engine.recoveryNotifications(send), engine.recoveryNotifications(send)]);
   await engine.recoveryNotifications(send);
-  assert.equal(sent.length,1);
-  assert.equal((await db.pool.query('SELECT payment_state,fulfillment_state FROM orders')).rows[0].payment_state,'PAID');
+  assert.equal(sent.length, 1);
+  assert.equal(
+    (await db.pool.query('SELECT payment_state,fulfillment_state FROM orders')).rows[0]
+      .payment_state,
+    'PAID',
+  );
 });
 async function factFor(
   p: { publicCode: string },
@@ -514,6 +551,54 @@ test('create timeout remains UNKNOWN, repeated click never repeats POST, GET rec
   provider.get = async () => paid;
   assert.equal((await engine.check(p.token, '101')).status, 'PAID');
   assert.equal(calls, 1);
+});
+test('definitive provider business rejection is FAILED with safe diagnostics and never retried by the same idempotency key', async () => {
+  const { token: t } = await token();
+  let calls = 0;
+  provider.create = async () => {
+    calls++;
+    throw new PayosCreateError('PROVIDER_REQUEST', {
+      failureCategory: 'PROVIDER_BUSINESS_REJECTED',
+      providerCode: '101',
+      providerDescSafe: 'Mã thanh toán không tồn tại',
+      httpStatus: 200,
+      phase: 'request',
+      outcome: 'rejected',
+      reconciliationNeeded: false,
+      isOutcomeAmbiguous: false,
+    });
+  };
+  const rejected = await engine.checkout(t, '101', 'business-reject');
+  assert.equal(rejected.status, 'FAILED');
+  assert.equal(calls, 1);
+  assert.equal((await engine.checkout(t, '101', 'business-reject')).status, 'FAILED');
+  assert.equal(calls, 1);
+  const event = (
+    await db.pool.query(
+      "SELECT next_status FROM payment_events WHERE kind='CREATE_FAILURE_PROVIDER_REQUEST' ORDER BY created_at DESC LIMIT 1",
+    )
+  ).rows[0];
+  assert.equal(event.next_status, 'FAILED');
+});
+test('lookup code 101 is scoped to the recorded order and does not turn into a create conclusion', async () => {
+  const { token: t } = await token();
+  const payment = await engine.checkout(t, '101', 'lookup-101');
+  provider.get = async () => {
+    throw new PayosProviderError('lookup_payment_link', {
+      failureCategory: 'PROVIDER_BUSINESS_REJECTED',
+      providerCode: '101',
+      providerDescSafe: 'Mã thanh toán không tồn tại',
+      httpStatus: 200,
+      networkCauseCode: null,
+      phase: 'request',
+      outcome: 'rejected',
+      reconciliationNeeded: false,
+      isOutcomeAmbiguous: false,
+      sdkErrorName: null,
+    });
+  };
+  assert.equal((await engine.check(payment.token, '101')).status, 'PENDING');
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 1);
 });
 test('verified inbox survives enqueue DB failure; a restarted handler atomically replays once', async () => {
   const { token: t } = await token(),

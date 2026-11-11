@@ -143,6 +143,12 @@ export interface StatusMeta {
 
 export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
   UNKNOWN: { label: 'Chưa xác định', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', description: 'Chưa xác định trạng thái đơn' },
+  CREATE_PENDING: { label: 'Đang khởi tạo QR', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400 animate-pulse', description: 'Đang kết nối payOS để sinh mã VietQR' },
+  CREATE_UNKNOWN: { label: 'Khởi tạo bất định', badgeClass: 'bg-amber-100 text-amber-900 border-amber-300', dotClass: 'bg-amber-500', description: 'Chưa rõ trạng thái tạo link thanh toán trên payOS', isAttention: true },
+  EXPIRED: { label: 'Hết hạn', badgeClass: 'bg-slate-100 text-slate-500 border-slate-200', dotClass: 'bg-slate-300', description: 'Thanh toán đã hết hạn' },
+  CANCELED: { label: 'Đã hủy', badgeClass: 'bg-slate-100 text-slate-500 border-slate-200', dotClass: 'bg-slate-300', description: 'Giao dịch thanh toán đã bị hủy' },
+  PAYMENT_REVIEW: { label: 'Cần đối soát', badgeClass: 'bg-amber-100 text-amber-800 border-amber-300', dotClass: 'bg-amber-600 animate-pulse', description: 'Cần kiểm tra lại trạng thái thanh toán', isAttention: true },
+  FAILED: { label: 'Thất bại', badgeClass: 'bg-rose-50 text-rose-700 border-rose-200', dotClass: 'bg-rose-500', description: 'Khởi tạo hoặc xử lý thanh toán thất bại', isAttention: true },
   PURCHASED: { label: 'Đã mua hàng', badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200', dotClass: 'bg-emerald-500', description: 'Đã mua, chờ giao hàng' },
   DELIVERY_UNCERTAIN: { label: 'Chưa xác nhận giao', badgeClass: 'bg-amber-50 text-amber-700 border-amber-200', dotClass: 'bg-amber-500', description: 'Kiểm tra kết quả gửi trước khi thử lại', isAttention: true },
   PENDING_PAYMENT: {
@@ -348,17 +354,11 @@ export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
 
 export const PAYMENT_STATE_META: Record<PaymentState, StatusMeta> = {
   UNKNOWN: { label: 'Chưa xác định', badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400', description: 'Chưa xác định thanh toán' },
-  PENDING_PAYMENT: {
-    label: 'Chờ chuyển khoản',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    dotClass: 'bg-amber-500 animate-pulse',
-    description: 'Khách hàng đang quét mã VietQR trong bot Telegram',
-  },
   PENDING: {
     label: 'Chờ chuyển khoản',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     dotClass: 'bg-amber-500 animate-pulse',
-    description: 'Khách hàng đang quét mã VietQR trong bot Telegram',
+    description: 'Khách hàng đang quét mã VietQR hoặc chuyển khoản qua payOS',
   },
   CREATE_PENDING: {
     label: 'Đang khởi tạo QR',
@@ -377,35 +377,48 @@ export const PAYMENT_STATE_META: Record<PaymentState, StatusMeta> = {
     label: 'Đã thanh toán',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold',
     dotClass: 'bg-emerald-500',
-    description: 'Webhook payOS đã xác thực chữ ký SHA-256 thành công',
+    description: 'Webhook payOS đã xác thực chữ ký thành công',
   },
   EXPIRED: {
     label: 'Hết hạn',
     badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
     dotClass: 'bg-slate-300',
-    description: 'Đã quá thời hạn 15 phút quét mã VietQR',
+    description: 'Đã quá thời hạn quét mã VietQR',
   },
   CANCELED: {
     label: 'Đã hủy',
     badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
     dotClass: 'bg-slate-300',
-    description: 'Đơn giao dịch đã bị hủy',
+    description: 'Giao dịch thanh toán đã bị hủy',
   },
   PAYMENT_REVIEW: {
     label: 'Cần đối soát',
     badgeClass: 'bg-amber-100 text-amber-800 border-amber-300 font-bold ring-1 ring-amber-400/50',
     dotClass: 'bg-amber-600 animate-pulse',
-    description: 'Sai lệch số tiền, chữ ký hoặc trạng thái bất định, cần kiểm tra thủ công',
+    description: 'Sai lệch số tiền, liên kết hoặc trạng thái bất định, cần kiểm tra thủ công',
     isAttention: true,
   },
   FAILED: {
     label: 'Thất bại',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200 font-semibold',
     dotClass: 'bg-rose-500',
-    description: 'Lỗi giao dịch hoặc cổng thanh toán payOS báo thất bại',
+    description: 'Khởi tạo hoặc xử lý thanh toán thất bại, cần kiểm tra đối soát',
     isAttention: true,
   },
 };
+
+export function formatOrderPaymentStateLabel(state: string | null | undefined): string {
+  if (!state) return '—';
+  const orderPaymentMap: Record<string, string> = {
+    PENDING_PAYMENT: 'Chờ thanh toán',
+    PAID: 'Đã thanh toán',
+    PAYMENT_EXPIRED: 'Hết hạn thanh toán',
+    PAYMENT_MISMATCH: 'Lệch thông tin thanh toán',
+    PAYMENT_RECONCILING: 'Đang đối soát thanh toán',
+  };
+  if (orderPaymentMap[state]) return orderPaymentMap[state];
+  return PAYMENT_STATE_META[state as PaymentState]?.label || 'Chưa xác định';
+}
 
 export interface ReconciliationMeta {
   label: string;
@@ -414,24 +427,66 @@ export interface ReconciliationMeta {
   priorityClass: string;
 }
 
-export const RECONCILIATION_REASON_META: Record<ReconciliationReason, ReconciliationMeta> = {
+export const RECONCILIATION_REASON_META: Record<string, ReconciliationMeta> = {
   WEBHOOK_SIGNATURE_MISMATCH: {
     label: 'Chưa xác minh chữ ký thanh toán',
     description: 'Chữ ký số SHA-256 trong header webhook không khớp với CHECKSUM_KEY cấu hình server.',
     actionGuidance: 'Tuyệt đối không xử lý đơn. Kiểm tra CHECKSUM_KEY và đối soát mã giao dịch trên cổng payOS.',
     priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
   },
+  ASSOCIATION_MISMATCH: {
+    label: 'Lệch thông tin liên kết đơn',
+    description: 'Kênh, chế độ, loại tiền tệ, chữ ký hoặc payOS Payment Link ID không khớp với giao dịch đã lưu.',
+    actionGuidance: 'Không cấp hàng tự động. Đối chiếu mã đơn và Payment Link ID trực tiếp trên cổng payOS.',
+    priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
+  },
   AMOUNT_MISMATCH: {
     label: 'Lệch số tiền thanh toán',
-    description: 'Số tiền webhook payOS báo nhận khác với giá niêm yết đơn hàng lúc tạo mã QR.',
+    description: 'Số tiền payOS báo nhận khác với tổng tiền đơn hàng lúc tạo mã QR.',
     actionGuidance: 'Không tự động đẩy mua hàng; đối chiếu số tiền thực tế khách đã chuyển khoản.',
     priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
   },
+  PROVIDER_REVIEW: {
+    label: 'Cổng thanh toán yêu cầu đối soát',
+    description: 'Trạng thái từ payOS không thể tự động xác nhận hoàn tất và đang ở diện cần xem xét.',
+    actionGuidance: 'Kiểm tra lịch sử giao dịch trên cổng payOS và sao kê ngân hàng trước khi quyết định.',
+    priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  LATE_OR_CLOSED_PAYMENT: {
+    label: 'Thanh toán đến sau khi đóng / hết hạn',
+    description: 'Khách hàng chuyển khoản sau thời hạn mã QR hoặc sau khi giao dịch đã đóng/hủy.',
+    actionGuidance: 'Kiểm tra tồn kho và liên hệ hỗ trợ hoàn tiền hoặc xử lý theo quy trình đơn hàng.',
+    priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
   LATE_PAYMENT: {
     label: 'Thanh toán sau khi hết hạn',
-    description: 'Khách hàng chuyển khoản sau thời hạn 15 phút của mã QR thanh toán.',
+    description: 'Khách hàng chuyển khoản sau thời hạn của mã QR thanh toán.',
     actionGuidance: 'Kiểm tra tồn kho trước khi duyệt giao hoặc hỗ trợ hoàn tiền cho khách qua ngân hàng.',
     priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  REFERENCE_REUSED: {
+    label: 'Trùng mã tham chiếu giao dịch',
+    description: 'Mã tham chiếu ngân hàng trong webhook đã được ghi nhận cho một giao dịch thanh toán khác.',
+    actionGuidance: 'Kiểm tra ngay để tránh ghi nhận trùng cùng một khoản chuyển khoản cho nhiều đơn.',
+    priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
+  },
+  ADDITIONAL_PAYMENT: {
+    label: 'Phát hiện thanh toán bổ sung',
+    description: 'Đơn hàng đã thanh toán trước đó nhưng nhận thêm thông báo thanh toán với mã tham chiếu mới.',
+    actionGuidance: 'Đối chiếu giao dịch thừa trên sao kê payOS và hỗ trợ hoàn tiền phần chuyển dư.',
+    priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  UNKNOWN_ORDER: {
+    label: 'Không khớp đơn hàng nội bộ',
+    description: 'Hệ thống nhận được sự kiện thanh toán nhưng không tìm thấy đơn tương ứng.',
+    actionGuidance: 'Đối chiếu mã orderCode trên cổng payOS để tìm giao dịch liên quan.',
+    priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
+  },
+  PAYMENT_CREATE_FAILED: {
+    label: 'Khởi tạo thanh toán thất bại',
+    description: 'Giao dịch gặp lỗi khi tạo liên kết thanh toán và chưa được đóng hoặc hoàn tất.',
+    actionGuidance: 'Kiểm tra xem khách có phát sinh chuyển khoản thủ công không; nếu không cần tạo lại qua bot.',
+    priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
   },
   DOUBLE_NOTIFICATION: {
     label: 'Thông báo trùng lặp (Duplicate Webhook)',
@@ -452,6 +507,22 @@ export const RECONCILIATION_REASON_META: Record<ReconciliationReason, Reconcilia
     priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
   },
 };
+
+export function getPaymentReconciliationMeta(
+  reasonCode: string | null | undefined,
+  status: PaymentState,
+): ReconciliationMeta | null {
+  if (reasonCode && RECONCILIATION_REASON_META[reasonCode]) {
+    return RECONCILIATION_REASON_META[reasonCode];
+  }
+  if (status === 'PAYMENT_REVIEW') {
+    return RECONCILIATION_REASON_META.MANUAL_REVIEW_REQUIRED;
+  }
+  if (status === 'FAILED') {
+    return RECONCILIATION_REASON_META.PAYMENT_CREATE_FAILED;
+  }
+  return null;
+}
 
 export const COMPLIANCE_STATUS_META = {
   PLATFORM_COMPLIANCE_BLOCKED: {

@@ -2,6 +2,7 @@ import { Bot, GrammyError, type Context } from 'grammy';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { performance } from 'node:perf_hooks';
 import {
   createPerformanceTrace,
   runWithPerformanceTrace,
@@ -37,11 +38,7 @@ export type BotRuntimeOptions = {
   testUserIds?: string[];
   repository?: CustomerReadRepository;
   content?: ui.StoreContent;
-  reply?: (
-    ctx: Context,
-    text: string,
-    options?: Record<string, unknown>,
-  ) => Promise<unknown>;
+  reply?: (ctx: Context, text: string, options?: Record<string, unknown>) => Promise<unknown>;
   acquirePolling?: () => Promise<() => Promise<void>>;
   rateLimit?: UserRateLimit;
   payments?: PaymentEngine;
@@ -110,17 +107,14 @@ async function render(
       };
       const active = await navigation.active(ctx);
       const callbackMessage = ctx.callbackQuery?.message;
-      const callbackMessageId = callbackMessage && 'message_id' in callbackMessage
-        ? Number(callbackMessage.message_id)
-        : undefined;
+      const callbackMessageId =
+        callbackMessage && 'message_id' in callbackMessage
+          ? Number(callbackMessage.message_id)
+          : undefined;
       const protectedCallback = ctx.callbackQuery?.data?.startsWith('notice:') ?? false;
       const callbackData = ctx.callbackQuery?.data ?? '';
       if (protectedCallback) phase?.('protected_message_skip', 0, 'succeeded');
-      if (
-        active &&
-        callbackMessageId &&
-        callbackMessageId !== active.messageId
-      )
+      if (active && callbackMessageId && callbackMessageId !== active.messageId)
         phase?.('stale_callback', 0, 'succeeded');
       const unknownCallbackCanEdit =
         Boolean(ctx.callbackQuery) &&
@@ -129,12 +123,12 @@ async function render(
         !/^(?:ordercheck|refundrequest|orderopen):/.test(callbackData);
       const canEdit = Boolean(
         !reply &&
-          !screen.replyKeyboard &&
-          !protectedCallback &&
-          ((active &&
-            (callbackMessageId === active.messageId || (!ctx.callbackQuery && active.messageId))) ||
-            (!active && unknownCallbackCanEdit)) &&
-          (!callbackMessage || 'text' in callbackMessage),
+        !screen.replyKeyboard &&
+        !protectedCallback &&
+        ((active &&
+          (callbackMessageId === active.messageId || (!ctx.callbackQuery && active.messageId))) ||
+          (!active && unknownCallbackCanEdit)) &&
+        (!callbackMessage || 'text' in callbackMessage),
       );
       if (canEdit) {
         try {
@@ -172,8 +166,7 @@ async function render(
             /message.*(edit|not found)|no text in the message/i.test(error.description)
           ) {
             if (active) await navigation.clear(ctx, active.messageId);
-          }
-          else throw error;
+          } else throw error;
         }
       }
       const result = reply
@@ -296,10 +289,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   };
   const show = (ctx: Context, s: ui.Screen) =>
     render(ctx, s, navigation, options.reply, phaseFor(ctx));
-  const presentPayment = (
-    ctx: Context,
-    task: () => Promise<number | undefined>,
-  ) =>
+  const presentPayment = (ctx: Context, task: () => Promise<number | undefined>) =>
     navigation.serialize(ctx, async () => {
       const previous = await navigation.active(ctx);
       const paymentMessageId = await task();
@@ -613,7 +603,9 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         );
         if (['PENDING', 'CREATE_UNKNOWN', 'CREATE_PENDING'].includes(current.status))
           return presentPayment(ctx, () => confirmCancellation(ctx, current, phaseFor(ctx)));
-        return presentPayment(ctx, () => showPayment(ctx, options.payments!, current, false, phaseFor(ctx)));
+        return presentPayment(ctx, () =>
+          showPayment(ctx, options.payments!, current, false, phaseFor(ctx)),
+        );
       }
       const payment =
         action === 'payqr'
@@ -677,7 +669,17 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             'Thanh toán chưa sẵn sàng. Vui lòng liên hệ hỗ trợ.',
           ),
         );
+      const checkoutStartedAt = performance.now();
       try {
+        console.info(
+          JSON.stringify({
+            service: 'bot',
+            event: 'bot.checkout.started',
+            correlationId: traces.get(ctx)?.correlationId,
+            operation: 'create_payment_link',
+            durationMs: 0,
+          }),
+        );
         const payment = await paymentCall(ctx, 'checkout', () =>
           options.payments!.checkout(
             product.id,
@@ -690,7 +692,27 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         await presentPayment(ctx, () =>
           showPayment(ctx, options.payments!, payment, false, phaseFor(ctx)),
         );
+        console.info(
+          JSON.stringify({
+            service: 'bot',
+            event: 'bot.checkout.completed',
+            correlationId: traces.get(ctx)?.correlationId,
+            operation: 'create_payment_link',
+            outcome: payment.status.toLowerCase(),
+            durationMs: performance.now() - checkoutStartedAt,
+          }),
+        );
       } catch (error) {
+        console.warn(
+          JSON.stringify({
+            service: 'bot',
+            event: 'bot.checkout.failed',
+            correlationId: traces.get(ctx)?.correlationId,
+            operation: 'create_payment_link',
+            outcome: 'failed',
+            durationMs: performance.now() - checkoutStartedAt,
+          }),
+        );
         console.warn(
           JSON.stringify({
             service: 'bot',

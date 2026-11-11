@@ -1,30 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
+import { ADMIN_ORDER_FILTER_STATUSES } from '@sumistore/contracts';
 import {
   AdminReadRepository,
   type AdminCustomerQuery,
   type AdminOrderQuery,
 } from './admin-read-model.js';
 
-const statuses = [
-  'PENDING_PAYMENT',
-  'PAID',
-  'PAYMENT_REVIEW',
-  'EXPIRED',
-  'QUEUED',
-  'PURCHASING',
-  'RECONCILING',
-  'PURCHASE_FAILED',
-  'PURCHASED',
-  'DELIVERING',
-  'DELIVERED',
-  'DELIVERY_FAILED',
-  'DELIVERY_UNCERTAIN',
-  'REFUND_PENDING',
-  'REFUNDED',
-  'ATTENTION',
-] as const;
 const date = z
   .string()
   .refine((value) => !Number.isNaN(Date.parse(value)), 'invalid ISO timestamp');
@@ -37,7 +20,8 @@ const pageQuery = z.object({
 });
 const orderQuery = pageQuery
   .extend({
-    status: z.enum(statuses).optional(),
+    status: z.enum(ADMIN_ORDER_FILTER_STATUSES).optional(),
+    publicCode: z.string().trim().min(1).max(200).optional(),
     sort: z.enum(['createdAt', 'amountVnd']).optional(),
     direction: z.enum(['asc', 'desc']).optional(),
   })
@@ -112,8 +96,9 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
     if (!parsed.success)
       return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
     const input: AdminOrderQuery = parsed.data;
+    const role = request.adminIdentity?.role === 'owner' ? 'owner' : 'admin';
     try {
-      return { data: await options.repository.listOrders(input), requestId: request.id };
+      return { data: await options.repository.listOrders(input, role), requestId: request.id };
     } catch {
       return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
     }
@@ -123,8 +108,9 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
     if (!parsed.success)
       return reply.code(400).send({ error: { code: 'INVALID_ORDER_ID' }, requestId: request.id });
     if (!options.repository) return unavailable(reply, request.id);
+    const role = request.adminIdentity?.role === 'owner' ? 'owner' : 'admin';
     try {
-      const data = await options.repository.getOrder(parsed.data.id);
+      const data = await options.repository.getOrder(parsed.data.id, role);
       if (!data)
         return reply.code(404).send({ error: { code: 'ORDER_NOT_FOUND' }, requestId: request.id });
       return { data, requestId: request.id };

@@ -11,9 +11,11 @@ import {
   ShoppingBag,
   User,
   AlertCircle,
+  X,
 } from 'lucide-react';
 import { AdminOrder, OrderStatus } from '@/types/dashboard-view';
-import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
+import { ADMIN_ORDER_STATES } from '@sumistore/contracts';
+import { formatCurrencyVnd, formatShortDateTimeVi, ORDER_STATUS_META, PAYMENT_STATE_META } from '@/lib/formatters';
 import { OrderStatusBadge, PaidUndeliveredBadge } from './StatusBadge';
 import { getPaidUndeliveredReason } from '@/lib/order-view';
 import { EmptyState } from './EmptyState';
@@ -31,6 +33,7 @@ interface OrdersTableProps {
   sortField?: 'createdAt' | 'amountVnd';
   sortAsc?: boolean;
   onSortChange?: (field: 'createdAt' | 'amountVnd', asc: boolean) => void;
+  attentionCount?: number;
 }
 
 export function OrdersTable({
@@ -44,6 +47,7 @@ export function OrdersTable({
   sortField: externalSortField,
   sortAsc: externalSortAsc,
   onSortChange,
+  attentionCount,
 }: OrdersTableProps) {
   const [localSearch, setLocalSearch] = useState('');
   const search = searchValue ?? localSearch;
@@ -55,54 +59,58 @@ export function OrdersTable({
   const activeSortField = externalSortField ?? sortField;
   const activeSortAsc = externalSortAsc ?? sortAsc;
 
-  // Filter options
+  // Quick filter pills + full status options
+  const pageAttentionFallback = orders.filter((o) => o.needsAttention === true).length;
+  const attentionBadgeCount = attentionCount ?? pageAttentionFallback;
+
   const filterTabs = [
     { key: 'ALL', label: 'Tất cả' },
     {
       key: 'ATTENTION',
       label: 'Cần chú ý',
-      badge: orders.filter(
-        (o) =>
-          o.status === 'RECONCILING' ||
-          o.status === 'PURCHASE_FAILED' ||
-          o.status === 'DELIVERY_FAILED' ||
-          o.status === 'REFUND_PENDING' ||
-          !!getPaidUndeliveredReason(o),
-      ).length,
+      badge: attentionBadgeCount,
     },
-    { key: 'PAID', label: 'Đã thanh toán' },
-    { key: 'RECONCILING', label: 'Cần đối soát' },
-    { key: 'DELIVERED', label: 'Đã giao' },
-    { key: 'PURCHASING', label: 'Đang mua' },
     { key: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
+    { key: 'PAID', label: 'Đã thanh toán' },
+    { key: 'PURCHASING', label: 'Đang mua' },
+    { key: 'RECONCILING', label: 'Cần đối soát' },
+    { key: 'DELIVERY_FAILED', label: 'Giao lỗi' },
+    { key: 'DELIVERED', label: 'Đã giao' },
     { key: 'REFUNDED', label: 'Đã hoàn tiền' },
+  ];
+
+  const allStatusOptions: { value: string; label: string }[] = [
+    { value: 'ALL', label: 'Tất cả trạng thái' },
+    { value: 'ATTENTION', label: 'Cần chú ý (tổng hợp)' },
+    ...ADMIN_ORDER_STATES.map((value) => ({
+      value,
+      label: ORDER_STATUS_META[value]?.label ?? PAYMENT_STATE_META[value as keyof typeof PAYMENT_STATE_META]?.label ?? 'Chưa xác định',
+    })),
   ];
 
   const filteredOrders = orders.filter((order) => {
     if (onStatusChange) return true;
-    // Search match
+    // Search match (only used when client-filtered, e.g. dashboard overview)
+    const q = debouncedSearch.trim().toLowerCase();
     const matchSearch =
-      !debouncedSearch.trim() ||
-      order.publicCode.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-      order.customerLabel.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-      order.productTitle.toLowerCase().includes(debouncedSearch.toLowerCase());
+      !q ||
+      order.id.toLowerCase().includes(q) ||
+      order.publicCode.toLowerCase().includes(q) ||
+      order.customerLabel.toLowerCase().includes(q) ||
+      order.productTitle.toLowerCase().includes(q);
 
     if (!matchSearch) return false;
 
     // Tab filter match
     if (statusFilter === 'ALL') return true;
     if (statusFilter === 'ATTENTION') {
-      return (
-        order.status === 'RECONCILING' ||
-        order.status === 'PURCHASE_FAILED' ||
-        order.status === 'DELIVERY_FAILED' ||
-        order.status === 'REFUND_PENDING' ||
-        !!getPaidUndeliveredReason(order)
-      );
+      return order.needsAttention === true;
     }
     if (statusFilter === 'PAID') {
       return order.paymentStatus === 'PAID' || order.status === 'PAID';
     }
+    if (statusFilter === 'PENDING_PAYMENT') return order.paymentStatus === 'PENDING' || order.status === 'PENDING_PAYMENT';
+    if (statusFilter in PAYMENT_STATE_META) return order.paymentStatus === statusFilter || order.status === statusFilter;
     return order.status === statusFilter;
   });
 
@@ -122,25 +130,61 @@ export function OrdersTable({
   return (
     <div className="space-y-4">
       {/* Search and Filters Bar */}
-      <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
-        {/* Search Input */}
-        <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              const value = e.target.value;
-              if (onSearchChange) onSearchChange(value);
-              else setLocalSearch(value);
-            }}
-            placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
-            className="w-full h-9 pl-9 pr-4 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors shadow-subtle"
-          />
+      <div className="space-y-2.5">
+        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+          {/* Search Input */}
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (onSearchChange) onSearchChange(value);
+                else setLocalSearch(value);
+              }}
+              placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
+              className="w-full h-9 pl-9 pr-8 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors shadow-subtle"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Xóa tìm kiếm"
+                onClick={() => {
+                  if (onSearchChange) onSearchChange('');
+                  else setLocalSearch('');
+                }}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Full Status Select Dropdown (all contract AdminOrderState values) */}
+          <div className="flex items-center gap-2">
+            <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" />
+            <select
+              aria-label="Lọc trạng thái đơn hàng"
+              value={statusFilter}
+              onChange={(e) => {
+                const value = e.target.value;
+                setStatusFilter(value);
+                onStatusChange?.(value);
+              }}
+              className="h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-subtle"
+            >
+              {allStatusOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
-        {/* Status Tab Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+        {/* Quick Status Tab Pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           {filterTabs.map((tab) => {
             const isActive = statusFilter === tab.key;
             return (
@@ -148,8 +192,11 @@ export function OrdersTable({
                 key={tab.key}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => { setStatusFilter(tab.key); onStatusChange?.(tab.key); }}
-                className={`h-9 px-3 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                onClick={() => {
+                  setStatusFilter(tab.key);
+                  onStatusChange?.(tab.key);
+                }}
+                className={`h-8 px-3 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
                   isActive
                     ? 'bg-brand-500 text-white font-semibold shadow-xs'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'

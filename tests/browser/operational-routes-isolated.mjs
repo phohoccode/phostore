@@ -18,14 +18,21 @@ try {
   await step('payments filters refresh and empty state', async () => {
     await page.getByRole('link', { name: 'Thanh toán', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Làm mới', exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Hộp thư Đối soát' }).click();
+    await page.getByRole('button', { name: /Hộp thư Đối soát/ }).click();
+    await expect(page.getByRole('combobox')).toBeDisabled();
+    await page.getByRole('button', { name: /Tất cả/ }).first().click();
+    await expect(page.getByRole('combobox')).toBeEnabled();
     await page.getByRole('combobox').selectOption('PAID');
-    await page.getByPlaceholder('Tìm mã đơn, tên sản phẩm...').fill('missing');
+    await page.getByPlaceholder('Tìm mã đơn, tên sản phẩm, orderCode...').fill('missing');
     await page.getByRole('button', { name: 'Làm mới', exact: true }).click();
     await qa.settle();
   }, 'TEST_ONLY');
   await step('fulfillment filters search and pagination controls', async () => {
     await page.getByRole('link', { name: 'Vận hành đơn', exact: true }).click();
+    await page.getByRole('button', { name: /Cần xử lý & Đối soát/ }).click();
+    await expect(page.getByRole('combobox')).toBeDisabled();
+    await page.getByRole('button', { name: /Tất cả đơn vận hành/ }).click();
+    await expect(page.getByRole('combobox')).toBeEnabled();
     await page.getByRole('combobox').selectOption('DELIVERED');
     await page.getByPlaceholder('Tìm mã đơn, tên sản phẩm...').fill('missing');
     await page.getByRole('button', { name: 'Làm mới', exact: true }).click();

@@ -1,8 +1,7 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import React, { useState, useEffect, useCallback, Suspense, useRef } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
 import {
   CreditCard,
   Search,
@@ -11,83 +10,115 @@ import {
   Clock,
   CheckCircle2,
   AlertTriangle,
-  XCircle,
-  ShieldAlert,
   ChevronRight,
-  ExternalLink,
   ChevronLeft,
-  Info,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
-import { PaymentStatusBadge, ComplianceBadge } from '@/components/StatusBadge';
+import { PaymentStatusBadge } from '@/components/StatusBadge';
 import { PaymentDetailDrawer } from '@/components/PaymentDetailDrawer';
 import { PaymentsLoadingSkeleton, PaymentsTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
-import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
+import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminPayment, PaymentState, PaymentsSummary } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { mapPaymentsSummary, paymentView } from '@/lib/order-view';
+
+const VALID_PAYMENT_FILTERS = new Set<string>([
+  'ALL',
+  'PENDING',
+  'CREATE_PENDING',
+  'CREATE_UNKNOWN',
+  'PAID',
+  'EXPIRED',
+  'CANCELED',
+  'PAYMENT_REVIEW',
+  'FAILED',
+]);
+
+function parsePositiveInt(raw: string | null, fallback = 1): number {
+  if (!raw) return fallback;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 ? n : fallback;
+}
 
 function PaymentsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
-  const searchParams = useSearchParams();
-  const initialTab = searchParams.get('tab') === 'reconciliation' ? 'reconciliation' : 'all';
+
+  const tabParam = searchParams.get('tab') === 'reconciliation' ? 'reconciliation' : 'all';
+  const rawStatus = searchParams.get('status') ?? 'ALL';
+  const statusParam = VALID_PAYMENT_FILTERS.has(rawStatus)
+    ? (rawStatus as PaymentState | 'ALL')
+    : 'ALL';
+  const searchParam = searchParams.get('search') ?? '';
+  const pageParam = parsePositiveInt(searchParams.get('page'), 1);
+  const orderParam = searchParams.get('order')?.trim() || '';
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
 
   const [payments, setPayments] = useState<AdminPayment[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [summary, setSummary] = useState<PaymentsSummary>({
-    pendingCount: 0,
-    paidCount: 0,
-    expiredCount: 0,
-    reviewCount: 0,
-    totalCollectedVnd: 0,
-    pendingAmountVnd: 0,
-  });
+  const [summary, setSummary] = useState<PaymentsSummary | null>(null);
   const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | 'LIVE' | null>(null);
 
-  const [activeTab, setActiveTab] = useState<'all' | 'reconciliation'>(initialTab);
-  const [statusFilter, setStatusFilter] = useState<PaymentState | 'ALL'>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'all' | 'reconciliation'>(tabParam);
+  const [statusFilter, setStatusFilter] = useState<PaymentState | 'ALL'>(statusParam);
+  const [searchQuery, setSearchQuery] = useState(searchParam || orderParam);
   const debouncedSearchQuery = useDebouncedValue(searchQuery);
   const [selectedPayment, setSelectedPayment] = useState<AdminPayment | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(pageParam);
   const pageSize = 15;
-  const hasLoadedPaymentsRef = React.useRef(false);
 
-  const mapPayment = useCallback(
-    (i: any): AdminPayment => ({
-      id: i.id,
-      orderCode: i.publicCode,
-      customerTg: 'Chưa cung cấp',
-      productTitle: i.title,
-      amountVnd: i.amountVnd,
-      status: i.status,
-      createdAt: i.createdAt,
-      expiresAt: i.expiresAt ?? null,
-      paidAt: i.status === 'PAID' ? i.updatedAt : null,
-      payosOrderCode: null,
-      payosPaymentLinkId: i.token || null,
-      safeTransactionRef: null,
-      isChecksumVerified: null,
-      isIdempotentProcessed: null,
-      complianceStatus: i.policy,
-      isTestMode: i.mode === 'TEST',
-      timeline: [],
-    }),
-    [],
-  );
+  const hasLoadedPaymentsRef = useRef(false);
+  const previousSearchRef = useRef(debouncedSearchQuery);
+  const listRequestRef = useRef<AbortController | null>(null);
+  const detailRequestRef = useRef(0);
+  const handledDeepLinkRef = useRef<string>('');
+
+  // React to URL navigation (Back/Forward or incoming deep link)
+  useEffect(() => {
+    setActiveTab(tabParam);
+    setStatusFilter(statusParam);
+    setCurrentPage(pageParam);
+    const targetSearch = searchParam || orderParam;
+    setSearchQuery((prev) => (prev === targetSearch ? prev : targetSearch));
+  }, [tabParam, statusParam, pageParam, searchParam, orderParam]);
+
+  // Synchronize filter/tab/page/search state back to URL
+  useEffect(() => {
+    const next = new URLSearchParams();
+    if (activeTab === 'reconciliation') next.set('tab', 'reconciliation');
+    if (activeTab === 'all' && statusFilter !== 'ALL') next.set('status', statusFilter);
+    if (debouncedSearchQuery.trim()) next.set('search', debouncedSearchQuery.trim());
+    if (currentPage > 1) next.set('page', String(currentPage));
+    if (orderParam && debouncedSearchQuery.trim() === orderParam) next.set('order', orderParam);
+
+    const nextStr = next.toString();
+    const currStr = searchParams.toString();
+    if (nextStr !== currStr) {
+      router.replace(nextStr ? `/payments?${nextStr}` : '/payments', { scroll: false });
+    }
+  }, [activeTab, statusFilter, debouncedSearchQuery, currentPage, orderParam, router, searchParams]);
 
   const fetchPayments = useCallback(
     async (signal?: AbortSignal) => {
+      listRequestRef.current?.abort();
+      const controller = new AbortController();
+      listRequestRef.current = controller;
+      const requestSignal = signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal;
+
       setIsLoading(true);
       setError(null);
       try {
@@ -99,7 +130,7 @@ function PaymentsContent() {
                   limit: pageSize,
                   search: debouncedSearchQuery.trim() || undefined,
                 },
-                { signal },
+                { signal: requestSignal },
               )
             : dataProvider.getPayments(
                 {
@@ -108,33 +139,24 @@ function PaymentsContent() {
                   status: statusFilter === 'ALL' ? undefined : statusFilter,
                   search: debouncedSearchQuery.trim() || undefined,
                 },
-                { signal },
+                { signal: requestSignal },
               ),
-          dataProvider.getPaymentSummary({ signal }),
-          dataProvider.getPaymentHealth({ signal }),
+          dataProvider.getPaymentSummary({ signal: requestSignal }),
+          dataProvider.getPaymentHealth({ signal: requestSignal }),
         ]);
 
-        const mapped: AdminPayment[] = pageRes.items.map(mapPayment);
+        if (requestSignal.aborted) return;
 
-        setPayments(mapped);
+        setPayments(pageRes.items.map(paymentView));
         setTotalCount(pageRes.total);
         hasLoadedPaymentsRef.current = true;
-
-        setSummary({
-          pendingCount: 0,
-          paidCount: metricsRes.paidCount,
-          expiredCount: 0,
-          reviewCount: metricsRes.reviewCount,
-          totalCollectedVnd: metricsRes.paidAmountVnd,
-          pendingAmountVnd: 0,
-        });
+        setSummary(mapPaymentsSummary(metricsRes));
         setHealthMode(healthRes.mode);
         setIsLoading(false);
       } catch (err: unknown) {
-        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (requestSignal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
-        const message = friendlyError(err);
-        setError(message);
+        setError(friendlyError(err));
         setIsLoading(false);
       }
     },
@@ -146,63 +168,94 @@ function PaymentsContent() {
       activeTab,
       debouncedSearchQuery,
       handleAuthError,
-      mapPayment,
     ],
   );
 
   useEffect(() => {
+    if (previousSearchRef.current !== debouncedSearchQuery) {
+      previousSearchRef.current = debouncedSearchQuery;
+      if (currentPage !== 1) {
+        setCurrentPage(1);
+        return;
+      }
+    }
     const controller = new AbortController();
     fetchPayments(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [fetchPayments]);
+  }, [fetchPayments, debouncedSearchQuery, currentPage]);
 
-  const displayedPayments = useMemo(() => payments, [payments]);
+  const handleOpenDetail = useCallback(
+    async (payment: AdminPayment) => {
+      const requestToken = ++detailRequestRef.current;
+      setSelectedPayment({ ...payment, detailLoading: true, detailError: null });
+      setIsDrawerOpen(true);
+      try {
+        const detail = await dataProvider.getPayment(payment.id);
+        if (requestToken !== detailRequestRef.current) return;
+        setSelectedPayment({
+          ...paymentView(detail),
+          detailLoading: false,
+          detailError: null,
+        });
+      } catch (err) {
+        if (requestToken !== detailRequestRef.current) return;
+        if (handleAuthError(err)) return;
+        setSelectedPayment((current) =>
+          current?.id === payment.id
+            ? {
+                ...current,
+                detailLoading: false,
+                detailError: friendlyError(err),
+              }
+            : current,
+        );
+      }
+    },
+    [dataProvider, handleAuthError],
+  );
 
-  const handleOpenDetail = async (payment: AdminPayment) => {
-    setSelectedPayment({ ...payment, detailLoading: true, detailError: null });
-    setIsDrawerOpen(true);
-    try {
-      const detail = await dataProvider.getPayment(payment.id);
-      setSelectedPayment({
-        ...mapPayment(detail),
-        timeline: detail.events.map((event: any) => ({
-          step: event.kind,
-          time: event.createdAt,
-          status:
-            event.nextStatus === 'FAILED'
-              ? 'failed'
-              : event.nextStatus === detail.status
-                ? 'completed'
-                : 'pending',
-          note: event.reasonCode ?? undefined,
-        })),
-        detailLoading: false,
-      });
-    } catch (err) {
-      if (handleAuthError(err)) return;
-      setSelectedPayment((current) =>
-        current?.id === payment.id
-          ? { ...current, detailLoading: false, detailError: 'Không thể tải chi tiết thanh toán.' }
-          : current,
-      );
+  // Auto-open matching payment drawer when arriving via ?order=<publicCode>
+  useEffect(() => {
+    if (!orderParam) {
+      handledDeepLinkRef.current = '';
+      setDeepLinkNotice(null);
+      return;
     }
-  };
+    if (isLoading || handledDeepLinkRef.current === orderParam) return;
+    const match = payments.find(
+      (p) => p.orderCode.toUpperCase() === orderParam.toUpperCase(),
+    );
+    handledDeepLinkRef.current = orderParam;
+    if (match) {
+      setDeepLinkNotice(null);
+      void handleOpenDetail(match);
+    } else if (!error) {
+      setDeepLinkNotice(`Không tìm thấy giao dịch thanh toán cho mã đơn ${orderParam}.`);
+    }
+  }, [orderParam, payments, isLoading, error, handleOpenDetail]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const modeLabel =
+    healthMode === 'LIVE'
+      ? 'Thu tiền thật (LIVE)'
+      : healthMode === 'TEST'
+        ? 'Kiểm thử (TEST)'
+        : healthMode === 'DISABLED'
+          ? 'Đã tắt'
+          : '—';
 
   return (
     <AdminShell
       title="Thanh toán"
-      paymentReviewCount={summary.reconciliationCount}
+      paymentReviewCount={summary ? summary.reviewCount : undefined}
       isLoading={isLoading}
     >
       <div className="space-y-5">
-        {/* Unified Page Header */}
         <PageHeader
           title="Thanh toán & Đối soát"
-          subtitle="Giao dịch thanh toán VietQR qua payOS và đối soát giao dịch"
+          subtitle={`Giao dịch thanh toán VietQR qua payOS và đối soát giao dịch · Chế độ: ${modeLabel}`}
           actions={
             <button
               type="button"
@@ -218,10 +271,25 @@ function PaymentsContent() {
           }
         />
 
-        {/* Initial Full Page Loading State */}
+        {deepLinkNotice && (
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
+            <span>{deepLinkNotice}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setDeepLinkNotice(null);
+                setSearchQuery('');
+                router.replace('/payments', { scroll: false });
+              }}
+              className="font-semibold text-amber-800 hover:underline shrink-0"
+            >
+              Xem tất cả
+            </button>
+          </div>
+        )}
+
         {!hasLoadedPaymentsRef.current && isLoading && <PaymentsLoadingSkeleton />}
 
-        {/* Initial Load Error State */}
         {!hasLoadedPaymentsRef.current && !isLoading && error && (
           <ErrorState
             title="Lỗi tải dữ liệu thanh toán"
@@ -230,52 +298,59 @@ function PaymentsContent() {
           />
         )}
 
-        {/* Loaded Content */}
         {hasLoadedPaymentsRef.current && (
           <>
-            {/* 4 KPI Cards */}
+            {/* 4 KPI Cards from real global PaymentMetrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <KpiCard
                 title="Tổng số giao dịch"
-                value={totalCount.toString()}
+                value={summary ? String(summary.totalCount) : '—'}
+                subtext={
+                  summary
+                    ? `Hết hạn: ${summary.expiredCount} · Đã hủy: ${summary.canceledCount}`
+                    : 'Chưa có số liệu'
+                }
                 icon={CreditCard}
                 variant="default"
               />
               <KpiCard
                 title="Đã thanh toán"
-                value={summary.paidCount.toString()}
-                subtext={`Doanh số: ${formatCurrencyVnd(summary.totalCollectedVnd)}`}
+                value={summary ? String(summary.paidCount) : '—'}
+                subtext={
+                  summary
+                    ? `Tổng thu: ${formatCurrencyVnd(summary.totalCollectedVnd)}`
+                    : '—'
+                }
                 icon={CheckCircle2}
                 variant="success"
               />
               <KpiCard
-                title="Cần đối soát / chú ý"
-                value={summary.reviewCount.toString()}
-                subtext="Giao dịch cần kiểm tra trạng thái"
-                icon={AlertTriangle}
-                variant={summary.reviewCount > 0 ? 'warning' : 'default'}
+                title="Đang chờ thanh toán"
+                value={summary ? String(summary.pendingCount) : '—'}
+                subtext={
+                  summary
+                    ? `Giá trị chờ: ${formatCurrencyVnd(summary.pendingAmountVnd)}`
+                    : '—'
+                }
+                icon={Clock}
+                variant={summary && summary.pendingCount > 0 ? 'default' : 'default'}
               />
               <KpiCard
-                title="Chế độ thanh toán"
-                value={
-                  healthMode === 'LIVE'
-                    ? 'Thu tiền thật'
-                    : healthMode === 'TEST'
-                      ? 'Kiểm thử'
-                      : healthMode === 'DISABLED'
-                        ? 'Đã tắt'
-                        : 'Chưa xác minh'
+                title="Cần đối soát / Lỗi"
+                value={summary ? String(summary.reviewCount) : '—'}
+                subtext={
+                  summary
+                    ? `Trong đó FAILED: ${summary.failedCount} · Đối soát payOS`
+                    : '—'
                 }
-                subtext={healthMode === 'LIVE' ? 'Tiền về tài khoản ngân hàng' : undefined}
-                icon={Clock}
-                variant="default"
+                icon={AlertTriangle}
+                variant={summary && summary.reviewCount > 0 ? 'warning' : 'default'}
               />
             </div>
 
             {/* Filters, Tabs & Search */}
             <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                {/* Tabs: Tất cả vs Cần đối soát */}
                 <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl">
                   <button
                     type="button"
@@ -289,7 +364,7 @@ function PaymentsContent() {
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Tất cả ({totalCount})
+                    Tất cả{summary ? ` (${summary.totalCount})` : ''}
                   </button>
                   <button
                     type="button"
@@ -304,48 +379,62 @@ function PaymentsContent() {
                     }`}
                   >
                     <span>Hộp thư Đối soát</span>
-                    {summary.reviewCount > 0 && (
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    {summary && summary.reviewCount > 0 && (
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums">
+                        {summary.reviewCount}
+                      </span>
                     )}
                   </button>
                 </div>
+
+                <span className="text-xs text-slate-500 font-medium">
+                  Hiển thị: <strong className="text-slate-800 tabular-nums">{totalCount}</strong> giao dịch
+                </span>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2.5">
-                {/* Search */}
                 <div className="relative min-w-[240px] max-w-sm flex-1">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm mã đơn, tên sản phẩm..."
+                    placeholder="Tìm mã đơn, tên sản phẩm, orderCode..."
+                    aria-label="Tìm giao dịch thanh toán"
                     className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
                   />
                 </div>
 
-                {/* Status Dropdown */}
                 <div className="flex items-center gap-2">
                   <Filter className="w-4 h-4 text-slate-400" />
                   <select
-                    value={statusFilter}
+                    value={activeTab === 'reconciliation' ? 'ALL' : statusFilter}
+                    disabled={activeTab === 'reconciliation'}
+                    aria-label="Lọc trạng thái thanh toán"
                     onChange={(e) => {
-                      setStatusFilter(e.target.value as any);
+                      setStatusFilter(e.target.value as PaymentState | 'ALL');
                       setCurrentPage(1);
                     }}
-                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
+                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <option value="ALL">Tất cả trạng thái</option>
-                    <option value="PENDING">Chờ thanh toán</option>
+                    <option value="ALL">
+                      {activeTab === 'reconciliation'
+                        ? 'Cần đối soát (PAYMENT_REVIEW + FAILED)'
+                        : 'Tất cả trạng thái'}
+                    </option>
+                    <option value="PENDING">Chờ chuyển khoản</option>
+                    <option value="CREATE_PENDING">Đang khởi tạo QR</option>
+                    <option value="CREATE_UNKNOWN">Khởi tạo bất định</option>
                     <option value="PAID">Đã thanh toán</option>
                     <option value="EXPIRED">Đã hết hạn</option>
                     <option value="CANCELED">Đã hủy</option>
+                    <option value="PAYMENT_REVIEW">Cần đối soát</option>
+                    <option value="FAILED">Thất bại</option>
                   </select>
                 </div>
               </div>
             </div>
 
-            {/* Payments Table Loading / Error / Empty / Content */}
             {isLoading ? (
               <PaymentsTableSkeleton rows={8} />
             ) : error ? (
@@ -354,16 +443,31 @@ function PaymentsContent() {
                 description={error}
                 onRetry={() => fetchPayments()}
               />
-            ) : displayedPayments.length === 0 ? (
-              <EmptyState title="Chưa có giao dịch phù hợp." />
+            ) : payments.length === 0 ? (
+              <EmptyState
+                title={
+                  activeTab === 'reconciliation'
+                    ? 'Không có giao dịch nào cần đối soát.'
+                    : 'Chưa có giao dịch phù hợp.'
+                }
+                actionText={
+                  searchQuery.trim() || statusFilter !== 'ALL' ? 'Xóa bộ lọc' : undefined
+                }
+                onAction={() => {
+                  setSearchQuery('');
+                  setStatusFilter('ALL');
+                  setCurrentPage(1);
+                }}
+              />
             ) : (
               <div className="space-y-4">
                 <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200 shadow-subtle">
-                  <table className="w-full min-w-[640px] text-left border-collapse text-xs">
+                  <table className="w-full min-w-[700px] text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap">
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">payOS Order</th>
                         <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Số tiền</th>
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái</th>
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời gian</th>
@@ -371,33 +475,44 @@ function PaymentsContent() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
-                      {displayedPayments.map((p) => (
+                      {payments.map((p) => (
                         <tr
                           key={p.id}
                           onClick={() => handleOpenDetail(p)}
-                          className="hover:bg-slate-50/60 transition-colors cursor-pointer"
+                          className={`hover:bg-slate-50/60 transition-colors cursor-pointer ${
+                            p.needsReview ? 'bg-amber-50/20' : ''
+                          }`}
                         >
-                          <td className="py-2.5 px-3.5 font-mono font-semibold text-brand-700">
+                          <td className="py-2.5 px-3.5 font-mono font-semibold text-brand-700 whitespace-nowrap">
                             {p.orderCode}
                           </td>
                           <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate" title={p.productTitle}>
                             {p.productTitle}
                           </td>
-                          <td className="py-2.5 px-3.5 text-right font-bold text-slate-900 tabular-nums">
+                          <td className="py-2.5 px-3.5 font-mono text-slate-500 whitespace-nowrap">
+                            {p.payosOrderCode ?? '—'}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">
                             {formatCurrencyVnd(p.amountVnd)}
                           </td>
                           <td className="py-2.5 px-3.5 whitespace-nowrap">
                             <PaymentStatusBadge status={p.status} />
                           </td>
-
-                          <td className="py-2.5 px-3.5 text-slate-500 tabular-nums">
+                          <td className="py-2.5 px-3.5 text-slate-500 tabular-nums whitespace-nowrap">
                             {formatShortDateTimeVi(p.createdAt)}
                           </td>
-                          <td className="py-2.5 px-3.5 text-right">
-                            <span className="text-brand-600 hover:text-brand-700 font-semibold text-xs inline-flex items-center gap-0.5">
+                          <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleOpenDetail(p);
+                              }}
+                              className="text-brand-600 hover:text-brand-700 font-semibold text-xs inline-flex items-center gap-0.5"
+                            >
                               Chi tiết
                               <ChevronRight className="w-3.5 h-3.5" />
-                            </span>
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -405,7 +520,6 @@ function PaymentsContent() {
                   </table>
                 </div>
 
-                {/* Pagination */}
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
                     <span>
@@ -438,7 +552,6 @@ function PaymentsContent() {
           </>
         )}
 
-        {/* Drawer Detail */}
         {selectedPayment && (
           <PaymentDetailDrawer
             payment={selectedPayment}

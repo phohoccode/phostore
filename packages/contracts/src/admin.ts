@@ -1,31 +1,33 @@
 import type { CatalogWalletDto } from './catalog.js';
+import type { FulfillmentAllowedActions } from './fulfillment.js';
+import type { PaymentStatus } from './payment.js';
 
-export type AdminOrderPaymentStatus =
-  | 'CREATE_PENDING'
-  | 'CREATE_UNKNOWN'
-  | 'PENDING'
-  | 'PAID'
-  | 'EXPIRED'
-  | 'CANCELED'
-  | 'PAYMENT_REVIEW'
-  | 'FAILED'
-  | 'UNKNOWN';
+export type AdminOrderPaymentStatus = PaymentStatus | 'UNKNOWN';
 export type AdminOrderMode = 'TEST' | 'LIVE' | 'UNKNOWN';
-export type AdminOrderState =
-  | 'PENDING_PAYMENT'
-  | 'PAID'
-  | 'QUEUED'
-  | 'PURCHASING'
-  | 'RECONCILING'
-  | 'PURCHASE_FAILED'
-  | 'PURCHASED'
-  | 'DELIVERING'
-  | 'DELIVERED'
-  | 'DELIVERY_FAILED'
-  | 'DELIVERY_UNCERTAIN'
-  | 'REFUND_PENDING'
-  | 'REFUNDED'
-  | 'UNKNOWN';
+export const ADMIN_ORDER_STATES = [
+  'PENDING_PAYMENT',
+  'CREATE_PENDING',
+  'CREATE_UNKNOWN',
+  'PAID',
+  'PAYMENT_REVIEW',
+  'EXPIRED',
+  'CANCELED',
+  'FAILED',
+  'QUEUED',
+  'PURCHASING',
+  'RECONCILING',
+  'PURCHASE_FAILED',
+  'PURCHASED',
+  'DELIVERING',
+  'DELIVERED',
+  'DELIVERY_FAILED',
+  'DELIVERY_UNCERTAIN',
+  'REFUND_PENDING',
+  'REFUNDED',
+  'UNKNOWN',
+] as const;
+export type AdminOrderState = (typeof ADMIN_ORDER_STATES)[number];
+export const ADMIN_ORDER_FILTER_STATUSES = [...ADMIN_ORDER_STATES, 'ATTENTION'] as const;
 export type AdminOrderPurchaseStatus =
   | 'NOT_STARTED'
   | 'QUEUED'
@@ -54,6 +56,7 @@ export type AdminOrderDto = {
   deliveryState: AdminOrderDeliveryState;
   refundState: 'NONE' | 'REFUND_PENDING' | 'REFUNDED' | 'UNKNOWN';
   needsAttention: boolean;
+  customerDisplay?: string;
 };
 
 export type AdminOrderTimelineEvent = {
@@ -67,9 +70,17 @@ export type AdminOrderTimelineEvent = {
 };
 
 export type AdminOrderDetail = AdminOrderDto & {
+  storeProductId: string | null;
   paymentIntentId: string | null;
   paymentId: string | null;
+  payosOrderCode: number | null;
+  safePaymentRef: string | null;
+  deliveredAt: string | null;
+  safeReasonCode: string | null;
   customerRef: string;
+  customerDisplay: string;
+  customerIdMasked: string | null;
+  allowedActions: FulfillmentAllowedActions;
   timeline: AdminOrderTimelineEvent[];
 };
 
@@ -106,6 +117,7 @@ export type AdminOrderResolutionDto = {
   supplierEvidenceRedacted: { purchaseState: string; attemptCount: number } | null;
   stockFreshness: { status: string | null; checkedAt: string | null; source: string | null } | null;
   canRetryDelivery: boolean;
+  allowedActions?: FulfillmentAllowedActions;
   slaDueAt: string | null;
   slaOverdue: boolean;
 };
