@@ -7,10 +7,32 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
-  experimental: { outputFileTracingRoot: path.resolve(__dirname, '../..') },
+  experimental: {
+    outputFileTracingRoot: path.resolve(__dirname, '../..'),
+    outputFileTracingIgnores: ['**/.next-*/**', '**/.qa-artifacts/**'],
+  },
   reactStrictMode: true,
   async headers() {
+    const adminPageHeaders = [
+      { key: 'Cache-Control', value: 'private, no-store, no-cache, must-revalidate' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      { key: 'X-Frame-Options', value: 'DENY' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+    ];
     return [
+      ...[
+        '/',
+        '/login',
+        '/dashboard',
+        '/orders',
+        '/products',
+        '/payments',
+        '/fulfillment',
+        '/customers',
+        '/wallet',
+        '/settings',
+        '/settings/:path*',
+      ].map((source) => ({ source, headers: adminPageHeaders })),
       {
         source: '/customer/:path*',
         headers: [
@@ -19,6 +41,37 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        ],
+      },
+      {
+        source: '/manifest.webmanifest',
+        headers: [
+          { key: 'Content-Type', value: 'application/manifest+json; charset=utf-8' },
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      {
+        source: '/offline.html',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      {
+        source: '/icons/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=86400, must-revalidate' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
         ],
       },
     ];

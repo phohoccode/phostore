@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#35977D" />
+  <title>Mất kết nối mạng — SumiStore Admin</title>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #F9FAF9;
+      color: #0F172A;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 16px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+    .icon-wrap {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 16px;
+      border-radius: 14px;
+      background: #F0F9F6;
+      border: 1px solid #BEE4D7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #2B7D67;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #246453;
+      background: #F0F9F6;
+      border: 1px solid #DDF2EB;
+      padding: 3px 10px;
+      border-radius: 9999px;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    p {
+      margin: 0 0 20px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #475569;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 40px;
+      padding: 0 16px;
+      border: none;
+      border-radius: 10px;
+      background: #35977D;
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover {
+      background: #2B7D67;
+    }
+    .hint {
+      margin-top: 14px;
+      margin-bottom: 0;
+      font-size: 11px;
+      color: #64748B;
+    }
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <div class="icon-wrap" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 2l20 20" />
+        <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+        <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+        <path d="M19 12.859a10 10 0 0 0-2.007-1.523" />
+        <path d="M2 8.82a15 15 0 0 1 4.177-2.643" />
+        <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
+        <line x1="12" x2="12.01" y1="20" y2="20" />
+      </svg>
+    </div>
+    <div class="brand">SumiStore Admin</div>
+    <h1>Không có kết nối mạng</h1>
+    <p>
+      Trang quản trị cần kết nối mạng để xác thực phiên làm việc và tải dữ liệu đơn hàng, thanh toán mới nhất.
+    </p>
+    <button type="button" class="btn" onclick="window.location.reload()">
+      Thử lại kết nối
+    </button>
+    <p class="hint">Hệ thống không lưu ngoại tuyến dữ liệu quản trị nhạy cảm.</p>
+  </main>
+  <script>
+    window.addEventListener('online', function () {
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>
+

@@ -11,9 +11,13 @@ import {
   X,
   LogOut,
   Loader2,
+  Download,
+  Smartphone,
+  RefreshCw,
 } from 'lucide-react';
 import { useAdminAuth } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
+import { usePwa } from '@/lib/pwa-context';
 
 interface AdminHeaderProps {
   title: string;
@@ -32,6 +36,15 @@ export function AdminHeader({
   const { user, logout } = useAdminAuth();
   const notifications = useNotifications();
   const router = useRouter();
+  const {
+    platform,
+    isStandalone,
+    isInstalled,
+    canPromptInstall,
+    updateAvailable,
+    promptInstall,
+    applyUpdate,
+  } = usePwa();
   const [searchQuery, setSearchQuery] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -226,7 +239,49 @@ export function AdminHeader({
                 </div>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 space-y-0.5">
+                {updateAvailable && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      void applyUpdate();
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 hover:bg-brand-50 transition-colors"
+                  >
+                    <RefreshCw className="w-4 h-4 shrink-0" />
+                    <span>Cập nhật phiên bản mới</span>
+                  </button>
+                )}
+
+                {!isStandalone && !isInstalled && canPromptInstall && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      void promptInstall();
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <Download className="w-4 h-4 text-brand-600 shrink-0" />
+                    <span>Cài ứng dụng</span>
+                  </button>
+                )}
+
+                {!isStandalone && !isInstalled && !canPromptInstall && platform === 'ios' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      router.push('/settings#pwa-install');
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    <Smartphone className="w-4 h-4 text-brand-600 shrink-0" />
+                    <span>Thêm vào Màn hình chính</span>
+                  </button>
+                )}
+
                 {logoutError && (
                   <p role="alert" className="text-xs text-rose-600 px-3 py-1.5">
                     {logoutError}

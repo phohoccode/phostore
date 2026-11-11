@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Đơn hàng | SumiStore',
+  manifest: null,
+  appleWebApp: false,
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

@@ -112,7 +112,11 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    checkSession();
+    // Keep the effect promise observed even when React Strict Mode or Fast
+    // Refresh immediately tears down the probe. The probe already handles
+    // expected transport failures, but this final guard prevents a future
+    // refactor from turning an unmount abort into an unhandled rejection.
+    void checkSession().catch(() => undefined);
 
     return () => {
       isMounted = false;
@@ -279,12 +283,11 @@ export function useAdminAuth() {
  * Prevents continuous re-instantiations and render loops.
  */
 export function useAdminDataProvider(): AdminDataProvider {
-  const { csrfToken, status } = useAdminAuth();
-  // Recreate the provider when the server-owned session probe settles. Pages
-  // that mounted during `loading` then rerun once with the authoritative cookie
-  // state instead of remaining stuck after a transient 401 race.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => getAdminDataProvider(undefined, csrfToken), [csrfToken, status]);
+  const { csrfToken } = useAdminAuth();
+  // The provider only carries the CSRF token. Keeping its identity stable while
+  // the auth probe changes status prevents every page from aborting and
+  // restarting its reads during the probe/redirect transition.
+  return useMemo(() => getAdminDataProvider(undefined, csrfToken), [csrfToken]);
 }
 
 /**
@@ -328,7 +331,17 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Render children immediately (with skeletons active during status === 'loading')
-  // Eliminates blank white screen with spinner on initial load
+  // Do not mount private pages until the server-owned session probe has
+  // completed. Mounting them during `loading` starts requests that are
+  // immediately aborted when the probe settles, which shows noisy unhandled
+  // AbortError entries during navigation and Fast Refresh.
+  if (status === 'loading') {
+    return (
+      <main role="status" className="min-h-screen flex items-center justify-center text-slate-500 text-sm">
+        Đang kiểm tra phiên đăng nhập...
+      </main>
+    );
+  }
+
   return <>{children}</>;
 }

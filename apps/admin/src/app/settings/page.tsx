@@ -12,6 +12,7 @@ import type { AdminSettingsDto } from '@sumistore/contracts';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { BotContentManager } from '@/components/bot-content/BotContentManager';
+import { PwaInstallSection } from '@/components/PwaInstallSection';
 
 export default function SettingsPage() {
   const { handleAuthError } = useAdminAuth();
@@ -443,6 +444,8 @@ export default function SettingsPage() {
                 </div>
               </div>
             )}
+
+            {!isLoading && !error && <PwaInstallSection />}
           </>
         )}
       </div>
