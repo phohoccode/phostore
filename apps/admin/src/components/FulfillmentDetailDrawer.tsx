@@ -21,6 +21,7 @@ import {
   formatCurrencyVnd,
   formatDateTimeVi,
   formatOrderPaymentStateLabel,
+  formatRecoveryNoticeStateLabel,
   FULFILLMENT_DECISION_META,
 } from '@/lib/formatters';
 import { PurchaseStatusBadge, DeliveryStatusBadge } from './StatusBadge';
@@ -376,7 +377,7 @@ export function FulfillmentDetailDrawer({
                       <Bell className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
                       <div>
                         <span className="font-semibold">Thông báo khôi phục cho khách:</span>{' '}
-                        {fulfillment.recoveryNotification.state} (
+                        {formatRecoveryNoticeStateLabel(fulfillment.recoveryNotification.state)} (
                         {fulfillment.recoveryNotification.attempts} lần thử)
                         {fulfillment.recoveryNotification.sentAt && (
                           <span className="block text-blue-800/80">

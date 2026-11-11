@@ -14,6 +14,14 @@ import {
   paymentView,
 } from './order-view';
 import { getFulfillmentActionAvailability } from './fulfillment-actions';
+import {
+  formatOrderPaymentStateLabel,
+  formatRecoveryNoticeEventLabel,
+  formatRecoveryNoticeStateLabel,
+  getOrderFulfillmentStageMeta,
+  getOrderPaymentStageMeta,
+  getOrderPurchaseStageMeta,
+} from './formatters';
 
 test('mapPaymentsSummary preserves exact integer counts and amounts without dropping reviewCount', () => {
   const metrics: PaymentMetrics = {
@@ -287,4 +295,75 @@ test('getPaidUndeliveredReason flags paid-not-delivered edge states and ignores 
   });
   assert.ok(oos?.isPaidUndelivered);
   assert.match(oos.label, /tạm hết/);
+});
+
+test('order stage & recovery mappers never expose raw backend enum codes', () => {
+  const rawPaymentStates = [
+    'PAID',
+    'PENDING_PAYMENT',
+    'PAYMENT_CANCELING',
+    'PAYMENT_CANCELED',
+    'PAYMENT_EXPIRED',
+    'PAYMENT_MISMATCH',
+    'PAYMENT_RECONCILING',
+    'UNKNOWN_CODE_XYZ',
+  ];
+  for (const state of rawPaymentStates) {
+    const meta = getOrderPaymentStageMeta(state);
+    assert.notEqual(meta.label, state);
+    assert.ok(meta.label.length > 0);
+    assert.equal(formatOrderPaymentStateLabel(state), meta.label);
+  }
+  assert.equal(getOrderPaymentStageMeta('PAYMENT_RECONCILING').label, 'Đang đối soát thanh toán');
+  assert.match(getOrderPaymentStageMeta('PAYMENT_RECONCILING').dotClass, /amber/);
+  assert.equal(getOrderPaymentStageMeta('UNKNOWN_CODE_XYZ').label, 'Chưa xác định');
+
+  const rawPurchaseStates = [
+    'NOT_QUEUED',
+    'NOT_STARTED',
+    'QUEUED',
+    'PURCHASING',
+    'RECONCILING',
+    'PURCHASE_FAILED',
+    'PURCHASED',
+    'CONFIRMED',
+    'UNKNOWN_CODE_XYZ',
+  ];
+  for (const state of rawPurchaseStates) {
+    const meta = getOrderPurchaseStageMeta(state);
+    assert.notEqual(meta.label, state);
+    assert.ok(meta.label.length > 0);
+  }
+  assert.equal(getOrderPurchaseStageMeta('NOT_QUEUED').label, 'Chưa mua nguồn');
+  assert.equal(getOrderPurchaseStageMeta('PURCHASING').label, 'Đang mua nguồn');
+  assert.equal(getOrderPurchaseStageMeta('RECONCILING').label, 'Cần đối soát nguồn');
+
+  const rawFulfillmentStates = [
+    'NOT_READY',
+    'NOT_STARTED',
+    'READY',
+    'READY_TO_DELIVER',
+    'DELIVERING',
+    'DELIVERED',
+    'DELIVERY_FAILED',
+    'DELIVERY_UNCERTAIN',
+    'UNKNOWN_CODE_XYZ',
+  ];
+  for (const state of rawFulfillmentStates) {
+    const meta = getOrderFulfillmentStageMeta(state);
+    assert.notEqual(meta.label, state);
+    assert.ok(meta.label.length > 0);
+  }
+  assert.equal(getOrderFulfillmentStageMeta('NOT_READY').label, 'Chưa giao');
+  assert.equal(getOrderFulfillmentStageMeta('READY_TO_DELIVER').label, 'Sẵn sàng giao');
+  assert.equal(getOrderFulfillmentStageMeta('DELIVERY_UNCERTAIN').label, 'Gửi bất định');
+
+  for (const ev of ['PAID_RECOVERY', 'P17_REFUND_REQUESTED', 'P17_REFUND_REVIEW', 'UNKNOWN_EVENT']) {
+    const label = formatRecoveryNoticeEventLabel(ev);
+    assert.notEqual(label, ev);
+  }
+  for (const st of ['PENDING', 'SENDING', 'SENT', 'FAILED', 'UNKNOWN', 'CUSTOM_RAW']) {
+    const label = formatRecoveryNoticeStateLabel(st);
+    assert.notEqual(label, st);
+  }
 });

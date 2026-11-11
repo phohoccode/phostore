@@ -409,17 +409,121 @@ export const PAYMENT_STATE_META: Record<PaymentState, StatusMeta> = {
   },
 };
 
+export const ORDER_PAYMENT_STAGE_META: Record<string, StatusMeta> = {
+  PAID: {
+    label: 'Đã thanh toán',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    dotClass: 'bg-emerald-500',
+    description: 'Đã xác thực thu tiền thành công qua cổng thanh toán.',
+  },
+  PENDING_PAYMENT: {
+    label: 'Chờ thanh toán',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Khách hàng chưa hoàn tất chuyển khoản VietQR.',
+  },
+  PENDING: {
+    label: 'Chờ thanh toán',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Đang chờ khách hàng chuyển khoản qua payOS.',
+  },
+  CREATE_PENDING: {
+    label: 'Đang khởi tạo QR',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Đang kết nối cổng payOS để sinh liên kết thanh toán.',
+  },
+  CREATE_UNKNOWN: {
+    label: 'Khởi tạo bất định',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500',
+    description: 'Chưa rõ kết quả khởi tạo liên kết thanh toán trên payOS.',
+    isAttention: true,
+  },
+  PAYMENT_CANCELING: {
+    label: 'Đang kiểm tra hủy',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500',
+    description: 'Đang xác minh yêu cầu hủy liên kết thanh toán.',
+    isAttention: true,
+  },
+  CANCEL_PENDING: {
+    label: 'Đang kiểm tra hủy',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    dotClass: 'bg-amber-500',
+    description: 'Đang xác minh yêu cầu hủy liên kết thanh toán.',
+    isAttention: true,
+  },
+  PAYMENT_CANCELED: {
+    label: 'Đã hủy',
+    badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+    dotClass: 'bg-slate-300',
+    description: 'Giao dịch thanh toán đã bị hủy, chưa thu tiền.',
+  },
+  CANCELED: {
+    label: 'Đã hủy',
+    badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+    dotClass: 'bg-slate-300',
+    description: 'Giao dịch thanh toán đã bị hủy, chưa thu tiền.',
+  },
+  PAYMENT_EXPIRED: {
+    label: 'Hết hạn thanh toán',
+    badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+    dotClass: 'bg-slate-300',
+    description: 'Đã quá thời hạn quét mã thanh toán VietQR.',
+  },
+  EXPIRED: {
+    label: 'Hết hạn thanh toán',
+    badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+    dotClass: 'bg-slate-300',
+    description: 'Đã quá thời hạn quét mã thanh toán VietQR.',
+  },
+  PAYMENT_MISMATCH: {
+    label: 'Lệch thông tin thanh toán',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    dotClass: 'bg-rose-500',
+    description: 'Số tiền hoặc thông tin giao dịch chưa khớp đơn hàng.',
+    isAttention: true,
+  },
+  PAYMENT_RECONCILING: {
+    label: 'Đang đối soát thanh toán',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+    dotClass: 'bg-amber-500',
+    description: 'Đang chờ đối soát giao dịch với cổng payOS.',
+    isAttention: true,
+  },
+  PAYMENT_REVIEW: {
+    label: 'Cần đối soát thanh toán',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-300',
+    dotClass: 'bg-amber-500',
+    description: 'Cần kiểm tra đối soát lại trạng thái thanh toán.',
+    isAttention: true,
+  },
+  FAILED: {
+    label: 'Thanh toán thất bại',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+    dotClass: 'bg-rose-500',
+    description: 'Khởi tạo hoặc xử lý thanh toán thất bại.',
+    isAttention: true,
+  },
+};
+
+export function getOrderPaymentStageMeta(state: string | null | undefined): StatusMeta {
+  if (state && ORDER_PAYMENT_STAGE_META[state]) {
+    return ORDER_PAYMENT_STAGE_META[state];
+  }
+  return {
+    label: 'Chưa xác định',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Chưa xác định trạng thái thanh toán.',
+  };
+}
+
 export function formatOrderPaymentStateLabel(state: string | null | undefined): string {
   if (!state) return '—';
-  const orderPaymentMap: Record<string, string> = {
-    PENDING_PAYMENT: 'Chờ thanh toán',
-    PAID: 'Đã thanh toán',
-    PAYMENT_EXPIRED: 'Hết hạn thanh toán',
-    PAYMENT_MISMATCH: 'Lệch thông tin thanh toán',
-    PAYMENT_RECONCILING: 'Đang đối soát thanh toán',
-  };
-  if (orderPaymentMap[state]) return orderPaymentMap[state];
-  return PAYMENT_STATE_META[state as PaymentState]?.label || 'Chưa xác định';
+  return getOrderPaymentStageMeta(state).label;
 }
 
 export interface ReconciliationMeta {
@@ -665,3 +769,107 @@ export const FULFILLMENT_DECISION_META: Record<
     warningLevel: 'info',
   },
 };
+
+export const ORDER_PURCHASE_STAGE_META: Record<string, StatusMeta> = {
+  NOT_QUEUED: {
+    ...PURCHASE_STATE_META.NOT_STARTED,
+    label: 'Chưa mua nguồn',
+    description: 'Chưa đưa vào hàng đợi mua hàng từ kho SumiStore.',
+  },
+  NOT_STARTED: {
+    ...PURCHASE_STATE_META.NOT_STARTED,
+    label: 'Chưa mua nguồn',
+    description: 'Chưa khởi tạo tác vụ mua hàng từ nhà cung cấp SumiStore.',
+  },
+  QUEUED: {
+    ...PURCHASE_STATE_META.QUEUED,
+    label: 'Chờ mua nguồn',
+    description: 'Đã thanh toán, đang xếp hàng chờ worker gọi kho SumiStore.',
+  },
+  PURCHASING: {
+    ...PURCHASE_STATE_META.PURCHASING,
+    label: 'Đang mua nguồn',
+    description: 'Worker đang gọi đối tác SumiStore để xuất mã sản phẩm.',
+  },
+  RECONCILING: {
+    ...PURCHASE_STATE_META.RECONCILING,
+    label: 'Cần đối soát nguồn',
+    description: 'Mất kết nối hoặc phản hồi chưa rõ từ SumiStore. Tuyệt đối không mua lại.',
+  },
+  PURCHASE_FAILED: {
+    ...PURCHASE_STATE_META.PURCHASE_FAILED,
+    label: 'Mua thất bại',
+    description: 'Kho nguồn từ chối hoặc tạm hết hàng, tiền nguồn chưa bị trừ.',
+  },
+  FAILED: {
+    ...PURCHASE_STATE_META.PURCHASE_FAILED,
+    label: 'Mua thất bại',
+    description: 'Kho nguồn từ chối hoặc tạm hết hàng, tiền nguồn chưa bị trừ.',
+  },
+  PURCHASED: {
+    ...PURCHASE_STATE_META.CONFIRMED,
+    label: 'Đã mua nguồn',
+    description: 'SumiStore đã xác nhận xuất mã sản phẩm thành công.',
+  },
+  CONFIRMED: {
+    ...PURCHASE_STATE_META.CONFIRMED,
+    label: 'Đã mua nguồn',
+    description: 'SumiStore đã xác nhận xuất mã sản phẩm thành công.',
+  },
+};
+
+export function getOrderPurchaseStageMeta(state: string | null | undefined): StatusMeta {
+  if (state && ORDER_PURCHASE_STAGE_META[state]) {
+    return ORDER_PURCHASE_STAGE_META[state];
+  }
+  return PURCHASE_STATE_META.UNKNOWN;
+}
+
+export const ORDER_FULFILLMENT_STAGE_META: Record<string, StatusMeta> = {
+  NOT_READY: {
+    ...DELIVERY_STATE_META.NOT_STARTED,
+    label: 'Chưa giao',
+    description: 'Chưa bước vào khâu gửi mã sản phẩm qua Telegram.',
+  },
+  NOT_STARTED: DELIVERY_STATE_META.NOT_STARTED,
+  READY: DELIVERY_STATE_META.READY,
+  READY_TO_DELIVER: DELIVERY_STATE_META.READY,
+  DELIVERING: DELIVERY_STATE_META.DELIVERING,
+  DELIVERED: DELIVERY_STATE_META.DELIVERED,
+  DELIVERY_FAILED: DELIVERY_STATE_META.DELIVERY_FAILED,
+  DELIVERY_UNCERTAIN: DELIVERY_STATE_META.DELIVERY_UNCERTAIN,
+};
+
+export function getOrderFulfillmentStageMeta(state: string | null | undefined): StatusMeta {
+  if (state && ORDER_FULFILLMENT_STAGE_META[state]) {
+    return ORDER_FULFILLMENT_STAGE_META[state];
+  }
+  return DELIVERY_STATE_META.UNKNOWN;
+}
+
+const RECOVERY_NOTICE_EVENT_LABELS: Record<string, string> = {
+  PAID_RECOVERY: 'Thông báo xử lý bù cho đơn đã thanh toán',
+  P17_REFUND_REQUESTED: 'Thông báo tiếp nhận yêu cầu hoàn tiền',
+  P17_REFUND_REVIEW: 'Thông báo đang xem xét hoàn tiền',
+  P17_REFUND_PENDING_CONFIRMATION: 'Thông báo đang xác nhận hoàn tiền',
+  P17_REFUND_REJECTED: 'Thông báo kết quả xem xét hoàn tiền',
+  P17_REFUND_REFUNDED: 'Thông báo đã hoàn tất hoàn tiền',
+};
+
+export function formatRecoveryNoticeEventLabel(event: string | null | undefined): string {
+  if (!event) return 'Thông báo cập nhật đơn hàng';
+  return RECOVERY_NOTICE_EVENT_LABELS[event] || 'Thông báo cập nhật đơn hàng';
+}
+
+const RECOVERY_NOTICE_STATE_LABELS: Record<string, string> = {
+  PENDING: 'Đang chờ gửi',
+  SENDING: 'Đang gửi',
+  SENT: 'Đã gửi thành công',
+  FAILED: 'Gửi thất bại',
+  UNKNOWN: 'Chưa xác nhận kết quả gửi',
+};
+
+export function formatRecoveryNoticeStateLabel(state: string | null | undefined): string {
+  if (!state) return 'Chưa xác định';
+  return RECOVERY_NOTICE_STATE_LABELS[state] || 'Chưa xác định';
+}
