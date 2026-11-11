@@ -110,12 +110,12 @@ export function recoveryNotificationKeyboard(publicCode: string, reasonCode: str
   return {
     inline_keyboard: [
       [botButton('copy', '📋 Sao chép mã đơn', { copy_text: { text: publicCode } })],
-      [botButton('order', '🔎 Kiểm tra trạng thái', { callback_data: `ordercheck:${publicCode}` })],
+      [botButton('order', '🔎 Kiểm tra trạng thái', { callback_data: `notice:ordercheck:${publicCode}` })],
       ...(!reasonCode.startsWith('REFUND_') ? [[
-        botButton('refund', '💸 Gửi yêu cầu hoàn tiền', { callback_data: `refundrequest:${publicCode}` }),
+        botButton('refund', '💸 Gửi yêu cầu hoàn tiền', { callback_data: `notice:refundrequest:${publicCode}` }),
       ]] : []),
-      [botButton('open', '📄 Mở đơn', { callback_data: `orderopen:${publicCode}` })],
-      [botButton('support', '💬 Hỗ trợ', { callback_data: 'support' })],
+      [botButton('open', '📄 Mở đơn', { callback_data: `notice:orderopen:${publicCode}` })],
+      [botButton('support', '💬 Hỗ trợ', { callback_data: 'notice:support' })],
     ],
   };
 }

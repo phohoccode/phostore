@@ -16,6 +16,7 @@ import {
   type CustomerProduct,
 } from '@sumistore/customer';
 import * as ui from './presenters.js';
+import { NavigationLifecycle, messageIdOf } from './navigation.js';
 import { telegramCall, telegramPresentation, UserRateLimit } from './reliability.js';
 import { PaymentError, type PaymentEngine } from '@sumistore/payments';
 import {
@@ -74,77 +75,135 @@ const callbacks =
 export function isBotCallback(data: string): boolean {
   return (
     Buffer.byteLength(data, 'utf8') <= 64 &&
-    (callbacks.test(data) || /^(ordercheck|refundrequest|orderopen):SS[A-Z0-9]{1,32}$/.test(data))
+    (callbacks.test(data) ||
+      /^(?:notice:)?(ordercheck|refundrequest|orderopen):SS[A-Z0-9]{1,32}$/.test(data) ||
+      /^notice:support$/.test(data))
   );
 }
 
 async function render(
   ctx: Context,
   screen: ui.Screen,
+  navigation: NavigationLifecycle,
   reply?: BotRuntimeOptions['reply'],
   phase?: (event: string, durationMs: number, outcome: string) => void,
 ): Promise<void> {
-  const send = async <T>(call: () => Promise<T>): Promise<T> => {
+  return navigation.serialize(ctx, async () => {
     const startedAt = Date.now();
+    let outcome = 'succeeded';
     try {
-      const result = await call();
-      phase?.('telegram.send', Date.now() - startedAt, 'succeeded');
-      return result;
-    } catch (error) {
-      phase?.('telegram.send', Date.now() - startedAt, 'failed');
-      throw error;
-    }
-  };
-  const messageOptions = {
-    reply_markup: screen.replyKeyboard ?? screen.keyboard,
-    ...(screen.entities ? { entities: screen.entities } : {}),
-    link_preview_options: { is_disabled: true },
-  };
-  if (reply) {
-    await send(() => reply(ctx, screen.text, messageOptions));
-    return;
-  }
-  // Telegram does not accept ReplyKeyboardMarkup on editMessageText. Home is
-  // the refresh point for the persistent keyboard, so send a new message when
-  // it is reached from an inline callback.
-  if (!screen.replyKeyboard && ctx.callbackQuery?.message && 'text' in ctx.callbackQuery.message) {
-    try {
-      await send(() =>
-        telegramPresentation(screen.keyboard, (markup) =>
-          ctx.editMessageText(screen.text, {
-            reply_markup: markup,
-            ...(screen.entities ? { entities: screen.entities } : {}),
-            link_preview_options: { is_disabled: true },
-          }),
-        ),
-      );
-      return;
-    } catch (error) {
+      const send = async <T>(call: () => Promise<T>): Promise<T> => {
+        const sendStartedAt = Date.now();
+        try {
+          const result = await call();
+          phase?.('telegram.send', Date.now() - sendStartedAt, 'succeeded');
+          return result;
+        } catch (error) {
+          phase?.('telegram.send', Date.now() - sendStartedAt, 'failed');
+          throw error;
+        }
+      };
+      const messageOptions = {
+        reply_markup: screen.replyKeyboard ?? screen.keyboard,
+        ...(screen.entities ? { entities: screen.entities } : {}),
+        link_preview_options: { is_disabled: true },
+      };
+      const active = await navigation.active(ctx);
+      const callbackMessage = ctx.callbackQuery?.message;
+      const callbackMessageId = callbackMessage && 'message_id' in callbackMessage
+        ? Number(callbackMessage.message_id)
+        : undefined;
+      const protectedCallback = ctx.callbackQuery?.data?.startsWith('notice:') ?? false;
+      const callbackData = ctx.callbackQuery?.data ?? '';
+      if (protectedCallback) phase?.('protected_message_skip', 0, 'succeeded');
       if (
-        error instanceof GrammyError &&
-        error.error_code === 400 &&
-        error.description.includes('message is not modified')
+        active &&
+        callbackMessageId &&
+        callbackMessageId !== active.messageId
       )
-        return;
-      if (!(
-        error instanceof GrammyError &&
-        error.error_code === 400 &&
-        /message.*(edit|not found)|no text in the message/i.test(error.description)
-      ))
-        throw error;
+        phase?.('stale_callback', 0, 'succeeded');
+      const unknownCallbackCanEdit =
+        Boolean(ctx.callbackQuery) &&
+        !active &&
+        !callbackData.startsWith('cats:') &&
+        !/^(?:ordercheck|refundrequest|orderopen):/.test(callbackData);
+      const canEdit = Boolean(
+        !reply &&
+          !screen.replyKeyboard &&
+          !protectedCallback &&
+          ((active &&
+            (callbackMessageId === active.messageId || (!ctx.callbackQuery && active.messageId))) ||
+            (!active && unknownCallbackCanEdit)) &&
+          (!callbackMessage || 'text' in callbackMessage),
+      );
+      if (canEdit) {
+        try {
+          const editStartedAt = Date.now();
+          if (ctx.callbackQuery?.message) {
+            await telegramPresentation(screen.keyboard, (markup) =>
+              ctx.editMessageText(screen.text, {
+                reply_markup: markup,
+                ...(screen.entities ? { entities: screen.entities } : {}),
+                link_preview_options: { is_disabled: true },
+              }),
+            );
+          } else {
+            await telegramPresentation(screen.keyboard, (markup) =>
+              ctx.api.editMessageText(Number(ctx.chat!.id), active!.messageId, screen.text, {
+                reply_markup: markup,
+                ...(screen.entities ? { entities: screen.entities } : {}),
+                link_preview_options: { is_disabled: true },
+              }),
+            );
+          }
+          phase?.('navigation.edit', Date.now() - editStartedAt, 'succeeded');
+          return;
+        } catch (error) {
+          phase?.('navigation.edit', 0, 'failed');
+          if (
+            error instanceof GrammyError &&
+            error.error_code === 400 &&
+            /message is not modified/i.test(error.description)
+          )
+            return;
+          if (
+            error instanceof GrammyError &&
+            error.error_code === 400 &&
+            /message.*(edit|not found)|no text in the message/i.test(error.description)
+          ) {
+            if (active) await navigation.clear(ctx, active.messageId);
+          }
+          else throw error;
+        }
+      }
+      const result = reply
+        ? await send(() => reply(ctx, screen.text, messageOptions))
+        : await send(() =>
+            screen.replyKeyboard
+              ? ctx.reply(screen.text, messageOptions)
+              : telegramPresentation(screen.keyboard, (markup) =>
+                  ctx.reply(screen.text, {
+                    reply_markup: markup,
+                    ...(screen.entities ? { entities: screen.entities } : {}),
+                    link_preview_options: { is_disabled: true },
+                  }),
+                ),
+          );
+      const messageId = messageIdOf(result);
+      if (messageId)
+        await navigation.replace(
+          ctx,
+          messageId,
+          screen.replyKeyboard ? 'REPLY_HOME' : 'TEXT',
+          phase,
+        );
+    } catch (error) {
+      outcome = 'failed';
+      throw error;
+    } finally {
+      phase?.('navigation.render', Date.now() - startedAt, outcome);
     }
-  }
-  await send(() =>
-    screen.replyKeyboard
-      ? ctx.reply(screen.text, messageOptions)
-      : telegramPresentation(screen.keyboard, (markup) =>
-          ctx.reply(screen.text, {
-            reply_markup: markup,
-            ...(screen.entities ? { entities: screen.entities } : {}),
-            link_preview_options: { is_disabled: true },
-          }),
-        ),
-  );
+  });
 }
 async function acknowledge(
   ctx: Context,
@@ -199,6 +258,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         },
       })
     : undefined;
+  const navigation = new NavigationLifecycle(repository);
   const drafts = repository?.drafts;
   // Only hashes/times are cached, bounded per process. Repeated callbacks do not write profiles.
   const profiles = new Map<string, { hash: string; checkedAt: number }>();
@@ -234,7 +294,20 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       phaseFor(ctx)(`payment.${method}`, Date.now() - startedAt, outcome);
     }
   };
-  const show = (ctx: Context, s: ui.Screen) => render(ctx, s, options.reply, phaseFor(ctx));
+  const show = (ctx: Context, s: ui.Screen) =>
+    render(ctx, s, navigation, options.reply, phaseFor(ctx));
+  const presentPayment = (
+    ctx: Context,
+    task: () => Promise<number | undefined>,
+  ) =>
+    navigation.serialize(ctx, async () => {
+      const previous = await navigation.active(ctx);
+      const paymentMessageId = await task();
+      if (previous && paymentMessageId && paymentMessageId !== previous.messageId)
+        await navigation.retire(ctx, previous.messageId, phaseFor(ctx));
+      else if (previous && paymentMessageId === previous.messageId)
+        await navigation.clear(ctx, previous.messageId);
+    });
   bot.use(async (ctx, next) => {
     const startedAt = Date.now();
     const trace = { correlationId: randomUUID(), outcome: 'completed' };
@@ -476,8 +549,9 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     await confirm(ctx, product, draft, quantity);
   });
   bot.on('callback_query:data', async (ctx) => {
-    const data = ctx.callbackQuery.data;
-    if (!isBotCallback(data)) return show(ctx, ui.unavailable());
+    const rawData = ctx.callbackQuery.data;
+    if (!isBotCallback(rawData)) return show(ctx, ui.unavailable());
+    const data = rawData.startsWith('notice:') ? rawData.slice('notice:'.length) : rawData;
     const owner = String(ctx.from.id),
       chat = String(ctx.chat!.id);
     if (!data.startsWith('q:') && !data.startsWith('pay') && !data.startsWith('ordercheck:'))
@@ -538,8 +612,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
           options.payments!.status(id!, owner),
         );
         if (['PENDING', 'CREATE_UNKNOWN', 'CREATE_PENDING'].includes(current.status))
-          return confirmCancellation(ctx, current, phaseFor(ctx));
-        return showPayment(ctx, options.payments, current, false, phaseFor(ctx));
+          return presentPayment(ctx, () => confirmCancellation(ctx, current, phaseFor(ctx)));
+        return presentPayment(ctx, () => showPayment(ctx, options.payments!, current, false, phaseFor(ctx)));
       }
       const payment =
         action === 'payqr'
@@ -547,7 +621,9 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
           : action === 'paycheck'
             ? await paymentCall(ctx, 'check', () => options.payments!.check(id!, owner))
             : await paymentCall(ctx, 'cancel', () => options.payments!.cancel(id!, owner));
-      return showPayment(ctx, options.payments, payment, action === 'payqr', phaseFor(ctx));
+      return presentPayment(ctx, () =>
+        showPayment(ctx, options.payments!, payment, action === 'payqr', phaseFor(ctx)),
+      );
     }
     if (action === 'cats') return catalog(ctx, Number(id));
     if (!repository) return show(ctx, ui.errorScreen());
@@ -611,7 +687,9 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             { token: draft.token, revision: draft.revision, chat },
           ),
         );
-        await showPayment(ctx, options.payments, payment, false, phaseFor(ctx));
+        await presentPayment(ctx, () =>
+          showPayment(ctx, options.payments!, payment, false, phaseFor(ctx)),
+        );
       } catch (error) {
         console.warn(
           JSON.stringify({

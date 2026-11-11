@@ -45,6 +45,22 @@ export type CustomerReadRepository = {
   products(categoryToken: string | null, page: number): Promise<CustomerProductPage>;
   product(token: string): Promise<CustomerProduct | null>;
   orders(telegramUserId: string, page?: number, pageSize?: number): Promise<CustomerOrder[]>;
+  navigationSession?(ownerTelegramId: string, chatId: string): Promise<{
+    messageId: number;
+    messageKind: 'TEXT' | 'REPLY_HOME';
+    version: number;
+  } | null>;
+  saveNavigationSession?(
+    ownerTelegramId: string,
+    chatId: string,
+    messageId: number,
+    messageKind: 'TEXT' | 'REPLY_HOME',
+  ): Promise<void>;
+  clearNavigationSession?(
+    ownerTelegramId: string,
+    chatId: string,
+    messageId?: number,
+  ): Promise<void>;
   orderResolution?(
     telegramUserId: string,
     publicCode: string,
@@ -370,6 +386,62 @@ export class CustomerRepository implements CustomerReadRepository {
       costVnd: money(r.cost_price_vnd, true)!,
       stockQty: Number(r.stock_qty),
     };
+  }
+  async navigationSession(telegramUserId: string, chatId: string) {
+    if (!/^[1-9][0-9]{0,15}$/.test(telegramUserId) || !/^[1-9][0-9]{0,15}$/.test(chatId))
+      return null;
+    const row = (
+      await this.pool.query(
+        `SELECT message_id,message_kind,version FROM telegram_navigation_sessions
+         WHERE owner_telegram_id=$1 AND chat_id=$2`,
+        [telegramUserId, chatId],
+      )
+    ).rows[0];
+    if (!row) return null;
+    const messageId = Number(row.message_id);
+    const version = Number(row.version);
+    if (!Number.isSafeInteger(messageId) || messageId < 1 || !Number.isSafeInteger(version))
+      return null;
+    return {
+      messageId,
+      messageKind: String(row.message_kind) as 'TEXT' | 'REPLY_HOME',
+      version,
+    };
+  }
+  async saveNavigationSession(
+    telegramUserId: string,
+    chatId: string,
+    messageId: number,
+    messageKind: 'TEXT' | 'REPLY_HOME',
+  ): Promise<void> {
+    if (
+      !/^[1-9][0-9]{0,15}$/.test(telegramUserId) ||
+      !/^[1-9][0-9]{0,15}$/.test(chatId) ||
+      !Number.isSafeInteger(messageId) ||
+      messageId < 1
+    )
+      return;
+    await this.pool.query(
+      `INSERT INTO telegram_navigation_sessions(chat_id,owner_telegram_id,message_id,message_kind)
+       VALUES($1,$2,$3,$4)
+       ON CONFLICT(chat_id) DO UPDATE SET owner_telegram_id=excluded.owner_telegram_id,
+         message_id=excluded.message_id,message_kind=excluded.message_kind,
+         version=telegram_navigation_sessions.version+1,updated_at=now()`,
+      [chatId, telegramUserId, messageId, messageKind],
+    );
+  }
+  async clearNavigationSession(
+    telegramUserId: string,
+    chatId: string,
+    messageId?: number,
+  ): Promise<void> {
+    if (!/^[1-9][0-9]{0,15}$/.test(telegramUserId) || !/^[1-9][0-9]{0,15}$/.test(chatId))
+      return;
+    await this.pool.query(
+      `DELETE FROM telegram_navigation_sessions
+       WHERE owner_telegram_id=$1 AND chat_id=$2 AND ($3::bigint IS NULL OR message_id=$3)`,
+      [telegramUserId, chatId, messageId ?? null],
+    );
   }
   async orders(telegramUserId: string, page = 1, pageSize = 10): Promise<CustomerOrder[]> {
     if (

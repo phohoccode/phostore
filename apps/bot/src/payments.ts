@@ -5,6 +5,7 @@ import type { PaymentEngine, PaymentView } from '@sumistore/payments';
 import { callbackButton, copyButton, vnd } from './presenters.js';
 import { formatBotTime } from '@sumistore/contracts';
 import { telegramPresentation } from './reliability.js';
+import { messageIdOf } from './navigation.js';
 
 export type PaymentPhaseLogger = (event: string, durationMs: number, outcome: string) => void;
 
@@ -126,7 +127,7 @@ async function paymentMessage(
   entities: MessageEntity[],
   keyboard: InlineKeyboard,
   phase?: PaymentPhaseLogger,
-) {
+): Promise<number | undefined> {
   const send = <T>(call: () => Promise<T>) => measurePhase(phase, 'telegram.payment_send', call);
   const message = ctx.callbackQuery?.message;
   if (message) {
@@ -141,7 +142,7 @@ async function paymentMessage(
             }),
           ),
         );
-        return;
+        return messageIdOf(message);
       }
       if ('text' in message) {
         await send(() =>
@@ -153,7 +154,7 @@ async function paymentMessage(
             }),
           ),
         );
-        return;
+        return messageIdOf(message);
       }
     } catch (error) {
       if (
@@ -170,7 +171,7 @@ async function paymentMessage(
         throw error;
     }
   }
-  await send(() =>
+  const result = await send(() =>
     telegramPresentation(keyboard, (markup) =>
       ctx.reply(text, {
         entities,
@@ -179,6 +180,7 @@ async function paymentMessage(
       }),
     ),
   );
+  return messageIdOf(result);
 }
 
 export async function confirmCancellation(
@@ -187,7 +189,7 @@ export async function confirmCancellation(
   phase?: PaymentPhaseLogger,
 ) {
   const screen = cancelPaymentScreen(p);
-  await paymentMessage(ctx, screen.text, paymentEntities(p), screen.keyboard, phase);
+  return paymentMessage(ctx, screen.text, paymentEntities(p), screen.keyboard, phase);
 }
 
 export async function showPayment(
@@ -196,15 +198,14 @@ export async function showPayment(
   p: PaymentView,
   resendQr = false,
   phase?: PaymentPhaseLogger,
-) {
+): Promise<number | undefined> {
   const text = paymentCaption(p);
   const entities = paymentEntities(p);
   const keyboard = paymentKeyboard(p);
   // Status/cancel callbacks update the existing payment message. Only checkout
   // and explicit payqr request QR bytes; neither ever replays checkout here.
   if (!resendQr && ctx.callbackQuery?.data?.startsWith('pay')) {
-    await paymentMessage(ctx, text, entities, keyboard, phase);
-    return;
+    return paymentMessage(ctx, text, entities, keyboard, phase);
   }
   const qr =
     p.status === 'PENDING'
@@ -213,7 +214,7 @@ export async function showPayment(
   if (!qr) return paymentMessage(ctx, text, entities, keyboard, phase);
   try {
     const png = await measurePhase(phase, 'payment.qr_render', () => qrPng(qr, p.mode));
-    await measurePhase(phase, 'telegram.payment_send', () =>
+    const result = await measurePhase(phase, 'telegram.payment_send', () =>
       telegramPresentation(keyboard, (markup) =>
         ctx.replyWithPhoto(new InputFile(png, 'payos-checkout.png'), {
           caption: text,
@@ -222,10 +223,11 @@ export async function showPayment(
         }),
       ),
     );
+    return messageIdOf(result);
   } catch {
     // Telegram may have accepted a timed-out photo. Do not claim NOT_SENT or
     // blindly resend; the explicit resend action always reuses this intent.
-    await measurePhase(phase, 'telegram.payment_send', () =>
+    const result = await measurePhase(phase, 'telegram.payment_send', () =>
       telegramPresentation(keyboard, (markup) =>
         ctx.reply(
           `${text}\n\nChưa xác nhận được việc gửi ảnh QR. Kiểm tra tin nhắn trước đó; nếu chưa thấy, bấm Gửi lại QR để dùng cùng đơn này.`,
@@ -233,5 +235,6 @@ export async function showPayment(
         ),
       ),
     );
+    return messageIdOf(result);
   }
 }

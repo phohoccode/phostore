@@ -36,7 +36,7 @@ before(async () => {
 });
 beforeEach(async () => {
   await db.pool.query(
-    'TRUNCATE customers,categories,audit_logs,telegram_updates,bot_quantity_drafts CASCADE',
+    'TRUNCATE customers,categories,audit_logs,telegram_updates,bot_quantity_drafts,telegram_navigation_sessions CASCADE',
   );
 });
 after(async () => {
@@ -174,7 +174,7 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
       failPhoto = false;
       throw new Error('ISOLATED_PHOTO_TIMEOUT');
     }
-    if (['answerCallbackQuery', 'setMyCommands', 'setChatMenuButton'].includes(method))
+    if (['answerCallbackQuery', 'setMyCommands', 'setChatMenuButton', 'deleteMessage'].includes(method))
       return { ok: true, result: true } as Awaited<ReturnType<typeof _prev>>;
     if (method === 'sendMessage' || method === 'editMessageText' || method === 'sendPhoto')
       return {
@@ -273,6 +273,26 @@ test('P17 status and refund callbacks stay owner-bound and render safe actions',
   assert.match(s.texts().at(-1)!, /25\.000/);
   await s.bot.handleUpdate(callback('ordercheck:SSP17BOT', 202));
   assert.deepEqual(calls.at(-1), 'status:202:SSP17BOT');
+});
+
+test('protected recovery callbacks never edit or delete the worker notification', async () => {
+  const repository = Object.create(repo) as typeof repo;
+  repository.orderResolution = async (_owner, code) => ({
+    publicCode: code,
+    paymentState: 'PAID',
+    purchaseState: 'RECONCILING',
+    fulfillmentState: 'NOT_READY',
+    resolutionState: 'RECONCILING',
+    refundStatus: null,
+    refundConsiderationAmountVnd: null,
+    canRequestRefund: false,
+  });
+  const s = setup({ repository });
+  await s.bot.handleUpdate(callback('notice:ordercheck:SSPROTECTED'));
+  assert.equal(s.calls.filter((call) => call.method === 'editMessageText').length, 0);
+  assert.equal(s.calls.filter((call) => call.method === 'deleteMessage').length, 0);
+  assert.equal(s.calls.filter((call) => call.method === 'sendMessage').length, 1);
+  assert.match(s.texts().at(-1)!, /SSPROTECTED/);
 });
 
 test('ordinary text outside quantity entry is ignored and unavailable payment has no dead button', async () => {

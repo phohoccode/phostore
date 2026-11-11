@@ -72,6 +72,16 @@ describe('P04 Telegram QR presentation', () => {
     assert.match(fallback, /Chưa xác nhận được việc gửi ảnh QR/);
     assert.match(fallback, new RegExp(view.publicCode));
   });
+  it('returns the durable QR message ID so navigation can retire its old text anchor safely', async () => {
+    const ctx = {
+      from: { id: 101 },
+      replyWithPhoto: async () => ({ message_id: 42 }),
+    } as unknown as Context;
+    const engine = {
+      qr: async () => view.qrPayload,
+    } as unknown as PaymentEngine;
+    assert.equal(await showPayment(ctx, engine, view), 42);
+  });
   it('renders a real PNG buffer from test provider QR payload and safe caption', async () => {
     const png = await qrPng(view.qrPayload);
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
