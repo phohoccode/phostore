@@ -6,8 +6,6 @@ import {
   Filter,
   Search,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   ShieldAlert,
   ShoppingCart,
@@ -591,36 +589,18 @@ function OrdersContent() {
                     setSortAsc(asc);
                     setPage(1);
                   }}
+                  pagination={
+                    !isLoading && orders.length > 0
+                      ? {
+                          page,
+                          totalPages,
+                          totalCount,
+                          itemLabel: 'đơn',
+                          onPageChange: setPage,
+                        }
+                      : undefined
+                  }
                 />
-
-                {/* Pagination */}
-                {!isLoading && totalPages > 1 && (
-                  <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
-                    <span>
-                      Trang <strong className="font-semibold text-slate-800 tabular-nums">{page}</strong> / <span className="tabular-nums">{totalPages}</span> ({totalCount} đơn)
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label="Trang trước"
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                        disabled={page <= 1}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors shadow-xs"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Trang sau"
-                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                        disabled={page >= totalPages}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors shadow-xs"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -725,36 +705,18 @@ function OrdersContent() {
                     setSelectedResolutionId(item.orderId);
                     setResolutionDrawerOpen(true);
                   }}
+                  pagination={
+                    !isResolutionLoading && resolutions.length > 0
+                      ? {
+                          page: resolutionPage,
+                          totalPages: resolutionTotalPages,
+                          totalCount: resolutionTotalCount,
+                          itemLabel: 'đơn',
+                          onPageChange: setResolutionPage,
+                        }
+                      : undefined
+                  }
                 />
-
-                {/* Resolutions Pagination */}
-                {!isResolutionLoading && resolutionTotalPages > 1 && (
-                  <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
-                    <span>
-                      Trang {resolutionPage} / {resolutionTotalPages} (hiển thị tối đa {limit} đơn/trang)
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label="Trang trước"
-                        onClick={() => setResolutionPage((p) => Math.max(1, p - 1))}
-                        disabled={resolutionPage <= 1}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Trang sau"
-                        onClick={() => setResolutionPage((p) => Math.min(resolutionTotalPages, p + 1))}
-                        disabled={resolutionPage >= resolutionTotalPages}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 

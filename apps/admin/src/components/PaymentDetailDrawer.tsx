@@ -77,380 +77,368 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
 
   return (
     <ModalDialog label="Chi tiết thanh toán" onClose={onClose}>
-        <div
-          role="presentation"
-          className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
-          onClick={onClose}
-        />
+      <div
+        role="presentation"
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
+        onClick={onClose}
+      />
 
-        <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white shadow-2xl flex flex-col border-t border-slate-200 sm:border-t-0 sm:border-l sm:border-slate-200 rounded-t-2xl sm:rounded-none relative overflow-hidden">
-            {/* Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col bg-slate-50/60 shrink-0">
-              <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
-              <div className="flex items-center justify-between w-full">
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-base font-bold text-slate-900">
-                      Chi tiết thanh toán payOS
-                    </h3>
-                    <PaymentStatusBadge status={payment.status} />
-                  </div>
-                  <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
-                    <span className="font-mono font-medium text-slate-700">
-                      {payment.orderCode || '—'}
-                    </span>
-                    {payment.orderCode && (
-                      <button
-                        type="button"
-                        onClick={handleCopyCode}
-                        title="Sao chép mã đơn"
-                        aria-label="Sao chép mã đơn"
-                        className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                    {copiedCode && (
-                      <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
-                        Đã sao chép!
-                      </span>
-                    )}
-
-                    <span>•</span>
-                    <span className="flex items-center gap-1 text-slate-400">
-                      <Clock className="w-3 h-3 text-slate-400" />
-                      {formatDateTimeVi(payment.createdAt)}
-                    </span>
-                  </div>
+      <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
+        <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white shadow-2xl flex flex-col border-t border-slate-200 sm:border-t-0 sm:border-l sm:border-slate-200 rounded-t-2xl sm:rounded-none relative overflow-hidden">
+          {/* Header */}
+          <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col bg-slate-50/60 shrink-0">
+            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+            <div className="flex items-center justify-between w-full">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base font-bold text-slate-900">Chi tiết thanh toán payOS</h3>
+                  <PaymentStatusBadge status={payment.status} />
                 </div>
+                <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500">
+                  <span className="font-mono font-medium text-slate-700">
+                    {payment.orderCode || '—'}
+                  </span>
+                  {payment.orderCode && (
+                    <button
+                      type="button"
+                      onClick={handleCopyCode}
+                      title="Sao chép mã đơn"
+                      aria-label="Sao chép mã đơn"
+                      className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {copiedCode && (
+                    <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
+                      Đã sao chép!
+                    </span>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Đóng chi tiết thanh toán"
-                  data-dialog-initial-focus
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                  <span>•</span>
+                  <span className="flex items-center gap-1 text-slate-400">
+                    <Clock className="w-3 h-3 text-slate-400" />
+                    {formatDateTimeVi(payment.createdAt)}
+                  </span>
+                </div>
               </div>
-            </div>
 
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-6">
-              {payment.detailLoading ? (
-                <DrawerDetailLoadingSkeleton type="payment" />
-              ) : (
-                <>
-                  {payment.detailError && (
-                    <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
-                      <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                        <AlertTriangle className="w-4 h-4 text-rose-600" />
-                        <span>Lỗi tải chi tiết thanh toán</span>
-                      </div>
-                      <p role="alert">{payment.detailError}</p>
-                    </div>
-                  )}
-
-                  {/* Reconciliation / Failure Alert Banner */}
-                  {showReviewAlert && reconMeta && (
-                    <div className="rounded-2xl p-4 bg-rose-50/80 border border-rose-300 ring-1 ring-rose-200 space-y-3">
-                      <div className="flex items-center gap-2 text-rose-950 font-bold text-sm">
-                        <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
-                        <span>
-                          {isFailed
-                            ? `Giao dịch thanh toán lỗi (${reconMeta.label})`
-                            : `Cần đối soát thanh toán (${reconMeta.label})`}
-                        </span>
-                      </div>
-                      <p className="text-xs text-rose-900 leading-relaxed">{reconMeta.description}</p>
-
-                      <div className="p-3 rounded-xl bg-white/90 border border-rose-200 text-xs text-slate-800 space-y-2">
-                        <div className="font-semibold text-rose-900 flex items-center gap-1.5">
-                          <Info className="w-4 h-4 text-rose-600" />
-                          Nguyên tắc an toàn thanh toán
-                        </div>
-                        <p className="text-slate-700 leading-relaxed text-[11px]">
-                          Không ép trạng thái thành công hoặc mua hàng tự động khi chưa xác minh kết quả từ payOS và webhook đã ký.
-                        </p>
-                        <div className="pt-1 text-[11px] text-slate-600 border-t border-rose-100">
-                          <strong>Hướng dẫn xử lý:</strong> {reconMeta.actionGuidance}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {isPending && (
-                    <div className="rounded-2xl p-3.5 bg-amber-50/80 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-                      <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-semibold">
-                          {payment.status === 'CREATE_UNKNOWN'
-                            ? 'Khởi tạo link payOS chưa rõ kết quả'
-                            : payment.status === 'CREATE_PENDING'
-                              ? 'Đang tạo liên kết thanh toán trên payOS'
-                              : 'Đang chờ khách hàng hoàn tất chuyển khoản'}
-                        </p>
-                        {payment.expiresAt && (
-                          <p className="text-[11px] text-amber-800/90 mt-0.5">
-                            Hạn thanh toán: {formatDateTimeVi(payment.expiresAt)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Transaction Overview Card */}
-                  <div className="rounded-2xl border border-slate-200 p-4 space-y-3.5 bg-white">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <CreditCard className="w-4 h-4 text-brand-600" />
-                        Chi tiết Giao dịch payOS
-                      </span>
-                      <span className="text-xs font-mono font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-200">
-                        {formatCurrencyVnd(payment.amountVnd)}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <span className="text-slate-400 text-[11px]">Sản phẩm:</span>
-                        <p className="font-semibold text-slate-800 line-clamp-2 mt-0.5">
-                          {payment.productTitle || '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[11px]">Khách hàng:</span>
-                        <p className="font-semibold text-slate-800 mt-0.5">
-                          {payment.customerTg || '—'}
-                        </p>
-                        {payment.customerIdMasked && (
-                          <p className="text-[10px] font-mono text-slate-500">
-                            ID: {payment.customerIdMasked}
-                          </p>
-                        )}
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[11px]">Kênh thanh toán:</span>
-                        <p className="font-medium text-slate-700 mt-0.5">{channelLabel}</p>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[11px]">Mã tham chiếu rút gọn:</span>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <code className="font-mono text-xs text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded">
-                            {payment.safeTransactionRef || '—'}
-                          </code>
-                          {payment.safeTransactionRef && (
-                            <button
-                              type="button"
-                              onClick={handleCopyRef}
-                              title="Sao chép mã tham chiếu"
-                              aria-label="Sao chép mã tham chiếu"
-                              className="text-slate-400 hover:text-slate-600"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
-                          )}
-                          {copiedRef && <span className="text-[10px] text-emerald-600">Đã chép</span>}
-                        </div>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[11px]">payOS Order Code:</span>
-                        <p className="font-mono text-slate-700 mt-0.5">
-                          {payment.payosOrderCode ?? '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[11px]">payOS Payment Link ID:</span>
-                        <p className="font-mono text-slate-700 mt-0.5 truncate" title={payment.payosPaymentLinkId ?? undefined}>
-                          {payment.payosPaymentLinkId ?? '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[11px]">Hạn thanh toán:</span>
-                        <p className="text-slate-700 mt-0.5 tabular-nums">
-                          {payment.expiresAt ? formatDateTimeVi(payment.expiresAt) : '—'}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-slate-400 text-[11px]">Thời điểm nhận tiền:</span>
-                        <p className="text-slate-700 mt-0.5 tabular-nums">
-                          {payment.paidAt ? formatDateTimeVi(payment.paidAt) : '—'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Cross-page links: Orders & Fulfillment */}
-                  <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 bg-slate-50/80">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Liên kết nghiệp vụ
-                      </span>
-                      <div className="flex flex-wrap items-center gap-3">
-                        {payment.orderCode && (
-                          <Link
-                            href={`/orders?order=${encodeURIComponent(payment.orderCode)}`}
-                            onClick={onClose}
-                            className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
-                          >
-                            <ShoppingCart className="w-3.5 h-3.5" />
-                            <span>Mở Đơn hàng</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
-                        )}
-                        {payment.orderCode && (isPaid || showReviewAlert) && (
-                          <Link
-                            href={`/fulfillment?order=${encodeURIComponent(payment.orderCode)}`}
-                            onClick={onClose}
-                            className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
-                          >
-                            <Truck className="w-3.5 h-3.5" />
-                            <span>Mở Vận hành đơn</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      {isPaid
-                        ? 'Đã thanh toán chưa có nghĩa là đã mua nguồn hoặc giao hàng. Kiểm tra tiến trình tại Vận hành đơn.'
-                        : 'Trang Thanh toán chỉ phục vụ kiểm toán và đối soát. Xử lý hoàn tiền hoặc vận hành đơn thực hiện tại màn hình tương ứng.'}
-                    </p>
-                  </div>
-
-                  {/* Security Verification & Integrity Indicators */}
-                  <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white">
-                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      Xác minh webhook & ghi nhận giao dịch
-                    </h4>
-
-                    <div className="space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <div className="flex items-center gap-2">
-                          <FileCheck2
-                            className={`w-4 h-4 ${
-                              payment.signatureVerified === true
-                                ? 'text-emerald-600'
-                                : payment.signatureVerified === false
-                                  ? 'text-rose-600'
-                                  : 'text-slate-400'
-                            }`}
-                          />
-                          <div>
-                            <span className="font-semibold text-slate-800">Chữ ký webhook payOS</span>
-                            <p className="text-[11px] text-slate-500">
-                              {payment.signatureVerified === true
-                                ? 'Đã xác thực chữ ký webhook hợp lệ'
-                                : payment.signatureVerified === false
-                                  ? 'Sự kiện đối soát không có chữ ký webhook xác thực'
-                                  : 'Chưa nhận được webhook thanh toán từ payOS'}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
-                            payment.signatureVerified === true
-                              ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
-                              : payment.signatureVerified === false
-                                ? 'bg-rose-100 text-rose-800 border-rose-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {payment.signatureVerified === true
-                            ? 'Hợp lệ'
-                            : payment.signatureVerified === false
-                              ? 'Chưa xác thực'
-                              : 'Chưa phát sinh'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <div className="flex items-center gap-2">
-                          <Database className="w-4 h-4 text-brand-600" />
-                          <div>
-                            <span className="font-semibold text-slate-800">Xử lý idempotent</span>
-                            <p className="text-[11px] text-slate-500">
-                              {payment.idempotentProcessed === true
-                                ? 'Sự kiện giao dịch đã được xử lý duy nhất'
-                                : payment.idempotentProcessed === false
-                                  ? 'Sự kiện đang chờ xử lý trong hộp thư'
-                                  : 'Chưa phát sinh sự kiện từ cổng thanh toán'}
-                            </p>
-                          </div>
-                        </div>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
-                            payment.idempotentProcessed === true
-                              ? 'bg-blue-100 text-blue-800 border-blue-200'
-                              : payment.idempotentProcessed === false
-                                ? 'bg-amber-100 text-amber-800 border-amber-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {payment.idempotentProcessed === true
-                            ? 'Đã ghi nhận'
-                            : payment.idempotentProcessed === false
-                              ? 'Đang chờ'
-                              : 'Chưa phát sinh'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Persisted Payment Events Timeline */}
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        Lịch sử sự kiện thanh toán
-                      </h4>
-                      <span className="text-[11px] text-slate-400 tabular-nums">Giờ ICT (UTC+7)</span>
-                    </div>
-
-                    <OperationalTimeline
-                      items={payment.timeline.map((step) => ({
-                        id: step.id,
-                        label: step.step,
-                        time: step.time,
-                        status: step.status,
-                        note: step.note,
-                        referenceHash: step.referenceHash,
-                      }))}
-                      emptyMessage="Chưa có sự kiện thanh toán nào được ghi nhận."
-                    />
-                  </div>
-
-                  {/* Read-Only Safety Disclaimer */}
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 space-y-1">
-                    <div className="font-semibold text-slate-700 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-slate-400" />
-                      Nguyên tắc Bảo mật Giao diện Admin:
-                    </div>
-                    <p>
-                      Thông tin bí mật, checksum key và raw webhook payload không được lưu hay hiển thị trong giao diện quản trị.
-                    </p>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-xs">
-              <span className="text-slate-400 text-[11px]">
-                {payment.isTestMode ? 'Thanh toán kiểm thử nội bộ' : 'Thanh toán live'}
-              </span>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors shadow-xs"
+                aria-label="Đóng chi tiết thanh toán"
+                data-dialog-initial-focus
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
               >
-                Đóng chi tiết
+                <X className="w-5 h-5" />
               </button>
             </div>
           </div>
+
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto p-5 space-y-6">
+            {payment.detailLoading ? (
+              <DrawerDetailLoadingSkeleton type="payment" />
+            ) : (
+              <>
+                {payment.detailError && (
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
+                    <div className="flex items-center gap-1.5 font-bold text-rose-900">
+                      <AlertTriangle className="w-4 h-4 text-rose-600" />
+                      <span>Lỗi tải chi tiết thanh toán</span>
+                    </div>
+                    <p role="alert">{payment.detailError}</p>
+                  </div>
+                )}
+
+                {/* Reconciliation / Failure Alert Banner */}
+                {showReviewAlert && reconMeta && (
+                  <div className="rounded-2xl p-4 bg-rose-50/80 border border-rose-300 ring-1 ring-rose-200 space-y-3">
+                    <div className="flex items-center gap-2 text-rose-950 font-bold text-sm">
+                      <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0" />
+                      <span>
+                        {isFailed
+                          ? `Giao dịch thanh toán lỗi (${reconMeta.label})`
+                          : `Cần đối soát thanh toán (${reconMeta.label})`}
+                      </span>
+                    </div>
+                    <p className="text-xs text-rose-900 leading-relaxed">{reconMeta.description}</p>
+
+                    <div className="p-3 rounded-xl bg-white/90 border border-rose-200 text-xs text-slate-800 space-y-2">
+                      <div className="flex items-center gap-1.5 font-semibold text-rose-900">
+                        <Info className="w-4 h-4 text-rose-600" />
+                        Lưu ý khi xử lý thanh toán
+                      </div>
+
+                      <p className="text-[11px] leading-relaxed text-slate-700">
+                        Chỉ xác nhận thanh toán và xử lý đơn hàng khi giao dịch đã được xác minh
+                        thành công.
+                      </p>
+
+                      {reconMeta.actionGuidance && (
+                        <div className="border-t border-rose-100 pt-1 text-[11px] text-slate-600">
+                          <strong>Hướng dẫn xử lý:</strong> {reconMeta.actionGuidance}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {isPending && (
+                  <div className="rounded-2xl p-3.5 bg-amber-50/80 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">
+                        {payment.status === 'CREATE_UNKNOWN'
+                          ? 'Khởi tạo link payOS chưa rõ kết quả'
+                          : payment.status === 'CREATE_PENDING'
+                            ? 'Đang tạo liên kết thanh toán trên payOS'
+                            : 'Đang chờ khách hàng hoàn tất chuyển khoản'}
+                      </p>
+                      {payment.expiresAt && (
+                        <p className="text-[11px] text-amber-800/90 mt-0.5">
+                          Hạn thanh toán: {formatDateTimeVi(payment.expiresAt)}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Transaction Overview Card */}
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-3.5 bg-white">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <CreditCard className="w-4 h-4 text-brand-600" />
+                      Chi tiết Giao dịch payOS
+                    </span>
+                    <span className="text-xs font-mono font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-200">
+                      {formatCurrencyVnd(payment.amountVnd)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-slate-400 text-[11px]">Sản phẩm:</span>
+                      <p className="font-semibold text-slate-800 line-clamp-2 mt-0.5">
+                        {payment.productTitle || '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px]">Khách hàng:</span>
+                      <p className="font-semibold text-slate-800 mt-0.5">
+                        {payment.customerTg || '—'}
+                      </p>
+                      {payment.customerIdMasked && (
+                        <p className="text-[10px] font-mono text-slate-500">
+                          ID: {payment.customerIdMasked}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px]">Kênh thanh toán:</span>
+                      <p className="font-medium text-slate-700 mt-0.5">{channelLabel}</p>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px]">Mã tham chiếu rút gọn:</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <code className="font-mono text-xs text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded">
+                          {payment.safeTransactionRef || '—'}
+                        </code>
+                        {payment.safeTransactionRef && (
+                          <button
+                            type="button"
+                            onClick={handleCopyRef}
+                            title="Sao chép mã tham chiếu"
+                            aria-label="Sao chép mã tham chiếu"
+                            className="text-slate-400 hover:text-slate-600"
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                        )}
+                        {copiedRef && <span className="text-[10px] text-emerald-600">Đã chép</span>}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px]">payOS Order Code:</span>
+                      <p className="font-mono text-slate-700 mt-0.5">
+                        {payment.payosOrderCode ?? '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px]">payOS Payment Link ID:</span>
+                      <p
+                        className="font-mono text-slate-700 mt-0.5 truncate"
+                        title={payment.payosPaymentLinkId ?? undefined}
+                      >
+                        {payment.payosPaymentLinkId ?? '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px]">Hạn thanh toán:</span>
+                      <p className="text-slate-700 mt-0.5 tabular-nums">
+                        {payment.expiresAt ? formatDateTimeVi(payment.expiresAt) : '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 text-[11px]">Thời điểm nhận tiền:</span>
+                      <p className="text-slate-700 mt-0.5 tabular-nums">
+                        {payment.paidAt ? formatDateTimeVi(payment.paidAt) : '—'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cross-page links: Orders & Fulfillment */}
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 bg-slate-50/80">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Liên kết nghiệp vụ
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {payment.orderCode && (
+                        <Link
+                          href={`/orders?order=${encodeURIComponent(payment.orderCode)}`}
+                          onClick={onClose}
+                          className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
+                        >
+                          <ShoppingCart className="w-3.5 h-3.5" />
+                          <span>Mở Đơn hàng</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      )}
+                      {payment.orderCode && (isPaid || showReviewAlert) && (
+                        <Link
+                          href={`/fulfillment?order=${encodeURIComponent(payment.orderCode)}`}
+                          onClick={onClose}
+                          className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          <span>Mở Vận hành đơn</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    {isPaid
+                      ? 'Đã thanh toán chưa có nghĩa là đã mua nguồn hoặc giao hàng. Kiểm tra tiến trình tại Vận hành đơn.'
+                      : 'Trang Thanh toán chỉ phục vụ kiểm toán và đối soát. Xử lý hoàn tiền hoặc vận hành đơn thực hiện tại màn hình tương ứng.'}
+                  </p>
+                </div>
+
+                {/* Security Verification & Integrity Indicators */}
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-3 bg-white">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                    Xác minh webhook & ghi nhận giao dịch
+                  </h4>
+
+                  <div className="space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                      <div className="flex items-center gap-2">
+                        <FileCheck2
+                          className={`w-4 h-4 ${
+                            payment.signatureVerified === true
+                              ? 'text-emerald-600'
+                              : payment.signatureVerified === false
+                                ? 'text-rose-600'
+                                : 'text-slate-400'
+                          }`}
+                        />
+                        <div>
+                          <span className="font-semibold text-slate-800">Chữ ký webhook payOS</span>
+                          <p className="text-[11px] text-slate-500">
+                            {payment.signatureVerified === true
+                              ? 'Đã xác thực chữ ký webhook hợp lệ'
+                              : payment.signatureVerified === false
+                                ? 'Sự kiện đối soát không có chữ ký webhook xác thực'
+                                : 'Chưa nhận được webhook thanh toán từ payOS'}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                          payment.signatureVerified === true
+                            ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                            : payment.signatureVerified === false
+                              ? 'bg-rose-100 text-rose-800 border-rose-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {payment.signatureVerified === true
+                          ? 'Hợp lệ'
+                          : payment.signatureVerified === false
+                            ? 'Chưa xác thực'
+                            : 'Chưa phát sinh'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                      <div className="flex items-center gap-2">
+                        <Database className="w-4 h-4 text-brand-600" />
+                        <div>
+                          <span className="font-semibold text-slate-800">Xử lý idempotent</span>
+                          <p className="text-[11px] text-slate-500">
+                            {payment.idempotentProcessed === true
+                              ? 'Sự kiện giao dịch đã được xử lý duy nhất'
+                              : payment.idempotentProcessed === false
+                                ? 'Sự kiện đang chờ xử lý trong hộp thư'
+                                : 'Chưa phát sinh sự kiện từ cổng thanh toán'}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                          payment.idempotentProcessed === true
+                            ? 'bg-blue-100 text-blue-800 border-blue-200'
+                            : payment.idempotentProcessed === false
+                              ? 'bg-amber-100 text-amber-800 border-amber-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {payment.idempotentProcessed === true
+                          ? 'Đã ghi nhận'
+                          : payment.idempotentProcessed === false
+                            ? 'Đang chờ'
+                            : 'Chưa phát sinh'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Persisted Payment Events Timeline */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      Lịch sử sự kiện thanh toán
+                    </h4>
+                    <span className="text-[11px] text-slate-400 tabular-nums">Giờ ICT (UTC+7)</span>
+                  </div>
+
+                  <OperationalTimeline
+                    items={payment.timeline.map((step) => ({
+                      id: step.id,
+                      label: step.step,
+                      time: step.time,
+                      status: step.status,
+                      note: step.note,
+                      referenceHash: step.referenceHash,
+                    }))}
+                    emptyMessage="Chưa có sự kiện thanh toán nào được ghi nhận."
+                  />
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-xs">
+            <span className="text-slate-400 text-[11px]">
+              {payment.isTestMode ? 'Chế độ thử nghiệm' : 'Thanh toán trực tuyến'}
+            </span>
+          </div>
         </div>
+      </div>
     </ModalDialog>
   );
 }

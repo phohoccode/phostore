@@ -28,10 +28,10 @@ try {
     await page.getByRole('button', { name: 'Thời gian', exact: true }).focus();
     await page.keyboard.press('Enter');
     await expect(page.locator('tbody tr').first()).toContainText('QA-0');
-    await page.getByRole('button', { name: 'Trang sau', exact: true }).click();
+    await page.getByRole('button', { name: 'Sau', exact: true }).click();
     await expect(page.locator('tbody tr').first()).toContainText('QA-25');
-    await expect(page.getByRole('button', { name: 'Trang sau', exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: 'Trang trước', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Sau', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Trước', exact: true }).click();
     await expect(page.locator('tbody tr').first()).toContainText('QA-0');
   }, 'TEST_ONLY');
   await step('server search and drawer data use the actual contract', async () => {

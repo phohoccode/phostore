@@ -5,8 +5,6 @@ import {
   Users,
   Search,
   RefreshCw,
-  ChevronLeft,
-  ChevronRight,
   ShieldCheck,
   ShoppingBag,
   Clock,
@@ -16,6 +14,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { CustomersLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { TablePagination } from '@/components/TablePagination';
 import { friendlyError } from '@/lib/admin-feedback';
 import { CustomerDetailDrawer } from '@/components/CustomerDetailDrawer';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
@@ -223,8 +222,9 @@ export default function CustomersPage() {
             </div>
 
             {/* Table */}
-            <div className="overflow-x-auto rounded-xl bg-white border border-slate-200 shadow-xs">
-              <table className="w-full min-w-[560px] text-left border-collapse text-xs">
+            <div className="rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap">
                     <th className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
@@ -285,36 +285,16 @@ export default function CustomersPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
-
-            {/* Pagination */}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-1 px-1 text-xs text-slate-500">
-                <span className="tabular-nums">
-                  Trang {page} / {totalPages}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    disabled={page <= 1}
-                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 shadow-xs transition-colors"
-                    aria-label="Trang trước"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={page >= totalPages}
-                    className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 shadow-xs transition-colors"
-                    aria-label="Trang kế tiếp"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
               </div>
-            )}
+
+              <TablePagination
+                page={page}
+                totalPages={totalPages}
+                totalCount={totalCount}
+                itemLabel="khách hàng"
+                onPageChange={setPage}
+              />
+            </div>
           </div>
         )}
         {/* Customer Detail Drawer */}

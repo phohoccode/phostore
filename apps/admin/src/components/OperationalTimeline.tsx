@@ -37,26 +37,46 @@ export function OperationalTimeline({
   }
 
   return (
-    <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+    <div>
       {items.map((step, idx) => {
         const isDone = step.status === 'completed';
         const isFail = step.status === 'failed';
         const isCurr = step.status === 'current';
+        const hasPrev = idx > 0;
+        const hasNext = idx < items.length - 1;
 
         return (
-          <div key={step.id ?? `${idx}-${step.time}`} className="relative flex items-start gap-3">
-            <div
-              className={`absolute -left-5 mt-1 w-2.5 h-2.5 rounded-full ring-4 ring-white shrink-0 ${
-                isDone
-                  ? 'bg-emerald-500'
-                  : isFail
-                    ? 'bg-rose-500'
-                    : isCurr
-                      ? 'bg-amber-500 animate-pulse'
-                      : 'bg-slate-300'
-              }`}
-            />
-            <div className="flex-1 space-y-1 min-w-0">
+          <div key={step.id ?? `${idx}-${step.time}`} className="relative flex items-stretch gap-2.5">
+            {/* Fixed-width vertical rail column ensures every dot and line segment shares the exact same X axis */}
+            <div className="relative w-4 shrink-0 flex justify-center">
+              {hasPrev && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 h-[8px] w-0.5 bg-slate-200"
+                />
+              )}
+              {hasNext && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-[8px] bottom-0 w-0.5 bg-slate-200"
+                />
+              )}
+              <span className="relative z-10 mt-[1px] flex items-center justify-center w-3.5 h-3.5 rounded-full bg-white shrink-0">
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    isDone
+                      ? 'bg-emerald-500'
+                      : isFail
+                        ? 'bg-rose-500'
+                        : isCurr
+                          ? 'bg-amber-500 animate-pulse'
+                          : 'bg-slate-300'
+                  }`}
+                />
+              </span>
+            </div>
+
+            <div className={`flex-1 space-y-1 min-w-0 ${hasNext ? 'pb-4' : ''}`}>
               <div className="flex items-center justify-between gap-2 text-xs">
                 <span
                   className={`font-semibold ${

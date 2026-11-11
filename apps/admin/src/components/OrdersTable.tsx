@@ -21,6 +21,7 @@ import { getPaidUndeliveredReason } from '@/lib/order-view';
 import { EmptyState } from './EmptyState';
 import { OrdersTableSkeleton } from './LoadingSkeleton';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { TablePagination, TablePaginationProps } from './TablePagination';
 
 interface OrdersTableProps {
   orders: AdminOrder[];
@@ -34,6 +35,7 @@ interface OrdersTableProps {
   sortAsc?: boolean;
   onSortChange?: (field: 'createdAt' | 'amountVnd', asc: boolean) => void;
   attentionCount?: number;
+  pagination?: Omit<TablePaginationProps, 'variant'>;
 }
 
 export function OrdersTable({
@@ -48,6 +50,7 @@ export function OrdersTable({
   sortAsc: externalSortAsc,
   onSortChange,
   attentionCount,
+  pagination,
 }: OrdersTableProps) {
   const [localSearch, setLocalSearch] = useState('');
   const search = searchValue ?? localSearch;
@@ -366,6 +369,8 @@ export function OrdersTable({
                 </tbody>
               </table>
             </div>
+
+            {pagination && <TablePagination {...pagination} variant="attached" />}
           </div>
 
           {/* Mobile Card List View */}
@@ -425,6 +430,8 @@ export function OrdersTable({
                 </div>
               </div>
             ))}
+
+            {pagination && <TablePagination {...pagination} variant="standalone" />}
           </div>
         </>
       )}

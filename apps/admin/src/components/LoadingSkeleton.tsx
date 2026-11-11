@@ -833,19 +833,39 @@ export function DrawerTimelineSkeleton({ steps = 4 }: { steps?: number }) {
         <div className="h-3.5 w-44 bg-slate-200 rounded" />
         <div className="h-3 w-20 bg-slate-100 rounded" />
       </div>
-      <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-        {Array.from({ length: steps }).map((_, i) => (
-          <div key={i} className="relative flex items-start gap-3">
-            <div className="absolute -left-5 mt-1 w-2.5 h-2.5 rounded-full ring-4 ring-white bg-slate-200 shrink-0" />
-            <div className="space-y-1.5 flex-1">
-              <div className="flex items-center justify-between">
-                <div className="h-3.5 w-32 bg-slate-200 rounded" />
-                <div className="h-2.5 w-24 bg-slate-100 rounded" />
+      <div>
+        {Array.from({ length: steps }).map((_, i) => {
+          const hasPrev = i > 0;
+          const hasNext = i < steps - 1;
+          return (
+            <div key={i} className="relative flex items-stretch gap-2.5">
+              <div className="relative w-4 shrink-0 flex justify-center">
+                {hasPrev && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 h-[8px] w-0.5 bg-slate-200"
+                  />
+                )}
+                {hasNext && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-[8px] bottom-0 w-0.5 bg-slate-200"
+                  />
+                )}
+                <span className="relative z-10 mt-[1px] flex items-center justify-center w-3.5 h-3.5 rounded-full bg-white shrink-0">
+                  <span className="w-2.5 h-2.5 rounded-full bg-slate-200" />
+                </span>
               </div>
-              <div className="h-3 w-48 bg-slate-100 rounded" />
+              <div className={`space-y-1.5 flex-1 ${hasNext ? 'pb-4' : ''}`}>
+                <div className="flex items-center justify-between">
+                  <div className="h-3.5 w-32 bg-slate-200 rounded" />
+                  <div className="h-2.5 w-24 bg-slate-100 rounded" />
+                </div>
+                <div className="h-3 w-48 bg-slate-100 rounded" />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

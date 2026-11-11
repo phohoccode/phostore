@@ -123,7 +123,7 @@ export function AdminHeader({
 
         <nav aria-label="Breadcrumb" className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-medium">
-            <span className="text-slate-500 hover:text-slate-700 transition-colors">SumiStore</span>
+            <span className="text-slate-500 hover:text-slate-700 transition-colors">PhoStore</span>
             <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" aria-hidden="true" />
             <span className="text-slate-900 font-semibold truncate max-w-[160px] sm:max-w-xs">
               {title}

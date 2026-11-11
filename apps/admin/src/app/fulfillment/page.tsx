@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   ChevronRight,
-  ChevronLeft,
   ShieldAlert,
 } from 'lucide-react';
 import type { FulfillmentHealth, FulfillmentMetrics } from '@sumistore/contracts';
@@ -26,6 +25,7 @@ import { FulfillmentDetailDrawer } from '@/components/FulfillmentDetailDrawer';
 import { FulfillmentLoadingSkeleton, FulfillmentTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { TablePagination } from '@/components/TablePagination';
 import { friendlyError } from '@/lib/admin-feedback';
 import { formatShortDateTimeVi } from '@/lib/formatters';
 import { FulfillmentUiRow } from '@/types/dashboard-view';
@@ -531,8 +531,8 @@ function FulfillmentContent() {
                 }}
               />
             ) : (
-              <div className="space-y-4">
-                <div className="overflow-x-auto rounded-2xl bg-white border border-slate-200 shadow-subtle">
+              <div className="rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden">
+                <div className="overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap">
@@ -591,33 +591,13 @@ function FulfillmentContent() {
                   </table>
                 </div>
 
-                {totalPages > 1 && (
-                  <div className="flex items-center justify-between pt-2 px-2 text-xs text-slate-500">
-                    <span>
-                      Trang <strong className="font-semibold text-slate-800 tabular-nums">{currentPage}</strong> / <span className="tabular-nums">{totalPages}</span> ({totalCount} đơn)
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label="Trang trước"
-                        onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                        disabled={currentPage <= 1}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors shadow-xs"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Trang sau"
-                        onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                        disabled={currentPage >= totalPages}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 transition-colors shadow-xs"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <TablePagination
+                  page={currentPage}
+                  totalPages={totalPages}
+                  totalCount={totalCount}
+                  itemLabel="đơn"
+                  onPageChange={setCurrentPage}
+                />
               </div>
             )}
           </>

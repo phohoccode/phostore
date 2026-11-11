@@ -5,17 +5,20 @@ import { ChevronRight, Clock, AlertCircle } from 'lucide-react';
 import type { AdminOrderResolutionDto } from '@sumistore/contracts';
 import { ResolutionStatusBadge, OverdueBadge } from './StatusBadge';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
+import { TablePagination, TablePaginationProps } from './TablePagination';
 
 interface OrderResolutionsTableProps {
   items: AdminOrderResolutionDto[];
   isLoading: boolean;
   onSelectResolution: (item: AdminOrderResolutionDto) => void;
+  pagination?: Omit<TablePaginationProps, 'variant'>;
 }
 
 export function OrderResolutionsTable({
   items,
   isLoading,
   onSelectResolution,
+  pagination,
 }: OrderResolutionsTableProps) {
   if (isLoading) {
     return (
@@ -180,6 +183,8 @@ export function OrderResolutionsTable({
           );
         })}
       </div>
+
+      {pagination && <TablePagination {...pagination} variant="attached" />}
     </div>
   );
 }

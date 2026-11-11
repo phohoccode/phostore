@@ -60,16 +60,17 @@ export default function DashboardOverviewPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const [overviewData, ordersPage, health, fulfillmentHealthRes, catalogStatsRes] = await Promise.all([
-          dataProvider.getOverview(undefined, { signal }),
-          dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
-          Promise.allSettled([
-            dataProvider.getPaymentHealth({ signal }),
-            dataProvider.getCatalogHealth({ signal }),
-          ]),
-          dataProvider.getFulfillmentHealth({ signal }).catch(() => null),
-          dataProvider.getCatalogProductStats({ signal }).catch(() => null),
-        ]);
+        const [overviewData, ordersPage, health, fulfillmentHealthRes, catalogStatsRes] =
+          await Promise.all([
+            dataProvider.getOverview(undefined, { signal }),
+            dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
+            Promise.allSettled([
+              dataProvider.getPaymentHealth({ signal }),
+              dataProvider.getCatalogHealth({ signal }),
+            ]),
+            dataProvider.getFulfillmentHealth({ signal }).catch(() => null),
+            dataProvider.getCatalogProductStats({ signal }).catch(() => null),
+          ]);
 
         if (signal?.aborted) return;
 
@@ -229,13 +230,9 @@ export default function DashboardOverviewPage() {
               <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 text-brand-600" />
-                  <h3 className="text-sm font-semibold text-slate-800">
-                    Cần xử lý vận hành
-                  </h3>
+                  <h3 className="text-sm font-semibold text-slate-800">Cần xử lý vận hành</h3>
                 </div>
-                <span className="text-xs text-slate-400">
-                  Tồn kho nguồn & đơn cần xử lý
-                </span>
+                <span className="text-xs text-slate-400">Tồn kho nguồn & đơn cần xử lý</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
@@ -257,8 +254,8 @@ export default function DashboardOverviewPage() {
                       {operationalAlerts.paidUndeliveredCount === null
                         ? 'Chưa xác minh dữ liệu vận hành'
                         : operationalAlerts.paidUndeliveredCount === 0
-                        ? 'Tất cả đơn đã giao xong'
-                        : 'Đơn đã thanh toán, đang chờ xử lý'}
+                          ? 'Tất cả đơn đã giao xong'
+                          : 'Đơn đã thanh toán, đang chờ xử lý'}
                     </p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-brand-600 transition-colors mt-0.5" />
@@ -270,9 +267,7 @@ export default function DashboardOverviewPage() {
                   className="p-3.5 rounded-xl border transition-all hover:shadow-xs group flex items-start justify-between bg-slate-50 border-slate-200 hover:border-amber-300"
                 >
                   <div className="space-y-1">
-                    <span className="text-xs font-medium text-slate-500">
-                      Chờ đối soát
-                    </span>
+                    <span className="text-xs font-medium text-slate-500">Chờ đối soát</span>
                     <div className="text-lg font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
                       {operationalAlerts.reconcilingCount === null
                         ? 'Chưa xác minh'
@@ -282,8 +277,8 @@ export default function DashboardOverviewPage() {
                       {operationalAlerts.reconcilingCount === null
                         ? 'Chưa xác minh dữ liệu đối soát'
                         : operationalAlerts.reconcilingCount === 0
-                        ? 'Không có đơn cần đối soát'
-                        : 'Đơn cần đối soát kết quả mua'}
+                          ? 'Không có đơn cần đối soát'
+                          : 'Đơn cần đối soát kết quả mua'}
                     </p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-amber-700 transition-colors mt-0.5" />
@@ -295,9 +290,7 @@ export default function DashboardOverviewPage() {
                   className="p-3.5 rounded-xl border transition-all hover:shadow-xs group flex items-start justify-between bg-slate-50 border-slate-200 hover:border-rose-300"
                 >
                   <div className="space-y-1">
-                    <span className="text-xs font-medium text-slate-500">
-                      Nguồn tạm hết hàng
-                    </span>
+                    <span className="text-xs font-medium text-slate-500">Nguồn tạm hết hàng</span>
                     <div className="text-lg font-bold text-slate-900 group-hover:text-rose-600 transition-colors">
                       {operationalAlerts.outOfStockCount === null
                         ? 'Chưa xác minh'
@@ -307,8 +300,8 @@ export default function DashboardOverviewPage() {
                       {operationalAlerts.outOfStockCount === null
                         ? 'Chưa xác minh tồn kho nguồn'
                         : operationalAlerts.outOfStockCount === 0
-                        ? 'Tồn kho nguồn ổn định'
-                        : 'Nguồn tạm hết hàng'}
+                          ? 'Tồn kho nguồn ổn định'
+                          : 'Nguồn tạm hết hàng'}
                     </p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-rose-600 transition-colors mt-0.5" />
@@ -378,9 +371,9 @@ export default function DashboardOverviewPage() {
 
                 <div className="space-y-3 text-xs">
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
-                    <span className="text-slate-600 font-medium">Worker Background</span>
-                    <span className="font-semibold text-slate-800 whitespace-nowrap shrink-0">
-                      {overview.botHealth === 'ONLINE' ? 'Đang hoạt động' : 'Chưa có tín hiệu'}
+                    <span className="font-medium text-slate-600">Tiến trình xử lý nền</span>
+                    <span className="shrink-0 whitespace-nowrap font-semibold text-slate-800">
+                      {overview.botHealth === 'ONLINE' ? 'Đang hoạt động' : 'Chưa xác định'}
                     </span>
                   </div>
 

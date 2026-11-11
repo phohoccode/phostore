@@ -19,8 +19,6 @@ import {
   AlertTriangle,
   Layers,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Loader2,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
@@ -31,6 +29,7 @@ import { KpiCard } from '@/components/KpiCard';
 import { ProductsLoadingSkeleton, ProductsTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
+import { TablePagination } from '@/components/TablePagination';
 import {
   formatCurrencyVnd,
   formatDateTimeVi,
@@ -1035,32 +1034,13 @@ export default function ProductsPage() {
                   </div>
 
                   {/* Desktop Pagination Bar */}
-                  <div className="p-4 border-t border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
-                    <span className="text-slate-500">
-                      Trang <strong>{page}</strong> trên tổng số <strong>{totalPages}</strong> (
-                      {totalCount} sản phẩm)
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={page <= 1}
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium disabled:opacity-40 hover:bg-slate-50 transition-colors flex items-center gap-1"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        Trước
-                      </button>
-                      <button
-                        type="button"
-                        disabled={page >= totalPages}
-                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-medium disabled:opacity-40 hover:bg-slate-50 transition-colors flex items-center gap-1"
-                      >
-                        Sau
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
+                  <TablePagination
+                    page={page}
+                    totalPages={totalPages}
+                    totalCount={totalCount}
+                    itemLabel="sản phẩm"
+                    onPageChange={setPage}
+                  />
                 </div>
 
                 {/* Mobile Cards View */}
@@ -1202,27 +1182,14 @@ export default function ProductsPage() {
                   })}
 
                   {/* Mobile Pagination */}
-                  <div className="p-3 bg-white rounded-2xl border border-slate-200 flex items-center justify-between text-xs">
-                    <button
-                      type="button"
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 disabled:opacity-40"
-                    >
-                      Trước
-                    </button>
-                    <span className="text-slate-600 font-medium">
-                      Trang {page} / {totalPages}
-                    </span>
-                    <button
-                      type="button"
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 disabled:opacity-40"
-                    >
-                      Sau
-                    </button>
-                  </div>
+                  <TablePagination
+                    variant="standalone"
+                    page={page}
+                    totalPages={totalPages}
+                    totalCount={totalCount}
+                    itemLabel="sản phẩm"
+                    onPageChange={setPage}
+                  />
                 </div>
               </>
             )}
