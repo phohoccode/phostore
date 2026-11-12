@@ -830,6 +830,27 @@ test('P10 /orders and callback use verified sender for links; stale callback can
   assert.match(unavailable.texts()[0]!, /SSP10BOT/);
   assert.match(unavailable.texts()[0]!, /Chưa mở được trang chi tiết đơn/);
 });
+test('orders uses one sentinel read to determine pagination', async () => {
+  await repo.ensureCustomer('101');
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd) SELECT 'SENTINEL-ORDER',id,1,25000 FROM customers WHERE telegram_user_id='101'",
+  );
+  let reads = 0;
+  const repository = new Proxy(repo, {
+    get(target, property, receiver) {
+      if (property === 'ordersWindow')
+        return async (...args: Parameters<CustomerRepository['ordersWindow']>) => {
+          reads++;
+          return target.ordersWindow(...args);
+        };
+      return Reflect.get(target, property, receiver);
+    },
+  });
+  const s = setup({ repository });
+  await s.bot.handleUpdate(command('/orders', 101));
+  assert.equal(reads, 1);
+  assert.match(s.texts()[0]!, /SENTINEL-ORDER/);
+});
 test('P10 Telegram URL rejection preserves order list with copyable links, without leaking raw errors', async () => {
   await repo.ensureCustomer('101');
   await db.pool.query(

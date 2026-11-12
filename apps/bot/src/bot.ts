@@ -427,11 +427,21 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       return;
     }
     const owner = String(ctx.from!.id);
-    const orders = await repository.orders(owner, page, 5);
-    const hasNext =
-      orders.length === 5 &&
-      page < 10000 &&
-      (await repository.orders(owner, page + 1, 5)).length > 0;
+    // The concrete repository can read an offset window with one sentinel row.
+    // Keep the existing two-read fallback for lightweight test/adaptor repos.
+    let orders;
+    let hasNext: boolean;
+    if (repository.ordersWindow) {
+      const pageRows = await repository.ordersWindow(owner, (page - 1) * 5, 6);
+      orders = pageRows.slice(0, 5);
+      hasNext = pageRows.length > 5 && page < 10000;
+    } else {
+      orders = await repository.orders(owner, page, 5);
+      hasNext =
+        orders.length === 5 &&
+        page < 10000 &&
+        (await repository.orders(owner, page + 1, 5)).length > 0;
+    }
     let links: Record<string, string> = {};
     if (options.orderLinks && orders.length) {
       try {

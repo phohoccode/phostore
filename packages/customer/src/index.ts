@@ -47,6 +47,8 @@ export type CustomerReadRepository = {
   products(categoryToken: string | null, page: number): Promise<CustomerProductPage>;
   product(token: string): Promise<CustomerProduct | null>;
   orders(telegramUserId: string, page?: number, pageSize?: number): Promise<CustomerOrder[]>;
+  /** Optional offset-based window used by high-volume bot pagination. */
+  ordersWindow?(telegramUserId: string, offset: number, limit: number): Promise<CustomerOrder[]>;
   navigationSession?(ownerTelegramId: string, chatId: string): Promise<{
     messageId: number;
     messageKind: 'TEXT' | 'REPLY_HOME';
@@ -459,10 +461,19 @@ export class CustomerRepository implements CustomerReadRepository {
       pageSize > 10
     )
       throw new Error('INVALID_ORDER_PAGE');
+    return this.ordersWindow(telegramUserId, (page - 1) * pageSize, pageSize);
+  }
+  async ordersWindow(
+    telegramUserId: string,
+    offset: number,
+    limit: number,
+  ): Promise<CustomerOrder[]> {
+    if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 10)
+      throw new Error('INVALID_ORDER_PAGE');
     if (!/^[0-9]{1,30}$/.test(telegramUserId)) return [];
     const rows = await this.pool.query(
       `SELECT o.public_code,o.quantity,o.sale_price_snapshot_vnd,o.payment_state,i.status AS intent_status,o.purchase_state,o.fulfillment_state,o.created_at,o.payment_mode,COALESCE(o.product_title_snapshot,CASE WHEN ${titleApproved} THEN s.display_name END) AS display_name FROM orders o JOIN customers c ON c.id=o.customer_id LEFT JOIN store_products s ON s.id=o.store_product_id LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL WHERE c.telegram_user_id=$1 AND (o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot=$1) ORDER BY o.created_at DESC,o.id DESC LIMIT $2 OFFSET $3`,
-      [telegramUserId, pageSize, (page - 1) * pageSize],
+      [telegramUserId, limit, offset],
     );
     return rows.rows.map((r) => {
       const unit = money(r.sale_price_snapshot_vnd);
