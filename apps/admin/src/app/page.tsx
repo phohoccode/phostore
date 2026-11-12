@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   DollarSign,
@@ -45,6 +45,8 @@ export default function DashboardOverviewPage() {
   const [recentOrders, setRecentOrders] = useState<AdminOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const detailAbortRef = useRef<AbortController | null>(null);
+  const detailRequestRef = useRef(0);
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
   const [supplierHealth, setSupplierHealth] = useState<string | null>(null);
   const [operationalAlerts, setOperationalAlerts] = useState<{
@@ -122,12 +124,19 @@ export default function DashboardOverviewPage() {
   }, [fetchData]);
 
   const handleSelectOrder = async (order: AdminOrder) => {
+    detailAbortRef.current?.abort();
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+    const requestId = ++detailRequestRef.current;
     setSelectedOrder({ ...order, detailLoading: true });
     setDrawerOpen(true);
     try {
-      const detail = await dataProvider.getOrder(order.id);
+      const detail = await dataProvider.getOrder(order.id, { signal: controller.signal });
+      if (controller.signal.aborted || requestId !== detailRequestRef.current) return;
       setSelectedOrder((current) => (current?.id === order.id ? orderView(detail) : current));
     } catch (err) {
+      if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+      if (requestId !== detailRequestRef.current) return;
       if (handleAuthError(err)) return;
       setSelectedOrder((current) =>
         current?.id === order.id
@@ -140,6 +149,10 @@ export default function DashboardOverviewPage() {
       );
     }
   };
+
+  useEffect(() => {
+    return () => detailAbortRef.current?.abort();
+  }, []);
 
   return (
     <AdminShell title="Tổng quan" isLoading={isLoading}>

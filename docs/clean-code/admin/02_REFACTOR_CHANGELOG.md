@@ -1,0 +1,11 @@
+# Admin refactor changelog
+
+## `apps/admin/src/app/page.tsx`
+
+The dashboard order drawer now owns an `AbortController` and monotonically increasing request ID. Selecting another order aborts the previous detail request; unmount aborts the active request; aborted, stale and out-of-order responses are ignored before state updates.
+
+This keeps the existing API contract, drawer layout, labels and error text. It only prevents obsolete detail data from winning a race and avoids work after navigation.
+
+## No backend or contract changes
+
+No API, Worker, Bot, migration, payment, fulfillment or shared package files were changed. No optimistic payment/delivery/refund state was introduced. Existing list fetches, auth handling, badge freshness and polling policies remain intact.
