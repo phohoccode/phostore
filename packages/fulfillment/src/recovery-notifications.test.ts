@@ -120,6 +120,35 @@ test('P17 review, pending confirmation and rejection reuse the outbox without du
   assert.equal((await db.pool.query('SELECT refund_state FROM orders WHERE id=$1', [fixture.orderId])).rows[0]!.refund_state, 'NONE');
 });
 
+test('P17 supplier reconciliation sends a neutral customer status update', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1);
+  await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd,status)
+    SELECT id,owner_telegram_snapshot,total_snapshot_vnd,'REVIEW' FROM orders WHERE id=$1`, [fixture.orderId]);
+  await db.pool.query(`INSERT INTO recovery_notifications(order_id,event,reason_code)
+    VALUES($1,'P17_REFUND_RECONCILE','REFUND_RECONCILE')`, [fixture.orderId]);
+  const transport = new InterceptedTelegramTransport('success');
+  const consumer = new RecoveryNotificationConsumer(db.pool, transport);
+  assert.equal(await consumer.tick(), true);
+  assert.match(transport.sent[0]!.text, /đang đối soát với nhà cung cấp/);
+  assert.doesNotMatch(transport.sent[0]!.text, /đã hoàn tiền thành công/);
+  assert.equal((await db.pool.query("SELECT state FROM recovery_notifications WHERE event='P17_REFUND_RECONCILE'")).rows[0]!.state, 'SENT');
+  assert.equal(await consumer.tick(), false);
+});
+
+test('P17 supplier reconciliation notification is stale after a refund decision', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1);
+  await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd,status,rejection_reason)
+    SELECT id,owner_telegram_snapshot,total_snapshot_vnd,'REJECTED','Customer chose delivery' FROM orders WHERE id=$1`, [fixture.orderId]);
+  await db.pool.query(`INSERT INTO recovery_notifications(order_id,event,reason_code)
+    VALUES($1,'P17_REFUND_RECONCILE','REFUND_RECONCILE')`, [fixture.orderId]);
+  const transport = new InterceptedTelegramTransport();
+  assert.equal(await new RecoveryNotificationConsumer(db.pool, transport).tick(), false);
+  assert.equal(transport.calls, 0);
+  assert.deepEqual((await db.pool.query("SELECT state,last_error_code FROM recovery_notifications WHERE event='P17_REFUND_RECONCILE'")).rows[0], {
+    state: 'FAILED', last_error_code: 'STALE_REFUND_STATUS',
+  });
+});
+
 test('P17 request notification is quarantined when the request already advanced to review', async () => {
   const fixture = await isolatedLivePaidFixture(db.pool, 1);
   await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd,status)

@@ -19,6 +19,7 @@ import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
 import { OrderResolutionsTable } from '@/components/OrderResolutionsTable';
 import { OrderResolutionDrawer } from '@/components/OrderResolutionDrawer';
 import { OrdersLoadingSkeleton, PageHeaderSkeleton } from '@/components/LoadingSkeleton';
+import { Checkbox } from '@/components/Checkbox';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
 import { AdminOrder } from '@/types/dashboard-view';
@@ -644,15 +645,19 @@ function OrdersContent() {
                 </div>
 
                 {/* Overdue 24h Filter Toggle */}
-                <label className="inline-flex items-center gap-2 cursor-pointer select-none bg-slate-50 h-9 px-3 rounded-xl border border-slate-200 text-xs text-slate-700 hover:bg-slate-100 transition-colors">
-                  <input
-                    type="checkbox"
+                <label
+                  className={`inline-flex items-center gap-2 cursor-pointer select-none h-9 px-3 rounded-xl border text-xs transition-colors ${
+                    isOverdueOnly
+                      ? 'bg-rose-50/90 border-rose-300 text-rose-800'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <Checkbox
                     checked={isOverdueOnly}
                     onChange={(e) => {
                       setIsOverdueOnly(e.target.checked);
                       setResolutionPage(1);
                     }}
-                    className="w-3.5 h-3.5 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                   />
                   <span className="font-semibold text-rose-700">Chỉ đơn quá hạn 24h</span>
                 </label>

@@ -428,7 +428,7 @@ function FulfillmentContent() {
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Tất cả đơn vận hành
+                    Tất cả đơn
                   </button>
                   <button
                     type="button"

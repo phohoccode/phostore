@@ -23,6 +23,7 @@ export type AdminActionKey =
   | 'manualReview'
   | 'retryDelivery'
   | 'resolutionReview'
+  | 'resolutionReconcile'
   | 'resolutionPendingConfirmation'
   | 'resolutionRefunded'
   | 'resolutionRejected'
@@ -224,7 +225,7 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'REFUND_VERIFICATION_FAILED')
     return 'Xác minh hoàn tiền với đối tác ngân hàng thất bại.';
   if (e.code === 'REVISION_CONFLICT')
-    return 'Dữ liệu đã có thay đổi mới từ phiên khác. Vui lòng tải lại trang để xem trạng thái mới nhất.';
+    return 'Trạng thái đơn đã thay đổi. Tải lại để tiếp tục.';
   if (e.code === 'REFUND_TRANSITION_CONFLICT')
     return 'Trạng thái đơn hàng không hợp lệ cho thao tác xử lý hoàn tiền này.';
   if (e.code === 'REFUND_EVIDENCE_REQUIRED')
@@ -303,6 +304,11 @@ export function actionSuccess(
     return { title: 'Đã xếp hàng thử giao lại cho khách', description: context };
   if (action === 'resolutionReview')
     return { title: 'Đã tiếp nhận xem xét yêu cầu hoàn tiền', description: context };
+  if (action === 'resolutionReconcile')
+    return {
+      title: 'Đã ghi nhận kết quả đối soát nguồn',
+      description: 'Đã xếp hàng thông báo cập nhật trạng thái cho khách qua Telegram.',
+    };
   if (action === 'resolutionPendingConfirmation')
     return {
       title: 'Đã ghi nhận chứng từ hoàn tiền',

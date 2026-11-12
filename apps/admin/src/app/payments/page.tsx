@@ -261,7 +261,7 @@ function PaymentsContent() {
       <div className="space-y-5">
         <PageHeader
           title="Thanh toán & Đối soát"
-          subtitle={`Giao dịch thanh toán VietQR qua payOS và đối soát giao dịch · Chế độ: ${modeLabel}`}
+          subtitle={`Giao dịch thanh toán VietQR qua payOS và đối soát giao dịch`}
           actions={
             <button
               type="button"

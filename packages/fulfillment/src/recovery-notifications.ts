@@ -19,6 +19,7 @@ const eligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
     (n.event='PAID_RECOVERY' AND EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='OPEN'))
     OR (n.event='P17_REFUND_REQUESTED' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REQUESTED'))
     OR (n.event='P17_REFUND_REVIEW' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REVIEW'))
+    OR (n.event='P17_REFUND_RECONCILE' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REVIEW'))
     OR (n.event='P17_REFUND_PENDING_CONFIRMATION' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='PENDING_CONFIRMATION'))
     OR (n.event='P17_REFUND_REJECTED' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REJECTED'))
     OR (n.event='P17_REFUND_REFUNDED' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REFUNDED'))
@@ -86,6 +87,7 @@ export function recoveryNotificationText(
   const refundRequested = notice.reasonCode === 'REFUND_REQUESTED';
   const refundUpdates: Record<string, string> = {
     REFUND_REVIEW: 'Cửa hàng đang xem xét yêu cầu hoàn tiền. Chưa xác nhận tiền đã hoàn lại.',
+    REFUND_RECONCILE: 'Cửa hàng đang đối soát với nhà cung cấp để xác định tình trạng đơn. Chưa xác nhận tiền đã hoàn lại.',
     REFUND_PENDING_CONFIRMATION: 'Khoản hoàn đang chờ xác minh. Chưa xác nhận hoàn tiền thành công.',
     REFUND_REJECTED: 'Yêu cầu hoàn tiền chưa được chấp thuận. Vui lòng liên hệ hỗ trợ để được giải thích.',
     REFUND_REFUNDED: 'Khoản hoàn tiền đã được xác minh và ghi nhận thành công. Vui lòng kiểm tra tài khoản nhận tiền.',
@@ -215,8 +217,9 @@ export class RecoveryNotificationConsumer {
     await this.pool.query(
       `UPDATE recovery_notifications n SET state='FAILED',last_error_code='STALE_REFUND_STATUS'
        FROM refund_requests r WHERE n.order_id=r.order_id AND n.state='PENDING'
-         AND n.event IN ('P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED')
-         AND n.event <> 'P17_REFUND_' || r.status`,
+         AND n.event IN ('P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_RECONCILE','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED')
+         AND CASE WHEN n.event='P17_REFUND_RECONCILE' THEN r.status<>'REVIEW'
+           ELSE n.event <> 'P17_REFUND_' || r.status END`,
     );
     await this.pool.query(
       `UPDATE recovery_notifications SET state='FAILED',last_error_code='MAX_ATTEMPTS',lease_token=NULL,lease_expires_at=NULL
@@ -230,7 +233,7 @@ export class RecoveryNotificationConsumer {
                (SELECT rr.rejection_reason FROM refund_requests rr WHERE rr.order_id=o.id) AS rejection_reason
         FROM recovery_notifications n
         JOIN orders o ON o.id=n.order_id JOIN customers c ON c.id=o.customer_id
-          WHERE n.state='PENDING' AND n.event IN ('PAID_RECOVERY','P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED') AND n.next_attempt_at<=now() AND n.attempts<$1
+          WHERE n.state='PENDING' AND n.event IN ('PAID_RECOVERY','P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_RECONCILE','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED') AND n.next_attempt_at<=now() AND n.attempts<$1
           AND ${eligibility}
         ORDER BY n.created_at,n.id FOR UPDATE OF n SKIP LOCKED LIMIT 1
       )

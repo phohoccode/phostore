@@ -506,27 +506,50 @@ export function OverdueBadge({ className = '' }: { className?: string }) {
 export interface RefundStatusBadgeProps {
   status: RefundRequestStatus;
   showDot?: boolean;
+  labelOverride?: string;
+  toneOverride?: BadgeTone;
+  isAction?: boolean;
+  title?: string;
   className?: string;
 }
 
-const REFUND_STATUS_META: Record<RefundRequestStatus, { label: string; tone: BadgeTone }> = {
-  REQUESTED: { label: 'Khách yêu cầu', tone: 'danger' },
+const REFUND_STATUS_META: Record<RefundRequestStatus, { label: string; tone: BadgeTone; isAction?: boolean }> = {
+  REQUESTED: { label: 'Chờ tiếp nhận', tone: 'warning', isAction: true },
   REVIEW: { label: 'Đang xem xét', tone: 'purple' },
-  PENDING_CONFIRMATION: { label: 'Chờ xác nhận', tone: 'info' },
-  REFUNDED: { label: 'Đã hoàn tiền', tone: 'success' },
+  PENDING_CONFIRMATION: { label: 'Đang chờ xác nhận', tone: 'info' },
+  REFUNDED: { label: 'Đã hoàn', tone: 'success' },
   REJECTED: { label: 'Đã từ chối', tone: 'neutral' },
 };
 
 export function RefundStatusBadge({
   status,
   showDot = true,
+  labelOverride,
+  toneOverride,
+  isAction,
+  title,
   className = '',
 }: RefundStatusBadgeProps) {
   const meta = REFUND_STATUS_META[status] || REFUND_STATUS_META.REQUESTED;
+  const resolvedLabel = labelOverride ?? meta.label;
+  const resolvedTone = toneOverride ?? meta.tone;
+  const useActionBadge = isAction ?? Boolean(meta.isAction);
+
+  if (useActionBadge) {
+    const actionTone: Extract<BadgeTone, 'warning' | 'danger' | 'info' | 'neutral'> =
+      resolvedTone === 'danger' || resolvedTone === 'info' || resolvedTone === 'neutral'
+        ? resolvedTone
+        : 'warning';
+    return (
+      <ActionBadge tone={actionTone} title={title} className={className}>
+        {resolvedLabel}
+      </ActionBadge>
+    );
+  }
 
   return (
-    <StatusBadge tone={meta.tone} dot={showDot} className={className}>
-      {meta.label}
+    <StatusBadge tone={resolvedTone} dot={showDot} title={title} className={className}>
+      {resolvedLabel}
     </StatusBadge>
   );
 }

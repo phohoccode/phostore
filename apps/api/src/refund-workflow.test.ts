@@ -34,7 +34,16 @@ test('refund contract: ambiguous supplier has audited next step, no purchase rep
     await assert.rejects(service.ownerAction(f.orderId, 'REFUNDED', 'owner', 3), /REFUND_NOT_VERIFIED/);
     assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM worker_jobs')).rows[0]!.n, before);
     assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM audit_logs WHERE action='P17_REFUND_RECONCILE'")).rows[0]!.n, 1);
+    assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM recovery_notifications WHERE order_id=$1 AND event='P17_REFUND_RECONCILE' AND state='PENDING'", [f.orderId])).rows[0]!.n, 1);
     assert.equal(updated.timeline.at(-1)!.action, 'RECONCILE');
+    await service.ownerAction(f.orderId, 'RECONCILE', 'owner', 3, evidence, { reason: 'Internal supplier note must not appear in Telegram' });
+    assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM recovery_notifications WHERE order_id=$1 AND event='P17_REFUND_RECONCILE'", [f.orderId])).rows[0]!.n, 1);
+    const transport = new InterceptedTelegramTransport('success');
+    const consumer = new RecoveryNotificationConsumer(db.pool, transport);
+    while (await consumer.tick()) { /* Drain only the isolated test outbox. */ }
+    assert.equal(transport.sent.filter((message) => message.text.includes('đang đối soát với nhà cung cấp')).length, 1);
+    assert.ok(transport.sent.every((message) => !message.text.includes('Internal supplier note') && !message.text.includes(evidence.reference) && !message.text.includes(evidence.hash)));
+    assert.equal((await db.pool.query("SELECT state FROM recovery_notifications WHERE order_id=$1 AND event='P17_REFUND_RECONCILE'", [f.orderId])).rows[0]!.state, 'SENT');
     const app = createApi({ orderResolution: service, verifyAdmin: async () => ({ subject: 'reader', role: 'admin' }) });
     try {
       const read = await app.inject({ url: `/admin/order-resolutions/${f.orderId}`, headers: { authorization: 'Bearer admin' } });

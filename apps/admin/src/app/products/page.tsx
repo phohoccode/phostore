@@ -734,7 +734,7 @@ export default function ProductsPage() {
               <div
                 role="group"
                 aria-label="Lọc trạng thái sản phẩm"
-                className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100"
+                className="flex overflow-y-auto items-center gap-1.5 pt-2 border-t border-slate-100"
               >
                 {(
                   [

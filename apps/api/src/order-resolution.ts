@@ -175,6 +175,9 @@ export class OrderResolutionService {
         await c.query('UPDATE refund_requests SET revision=revision+1 WHERE id=$1', [id]);
         await c.query("INSERT INTO refund_request_events(refund_request_id,order_id,action,actor_subject,metadata) VALUES($1,$2,'RECONCILE',$3,$4::jsonb)", [id,orderId,subject,JSON.stringify(metadata)]);
         await c.query("INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('P17_REFUND_RECONCILE','refund_request',$1,$2,$3::jsonb)", [id,subject,JSON.stringify(metadata)]);
+        await c.query(`INSERT INTO recovery_notifications(order_id,event,reason_code)
+          VALUES($1,'P17_REFUND_RECONCILE','REFUND_RECONCILE')
+          ON CONFLICT(order_id,event) DO NOTHING`, [orderId]);
         await c.query('COMMIT'); return this.get(orderId);
       }
       if (transition === 'PENDING_CONFIRMATION') {

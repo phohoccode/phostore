@@ -1,6 +1,0 @@
-{
-    "exitCode":  1,
-    "finishedAt":  "2026-11-08T08:35:01.3799710Z",
-    "command":  "pnpm audit --prod --json",
-    "startedAt":  "2026-11-08T08:35:00.2853097Z"
-}

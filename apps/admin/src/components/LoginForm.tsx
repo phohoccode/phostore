@@ -13,8 +13,8 @@ import {
   EyeOff,
   HelpCircle,
   X,
-  Check,
 } from 'lucide-react';
+import { Checkbox } from '@/components/Checkbox';
 import { useAdminAuth } from '@/lib/auth-context';
 import { safeAdminRedirect } from '@/lib/auth-navigation';
 import { ErrorState } from '@/components/ErrorState';
@@ -242,27 +242,10 @@ export function LoginForm() {
           {/* Custom Styled Remember Me Checkbox */}
           <div className="flex items-center pt-0.5">
             <label className="group flex items-center gap-2 cursor-pointer select-none">
-              <div className="relative flex items-center justify-center">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="peer sr-only"
-                />
-                <div
-                  className={`w-4 h-4 rounded border flex items-center justify-center transition-all duration-150 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2 ${
-                    rememberMe
-                      ? 'bg-brand-500 border-brand-500 text-white shadow-xs'
-                      : 'bg-white border-slate-300 group-hover:border-slate-400 text-transparent'
-                  }`}
-                >
-                  <Check
-                    className={`w-3 h-3 stroke-[3] transition-transform duration-150 ${
-                      rememberMe ? 'scale-100 opacity-100' : 'scale-50 opacity-0'
-                    }`}
-                  />
-                </div>
-              </div>
+              <Checkbox
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+              />
               <span className="text-xs text-slate-600 group-hover:text-slate-900 transition-colors">
                 Ghi nhớ phiên đăng nhập
               </span>

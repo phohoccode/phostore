@@ -1,6 +1,0 @@
-{
-    "exitCode":  0,
-    "finishedAt":  "2026-11-08T08:45:21.4230262Z",
-    "command":  "node tests/deploy/compose-acceptance.mjs",
-    "startedAt":  "2026-11-08T08:43:12.9680220Z"
-}

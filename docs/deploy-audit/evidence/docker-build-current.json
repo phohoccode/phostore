@@ -1,6 +1,0 @@
-{
-    "exitCode":  1,
-    "finishedAt":  "2026-11-08T08:29:05.4483788Z",
-    "command":  "docker compose --env-file docs/deploy-audit/evidence/compose-synthetic.env -f compose.production.yml --profile bot build",
-    "startedAt":  "2026-11-08T08:28:42.1901673Z"
-}

@@ -3,7 +3,30 @@
 import React from 'react';
 import { ChevronRight, Clock, AlertCircle } from 'lucide-react';
 import type { AdminOrderResolutionDto } from '@sumistore/contracts';
-import { ResolutionStatusBadge, OverdueBadge } from './StatusBadge';
+import { ResolutionStatusBadge, OverdueBadge, RefundStatusBadge } from './StatusBadge';
+
+function renderResolutionBadges(item: AdminOrderResolutionDto) {
+  const isRefundRejected = item.refundRequest?.status === 'REJECTED';
+  return (
+    <>
+      {isRefundRejected && (
+        <RefundStatusBadge
+          status="REJECTED"
+          showDot={false}
+          labelOverride="Từ chối hoàn"
+          toneOverride="neutral"
+          title={
+            item.refundRequest?.rejectionReason
+              ? `Đã từ chối hoàn tiền: ${item.refundRequest.rejectionReason}`
+              : 'Yêu cầu hoàn tiền đã bị từ chối'
+          }
+        />
+      )}
+      <ResolutionStatusBadge status={item.resolutionState} />
+      {item.slaOverdue && <OverdueBadge />}
+    </>
+  );
+}
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { TablePagination, TablePaginationProps } from './TablePagination';
 import { OrderResolutionsTableSkeleton } from './LoadingSkeleton';
@@ -86,8 +109,7 @@ export function OrderResolutionsTable({
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <ResolutionStatusBadge status={item.resolutionState} />
-                      {item.slaOverdue && <OverdueBadge />}
+                      {renderResolutionBadges(item)}
                     </div>
                   </td>
                   <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
@@ -133,9 +155,8 @@ export function OrderResolutionsTable({
                     </span>
                   )}
                 </div>
-                <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
-                  <ResolutionStatusBadge status={item.resolutionState} />
-                  {item.slaOverdue && <OverdueBadge />}
+                <div className="flex items-center gap-1 shrink-0 whitespace-nowrap flex-wrap justify-end">
+                  {renderResolutionBadges(item)}
                 </div>
               </div>
 
