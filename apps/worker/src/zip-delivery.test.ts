@@ -484,16 +484,24 @@ test('P09 ten workers race; dispatch CAS prevents duplicate info/ZIP and purchas
   assert.ok(Number.isInteger(runs) && runs >= 1 && runs <= 100);
   const r = await runtime();
   const handlerErrors: string[] = [];
-  const observedHandlers = Object.fromEntries(Object.entries(r.handlers).map(([kind, handler]) => [
-    kind, async (...args: Parameters<typeof handler>) => {
-      try { return await handler(args[0]); }
-      catch (error) {
-        const code = (error as { code?: string }).code;
-        handlerErrors.push(typeof code === 'string' && /^[A-Z0-9_]{1,64}$/.test(code) ? code : 'UNCLASSIFIED_HANDLER_ERROR');
-        throw error;
-      }
-    },
-  ]));
+  const observedHandlers = Object.fromEntries(
+    Object.entries(r.handlers).map(([kind, handler]) => [
+      kind,
+      async (...args: Parameters<typeof handler>) => {
+        try {
+          return await handler(args[0]);
+        } catch (error) {
+          const code = (error as { code?: string }).code;
+          handlerErrors.push(
+            typeof code === 'string' && /^[A-Z0-9_]{1,64}$/.test(code)
+              ? code
+              : 'UNCLASSIFIED_HANDLER_ERROR',
+          );
+          throw error;
+        }
+      },
+    ]),
+  );
   const workers = Array.from({ length: 10 }, (_, i) =>
     createWorkerRunner({
       pool: db.pool,
@@ -507,20 +515,49 @@ test('P09 ten workers race; dispatch CAS prevents duplicate info/ZIP and purchas
     for (let round = 0; round < 4; round++) await Promise.all(workers.map((w) => w.tick()));
     // Whitelisted state only: never print credentials, owner IDs or raw exceptions.
     const snapshot = {
-      run, posts, sends, documents: documents.length, lockProbeError, handlerErrors: [...handlerErrors],
-      order: (await db.pool.query('SELECT payment_state,purchase_state,fulfillment_state,refund_state FROM orders WHERE id=$1', [f.orderId])).rows,
-      jobs: (await db.pool.query('SELECT kind,state,attempts,last_error_code,lease_token IS NOT NULL AS leased,lease_expires_at>now() AS lease_fresh FROM worker_jobs WHERE aggregate_id=$1 ORDER BY kind', [f.orderId])).rows,
-      attempts: (await db.pool.query('SELECT a.outcome,a.normalized_outcome,a.dispatch_started_at IS NOT NULL AS dispatched,a.evidence_ciphertext IS NOT NULL AS evidence FROM purchase_attempts a JOIN supplier_purchases s ON s.id=a.supplier_purchase_id WHERE s.order_id=$1', [f.orderId])).rows,
-      parts: (await db.pool.query('SELECT p.part_no,p.part_kind,p.state,p.attempts,p.message_id IS NOT NULL AS acknowledged FROM fulfillment_delivery_parts p JOIN fulfillments f ON f.id=p.fulfillment_id WHERE f.order_id=$1 ORDER BY p.part_no', [f.orderId])).rows,
+      run,
+      posts,
+      sends,
+      documents: documents.length,
+      lockProbeError,
+      handlerErrors: [...handlerErrors],
+      order: (
+        await db.pool.query(
+          'SELECT payment_state,purchase_state,fulfillment_state,refund_state FROM orders WHERE id=$1',
+          [f.orderId],
+        )
+      ).rows,
+      jobs: (
+        await db.pool.query(
+          'SELECT kind,state,attempts,last_error_code,lease_token IS NOT NULL AS leased,lease_expires_at>now() AS lease_fresh FROM worker_jobs WHERE aggregate_id=$1 ORDER BY kind',
+          [f.orderId],
+        )
+      ).rows,
+      attempts: (
+        await db.pool.query(
+          'SELECT a.outcome,a.normalized_outcome,a.dispatch_started_at IS NOT NULL AS dispatched,a.evidence_ciphertext IS NOT NULL AS evidence FROM purchase_attempts a JOIN supplier_purchases s ON s.id=a.supplier_purchase_id WHERE s.order_id=$1',
+          [f.orderId],
+        )
+      ).rows,
+      parts: (
+        await db.pool.query(
+          'SELECT p.part_no,p.part_kind,p.state,p.attempts,p.message_id IS NOT NULL AS acknowledged FROM fulfillment_delivery_parts p JOIN fulfillments f ON f.id=p.fulfillment_id WHERE f.order_id=$1 ORDER BY p.part_no',
+          [f.orderId],
+        )
+      ).rows,
     };
-    if (runs > 1 || posts !== run || sends !== run * 2 || handlerErrors.length) t.diagnostic(JSON.stringify(snapshot));
+    if (runs > 1 || posts !== run || sends !== run * 2 || handlerErrors.length)
+      t.diagnostic(JSON.stringify(snapshot));
     assert.equal(lockProbeError, null, 'supplier HTTP lock probe failed');
     assert.deepEqual(handlerErrors, []);
     assert.equal(posts, run);
     assert.equal(sends, run * 2);
     assert.equal(documents.length, run);
     assert.equal(snapshot.order[0]!.fulfillment_state, 'DELIVERED');
-    assert.ok(snapshot.parts.length === 2 && snapshot.parts.every((p) => p.state === 'SENT' && p.acknowledged));
+    assert.ok(
+      snapshot.parts.length === 2 &&
+        snapshot.parts.every((p) => p.state === 'SENT' && p.acknowledged),
+    );
   }
 });
 
@@ -528,29 +565,44 @@ test('P17D already leased purchase/delivery waits for row contention instead of 
   const f = await isolatedLivePaidFixture(db.pool, 3);
   const r = await runtime();
   const observations: Array<{ kind: string; waited: boolean; returnedWhileLocked: boolean }> = [];
-  const handlers = Object.fromEntries(Object.entries(r.handlers).map(([kind, handler]) => [
-    kind, async (...args: Parameters<typeof handler>) => {
-      const blocker = await db.pool.connect();
-      let work: Promise<void> | undefined;
-      try {
-        await blocker.query('BEGIN');
-        const pid = (await blocker.query('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
-        await blocker.query('SELECT id FROM worker_jobs WHERE id=$1 FOR UPDATE', [args[0].id]);
-        let returned = false;
-        work = handler(args[0]).then(() => { returned = true; });
-        let waited = false;
-        for (let probe = 0; probe < 100 && !returned && !waited; probe++) {
-          waited = (await db.pool.query('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS waiting', [pid])).rows[0]!.waiting;
+  const handlers = Object.fromEntries(
+    Object.entries(r.handlers).map(([kind, handler]) => [
+      kind,
+      async (...args: Parameters<typeof handler>) => {
+        const blocker = await db.pool.connect();
+        let work: Promise<void> | undefined;
+        try {
+          await blocker.query('BEGIN');
+          const pid = (await blocker.query('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
+          await blocker.query('SELECT id FROM worker_jobs WHERE id=$1 FOR UPDATE', [args[0].id]);
+          let returned = false;
+          work = handler(args[0]).then(() => {
+            returned = true;
+          });
+          let waited = false;
+          for (let probe = 0; probe < 100 && !returned && !waited; probe++) {
+            waited = (
+              await db.pool.query(
+                'SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))) AS waiting',
+                [pid],
+              )
+            ).rows[0]!.waiting;
+          }
+          observations.push({ kind, waited, returnedWhileLocked: returned });
+        } finally {
+          await blocker.query('ROLLBACK');
+          blocker.release();
         }
-        observations.push({ kind, waited, returnedWhileLocked: returned });
-      } finally {
-        await blocker.query('ROLLBACK');
-        blocker.release();
-      }
-      await work;
-    },
-  ]));
-  const worker = createWorkerRunner({ pool: db.pool, workerId: 'barrier', handlers, liveFulfillmentOnly: true });
+        await work;
+      },
+    ]),
+  );
+  const worker = createWorkerRunner({
+    pool: db.pool,
+    workerId: 'barrier',
+    handlers,
+    liveFulfillmentOnly: true,
+  });
   for (let tick = 0; tick < 4; tick++) await worker.tick();
   t.diagnostic(JSON.stringify({ observations, posts, sends, documents: documents.length }));
   assert.equal(observations.length, 3);
@@ -558,7 +610,11 @@ test('P17D already leased purchase/delivery waits for row contention instead of 
   assert.equal(posts, 1);
   assert.equal(sends, 2);
   assert.equal(documents.length, 1);
-  assert.equal((await db.pool.query('SELECT fulfillment_state FROM orders WHERE id=$1', [f.orderId])).rows[0]!.fulfillment_state, 'DELIVERED');
+  assert.equal(
+    (await db.pool.query('SELECT fulfillment_state FROM orders WHERE id=$1', [f.orderId])).rows[0]!
+      .fulfillment_state,
+    'DELIVERED',
+  );
 });
 
 test('P09 restart before dispatch reconstructs same ZIP and never marks DELIVERED before document', async () => {
@@ -581,31 +637,56 @@ test('P09 restart before dispatch reconstructs same ZIP and never marks DELIVERE
 test('P17D ten-worker ZIP crash/unknown boundaries restart without repurchase or resend', async (t) => {
   for (const fault of ['zip_timeout', 'zip_lease', 'zip_commit', 'partial']) {
     scenario = fault;
-    const beforePosts = posts, beforeSends = sends;
+    const beforePosts = posts,
+      beforeSends = sends;
     const f = await isolatedLivePaidFixture(db.pool, 3);
     const r = await runtime();
-    const workers = Array.from({ length: 10 }, (_, i) => createWorkerRunner({
-      pool: db.pool, workerId: `fault-${i}`, handlers: r.handlers, liveFulfillmentOnly: true,
-    }));
+    const workers = Array.from({ length: 10 }, (_, i) =>
+      createWorkerRunner({
+        pool: db.pool,
+        workerId: `fault-${i}`,
+        handlers: r.handlers,
+        liveFulfillmentOnly: true,
+      }),
+    );
     for (let round = 0; round < 4; round++) await Promise.all(workers.map((w) => w.tick()));
-    if (fault === 'zip_commit') await db.pool.query('DROP TRIGGER fail_zip_ack ON fulfillment_delivery_parts; DROP FUNCTION fail_zip_ack()');
-    await db.pool.query("UPDATE worker_jobs SET lease_expires_at=now()-interval '1 second' WHERE aggregate_id=$1 AND state='RUNNING'", [f.orderId]);
+    if (fault === 'zip_commit')
+      await db.pool.query(
+        'DROP TRIGGER fail_zip_ack ON fulfillment_delivery_parts; DROP FUNCTION fail_zip_ack()',
+      );
+    await db.pool.query(
+      "UPDATE worker_jobs SET lease_expires_at=now()-interval '1 second' WHERE aggregate_id=$1 AND state='RUNNING'",
+      [f.orderId],
+    );
     await r.engine.recover();
     scenario = 'success';
     const restarted = await runtime();
-    const again = Array.from({ length: 10 }, (_, i) => createWorkerRunner({
-      pool: db.pool, workerId: `restart-${i}`, handlers: restarted.handlers, liveFulfillmentOnly: true,
-    }));
+    const again = Array.from({ length: 10 }, (_, i) =>
+      createWorkerRunner({
+        pool: db.pool,
+        workerId: `restart-${i}`,
+        handlers: restarted.handlers,
+        liveFulfillmentOnly: true,
+      }),
+    );
     for (let round = 0; round < 4; round++) await Promise.all(again.map((w) => w.tick()));
-    const order = (await db.pool.query('SELECT purchase_state,fulfillment_state FROM orders WHERE id=$1', [f.orderId])).rows[0]!;
+    const order = (
+      await db.pool.query('SELECT purchase_state,fulfillment_state FROM orders WHERE id=$1', [
+        f.orderId,
+      ])
+    ).rows[0]!;
     assert.equal(posts - beforePosts, 1);
     assert.equal(sends - beforeSends, fault === 'partial' ? 0 : 2);
     if (fault === 'partial') assert.equal(order.purchase_state, 'RECONCILING');
     else {
       assert.equal(order.fulfillment_state, 'DELIVERY_UNCERTAIN');
-      await assert.rejects(new FulfillmentReadRepository(db.pool).retryDelivery(f.orderId, 'isolated-owner'));
+      await assert.rejects(
+        new FulfillmentReadRepository(db.pool).retryDelivery(f.orderId, 'isolated-owner'),
+      );
     }
-    t.diagnostic(JSON.stringify({ fault, posts: posts - beforePosts, sends: sends - beforeSends, ...order }));
+    t.diagnostic(
+      JSON.stringify({ fault, posts: posts - beforePosts, sends: sends - beforeSends, ...order }),
+    );
   }
 });
 
@@ -666,6 +747,11 @@ test('P09 invalid packaging is escrowed for review without a partial outbox or r
   assert.equal(row.purchase_state, 'RECONCILING');
   assert.equal(row.last_error_code, 'DELIVERY_PACKAGING_INVALID');
   assert.ok(row.evidence_ciphertext);
+  const r = await runtime();
+  await assert.rejects(
+    r.engine.reconcilePurchaseEvidence(f.orderId, 'test:owner'),
+    /INVALID_DELIVERY_TEXT/,
+  );
   assert.equal(
     (await db.pool.query('SELECT count(*)::int n FROM fulfillment_delivery_parts')).rows[0]!.n,
     0,

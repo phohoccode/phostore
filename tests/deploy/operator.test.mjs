@@ -1,68 +1,242 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
-import {mkdtemp,cp,writeFile,rm,mkdir} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {randomBytes} from 'node:crypto';
-import {isolatedTestDatabase} from '../../packages/database/dist/index.js';
-import {migrationPlan,applyMigrations,migrationDirectory} from '../../deploy/migrations.mjs';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, cp, writeFile, rm, mkdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { isolatedTestDatabase } from '../../packages/database/dist/index.js';
+import { migrationPlan, applyMigrations, migrationDirectory } from '../../deploy/migrations.mjs';
 
-test('runtime lock gate ignores vendor examples but rejects an installed version outside the lock',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'deploy-lock-'));
- try{
-  const pkg=join(dir,'api/node_modules/.pnpm/vendor@1.0.0/node_modules/vendor');
-  await mkdir(join(pkg,'benchmark'),{recursive:true});
-  await writeFile(join(pkg,'package.json'),JSON.stringify({name:'vendor',version:'1.0.0'}));
-  await writeFile(join(pkg,'benchmark/package.json'),JSON.stringify({name:'benchmarks',version:'1.0.0'}));
-  const lock=join(dir,'lock.yaml');await writeFile(lock,'packages:\n  vendor@1.0.0:\n    resolution: {}\n');
-  const run=()=>spawnSync(process.execPath,['deploy/check-runtime-lock.mjs','--root='+dir,'--lock='+lock],{encoding:'utf8',windowsHide:true});
-  assert.equal(run().status,0);
-  await writeFile(join(pkg,'package.json'),JSON.stringify({name:'vendor',version:'2.0.0'}));
-  const rejected=run();assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/RUNTIME_VERSION_NOT_IN_LOCK/);
- }finally{await rm(dir,{recursive:true,force:true});}
+test('runtime lock gate ignores vendor examples but rejects an installed version outside the lock', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'deploy-lock-'));
+  try {
+    const pkg = join(dir, 'api/node_modules/.pnpm/vendor@1.0.0/node_modules/vendor');
+    await mkdir(join(pkg, 'benchmark'), { recursive: true });
+    await writeFile(
+      join(pkg, 'package.json'),
+      JSON.stringify({ name: 'vendor', version: '1.0.0' }),
+    );
+    await writeFile(
+      join(pkg, 'benchmark/package.json'),
+      JSON.stringify({ name: 'benchmarks', version: '1.0.0' }),
+    );
+    const lock = join(dir, 'lock.yaml');
+    await writeFile(lock, 'packages:\n  vendor@1.0.0:\n    resolution: {}\n');
+    const run = () =>
+      spawnSync(
+        process.execPath,
+        ['deploy/check-runtime-lock.mjs', '--root=' + dir, '--lock=' + lock],
+        { encoding: 'utf8', windowsHide: true },
+      );
+    assert.equal(run().status, 0);
+    await writeFile(
+      join(pkg, 'package.json'),
+      JSON.stringify({ name: 'vendor', version: '2.0.0' }),
+    );
+    const rejected = run();
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /RUNTIME_VERSION_NOT_IN_LOCK/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
-test('managed migration plan never writes, checks history and serializes forward-only application',async()=>{
- const db=await isolatedTestDatabase(), dir=await mkdtemp(join(tmpdir(),'deploy-migrations-'));
- try{
-  const before=(await db.pool.query('SELECT version,checksum,applied_at FROM schema_migrations ORDER BY version')).rows;
-  const plan=await migrationPlan(db.pool,db.schema);assert.equal(plan.pending.length,0);
-  assert.deepEqual((await db.pool.query('SELECT version,checksum,applied_at FROM schema_migrations ORDER BY version')).rows,before);
-  await db.pool.query("UPDATE schema_migrations SET checksum='unexpected' WHERE version='0027_p17_refund_guards.sql'");
-  await assert.rejects(migrationPlan(db.pool,db.schema),/MIGRATION_CHECKSUM_CHANGED/);
-  assert.equal((await db.pool.query("SELECT checksum FROM schema_migrations WHERE version='0027_p17_refund_guards.sql'")).rows[0].checksum,'unexpected');
-  await db.pool.query('UPDATE schema_migrations SET checksum=$1 WHERE version=$2',[before.at(-1).checksum,before.at(-1).version]);
-  await cp(migrationDirectory,dir,{recursive:true});
-  await writeFile(join(dir,'0028_deploy_probe.sql'),'BEGIN; CREATE TABLE deploy_probe(id int PRIMARY KEY); COMMIT;');
-  const directory=new URL('file:///'+dir.replaceAll('\\','/').replace(/^\//,'')+'/');
-  assert.deepEqual((await migrationPlan(db.pool,db.schema,directory)).pending,['0028_deploy_probe.sql']);
-  const runs=await Promise.all([applyMigrations(db.pool,db.schema,directory),applyMigrations(db.pool,db.schema,directory)]);
-  assert.equal(runs.reduce((n,r)=>n+r.applied.length,0),1);
-  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,before.length+1);
-  assert.deepEqual((await db.pool.query('SELECT version,checksum,applied_at FROM schema_migrations WHERE version<>$1 ORDER BY version',['0028_deploy_probe.sql'])).rows,before);
-  await assert.rejects(migrationPlan(db.pool,db.schema),/MIGRATION_HISTORY_AHEAD/);
- }finally{await db.close();await rm(dir,{recursive:true,force:true});}
+test('managed migration plan never writes, checks history and serializes forward-only application', async () => {
+  const db = await isolatedTestDatabase(),
+    dir = await mkdtemp(join(tmpdir(), 'deploy-migrations-'));
+  try {
+    const before = (
+      await db.pool.query(
+        'SELECT version,checksum,applied_at FROM schema_migrations ORDER BY version',
+      )
+    ).rows;
+    const plan = await migrationPlan(db.pool, db.schema);
+    assert.equal(plan.pending.length, 0);
+    assert.deepEqual(
+      (
+        await db.pool.query(
+          'SELECT version,checksum,applied_at FROM schema_migrations ORDER BY version',
+        )
+      ).rows,
+      before,
+    );
+    await db.pool.query(
+      "UPDATE schema_migrations SET checksum='unexpected' WHERE version='0027_p17_refund_guards.sql'",
+    );
+    await assert.rejects(migrationPlan(db.pool, db.schema), /MIGRATION_CHECKSUM_CHANGED/);
+    assert.equal(
+      (
+        await db.pool.query(
+          "SELECT checksum FROM schema_migrations WHERE version='0027_p17_refund_guards.sql'",
+        )
+      ).rows[0].checksum,
+      'unexpected',
+    );
+    const damaged = before.find((row) => row.version === '0027_p17_refund_guards.sql');
+    await db.pool.query('UPDATE schema_migrations SET checksum=$1 WHERE version=$2', [
+      damaged.checksum,
+      damaged.version,
+    ]);
+    await cp(migrationDirectory, dir, { recursive: true });
+    const probeVersion =
+      String(Number(before.at(-1).version.slice(0, 4)) + 1).padStart(4, '0') + '_deploy_probe.sql';
+    await writeFile(
+      join(dir, probeVersion),
+      'BEGIN; CREATE TABLE deploy_probe(id int PRIMARY KEY); COMMIT;',
+    );
+    const directory = new URL('file:///' + dir.replaceAll('\\', '/').replace(/^\//, '') + '/');
+    assert.deepEqual((await migrationPlan(db.pool, db.schema, directory)).pending, [probeVersion]);
+    const runs = await Promise.all([
+      applyMigrations(db.pool, db.schema, directory),
+      applyMigrations(db.pool, db.schema, directory),
+    ]);
+    assert.equal(
+      runs.reduce((n, r) => n + r.applied.length, 0),
+      1,
+    );
+    assert.equal(
+      (await db.pool.query('SELECT count(*)::int AS n FROM schema_migrations')).rows[0].n,
+      before.length + 1,
+    );
+    assert.deepEqual(
+      (
+        await db.pool.query(
+          'SELECT version,checksum,applied_at FROM schema_migrations WHERE version<>$1 ORDER BY version',
+          [probeVersion],
+        )
+      ).rows,
+      before,
+    );
+    await assert.rejects(migrationPlan(db.pool, db.schema), /MIGRATION_HISTORY_AHEAD/);
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
-test('preflight is config-only by default; unsafe modes, wrong target and transaction pooler fail before network',()=>{
- const secret=randomBytes(32).toString('base64');
- const env={...process.env,ENV_FILE:'',APP_ENV:'production',NODE_ENV:'production',DATABASE_URL:'postgresql://fixture:invalid@db.fixture.supabase.co:5432/postgres?sslmode=require',SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'isolated-service-key',ADMIN_SESSION_ENCRYPTION_KEY_BASE64:secret,ADMIN_ALLOWED_ORIGINS:'https://shop.example.invalid',PAYMENT_RUNTIME_MODE:'disabled',PURCHASE_RUNTIME_MODE:'disabled',BOT_POLLING_ENABLED:'false',SALES_MAINTENANCE:'true',LIVE_READ_ONLY_CONSENT:'false',ADMIN_BOOTSTRAP_ENABLED:'false',FULFILLMENT_ENCRYPTION_KEY_BASE64:'',FULFILLMENT_KEYRING_FILE:'',SUPABASE_SECRET_KEY:'',NEXT_PUBLIC_SUPABASE_URL:''};
- const run=(file,args=[],overrides={})=>spawnSync(process.execPath,[file,...args],{encoding:'utf8',env:{...env,...overrides},windowsHide:true});
- const ok=run('deploy/preflight.mjs');assert.equal(ok.status,0,ok.stdout+ok.stderr);assert.match(ok.stdout,/NOT_RUN/);assert.ok(!(ok.stdout+ok.stderr).includes(secret));
- assert.notEqual(run('deploy/preflight.mjs',[],{PURCHASE_RUNTIME_MODE:'live'}).status,0);
- assert.match(run('deploy/preflight.mjs',['--network','--expected-host=wrong','--expected-database=postgres']).stderr,/PREFLIGHT_TARGET_MISMATCH/);
- assert.match(run('deploy/migrate.mjs',['--apply','--expected-host=wrong','--expected-database=postgres','--backup-confirmed']).stderr,/MIGRATION_TARGET_MISMATCH/);
- assert.match(run('deploy/migrate.mjs',['--apply','--expected-host=db.fixture.supabase.co','--expected-database=postgres']).stderr,/MIGRATION_BACKUP_CONFIRMATION_REQUIRED/);
- assert.notEqual(run('deploy/preflight.mjs',[],{DATABASE_URL:env.DATABASE_URL.replace(':5432',':6543')}).status,0);
- assert.notEqual(run('deploy/preflight.mjs',[],{DATABASE_URL:env.DATABASE_URL.replace('db.fixture.supabase.co','localhost')}).status,0);
- assert.notEqual(run('deploy/migrate.mjs',['--seed']).status,0);
+test('preflight is config-only by default; unsafe modes, wrong target and transaction pooler fail before network', () => {
+  const secret = randomBytes(32).toString('base64');
+  const env = {
+    ...process.env,
+    ENV_FILE: '',
+    APP_ENV: 'production',
+    NODE_ENV: 'production',
+    DATABASE_URL:
+      'postgresql://fixture:invalid@db.fixture.supabase.co:5432/postgres?sslmode=require',
+    SUPABASE_URL: 'https://fixture.supabase.co',
+    SUPABASE_SERVICE_ROLE_KEY: 'isolated-service-key',
+    ADMIN_SESSION_ENCRYPTION_KEY_BASE64: secret,
+    ADMIN_ALLOWED_ORIGINS: 'https://shop.example.invalid',
+    PAYMENT_RUNTIME_MODE: 'disabled',
+    PURCHASE_RUNTIME_MODE: 'disabled',
+    BOT_POLLING_ENABLED: 'false',
+    SALES_MAINTENANCE: 'true',
+    LIVE_READ_ONLY_CONSENT: 'false',
+    ADMIN_BOOTSTRAP_ENABLED: 'false',
+    FULFILLMENT_ENCRYPTION_KEY_BASE64: '',
+    FULFILLMENT_KEYRING_FILE: '',
+    SUPABASE_SECRET_KEY: '',
+    NEXT_PUBLIC_SUPABASE_URL: '',
+  };
+  const run = (file, args = [], overrides = {}) =>
+    spawnSync(process.execPath, [file, ...args], {
+      encoding: 'utf8',
+      env: { ...env, ...overrides },
+      windowsHide: true,
+    });
+  const ok = run('deploy/preflight.mjs');
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /NOT_RUN/);
+  assert.ok(!(ok.stdout + ok.stderr).includes(secret));
+  assert.notEqual(run('deploy/preflight.mjs', [], { PURCHASE_RUNTIME_MODE: 'live' }).status, 0);
+  assert.match(
+    run('deploy/preflight.mjs', [
+      '--network',
+      '--expected-host=wrong',
+      '--expected-database=postgres',
+    ]).stderr,
+    /PREFLIGHT_TARGET_MISMATCH/,
+  );
+  assert.match(
+    run('deploy/migrate.mjs', [
+      '--apply',
+      '--expected-host=wrong',
+      '--expected-database=postgres',
+      '--backup-confirmed',
+    ]).stderr,
+    /MIGRATION_TARGET_MISMATCH/,
+  );
+  assert.match(
+    run('deploy/migrate.mjs', [
+      '--apply',
+      '--expected-host=db.fixture.supabase.co',
+      '--expected-database=postgres',
+    ]).stderr,
+    /MIGRATION_BACKUP_CONFIRMATION_REQUIRED/,
+  );
+  assert.notEqual(
+    run('deploy/preflight.mjs', [], { DATABASE_URL: env.DATABASE_URL.replace(':5432', ':6543') })
+      .status,
+    0,
+  );
+  assert.notEqual(
+    run('deploy/preflight.mjs', [], {
+      DATABASE_URL: env.DATABASE_URL.replace('db.fixture.supabase.co', 'localhost'),
+    }).status,
+    0,
+  );
+  assert.notEqual(run('deploy/migrate.mjs', ['--seed']).status, 0);
 });
 
-test('production Compose exposes only loopback proxy with immutable service targets and bounded logs/resources',()=>{
- const r=spawnSync('docker',['compose','--env-file','docs/deploy-audit/evidence/compose-synthetic.env','-f','compose.production.yml','--profile','bot','config','--format','json'],{encoding:'utf8',windowsHide:true,env:{...process.env,BOT_POLLING_ENABLED:'false',PURCHASE_RUNTIME_MODE:'disabled',PAYMENT_RUNTIME_MODE:'disabled',LIVE_READ_ONLY_CONSENT:'false'}});
- assert.equal(r.status,0,r.stderr);const c=JSON.parse(r.stdout);assert.ok(!c.services.postgres&&!c.services.db);
- for(const service of ['api','admin','bot','worker']){const s=c.services[service];assert.equal(s.build.target,service);assert.ok(s.image.endsWith(':deploy-local-20261108'));assert.ok(!s.ports);assert.equal(s.init,true);assert.equal(s.logging.options['max-file'],'3');assert.ok(s.mem_limit>0);assert.equal(s.environment.ENV_FILE,'/dev/null');}
- assert.equal(c.services.nginx.ports[0].host_ip,'127.0.0.1');assert.equal(c.services.bot.environment.BOT_POLLING_ENABLED,'false');assert.equal(c.services.worker.environment.PURCHASE_RUNTIME_MODE,'disabled');
- assert.equal(c.services.api.environment.PAYMENT_RUNTIME_MODE,'disabled');assert.equal(c.services.admin.environment.ADMIN_API_ORIGIN,'http://api:3001');
+test('production Compose publishes API/Admin only on loopback with immutable targets and bounded logs/resources', () => {
+  const r = spawnSync(
+    'docker',
+    [
+      'compose',
+      '--env-file',
+      'docs/deploy-audit/evidence/compose-synthetic.env',
+      '-f',
+      'compose.production.yml',
+      '--profile',
+      'bot',
+      'config',
+      '--format',
+      'json',
+    ],
+    {
+      encoding: 'utf8',
+      windowsHide: true,
+      env: {
+        ...process.env,
+        SUMISTORE_API_PORT_HOST: '3301',
+        SUMISTORE_ADMIN_PORT_HOST: '3300',
+        CUSTOMER_WEB_BASE_URL: 'https://shop.example.invalid',
+        BOT_POLLING_ENABLED: 'false',
+        PURCHASE_RUNTIME_MODE: 'disabled',
+        PAYMENT_RUNTIME_MODE: 'disabled',
+        LIVE_READ_ONLY_CONSENT: 'false',
+      },
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const c = JSON.parse(r.stdout);
+  assert.ok(!c.services.postgres && !c.services.db);
+  for (const service of ['api', 'admin', 'bot', 'worker']) {
+    const s = c.services[service];
+    assert.equal(s.build.target, service);
+    assert.ok(s.image.endsWith(':deploy-local-20261108'));
+    if (['api', 'admin'].includes(service))
+      assert.ok(s.ports.length > 0 && s.ports.every((port) => port.host_ip === '127.0.0.1'));
+    else assert.ok(!s.ports);
+    assert.equal(s.init, true);
+    assert.equal(s.logging.options['max-file'], '3');
+    assert.ok(s.mem_limit > 0);
+    assert.equal(s.environment.ENV_FILE, '/dev/null');
+  }
+  assert.ok(!c.services.nginx);
+  assert.equal(c.services.bot.environment.BOT_POLLING_ENABLED, 'false');
+  assert.equal(c.services.worker.environment.PURCHASE_RUNTIME_MODE, 'disabled');
+  assert.equal(c.services.api.environment.PAYMENT_RUNTIME_MODE, 'disabled');
+  assert.equal(c.services.admin.environment.ADMIN_API_ORIGIN, 'http://api:3001');
 });

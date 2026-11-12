@@ -6,6 +6,7 @@ import {
   syntheticPurchaseBody,
   partnerPurchaseRequest,
 } from './purchase.js';
+import { SupplierHttpError, SumistoreClient } from './index.js';
 const input = { productId: 'p_TEST', quantity: 1, partnerRef: 'TEST_REF', unitCostVnd: 10000 };
 describe('P05 Partner purchase contract without network', () => {
   const observed = (
@@ -250,6 +251,62 @@ describe('P05 Partner purchase contract without network', () => {
         new BlockedLivePartnerPurchaseProvider({ apiKey: 'TEST_KEY' }).purchase(input),
       ).resolves.toMatchObject({ kind: 'AMBIGUOUS', reason: 'TRANSPORT_OR_SCHEMA_UNKNOWN' });
       expect(transport).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('preserves bounded shared-transport classifications without leaking provider data', async () => {
+    for (const [status, code, reason] of [
+      [503, 'circuit_open', 'SUPPLIER_CIRCUIT_OPEN'],
+      [200, 'response_too_large', 'SUPPLIER_RESPONSE_TOO_LARGE'],
+      [0, 'purchase_unknown', 'PURCHASE_TIMEOUT_UNKNOWN'],
+      [0, 'PRIVATE_PROVIDER_VALUE', 'SUPPLIER_TRANSPORT_UNKNOWN'],
+    ] as const) {
+      const client = {
+        purchaseOnce: vi.fn(async () => {
+          throw new SupplierHttpError(status, code);
+        }),
+      } as unknown as SumistoreClient;
+      await expect(
+        new BlockedLivePartnerPurchaseProvider({ apiKey: 'TEST_KEY', client }).purchase(input),
+      ).resolves.toEqual({ kind: 'AMBIGUOUS', httpStatus: status || null, reason });
+    }
+  });
+  it('refuses lossy UTF-8 instead of confirming corrupted text or JSON credentials', () => {
+    for (const value of ['key_\ud800', 'key_\udfff', '{"key":"\ud800"}']) {
+      const body = observed(value);
+      expect(normalizePurchase(input, 200, body).kind).toBe('AMBIGUOUS');
+    }
+    const exact = ' Tiếng Việt 🧾\r\nKEY|a:b\t&`_  ';
+    expect(normalizePurchase(input, 200, observed(exact))).toMatchObject({
+      kind: 'CONFIRMED',
+      items: [exact],
+    });
+  });
+  it('rejects invalid wire UTF-8 before replacement characters can become a confirmed entitlement', async () => {
+    const body = Buffer.from(JSON.stringify(observed('WIRE_SENTINEL')));
+    body[body.indexOf('WIRE_SENTINEL')] = 0xff;
+    const fetchImpl = vi.fn(async () => new Response(body, { status: 200 }));
+    const client = new SumistoreClient({
+      liveReadOnly: true,
+      apiKey: 'ISOLATED_KEY',
+      fetchImpl,
+      minIntervalMs: 0,
+    });
+    const provider = new BlockedLivePartnerPurchaseProvider({ apiKey: 'ISOLATED_KEY', client });
+    expect(await provider.purchase(input)).toEqual({
+      kind: 'AMBIGUOUS',
+      httpStatus: 200,
+      reason: 'SUPPLIER_INVALID_ENCODING',
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    vi.stubGlobal('fetch', fetchImpl);
+    try {
+      expect(
+        (await new BlockedLivePartnerPurchaseProvider({ apiKey: 'ISOLATED_KEY' }).purchase(input))
+          .kind,
+      ).toBe('AMBIGUOUS');
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
     } finally {
       vi.unstubAllGlobals();
     }

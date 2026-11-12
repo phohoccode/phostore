@@ -89,6 +89,24 @@ ops deploy/migrate.mjs --apply --backup-confirmed \
 
 The existing `pnpm db:migrate` is intentionally local-only (`createLocalPool`); do not point it at Supabase. The new managed CLI requires production env, exact expected host/database, public schema and TLS. APPLY additionally requires backup confirmation. It rejects future/gapped/changed history, preserves the known compatible 0026 checksum, and uses the existing advisory lock and transactional ledger inserts. 0027 remains required. No startup migration or automatic initial admin/customer seed. Investigate any failed apply before retrying. No production migration was executed in this task.
 
+Before migration, compare the database used by every actual container, rather than trusting the host `.env` alone. The immutable images include a read-only probe:
+
+```bash
+for service in api admin worker bot; do
+  dc exec -T "$service" node deploy/runtime-db-audit.mjs --service="$service"
+done
+```
+
+Run it with sales/payment/purchase disabled. Compare each report's `endpointFingerprint`, `identity.databaseFingerprint`, TLS flag, application/native ledger, allocator and `readiness` fields. The endpoint fingerprint excludes the password and is stable across CA-file path changes; different fingerprints require operator review. The probe uses only the container's injected `DATABASE_URL`, opens `BEGIN READ ONLY`, bounds rows/statement bytes, and never loads `LOCAL_DATABASE_URL`, writes a ledger, calls a provider or prints credentials. Admin must be included after the image containing `deploy/` is rebuilt; do not substitute the API container's env for Admin's env.
+
+If `nativeLedger.present=true` while `applicationLedger.present` is false, stop and use `deploy/adopt-supabase-ledger.mjs --apply --backup-confirmed` only after matching every native migration and reviewed SQL checksum. The normal `deploy/migrate.mjs` planner deliberately refuses this state with `MIGRATION_NATIVE_LEDGER_REVIEW_REQUIRED`; this prevents rerunning 0001 onward against a Supabase database whose history is recorded in the native ledger.
+
+Adoption accepts only a non-empty, contiguous applied prefix of the source manifest with exact version/name and SQL/hash evidence. For example, a verified history through 0031 records only that prefix; 0032–0036 remain pending for the normal migration runner. It never stamps unapplied source files as applied. Gaps, future rows, missing evidence and byte mismatches still stop adoption. Supabase statement splitting/formatting can produce byte mismatches, so review the actual SQL before choosing a migration strategy; matching names alone is insufficient.
+
+The apply transaction obtains the same advisory lock as the migration runner and a SHARE lock on native history before reading/validating it. This prevents a stale preflight from authorizing changed SQL and blocks concurrent native-history writes until commit/rollback. Lock waits are bounded to five seconds. The read-only plan acquires neither write lock and performs no ledger creation. A matching existing app ledger is preserved. The configured reference database still requires SQL/checksum review; this tooling change does not make it ready to adopt.
+
+The probe's separate `statementBytesMatch` field compares recorded native statements with source in sequence, omitting only statement-boundary whitespace and requiring source semicolons. It preserves all internal SQL bytes. This can explain a raw joined-statement digest mismatch without asserting semantic drift. Adoption may use this evidence only together with the source file's own manifest SHA-256; it never accepts names or normalized SQL alone and does not prove the materialized database schema.
+
 Use plain `NAME=value` lines without shell quoting/interpolation in the private file, compatible with both Compose and Docker `--env-file`. Escape/encode reserved database URL characters correctly. When using the file keyring, also set `FULFILLMENT_KEYRING_FILE=/run/secrets/fulfillment-keyring.json` there for `ops`; export the same reviewed image prefix as the file if using a registry. Never log the file or expanded environment.
 
 ## Start with sales disabled
@@ -170,16 +188,16 @@ node deploy/smoke.mjs --base-url="http://127.0.0.1:${SUMISTORE_ADMIN_PORT_HOST}"
 # Keep Bot polling and sales disabled until the existing authorization/gates allow them.
 ```
 
-| Symptom | Safe next check |
-|---|---|
-| Supabase TLS/DNS/connection limit | Official target, CA, IPv4/IPv6, session mode and quotas; never disable TLS |
-| Schema not ready | Read-only manifest/schema/rights; no rewriting 0026/0027 |
-| BFF503/origin error | Internal `http://api:3001`, DNS and API readiness; browser stays same-origin |
-| Auth loop/CSRF403 | Auth project, active membership, exact HTTPS origin, Secure cookie, host and clock |
-| Webhook404/401/503 | POST path, body limit/type, signature and disabled mode; GET404 is expected |
-| Polling conflict | One replica/token, session lock, webhook review; no automatic deletion |
-| Worker not ready/lease loss | DB/schema/keys/progress and stalled attempts; no blind supplier retry |
-| ZIP unavailable | Correct historical key/version, owner grant and ACK state; no plaintext fallback |
-| OOM/restart/log growth | Stats, restart count, limits and disk; preserve evidence |
+| Symptom                           | Safe next check                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| Supabase TLS/DNS/connection limit | Official target, CA, IPv4/IPv6, session mode and quotas; never disable TLS         |
+| Schema not ready                  | Read-only manifest/schema/rights; no rewriting 0026/0027                           |
+| BFF503/origin error               | Internal `http://api:3001`, DNS and API readiness; browser stays same-origin       |
+| Auth loop/CSRF403                 | Auth project, active membership, exact HTTPS origin, Secure cookie, host and clock |
+| Webhook404/401/503                | POST path, body limit/type, signature and disabled mode; GET404 is expected        |
+| Polling conflict                  | One replica/token, session lock, webhook review; no automatic deletion             |
+| Worker not ready/lease loss       | DB/schema/keys/progress and stalled attempts; no blind supplier retry              |
+| ZIP unavailable                   | Correct historical key/version, owner grant and ACK state; no plaintext fallback   |
+| OOM/restart/log growth            | Stats, restart count, limits and disk; preserve evidence                           |
 
 Windows local validation: `node tests/deploy/run-validation.mjs`, synthetic Compose `config --quiet`, Linux Docker build, then `node tests/deploy/compose-acceptance.mjs`. The harness uses disposable DB/schema, internal TLS adapters and no real credentials. Never substitute production secrets/DB into that harness.

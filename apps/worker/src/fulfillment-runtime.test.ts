@@ -7,6 +7,9 @@ import { parseEnv } from '@sumistore/config';
 import { createSupplierAdapter } from '@sumistore/sumistore';
 import { isolatedLivePaidFixture } from '@sumistore/fulfillment/testing';
 import { FulfillmentReadRepository, TelegramPrivateTransport } from '@sumistore/fulfillment';
+import { FulfillmentEngine } from '@sumistore/fulfillment';
+import { LivePartnerPurchaseProvider } from '@sumistore/sumistore';
+import { encryptUtf8 } from '@sumistore/security';
 import { createFulfillmentRuntime } from './fulfillment-runtime.js';
 import { createWorkerRunner } from './runner.js';
 
@@ -1099,3 +1102,96 @@ for (const format of ['json', 'account']) {
     );
   });
 }
+
+test('evidence recovery accepts authenticated canonical escrow, retained keys, and fences every key fingerprint', async () => {
+  scenario = 'partial';
+  const f = await isolatedLivePaidFixture(db.pool, 1);
+  await drain();
+  const row = (
+    await db.pool.query('SELECT * FROM supplier_purchases WHERE order_id=$1', [f.orderId])
+  ).rows[0]!;
+  const product = 'RECOVERY_EXACT_KEY';
+  const sealed = encryptUtf8(
+    JSON.stringify({
+      kind: 'CONFIRMED',
+      httpStatus: 200,
+      supplierOrderCode: `ORDER_${row.partner_ref}`,
+      items: [product],
+    }),
+    key,
+    env.FULFILLMENT_ENCRYPTION_KEY_VERSION,
+    `${f.orderId}:101`,
+  );
+  await db.pool.query(
+    `UPDATE purchase_attempts SET http_status=200,evidence_ciphertext=$2,evidence_nonce=$3,evidence_auth_tag=$4,evidence_key_version=$5
+    WHERE supplier_purchase_id=$1`,
+    [
+      row.id,
+      Buffer.from(sealed.ciphertext, 'base64'),
+      Buffer.from(sealed.nonce, 'base64'),
+      Buffer.from(sealed.authTag, 'base64'),
+      env.FULFILLMENT_ENCRYPTION_KEY_VERSION,
+    ],
+  );
+  const rotated = randomBytes(32).toString('base64');
+  const engine = new FulfillmentEngine(
+    db.pool,
+    new LivePartnerPurchaseProvider({ apiKey: 'isolated-key' }),
+    new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN!),
+    {
+      enabled: true,
+      mode: 'LIVE',
+      fixtureTag: 'P08_LIVE',
+      testOwnerIds: [],
+      currentKeyVersion: 'rotated',
+      keyring: { [env.FULFILLMENT_ENCRYPTION_KEY_VERSION]: key, rotated },
+      customer: { callbackSecret: '', maxAgeSeconds: 60, minMarginBps: 0 },
+    },
+  );
+  const fingerprint = createHmac('sha256', Buffer.from(key, 'base64'))
+    .update(product)
+    .digest('hex');
+  // A provider's unrecognized body cannot impersonate internal canonical escrow.
+  await assert.rejects(
+    engine.reconcilePurchaseEvidence(f.orderId, 'test:rotated'),
+    /EVIDENCE_NOT_CONFIRMED/,
+  );
+  await db.pool.query(
+    `UPDATE purchase_attempts SET response_metadata=response_metadata || '{"evidenceFormat":"CANONICAL_V1"}'::jsonb WHERE supplier_purchase_id=$1`,
+    [row.id],
+  );
+  await db.pool.query(
+    'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2)',
+    [fingerprint, f.orderId],
+  );
+  await assert.rejects(
+    engine.reconcilePurchaseEvidence(f.orderId, 'test:rotated'),
+    /DUPLICATE_ENTITLEMENT/,
+  );
+  await db.pool.query('DELETE FROM fulfillment_entitlement_claims WHERE fingerprint=$1', [
+    fingerprint,
+  ]);
+  const preview = await engine.reconcilePurchaseEvidence(f.orderId, 'test:rotated');
+  assert.equal(preview.ready, true);
+  assert.equal(
+    (await db.pool.query('SELECT 1 FROM fulfillments WHERE order_id=$1', [f.orderId])).rowCount,
+    0,
+  );
+  await engine.reconcilePurchaseEvidence(f.orderId, 'test:rotated', false);
+  assert.equal(
+    (await db.pool.query('SELECT key_version FROM fulfillments WHERE order_id=$1', [f.orderId]))
+      .rows[0]!.key_version,
+    'rotated',
+  );
+  assert.equal(
+    (
+      await db.pool.query(
+        'SELECT count(*)::int n FROM fulfillment_entitlement_claims WHERE order_id=$1',
+        [f.orderId],
+      )
+    ).rows[0]!.n,
+    2,
+  );
+  assert.equal(posts, 1);
+  assert.equal(sends, 0);
+});

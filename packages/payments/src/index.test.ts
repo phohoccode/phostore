@@ -15,6 +15,7 @@ import {
   type QrPayosPort,
 } from '@sumistore/payos';
 import { PaymentEngine, PaymentError, createPaymentRuntime, type PaymentOptions } from './index.js';
+import { createPerformanceTrace, runWithPerformanceTrace } from '@sumistore/config';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 let engine: PaymentEngine;
@@ -284,6 +285,47 @@ async function token() {
   });
   return { token: (await repo.products(null, 1)).items[0]!.id, repo };
 }
+
+test('checkout schema drift logs SQLSTATE and correlation without SQL/credentials and never calls payOS', async () => {
+  const { token: product } = await token();
+  const records: Record<string, unknown>[] = [];
+  let creates = 0;
+  provider.create = async () => {
+    creates++;
+    throw new Error('PAYOS_MUST_NOT_RUN');
+  };
+  const logged = new PaymentEngine(db.pool, provider, {
+    ...opts(),
+    logger: { error: (fields) => records.push(fields) },
+  });
+  const original = (
+    await db.pool.query(
+      "SELECT pg_get_functiondef('reserve_payos_order_code(text,text)'::regprocedure) AS definition",
+    )
+  ).rows[0]!.definition as string;
+  // Keep resolution inside the isolated schema; renaming would expose a public
+  // function on search_path and would not reproduce the failing allocator.
+  await db.pool.query(
+    `CREATE OR REPLACE FUNCTION reserve_payos_order_code(merchant text,runtime_mode text) RETURNS bigint LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'PRIVATE_ALLOCATOR_SQL' USING ERRCODE='42883'; END $$`,
+  );
+  try {
+    await assert.rejects(
+      runWithPerformanceTrace(createPerformanceTrace('audit-checkout-sqlstate'), () =>
+        logged.checkout(product, '101', 'schema-drift'),
+      ),
+      (error: unknown) => (error as { code?: string }).code === '42883',
+    );
+    assert.equal(creates, 0);
+    const diagnostic = records.find((entry) => entry.event === 'payment.database.failed');
+    assert.equal(diagnostic?.sqlState, '42883');
+    assert.equal(diagnostic?.correlationId, 'audit-checkout-sqlstate');
+    assert.equal(diagnostic?.dbQueryFailed, 1);
+    assert.doesNotMatch(JSON.stringify(records), /postgresql:|SELECT |PRIVATE|checksum|PASSWORD/);
+    assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 0);
+  } finally {
+    await db.pool.query(original);
+  }
+});
 test('P15 preflight blocks new QR and outbox survives send failure with owner-bound dedupe', async () => {
   const { token: t } = await token();
   for (const status of [

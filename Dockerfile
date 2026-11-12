@@ -41,6 +41,7 @@ FROM base AS bot
 COPY --from=build --chown=app:app /out/bot/ /app/
 COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
 COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+COPY --from=build --chown=app:app /app/deploy /app/deploy
 USER app
 CMD ["node", "dist/index.js"]
 
@@ -48,6 +49,7 @@ FROM base AS worker
 COPY --from=build --chown=app:app /out/worker/ /app/
 COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
 COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+COPY --from=build --chown=app:app /app/deploy /app/deploy
 USER app
 CMD ["node", "dist/index.js"]
 
@@ -57,6 +59,7 @@ COPY --from=build --chown=app:app /app/apps/admin/.next/static/ /app/apps/admin/
 COPY --from=build --chown=app:app /app/apps/admin/public/ /app/apps/admin/public/
 COPY --from=build --chown=app:app /app/pnpm-workspace.yaml /app/pnpm-workspace.yaml
 COPY --from=build --chown=app:app /app/supabase/migrations /app/supabase/migrations
+COPY --from=build --chown=app:app /app/deploy /app/deploy
 ENV HOSTNAME=0.0.0.0 PORT=3000
 USER app
 CMD ["node", "apps/admin/server.js"]

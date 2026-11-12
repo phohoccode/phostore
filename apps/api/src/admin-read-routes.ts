@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 import { ADMIN_ORDER_FILTER_STATUSES } from '@sumistore/contracts';
@@ -72,6 +72,22 @@ function unavailable(
   return reply.code(503).send({ error: { code: 'ADMIN_DATA_UNAVAILABLE' }, requestId });
 }
 
+export function adminReadDiagnostic(error: unknown): { sqlState?: string } {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? { sqlState: code } : {};
+}
+function logAdminReadFailure(request: FastifyRequest, error: unknown) {
+  request.log.error(
+    {
+      event: 'admin.read.failed',
+      requestId: request.id,
+      route: request.routeOptions.url,
+      ...adminReadDiagnostic(error),
+    },
+    'admin read failed',
+  );
+}
+
 export function registerAdminReadRoutes(app: FastifyInstance, options: AdminReadRouteOptions) {
   app.get('/overview/revenue-timeline', async (request, reply) => {
     const parsed = z
@@ -86,7 +102,8 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
         data: await options.repository.revenueTimeline(parsed.data.range),
         requestId: request.id,
       };
-    } catch {
+    } catch (error) {
+      logAdminReadFailure(request, error);
       return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
     }
   });
@@ -99,7 +116,8 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
     const role = request.adminIdentity?.role === 'owner' ? 'owner' : 'admin';
     try {
       return { data: await options.repository.listOrders(input, role), requestId: request.id };
-    } catch {
+    } catch (error) {
+      logAdminReadFailure(request, error);
       return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
     }
   });
@@ -114,7 +132,8 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
       if (!data)
         return reply.code(404).send({ error: { code: 'ORDER_NOT_FOUND' }, requestId: request.id });
       return { data, requestId: request.id };
-    } catch {
+    } catch (error) {
+      logAdminReadFailure(request, error);
       return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
     }
   });
@@ -137,7 +156,8 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
         data,
         requestId: request.id,
       };
-    } catch {
+    } catch (error) {
+      logAdminReadFailure(request, error);
       return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
     }
   });
@@ -164,7 +184,8 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
           1,
         );
       return { data, requestId: request.id };
-    } catch {
+    } catch (error) {
+      logAdminReadFailure(request, error);
       return reply.code(503).send({ error: { code: 'ADMIN_READ_FAILED' }, requestId: request.id });
     }
   });
@@ -176,6 +197,8 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
     try {
       return { data: await options.repository.overview(range(parsed.data)), requestId: request.id };
     } catch (error) {
+      if (!(error instanceof Error && error.message === 'INVALID_DATE_RANGE'))
+        logAdminReadFailure(request, error);
       return reply
         .code(error instanceof Error && error.message === 'INVALID_DATE_RANGE' ? 400 : 503)
         .send({

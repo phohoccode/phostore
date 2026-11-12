@@ -3,6 +3,7 @@ import {
   SumistoreClient,
   SUPPLIER_ORIGIN,
   SUPPLIER_PATHS,
+  SupplierHttpError,
   type SupplierPurchaseRequest,
 } from './index.js';
 
@@ -96,6 +97,7 @@ export function safeEntitlement(value: string): string {
       (code >= 0x200b && code <= 0x200f) ||
       (code >= 0x202a && code <= 0x202e) ||
       (code >= 0x2066 && code <= 0x2069) ||
+      (code >= 0xd800 && code <= 0xdfff) ||
       (!json && (char === '<' || char === '>'))
     );
   });
@@ -119,6 +121,7 @@ export function safeCredential(value: string): string {
       (code >= 0x200b && code <= 0x200f) ||
       (code >= 0x202a && code <= 0x202e) ||
       (code >= 0x2066 && code <= 0x2069) ||
+      (code >= 0xd800 && code <= 0xdfff) ||
       char === '<' ||
       char === '>'
     );
@@ -150,6 +153,37 @@ function normalizeEntitlementItem(item: EntitlementItem): string {
   if (raw !== undefined && raw !== structured) throw new Error('INCONSISTENT_ENTITLEMENT');
   return safeEntitlement(raw ?? structured);
 }
+/** Validate an already-normalized escrow record without treating it as a provider envelope. */
+export function normalizeCanonicalPurchase(input: PurchaseInput, value: unknown): PurchaseResult {
+  request.parse(input);
+  const parsed = z
+    .object({
+      kind: z.literal('CONFIRMED'),
+      httpStatus: z.union([z.literal(200), z.literal(201)]),
+      supplierOrderCode: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+      items: z.array(z.string()).max(100),
+    })
+    .strict()
+    .safeParse(value);
+  if (
+    !parsed.success ||
+    parsed.data.items.length !== input.quantity ||
+    new Set(parsed.data.items).size !== parsed.data.items.length
+  )
+    return { kind: 'AMBIGUOUS', httpStatus: null, reason: 'INVALID_CANONICAL_EVIDENCE' };
+  try {
+    const items = parsed.data.items.map(safeEntitlement);
+    return {
+      kind: 'CONFIRMED',
+      httpStatus: parsed.data.httpStatus,
+      supplierOrderCode: parsed.data.supplierOrderCode,
+      items,
+    };
+  } catch {
+    return { kind: 'AMBIGUOUS', httpStatus: parsed.data.httpStatus, reason: 'UNSAFE_ENTITLEMENT' };
+  }
+}
+
 export function normalizePurchase(
   input: PurchaseInput,
   status: number,
@@ -277,7 +311,16 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
           reason: supplierReason(result.reason, response.status, response.body),
           evidence: response.body,
         };
-      } catch {
+      } catch (error) {
+        // Keep the bounded, provider-independent classification from the shared
+        // transport. Do not expose response bodies, headers or credentials.
+        if (error instanceof SupplierHttpError) {
+          return {
+            kind: 'AMBIGUOUS',
+            httpStatus: error.status || null,
+            reason: purchaseTransportReason(error.code),
+          };
+        }
         return { kind: 'AMBIGUOUS', httpStatus: null, reason: 'PURCHASE_TIMEOUT_UNKNOWN' };
       }
     }
@@ -324,7 +367,7 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
       } finally {
         reader.releaseLock();
       }
-      const raw = Buffer.concat(chunks).toString('utf8');
+      const raw = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
       const body: unknown = JSON.parse(raw);
       const result = normalizePurchase(input, response.status, body);
       return result.kind === 'CONFIRMED' ? result : { ...result, evidence: body };
@@ -334,6 +377,21 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
   }
   async findHistoricalPurchase(_ref: string) {
     return { kind: 'NOT_SUPPORTED' as const };
+  }
+}
+
+function purchaseTransportReason(code: string): string {
+  switch (code) {
+    case 'circuit_open':
+      return 'SUPPLIER_CIRCUIT_OPEN';
+    case 'response_too_large':
+      return 'SUPPLIER_RESPONSE_TOO_LARGE';
+    case 'invalid_utf8':
+      return 'SUPPLIER_INVALID_ENCODING';
+    case 'purchase_unknown':
+      return 'PURCHASE_TIMEOUT_UNKNOWN';
+    default:
+      return 'SUPPLIER_TRANSPORT_UNKNOWN';
   }
 }
 

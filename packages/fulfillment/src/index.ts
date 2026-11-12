@@ -6,6 +6,7 @@ import { CustomerRepository, type CustomerRepositoryOptions } from '@sumistore/c
 import { encryptUtf8, decryptUtf8 } from '@sumistore/security';
 import {
   FakePartnerPurchaseProvider,
+  normalizeCanonicalPurchase,
   normalizePurchase,
   type PartnerPurchaseProvider,
   type PurchaseInput,
@@ -116,6 +117,19 @@ export class FulfillmentEngine {
   }
   private get phase() {
     return this.options.mode === 'TEST' ? 'P05_TEST' : 'P08_LIVE';
+  }
+  private entitlementFingerprints(items: string[]): string[] {
+    // Both normal purchase and recovery share the same retained-key fences and
+    // global lock order. Rotation must not reset duplicate detection.
+    return [
+      ...new Set(
+        Object.values(this.options.keyring).flatMap((key) =>
+          items.map((item) =>
+            createHmac('sha256', Buffer.from(key, 'base64')).update(item).digest('hex'),
+          ),
+        ),
+      ),
+    ].sort();
   }
   private async tx<T>(fn: (c: PoolClient) => Promise<T>) {
     const c = await this.pool.connect();
@@ -465,13 +479,16 @@ export class FulfillmentEngine {
             `${claim.orderId}:${claim.ownerId}`,
           );
           await c.query(
-            'UPDATE purchase_attempts SET evidence_ciphertext=$2,evidence_nonce=$3,evidence_auth_tag=$4,evidence_key_version=$5 WHERE id=$1',
+            `UPDATE purchase_attempts SET evidence_ciphertext=$2,evidence_nonce=$3,evidence_auth_tag=$4,evidence_key_version=$5,
+              http_status=$6,response_metadata=response_metadata || jsonb_build_object('evidenceFormat',$7::text) WHERE id=$1`,
             [
               claim.attemptId,
               Buffer.from(sealed.ciphertext, 'base64'),
               Buffer.from(sealed.nonce, 'base64'),
               Buffer.from(sealed.authTag, 'base64'),
               sealed.keyVersion,
+              result.httpStatus,
+              result.kind === 'CONFIRMED' ? 'CANONICAL_V1' : 'PROVIDER_RESPONSE',
             ],
           );
         });
@@ -516,23 +533,12 @@ export class FulfillmentEngine {
         // Validate the final presentation before persisting or dispatching a secret.
         if (this.options.mode === 'LIVE') {
           // Keyed fingerprints, not plaintext or dictionary-attackable hashes.
-          for (const item of result.items) {
-            // Rotation must not reset duplicate-entitlement detection. Shared retained keys
-            // fence mixed-version workers; insert in stable order to avoid lock inversion.
-            const fingerprints = [
-              ...new Set(
-                Object.values(this.options.keyring).map((key) =>
-                  createHmac('sha256', Buffer.from(key, 'base64')).update(item).digest('hex'),
-                ),
-              ),
-            ].sort();
-            for (const fingerprint of fingerprints) {
-              const inserted = await c.query(
-                'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING order_id',
-                [fingerprint, claim.orderId],
-              );
-              if (!inserted.rowCount) throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
-            }
+          for (const fingerprint of this.entitlementFingerprints(result.items)) {
+            const inserted = await c.query(
+              'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING order_id',
+              [fingerprint, claim.orderId],
+            );
+            if (!inserted.rowCount) throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
           }
         }
         const parts: DeliveryPart[] =
@@ -580,7 +586,7 @@ export class FulfillmentEngine {
         next === 'FAILED' ? 'PURCHASE_FAILED' : next,
       ]);
       await c.query(
-        'UPDATE purchase_attempts SET outcome=$2,normalized_outcome=$3,http_status=$4,supplier_order_code=$5,finished_at=now(),response_metadata=$6 WHERE id=$1',
+        'UPDATE purchase_attempts SET outcome=$2,normalized_outcome=$3,http_status=$4,supplier_order_code=$5,finished_at=now(),response_metadata=response_metadata || $6::jsonb WHERE id=$1',
         [
           claim.attemptId,
           confirmed ? 'COMPLETED' : next === 'FAILED' ? 'FAILED' : 'UNKNOWN',
@@ -909,7 +915,7 @@ export class FulfillmentEngine {
     return this.tx(async (c) => {
       const rows = (
         await c.query(
-          `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,s.mode,a.id AS attempt_id,a.http_status,a.evidence_ciphertext,a.evidence_nonce,a.evidence_auth_tag,a.evidence_key_version,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
+          `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,s.mode,a.id AS attempt_id,a.http_status,a.response_metadata,a.evidence_ciphertext,a.evidence_nonce,a.evidence_auth_tag,a.evidence_key_version,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
            FROM worker_jobs j
            JOIN supplier_purchases s ON s.order_id=j.aggregate_id
            JOIN purchase_attempts a ON a.supplier_purchase_id=s.id AND a.outcome='UNKNOWN'
@@ -951,7 +957,8 @@ export class FulfillmentEngine {
           row.refund_state !== 'NONE' ||
           row.owner_telegram_snapshot !== row.customer_owner_snapshot ||
           row.owner_telegram_snapshot !== row.telegram_user_id ||
-          row.evidence_key_version !== this.options.currentKeyVersion
+          !row.evidence_key_version ||
+          !this.options.keyring[row.evidence_key_version]
         )
           throw new FulfillmentError('EVIDENCE_RECOVERY_INELIGIBLE');
         let body: unknown;
@@ -979,21 +986,25 @@ export class FulfillmentEngine {
           partnerRef: row.partner_ref,
           unitCostVnd: Number(row.unit_price_snapshot_vnd),
         };
-        const result = normalizePurchase(input, Number(row.http_status), body);
-        if (result.kind !== 'CONFIRMED') throw new FulfillmentError('EVIDENCE_NOT_CONFIRMED');
+        const result =
+          // This marker is written by our escrow transaction, never supplied by
+          // the provider body. Legacy canonical escrow has an internal packaging
+          // rejection reason. Untrusted bodies cannot impersonate normalized evidence.
+          row.response_metadata?.evidenceFormat === 'CANONICAL_V1' ||
+          (row.response_metadata?.reason === 'DELIVERY_PACKAGING_INVALID' &&
+            typeof body === 'object' &&
+            body !== null &&
+            (body as { kind?: unknown }).kind === 'CONFIRMED')
+            ? normalizeCanonicalPurchase(input, body)
+            : normalizePurchase(input, Number(row.http_status), body);
+        if (result.kind !== 'CONFIRMED' || result.httpStatus !== Number(row.http_status))
+          throw new FulfillmentError('EVIDENCE_NOT_CONFIRMED');
         const parts = this.liveParts(
           (await c.query('SELECT * FROM orders WHERE id=$1', [row.order_id])).rows[0]!,
           result.items,
           false,
         );
-        const fingerprints = result.items.map((item) =>
-          createHmac(
-            'sha256',
-            Buffer.from(this.options.keyring[this.options.currentKeyVersion]!, 'base64'),
-          )
-            .update(item)
-            .digest('hex'),
-        );
+        const fingerprints = this.entitlementFingerprints(result.items);
         if (
           (
             await c.query(

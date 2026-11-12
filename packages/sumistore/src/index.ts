@@ -91,7 +91,11 @@ async function readBounded(response: Response, maxBytes: number): Promise<string
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return new TextDecoder().decode(merged);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(merged);
+  } catch {
+    throw new SupplierHttpError(response.status, 'invalid_utf8');
+  }
 }
 
 /** Shared Partner transport. The reviewed purchase provider alone uses purchaseOnce. */

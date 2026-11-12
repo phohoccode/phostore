@@ -1,0 +1,162 @@
+{
+  "event": "purchase.audit.read_only",
+  "inspectedAt": "2026-11-11T18:55:47.267Z",
+  "databaseKind": "supabase_postgres",
+  "targetFingerprint": "41d18091a392ff88",
+  "runtimeContext": {
+    "roleFingerprint": "a942b37ccfaf5a81",
+    "schema": "public",
+    "searchPath": "\"\\$user\", public, extensions"
+  },
+  "cryptoPermissions": [
+    {
+      "schema": "extensions",
+      "can_use_schema": true,
+      "can_execute": true
+    }
+  ],
+  "allocator": [],
+  "permissions": [
+    {
+      "table_name": "payos_code_authority",
+      "present": false,
+      "can_read": null,
+      "can_insert": null,
+      "can_update": null
+    },
+    {
+      "table_name": "payment_intents",
+      "present": true,
+      "can_read": true,
+      "can_insert": true,
+      "can_update": true
+    },
+    {
+      "table_name": "payments",
+      "present": true,
+      "can_read": true,
+      "can_insert": true,
+      "can_update": true
+    },
+    {
+      "table_name": "orders",
+      "present": true,
+      "can_read": true,
+      "can_insert": true,
+      "can_update": true
+    },
+    {
+      "table_name": "fulfillments",
+      "present": true,
+      "can_read": true,
+      "can_insert": true,
+      "can_update": true
+    },
+    {
+      "table_name": "purchase_attempts",
+      "present": true,
+      "can_read": true,
+      "can_insert": true,
+      "can_update": true
+    }
+  ],
+  "migrations": [
+    {
+      "version": "0031",
+      "name": "catalog_sync_env_default"
+    },
+    {
+      "version": "0030",
+      "name": "telegram_navigation_sessions"
+    },
+    {
+      "version": "0029",
+      "name": "catalog_approval_lookup"
+    },
+    {
+      "version": "0028",
+      "name": "p17_resolution_projection"
+    },
+    {
+      "version": "0027",
+      "name": "p17_refund_guards"
+    },
+    {
+      "version": "0026",
+      "name": "p17_order_resolution"
+    },
+    {
+      "version": "0025",
+      "name": "recovery_notification_consumer"
+    },
+    {
+      "version": "0024",
+      "name": "supplier_stock_recovery"
+    }
+  ],
+  "nativeMigrationColumns": [
+    {
+      "column_name": "version",
+      "data_type": "text"
+    },
+    {
+      "column_name": "statements",
+      "data_type": "ARRAY"
+    },
+    {
+      "column_name": "name",
+      "data_type": "text"
+    }
+  ],
+  "requiredColumns": [
+    {
+      "table_name": "payment_intents",
+      "column_name": "attempt_no",
+      "present": false
+    },
+    {
+      "table_name": "payment_intents",
+      "column_name": "superseded_by",
+      "present": false
+    },
+    {
+      "table_name": "payment_intents",
+      "column_name": "cancellation_state",
+      "present": false
+    },
+    {
+      "table_name": "orders",
+      "column_name": "canceled_at",
+      "present": false
+    },
+    {
+      "table_name": "purchase_attempts",
+      "column_name": "evidence_ciphertext",
+      "present": true
+    }
+  ],
+  "orderStates": [
+    {
+      "payment_mode": "LIVE",
+      "payment_state": "PAYMENT_EXPIRED",
+      "purchase_state": "NOT_QUEUED",
+      "fulfillment_state": "NOT_READY",
+      "orders": 2
+    }
+  ],
+  "attemptReasons": [],
+  "deliveryParts": [],
+  "encryptedEvidenceShapes": {
+    "sampledAttempts": 0,
+    "sampleLimit": 100,
+    "counts": {}
+  },
+  "adminOrders": {
+    "status": "UNVERIFIED",
+    "sqlState": "42703"
+  },
+  "adminOverview": {
+    "status": "UNVERIFIED",
+    "sqlState": "42703"
+  }
+}
