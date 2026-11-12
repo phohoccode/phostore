@@ -434,8 +434,12 @@ export class AdminReadRepository {
   }
 
   async overview(query: AdminOverviewQuery): Promise<AdminOverviewDto> {
-    const result = await this.pool.query({
-      text: `
+    // KPI aggregation and the latest supplier snapshot are independent reads.
+    // Running them together keeps the overview latency bounded by the slower
+    // query while preserving the existing two-query contract and DTO mapping.
+    const [result, supplierBalance] = await Promise.all([
+      this.pool.query({
+        text: `
         SELECT count(*)::int AS total,
           count(*) FILTER (WHERE o.payment_state='PAID')::int AS paid,
           count(*) FILTER (WHERE o.fulfillment_state='DELIVERED')::int AS delivered,
@@ -447,8 +451,10 @@ export class AdminReadRepository {
           CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL)>0 THEN sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_amount
         FROM orders o LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
         WHERE o.created_at >= $1::timestamptz AND o.created_at < $2::timestamptz`,
-      values: [query.from, query.to],
-    });
+        values: [query.from, query.to],
+      }),
+      this.wallet(),
+    ]);
     const liveAmount = requiredInteger(result.rows[0].live_amount);
     const estimatedCost = nullableVnd(result.rows[0].estimated_live_cost);
     return {
@@ -466,7 +472,7 @@ export class AdminReadRepository {
       },
       estimatedSupplierCostVnd: estimatedCost,
       estimatedGrossProfitVnd: estimatedCost === null ? null : liveAmount - estimatedCost,
-      supplierBalance: await this.wallet(),
+      supplierBalance,
       workerState: 'UNKNOWN',
       dataUpdatedAt: new Date().toISOString(),
     };
