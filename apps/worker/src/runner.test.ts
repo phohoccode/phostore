@@ -13,6 +13,25 @@ test('runner accepts an explicitly wired purchase handler', () => {
   });
   assert.equal(typeof runner.tick, 'function');
 });
+
+test('disabled runner skips database recovery when no job handler is registered', async () => {
+  let beforeTicks = 0;
+  const runner = createWorkerRunner({
+    pool: {
+      connect: async () => {
+        throw new Error('disabled runner must not open a database connection');
+      },
+    } as never,
+    workerId: 'disabled-worker',
+    handlers: {},
+    beforeTick: async () => {
+      beforeTicks += 1;
+    },
+  });
+
+  assert.equal(await runner.tick(), false);
+  assert.equal(beforeTicks, 1);
+});
 loadEnvFile();
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
 test(

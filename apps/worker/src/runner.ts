@@ -37,9 +37,12 @@ export function createWorkerRunner(options: RunnerOptions) {
   const kinds = Object.keys(options.handlers) as JobKind[];
   async function tick(): Promise<boolean> {
     await options.beforeTick?.();
+    // A disabled worker has no claimable work. Avoid opening a recovery
+    // transaction on every poll while preserving the beforeTick lifecycle
+    // hook used by enabled fulfillment runtimes.
+    if (!kinds.length || controller.signal.aborted) return false;
     await recoverExpiredJobs(options.pool);
     options.onProgress?.(true);
-    if (!kinds.length || controller.signal.aborted) return false;
     const job = await claimJob(
       options.pool,
       options.workerId,
