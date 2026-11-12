@@ -12,6 +12,8 @@ import { AdminWalletInfo } from '@/types/dashboard-view';
 import { supplierWalletView } from '@/lib/supplier-wallet';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 
+const WALLET_SNAPSHOT_POLL_MS = 60_000;
+
 export default function WalletPage() {
   const { handleAuthError, status } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
@@ -42,12 +44,30 @@ export default function WalletPage() {
     [dataProvider, handleAuthError],
   );
 
+  const pollWalletSnapshot = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const dto = await dataProvider.getSupplierWallet({ signal });
+        if (signal?.aborted) return;
+        setWallet(supplierWalletView(dto));
+        setError(null);
+        setIsLoading(false);
+      } catch (err: unknown) {
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (handleAuthError(err)) return;
+        // Keep the current card visible when a background snapshot read fails.
+      }
+    },
+    [dataProvider, handleAuthError],
+  );
+
   const refreshWallet = async () => {
     if (refreshPending.current) return;
     refreshPending.current = true;
     setIsRefreshing(true);
     try {
       setWallet(supplierWalletView(await dataProvider.refreshSupplierWallet()));
+      setError(null);
     } catch (err: unknown) {
       if (handleAuthError(err)) return;
       const message = friendlyError(err);
@@ -72,10 +92,15 @@ export default function WalletPage() {
     if (status !== 'authenticated') return;
     const controller = new AbortController();
     fetchWallet(controller.signal);
+    const timer = window.setInterval(
+      () => void pollWalletSnapshot(controller.signal),
+      WALLET_SNAPSHOT_POLL_MS,
+    );
     return () => {
       controller.abort();
+      window.clearInterval(timer);
     };
-  }, [fetchWallet, status]);
+  }, [fetchWallet, pollWalletSnapshot, status]);
 
   return (
     <AdminShell

@@ -69,8 +69,16 @@ export function createCatalogScheduler(options: SchedulerOptions) {
           "SELECT max(completed_at) AS at FROM catalog_sync_runs WHERE kind='FULL' AND status='SUCCEEDED'",
         )
       ).rows[0]?.at;
+      const lastBalanceSuccess = (
+        await client.query(
+          "SELECT max(completed_at) AS at FROM catalog_sync_runs WHERE kind='BALANCE' AND status='SUCCEEDED'",
+        )
+      ).rows[0]?.at;
       const lastSuccessAt = lastSuccess ? new Date(lastSuccess).toISOString() : null;
       let next = previous.nextRunAt ? new Date(previous.nextRunAt).getTime() : 0;
+      let nextBalance = previous.nextBalanceRunAt
+        ? new Date(previous.nextBalanceRunAt).getTime()
+        : 0;
       const changed = previous.appliedIntervalSeconds !== seconds;
       let status =
         seconds === 0
@@ -114,7 +122,35 @@ export function createCatalogScheduler(options: SchedulerOptions) {
           // Coalesce missed slots; even failures wait one complete interval.
           next = now + seconds * 1000;
         }
-      } else next = 0;
+        if (!nextBalance || changed)
+          nextBalance = lastBalanceSuccess
+            ? Math.max(now, new Date(lastBalanceSuccess).getTime() + seconds * 1000)
+            : now;
+        if (now >= nextBalance) {
+          const catalogJob = (
+            await client.query(
+              "SELECT 1 FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING') LIMIT 1",
+            )
+          ).rowCount;
+          if (!catalogJob) {
+            try {
+              await options.sync.start(
+                { kind: 'BALANCE', trigger: 'scheduled' },
+                'system:catalog-scheduler',
+              );
+              previous.lastBalanceEnqueuedAt = new Date(now).toISOString();
+            } catch (error) {
+              if (!(error instanceof CatalogError && error.code === 'SYNC_ALREADY_RUNNING'))
+                throw error;
+            }
+            // Coalesce missed slots; a queued/running catalog job gets its own turn first.
+            nextBalance = now + seconds * 1000;
+          }
+        }
+      } else {
+        next = 0;
+        nextBalance = 0;
+      }
       await client.query(
         `INSERT INTO settings(key,value) VALUES('catalog_sync_scheduler',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()`,
         [
@@ -122,12 +158,14 @@ export function createCatalogScheduler(options: SchedulerOptions) {
             status,
             lastError,
             nextRunAt: next ? new Date(next).toISOString() : null,
+            nextBalanceRunAt: nextBalance ? new Date(nextBalance).toISOString() : null,
             lastHeartbeatAt: new Date(now).toISOString(),
             lastSuccessAt,
             lastRunStatus: latest?.status ?? null,
             appliedIntervalSeconds: seconds,
             configSource: deploymentManaged ? 'env' : 'admin',
             lastEnqueuedAt: previous.lastEnqueuedAt ?? null,
+            lastBalanceEnqueuedAt: previous.lastBalanceEnqueuedAt ?? null,
           }),
         ],
       );

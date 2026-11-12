@@ -91,9 +91,40 @@ test('enabled scheduler enqueues one startup job, preserves trigger and disables
   await scheduler.stop();
 });
 
+test('enabled scheduler enqueues a balance job after the catalog job is free', async () => {
+  await db.pool.query(
+    "DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs; DELETE FROM settings WHERE key='catalog_sync_scheduler'; UPDATE settings SET value='{\"seconds\":300}',updated_by=NULL WHERE key='catalog_sync_interval_seconds'",
+  );
+  const sync = new CatalogSync(db.pool, source, policy, true);
+  const scheduler = createCatalogScheduler({
+    pool: db.pool,
+    sync,
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
+    now: () => 4_000_000,
+  });
+
+  await scheduler.tick();
+  await db.pool.query(
+    "UPDATE worker_jobs SET state='SUCCEEDED' WHERE kind='CATALOG_SYNC'; UPDATE catalog_sync_runs SET status='SUCCEEDED',completed_at=clock_timestamp() WHERE kind='FULL'",
+  );
+  await scheduler.tick();
+
+  const queued = (
+    await db.pool.query(
+      "SELECT payload FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state='QUEUED' ORDER BY created_at DESC LIMIT 1",
+    )
+  ).rows[0];
+  assert.equal(queued?.payload?.input?.kind, 'BALANCE');
+  await scheduler.stop();
+});
+
 test('two scheduler instances coalesce through the database advisory lock', async () => {
   await db.pool.query(
-    "DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs; UPDATE settings SET value='{\"seconds\":300}' WHERE key='catalog_sync_interval_seconds'",
+    "DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs; DELETE FROM settings WHERE key='catalog_sync_scheduler'; UPDATE settings SET value='{\"seconds\":300}' WHERE key='catalog_sync_interval_seconds'",
   );
   const make = () =>
     createCatalogScheduler({
