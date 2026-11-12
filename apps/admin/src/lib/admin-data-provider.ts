@@ -16,6 +16,8 @@ import type {
   AdminOrderPage,
   AdminOrderDetail,
   AdminOrderResolutionDto,
+  RefundAdminAction,
+  RefundAdminActionInput,
   AdminCustomerPage,
   AdminCustomerDetail,
   AdminOverviewDto,
@@ -180,8 +182,8 @@ export interface AdminDataProvider {
   getOrderResolution(id: string, options?: RequestOptions): Promise<AdminOrderResolutionDto>;
   updateOrderResolution(
     id: string,
-    action: 'REVIEW' | 'PENDING_CONFIRMATION' | 'REFUNDED' | 'REJECTED',
-    input: { revision: number; reference?: string; hash?: string },
+    action: RefundAdminAction,
+    input: RefundAdminActionInput & { revision: number },
     options?: RequestOptions,
   ): Promise<AdminOrderResolutionDto>;
 
@@ -552,8 +554,8 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   async updateOrderResolution(
     id: string,
-    action: 'REVIEW' | 'PENDING_CONFIRMATION' | 'REFUNDED' | 'REJECTED',
-    input: { revision: number; reference?: string; hash?: string },
+    action: RefundAdminAction,
+    input: RefundAdminActionInput & { revision: number },
     options?: RequestOptions,
   ): Promise<AdminOrderResolutionDto> {
     return this.fetchApi<AdminOrderResolutionDto>(

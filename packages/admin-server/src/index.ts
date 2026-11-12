@@ -25,6 +25,7 @@ import type {
   PaymentPage,
   PaymentStatus,
   AdminOrderResolutionDto,
+  RefundAdminActionInput,
 } from '@sumistore/contracts';
 import {
   createPerformanceTrace,
@@ -131,7 +132,7 @@ const safePathSegment = (value: string, label: string) => {
   return value;
 };
 const safeResolutionAction = (value: string) => {
-  if (!['REVIEW', 'PENDING_CONFIRMATION', 'REFUNDED', 'REJECTED'].includes(value))
+  if (!['REVIEW', 'RECONCILE', 'PENDING_CONFIRMATION', 'REFUNDED', 'REJECTED', 'RECORD_MANUAL_REFUND'].includes(value))
     throw new AdminServerApiError('INVALID_RESOLUTION_ACTION', 400, null);
   return value;
 };
@@ -481,7 +482,7 @@ export class AdminServerClient {
   async updateOrderResolution(
     id: string,
     action: string,
-    input: { revision: number; reference?: string; hash?: string },
+    input: RefundAdminActionInput & { revision: number },
   ): Promise<AdminOrderResolutionDto> {
     return this.request(
       'POST',

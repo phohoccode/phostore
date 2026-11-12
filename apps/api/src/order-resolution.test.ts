@@ -205,7 +205,7 @@ test('P17 expired dispatch leases block recording and concurrent Owners commit o
     }
     const results = await Promise.allSettled([
       service.ownerAction(fixture.orderId, 'PENDING_CONFIRMATION', 'owner-a', 2, evidence),
-      service.ownerAction(fixture.orderId, 'REJECTED', 'owner-b', 2),
+      service.ownerAction(fixture.orderId, 'REJECTED', 'owner-b', 2, undefined, { reason: 'Customer selected delivery after review' }),
     ]);
     assert.equal(results.filter((r) => r.status === 'fulfilled').length, 1);
     const failed = results.find((r) => r.status === 'rejected');

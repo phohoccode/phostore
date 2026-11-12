@@ -92,6 +92,23 @@ export type OrderResolutionState =
   | 'REFUND_REQUESTED' | 'REFUND_REVIEW' | 'REFUND_PENDING_CONFIRMATION'
   | 'REFUNDED' | 'RESOLVED_DELIVERED';
 export type RefundRequestStatus = 'REQUESTED' | 'REVIEW' | 'PENDING_CONFIRMATION' | 'REFUNDED' | 'REJECTED';
+export type RefundAdminAction = 'REVIEW' | 'RECONCILE' | 'PENDING_CONFIRMATION' | 'RECORD_MANUAL_REFUND' | 'REFUNDED' | 'REJECTED';
+export type RefundAdminActionInput = {
+  revision: number;
+  reference?: string | undefined;
+  hash?: string | undefined;
+  reason?: string | undefined;
+  amountVnd?: number | undefined;
+  method?: 'BANK_TRANSFER' | undefined;
+  transferredAt?: string | undefined;
+  confirmedTransferred?: boolean | undefined;
+};
+export type RefundActionCapability = {
+  enabled: boolean;
+  reason: string | null;
+  requiresConfirmation: boolean;
+  requiredFields: Array<keyof RefundAdminActionInput>;
+};
 export type AdminOrderResolutionDto = {
   orderId: string;
   publicCode: string;
@@ -107,13 +124,16 @@ export type AdminOrderResolutionDto = {
   fulfillmentState: string;
   refundState: 'NONE' | 'REFUND_PENDING' | 'REFUNDED';
   resolutionState: OrderResolutionState;
-  refundRequest: { id: string; status: RefundRequestStatus; amountVnd: number; createdAt: string; updatedAt: string } | null;
+  refundRequest: { id: string; status: RefundRequestStatus; amountVnd: number; rejectionReason?: string | null; createdAt: string; updatedAt: string } | null;
   canRequestRefund: boolean;
   canReview: boolean;
   canRecordRefund: boolean;
   canVerifyRefund: boolean;
+  refundActions?: Record<RefundAdminAction, RefundActionCapability>;
+  nextStep?: string | null;
+  refundEvidence?: { manualTransferRecorded: boolean; providerVerificationAvailable: boolean; supplierLookupSupported: false };
   needsAttention: boolean;
-  timeline: Array<{ action: string; actor: string | null; createdAt: string }>;
+  timeline: Array<{ action: string; actor: string | null; createdAt: string; note?: string | null; referenceHash?: string | null }>;
   revision: number | null;
   lastUpdatedAt: string;
   recoveryNotice: { event: string; state: string; updatedAt: string } | null;

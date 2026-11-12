@@ -21,6 +21,7 @@ const eligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
     OR (n.event='P17_REFUND_REVIEW' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REVIEW'))
     OR (n.event='P17_REFUND_PENDING_CONFIRMATION' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='PENDING_CONFIRMATION'))
     OR (n.event='P17_REFUND_REJECTED' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REJECTED'))
+    OR (n.event='P17_REFUND_REFUNDED' AND EXISTS(SELECT 1 FROM refund_requests rr WHERE rr.order_id=o.id AND rr.status='REFUNDED'))
   )
   AND EXISTS(
     SELECT 1 FROM payment_intents i JOIN payments p ON p.id=i.payment_id AND p.order_id=i.order_id
@@ -50,6 +51,7 @@ type Notice = {
   reasonCode: string;
   attempts: number;
   leaseToken: string;
+  rejectionReason?: string;
 };
 
 const safeText = (value: unknown, max: number) =>
@@ -73,7 +75,7 @@ const safeTitle = (value: unknown) => {
 };
 
 export function recoveryNotificationText(
-  notice: Pick<Notice, 'publicCode' | 'title' | 'reasonCode'>,
+  notice: Pick<Notice, 'publicCode' | 'title' | 'reasonCode' | 'rejectionReason'>,
   support = BOT_SUPPORT_TEXT,
 ) {
   const confirmedOutOfStock = [
@@ -86,6 +88,7 @@ export function recoveryNotificationText(
     REFUND_REVIEW: 'Cửa hàng đang xem xét yêu cầu hoàn tiền. Chưa xác nhận tiền đã hoàn lại.',
     REFUND_PENDING_CONFIRMATION: 'Khoản hoàn đang chờ xác minh. Chưa xác nhận hoàn tiền thành công.',
     REFUND_REJECTED: 'Yêu cầu hoàn tiền chưa được chấp thuận. Vui lòng liên hệ hỗ trợ để được giải thích.',
+    REFUND_REFUNDED: 'Khoản hoàn tiền đã được xác minh và ghi nhận thành công. Vui lòng kiểm tra tài khoản nhận tiền.',
   };
   const refundUpdate = refundUpdates[notice.reasonCode];
   return [
@@ -100,6 +103,7 @@ export function recoveryNotificationText(
       : confirmedOutOfStock
       ? 'Nhà cung cấp hiện hết hàng. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.'
       : 'Nhà cung cấp chưa xác nhận khả năng cung cấp. Đơn hàng đã thanh toán nhưng chưa giao; kết quả mua hàng chưa được xác minh. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.'),
+    ...(notice.reasonCode === 'REFUND_REJECTED' && notice.rejectionReason ? [`Lý do: ${safeText(notice.rejectionReason, 500)}`] : []),
     '',
     'Bạn không cần thanh toán thêm.',
     safeText(support, 600),
@@ -211,7 +215,7 @@ export class RecoveryNotificationConsumer {
     await this.pool.query(
       `UPDATE recovery_notifications n SET state='FAILED',last_error_code='STALE_REFUND_STATUS'
        FROM refund_requests r WHERE n.order_id=r.order_id AND n.state='PENDING'
-         AND n.event IN ('P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED')
+         AND n.event IN ('P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED')
          AND n.event <> 'P17_REFUND_' || r.status`,
     );
     await this.pool.query(
@@ -222,10 +226,11 @@ export class RecoveryNotificationConsumer {
     const result = await this.pool.query(
       `WITH candidate AS (
         SELECT n.id, o.id AS order_id, o.public_code, o.product_title_snapshot,
-               o.owner_telegram_snapshot, n.reason_code
+               o.owner_telegram_snapshot, n.reason_code,
+               (SELECT rr.rejection_reason FROM refund_requests rr WHERE rr.order_id=o.id) AS rejection_reason
         FROM recovery_notifications n
         JOIN orders o ON o.id=n.order_id JOIN customers c ON c.id=o.customer_id
-          WHERE n.state='PENDING' AND n.event IN ('PAID_RECOVERY','P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED') AND n.next_attempt_at<=now() AND n.attempts<$1
+          WHERE n.state='PENDING' AND n.event IN ('PAID_RECOVERY','P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED') AND n.next_attempt_at<=now() AND n.attempts<$1
           AND ${eligibility}
         ORDER BY n.created_at,n.id FOR UPDATE OF n SKIP LOCKED LIMIT 1
       )
@@ -234,7 +239,7 @@ export class RecoveryNotificationConsumer {
         lease_expires_at=now()+make_interval(secs=>$3),attempts=n.attempts+1
       FROM candidate c WHERE n.id=c.id
       RETURNING c.id,c.order_id,c.reason_code,n.attempts,c.public_code,c.product_title_snapshot,
-        c.owner_telegram_snapshot`,
+        c.owner_telegram_snapshot,c.rejection_reason`,
       [this.maxAttempts, leaseToken, this.leaseSeconds],
     );
     const row = result.rows[0];
@@ -248,6 +253,7 @@ export class RecoveryNotificationConsumer {
       reasonCode: String(row.reason_code),
       attempts: Number(row.attempts),
       leaseToken,
+      ...(row.rejection_reason ? { rejectionReason: String(row.rejection_reason) } : {}),
     };
   }
 

@@ -227,7 +227,7 @@ test('P17 simultaneous delivery claim and Owner refund recording serialize on th
     if (delivery.value) {
       assert.equal(refund.status, 'rejected');
       if (refund.status === 'rejected')
-        assert.match(refund.reason.code, /^REFUND_(OUTCOME_UNCERTAIN|DELIVERY_CONFLICT)$/);
+        assert.match(refund.reason.code, /^REFUND_(OUTCOME_UNCERTAIN|DELIVERY_CONFLICT|SUPPLIER_UNCERTAIN)$/);
       await engine.processDelivery(delivery.value);
       const final = await service.get(fixture.orderId);
       assert.equal(final!.fulfillmentState, 'DELIVERED');

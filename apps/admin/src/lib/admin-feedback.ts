@@ -229,6 +229,18 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
     return 'Trạng thái đơn hàng không hợp lệ cho thao tác xử lý hoàn tiền này.';
   if (e.code === 'REFUND_EVIDENCE_REQUIRED')
     return 'Cần nhập đầy đủ mã tham chiếu giao dịch và mã băm SHA-256 chứng từ.';
+  if (e.code === 'REFUND_MANUAL_EVIDENCE_REQUIRED')
+    return 'Cần nhập đúng số tiền, phương thức, thời điểm, chứng từ, ghi chú và xác nhận đã chuyển tiền.';
+  if (e.code === 'REFUND_REASON_REQUIRED')
+    return 'Cần nhập lý do xử lý hoàn tiền cụ thể.';
+  if (e.code === 'REFUND_SUPPLIER_UNCERTAIN')
+    return 'Nhà cung cấp hoặc quyền sở hữu hàng chưa được đối soát. Hãy ghi nhận kết quả đối soát trước khi hoàn tiền.';
+  if (e.code === 'REFUND_PROVIDER_UNVERIFIED')
+    return 'Chưa có kênh xác minh độc lập từ ngân hàng/đối tác; chưa thể chốt đã hoàn tiền.';
+  if (e.code === 'REFUND_REFERENCE_ALREADY_USED')
+    return 'Mã tham chiếu này đã được dùng cho một yêu cầu khác.';
+  if (e.code === 'REFUND_EVIDENCE_IMMUTABLE')
+    return 'Chứng từ đã lưu không thể thay đổi. Cần dùng đúng mã tham chiếu và mã băm của yêu cầu đang chờ xác minh.';
   if (e.code === 'EVIDENCE_PAIR_REQUIRED')
     return 'Cần nhập đủ cả cặp mã tham chiếu và mã băm SHA-256 chứng từ.';
   if (e.code === 'REFUND_NOT_ELIGIBLE') return 'Đơn hàng không đủ điều kiện xử lý hoàn tiền.';

@@ -6,7 +6,7 @@ import {
   AdminSessionSecurityError,
 } from '@sumistore/admin-server';
 import type { CatalogSyncInput, CatalogProductPatch } from '@/lib/admin-data-provider';
-import type { AdminSettingsPatch } from '@sumistore/contracts';
+import type { AdminSettingsPatch, RefundAdminActionInput } from '@sumistore/contracts';
 import {
   authenticateAndEstablishSession,
   getAdminSessionManager,
@@ -559,14 +559,14 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       return successResponse(data, requestId);
     }
     if (path.length === 3 && path[0] === 'order-resolutions') {
-      if (!uuidPattern.test(path[1]) || !['REVIEW','PENDING_CONFIRMATION','REFUNDED','REJECTED'].includes(path[2])) return errorResponse(400, 'INVALID_RESOLUTION_ACTION', requestId);
+      if (!uuidPattern.test(path[1]) || !['REVIEW','RECONCILE','PENDING_CONFIRMATION','REFUNDED','REJECTED','RECORD_MANUAL_REFUND'].includes(path[2])) return errorResponse(400, 'INVALID_RESOLUTION_ACTION', requestId);
       const contentType = request.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = await request.json().catch(() => null);
       if (!body || typeof body !== 'object' || Array.isArray(body)) return errorResponse(400, 'INVALID_BODY', requestId);
       const keys = Object.keys(body as Record<string, unknown>);
-      if (keys.some((key) => !['revision', 'reference', 'hash'].includes(key))) return errorResponse(400, 'INVALID_BODY', requestId);
-      return successResponse(await client.updateOrderResolution(path[1], path[2], body as { revision: number; reference?: string; hash?: string }), requestId);
+      if (keys.some((key) => !['revision', 'reference', 'hash', 'reason', 'amountVnd', 'method', 'transferredAt', 'confirmedTransferred'].includes(key))) return errorResponse(400, 'INVALID_BODY', requestId);
+      return successResponse(await client.updateOrderResolution(path[1], path[2], body as RefundAdminActionInput & { revision: number }), requestId);
     }
 
     return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);

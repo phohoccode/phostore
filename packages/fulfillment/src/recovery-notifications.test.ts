@@ -111,8 +111,8 @@ test('P17 review, pending confirmation and rejection reuse the outbox without du
     assert.equal(await consumer.tick(), false);
   }
   const rejectedFixture = await isolatedLivePaidFixture(db.pool, 1);
-  await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd,status)
-    SELECT id,owner_telegram_snapshot,total_snapshot_vnd,'REJECTED' FROM orders WHERE id=$1`, [rejectedFixture.orderId]);
+  await db.pool.query(`INSERT INTO refund_requests(order_id,owner_telegram_snapshot,amount_vnd,status,rejection_reason)
+    SELECT id,owner_telegram_snapshot,total_snapshot_vnd,'REJECTED','Customer selected delivery' FROM orders WHERE id=$1`, [rejectedFixture.orderId]);
   await db.pool.query(`INSERT INTO recovery_notifications(order_id,event,reason_code) VALUES($1,'P17_REFUND_REJECTED','REFUND_REJECTED')`, [rejectedFixture.orderId]);
   assert.equal(await consumer.tick(), true);
   assert.match(transport.sent.at(-1)!.text, /chưa được chấp thuận/);

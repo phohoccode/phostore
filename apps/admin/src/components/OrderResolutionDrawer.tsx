@@ -83,10 +83,19 @@ export function OrderResolutionDrawer({
   const [showEvidenceForm, setShowEvidenceForm] = useState(false);
   const [evidenceReference, setEvidenceReference] = useState('');
   const [evidenceHash, setEvidenceHash] = useState('');
+  const [manualAmount, setManualAmount] = useState('');
+  const [manualTransferredAt, setManualTransferredAt] = useState('');
+  const [manualReason, setManualReason] = useState('');
+  const [manualConfirmed, setManualConfirmed] = useState(false);
+  const [showReconcileForm, setShowReconcileForm] = useState(false);
+  const [reconcileReason, setReconcileReason] = useState('');
+  const [reconcileReference, setReconcileReference] = useState('');
+  const [reconcileHash, setReconcileHash] = useState('');
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
 
   // Rejection modal
   const [showRejectConfirm, setShowRejectConfirm] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
 
   // Verification modal
   const [showVerifyConfirm, setShowVerifyConfirm] = useState(false);
@@ -136,11 +145,14 @@ export function OrderResolutionDrawer({
       fetchDetail(controller.signal);
       setShowEvidenceForm(false);
       setShowRejectConfirm(false);
+      setRejectReason('');
       setShowVerifyConfirm(false);
       setConfirmRetryDelivery(false);
       setActionError(null);
       setEvidenceReference('');
       setEvidenceHash('');
+      setManualAmount(''); setManualTransferredAt(''); setManualReason(''); setManualConfirmed(false);
+      setShowReconcileForm(false); setReconcileReason(''); setReconcileReference(''); setReconcileHash('');
       setEvidenceError(null);
       return () => controller.abort();
     } else {
@@ -165,6 +177,18 @@ export function OrderResolutionDrawer({
   };
 
   const isOwner = user?.role === 'OWNER';
+
+  const handleReconcile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (actionLock.current || !isOwner || !resolution || resolution.revision == null) return;
+    actionLock.current = true; setActionLoading('reconcile'); setActionError(null);
+    try {
+      const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'RECONCILE', { revision: resolution.revision, reason: reconcileReason.trim(), reference: reconcileReference.trim(), hash: reconcileHash.trim().toLowerCase() });
+      setResolution(updated); setShowReconcileForm(false); onResolutionUpdated?.(resolution.orderId);
+    } catch (err) {
+      if (!handleAuthError(err)) setActionError(friendlyError(err));
+    } finally { actionLock.current = false; setActionLoading(null); }
+  };
 
   // 1. Action: Review (Move to REVIEW)
   const handleReview = async () => {
@@ -198,6 +222,7 @@ export function OrderResolutionDrawer({
     try {
       const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'REJECTED', {
         revision: resolution.revision,
+        reason: rejectReason.trim(),
       });
       setResolution(updated);
       setShowRejectConfirm(false);
@@ -231,6 +256,9 @@ export function OrderResolutionDrawer({
       return;
     }
 
+    if (!manualReason.trim() || !manualTransferredAt || !manualConfirmed || Number(manualAmount) !== resolution?.refundRequest?.amountVnd) {
+      setEvidenceError('Cần nhập đúng số tiền, thời điểm, ghi chú và xác nhận đã chuyển tiền.'); return;
+    }
     if (actionLock.current || !resolution || !isOwner || resolution.revision == null) return;
     actionLock.current = true;
     setActionLoading('record-pending');
@@ -238,11 +266,12 @@ export function OrderResolutionDrawer({
     try {
       const updated = await dataProvider.updateOrderResolution(
         resolution.orderId,
-        'PENDING_CONFIRMATION',
+        'RECORD_MANUAL_REFUND',
         {
           revision: resolution.revision,
           reference: ref,
           hash: hash.toLowerCase(),
+          amountVnd: Number(manualAmount), method: 'BANK_TRANSFER', transferredAt: new Date(manualTransferredAt).toISOString(), reason: manualReason.trim(), confirmedTransferred: manualConfirmed,
         },
       );
       setResolution(updated);
@@ -372,7 +401,8 @@ export function OrderResolutionDrawer({
       label="Xử lý đơn hàng & hoàn tiền"
       onClose={onClose}
       onEscape={() => {
-        if (showEvidenceForm) setShowEvidenceForm(false);
+        if (showReconcileForm) setShowReconcileForm(false);
+        else if (showEvidenceForm) setShowEvidenceForm(false);
         else if (showRejectConfirm) setShowRejectConfirm(false);
         else if (showVerifyConfirm) setShowVerifyConfirm(false);
         else if (confirmRetryDelivery) setConfirmRetryDelivery(false);
@@ -662,6 +692,23 @@ export function OrderResolutionDrawer({
                 )}
 
                 {/* Form Ghi nhận chứng từ hoàn tiền (PENDING_CONFIRMATION) */}
+                {resolution.nextStep === 'RECONCILE_SUPPLIER' && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="status">
+                    Cần đối soát nguồn: kiểm tra lịch sử mua và bằng chứng giao trong Vận hành đơn; liên hệ nhà cung cấp để xác nhận giao dịch, tiền đã trừ và quyền sở hữu hàng. Chưa có API tra cứu nguồn được xác minh. Ghi nhận bằng chứng bên dưới sẽ lưu lịch sử, chưa mở khóa hoàn tiền.
+                  </div>
+                )}
+                {resolution.nextStep === 'WAIT_PROVIDER_VERIFICATION' && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900" role="status">Chứng từ đã được lưu. Chưa cấu hình kênh xác minh độc lập từ ngân hàng; yêu cầu tiếp tục chờ xác minh.</p>
+                )}
+                {showReconcileForm && (
+                  <form onSubmit={handleReconcile} className="rounded-xl border border-slate-200 p-4 space-y-3">
+                    <h4 className="text-xs font-bold">Ghi nhận đối soát nguồn</h4>
+                    <label className="block text-xs">Kết quả/việc cần xử lý tiếp *<textarea required minLength={3} maxLength={500} value={reconcileReason} onChange={(e) => setReconcileReason(e.target.value)} className="block w-full border rounded-xl p-2" /></label>
+                    <label className="block text-xs">Mã hồ sơ/chứng từ đã che thông tin nhạy cảm *<input required maxLength={160} value={reconcileReference} onChange={(e) => setReconcileReference(e.target.value)} className="block w-full border rounded-xl p-2" /></label>
+                    <label className="block text-xs">SHA-256 chứng từ *<input required pattern="[a-fA-F0-9]{64}" value={reconcileHash} onChange={(e) => setReconcileHash(e.target.value)} className="block w-full border rounded-xl p-2" /></label>
+                    <button type="submit" disabled={actionLoading !== null} className="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs disabled:opacity-50">{actionLoading === 'reconcile' ? 'Đang lưu…' : 'Lưu ghi nhận đối soát'}</button>
+                  </form>
+                )}
                 {showEvidenceForm && (
                   <form
                     onSubmit={handleRecordEvidence}
@@ -697,13 +744,23 @@ export function OrderResolutionDrawer({
                       <input
                         type="text"
                         disabled
-                        value={formatCurrencyVnd(
-                          resolution.refundRequest?.amountVnd ?? verifiedCapturedAmount,
-                          'Chưa xác minh',
-                        )}
+                        value={formatCurrencyVnd(resolution.refundRequest?.amountVnd ?? verifiedCapturedAmount, 'Chưa xác minh')}
                         className="w-full px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-not-allowed"
                       />
                     </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">Số tiền đã chuyển (VND): *</label>
+                      <input type="number" min="1" value={manualAmount} onChange={(e) => setManualAmount(e.target.value)} className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">Thời điểm chuyển khoản: *</label>
+                      <input type="datetime-local" value={manualTransferredAt} onChange={(e) => setManualTransferredAt(e.target.value)} className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs" />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">Ghi chú/chứng cứ đối soát: *</label>
+                      <textarea value={manualReason} onChange={(e) => setManualReason(e.target.value)} maxLength={500} className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs" rows={2} />
+                    </div>
+                    <label className="flex items-start gap-2 text-[11px] text-slate-700"><input type="checkbox" checked={manualConfirmed} onChange={(e) => setManualConfirmed(e.target.checked)} /> Tôi xác nhận tiền đã chuyển thật và thông tin trên khớp chứng từ ngân hàng.</label>
 
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">
@@ -737,7 +794,7 @@ export function OrderResolutionDrawer({
                     </div>
 
                     {evidenceError && (
-                      <p className="text-xs text-rose-600 font-medium">{evidenceError}</p>
+                      <p role="alert" className="text-xs text-rose-600 font-medium">{evidenceError}</p>
                     )}
 
                     <div className="flex items-center justify-end gap-2 pt-2 border-t border-brand-100">
@@ -771,8 +828,9 @@ export function OrderResolutionDrawer({
                     </div>
                     <p className="text-xs text-slate-700 leading-relaxed">
                       Yêu cầu hoàn tiền sẽ bị từ chối và thông báo đến khách hàng. Thao tác này
-                      không thể hoàn tác nếu không tạo yêu cầu mới.
+                      cần được xem xét kỹ; yêu cầu hiện tại không thể mở lại qua thao tác này.
                     </p>
+                    <textarea value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} maxLength={500} placeholder="Lý do cụ thể (bắt buộc)" className="w-full px-3 py-2 rounded-xl border border-rose-200 text-xs" />
                     <div className="flex items-center justify-end gap-2 pt-1">
                       <button
                         type="button"
@@ -783,7 +841,7 @@ export function OrderResolutionDrawer({
                       </button>
                       <button
                         type="button"
-                        disabled={actionLoading !== null}
+                        disabled={actionLoading !== null || rejectReason.trim().length < 3}
                         onClick={handleReject}
                         className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50 inline-flex items-center gap-1"
                       >
@@ -843,6 +901,10 @@ export function OrderResolutionDrawer({
                       label:
                         event.action === 'REQUESTED'
                           ? 'Khách gửi yêu cầu hoàn tiền'
+                          : event.action === 'RECONCILE'
+                            ? 'Ghi nhận đối soát nguồn'
+                          : event.action === 'RECORD_MANUAL_REFUND'
+                            ? 'Lưu chứng từ chuyển khoản (chờ xác minh)'
                           : event.action === 'REVIEW'
                             ? 'Admin tiếp nhận xem xét'
                             : event.action === 'PENDING_CONFIRMATION'
@@ -862,6 +924,8 @@ export function OrderResolutionDrawer({
                               ? 'current'
                               : 'completed',
                       actor: event.actor ?? null,
+                      note: event.note,
+                      referenceHash: event.referenceHash,
                     }))}
                     emptyMessage="Chưa có sự kiện xử lý nào được ghi nhận."
                   />
@@ -924,6 +988,9 @@ export function OrderResolutionDrawer({
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
+                {resolution?.refundActions?.RECONCILE.enabled && isOwner && !showReconcileForm && (
+                  <button type="button" onClick={() => setShowReconcileForm(true)} disabled={actionLoading !== null} className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold disabled:opacity-50">Ghi nhận đối soát</button>
+                )}
                 {/* Action: REVIEW */}
                 {resolution?.canReview && isOwner && (
                   <>
@@ -938,19 +1005,14 @@ export function OrderResolutionDrawer({
                       )}
                       <span>Tiếp nhận xem xét</span>
                     </button>
-                    <button
-                      type="button"
-                      disabled={actionLoading !== null}
-                      onClick={() => setShowRejectConfirm(true)}
-                      className="px-3 py-1.5 rounded-xl border border-rose-300 bg-white hover:bg-rose-50 text-rose-700 font-semibold inline-flex items-center gap-1 transition-colors shadow-xs disabled:opacity-50"
-                    >
-                      <span>Từ chối hoàn</span>
-                    </button>
                   </>
                 )}
 
                 {/* Action: RECORD PENDING CONFIRMATION */}
-                {resolution?.canRecordRefund && isOwner && !showEvidenceForm && (
+                {resolution?.refundActions?.REJECTED.enabled && isOwner && !showRejectConfirm && (
+                  <button type="button" disabled={actionLoading !== null} onClick={() => setShowRejectConfirm(true)} className="px-3 py-1.5 rounded-xl border border-rose-300 bg-white text-rose-700 font-semibold disabled:opacity-50">Từ chối hoàn</button>
+                )}
+                {resolution?.refundActions?.RECORD_MANUAL_REFUND.enabled && isOwner && !showEvidenceForm && (
                   <button
                     type="button"
                     disabled={actionLoading !== null}
@@ -958,7 +1020,7 @@ export function OrderResolutionDrawer({
                     className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
                   >
                     <FileCheck2 className="w-3.5 h-3.5" />
-                    <span>Ghi nhận hoàn đang xử lý</span>
+                    <span>Ghi nhận hoàn thủ công</span>
                   </button>
                 )}
 
