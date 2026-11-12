@@ -4,6 +4,7 @@ import React from 'react';
 import { Send, CheckCircle2, AlertCircle, HelpCircle, Loader2, RefreshCw } from 'lucide-react';
 import { BotCommandsDto } from '@sumistore/contracts';
 import { formatShortDateTimeVi } from '@/lib/formatters';
+import { StatusBadge } from '../Badge';
 
 interface BotSyncCardProps {
   commandsDto: BotCommandsDto | null;
@@ -37,20 +38,26 @@ export function BotSyncCard({
 
             {/* Sync Status Badge */}
             {status === 'SYNCED' ? (
-              <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>Đã đồng bộ</span>
-              </span>
+              <StatusBadge
+                tone="success"
+                icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+              >
+                Đã đồng bộ
+              </StatusBadge>
             ) : status === 'FAILED' ? (
-              <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                <span>Đồng bộ thất bại</span>
-              </span>
+              <StatusBadge
+                tone="danger"
+                icon={<AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />}
+              >
+                Đồng bộ thất bại
+              </StatusBadge>
             ) : (
-              <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                <HelpCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span>Chưa đồng bộ</span>
-              </span>
+              <StatusBadge
+                tone="neutral"
+                icon={<HelpCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+              >
+                Chưa đồng bộ
+              </StatusBadge>
             )}
           </div>
 

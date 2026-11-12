@@ -29,6 +29,7 @@ import type {
 } from '@sumistore/contracts';
 
 import type { AdminOverview } from '@/types/dashboard-view';
+import { isValidAdminBadgesDto, type AdminBadgesDto } from './admin-badges';
 
 /* -------------------------------------------------------------------------- */
 /*                                ERROR TYPES                                 */
@@ -197,7 +198,8 @@ export interface AdminDataProvider {
   ): Promise<AdminCustomerPage>;
   getCustomer(id: string, options?: RequestOptions): Promise<AdminCustomerDetail>;
 
-  // Overview & Settings ()
+  // Overview, Badges & Settings ()
+  getBadges(options?: RequestOptions): Promise<AdminBadgesDto>;
   getOverview(
     query?: { from?: string; to?: string },
     options?: RequestOptions,
@@ -590,7 +592,18 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<AdminCustomerDetail>(`customers/${id}`, { signal: options?.signal });
   }
 
-  // Overview ()
+  // Overview & Badges ()
+  async getBadges(options?: RequestOptions): Promise<AdminBadgesDto> {
+    const dto = await this.fetchApi<unknown>('badges', { signal: options?.signal });
+    if (!isValidAdminBadgesDto(dto)) {
+      throw new AdminApiError(
+        'Không thể đọc số liệu thông báo điều hướng.',
+        502,
+        'ADMIN_INVALID_RESPONSE',
+      );
+    }
+    return dto;
+  }
   async getRevenueTimeline(range: import('@sumistore/contracts').OverviewTimelineRange, options?: RequestOptions): Promise<import('@sumistore/contracts').OverviewTimeline> {
     return this.fetchApi(`overview/revenue-timeline?range=${encodeURIComponent(range)}`, { signal: options?.signal });
   }

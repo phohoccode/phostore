@@ -313,6 +313,46 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       return successResponse(data, requestId);
     }
 
+    // --- BADGES ROUTE ---
+    if (routeKey === 'badges') {
+      const [ordersRes, paymentsRes, fulfillmentRes, walletRes] = await Promise.allSettled([
+        client.listOrders({ status: 'ATTENTION', limit: 1 }),
+        client.getPaymentMetrics(),
+        client.getFulfillmentMetrics(),
+        client.getWallet(),
+      ]);
+
+      const results = [ordersRes, paymentsRes, fulfillmentRes, walletRes];
+      for (const result of results) {
+        if (result.status === 'rejected') {
+          const err = result.reason;
+          if (
+            err instanceof AdminServerAuthError ||
+            err instanceof AdminSessionSecurityError
+          ) {
+            throw err;
+          }
+        }
+      }
+
+      if (results.every((result) => result.status === 'rejected')) {
+        throw (ordersRes as PromiseRejectedResult).reason;
+      }
+
+      return successResponse(
+        {
+          attentionCount: ordersRes.status === 'fulfilled' ? ordersRes.value.total : null,
+          paymentReviewCount:
+            paymentsRes.status === 'fulfilled' ? paymentsRes.value.reviewCount : null,
+          fulfillmentAttentionCount:
+            fulfillmentRes.status === 'fulfilled' ? fulfillmentRes.value.reviewCount : null,
+          isLowBalance:
+            walletRes.status === 'fulfilled' ? walletRes.value.isLowBalance === true : null,
+        },
+        requestId,
+      );
+    }
+
     // --- OVERVIEW ROUTE (P07) ---
     if (routeKey === 'overview/revenue-timeline') {
       if (Array.from(searchParams.keys()).some(key => key !== 'range')) return errorResponse(400, 'INVALID_QUERY', requestId);

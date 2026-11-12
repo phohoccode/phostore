@@ -11,12 +11,14 @@ import { friendlyError } from '@/lib/admin-feedback';
 import { AdminWalletInfo } from '@/types/dashboard-view';
 import { supplierWalletView } from '@/lib/supplier-wallet';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 
 const WALLET_SNAPSHOT_POLL_MS = 60_000;
 
 export default function WalletPage() {
   const { handleAuthError, status } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const { updateBadges } = useAdminBadges();
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +34,8 @@ export default function WalletPage() {
         const dto = await dataProvider.getSupplierWallet({ signal });
         if (signal?.aborted) return;
         setWallet(supplierWalletView(dto));
+        updateBadges({ isLowBalance: dto.isLowBalance === true });
+        setError(null);
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -41,7 +45,7 @@ export default function WalletPage() {
         setIsLoading(false);
       }
     },
-    [dataProvider, handleAuthError],
+    [dataProvider, handleAuthError, updateBadges],
   );
 
   const pollWalletSnapshot = useCallback(
@@ -50,6 +54,7 @@ export default function WalletPage() {
         const dto = await dataProvider.getSupplierWallet({ signal });
         if (signal?.aborted) return;
         setWallet(supplierWalletView(dto));
+        updateBadges({ isLowBalance: dto.isLowBalance === true });
         setError(null);
         setIsLoading(false);
       } catch (err: unknown) {
@@ -58,7 +63,7 @@ export default function WalletPage() {
         // Keep the current card visible when a background snapshot read fails.
       }
     },
-    [dataProvider, handleAuthError],
+    [dataProvider, handleAuthError, updateBadges],
   );
 
   const refreshWallet = async () => {
@@ -66,7 +71,9 @@ export default function WalletPage() {
     refreshPending.current = true;
     setIsRefreshing(true);
     try {
-      setWallet(supplierWalletView(await dataProvider.refreshSupplierWallet()));
+      const dto = await dataProvider.refreshSupplierWallet();
+      setWallet(supplierWalletView(dto));
+      updateBadges({ isLowBalance: dto.isLowBalance === true });
       setError(null);
     } catch (err: unknown) {
       if (handleAuthError(err)) return;
@@ -74,7 +81,9 @@ export default function WalletPage() {
       // One snapshot read reflects the recorded failure; never retry the upstream POST.
       let snapshot: AdminWalletInfo | null = null;
       try {
-        snapshot = supplierWalletView(await dataProvider.getSupplierWallet());
+        const snapshotDto = await dataProvider.getSupplierWallet();
+        snapshot = supplierWalletView(snapshotDto);
+        updateBadges({ isLowBalance: snapshotDto.isLowBalance === true });
       } catch (readError: unknown) {
         if (handleAuthError(readError)) return;
       }
@@ -103,11 +112,7 @@ export default function WalletPage() {
   }, [fetchWallet, pollWalletSnapshot, status]);
 
   return (
-    <AdminShell
-      title="Ví đối tác"
-      isLowBalance={wallet?.isLowBalance ?? false}
-      isLoading={isLoading}
-    >
+    <AdminShell title="Ví đối tác" isLoading={isLoading}>
       <div className="space-y-5">
         <PageHeader
           title="Ví Đối Tác SumiStore"

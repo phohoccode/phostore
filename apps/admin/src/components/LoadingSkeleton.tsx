@@ -3,22 +3,162 @@
 import React from 'react';
 
 /**
+ * Shared PageHeader skeleton matching PageHeader spacing and control heights (`pb-2 sm:pb-3`, `h-7` heading + subtitle, `h-9` action buttons).
+ */
+export function PageHeaderSkeleton({
+  hasBadge = false,
+  actionWidths = ['w-24'],
+}: {
+  hasBadge?: boolean;
+  actionWidths?: string[];
+}) {
+  return (
+    <div
+      className="space-y-1.5 pb-2 sm:pb-3 animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải tiêu đề trang"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            <div className="h-7 w-48 max-w-full sm:w-56 bg-slate-200 rounded-lg" />
+            {hasBadge && <div className="h-5 w-28 bg-slate-100 rounded-full shrink-0" />}
+            <div className="hidden sm:block h-4 w-64 bg-slate-100 rounded sm:border-l sm:border-slate-200 sm:pl-2.5" />
+          </div>
+          <div className="sm:hidden h-3.5 w-52 max-w-full bg-slate-100 rounded mt-1" />
+        </div>
+
+        {actionWidths.length > 0 && (
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            {actionWidths.map((widthClass, idx) => (
+              <div
+                key={idx}
+                className={`h-9 ${widthClass} rounded-xl ${
+                  idx === actionWidths.length - 1 && actionWidths.length > 1
+                    ? 'bg-slate-200'
+                    : 'bg-slate-100 border border-slate-200/80'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shared KPI Card skeleton matching KpiCard.tsx (`p-4 sm:p-5`, uppercase label, `h-7 sm:h-8` value, `w-9 h-9` icon, bordered footer).
+ */
+export function KpiCardSkeleton() {
+  return (
+    <div className="rounded-2xl p-4 sm:p-5 border border-slate-200/90 bg-white shadow-subtle">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="h-3 w-24 bg-slate-200 rounded" />
+          <div className="h-7 sm:h-8 w-28 bg-slate-200 rounded-lg" />
+        </div>
+        <div className="w-9 h-9 rounded-xl bg-slate-100 shrink-0" />
+      </div>
+      <div className="mt-3 pt-2.5 border-t border-slate-100">
+        <div className="h-3 w-32 bg-slate-100 rounded" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shared TablePagination skeleton matching TablePagination.tsx (`attached` or `standalone`).
+ */
+export function TablePaginationSkeleton({
+  variant = 'attached',
+}: {
+  variant?: 'attached' | 'standalone';
+}) {
+  const containerClass =
+    variant === 'attached'
+      ? 'p-4 border-t border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-2 text-xs'
+      : 'px-4 py-3 rounded-2xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 text-xs shadow-subtle';
+
+  return (
+    <div className={containerClass}>
+      <div className="h-3.5 w-40 bg-slate-200 rounded" />
+      <div className="flex items-center gap-2 ml-auto">
+        <div className="h-8 w-20 bg-slate-100 border border-slate-200/80 rounded-xl" />
+        <div className="h-8 w-20 bg-slate-100 border border-slate-200/80 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shared chart body skeleton matching RevenueChart (`h-72 w-full pt-4`).
+ */
+export function RevenueChartBodySkeleton() {
+  const barHeights = ['h-24', 'h-36', 'h-28', 'h-44', 'h-32', 'h-48', 'h-40'];
+
+  return (
+    <div
+      className="h-72 w-full pt-4 animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải biểu đồ doanh thu"
+    >
+      <div className="h-full w-full rounded-xl bg-slate-50/70 border border-slate-100 p-4 flex flex-col justify-between">
+        <div className="flex-1 flex items-end justify-between gap-3 pt-4 pb-2 px-2 border-b border-slate-200/70">
+          {barHeights.map((hClass, idx) => (
+            <div key={idx} className="flex-1 flex flex-col items-center justify-end gap-1.5 h-full">
+              <div className={`w-full max-w-[36px] ${hClass} bg-slate-200/80 rounded-t-lg`} />
+            </div>
+          ))}
+        </div>
+        <div className="pt-2.5 flex items-center justify-between gap-2 px-2">
+          {Array.from({ length: 7 }).map((_, idx) => (
+            <div key={idx} className="h-2.5 w-8 bg-slate-200/80 rounded" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shared RevenueTimeline skeleton matching RevenueTimeline.tsx (`pb-2 border-b` header + `h-72 w-full pt-4` chart).
+ */
+export function RevenueTimelineSkeleton({ includeWrapper = true }: { includeWrapper?: boolean }) {
+  const body = (
+    <div className="animate-pulse">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
+        <div className="space-y-1.5">
+          <div className="h-4 w-40 bg-slate-200 rounded" />
+          <div className="h-3 w-56 bg-slate-100 rounded" />
+        </div>
+        <div className="h-8 w-28 bg-slate-100 border border-slate-200/80 rounded-xl shrink-0" />
+      </div>
+
+      <RevenueChartBodySkeleton />
+    </div>
+  );
+
+  if (!includeWrapper) {
+    return body;
+  }
+
+  return (
+    <section className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5">
+      {body}
+    </section>
+  );
+}
+
+/**
  * Basic KPI card skeleton
  */
 export function LoadingSkeletonCard() {
   return (
-    <div className="rounded-2xl p-5 border border-slate-200/90 bg-white shadow-subtle animate-pulse">
-      <div className="flex justify-between items-start">
-        <div className="space-y-2.5">
-          <div className="h-3.5 w-24 bg-slate-200 rounded-md" />
-          <div className="h-7 w-36 bg-slate-200 rounded-lg" />
-        </div>
-        <div className="w-10 h-10 rounded-xl bg-slate-100" />
-      </div>
-      <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between">
-        <div className="h-3 w-28 bg-slate-100 rounded" />
-        <div className="h-3 w-16 bg-slate-100 rounded" />
-      </div>
+    <div className="animate-pulse">
+      <KpiCardSkeleton />
     </div>
   );
 }
@@ -53,102 +193,104 @@ export function LoadingSkeletonTable({ rows = 5 }: { rows?: number }) {
 
 /**
  * 1. DASHBOARD OVERVIEW SKELETON
- * Exact 1:1 match with Dashboard layout:
+ * Exact 1:1 match with `/` (`app/page.tsx`):
  * - 4 Top KPI cards
- * - 2-Column Middle Section (Financial Report + Operational Status)
- * - Recent Orders table section
+ * - Operational Alerts Card (`Cần xử lý vận hành`, 3 columns)
+ * - 2-Column Middle Section (`Doanh thu & Giá vốn hôm nay` + `Trạng thái Vận hành`)
+ * - RevenueTimeline chart section
+ * - Recent Orders section (5 rows without pagination)
  */
 export function DashboardLoadingSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
+    <div className="space-y-6 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải tổng quan">
       {/* 4 Core KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl p-5 border border-slate-200/90 bg-white shadow-subtle">
-            <div className="flex justify-between items-start">
-              <div className="space-y-2">
-                <div className="h-3.5 w-24 bg-slate-200 rounded" />
-                <div className="h-7 w-32 bg-slate-200 rounded-lg" />
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-slate-100" />
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100 flex justify-between">
-              <div className="h-3 w-24 bg-slate-100 rounded" />
-            </div>
-          </div>
+          <KpiCardSkeleton key={i} />
         ))}
+      </div>
+
+      {/* Operational Alerts Card (Cần xử lý vận hành) */}
+      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-4 h-4 rounded bg-slate-200 shrink-0" />
+            <div className="h-4 w-32 sm:w-36 bg-slate-200 rounded" />
+          </div>
+          <div className="h-3 w-28 sm:w-40 bg-slate-100 rounded shrink-0" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50 flex items-start justify-between gap-2"
+            >
+              <div className="space-y-1.5 flex-1 min-w-0">
+                <div className="h-3 w-32 max-w-full bg-slate-200 rounded" />
+                <div className="h-6 w-20 bg-slate-200 rounded-md" />
+                <div className="h-3 w-40 max-w-full bg-slate-100 rounded" />
+              </div>
+              <div className="w-4 h-4 rounded bg-slate-200 shrink-0 mt-0.5" />
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Middle Grid: Financial & Operational Status */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Financial Report (col-span-2) */}
         <div className="lg:col-span-2 rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <div className="h-5 w-56 bg-slate-200 rounded" />
-            <div className="h-4 w-28 bg-slate-100 rounded" />
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+            <div className="h-4 w-40 sm:w-52 bg-slate-200 rounded" />
+            <div className="h-5 w-24 bg-slate-100 rounded-full shrink-0" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2">
+              <div key={i} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-2">
                 <div className="h-3 w-28 bg-slate-200 rounded" />
                 <div className="h-6 w-24 bg-slate-200 rounded" />
                 <div className="h-2.5 w-20 bg-slate-100 rounded" />
               </div>
             ))}
           </div>
-          <div className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100 flex items-center gap-3">
-            <div className="w-4 h-4 rounded-full bg-slate-200 shrink-0" />
-            <div className="h-3 w-3/4 bg-slate-200 rounded" />
+          <div className="pt-1 border-t border-slate-100">
+            <div className="h-3 w-80 max-w-full bg-slate-100 rounded" />
           </div>
         </div>
 
         {/* Operational Status (col-span-1) */}
         <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <div className="h-5 w-32 bg-slate-200 rounded" />
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+            <div className="h-4 w-36 bg-slate-200 rounded" />
             <div className="h-5 w-24 bg-slate-100 rounded-full" />
           </div>
           <div className="space-y-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="flex items-center justify-between py-2 border-b border-slate-50">
-                <div className="h-3.5 w-28 bg-slate-200 rounded" />
-                <div className="h-5 w-20 bg-slate-100 rounded-full" />
+              <div key={i} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
+                <div className="h-3.5 w-32 bg-slate-200 rounded" />
+                <div className="h-5 w-24 bg-slate-100 rounded" />
               </div>
             ))}
           </div>
-          <div className="pt-2">
-            <div className="h-8 w-full bg-slate-100 rounded-xl" />
+          <div className="pt-2 border-t border-slate-100">
+            <div className="h-8 w-full bg-slate-100 border border-slate-200/70 rounded-xl" />
           </div>
         </div>
       </div>
+
+      {/* Revenue Timeline Chart */}
+      <RevenueTimelineSkeleton />
 
       {/* Recent Orders Section */}
       <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4">
         <div className="flex items-center justify-between pb-2 border-b border-slate-100">
           <div className="space-y-1">
             <div className="h-4 w-36 bg-slate-200 rounded" />
-            <div className="h-3 w-52 bg-slate-100 rounded" />
+            <div className="h-3 w-24 bg-slate-100 rounded" />
           </div>
-          <div className="h-4 w-28 bg-slate-100 rounded" />
+          <div className="h-4 w-24 bg-slate-100 rounded" />
         </div>
-        {/* Table skeleton rows */}
-        <div className="divide-y divide-slate-100">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="flex items-center justify-between py-3">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-slate-100 shrink-0" />
-                <div className="space-y-1">
-                  <div className="h-3.5 w-32 bg-slate-200 rounded" />
-                  <div className="h-3 w-20 bg-slate-100 rounded" />
-                </div>
-              </div>
-              <div className="h-4 w-36 bg-slate-100 rounded hidden sm:block" />
-              <div className="h-4 w-24 bg-slate-200 rounded" />
-              <div className="h-6 w-20 bg-slate-100 rounded-full" />
-              <div className="h-7 w-14 bg-slate-100 rounded-lg" />
-            </div>
-          ))}
-        </div>
+        <OrdersTableSkeleton rows={5} showPagination={false} />
       </div>
     </div>
   );
@@ -156,495 +298,636 @@ export function DashboardLoadingSkeleton() {
 
 /**
  * 2. ORDERS PAGE & TABLE SKELETON
- * Matches Orders table with Order code, Customer, Product, SL, Amount, Status, Time, and Action
+ * Matches OrdersTable desktop table (`py-2.5 px-3.5`, `min-w-[700px]`, 8 columns) + mobile cards + pagination.
  */
-export function OrdersTableSkeleton({ rows = 8 }: { rows?: number }) {
+export function OrdersTableSkeleton({
+  rows = 8,
+  showPagination = true,
+}: {
+  rows?: number;
+  showPagination?: boolean;
+}) {
   return (
-    <div className="space-y-4 animate-pulse">
+    <div className="space-y-4 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải danh sách đơn hàng">
       {/* Desktop Table View */}
-      <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-            <tr>
-              <th scope="col" className="py-3 px-4">Mã đơn</th>
-              <th scope="col" className="py-3 px-4">Khách hàng</th>
-              <th scope="col" className="py-3 px-4">Sản phẩm</th>
-              <th scope="col" className="py-3 px-4 text-center">SL</th>
-              <th scope="col" className="py-3 px-4">Số tiền</th>
-              <th scope="col" className="py-3 px-4">Trạng thái</th>
-              <th scope="col" className="py-3 px-4">Thời gian</th>
-              <th scope="col" className="py-3 px-4 text-right">Chi tiết</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {Array.from({ length: rows }).map((_, i) => (
-              <tr key={i}>
-                <td className="py-3.5 px-4">
-                  <div className="h-4 w-20 bg-slate-200 rounded" />
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-3.5 w-24 bg-slate-200 rounded" />
-                </td>
-                <td className="py-3.5 px-4 space-y-1">
-                  <div className="h-3.5 w-36 bg-slate-200 rounded" />
-                  <div className="h-2.5 w-16 bg-slate-100 rounded" />
-                </td>
-                <td className="py-3.5 px-4 text-center">
-                  <div className="h-4 w-6 bg-slate-200 rounded mx-auto" />
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-4 w-20 bg-slate-200 rounded font-semibold" />
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-5 w-24 bg-slate-100 rounded-full" />
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-3.5 w-24 bg-slate-100 rounded" />
-                </td>
-                <td className="py-3.5 px-4 text-right">
-                  <div className="h-7 w-16 bg-slate-100 rounded-lg ml-auto" />
-                </td>
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200/90 shadow-subtle overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[700px] text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
+                <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">SL</th>
+                <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Số tiền</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời gian</th>
+                <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Chi tiết</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {Array.from({ length: rows }).map((_, i) => (
+                <tr key={i}>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap space-y-1">
+                    <div className="h-4 w-24 bg-slate-200 rounded" />
+                    <div className="h-2.5 w-16 bg-slate-100 rounded" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-3.5 w-24 bg-slate-200 rounded" />
+                  </td>
+                  <td className="py-2.5 px-3.5">
+                    <div className="h-3.5 w-40 bg-slate-200 rounded" />
+                  </td>
+                  <td className="py-2.5 px-3.5 text-center">
+                    <div className="h-4 w-6 bg-slate-200 rounded mx-auto" />
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right">
+                    <div className="h-4 w-20 bg-slate-200 rounded ml-auto" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-5 w-24 bg-slate-100 rounded-full" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-3.5 w-24 bg-slate-100 rounded" />
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                    <div className="h-4 w-12 bg-slate-100 rounded ml-auto" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {showPagination && <TablePaginationSkeleton variant="attached" />}
       </div>
 
       {/* Mobile Card Skeleton */}
       <div className="md:hidden space-y-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle space-y-3">
+        {Array.from({ length: Math.min(rows, 5) }).map((_, i) => (
+          <div key={i} className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-subtle space-y-3">
             <div className="flex items-center justify-between">
-              <div className="h-4 w-20 bg-slate-200 rounded" />
-              <div className="h-5 w-20 bg-slate-100 rounded-full" />
+              <div className="h-4 w-24 bg-slate-200 rounded" />
+              <div className="h-5 w-24 bg-slate-100 rounded-full" />
             </div>
             <div className="space-y-1">
-              <div className="h-3.5 w-36 bg-slate-200 rounded" />
-              <div className="h-3 w-24 bg-slate-100 rounded" />
+              <div className="h-3.5 w-40 bg-slate-200 rounded" />
+              <div className="h-3 w-28 bg-slate-100 rounded" />
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <div className="h-4 w-20 bg-slate-200 rounded" />
-              <div className="h-7 w-16 bg-slate-100 rounded-lg" />
+              <div className="h-4 w-24 bg-slate-200 rounded" />
+              <div className="h-4 w-16 bg-slate-100 rounded" />
             </div>
           </div>
         ))}
+        {showPagination && <TablePaginationSkeleton variant="standalone" />}
       </div>
     </div>
   );
 }
 
-export function OrdersLoadingSkeleton({ rows = 8 }: { rows?: number }) {
-  return <OrdersTableSkeleton rows={rows} />;
-}
-
 /**
- * 3. PRODUCTS PAGE & TABLE SKELETON
- * Matches Products KPI cards + Search/Filter Bar + Products table with 8 columns
+ * Matches OrderResolutionsTable desktop table (`py-2.5 px-3.5`, `min-w-[700px]`, 6 columns) + mobile divide-y card.
  */
-export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
+export function OrderResolutionsTableSkeleton({
+  rows = 5,
+  showPagination = true,
+}: {
+  rows?: number;
+  showPagination?: boolean;
+}) {
   return (
-    <div className="space-y-4 animate-pulse">
+    <div
+      className="bg-white rounded-2xl border border-slate-200/90 shadow-subtle overflow-hidden animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải đơn cần xử lý"
+    >
       {/* Desktop Table View */}
-      <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-            <tr>
-              <th scope="col" className="py-3 px-4">Tên sản phẩm</th>
-              <th scope="col" className="py-3 px-4">Danh mục</th>
-              <th scope="col" className="py-3 px-4">Giá vốn</th>
-              <th scope="col" className="py-3 px-4">Giá bán Bot</th>
-              <th scope="col" className="py-3 px-4">Lãi gộp (VND / %)</th>
-              <th scope="col" className="py-3 px-4 text-center">Tồn kho</th>
-              <th scope="col" className="py-3 px-4">Trạng thái bán</th>
-              <th scope="col" className="py-3 px-4 text-right">Tác vụ</th>
+      <div className="hidden md:block overflow-x-auto">
+        <table className="w-full min-w-[700px] text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Số tiền đã trả</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời điểm</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái xử lý</th>
+              <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 text-xs">
             {Array.from({ length: rows }).map((_, i) => (
               <tr key={i}>
-                <td className="py-3.5 px-4 max-w-xs space-y-1.5">
-                  <div className="h-4 w-44 bg-slate-200 rounded" />
-                  <div className="h-3 w-28 bg-slate-100 rounded" />
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                  <div className="h-4 w-24 bg-slate-200 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-5 w-20 bg-slate-100 rounded-md" />
+                <td className="py-2.5 px-3.5">
+                  <div className="h-3.5 w-40 bg-slate-200 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-4 w-20 bg-slate-200 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-4 w-24 bg-slate-200 rounded font-bold" />
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                  <div className="h-3.5 w-24 bg-slate-100 rounded" />
                 </td>
-                <td className="py-3.5 px-4 space-y-1">
-                  <div className="h-4 w-24 bg-slate-200 rounded" />
-                  <div className="h-2.5 w-12 bg-slate-100 rounded" />
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                  <div className="h-5 w-28 bg-slate-100 rounded-full" />
                 </td>
-                <td className="py-3.5 px-4 text-center">
-                  <div className="h-5 w-12 bg-slate-100 rounded-full mx-auto" />
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-5 w-20 bg-slate-100 rounded-full" />
-                </td>
-                <td className="py-3.5 px-4 text-right">
-                  <div className="flex items-center justify-end gap-1.5">
-                    <div className="w-8 h-8 rounded-xl bg-slate-100" />
-                    <div className="h-8 w-16 rounded-xl bg-slate-100" />
-                  </div>
+                <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                  <div className="h-7 w-16 bg-slate-100 rounded-xl ml-auto" />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {/* Pagination footer skeleton */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50/60 flex items-center justify-between text-xs">
-          <div className="h-3.5 w-44 bg-slate-200 rounded" />
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-20 bg-slate-100 rounded-xl" />
-            <div className="h-8 w-24 bg-slate-100 rounded-xl" />
-          </div>
-        </div>
       </div>
 
-      {/* Mobile Card Skeleton */}
-      <div className="md:hidden space-y-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-1.5 flex-1">
-                <div className="h-4 w-40 bg-slate-200 rounded" />
-                <div className="h-3 w-24 bg-slate-100 rounded" />
+      {/* Mobile Stacked Card View */}
+      <div className="md:hidden divide-y divide-slate-100">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+          <div key={i} className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-4 w-24 bg-slate-200 rounded" />
+              <div className="h-5 w-24 bg-slate-100 rounded-full" />
+            </div>
+            <div className="h-3.5 w-44 bg-slate-200 rounded" />
+            <div className="flex items-center justify-between pt-2 border-t border-slate-50">
+              <div className="space-y-1">
+                <div className="h-2.5 w-16 bg-slate-100 rounded" />
+                <div className="h-3.5 w-20 bg-slate-200 rounded" />
               </div>
-              <div className="h-5 w-16 bg-slate-100 rounded-full" />
-            </div>
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-              <div className="h-3.5 w-20 bg-slate-200 rounded" />
-              <div className="h-3.5 w-20 bg-slate-200 rounded text-right ml-auto" />
-            </div>
-            <div className="flex items-center justify-between pt-2">
-              <div className="h-5 w-16 bg-slate-100 rounded" />
-              <div className="h-8 w-20 bg-slate-100 rounded-xl" />
+              <div className="space-y-1 text-right">
+                <div className="h-2.5 w-14 bg-slate-100 rounded ml-auto" />
+                <div className="h-3.5 w-20 bg-slate-100 rounded" />
+              </div>
+              <div className="h-7 w-16 bg-slate-100 rounded-xl" />
             </div>
           </div>
         ))}
+      </div>
+
+      {showPagination && <TablePaginationSkeleton variant="attached" />}
+    </div>
+  );
+}
+
+export function OrdersLoadingSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div className="space-y-5 animate-pulse">
+      {/* Navigation Tabs matching orders/page.tsx */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
+        <div className="h-9 w-36 bg-slate-200 rounded-xl shrink-0" />
+        <div className="h-9 w-48 bg-slate-100 border border-slate-200/80 rounded-xl shrink-0" />
+      </div>
+
+      {/* Filters + Table matching OrdersTable */}
+      <div className="space-y-4">
+        <div className="space-y-2.5">
+          <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
+            <div className="h-9 w-full max-w-md bg-white border border-slate-200 rounded-xl" />
+            <div className="h-9 w-full sm:w-44 bg-white border border-slate-200 rounded-xl" />
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div
+                key={i}
+                className={`h-8 rounded-xl shrink-0 ${
+                  i === 0 ? 'w-16 bg-slate-200' : 'w-24 bg-white border border-slate-200/80'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+
+        <OrdersTableSkeleton rows={rows} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 3. PRODUCTS PAGE & TABLE SKELETON
+ * Matches Products 4 KPI cards (`grid-cols-2 lg:grid-cols-4`) + Search/Category/Sort + 7 Status Tabs + Results counter + 8-col Table + Mobile Cards + Pagination
+ */
+export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div className="space-y-4 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải danh sách sản phẩm">
+      {/* Desktop Table View */}
+      <div className="hidden md:block bg-white rounded-2xl border border-slate-200/90 shadow-subtle overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[880px] text-left border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Tên sản phẩm</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Danh mục</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giá vốn</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giá bán Bot</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Lãi gộp (VND / %)</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Nguồn hàng</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Kinh doanh</th>
+                <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Tác vụ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {Array.from({ length: rows }).map((_, i) => (
+                <tr key={i}>
+                  <td className="py-2.5 px-3.5 max-w-[260px] space-y-1.5">
+                    <div className="h-4 w-44 bg-slate-200 rounded" />
+                    <div className="h-3 w-28 bg-slate-100 rounded" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-5 w-20 bg-slate-100 rounded-md" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-4 w-20 bg-slate-200 rounded" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-4 w-24 bg-slate-200 rounded" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-4 w-24 bg-slate-200 rounded" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-5 w-24 bg-slate-100 rounded-full" />
+                  </td>
+                  <td className="py-2.5 px-3.5 whitespace-nowrap">
+                    <div className="h-5 w-20 bg-slate-100 rounded-full" />
+                  </td>
+                  <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      <div className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200/70" />
+                      <div className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-200/70" />
+                      <div className="h-7 w-20 rounded-xl bg-slate-100 border border-slate-200/70" />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <TablePaginationSkeleton variant="attached" />
+      </div>
+
+      {/* Mobile Card Skeleton */}
+      <div className="grid grid-cols-1 gap-3 md:hidden">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+          <div key={i} className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-subtle space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1.5 flex-1">
+                <div className="h-4 w-20 bg-slate-100 rounded" />
+                <div className="h-4 w-44 bg-slate-200 rounded" />
+              </div>
+              <div className="h-5 w-16 bg-slate-100 rounded-full shrink-0" />
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+              <div className="space-y-1">
+                <div className="h-3 w-14 bg-slate-100 rounded" />
+                <div className="h-4 w-20 bg-slate-200 rounded" />
+              </div>
+              <div className="space-y-1">
+                <div className="h-3 w-16 bg-slate-100 rounded" />
+                <div className="h-4 w-24 bg-slate-200 rounded" />
+              </div>
+              <div className="space-y-1">
+                <div className="h-3 w-16 bg-slate-100 rounded" />
+                <div className="h-5 w-24 bg-slate-100 rounded-full" />
+              </div>
+              <div className="space-y-1">
+                <div className="h-3 w-14 bg-slate-100 rounded" />
+                <div className="h-4 w-20 bg-slate-200 rounded" />
+              </div>
+            </div>
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <div className="h-8 flex-1 bg-slate-200 rounded-xl" />
+              <div className="h-8 w-8 bg-slate-100 rounded-xl shrink-0" />
+              <div className="h-8 w-20 bg-slate-100 rounded-xl shrink-0" />
+            </div>
+          </div>
+        ))}
+        <TablePaginationSkeleton variant="standalone" />
       </div>
     </div>
   );
 }
 
 export function ProductsLoadingSkeleton() {
+  const tabWidths = ['w-20', 'w-24', 'w-20', 'w-24', 'w-24', 'w-28', 'w-24'];
   return (
-    <div className="space-y-6 animate-pulse">
+    <div className="space-y-5 animate-pulse">
       {/* 4 Product KPI Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl p-5 border border-slate-200/90 bg-white shadow-subtle">
-            <div className="flex justify-between items-start">
-              <div className="space-y-2">
-                <div className="h-3.5 w-24 bg-slate-200 rounded" />
-                <div className="h-6 w-20 bg-slate-200 rounded-lg" />
-              </div>
-              <div className="w-9 h-9 rounded-xl bg-slate-100" />
-            </div>
-            <div className="mt-3 pt-2.5 border-t border-slate-100">
-              <div className="h-3 w-28 bg-slate-100 rounded" />
-            </div>
-          </div>
+          <KpiCardSkeleton key={i} />
         ))}
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="h-9 w-64 bg-slate-100 rounded-xl" />
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-40 bg-slate-100 rounded-xl" />
-          <div className="h-9 w-32 bg-slate-100 rounded-xl" />
+      {/* Filter, Search Bar & 7 Status Tabs */}
+      <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-3">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div className="h-9 flex-1 bg-slate-50 border border-slate-200 rounded-xl" />
+          <div className="flex items-center gap-2">
+            <div className="h-3.5 w-16 bg-slate-100 rounded shrink-0" />
+            <div className="h-9 w-full sm:w-44 bg-slate-50 border border-slate-200 rounded-xl" />
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="h-3.5 w-14 bg-slate-100 rounded shrink-0" />
+            <div className="h-9 w-full sm:w-40 bg-slate-50 border border-slate-200 rounded-xl" />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+          {tabWidths.map((wClass, i) => (
+            <div
+              key={i}
+              className={`h-9 ${wClass} rounded-xl ${
+                i === 0 ? 'bg-slate-200' : 'bg-slate-50 border border-slate-200/80'
+              }`}
+            />
+          ))}
         </div>
       </div>
 
+      {/* Results count indicator */}
+      <div className="h-4 w-56 bg-slate-200/80 rounded" />
+
       {/* Product Table Skeleton */}
-      <ProductsTableSkeleton rows={6} />
+      <ProductsTableSkeleton rows={8} />
     </div>
   );
 }
 
 /**
  * 4. PAYMENTS PAGE & TABLE SKELETON
- * Matches Payments KPI cards + Filter Tabs + Payments 8-column table
+ * Matches `/payments` (`app/payments/page.tsx`):
+ * - 4 KPI cards (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`)
+ * - Filter/Tabs/Search container (`p-3.5 rounded-2xl`)
+ * - Single `overflow-x-auto` 7-column Table (`min-w-[700px]`, `py-2.5 px-3.5`) + attached TablePagination
  */
 export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div className="space-y-4 animate-pulse">
-      {/* Desktop Table View */}
-      <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-            <tr>
-              <th scope="col" className="py-3 px-4">Mã đơn / GD</th>
-              <th scope="col" className="py-3 px-4">Khách hàng</th>
-              <th scope="col" className="py-3 px-4">Sản phẩm</th>
-              <th scope="col" className="py-3 px-4">Số tiền</th>
-              <th scope="col" className="py-3 px-4">Trạng thái</th>
-              <th scope="col" className="py-3 px-4">Thời gian</th>
-              <th scope="col" className="py-3 px-4 text-right">Chi tiết</th>
+    <div
+      className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle overflow-hidden animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải danh sách thanh toán"
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[700px] text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap">
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">payOS Order</th>
+              <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Số tiền</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời gian</th>
+              <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 text-slate-700">
             {Array.from({ length: rows }).map((_, i) => (
               <tr key={i}>
-                <td className="py-3.5 px-4 space-y-1">
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-4 w-24 bg-slate-200 rounded" />
-                  <div className="h-3 w-16 bg-slate-100 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-3.5 w-24 bg-slate-200 rounded" />
+                <td className="py-2.5 px-3.5">
+                  <div className="h-3.5 w-40 bg-slate-200 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-4 w-20 bg-slate-200 rounded font-bold" />
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-5 w-24 bg-slate-100 rounded-full" />
-                </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-5 w-20 bg-slate-100 rounded-md" />
-                </td>
-                <td className="py-3.5 px-4">
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-3.5 w-24 bg-slate-100 rounded" />
                 </td>
-                <td className="py-3.5 px-4 text-right">
-                  <div className="h-7 w-14 bg-slate-100 rounded-lg ml-auto" />
+                <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                  <div className="h-4 w-20 bg-slate-200 rounded ml-auto" />
+                </td>
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                  <div className="h-5 w-24 bg-slate-100 rounded-full" />
+                </td>
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                  <div className="h-3.5 w-24 bg-slate-100 rounded" />
+                </td>
+                <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                  <div className="h-4 w-14 bg-slate-100 rounded ml-auto" />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-
-      {/* Mobile Card Skeleton */}
-      <div className="md:hidden space-y-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="h-4 w-24 bg-slate-200 rounded" />
-              <div className="h-5 w-20 bg-slate-100 rounded-full" />
-            </div>
-            <div className="space-y-1">
-              <div className="h-3.5 w-32 bg-slate-200 rounded" />
-              <div className="h-4 w-24 bg-slate-200 rounded font-bold" />
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <div className="h-3.5 w-24 bg-slate-100 rounded" />
-              <div className="h-7 w-14 bg-slate-100 rounded-lg" />
-            </div>
-          </div>
-        ))}
-      </div>
+      <TablePaginationSkeleton variant="attached" />
     </div>
   );
 }
 
 export function PaymentsLoadingSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
+    <div className="space-y-5 animate-pulse">
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl p-5 border border-slate-200/90 bg-white shadow-subtle">
-            <div className="flex justify-between items-start">
-              <div className="space-y-2">
-                <div className="h-3.5 w-28 bg-slate-200 rounded" />
-                <div className="h-7 w-32 bg-slate-200 rounded-lg" />
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-slate-100" />
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100">
-              <div className="h-3 w-28 bg-slate-100 rounded" />
-            </div>
-          </div>
+          <KpiCardSkeleton key={i} />
         ))}
       </div>
 
+      {/* Filters, Tabs & Search Container */}
+      <div className="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl">
+            <div className="h-8 w-24 bg-white rounded-lg shadow-xs" />
+            <div className="h-8 w-36 bg-slate-200/60 rounded-lg" />
+          </div>
+          <div className="h-4 w-32 bg-slate-100 rounded" />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="h-9 min-w-[240px] max-w-sm flex-1 bg-slate-50 border border-slate-200 rounded-xl" />
+          <div className="h-9 w-full sm:w-44 bg-slate-50 border border-slate-200 rounded-xl" />
+        </div>
+      </div>
+
       {/* Table Skeleton */}
-      <PaymentsTableSkeleton rows={6} />
+      <PaymentsTableSkeleton rows={8} />
     </div>
   );
 }
 
 /**
  * 5. FULFILLMENT PAGE & TABLE SKELETON
- * Matches Fulfillment KPI cards + Filter Bar + Fulfillment 7-column Table
+ * Matches `/fulfillment` (`app/fulfillment/page.tsx`):
+ * - 4 KPI cards (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`)
+ * - Filter/Tabs/Search container (`p-3.5 rounded-2xl`)
+ * - Single `overflow-x-auto` 7-column Table (`min-w-[680px]`, `py-2.5 px-3.5`) + attached TablePagination
  */
 export function FulfillmentTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div className="space-y-4 animate-pulse">
-      {/* Desktop Table View */}
-      <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-            <tr>
-              <th scope="col" className="py-3 px-4">Mã đơn / Kho</th>
-              <th scope="col" className="py-3 px-4">Sản phẩm</th>
-              <th scope="col" className="py-3 px-4">Mua hàng SumiStore</th>
-              <th scope="col" className="py-3 px-4">Giao tin Telegram</th>
-              <th scope="col" className="py-3 px-4">Thử lại / Chế độ</th>
-              <th scope="col" className="py-3 px-4">Thời gian</th>
-              <th scope="col" className="py-3 px-4 text-right">Thao tác</th>
+    <div
+      className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle overflow-hidden animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải danh sách vận hành đơn"
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[680px] text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap">
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
+              <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">SL</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mua SumiStore</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giao Telegram</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời gian</th>
+              <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Chi tiết</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 text-slate-700">
             {Array.from({ length: rows }).map((_, i) => (
               <tr key={i}>
-                <td className="py-3.5 px-4 space-y-1">
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-4 w-24 bg-slate-200 rounded" />
-                  <div className="h-3 w-20 bg-slate-100 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
+                <td className="py-2.5 px-3.5">
                   <div className="h-3.5 w-40 bg-slate-200 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
+                <td className="py-2.5 px-3.5 text-center">
+                  <div className="h-4 w-6 bg-slate-200 rounded mx-auto" />
+                </td>
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-5 w-28 bg-slate-100 rounded-full" />
                 </td>
-                <td className="py-3.5 px-4">
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-5 w-24 bg-slate-100 rounded-full" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-4 w-16 bg-slate-100 rounded" />
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                  <div className="h-3.5 w-24 bg-slate-100 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-3.5 w-20 bg-slate-100 rounded" />
-                </td>
-                <td className="py-3.5 px-4 text-right">
-                  <div className="h-7 w-14 bg-slate-100 rounded-lg ml-auto" />
+                <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                  <div className="h-4 w-14 bg-slate-100 rounded ml-auto" />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-
-      {/* Mobile Card Skeleton */}
-      <div className="md:hidden space-y-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="h-4 w-20 bg-slate-200 rounded" />
-              <div className="h-5 w-24 bg-slate-100 rounded-full" />
-            </div>
-            <div className="h-3.5 w-36 bg-slate-200 rounded" />
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <div className="h-5 w-20 bg-slate-100 rounded-full" />
-              <div className="h-7 w-14 bg-slate-100 rounded-lg" />
-            </div>
-          </div>
-        ))}
-      </div>
+      <TablePaginationSkeleton variant="attached" />
     </div>
   );
 }
 
 export function FulfillmentLoadingSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
+    <div className="space-y-5 animate-pulse">
       {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl p-5 border border-slate-200/90 bg-white shadow-subtle">
-            <div className="flex justify-between items-start">
-              <div className="space-y-2">
-                <div className="h-3.5 w-28 bg-slate-200 rounded" />
-                <div className="h-7 w-20 bg-slate-200 rounded-lg" />
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-slate-100" />
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-100">
-              <div className="h-3 w-24 bg-slate-100 rounded" />
-            </div>
-          </div>
+          <KpiCardSkeleton key={i} />
         ))}
       </div>
 
+      {/* Filters, Tabs & Search Container */}
+      <div className="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl">
+            <div className="h-8 w-36 bg-white rounded-lg shadow-xs" />
+            <div className="h-8 w-40 bg-slate-200/60 rounded-lg" />
+          </div>
+          <div className="h-4 w-28 bg-slate-100 rounded" />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="h-9 min-w-[240px] max-w-sm flex-1 bg-slate-50 border border-slate-200 rounded-xl" />
+          <div className="h-9 w-full sm:w-44 bg-slate-50 border border-slate-200 rounded-xl" />
+        </div>
+      </div>
+
       {/* Table Skeleton */}
-      <FulfillmentTableSkeleton rows={6} />
+      <FulfillmentTableSkeleton rows={8} />
     </div>
   );
 }
 
 /**
  * 6. CUSTOMERS PAGE & TABLE SKELETON
- * Matches Customers Table layout (Avatar, Telegram handle, orders, total spend, last active, actions)
+ * Matches `/customers` (`app/customers/page.tsx`):
+ * - 2 Quick Metric Cards (`grid-cols-1 sm:grid-cols-2 gap-3.5`)
+ * - Single `overflow-x-auto` 5-column Table (`min-w-[560px]`, `py-2.5 px-3.5`) + attached TablePagination
  */
+export function CustomersSearchBarSkeleton() {
+  return (
+    <div className="p-3.5 rounded-xl bg-white border border-slate-200/90 shadow-subtle flex flex-wrap items-center justify-between gap-3 animate-pulse">
+      <div className="h-9 min-w-[240px] max-w-md flex-1 bg-slate-50 border border-slate-200 rounded-xl" />
+      <div className="h-4 w-24 bg-slate-100 rounded" />
+    </div>
+  );
+}
+
 export function CustomersTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
-    <div className="space-y-4 animate-pulse">
-      {/* Desktop Table View */}
-      <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-            <tr>
-              <th scope="col" className="py-3 px-4">Khách hàng (Ref)</th>
-              <th scope="col" className="py-3 px-4">Telegram Handle</th>
-              <th scope="col" className="py-3 px-4">Đơn hàng</th>
-              <th scope="col" className="py-3 px-4">Tổng chi tiêu</th>
-              <th scope="col" className="py-3 px-4">Giao dịch cuối</th>
-              <th scope="col" className="py-3 px-4 text-right">Thao tác</th>
+    <div
+      className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle overflow-hidden animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải danh sách khách hàng"
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap">
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Bảo mật</th>
+              <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">Số đơn</th>
+              <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Tổng chi tiêu</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Ngày tạo hồ sơ</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 text-slate-700">
             {Array.from({ length: rows }).map((_, i) => (
               <tr key={i}>
-                <td className="py-3.5 px-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-slate-100 shrink-0" />
-                    <div className="space-y-1">
-                      <div className="h-3.5 w-28 bg-slate-200 rounded" />
-                      <div className="h-2.5 w-16 bg-slate-100 rounded" />
-                    </div>
-                  </div>
+                <td className="py-2.5 px-3.5 space-y-1">
+                  <div className="h-3.5 w-32 bg-slate-200 rounded" />
+                  <div className="h-2.5 w-20 bg-slate-100 rounded" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-3.5 w-24 bg-slate-100 rounded" />
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                  <div className="h-5 w-24 bg-slate-100 rounded-full" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-4 w-12 bg-slate-200 rounded" />
+                <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
+                  <div className="h-4 w-8 bg-slate-200 rounded mx-auto" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-4 w-20 bg-slate-200 rounded font-semibold" />
+                <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                  <div className="h-4 w-24 bg-slate-200 rounded ml-auto" />
                 </td>
-                <td className="py-3.5 px-4">
-                  <div className="h-3.5 w-24 bg-slate-100 rounded" />
-                </td>
-                <td className="py-3.5 px-4 text-right">
-                  <div className="h-7 w-16 bg-slate-100 rounded-lg ml-auto" />
+                <td className="py-2.5 px-3.5 whitespace-nowrap">
+                  <div className="h-3.5 w-28 bg-slate-100 rounded" />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-
-      {/* Mobile Card Skeleton */}
-      <div className="md:hidden space-y-3">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-subtle space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-full bg-slate-100" />
-                <div className="h-3.5 w-24 bg-slate-200 rounded" />
-              </div>
-              <div className="h-4 w-16 bg-slate-200 rounded" />
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <div className="h-3.5 w-24 bg-slate-100 rounded" />
-              <div className="h-7 w-16 bg-slate-100 rounded-lg" />
-            </div>
-          </div>
-        ))}
-      </div>
+      <TablePaginationSkeleton variant="attached" />
     </div>
   );
 }
 
 export function CustomersLoadingSkeleton({ rows = 8 }: { rows?: number }) {
-  return <CustomersTableSkeleton rows={rows} />;
+  return (
+    <div className="space-y-4 animate-pulse">
+      {/* Quick Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div
+            key={i}
+            className="p-4 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center justify-between"
+          >
+            <div className="space-y-2">
+              <div className="h-3.5 w-32 bg-slate-200 rounded" />
+              <div className="h-7 w-24 bg-slate-200 rounded-lg" />
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-slate-100 shrink-0" />
+          </div>
+        ))}
+      </div>
+
+      {/* Customers Table */}
+      <CustomersTableSkeleton rows={rows} />
+    </div>
+  );
 }
 
 /**
@@ -712,34 +995,104 @@ export function WalletLoadingSkeleton() {
 
 /**
  * 8. SETTINGS PAGE SKELETON
- * Matches Settings security notice banner + 8 feature flags list
+ * Matches `/settings`:
+ * - Tabs bar (`Tham số Hệ thống` | `Nội dung Bot Telegram`)
+ * - Security notice banner (`p-3.5 rounded-xl`)
+ * - Feature flags card (`rounded-xl divide-y`: 5 status rows + 1 select row + scheduler status strip + freshness row)
+ * - Save footer bar (`Cập nhật lần cuối` + `Lưu cấu hình`)
+ * - PWA install section card (`rounded-xl p-4 sm:p-5`)
  */
+export function SettingsTabsSkeleton({
+  activeTab = 'system',
+}: {
+  activeTab?: 'system' | 'bot-content';
+}) {
+  return (
+    <div className="flex items-center gap-1 border-b border-slate-200 animate-pulse">
+      <div
+        className={`inline-flex items-center gap-2 px-4 py-2.5 border-b-2 -mb-px ${
+          activeTab === 'system' ? 'border-brand-500' : 'border-transparent'
+        }`}
+      >
+        <div className="w-4 h-4 rounded bg-slate-200" />
+        <div className="h-3.5 w-28 bg-slate-200 rounded" />
+      </div>
+      <div
+        className={`inline-flex items-center gap-2 px-4 py-2.5 border-b-2 -mb-px ${
+          activeTab === 'bot-content' ? 'border-brand-500' : 'border-transparent'
+        }`}
+      >
+        <div className="w-4 h-4 rounded bg-slate-200" />
+        <div className="h-3.5 w-36 bg-slate-100 rounded" />
+      </div>
+    </div>
+  );
+}
+
 export function SettingsLoadingSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
+    <div className="space-y-5 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải cài đặt hệ thống">
       {/* Security notice skeleton */}
-      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-start gap-3">
+      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-3">
         <div className="w-4 h-4 rounded bg-slate-200 shrink-0 mt-0.5" />
-        <div className="space-y-1.5 flex-1">
-          <div className="h-3.5 w-52 bg-slate-200 rounded" />
-          <div className="h-3 w-full bg-slate-100 rounded" />
+        <div className="space-y-1.5 flex-1 min-w-0">
+          <div className="h-3.5 w-40 max-w-full bg-slate-200 rounded" />
+          <div className="h-3 w-full max-w-xl bg-slate-100 rounded" />
         </div>
       </div>
 
-      {/* Feature Flags List Skeleton */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden">
-        {Array.from({ length: 7 }).map((_, i) => (
-          <div key={i} className="p-4 sm:p-5 flex items-center justify-between gap-4">
-            <div className="space-y-1.5 flex-1">
-              <div className="flex items-center gap-2">
-                <div className="h-4 w-44 bg-slate-200 rounded" />
-                <div className="h-3.5 w-32 bg-slate-100 rounded" />
-              </div>
-              <div className="h-3 w-72 bg-slate-100 rounded" />
+      {/* Feature Flags Card */}
+      <div className="rounded-xl bg-white border border-slate-200 shadow-xs divide-y divide-slate-100 overflow-hidden">
+        {/* 5 toggle/status rows */}
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
+            <div className="space-y-1.5 flex-1 min-w-0">
+              <div className="h-3.5 w-44 max-w-full bg-slate-200 rounded" />
+              <div className="h-3 w-full max-w-[16rem] bg-slate-100 rounded" />
             </div>
             <div className="h-6 w-24 bg-slate-100 rounded-full shrink-0" />
           </div>
         ))}
+
+        {/* Sync interval select row */}
+        <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
+          <div className="space-y-1.5 flex-1 min-w-0">
+            <div className="h-3.5 w-48 max-w-full bg-slate-200 rounded" />
+            <div className="h-3 w-full max-w-[16rem] bg-slate-100 rounded" />
+          </div>
+          <div className="h-9 w-28 sm:w-32 bg-slate-100 border border-slate-200/80 rounded-lg shrink-0" />
+        </div>
+
+        {/* Scheduler status strip */}
+        <div className="p-3 sm:px-4.5 sm:pb-4 bg-slate-50/50 flex flex-wrap gap-x-4 gap-y-1">
+          <div className="h-3 w-44 max-w-full bg-slate-200/80 rounded" />
+          <div className="h-3 w-40 max-w-full bg-slate-100 rounded" />
+          <div className="h-3 w-32 max-w-full bg-slate-100 rounded" />
+        </div>
+
+        {/* Freshness max age row */}
+        <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
+          <div className="space-y-1.5 flex-1 min-w-0">
+            <div className="h-3.5 w-52 max-w-full bg-slate-200 rounded" />
+            <div className="h-3 w-full max-w-[18rem] bg-slate-100 rounded" />
+          </div>
+          <div className="h-7 w-20 bg-slate-100 rounded-lg shrink-0" />
+        </div>
+      </div>
+
+      {/* Save footer */}
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="h-3 w-44 max-w-full bg-slate-100 rounded" />
+        <div className="h-9 w-28 bg-slate-200 rounded-lg shrink-0" />
+      </div>
+
+      {/* PWA Install card placeholder */}
+      <div className="rounded-xl bg-white border border-slate-200 shadow-xs p-4 sm:p-5 flex items-start gap-3">
+        <div className="w-10 h-10 rounded-xl bg-slate-100 shrink-0" />
+        <div className="space-y-1.5 flex-1 min-w-0">
+          <div className="h-3.5 w-48 max-w-full bg-slate-200 rounded" />
+          <div className="h-3 w-full max-w-[20rem] bg-slate-100 rounded" />
+        </div>
       </div>
     </div>
   );

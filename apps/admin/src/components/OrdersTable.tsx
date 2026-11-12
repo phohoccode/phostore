@@ -16,7 +16,7 @@ import {
 import { AdminOrder, OrderStatus } from '@/types/dashboard-view';
 import { ADMIN_ORDER_STATES } from '@sumistore/contracts';
 import { formatCurrencyVnd, formatShortDateTimeVi, ORDER_STATUS_META, PAYMENT_STATE_META } from '@/lib/formatters';
-import { OrderStatusBadge, PaidUndeliveredBadge } from './StatusBadge';
+import { FilterChip, OrderStatusBadge, PaidUndeliveredBadge } from './StatusBadge';
 import { getPaidUndeliveredReason } from '@/lib/order-view';
 import { EmptyState } from './EmptyState';
 import { OrdersTableSkeleton } from './LoadingSkeleton';
@@ -187,37 +187,25 @@ export function OrdersTable({
         </div>
 
         {/* Quick Status Tab Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-          {filterTabs.map((tab) => {
-            const isActive = statusFilter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => {
-                  setStatusFilter(tab.key);
-                  onStatusChange?.(tab.key);
-                }}
-                className={`h-8 px-3 rounded-xl text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-brand-500 text-white font-semibold shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-                }`}
-              >
-                <span>{tab.label}</span>
-                {tab.badge !== undefined && tab.badge > 0 && (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
-                      isActive ? 'bg-amber-400 text-slate-900' : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div
+          role="group"
+          aria-label="Lọc nhanh trạng thái đơn hàng"
+          className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+        >
+          {filterTabs.map((tab) => (
+            <FilterChip
+              key={tab.key}
+              size="sm"
+              label={tab.label}
+              count={tab.badge !== undefined && tab.badge > 0 ? tab.badge : undefined}
+              countTone="warning"
+              selected={statusFilter === tab.key}
+              onClick={() => {
+                setStatusFilter(tab.key);
+                onStatusChange?.(tab.key);
+              }}
+            />
+          ))}
         </div>
       </div>
 

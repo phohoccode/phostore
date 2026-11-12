@@ -12,6 +12,7 @@ import {
 } from 'recharts';
 import { ChartDataPoint } from '@/types/dashboard-view';
 import { formatCurrencyVnd } from '@/lib/formatters';
+import { RevenueChartBodySkeleton } from './LoadingSkeleton';
 
 interface RevenueChartProps {
   data: ChartDataPoint[];
@@ -25,11 +26,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
   }, []);
 
   if (!mounted) {
-    return (
-      <div className="h-64 flex items-center justify-center text-xs text-slate-400 bg-slate-50/50 rounded-xl">
-        Đang dựng biểu đồ...
-      </div>
-    );
+    return <RevenueChartBodySkeleton />;
   }
 
   return (

@@ -104,7 +104,15 @@ async function scenario(name, run, sessionStatus = 200) {
       return send({ items: [product], total: 1, page: 1, limit: 25 });
     }
     if (path === '/catalog/products/stats')
-      return send({ total: 1, active: 1, disabled: 0, outOfStock: 0, unpriced: 0, attention: 0 });
+      return send({
+        total: 1,
+        active: 1,
+        disabled: 0,
+        inStock: 1,
+        outOfStock: 0,
+        unpriced: 0,
+        attention: 0,
+      });
     if (path === '/catalog/categories') return send([]);
     if (path === '/catalog/health')
       return send({
@@ -113,6 +121,15 @@ async function scenario(name, run, sessionStatus = 200) {
         lastSuccessfulSyncAt: now,
         latestRun: null,
       });
+    if (path === '/badges') {
+      if (!sessionSettled) return send(null, 401);
+      return send({
+        attentionCount: 0,
+        paymentReviewCount: 0,
+        fulfillmentAttentionCount: 0,
+        isLowBalance: false,
+      });
+    }
     if (path === '/customers') return send({ items: [], total: 0, page: 1, limit: 25 });
     if (path === '/catalog/sync-runs' && route.request().method() === 'POST') {
       stats.syncPosts++;

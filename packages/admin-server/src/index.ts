@@ -73,7 +73,7 @@ export type CatalogProductQuery = {
   limit?: number;
   search?: string;
   categoryId?: string;
-  status?: CatalogProductDto['status'] | 'UNPRICED' | 'ATTENTION';
+  status?: CatalogProductDto['status'] | 'IN_STOCK' | 'UNPRICED' | 'ATTENTION';
   sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
 };
 export type CatalogProductPatch = {

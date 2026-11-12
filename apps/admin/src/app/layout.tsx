@@ -18,14 +18,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  applicationName: 'SumiStore Admin',
-  title: 'SumiStore AutoSales — Hệ thống Quản trị Bán hàng',
-  description: 'Giao diện quản trị hệ thống bot bán hàng tự động SumiStore qua Telegram',
+  applicationName: 'PhoStore Admin',
+  title: 'PhoStore AutoSales — Hệ thống Quản trị Bán hàng',
+  description: 'Giao diện quản trị hệ thống bot bán hàng tự động PhoStore qua Telegram',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'SumiStore',
+    title: 'PhoStore Admin',
   },
   icons: {
     icon: [

@@ -122,7 +122,7 @@ export function BotPreviewModal({
                 <div className="w-5 h-5 rounded-full bg-brand-500 text-white flex items-center justify-center text-[10px] font-bold">
                   S
                 </div>
-                <span className="font-medium text-slate-700">SumiStore Bot</span>
+                <span className="font-medium text-slate-700">PhoStore Bot</span>
               </div>
               <span className="text-[11px] text-slate-400">Telegram App</span>
             </div>

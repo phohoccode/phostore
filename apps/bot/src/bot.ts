@@ -50,7 +50,7 @@ export type BotRuntime = { bot: Bot; startPolling: () => Promise<void>; stopPoll
 type BotTrace = { correlationId: string; outcome: string };
 const botTraceContext = new AsyncLocalStorage<string>();
 export const defaultContent: ui.StoreContent = {
-  name: 'SumiStore',
+  name: 'PhoStore',
   support: BOT_SUPPORT_TEXT,
   terms:
     'Chỉ chọn sản phẩm phù hợp nhu cầu và đọc kỹ mô tả, thời hạn sử dụng, điều kiện bảo hành. Không chia sẻ thông tin tài khoản nhạy cảm. Chính sách xử lý lỗi và hoàn tiền được hỗ trợ xem xét theo từng đơn; không cam kết hoàn tiền tự động.',

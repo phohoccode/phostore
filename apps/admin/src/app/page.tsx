@@ -18,7 +18,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
 import { RevenueTimeline } from '@/components/RevenueTimeline';
 import { OrdersTable } from '@/components/OrdersTable';
-import { BotHealthBadge } from '@/components/StatusBadge';
+import { BotHealthBadge, StatusBadge } from '@/components/StatusBadge';
 import { DashboardLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -31,11 +31,13 @@ import {
 } from '@/lib/formatters';
 import { AdminOrder, AdminOverview } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 import { orderView } from '@/lib/order-view';
 
 export default function DashboardOverviewPage() {
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const { refreshBadges, updateBadges } = useAdminBadges();
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +77,9 @@ export default function DashboardOverviewPage() {
         if (signal?.aborted) return;
 
         setOverview(overviewData);
+        if (overviewData.isLowBalance !== undefined && overviewData.isLowBalance !== null) {
+          updateBadges({ isLowBalance: overviewData.isLowBalance });
+        }
         setPaymentMode(health[0].status === 'fulfilled' ? health[0].value.mode : null);
         setSupplierHealth(health[1].status === 'fulfilled' ? health[1].value.supplierHealth : null);
 
@@ -105,7 +110,7 @@ export default function DashboardOverviewPage() {
         setIsLoading(false);
       }
     },
-    [dataProvider, handleAuthError],
+    [dataProvider, handleAuthError, updateBadges],
   );
 
   useEffect(() => {
@@ -137,12 +142,7 @@ export default function DashboardOverviewPage() {
   };
 
   return (
-    <AdminShell
-      title="Tổng quan"
-      attentionCount={overview?.attentionOrders || 0}
-      isLowBalance={overview?.isLowBalance === true}
-      isLoading={isLoading}
-    >
+    <AdminShell title="Tổng quan" isLoading={isLoading}>
       <div className="space-y-6">
         {/* Unified Page Header */}
         <PageHeader
@@ -151,7 +151,10 @@ export default function DashboardOverviewPage() {
           actions={
             <button
               type="button"
-              onClick={() => fetchData()}
+              onClick={() => {
+                void fetchData();
+                void refreshBadges({ force: true });
+              }}
               disabled={isLoading}
               className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
@@ -379,7 +382,16 @@ export default function DashboardOverviewPage() {
 
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
                     <span className="text-slate-600 font-medium">Cổng thanh toán QR</span>
-                    <span className="font-semibold text-brand-700 bg-emerald-50/70 px-2 py-0.5 rounded border border-emerald-100 text-[11px] whitespace-nowrap shrink-0">
+                    <StatusBadge
+                      dot
+                      tone={
+                        paymentMode === 'LIVE'
+                          ? 'success'
+                          : paymentMode === 'TEST'
+                            ? 'warning'
+                            : 'neutral'
+                      }
+                    >
                       {paymentMode === 'LIVE'
                         ? 'Đang hoạt động'
                         : paymentMode === 'TEST'
@@ -387,18 +399,27 @@ export default function DashboardOverviewPage() {
                           : paymentMode === 'DISABLED'
                             ? 'Đã tắt'
                             : 'Chưa xác minh'}
-                    </span>
+                    </StatusBadge>
                   </div>
 
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
                     <span className="text-slate-600 font-medium">Đối tác SumiStore</span>
-                    <span className="font-semibold text-slate-700 bg-emerald-50/70 border-emerald-100 px-2 py-0.5 rounded border text-[11px] whitespace-nowrap shrink-0">
+                    <StatusBadge
+                      dot
+                      tone={
+                        supplierHealth === 'ONLINE'
+                          ? 'success'
+                          : supplierHealth === 'DEGRADED'
+                            ? 'warning'
+                            : 'neutral'
+                      }
+                    >
                       {supplierHealth === 'ONLINE'
                         ? 'Đã kết nối'
                         : supplierHealth === 'DEGRADED'
                           ? 'Cần cập nhật'
                           : 'Chưa xác minh'}
-                    </span>
+                    </StatusBadge>
                   </div>
                 </div>
 

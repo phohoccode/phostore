@@ -7,6 +7,7 @@ import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { revenueTimelineView } from '@/lib/revenue-timeline-view';
 import { RevenueChart } from './RevenueChart';
 import { ErrorState } from './ErrorState';
+import { RevenueChartBodySkeleton } from './LoadingSkeleton';
 
 export function RevenueTimeline() {
   const provider = useAdminDataProvider();
@@ -57,9 +58,7 @@ export function RevenueTimeline() {
       ) : data ? (
         <RevenueChart data={data} />
       ) : (
-        <div className="h-72 flex items-center justify-center text-xs text-slate-400" role="status">
-          Đang tải doanh thu...
-        </div>
+        <RevenueChartBodySkeleton />
       )}
     </section>
   );

@@ -17,12 +17,13 @@ import type { FulfillmentHealth, FulfillmentMetrics } from '@sumistore/contracts
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
-import {
-  PurchaseStatusBadge,
-  DeliveryStatusBadge,
-} from '@/components/StatusBadge';
+import { PurchaseStatusBadge, DeliveryStatusBadge } from '@/components/StatusBadge';
 import { FulfillmentDetailDrawer } from '@/components/FulfillmentDetailDrawer';
-import { FulfillmentLoadingSkeleton, FulfillmentTableSkeleton } from '@/components/LoadingSkeleton';
+import {
+  FulfillmentLoadingSkeleton,
+  FulfillmentTableSkeleton,
+  PageHeaderSkeleton,
+} from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { TablePagination } from '@/components/TablePagination';
@@ -30,6 +31,7 @@ import { friendlyError } from '@/lib/admin-feedback';
 import { formatShortDateTimeVi } from '@/lib/formatters';
 import { FulfillmentUiRow } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 import { fulfillmentView } from '@/lib/order-view';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 
@@ -60,6 +62,7 @@ function FulfillmentContent() {
   const searchParams = useSearchParams();
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const { refreshBadges, updateBadges } = useAdminBadges();
 
   const tabParam = searchParams.get('tab') === 'reconciliation' ? 'reconciliation' : 'all';
   const rawStatus = searchParams.get('status') ?? 'ALL';
@@ -169,6 +172,7 @@ function FulfillmentContent() {
         setTotalCount(pageRes.total);
         hasLoadedFulfillmentRef.current = true;
         setMetrics(metricsRes);
+        updateBadges({ fulfillmentAttentionCount: metricsRes.reviewCount });
         setHealth(healthRes);
         setIsLoading(false);
       } catch (err: unknown) {
@@ -186,6 +190,7 @@ function FulfillmentContent() {
       statusFilter,
       debouncedSearchQuery,
       handleAuthError,
+      updateBadges,
     ],
   );
 
@@ -297,29 +302,20 @@ function FulfillmentContent() {
   }, [orderIdParam, orderParam, rows, isLoading, error, loadDetailById]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
-  const modeLabel =
-    health?.mode === 'LIVE'
-      ? 'Hoạt động (LIVE)'
-      : health?.mode === 'TEST'
-        ? 'Kiểm thử (TEST)'
-        : health?.mode === 'DISABLED'
-          ? 'Đã tắt'
-          : '—';
 
   return (
-    <AdminShell
-      title="Vận hành"
-      fulfillmentAttentionCount={metrics ? metrics.reviewCount : undefined}
-      isLoading={isLoading}
-    >
+    <AdminShell title="Vận hành" isLoading={isLoading}>
       <div className="space-y-5">
         <PageHeader
           title="Vận hành & Giao hàng"
-          subtitle={`Tiến trình mua hàng nhà cung cấp và chuyển giao cho khách · Chế độ: ${modeLabel}`}
+          subtitle={`Tiến trình mua hàng nhà cung cấp và chuyển giao cho khách`}
           actions={
             <button
               type="button"
-              onClick={() => fetchFulfillments()}
+              onClick={() => {
+                void fetchFulfillments();
+                void refreshBadges({ force: true });
+              }}
               disabled={isLoading}
               className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
@@ -374,7 +370,7 @@ function FulfillmentContent() {
                 variant="default"
               />
               <KpiCard
-                title="Đã giao tin bot"
+                title="Đã giao sản phẩm"
                 value={metrics ? String(metrics.deliveredCount) : '—'}
                 subtext={
                   health
@@ -396,14 +392,14 @@ function FulfillmentContent() {
                 variant={metrics && metrics.reviewCount > 0 ? 'warning' : 'default'}
               />
               <KpiCard
-                title="Trạng thái Worker"
+                title="Trạng thái tiến trình"
                 value={
                   health
                     ? health.livePurchaseEnabled
-                      ? 'Sẵn sàng LIVE'
+                      ? 'Đang hoạt động'
                       : health.mode === 'TEST'
-                        ? 'Kiểm thử (TEST)'
-                        : 'Chưa bật mua LIVE'
+                        ? 'Kiểm thử'
+                        : 'Chưa bật mua'
                     : '—'
                 }
                 subtext={
@@ -457,7 +453,8 @@ function FulfillmentContent() {
                 </div>
 
                 <span className="text-xs text-slate-500 font-medium">
-                  Tổng: <strong className="text-slate-800 tabular-nums">{totalCount}</strong> bản ghi
+                  Tổng: <strong className="text-slate-800 tabular-nums">{totalCount}</strong> bản
+                  ghi
                 </span>
               </div>
 
@@ -521,9 +518,7 @@ function FulfillmentContent() {
                     ? 'Không có đơn vận hành nào cần can thiệp.'
                     : 'Chưa có đơn phù hợp.'
                 }
-                actionText={
-                  searchQuery.trim() || statusFilter !== 'ALL' ? 'Xóa bộ lọc' : undefined
-                }
+                actionText={searchQuery.trim() || statusFilter !== 'ALL' ? 'Xóa bộ lọc' : undefined}
                 onAction={() => {
                   setSearchQuery('');
                   setStatusFilter('ALL');
@@ -536,13 +531,27 @@ function FulfillmentContent() {
                   <table className="w-full min-w-[680px] text-left border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap">
-                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
-                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
-                        <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">SL</th>
-                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mua SumiStore</th>
-                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giao Telegram</th>
-                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời gian</th>
-                        <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Chi tiết</th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                          Mã đơn
+                        </th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                          Sản phẩm
+                        </th>
+                        <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">
+                          SL
+                        </th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                          Mua SumiStore
+                        </th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                          Giao Telegram
+                        </th>
+                        <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                          Thời gian
+                        </th>
+                        <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                          Chi tiết
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -557,7 +566,10 @@ function FulfillmentContent() {
                           <td className="py-2.5 px-3.5 font-mono font-semibold text-brand-700 whitespace-nowrap">
                             {r.publicCode}
                           </td>
-                          <td className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate" title={r.productTitle}>
+                          <td
+                            className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate"
+                            title={r.productTitle}
+                          >
                             {r.productTitle}
                           </td>
                           <td className="py-2.5 px-3.5 text-center font-bold text-slate-900 tabular-nums">
@@ -610,8 +622,11 @@ function FulfillmentContent() {
             onClose={() => setIsDrawerOpen(false)}
             onRetryDetail={(id) => loadDetailById(id, selectedRow)}
             onFulfillmentUpdated={async (id) => {
-              await fetchFulfillments();
-              await loadDetailById(id, selectedRow);
+              await Promise.allSettled([
+                fetchFulfillments(),
+                refreshBadges({ force: true }),
+                loadDetailById(id, selectedRow),
+              ]);
             }}
           />
         )}
@@ -622,7 +637,16 @@ function FulfillmentContent() {
 
 export default function FulfillmentPage() {
   return (
-    <Suspense fallback={<FulfillmentLoadingSkeleton />}>
+    <Suspense
+      fallback={
+        <AdminShell title="Vận hành" isLoading={true}>
+          <div className="space-y-5">
+            <PageHeaderSkeleton actionWidths={['w-24']} />
+            <FulfillmentLoadingSkeleton />
+          </div>
+        </AdminShell>
+      }
+    >
       <FulfillmentContent />
     </Suspense>
   );

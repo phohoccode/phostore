@@ -20,7 +20,7 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-slate-900 text-sm tracking-tight">
-                SumiStore
+                PhoStore
               </span>
               <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.2 rounded bg-brand-50 text-brand-700 border border-brand-200">
                 Khách hàng

@@ -198,7 +198,7 @@ export function products(data: CustomerProductPage): Screen {
   };
 }
 const stockText = {
-  AVAILABLE: 'Còn hàng',
+  AVAILABLE: 'Đang cập nhật số lượng',
   LOW_STOCK: 'Số lượng còn ít',
   OUT_OF_STOCK: 'Tạm hết hàng',
   UNKNOWN: 'Đang cập nhật tình trạng hàng',
@@ -223,14 +223,24 @@ export function detail(p: CustomerProduct): Screen {
     (p.description?.length ?? 0) > 2200
       ? '\n… Mô tả đã rút gọn. Liên hệ hỗ trợ để xem đầy đủ trước khi mua.'
       : '';
-  const text = `${prefix}${description}${truncated}\n\nGiá: ${p.priceVnd === null ? 'Chưa có giá bán' : vnd(p.priceVnd)}\n${stockText[p.stockLabel]}${p.availableStock == null || p.stockLabel === 'UNKNOWN' ? '' : ` · ${p.availableStock} sản phẩm`}\n\n${p.canPreview ? 'Đọc kỹ thời hạn và điều kiện bảo hành trước khi mua. Theo dõi giao hàng tại Đơn hàng sau khi thanh toán.' : p.stockLabel === 'OUT_OF_STOCK' ? 'Sản phẩm tạm hết hàng. Bạn có thể xem sản phẩm khác hoặc liên hệ hỗ trợ.' : p.stockLabel === 'UNKNOWN' ? 'Chưa xác minh được tồn kho. Vui lòng xem lại sau; hiện chưa thể mua sản phẩm này.' : 'Sản phẩm hiện chưa thể mua. Vui lòng xem lại sau hoặc liên hệ hỗ trợ.'}`;
-  const start = prefix.length;
+  const price = `Giá: ${p.priceVnd === null ? 'Chưa có giá bán' : vnd(p.priceVnd)}`;
+  const stock =
+    p.availableStock != null && !['UNKNOWN', 'OUT_OF_STOCK'].includes(p.stockLabel)
+      ? `Kho: ${p.availableStock}`
+      : `Kho: ${stockText[p.stockLabel]}`;
+  const infoStart = prefix.length;
+  const stockStart = infoStart + price.length + 1;
+  const descriptionStart = stockStart + stock.length + 2;
+  const text = `${prefix}${price}\n${stock}\n\n${description}${truncated}\n\n${p.canPreview ? 'Đọc kỹ thời hạn và điều kiện bảo hành trước khi mua. Theo dõi giao hàng tại Đơn hàng sau khi thanh toán.' : p.stockLabel === 'OUT_OF_STOCK' ? 'Sản phẩm tạm hết hàng. Bạn có thể xem sản phẩm khác hoặc liên hệ hỗ trợ.' : p.stockLabel === 'UNKNOWN' ? 'Chưa xác minh được tồn kho. Vui lòng xem lại sau; hiện chưa thể mua sản phẩm này.' : 'Sản phẩm hiện chưa thể mua. Vui lòng xem lại sau hoặc liên hệ hỗ trợ.'}`;
   return {
     text,
     keyboard,
-    ...(start >= 0
-      ? { entities: [{ type: 'blockquote', offset: start, length: description.length }] }
-      : {}),
+    entities: [
+      // Keep the description entity first for compatibility with existing clients.
+      { type: 'blockquote', offset: descriptionStart, length: description.length },
+      { type: 'bold', offset: infoStart, length: price.length },
+      { type: 'bold', offset: stockStart, length: stock.length },
+    ],
   };
 }
 export function quantity(p: CustomerProduct, draft: ShoppingDraft, message?: string): Screen {

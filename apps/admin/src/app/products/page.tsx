@@ -23,7 +23,16 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
-import { ProductStatusBadge, SupplierStockBadge } from '@/components/StatusBadge';
+import {
+  ActionBadge,
+  CategoryBadge,
+  FilterChip,
+  ProductStatusBadge,
+  StatusBadge,
+  SupplierStockBadge,
+  inferBadgeToneFromClasses,
+  type BadgeTone,
+} from '@/components/StatusBadge';
 import { ProductPriceDrawer } from '@/components/ProductPriceDrawer';
 import { KpiCard } from '@/components/KpiCard';
 import { ProductsLoadingSkeleton, ProductsTableSkeleton } from '@/components/LoadingSkeleton';
@@ -39,6 +48,7 @@ import {
 } from '@/lib/formatters';
 import { AdminProduct, ProductStatus, SyncState, CatalogSyncInfo } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { productView } from '@/lib/product-view';
 import {
@@ -53,12 +63,20 @@ import { friendlyError } from '@/lib/admin-feedback';
 import { pollCatalogSyncRun } from '@/lib/catalog-sync-poll';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
-type FilterTab = 'ALL' | 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNPRICED' | 'ATTENTION';
+type FilterTab =
+  | 'ALL'
+  | 'ACTIVE'
+  | 'DISABLED'
+  | 'IN_STOCK'
+  | 'OUT_OF_STOCK'
+  | 'UNPRICED'
+  | 'ATTENTION';
 type SortField = 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
 
 export default function ProductsPage() {
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const { refreshBadges } = useAdminBadges();
   const notifications = useNotifications();
 
   const [viewMode, setViewMode] = useState<ViewMode>('LOADING');
@@ -69,6 +87,7 @@ export default function ProductsPage() {
     total: number;
     active: number;
     disabled: number;
+    inStock?: number;
     outOfStock: number;
     unpriced: number;
     attention: number;
@@ -108,7 +127,11 @@ export default function ProductsPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const status = params.get('status');
-    if (status && ['ACTIVE','DISABLED','OUT_OF_STOCK','UNPRICED','ATTENTION'].includes(status)) setStatusFilter(status as FilterTab);
+    if (
+      status &&
+      ['ACTIVE', 'DISABLED', 'IN_STOCK', 'OUT_OF_STOCK', 'UNPRICED', 'ATTENTION'].includes(status)
+    )
+      setStatusFilter(status as FilterTab);
     setSearch(params.get('search') ?? '');
   }, []);
 
@@ -287,6 +310,7 @@ export default function ProductsPage() {
   // Derived KPI calculations
   const totalProducts = productStats?.total ?? null;
   const activeProducts = productStats?.active ?? null;
+  const inStockProducts = productStats?.inStock ?? null;
   const outOfStockProducts = productStats?.outOfStock ?? null;
   const attentionProducts = productStats?.attention ?? null;
 
@@ -355,6 +379,7 @@ export default function ProductsPage() {
           ]);
           if (controller.signal.aborted) return;
           finish();
+          void refreshBadges({ force: true });
           setSyncInfo((prev) => ({
             ...prev,
             status: 'success',
@@ -545,13 +570,18 @@ export default function ProductsPage() {
               : 'Quản lý bảng giá, biên lãi và nguồn cung cấp'
           }
           badge={
-            <span
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${syncMeta.badgeClass}`}
+            <StatusBadge
+              tone={inferBadgeToneFromClasses(syncMeta.badgeClass)}
+              dot={syncInfo.status !== 'running'}
+              icon={
+                syncInfo.status === 'running' ? (
+                  <RefreshCw className="w-3 h-3 animate-spin" />
+                ) : undefined
+              }
               title={syncMeta.description}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${syncMeta.dotClass}`} />
               {syncMeta.label}
-            </span>
+            </StatusBadge>
           }
           actions={
             <>
@@ -560,6 +590,7 @@ export default function ProductsPage() {
                 onClick={() => {
                   fetchProducts();
                   refreshProductStats();
+                  void refreshBadges({ force: true });
                 }}
                 disabled={isTableLoading}
                 className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
@@ -579,7 +610,7 @@ export default function ProductsPage() {
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${syncInfo.status === 'running' ? 'animate-spin' : ''}`}
                 />
-                <span>{syncInfo.status === 'running' ? 'Đang đồng bộ...' : 'Đồng bộ từ SumiStore'}</span>
+                <span>{syncInfo.status === 'running' ? 'Đang đồng bộ...' : 'Đồng bộ nguồn hàng'}</span>
               </button>
             </>
           }
@@ -662,14 +693,14 @@ export default function ProductsPage() {
                 </div>
 
                 {/* Category Selector */}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs text-slate-400 font-medium whitespace-nowrap shrink-0">
                     Danh mục:
                   </span>
                   <select
                     value={selectedCategory}
                     onChange={(e) => setSelectedCategory(e.target.value)}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
+                    className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
                   >
                     <option value="ALL">Tất cả danh mục ({categoryNames.length - 1})</option>
                     {categoriesList.map((c) => (
@@ -681,14 +712,14 @@ export default function ProductsPage() {
                 </div>
 
                 {/* Sort Field */}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400 font-medium whitespace-nowrap">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs text-slate-400 font-medium whitespace-nowrap shrink-0">
                     Sắp xếp:
                   </span>
                   <select
                     value={sortField}
                     onChange={(e) => setSortField(e.target.value as SortField)}
-                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
+                    className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
                   >
                     <option value="default">Mặc định kho gốc</option>
                     <option value="price_desc">Giá bán: Cao đến thấp</option>
@@ -700,58 +731,66 @@ export default function ProductsPage() {
               </div>
 
               {/* Status Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-                {[
-                  { id: 'ALL' as FilterTab, label: 'Tất cả', count: totalProducts ?? '—' },
-                  { id: 'ACTIVE' as FilterTab, label: 'Đang bán', count: activeProducts ?? '—' },
-                  {
-                    id: 'DISABLED' as FilterTab,
-                    label: 'Tạm ẩn',
-                    count: productStats?.disabled ?? '—',
-                  },
-                  {
-                    id: 'OUT_OF_STOCK' as FilterTab,
-                    label: 'Hết hàng',
-                    count: outOfStockProducts ?? '—',
-                  },
-                  {
-                    id: 'UNPRICED' as FilterTab,
-                    label: 'Chưa đặt giá',
-                    count: productStats?.unpriced ?? '—',
-                    badgeColor: 'bg-amber-100 text-amber-800',
-                  },
-                  {
-                    id: 'ATTENTION' as FilterTab,
-                    label: 'Cần chú ý',
-                    count: attentionProducts ?? '—',
-                    badgeColor: 'bg-rose-100 text-rose-800',
-                  },
-                ].map((tab) => {
-                  const isActive = statusFilter === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setStatusFilter(tab.id)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-xl text-xs font-medium transition-colors ${
-                        isActive
-                          ? 'bg-brand-500 text-white font-semibold shadow-xs'
-                          : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      <span
-                        className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                          isActive
-                            ? 'bg-white text-black'
-                            : tab.badgeColor || 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div
+                role="group"
+                aria-label="Lọc trạng thái sản phẩm"
+                className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100"
+              >
+                {(
+                  [
+                    {
+                      id: 'ALL' as FilterTab,
+                      label: 'Tất cả',
+                      count: totalProducts ?? '—',
+                      countTone: 'neutral' as BadgeTone,
+                    },
+                    {
+                      id: 'ACTIVE' as FilterTab,
+                      label: 'Đang bán',
+                      count: activeProducts ?? '—',
+                      countTone: 'success' as BadgeTone,
+                    },
+                    {
+                      id: 'DISABLED' as FilterTab,
+                      label: 'Tạm ẩn',
+                      count: productStats?.disabled ?? '—',
+                      countTone: 'neutral' as BadgeTone,
+                    },
+                    {
+                      id: 'IN_STOCK' as FilterTab,
+                      label: 'Còn hàng',
+                      count: inStockProducts ?? '—',
+                      countTone: 'success' as BadgeTone,
+                    },
+                    {
+                      id: 'OUT_OF_STOCK' as FilterTab,
+                      label: 'Hết hàng',
+                      count: outOfStockProducts ?? '—',
+                      countTone: 'danger' as BadgeTone,
+                    },
+                    {
+                      id: 'UNPRICED' as FilterTab,
+                      label: 'Chưa đặt giá',
+                      count: productStats?.unpriced ?? '—',
+                      countTone: 'warning' as BadgeTone,
+                    },
+                    {
+                      id: 'ATTENTION' as FilterTab,
+                      label: 'Cần chú ý',
+                      count: attentionProducts ?? '—',
+                      countTone: 'warning' as BadgeTone,
+                    },
+                  ]
+                ).map((tab) => (
+                  <FilterChip
+                    key={tab.id}
+                    label={tab.label}
+                    count={tab.count}
+                    countTone={tab.countTone}
+                    selected={statusFilter === tab.id}
+                    onClick={() => setStatusFilter(tab.id)}
+                  />
+                ))}
               </div>
             </div>
 
@@ -861,31 +900,36 @@ export default function ProductsPage() {
                                     </div>
                                   )}
                                   {product.supplierPriceChangeNote && (
-                                    <span className="inline-block text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.2 rounded">
+                                    <ActionBadge
+                                      tone="warning"
+                                      title={product.supplierPriceChangeNote}
+                                      maxWidthClass="max-w-[260px]"
+                                    >
                                       {product.supplierPriceChangeNote}
-                                    </span>
+                                    </ActionBadge>
                                   )}
                                 </div>
                               </td>
 
                               {/* Category */}
-                              <td className="py-2.5 px-3.5 text-slate-500 whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px]">
-                                  {product.categoryName}
-                                </span>
+                              <td className="py-2.5 px-3.5 align-middle whitespace-nowrap">
+                                <CategoryBadge label={product.categoryName} />
                               </td>
 
                               {/* Supplier Cost (Admin Only) */}
-                              <td className="py-2.5 px-3.5 text-slate-600 whitespace-nowrap font-medium tabular-nums">
+                              <td className="py-2.5 px-3.5 align-middle text-slate-600 whitespace-nowrap font-medium tabular-nums">
                                 {formatCurrencyVnd(cost, 'Chưa xác định')}
                               </td>
 
                               {/* Sale Price */}
-                              <td className="py-2.5 px-3.5 whitespace-nowrap tabular-nums">
+                              <td className="py-2.5 px-3.5 align-middle whitespace-nowrap tabular-nums">
                                 {isUnpriced ? (
-                                  <span className="text-amber-700 font-semibold text-xs bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md inline-block">
+                                  <ActionBadge
+                                    tone="warning"
+                                    title="Sản phẩm mới đồng bộ, chưa thiết lập giá bán"
+                                  >
                                     Chưa đặt giá
-                                  </span>
+                                  </ActionBadge>
                                 ) : (
                                   <span className="font-bold text-slate-900 text-sm">
                                     {formatCurrencyVnd(product.salePriceVnd)}
@@ -894,7 +938,7 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Margin */}
-                              <td className="py-2.5 px-3.5 whitespace-nowrap tabular-nums">
+                              <td className="py-2.5 px-3.5 align-middle whitespace-nowrap tabular-nums">
                                 {isUnpriced ? (
                                   <span className="text-slate-400">—</span>
                                 ) : (
@@ -915,7 +959,7 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Supplier Stock */}
-                              <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
+                              <td className="py-2.5 px-3.5 align-middle text-center whitespace-nowrap">
                                 <SupplierStockBadge
                     stale={product.warnings?.includes('SUPPLIER_DATA_STALE') || Boolean(product.supplierAvailability?.checkedAt && product.lastSyncedAt && Date.parse(product.supplierAvailability.checkedAt) >= Date.parse(product.lastSyncedAt) && product.supplierAvailability.freshness === 'STALE')}
                                   status={
@@ -935,45 +979,39 @@ export default function ProductsPage() {
                               </td>
 
                               {/* Owner Status */}
-                              <td className="py-2.5 px-3.5 whitespace-nowrap">
+                              <td className="py-2.5 px-3.5 align-middle whitespace-nowrap">
                                 {isUnpriced ? (
-                                  <span className="inline-flex whitespace-nowrap shrink-0 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-300">
+                                  <ActionBadge
+                                    tone="warning"
+                                    title="Sản phẩm chờ đặt giá trước khi mở bán"
+                                  >
                                     Chờ đặt giá
-                                  </span>
+                                  </ActionBadge>
                                 ) : product.isPublished ? (
                                   product.effectiveSellable === false ? (
-                                    <span
+                                    <StatusBadge
+                                      tone="warning"
+                                      dot
+                                      maxWidthClass="max-w-[210px]"
                                       title={
                                         product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
                                           ? 'Cần duyệt tên hiển thị trước khi hiện trên bot'
                                           : 'Chủ shop đang bật bán nhưng nguồn hàng tạm dừng hoặc hết'
                                       }
-                                      className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-50 text-amber-800 border-amber-200"
                                     >
-                                      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-amber-500" />
-                                      <span>
-                                        {product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
-                                          ? 'Đang bán (Chưa duyệt tên)'
-                                          : 'Đang bán (Tạm ngừng do nguồn)'}
-                                      </span>
-                                    </span>
+                                      {product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
+                                        ? 'Đang bán (Chưa duyệt tên)'
+                                        : 'Đang bán (Tạm ngừng do nguồn)'}
+                                    </StatusBadge>
                                   ) : (
-                                    <span
-                                      title="Đang mở bán trên bot"
-                                      className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    >
-                                      <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-emerald-500" />
-                                      <span>Đang bán</span>
-                                    </span>
+                                    <StatusBadge tone="success" dot title="Đang mở bán trên bot">
+                                      Đang bán
+                                    </StatusBadge>
                                   )
                                 ) : (
-                                  <span
-                                    title="Chủ shop đã tắt bán"
-                                    className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-slate-100 text-slate-600 border-slate-200"
-                                  >
-                                    <span className="w-1.5 h-1.5 rounded-full shrink-0 bg-slate-400" />
-                                    <span>Tắt bán</span>
-                                  </span>
+                                  <StatusBadge tone="neutral" dot title="Chủ shop đã tắt bán">
+                                    Tắt bán
+                                  </StatusBadge>
                                 )}
                               </td>
 
@@ -1063,9 +1101,7 @@ export default function ProductsPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 mb-1 inline-block whitespace-nowrap shrink-0">
-                              {product.categoryName}
-                            </span>
+                            <CategoryBadge label={product.categoryName} className="mb-1.5" />
                             <h4 className="text-sm font-bold text-slate-900 leading-snug break-all">
                               {product.title}
                             </h4>
@@ -1076,9 +1112,12 @@ export default function ProductsPage() {
                             )}
                           </div>
                           {isUnpriced ? (
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 whitespace-nowrap shrink-0">
+                            <ActionBadge
+                              tone="warning"
+                              title="Sản phẩm mới đồng bộ, chưa thiết lập giá bán"
+                            >
                               Chưa đặt giá
-                            </span>
+                            </ActionBadge>
                           ) : (
                             <ProductStatusBadge status={product.status} />
                           )}
@@ -1091,25 +1130,25 @@ export default function ProductsPage() {
                         )}
 
                         <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100">
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-slate-400 text-[11px] flex items-center gap-1">
-                              <Lock className="w-3 h-3" /> Giá vốn:
+                              <Lock className="w-3 h-3 shrink-0" /> Giá vốn:
                             </span>
-                            <div className="font-semibold text-slate-700">
+                            <div className="font-semibold text-slate-700 truncate">
                               {formatCurrencyVnd(cost, 'Chưa xác định')}
                             </div>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-slate-400 text-[11px]">Giá bán Bot:</span>
-                            <div className="font-bold text-brand-700 text-sm">
+                            <div className="font-bold text-brand-700 text-sm truncate">
                               {isUnpriced
                                 ? 'Chưa đặt giá'
                                 : formatCurrencyVnd(product.salePriceVnd)}
                             </div>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-slate-400 text-[11px]">Nguồn hàng:</span>
-                            <div className="mt-0.5">
+                            <div className="mt-0.5 min-w-0">
                               <SupplierStockBadge
                     stale={product.warnings?.includes('SUPPLIER_DATA_STALE') || Boolean(product.supplierAvailability?.checkedAt && product.lastSyncedAt && Date.parse(product.supplierAvailability.checkedAt) >= Date.parse(product.lastSyncedAt) && product.supplierAvailability.freshness === 'STALE')}
                                 status={
@@ -1128,9 +1167,9 @@ export default function ProductsPage() {
                               />
                             </div>
                           </div>
-                          <div>
+                          <div className="min-w-0">
                             <span className="text-slate-400 text-[11px]">Lãi gộp:</span>
-                            <div className="font-semibold text-slate-800">
+                            <div className="font-semibold text-slate-800 truncate">
                               {isUnpriced || profit === null
                                 ? 'Chưa xác định'
                                 : `${profit > 0 ? '+' : ''}${formatCurrencyVnd(profit)}`}

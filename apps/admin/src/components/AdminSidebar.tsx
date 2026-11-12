@@ -174,7 +174,7 @@ export function AdminSidebar({
                 className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                   item.active
                     ? 'bg-brand-50 text-brand-900 font-semibold border border-brand-200/60 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent hover:border-slate-200'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
@@ -203,7 +203,7 @@ export function AdminSidebar({
             <span className="text-slate-600 font-medium flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
               <Bot className="w-3.5 h-3.5 text-brand-600" />
-              SumiStore Bot
+              PhoStore Bot
             </span>
             <span className="text-[11px] text-slate-400 font-mono">v1.0</span>
           </div>

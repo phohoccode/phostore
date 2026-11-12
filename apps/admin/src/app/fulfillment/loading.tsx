@@ -1,15 +1,12 @@
 import React from 'react';
 import { AdminShell } from '@/components/AdminShell';
-import { FulfillmentLoadingSkeleton } from '@/components/LoadingSkeleton';
+import { FulfillmentLoadingSkeleton, PageHeaderSkeleton } from '@/components/LoadingSkeleton';
 
 export default function FulfillmentLoading() {
   return (
-    <AdminShell
-      title="Mua hàng SumiStore & Giao tin Bot"
-      subtitle="Quản lý chu trình mua sỉ đối tác và gửi mã thẻ qua Telegram"
-      isLoading={true}
-    >
-      <div className="space-y-6">
+    <AdminShell title="Vận hành" isLoading={true}>
+      <div className="space-y-5">
+        <PageHeaderSkeleton actionWidths={['w-24']} />
         <FulfillmentLoadingSkeleton />
       </div>
     </AdminShell>

@@ -27,6 +27,8 @@ import {
   ResolutionStatusBadge,
   OverdueBadge,
   RefundStatusBadge,
+  StatusBadge,
+  inferBadgeToneFromClasses,
 } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { ModalDialog } from './ModalDialog';
@@ -609,16 +611,14 @@ export function OrderResolutionDrawer({
                             {stage.detail}
                           </p>
                         </div>
-                        <span
+                        <StatusBadge
+                          tone={inferBadgeToneFromClasses(stage.meta.badgeClass)}
+                          dot
                           title={stage.meta.description}
-                          className={`inline-flex whitespace-nowrap shrink-0 self-start sm:self-center items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${stage.meta.badgeClass}`}
+                          className="self-start sm:self-center"
                         >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full shrink-0 ${stage.meta.dotClass}`}
-                            aria-hidden="true"
-                          />
-                          <span>{stage.meta.label}</span>
-                        </span>
+                          {stage.meta.label}
+                        </StatusBadge>
                       </div>
                     ))}
                   </div>
@@ -1012,14 +1012,6 @@ export function OrderResolutionDrawer({
                   </Link>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors shadow-xs ml-auto"
-              >
-                Đóng
-              </button>
             </div>
           </div>
         </div>

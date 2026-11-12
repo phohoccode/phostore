@@ -76,6 +76,7 @@ export type CatalogProductStatsDto = {
   total: number;
   active: number;
   disabled: number;
+  inStock: number;
   outOfStock: number;
   unpriced: number;
   attention: number;

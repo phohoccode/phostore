@@ -292,7 +292,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 bg-slate-50/80">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      Liên kết nghiệp vụ
+                      Liên kết đơn hàng
                     </span>
                     <div className="flex flex-wrap items-center gap-3">
                       {payment.orderCode && (
@@ -321,8 +321,8 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                   </div>
                   <p className="text-[11px] text-slate-600 leading-relaxed">
                     {isPaid
-                      ? 'Đã thanh toán chưa có nghĩa là đã mua nguồn hoặc giao hàng. Kiểm tra tiến trình tại Vận hành đơn.'
-                      : 'Trang Thanh toán chỉ phục vụ kiểm toán và đối soát. Xử lý hoàn tiền hoặc vận hành đơn thực hiện tại màn hình tương ứng.'}
+                      ? 'Giao dịch đã được thanh toán. Theo dõi tiến trình xử lý và giao sản phẩm tại mục Vận hành đơn.'
+                      : 'Theo dõi và đối soát giao dịch tại đây. Để xử lý hoàn tiền hoặc quản lý đơn hàng, vui lòng truy cập mục tương ứng.'}
                   </p>
                 </div>
 

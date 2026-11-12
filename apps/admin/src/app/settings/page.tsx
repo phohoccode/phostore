@@ -4,12 +4,14 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Lock, Bot, Sliders } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
+import { ActionBadge, StatusBadge } from '@/components/Badge';
 import { SettingsLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
 import { formatShortDateTimeVi } from '@/lib/formatters';
 import type { AdminSettingsDto } from '@sumistore/contracts';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useNotifications } from '@/lib/notifications';
 import { BotContentManager } from '@/components/bot-content/BotContentManager';
 import { PwaInstallSection } from '@/components/PwaInstallSection';
@@ -17,6 +19,7 @@ import { PwaInstallSection } from '@/components/PwaInstallSection';
 export default function SettingsPage() {
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const { refreshBadges } = useAdminBadges();
   const notifications = useNotifications();
 
   const [activeTab, setActiveTab] = useState<'system' | 'bot-content'>('system');
@@ -128,17 +131,20 @@ export default function SettingsPage() {
           title="Cài đặt & Cấu hình"
           subtitle="Quản lý tham số hệ thống runtime và nội dung thông điệp bot Telegram"
           badge={
-            activeTab === 'system' && flags
-              ? flags.salesMaintenance
-                ? 'Đang bảo trì bán hàng'
-                : 'Bán hàng hoạt động'
-              : undefined
+            activeTab === 'system' && flags ? (
+              <StatusBadge tone={flags.salesMaintenance ? 'warning' : 'success'} dot>
+                {flags.salesMaintenance ? 'Đang bảo trì bán hàng' : 'Bán hàng hoạt động'}
+              </StatusBadge>
+            ) : undefined
           }
           actions={
             activeTab === 'system' ? (
               <button
                 type="button"
-                onClick={() => fetchSettings()}
+                onClick={() => {
+                  void fetchSettings();
+                  void refreshBadges({ force: true });
+                }}
                 disabled={isLoading}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
               >
@@ -204,7 +210,8 @@ export default function SettingsPage() {
                   <div className="space-y-0.5">
                     <p className="font-semibold text-slate-800">Bảo mật cấu hình</p>
                     <p className="text-[11px] text-slate-500 leading-relaxed">
-                      Khóa bí mật không hiển thị tại giao diện này. Cấu hình bên dưới phản ánh máy chủ hiện tại.
+                      Các thông tin bảo mật được ẩn để đảm bảo an toàn. Các thiết lập bên dưới thể
+                      hiện cấu hình đang được áp dụng trên máy chủ.
                     </p>
                   </div>
                 </div>
@@ -226,15 +233,19 @@ export default function SettingsPage() {
                     <div className="shrink-0">
                       {flags.paymentRuntimeMode === 'test' ||
                       flags.paymentRuntimeMode === 'live' ? (
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Đang bật</span>
-                        </span>
+                        <StatusBadge
+                          tone="success"
+                          icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                        >
+                          Đang bật
+                        </StatusBadge>
                       ) : (
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                          <XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>Đang tắt</span>
-                        </span>
+                        <StatusBadge
+                          tone="neutral"
+                          icon={<XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                        >
+                          Đang tắt
+                        </StatusBadge>
                       )}
                     </div>
                   </div>
@@ -247,7 +258,9 @@ export default function SettingsPage() {
                           Chế độ Bảo trì Bán hàng
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">Tạm dừng tạo đơn và thanh toán mới trên Bot.</p>
+                      <p className="text-xs text-slate-500">
+                        Tạm dừng tạo đơn và thanh toán mới trên Bot.
+                      </p>
                     </div>
 
                     <button
@@ -284,15 +297,19 @@ export default function SettingsPage() {
                     </div>
                     <div className="shrink-0">
                       {flags.purchaseRuntimeMode === 'live' ? (
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Đang bật</span>
-                        </span>
+                        <StatusBadge
+                          tone="success"
+                          icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                        >
+                          Đang bật
+                        </StatusBadge>
                       ) : (
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                          <Lock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                          <span>Chưa bật mua hàng thật</span>
-                        </span>
+                        <StatusBadge
+                          tone="danger"
+                          icon={<Lock className="w-3.5 h-3.5 text-rose-600 shrink-0" />}
+                        >
+                          Chưa bật mua hàng thật
+                        </StatusBadge>
                       )}
                     </div>
                   </div>
@@ -306,20 +323,25 @@ export default function SettingsPage() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-500">
-                        Thu tiền qua payOS. Hàng số trên Telegram tuân thủ chính sách Telegram Stars.
+                        Thu tiền qua payOS. Hàng số trên Telegram tuân thủ chính sách Telegram
+                        Stars.
                       </p>
                     </div>
                     <div className="shrink-0">
                       {flags.paymentRuntimeMode === 'live' ? (
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Đang bật</span>
-                        </span>
+                        <StatusBadge
+                          tone="success"
+                          icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                        >
+                          Đang bật
+                        </StatusBadge>
                       ) : (
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                          <span>Chưa bật thanh toán thật</span>
-                        </span>
+                        <ActionBadge
+                          tone="warning"
+                          icon={<AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+                        >
+                          Chưa bật thanh toán thật
+                        </ActionBadge>
                       )}
                     </div>
                   </div>
@@ -336,15 +358,19 @@ export default function SettingsPage() {
                     </div>
                     <div className="shrink-0">
                       {flags.botPollingEnabled ? (
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Đang bật</span>
-                        </span>
+                        <StatusBadge
+                          tone="success"
+                          icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                        >
+                          Đang bật
+                        </StatusBadge>
                       ) : (
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                          <XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>Đang tắt</span>
-                        </span>
+                        <StatusBadge
+                          tone="neutral"
+                          icon={<XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
+                        >
+                          Đang tắt
+                        </StatusBadge>
                       )}
                     </div>
                   </div>
@@ -382,7 +408,10 @@ export default function SettingsPage() {
                     className="p-3 sm:px-4.5 sm:pb-4 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50/50"
                     aria-label="Trạng thái tự đồng bộ"
                   >
-                    <span>Trạng thái Worker: <strong className="text-slate-700">{schedulerText}</strong></span>
+                    <span>
+                      Trạng thái tiến trình:{' '}
+                      <strong className="text-slate-700">{schedulerText}</strong>
+                    </span>
                     {scheduler?.lastSuccessAt && (
                       <span className="tabular-nums">
                         Thành công gần nhất: {formatShortDateTimeVi(scheduler.lastSuccessAt)}

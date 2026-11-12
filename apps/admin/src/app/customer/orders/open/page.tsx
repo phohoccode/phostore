@@ -151,7 +151,7 @@ export default function CustomerOrderOpenPage() {
             {/* Privacy & Safety badge */}
             <div className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-[11px] text-slate-500 mx-auto">
               <ShieldCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-              <span>Kết nối bảo mật trực tiếp từ SumiStore</span>
+              <span>Kết nối bảo mật trực tiếp từ PhoStore</span>
             </div>
 
             {/* Action Buttons */}

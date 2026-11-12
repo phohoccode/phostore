@@ -114,10 +114,14 @@ test('authenticated API validates inputs, returns envelopes, protects versions a
       total: 1,
       active: 0,
       disabled: 1,
+      inStock: 1,
       outOfStock: 0,
       unpriced: 1,
       attention: 1,
     });
+    response = await app.inject({ url: '/admin/catalog/products?status=IN_STOCK' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.total, 1);
     response = await app.inject({ url: '/admin/catalog/products?status=UNPRICED&sort=price_desc' });
     assert.equal(response.statusCode, 200);
     assert.equal(response.json().data.total, 1);

@@ -76,6 +76,11 @@ test('P16C source out-of-stock filter includes disabled stock-zero products and 
     assert.equal((await repo().detail(shop.id)).availableStock, null);
     assert.ok(!(await repo().list({ status: 'OUT_OF_STOCK' })).items.some(p => p.id === shop.id));
     assert.equal((await repo().stats()).outOfStock, before - 1);
+    const beforeInStock = (await repo().stats()).inStock;
+    assert.ok(!(await repo().list({ status: 'IN_STOCK' })).items.some(p => p.id === shop.id));
+    await db.pool.query("UPDATE supplier_products SET stock_qty=5,stock_status='IN_STOCK' WHERE id=$1", [sourceRow.id]);
+    assert.ok((await repo().list({ status: 'IN_STOCK' })).items.some(p => p.id === shop.id));
+    assert.equal((await repo().stats()).inStock, beforeInStock + 1);
   } finally {
     await db.pool.query('DELETE FROM store_products WHERE id=$1', [shop.id]);
     await db.pool.query('DELETE FROM supplier_products WHERE id=$1', [sourceRow.id]);

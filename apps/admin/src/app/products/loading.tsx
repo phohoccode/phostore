@@ -1,15 +1,12 @@
 import React from 'react';
 import { AdminShell } from '@/components/AdminShell';
-import { ProductsLoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PageHeaderSkeleton, ProductsLoadingSkeleton } from '@/components/LoadingSkeleton';
 
 export default function ProductsLoading() {
   return (
-    <AdminShell
-      title="Sản phẩm & Danh mục"
-      subtitle="Quản lý danh mục sản phẩm từ đối tác SumiStore và giá bán niêm yết"
-      isLoading={true}
-    >
-      <div className="space-y-6">
+    <AdminShell title="Sản phẩm" isLoading={true}>
+      <div className="space-y-5">
+        <PageHeaderSkeleton hasBadge actionWidths={['w-24', 'w-44']} />
         <ProductsLoadingSkeleton />
       </div>
     </AdminShell>

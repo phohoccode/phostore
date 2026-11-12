@@ -4,6 +4,7 @@ import React from 'react';
 import { Wallet, AlertTriangle, Info, Clock, AlertCircle, ExternalLink } from 'lucide-react';
 import { AdminWalletInfo, BalanceFreshness } from '@/types/dashboard-view';
 import { formatCurrencyVnd, formatDateTimeVi, BALANCE_FRESHNESS_META } from '@/lib/formatters';
+import { ActionBadge, StatusBadge, inferBadgeToneFromClasses } from './Badge';
 
 interface WalletBalanceCardProps {
   wallet: AdminWalletInfo;
@@ -51,13 +52,13 @@ export function WalletBalanceCard({
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-sm font-bold text-slate-900">Số dư Ví Đối tác SumiStore</h3>
               {/* Freshness Status Badge */}
-              <span
-                className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
+              <StatusBadge
+                tone={inferBadgeToneFromClasses(meta.badgeClass)}
+                dot
                 title={meta.description}
               >
-                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${meta.dotClass}`} />
-                <span>{meta.label}</span>
-              </span>
+                {meta.label}
+              </StatusBadge>
             </div>
             <p className="text-xs text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
               <Clock className="w-3.5 h-3.5" />
@@ -116,10 +117,12 @@ export function WalletBalanceCard({
               {displayBalance !== null ? formatCurrencyVnd(displayBalance) : 'Chưa xác minh'}
             </span>
             {isLow && (
-              <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
-                <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
-                <span>Sắp hết tiền</span>
-              </span>
+              <ActionBadge
+                tone="warning"
+                icon={<AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+              >
+                Sắp hết tiền
+              </ActionBadge>
             )}
           </div>
           <p className="text-xs text-slate-500">

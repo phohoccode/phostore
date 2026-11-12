@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
+import { StatusBadge } from '@/components/Badge';
 import { CustomersLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -20,11 +21,13 @@ import { CustomerDetailDrawer } from '@/components/CustomerDetailDrawer';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminCustomer } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 
 export default function CustomersPage() {
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const { refreshBadges } = useAdminBadges();
 
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -136,7 +139,10 @@ export default function CustomersPage() {
           actions={
             <button
               type="button"
-              onClick={() => fetchCustomers()}
+              onClick={() => {
+                void fetchCustomers();
+                void refreshBadges({ force: true });
+              }}
               disabled={isLoading}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
@@ -261,13 +267,13 @@ export default function CustomersPage() {
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-3.5 whitespace-nowrap">
-                        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 text-[11px] font-medium text-slate-600 bg-slate-100 border border-slate-200/60 px-2 py-0.5 rounded-full">
-                          <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                          <span className="whitespace-nowrap">
-                            {c.identityState === 'REDACTED' ? 'PII đã ẩn' : 'ID che một phần'}
-                          </span>
-                        </span>
+                      <td className="py-2.5 px-3.5 align-middle whitespace-nowrap">
+                        <StatusBadge
+                          tone="neutral"
+                          icon={<ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                        >
+                          {c.identityState === 'REDACTED' ? 'PII đã ẩn' : 'ID che một phần'}
+                        </StatusBadge>
                       </td>
                       <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 tabular-nums whitespace-nowrap">
                         {c.totalOrders}

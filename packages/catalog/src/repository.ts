@@ -29,7 +29,7 @@ export const listQuerySchema = z
     search: z.string().max(200).default(''),
     categoryId: z.string().uuid().optional(),
     status: z
-      .enum(['ACTIVE', 'DISABLED', 'OUT_OF_STOCK', 'UNKNOWN', 'UNPRICED', 'ATTENTION'])
+      .enum(['ACTIVE', 'DISABLED', 'IN_STOCK', 'OUT_OF_STOCK', 'UNKNOWN', 'UNPRICED', 'ATTENTION'])
       .optional(),
     sort: z
       .enum(['default', 'price_desc', 'price_asc', 'profit_desc', 'stock_desc'])
@@ -179,6 +179,7 @@ export class CatalogRepository {
       .map((r) => this.dto(r))
       .filter((r) => {
         if (!q.status) return true;
+        if (q.status === 'IN_STOCK') return r.stockStatus === 'IN_STOCK';
         if (q.status === 'OUT_OF_STOCK') return r.stockStatus === 'OUT_OF_STOCK';
         if (q.status === 'UNPRICED') return r.salePriceVnd === null || r.salePriceVnd === 0;
         if (q.status === 'ATTENTION')
@@ -213,6 +214,7 @@ export class CatalogRepository {
       total: all.length,
       active: all.filter((r) => r.status === 'ACTIVE').length,
       disabled: all.filter((r) => r.status === 'DISABLED').length,
+      inStock: all.filter((r) => r.stockStatus === 'IN_STOCK').length,
       outOfStock: all.filter((r) => r.stockStatus === 'OUT_OF_STOCK').length,
       unpriced: all.filter((r) => r.salePriceVnd === null || r.salePriceVnd === 0).length,
       attention: all.filter(

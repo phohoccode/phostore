@@ -6,6 +6,7 @@ import type { AdminOrderResolutionDto } from '@sumistore/contracts';
 import { ResolutionStatusBadge, OverdueBadge } from './StatusBadge';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { TablePagination, TablePaginationProps } from './TablePagination';
+import { OrderResolutionsTableSkeleton } from './LoadingSkeleton';
 
 interface OrderResolutionsTableProps {
   items: AdminOrderResolutionDto[];
@@ -21,23 +22,7 @@ export function OrderResolutionsTable({
   pagination,
 }: OrderResolutionsTableProps) {
   if (isLoading) {
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-subtle overflow-hidden">
-        <div className="divide-y divide-slate-100">
-          {[...Array(5)].map((_, idx) => (
-            <div key={idx} className="p-4 flex items-center justify-between gap-4 animate-pulse">
-              <div className="space-y-2 flex-1">
-                <div className="h-4 w-28 bg-slate-200 rounded" />
-                <div className="h-3 w-44 bg-slate-100 rounded" />
-              </div>
-              <div className="h-6 w-24 bg-slate-200 rounded-full" />
-              <div className="h-4 w-20 bg-slate-200 rounded" />
-              <div className="h-8 w-16 bg-slate-100 rounded-xl" />
-            </div>
-          ))}
-        </div>
-      </div>
-    );
+    return <OrderResolutionsTableSkeleton rows={5} />;
   }
 
   if (items.length === 0) {

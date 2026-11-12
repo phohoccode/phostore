@@ -17,7 +17,11 @@ import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
 import { PaymentStatusBadge } from '@/components/StatusBadge';
 import { PaymentDetailDrawer } from '@/components/PaymentDetailDrawer';
-import { PaymentsLoadingSkeleton, PaymentsTableSkeleton } from '@/components/LoadingSkeleton';
+import {
+  PageHeaderSkeleton,
+  PaymentsLoadingSkeleton,
+  PaymentsTableSkeleton,
+} from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { TablePagination } from '@/components/TablePagination';
@@ -25,6 +29,7 @@ import { friendlyError } from '@/lib/admin-feedback';
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminPayment, PaymentState, PaymentsSummary } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { mapPaymentsSummary, paymentView } from '@/lib/order-view';
 
@@ -52,6 +57,7 @@ function PaymentsContent() {
   const searchParams = useSearchParams();
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const { refreshBadges, updateBadges } = useAdminBadges();
 
   const tabParam = searchParams.get('tab') === 'reconciliation' ? 'reconciliation' : 'all';
   const rawStatus = searchParams.get('status') ?? 'ALL';
@@ -151,7 +157,9 @@ function PaymentsContent() {
         setPayments(pageRes.items.map(paymentView));
         setTotalCount(pageRes.total);
         hasLoadedPaymentsRef.current = true;
-        setSummary(mapPaymentsSummary(metricsRes));
+        const mappedSummary = mapPaymentsSummary(metricsRes);
+        setSummary(mappedSummary);
+        updateBadges({ paymentReviewCount: mappedSummary.reviewCount });
         setHealthMode(healthRes.mode);
         setIsLoading(false);
       } catch (err: unknown) {
@@ -169,6 +177,7 @@ function PaymentsContent() {
       activeTab,
       debouncedSearchQuery,
       handleAuthError,
+      updateBadges,
     ],
   );
 
@@ -248,11 +257,7 @@ function PaymentsContent() {
           : '—';
 
   return (
-    <AdminShell
-      title="Thanh toán"
-      paymentReviewCount={summary ? summary.reviewCount : undefined}
-      isLoading={isLoading}
-    >
+    <AdminShell title="Thanh toán" isLoading={isLoading}>
       <div className="space-y-5">
         <PageHeader
           title="Thanh toán & Đối soát"
@@ -260,7 +265,10 @@ function PaymentsContent() {
           actions={
             <button
               type="button"
-              onClick={() => fetchPayments()}
+              onClick={() => {
+                void fetchPayments();
+                void refreshBadges({ force: true });
+              }}
               disabled={isLoading}
               className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
@@ -548,7 +556,16 @@ function PaymentsContent() {
 
 export default function PaymentsPage() {
   return (
-    <Suspense fallback={<PaymentsLoadingSkeleton />}>
+    <Suspense
+      fallback={
+        <AdminShell title="Thanh toán" isLoading={true}>
+          <div className="space-y-5">
+            <PageHeaderSkeleton actionWidths={['w-24']} />
+            <PaymentsLoadingSkeleton />
+          </div>
+        </AdminShell>
+      }
+    >
       <PaymentsContent />
     </Suspense>
   );

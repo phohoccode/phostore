@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { StatusBadge } from './Badge';
 
 export interface BreadcrumbItem {
   label: string;
@@ -60,9 +61,7 @@ export function PageHeader({
           </h1>
           {badge && (
             typeof badge === 'string' ? (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200/60 whitespace-nowrap shrink-0">
-                {badge}
-              </span>
+              <StatusBadge tone="brand">{badge}</StatusBadge>
             ) : (
               <span className="inline-flex shrink-0 whitespace-nowrap items-center">{badge}</span>
             )

@@ -15,6 +15,7 @@ import {
   Store,
 } from 'lucide-react';
 import { BotContentField } from '@sumistore/contracts';
+import { ActionBadge, FilterChip, StatusBadge } from '../Badge';
 
 interface BotMessagesSectionProps {
   fields: Array<BotContentField & { value: string; overridden: boolean }>;
@@ -119,32 +120,18 @@ export function BotMessagesSection({
       {/* Category Tabs & Search Bar */}
       <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
         {/* Category Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
-          {categories.map((cat) => {
-            const isActive = selectedCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
-                  isActive
-                    ? 'bg-brand-500 text-white shadow-xs'
-                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/60'
-                }`}
-              >
-                {cat.icon}
-                <span>{cat.label}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full whitespace-nowrap shrink-0 ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'
-                  }`}
-                >
-                  {cat.count}
-                </span>
-              </button>
-            );
-          })}
+        <div role="group" aria-label="Lọc nhóm tin nhắn bot" className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+          {categories.map((cat) => (
+            <FilterChip
+              key={cat.id}
+              size="sm"
+              label={cat.label}
+              count={cat.count}
+              icon={cat.icon}
+              selected={selectedCategory === cat.id}
+              onClick={() => setSelectedCategory(cat.id)}
+            />
+          ))}
         </div>
 
         {/* Search Input */}
@@ -209,17 +196,11 @@ export function BotMessagesSection({
                     </code>
 
                     {isEditedLocally ? (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 whitespace-nowrap shrink-0">
-                        Chưa lưu
-                      </span>
+                      <ActionBadge tone="warning">Chưa lưu</ActionBadge>
                     ) : isOverridden ? (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0">
-                        Đã tùy chỉnh
-                      </span>
+                      <StatusBadge tone="info">Đã tùy chỉnh</StatusBadge>
                     ) : (
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap shrink-0">
-                        Mặc định
-                      </span>
+                      <StatusBadge tone="neutral">Mặc định</StatusBadge>
                     )}
                   </div>
                 </div>

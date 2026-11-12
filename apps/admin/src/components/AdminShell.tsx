@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { AdminSidebar } from './AdminSidebar';
 import { AdminHeader } from './AdminHeader';
 import { RequireAdminAuth, useAdminAuth } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 
 interface AdminShellProps {
   children: React.ReactNode;
@@ -20,15 +21,22 @@ export function AdminShell({
   children,
   title,
   subtitle,
-  attentionCount = 0,
-  paymentReviewCount = 0,
-  fulfillmentAttentionCount = 0,
-  isLowBalance = false,
+  attentionCount,
+  paymentReviewCount,
+  fulfillmentAttentionCount,
+  isLowBalance,
   isLoading = false,
 }: AdminShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { status } = useAdminAuth();
+  const badges = useAdminBadges();
   const effectiveLoading = isLoading || status === 'loading';
+
+  const resolvedAttentionCount = attentionCount ?? badges.attentionCount;
+  const resolvedPaymentReviewCount = paymentReviewCount ?? badges.paymentReviewCount;
+  const resolvedFulfillmentAttentionCount =
+    fulfillmentAttentionCount ?? badges.fulfillmentAttentionCount;
+  const resolvedIsLowBalance = isLowBalance ?? badges.isLowBalance;
 
   return (
     <RequireAdminAuth>
@@ -38,10 +46,10 @@ export function AdminShell({
           <AdminSidebar
             isOpen={sidebarOpen}
             onClose={() => setSidebarOpen(false)}
-            attentionCount={attentionCount}
-            paymentReviewCount={paymentReviewCount}
-            fulfillmentAttentionCount={fulfillmentAttentionCount}
-            isLowBalance={isLowBalance}
+            attentionCount={resolvedAttentionCount}
+            paymentReviewCount={resolvedPaymentReviewCount}
+            fulfillmentAttentionCount={resolvedFulfillmentAttentionCount}
+            isLowBalance={resolvedIsLowBalance}
           />
 
           {/* Main Content Area */}
@@ -50,7 +58,7 @@ export function AdminShell({
               title={title}
               subtitle={subtitle}
               onOpenSidebar={() => setSidebarOpen(true)}
-              attentionCount={attentionCount}
+              attentionCount={resolvedAttentionCount}
               isLoading={effectiveLoading}
             />
 

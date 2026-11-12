@@ -18,12 +18,13 @@ import { OrdersTable } from '@/components/OrdersTable';
 import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
 import { OrderResolutionsTable } from '@/components/OrderResolutionsTable';
 import { OrderResolutionDrawer } from '@/components/OrderResolutionDrawer';
-import { OrdersLoadingSkeleton } from '@/components/LoadingSkeleton';
+import { OrdersLoadingSkeleton, PageHeaderSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
 import { AdminOrder } from '@/types/dashboard-view';
 import type { AdminOrderResolutionDto } from '@sumistore/contracts';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
+import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { orderView } from '@/lib/order-view';
 
@@ -53,6 +54,12 @@ function OrdersContent() {
 
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
+  const {
+    attentionCount: badgeAttentionCount,
+    hasLoaded: badgesLoaded,
+    refreshBadges,
+    updateBadges,
+  } = useAdminBadges();
 
   // Tab switch
   const [activeTab, setActiveTab] = useState<'orders' | 'resolutions'>(tabParam);
@@ -61,7 +68,6 @@ function OrdersContent() {
   // --- TAB 1: ALL ORDERS ---
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [ordersAttentionCount, setOrdersAttentionCount] = useState<number | null>(null);
   const [page, setPage] = useState(pageParam);
   const limit = 25;
 
@@ -199,7 +205,7 @@ function OrdersContent() {
         setOrders(mapped);
         setTotalCount(res.total);
         if (selectedStatus === 'ATTENTION' && !debouncedSearch.trim()) {
-          setOrdersAttentionCount(res.total);
+          updateBadges({ attentionCount: res.total });
         }
         setIsLoading(false);
       } catch (err: unknown) {
@@ -221,6 +227,7 @@ function OrdersContent() {
       sortField,
       sortAsc,
       handleAuthError,
+      updateBadges,
     ],
   );
 
@@ -287,33 +294,20 @@ function OrdersContent() {
 
   const refreshGlobalCounts = useCallback(
     async (signal?: AbortSignal) => {
+      if (activeTab === 'resolutions') return;
       try {
-        const requests: Promise<unknown>[] = [];
-        if (!(activeTab === 'orders' && selectedStatus === 'ATTENTION' && !debouncedSearch.trim())) {
-          requests.push(
-            dataProvider.getOrders({ status: 'ATTENTION', limit: 1 }, { signal }).then((res) => {
-              if (!signal?.aborted) setOrdersAttentionCount(res.total);
-            }),
-          );
+        const res = await dataProvider.getOrderResolutions({ limit: 1 }, { signal });
+        if (!signal?.aborted) {
+          setResolutionTotalCount(res.total);
         }
-        if (activeTab !== 'resolutions') {
-          requests.push(
-            dataProvider.getOrderResolutions({ limit: 1 }, { signal }).then((res) => {
-              if (!signal?.aborted) {
-                setResolutionTotalCount(res.total);
-              }
-            }),
-          );
-        }
-        await Promise.allSettled(requests);
       } catch {
         // Non-fatal badge count fallback
       }
     },
-    [dataProvider, activeTab, selectedStatus, debouncedSearch],
+    [dataProvider, activeTab],
   );
 
-  // Load global attention + resolution badge counts without duplicating active-tab calls
+  // Load resolution tab badge count when on orders tab
   useEffect(() => {
     const controller = new AbortController();
     refreshGlobalCounts(controller.signal);
@@ -455,12 +449,9 @@ function OrdersContent() {
   const totalPages = Math.max(1, Math.ceil(totalCount / limit));
   const resolutionTotalPages = Math.max(1, Math.ceil(resolutionTotalCount / limit));
 
-  const shellAttentionCount = ordersAttentionCount ?? undefined;
-
   return (
     <AdminShell
       title="Đơn hàng"
-      attentionCount={shellAttentionCount}
       isLoading={activeTab === 'orders' ? isLoading : isResolutionLoading}
     >
       <div className="space-y-5">
@@ -471,7 +462,11 @@ function OrdersContent() {
           actions={
             <button
               type="button"
-              onClick={() => (activeTab === 'orders' ? fetchOrders() : fetchResolutions())}
+              onClick={() => {
+                if (activeTab === 'orders') void fetchOrders();
+                else void fetchResolutions();
+                void refreshBadges({ force: true });
+              }}
               disabled={activeTab === 'orders' ? isRefreshing : isResolutionRefreshing}
               className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
@@ -508,7 +503,7 @@ function OrdersContent() {
           <button
             type="button"
             onClick={() => handleTabChange('orders')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            className={`inline-flex items-center gap-2 h-9 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activeTab === 'orders'
                 ? 'bg-brand-500 text-white shadow-xs'
                 : 'text-slate-600 border border-slate-200 hover:text-slate-900 hover:bg-slate-100'
@@ -532,7 +527,7 @@ function OrdersContent() {
           <button
             type="button"
             onClick={() => handleTabChange('resolutions')}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            className={`inline-flex items-center gap-2 h-9 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activeTab === 'resolutions'
                 ? 'bg-brand-500 text-white shadow-xs'
                 : 'text-slate-600 border border-slate-200 hover:text-slate-900 hover:bg-slate-100'
@@ -577,7 +572,7 @@ function OrdersContent() {
                   searchValue={search}
                   onSearchChange={setSearch}
                   initialFilter={selectedStatus}
-                  attentionCount={ordersAttentionCount ?? undefined}
+                  attentionCount={badgesLoaded ? badgeAttentionCount : undefined}
                   onStatusChange={(value) => {
                     setSelectedStatus(value);
                     setPage(1);
@@ -675,7 +670,10 @@ function OrdersContent() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => fetchResolutions()}
+                  onClick={() => {
+                    void fetchResolutions();
+                    void refreshBadges({ force: true });
+                  }}
                   disabled={isResolutionRefreshing}
                   className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
                 >
@@ -737,6 +735,7 @@ function OrdersContent() {
             await Promise.allSettled([
               activeTab === 'resolutions' ? fetchResolutions() : fetchOrders(),
               refreshGlobalCounts(),
+              refreshBadges({ force: true }),
               selectedOrder?.id === updatedOrderId
                 ? dataProvider
                     .getOrder(updatedOrderId)
@@ -752,7 +751,16 @@ function OrdersContent() {
 
 export default function OrdersPage() {
   return (
-    <Suspense fallback={<OrdersLoadingSkeleton rows={8} />}>
+    <Suspense
+      fallback={
+        <AdminShell title="Đơn hàng" isLoading={true}>
+          <div className="space-y-5">
+            <PageHeaderSkeleton actionWidths={['w-24']} />
+            <OrdersLoadingSkeleton rows={8} />
+          </div>
+        </AdminShell>
+      }
+    >
       <OrdersContent />
     </Suspense>
   );
