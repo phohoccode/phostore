@@ -4,6 +4,7 @@
 
 - Live Telegram behavior, real polling, payOS production behavior, supplier behavior and production database latency are **NOT VERIFIED** by this change. Tests intentionally use local fixtures and intercepted transports.
 - The optional `ordersWindow` interface is implemented by the concrete Customer repository. Adapters that omit it keep the compatibility fallback and therefore retain the second pagination read until they implement the method.
+- The batch link write assumes the existing `customer_order_links` UUID/text column contracts; schema drift must fail at readiness/migration checks rather than be hidden by a fallback.
 - The measured timings are development-machine observations. Re-measure p50/p95 with an approved staging fixture before making a capacity or SLO claim.
 
 ## Safe rollout checks

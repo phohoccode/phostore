@@ -120,17 +120,28 @@ export class CustomerOrderAccess {
         )
       ).rows;
       const links: Record<string, string> = {};
-      for (const row of rows) {
+      if (rows.length) {
+        const orderIds = rows.map((row) => row.id as string);
         await c.query(
-          'UPDATE customer_order_links SET revoked_at=now() WHERE order_id=$1 AND consumed_at IS NULL AND revoked_at IS NULL',
-          [row.id],
+          'UPDATE customer_order_links SET revoked_at=now() WHERE order_id=ANY($1::uuid[]) AND consumed_at IS NULL AND revoked_at IS NULL',
+          [orderIds],
         );
-        const raw = token();
+        const rawTokens = rows.map(() => token());
         await c.query(
-          "INSERT INTO customer_order_links(token_hash,order_id,customer_id,owner_telegram,expires_at) VALUES($1,$2,$3,$4,now()+interval '10 minutes')",
-          [accessHash(raw), row.id, row.customer_id, owner],
+          `INSERT INTO customer_order_links(token_hash,order_id,customer_id,owner_telegram,expires_at)
+           SELECT x.token_hash,x.order_id,x.customer_id,$4,now()+interval '10 minutes'
+           FROM unnest($1::text[],$2::uuid[],$3::uuid[]) AS x(token_hash,order_id,customer_id)`,
+          [
+            rawTokens.map((raw) => accessHash(raw)),
+            orderIds,
+            rows.map((row) => row.customer_id as string),
+            owner,
+          ],
         );
-        links[row.public_code] = `${this.origin}/customer/orders/open#token=${raw}`;
+        rows.forEach((row, index) => {
+          const raw = rawTokens[index]!;
+          links[row.public_code] = `${this.origin}/customer/orders/open#token=${raw}`;
+        });
       }
       await c.query(
         "INSERT INTO audit_logs(action,aggregate_type,metadata) VALUES('CUSTOMER_LINKS_ISSUED','customer_access',jsonb_build_object('count',$1::int))",

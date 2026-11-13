@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository } from '@sumistore/catalog';
 import { CustomerRepository, createPreview, updateHash } from './index.js';
+import { CustomerOrderAccess } from './order-access.js';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 const secret = 'local-test-only-callback-secret-32-characters';
@@ -21,6 +22,40 @@ before(async () => {
     maxAgeSeconds: 60,
     lowBalanceVnd: 1000,
   });
+});
+
+test('customer order links revoke and insert a page in batches', async () => {
+  const codes = ['SSBATCH01', 'SSBATCH02', 'SSBATCH03'];
+  const rows = codes.map((publicCode) => ({
+    id: randomUUID(),
+    public_code: publicCode,
+    customer_id: randomUUID(),
+    owner_telegram_snapshot: '101',
+  }));
+  const clientCalls: Array<{ text: string; values: unknown[] | undefined }> = [];
+  const client = {
+    query: async (text: string, values?: unknown[]) => {
+      clientCalls.push({ text, values });
+      if (text.includes('SELECT o.id,o.public_code,o.customer_id')) return { rows };
+      return { rows: [] };
+    },
+    release: () => {},
+  };
+  const pool = {
+    query: async () => ({ rows: [{ hits: 1 }] }),
+    connect: async () => client,
+  } as never;
+  const access = new CustomerOrderAccess(pool, 'https://shop.example.com');
+  const links = await access.issueLinks('101', codes);
+  assert.deepEqual(Object.keys(links), codes);
+  assert.equal(clientCalls.filter((call) => call.text.startsWith('UPDATE customer_order_links')).length, 1);
+  assert.equal(clientCalls.filter((call) => call.text.startsWith('INSERT INTO customer_order_links')).length, 1);
+  assert.equal(clientCalls.length, 7);
+  const revoke = clientCalls.find((call) => call.text.startsWith('UPDATE customer_order_links'))!;
+  assert.equal((revoke.values?.[0] as string[]).length, codes.length);
+  const insert = clientCalls.find((call) => call.text.startsWith('INSERT INTO customer_order_links'))!;
+  assert.equal((insert.values?.[0] as string[]).length, codes.length);
+  assert.equal((insert.values?.[1] as string[]).length, codes.length);
 });
 beforeEach(async () => {
   await db.pool.query('TRUNCATE customers, categories, audit_logs CASCADE');
