@@ -30,9 +30,12 @@ import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
 export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
+export type CustomerIdentity = { customerId: string; subject: string; email: string | null };
+export type CustomerVerification = CustomerIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
 declare module 'fastify' {
   interface FastifyRequest {
     adminIdentity: AdminIdentity | null;
+    customerIdentity: CustomerIdentity | null;
   }
 }
 export type ApiOptions = {
@@ -42,6 +45,7 @@ export type ApiOptions = {
   checkDatabase?: () => Promise<void>;
   telegramSecret?: string;
   verifyAdmin?: (request: FastifyRequest) => Promise<AdminVerification>;
+  verifyCustomer?: (request: FastifyRequest) => Promise<CustomerVerification>;
   logger?: FastifyBaseLogger;
   catalog?: CatalogApi | undefined;
   payments?: PaymentEngine;
@@ -153,6 +157,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     }
   });
   app.decorateRequest('adminIdentity', null);
+  app.decorateRequest('customerIdentity', null);
   const pool =
     options.databaseUrl && !options.checkDatabase
       ? new Pool({
@@ -284,6 +289,28 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     },
     { prefix: '/admin' },
   );
+
+  app.register(async (customer: FastifyInstance) => {
+    customer.addHook('onRequest', async (request: FastifyRequest, reply) => {
+      const identity = await options.verifyCustomer?.(request);
+      if (identity && 'denied' in identity) return reply.code(identity.denied === 'UNAVAILABLE' ? 503 : 403).send({ error: { code: identity.denied === 'UNAVAILABLE' ? 'CUSTOMER_AUTH_UNAVAILABLE' : 'CUSTOMER_PERMISSION_DENIED' }, requestId: request.id });
+      if (!identity) return reply.code(401).send({ error: { code: 'CUSTOMER_AUTH_REQUIRED' }, requestId: request.id });
+      request.customerIdentity = identity;
+    });
+    customer.get('/me', async (request) => ({ data: { customerId: request.customerIdentity!.customerId, subject: request.customerIdentity!.subject, email: request.customerIdentity!.email }, requestId: request.id }));
+    customer.get('/orders', async (request, reply) => {
+      if (!pool) return reply.code(503).send({ error: { code: 'CUSTOMER_DATA_UNAVAILABLE' }, requestId: request.id });
+      const rows = await pool.query(
+        `SELECT id, public_code, payment_state, purchase_state, fulfillment_state,
+                fulfillment_state AS status, quantity, sale_price_snapshot_vnd,
+                (quantity * sale_price_snapshot_vnd) AS total_amount,
+                'VND' AS currency, created_at
+         FROM orders WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT 100`,
+        [request.customerIdentity!.customerId],
+      );
+      return { data: rows.rows, requestId: request.id };
+    });
+  }, { prefix: '/customer' });
 
   app.post('/webhooks/telegram', async (request: FastifyRequest, reply) => {
     if (!options.telegramSecret) {

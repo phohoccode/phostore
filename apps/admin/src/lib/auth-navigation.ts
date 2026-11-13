@@ -3,7 +3,7 @@ export function safeAdminRedirect(value: string | null): string {
   try {
     const base = 'https://admin.invalid';
     const url = new URL(value, base);
-    if (url.origin !== base || /^\/login(?:\/|$)/i.test(decodeURIComponent(url.pathname))) return '/admin';
+    if (url.origin !== base || /^\/(?:login|admin\/login)(?:\/|$)/i.test(decodeURIComponent(url.pathname))) return '/admin';
     return `${url.pathname}${url.search}${url.hash}`;
   } catch {
     return '/admin';

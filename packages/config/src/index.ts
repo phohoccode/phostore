@@ -49,6 +49,8 @@ export const envSchema = z
     LOCAL_DATABASE_ALLOW_NONLOOPBACK: boolFromEnv(false),
     SUPABASE_URL: optionalUrl,
     NEXT_PUBLIC_SUPABASE_URL: optionalUrl,
+    SUPABASE_ANON_KEY: optionalString,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalString,
     SUPABASE_SECRET_KEY: optionalString,
     SUPABASE_SERVICE_ROLE_KEY: optionalString,
     ADMIN_BOOTSTRAP_ENABLED: boolFromEnv(false),
@@ -97,6 +99,13 @@ export const envSchema = z
       .regex(/^[A-Za-z0-9_]{1,64}$/)
       .default('sumistore_admin_sid'),
     ADMIN_SESSION_SECURE_COOKIE: boolFromEnv(true),
+    CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64: optionalString,
+    CUSTOMER_SESSION_TTL_SECONDS: intFromEnv(3600),
+    CUSTOMER_TELEGRAM_OIDC_ENABLED: boolFromEnv(false),
+    CUSTOMER_TELEGRAM_OIDC_AUTHORIZATION_URL: optionalUrl,
+    CUSTOMER_TELEGRAM_OIDC_CLIENT_ID: optionalString,
+    CUSTOMER_TELEGRAM_OIDC_REDIRECT_URI: optionalUrl,
+    CUSTOMER_BOT_LINK_CONFIRM_SECRET: optionalString,
     ADMIN_ALLOWED_ORIGINS: z.string().default(''),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
@@ -134,6 +143,7 @@ export const envSchema = z
       ['CATALOG_MAX_MISSING_BPS', env.CATALOG_MAX_MISSING_BPS, 0, 10000],
       ['MIN_GROSS_MARGIN_BPS', env.MIN_GROSS_MARGIN_BPS, 0, 10000],
       ['ADMIN_SESSION_TTL_SECONDS', env.ADMIN_SESSION_TTL_SECONDS, 60, 86400],
+      ['CUSTOMER_SESSION_TTL_SECONDS', env.CUSTOMER_SESSION_TTL_SECONDS, 60, 86400],
       ['ADMIN_BOOTSTRAP_TIMEOUT_MS', env.ADMIN_BOOTSTRAP_TIMEOUT_MS, 1000, 30000],
       ['READY_TIMEOUT_MS', env.READY_TIMEOUT_MS, 100, 10000],
       ['WORKER_LEASE_SECONDS', env.WORKER_LEASE_SECONDS, 3, 300],

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { loadEnvFile, parseEnv } from '@sumistore/config';
 import {
   CustomerRepository,
@@ -11,6 +12,7 @@ import {
   describeDatabase,
   createDatabaseReadiness,
   writeRuntimeHealth,
+  CustomerIdentityRepository,
 } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
@@ -116,6 +118,17 @@ try {
             minMarginBps: env.MIN_GROSS_MARGIN_BPS,
             costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
           }),
+          confirmCustomerTelegramLink: async (token: string, telegramUserId: string) => {
+            try {
+              await new CustomerIdentityRepository(pool!).confirmBotLink(
+                createHash('sha256').update(token).digest('hex'),
+                telegramUserId,
+              );
+              return true;
+            } catch {
+              return false;
+            }
+          },
           acquirePolling: () => pollingLock(pool!, env.TELEGRAM_BOT_TOKEN ?? ''),
           ...(env.CUSTOMER_WEB_BASE_URL ||
           (env.NODE_ENV !== 'production' && env.APP_ENV !== 'production')

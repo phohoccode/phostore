@@ -1,0 +1,1 @@
+export default function AccountPage() { return <main className="min-h-screen p-8"><h1 className="text-2xl font-semibold">Tài khoản</h1><p className="mt-2 text-slate-600">Phiên khách hàng đã được xác thực.</p></main>; }

@@ -1,0 +1,1 @@
+export default function ResetPasswordPage() { return <main className="min-h-screen p-8"><h1 className="text-2xl font-semibold">Đặt lại mật khẩu</h1><p className="mt-2 text-slate-600">Sau callback xác thực, form đổi mật khẩu sẽ gọi POST /api/customer/auth/reset-password.</p></main>; }

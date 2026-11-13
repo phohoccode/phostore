@@ -1,0 +1,4 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { authErrorResponse, enforceCustomerRateLimit, resendConfirmation } from '@/lib/server/customer-auth';
+export const dynamic = 'force-dynamic';
+export async function POST(request: NextRequest) { try { await enforceCustomerRateLimit(request, 'resend-confirmation'); const body = await request.json(); const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''; if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('AUTH_INPUT_INVALID'); await resendConfirmation(email, `${new URL(request.url).origin}/login`); return NextResponse.json({ data: { accepted: true } }); } catch (error) { const mapped = authErrorResponse(error); return NextResponse.json({ error: { code: mapped.code, message: mapped.message } }, { status: mapped.status }); } }

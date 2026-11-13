@@ -147,10 +147,10 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         );
         setUser(null);
         setStatus('unauthenticated');
-        if (pathname && pathname !== '/login') {
-          router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+        if (pathname && pathname !== '/admin/login') {
+          router.push(`/admin/login?redirect=${encodeURIComponent(pathname)}`);
         } else {
-          router.push('/login');
+          router.push('/admin/login');
         }
         return true;
       }
@@ -232,7 +232,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setCsrfTokenState(null);
       setStatus('unauthenticated');
-      router.push('/login');
+      router.push('/admin/login');
     } catch (error) {
       throw error instanceof AdminApiError ? error : errorFromResponse(error, 0);
     }
@@ -301,8 +301,8 @@ export function RequireAdminAuth({ children }: { children: React.ReactNode }) {
   const redirectingRef = useRef(false);
 
   useEffect(() => {
-    if (status === 'unauthenticated' && pathname !== '/login') {
-      const redirectUrl = pathname ? `/login?redirect=${encodeURIComponent(pathname)}` : '/login';
+    if (status === 'unauthenticated' && pathname !== '/admin/login') {
+      const redirectUrl = pathname ? `/admin/login?redirect=${encodeURIComponent(pathname)}` : '/admin/login';
       if (!redirectingRef.current) {
         redirectingRef.current = true;
         router.replace(redirectUrl);

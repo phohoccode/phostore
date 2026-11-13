@@ -1,4 +1,4 @@
-import { Bot, GrammyError, type Context } from 'grammy';
+import { Bot, GrammyError, InlineKeyboard, type Context } from 'grammy';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -45,6 +45,7 @@ export type BotRuntimeOptions = {
   orderLinks?: (owner: string, publicCodes: string[]) => Promise<Record<string, string>>;
   loadContent?: () => Promise<BotContentValues>;
   pollingHealth?: (ready: boolean) => Promise<void>;
+  confirmCustomerTelegramLink?: (token: string, telegramUserId: string) => Promise<boolean>;
 };
 export type BotRuntime = { bot: Bot; startPolling: () => Promise<void>; stopPolling: () => void };
 type BotTrace = { correlationId: string; outcome: string };
@@ -524,6 +525,12 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     await show(ctx, ui.quantity(product, draft));
   };
   bot.command(['start', 'menu'], async (ctx) => {
+    const payload = typeof ctx.match === 'string' ? ctx.match.trim() : '';
+    if (payload.startsWith('link_') && options.confirmCustomerTelegramLink) {
+      const linked = await options.confirmCustomerTelegramLink(payload.slice('link_'.length), String(ctx.from?.id ?? ''));
+      if (linked) return show(ctx, { text: 'Đã liên kết Telegram với tài khoản PhoStore của bạn.', keyboard: new InlineKeyboard() });
+      return show(ctx, { text: 'Liên kết Telegram không hợp lệ hoặc đã hết hạn.', keyboard: new InlineKeyboard() });
+    }
     await show(ctx, ui.home(content));
   });
   bot.command(['products', 'danhmuc'], (ctx) => catalog(ctx));

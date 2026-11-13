@@ -1,0 +1,1 @@
+export default function ForgotPasswordPage() { return <main className="min-h-screen p-8"><h1 className="text-2xl font-semibold">Quên mật khẩu</h1><p className="mt-2 text-slate-600">Form khôi phục sẽ gọi POST /api/customer/auth/forgot-password.</p></main>; }

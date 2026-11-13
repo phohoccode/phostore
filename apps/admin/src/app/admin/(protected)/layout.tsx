@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const session = await getSession(request);
 
   if (!session) {
-    redirect('/login?redirect=%2Fadmin');
+    redirect('/admin/login?redirect=%2Fadmin');
   }
 
   return <>{children}</>;

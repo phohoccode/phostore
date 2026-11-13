@@ -1,0 +1,1 @@
+export default function RegisterPage() { return <main className="min-h-screen p-8"><h1 className="text-2xl font-semibold">Tạo tài khoản</h1><p className="mt-2 text-slate-600">Form đăng ký Customer sẽ gọi POST /api/customer/auth/register.</p></main>; }

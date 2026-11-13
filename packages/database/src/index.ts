@@ -24,3 +24,12 @@ export { isolatedTestDatabase } from './testing.js';
 export { createDatabaseReadiness } from './readiness.js';
 export { writeRuntimeHealth, readRuntimeHealth } from './runtime-health.js';
 export type { RuntimeHealth } from './runtime-health.js';
+export {
+  CustomerIdentityRepository,
+  type CustomerIdentity,
+  type CustomerIdentityProvider,
+  type CustomerAuthSessionRecord,
+  type CustomerAuthStateRecord,
+  type CustomerBotLinkChallenge,
+  type CustomerAuthStateProvider,
+} from './customer-auth.js';

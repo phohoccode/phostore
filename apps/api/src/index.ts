@@ -11,6 +11,7 @@ import { createAdminSettingsStore } from './admin-settings.js';
 import { BotContentStore } from '@sumistore/customer';
 import { BotContentService } from './bot-content-routes.js';
 import { OrderResolutionService } from './order-resolution.js';
+import { createCustomerVerifier } from './customer-auth.js';
 
 loadEnvFile();
 const env = parseEnv();
@@ -77,6 +78,15 @@ const app = createApi({
           pool: catalog.pool,
           allowlist: env.ADMIN_AUTH_SUBJECT_ALLOWLIST,
           distinguishForbidden: true,
+        }),
+      }
+    : {}),
+  ...(catalog
+    ? {
+        verifyCustomer: createCustomerVerifier({
+          supabaseUrl: env.SUPABASE_URL,
+          anonKey: env.SUPABASE_ANON_KEY ?? env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+          pool: catalog.pool,
         }),
       }
     : {}),

@@ -205,6 +205,26 @@ const error400 = (text: string) =>
   new GrammyError('test', { ok: false, error_code: 400, description: text }, 'editMessageText', {});
 const buttons = (call: Call) => JSON.stringify(call.payload.reply_markup ?? {});
 
+test('customer Telegram deep-link confirmation uses ctx.from.id and reports one-time outcome', async () => {
+  const confirmations: Array<{ token: string; telegramUserId: string }> = [];
+  const s = setup({
+    confirmCustomerTelegramLink: async (token, telegramUserId) => {
+      confirmations.push({ token, telegramUserId });
+      return token === 'valid-token';
+    },
+  });
+
+  await s.bot.handleUpdate(command('/start link_valid-token', 987654));
+  await s.bot.handleUpdate(command('/start link_invalid-token', 987654));
+
+  assert.deepEqual(confirmations, [
+    { token: 'valid-token', telegramUserId: '987654' },
+    { token: 'invalid-token', telegramUserId: '987654' },
+  ]);
+  assert.match(s.texts()[0]!, /Đã liên kết Telegram/);
+  assert.match(s.texts()[1]!, /không hợp lệ hoặc đã hết hạn/);
+});
+
 test('customer cancellation callbacks validate bytes and grammar; list/detail/confirm/keep/cancel stay owner-bound', async () => {
   await approved();
   const provider = new SyntheticQrProvider();

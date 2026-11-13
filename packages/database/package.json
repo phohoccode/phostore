@@ -26,15 +26,23 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
     },
     "./readiness": {
       "types": "./dist/readiness.d.ts",
-      "import": "./dist/readiness.js"
+      "import": "./dist/readiness.js",
+      "require": "./dist/readiness.js"
     },
     "./pool": {
       "types": "./dist/pool.d.ts",
-      "import": "./dist/pool.js"
+      "import": "./dist/pool.js",
+      "require": "./dist/pool.js"
+    },
+    "./customer-auth": {
+      "types": "./dist/customer-auth.d.ts",
+      "import": "./dist/customer-auth.js",
+      "require": "./dist/customer-auth.js"
     }
   }
 }

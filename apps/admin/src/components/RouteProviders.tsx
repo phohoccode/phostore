@@ -12,7 +12,7 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
   // pages must not inherit Admin auth state, badges, notifications, or PWA
   // behavior while the storefront is built under the public root.
   const isAdminRoute = pathname === '/admin' || pathname?.startsWith('/admin/');
-  if (!isAdminRoute && pathname !== '/login') return <>{children}</>;
+  if (!isAdminRoute && pathname !== '/admin/login') return <>{children}</>;
   return (
     <AdminNotificationsProvider>
       <AdminToaster />
