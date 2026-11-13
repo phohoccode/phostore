@@ -1,1 +1,16 @@
-export default function TelegramPage() { return <main className="min-h-screen p-8"><h1 className="text-2xl font-semibold">Telegram</h1><p className="mt-2 text-slate-600">Liên kết Telegram chỉ khả dụng khi OIDC đã được cấu hình và xác minh.</p></main>; }
+'use client';
+
+import React from 'react';
+import { AccountShell } from '@/components/customer-auth/account-shell';
+import { TelegramLinkCard } from '@/components/customer-auth/telegram-link-card';
+
+export default function TelegramPage() {
+  return (
+    <AccountShell
+      title="Liên kết Telegram"
+      description="Kết nối định danh Telegram Bot và quản lý trạng thái OIDC an toàn."
+    >
+      <TelegramLinkCard />
+    </AccountShell>
+  );
+}

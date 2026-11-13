@@ -13,10 +13,10 @@ This is the server-owned contract for the Customer surface. The Admin surface re
 | POST | `/api/customer/auth/forgot-password` | `{email}` | `200 {data:{accepted:true}}` (generic, regardless of account existence); reset link returns through `/auth/callback?provider=recovery` after PKCE exchange | `400`, `429`, `503` |
 | POST | `/api/customer/auth/resend-confirmation` | `{email}` | `200 {data:{accepted:true}}` | `400`, `429`, `503` |
 | POST | `/api/customer/auth/reset-password` | `{password}` + CSRF | `200 {data:{success:true}}` | `400`, `401`, `403`, `503` |
-| GET | `/api/customer/auth/telegram/start?next=/account` | none; add `mode=link` for an authenticated customer | `200 {data:{authorizationUrl,mode}}` | `401 SESSION_EXPIRED` for link mode, `503 TELEGRAM_LOGIN_UNAVAILABLE` or `AUTH_PROVIDER_NOT_CONFIGURED` |
+| GET | `/api/customer/auth/telegram/start?next=/account` | none; add `mode=link` for an authenticated customer | HTTP 302 to the Supabase `/auth/v1/authorize?provider=custom:telegram` URL; the server stores only the short-lived PKCE verifier in an HttpOnly cookie | `401 SESSION_EXPIRED` for link mode, `503 TELEGRAM_LOGIN_UNAVAILABLE` or `AUTH_PROVIDER_NOT_CONFIGURED` |
 | POST | `/api/customer/auth/telegram/link` | CSRF header and customer session | `200 {data:{botStartPayload,expiresAt}}` | `401 SESSION_EXPIRED`, `403 CSRF_INVALID`, `409 ACCOUNT_MERGE_REVIEW_REQUIRED` |
 | POST | `/api/customer/auth/telegram/link/confirm` | Internal Bot bridge: `{token,telegramUserId}` plus `x-customer-bot-link-proof` HMAC | `200 {data:{linked:true}}` | `400 LINK_CHALLENGE_INVALID`, `403 LINK_PROOF_INVALID`, `409 ACCOUNT_MERGE_REVIEW_REQUIRED`, `503 LINK_PROOF_UNAVAILABLE` |
-| GET | `/auth/callback?state=&code=&provider=signup|recovery` | Supabase email confirmation/recovery callback; Telegram callbacks omit the provider marker or use `telegram` | Redirect to validated local path after one-time state consumption and PKCE exchange | `AUTH_STATE_INVALID`, provider errors |
+| GET | `/auth/callback?state=&code=&provider=signup|recovery` | Supabase email confirmation/recovery callback; Telegram callbacks carry the Supabase-issued code and may omit the provider marker | Redirect to validated local path after Supabase PKCE exchange | `AUTH_STATE_INVALID`, provider errors |
 
 All request bodies are server validated. `next` accepts only a single-origin relative path and rejects `/admin`, protocol-relative URLs, control characters, and malformed values. Authenticated responses are `Cache-Control: no-store`.
 
@@ -36,7 +36,7 @@ When `verifyCustomer` is configured by the runtime, `GET /customer/me` and `GET 
 
 ## Telegram status
 
-The code uses state, nonce and PKCE and stores hashed state plus encrypted verifier. The callback rejects an absent or mismatching returned nonce with `AUTH_STATE_INVALID`; it also rejects unknown callback provider markers instead of treating them as Telegram. Telegram OIDC is **not browser-verified** in this repository. Unless the operator configures and verifies the Supabase custom OIDC provider, callback allowlist, client ID, redirect URI, and BotFather settings, the start endpoint intentionally returns `TELEGRAM_LOGIN_UNAVAILABLE`/`AUTH_PROVIDER_NOT_CONFIGURED`. OIDC `sub` is never cast to a numeric Bot ID and historical Bot orders are not auto-linked.
+The only website start is Supabase `/auth/v1/authorize?provider=custom:telegram`; Next.js never calls Telegram authorization directly. Supabase brokers provider state/nonce, while the short-lived app PKCE verifier is kept in an HttpOnly cookie and sent only when exchanging the Supabase-issued code. A raw Telegram authorization code cannot be used by this callback. Telegram OIDC is **not browser-verified** in this repository. Unless the operator configures and verifies the Supabase custom OIDC provider, callback allowlist, and BotFather settings, the start endpoint intentionally returns `TELEGRAM_LOGIN_UNAVAILABLE`/`AUTH_PROVIDER_NOT_CONFIGURED`. OIDC `sub` is never cast to a numeric Bot ID and historical Bot orders are not auto-linked.
 
 ## UI boundary
 

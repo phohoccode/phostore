@@ -1,0 +1,238 @@
+export interface CustomerSessionData {
+  authenticated: boolean;
+  customerId?: string;
+  email?: string | null;
+  csrfToken?: string;
+}
+
+export interface CustomerAuthErrorPayload {
+  code: string;
+  message: string;
+}
+
+export class CustomerAuthError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = 'CustomerAuthError';
+  }
+}
+
+/**
+ * Extract CSRF token from customer_auth_csrf cookie in browser
+ */
+export function getCustomerCsrfToken(): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(/(?:^|;\s*)customer_auth_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+async function handleResponse<T>(res: Response): Promise<T> {
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    const code = json?.error?.code || 'AUTH_PROVIDER_UNAVAILABLE';
+    const message = json?.error?.message || 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.';
+    throw new CustomerAuthError(code, message, res.status);
+  }
+  return json?.data as T;
+}
+
+/**
+ * Ensure CSRF token is available, checking cookie first, then session endpoint.
+ */
+async function resolveCsrfToken(provided?: string | null): Promise<string> {
+  if (provided) return provided;
+  const fromCookie = getCustomerCsrfToken();
+  if (fromCookie) return fromCookie;
+  const session = await fetchCustomerSession();
+  if (session.csrfToken) return session.csrfToken;
+  throw new CustomerAuthError('CSRF_INVALID', 'Phiên làm việc thiếu mã bảo mật CSRF. Vui lòng tải lại trang.', 403);
+}
+
+/**
+ * GET /api/customer/auth/session
+ */
+export async function fetchCustomerSession(): Promise<CustomerSessionData> {
+  try {
+    const res = await fetch('/api/customer/auth/session', {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+    });
+    return await handleResponse<CustomerSessionData>(res);
+  } catch (err) {
+    if (err instanceof CustomerAuthError) throw err;
+    return { authenticated: false };
+  }
+}
+
+/**
+ * POST /api/customer/auth/login
+ */
+export async function loginCustomer(input: {
+  email: string;
+  password: string;
+  next?: string;
+}): Promise<{ authenticated: boolean; next: string }> {
+  const res = await fetch('/api/customer/auth/login', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      email: input.email.trim().toLowerCase(),
+      password: input.password,
+      next: input.next,
+    }),
+  });
+  return handleResponse<{ authenticated: boolean; next: string }>(res);
+}
+
+/**
+ * POST /api/customer/auth/register
+ */
+export async function registerCustomer(input: {
+  email: string;
+  password: string;
+}): Promise<{ authenticated: boolean; pendingVerification: boolean }> {
+  const res = await fetch('/api/customer/auth/register', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      email: input.email.trim().toLowerCase(),
+      password: input.password,
+    }),
+  });
+  return handleResponse<{ authenticated: boolean; pendingVerification: boolean }>(res);
+}
+
+/**
+ * POST /api/customer/auth/logout
+ */
+export async function logoutCustomer(csrfToken?: string | null): Promise<{ success: boolean }> {
+  const csrf = await resolveCsrfToken(csrfToken);
+  const res = await fetch('/api/customer/auth/logout', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-csrf-token': csrf,
+      Accept: 'application/json',
+    },
+  });
+  return handleResponse<{ success: boolean }>(res);
+}
+
+/**
+ * POST /api/customer/auth/forgot-password
+ */
+export async function requestForgotPassword(email: string): Promise<{ accepted: boolean }> {
+  const res = await fetch('/api/customer/auth/forgot-password', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+    }),
+  });
+  return handleResponse<{ accepted: boolean }>(res);
+}
+
+/**
+ * POST /api/customer/auth/resend-confirmation
+ */
+export async function resendConfirmationEmail(email: string): Promise<{ accepted: boolean }> {
+  const res = await fetch('/api/customer/auth/resend-confirmation', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      email: email.trim().toLowerCase(),
+    }),
+  });
+  return handleResponse<{ accepted: boolean }>(res);
+}
+
+/**
+ * POST /api/customer/auth/reset-password
+ */
+export async function resetCustomerPassword(
+  password: string,
+  csrfToken?: string | null,
+): Promise<{ success: boolean }> {
+  const csrf = await resolveCsrfToken(csrfToken);
+  const res = await fetch('/api/customer/auth/reset-password', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-csrf-token': csrf,
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ password }),
+  });
+  return handleResponse<{ success: boolean }>(res);
+}
+
+/**
+ * GET /api/customer/auth/telegram/start?next=...&mode=...
+ */
+export async function getTelegramAuthStart(options?: {
+  mode?: 'login' | 'link';
+  next?: string;
+}): Promise<{ authorizationUrl: string; mode: 'login' | 'link' }> {
+  const params = new URLSearchParams();
+  if (options?.mode === 'link') params.set('mode', 'link');
+  if (options?.next) params.set('next', options.next);
+
+  const qs = params.toString();
+  const url = `/api/customer/auth/telegram/start${qs ? `?${qs}` : ''}`;
+
+  const res = await fetch(url, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: {
+      Accept: 'application/json',
+    },
+    cache: 'no-store',
+  });
+  return handleResponse<{ authorizationUrl: string; mode: 'login' | 'link' }>(res);
+}
+
+/**
+ * POST /api/customer/auth/telegram/link
+ */
+export async function createTelegramBotLink(
+  csrfToken?: string | null,
+): Promise<{ botStartPayload: string; expiresAt: string }> {
+  const csrf = await resolveCsrfToken(csrfToken);
+  const res = await fetch('/api/customer/auth/telegram/link', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-csrf-token': csrf,
+      Accept: 'application/json',
+    },
+  });
+  return handleResponse<{ botStartPayload: string; expiresAt: string }>(res);
+}
+

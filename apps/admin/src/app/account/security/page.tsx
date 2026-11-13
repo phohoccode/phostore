@@ -1,1 +1,16 @@
-export default function SecurityPage() { return <main className="min-h-screen p-8"><h1 className="text-2xl font-semibold">Bảo mật</h1><p className="mt-2 text-slate-600">Quản lý phiên và mật khẩu qua các endpoint Customer Auth.</p></main>; }
+'use client';
+
+import React from 'react';
+import { AccountShell } from '@/components/customer-auth/account-shell';
+import { AccountSecurity } from '@/components/customer-auth/account-security';
+
+export default function SecurityPage() {
+  return (
+    <AccountShell
+      title="Bảo mật & Đăng nhập"
+      description="Quản lý mật khẩu, kiểm tra trạng thái phiên và đăng xuất an toàn."
+    >
+      <AccountSecurity />
+    </AccountShell>
+  );
+}

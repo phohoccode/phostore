@@ -22,6 +22,28 @@ test('customer errors are generic and Telegram is explicitly disabled by default
   await assert.rejects(() => beginTelegramLogin('/account'), /TELEGRAM_LOGIN_UNAVAILABLE/);
 });
 
+test('Telegram login starts at Supabase custom provider and never at Telegram', async () => {
+  const previous = {
+    enabled: process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED,
+    supabase: process.env.SUPABASE_URL,
+    web: process.env.CUSTOMER_WEB_BASE_URL,
+  };
+  process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED = 'true';
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.CUSTOMER_WEB_BASE_URL = 'https://phostore.shop';
+  const result = await beginTelegramLogin('/account');
+  const url = new URL(result.url);
+  assert.equal(url.origin, 'https://example.supabase.co');
+  assert.equal(url.pathname, '/auth/v1/authorize');
+  assert.equal(url.searchParams.get('provider'), 'custom:telegram');
+  assert.equal(url.searchParams.get('redirect_to'), 'https://phostore.shop/auth/callback?next=%2Faccount');
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  assert.match(result.verifier, /^[A-Za-z0-9_-]{43,128}$/);
+  if (previous.enabled === undefined) delete process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED; else process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED = previous.enabled;
+  if (previous.supabase === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.supabase;
+  if (previous.web === undefined) delete process.env.CUSTOMER_WEB_BASE_URL; else process.env.CUSTOMER_WEB_BASE_URL = previous.web;
+});
+
 test('customer auth rate limiter rejects repeated attempts in one window', () => {
   const key = `rate-test-${Date.now()}-${Math.random()}`;
   for (let i = 0; i < 3; i++) assert.doesNotThrow(() => assertCustomerRateLimit(key, 3, 1000));
