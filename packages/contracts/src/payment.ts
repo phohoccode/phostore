@@ -97,6 +97,28 @@ export type PaymentPage = {
   total: number;
 };
 export type PaymentReconciliationCase = AdminPaymentListItem;
+export type WebsiteCartLineInput = {
+  productId: string;
+  quantity: number;
+};
+export type WebsiteCartQuoteLine = {
+  productId: string;
+  title: string;
+  quantity: number;
+  unitPriceVnd: number;
+  lineTotalVnd: number;
+  availableStock: number | null;
+  version: number;
+};
+export type WebsiteCartQuote = {
+  currency: 'VND';
+  lines: WebsiteCartQuoteLine[];
+  totalVnd: number;
+  quotedAt: string;
+  expiresAt: string;
+  checkoutAllowed: boolean;
+  checkoutBlockReason: 'MULTI_ITEM_CHECKOUT_UNSUPPORTED' | null;
+};
 export interface PaymentDataProvider {
   listPayments(query: {
     page?: number;

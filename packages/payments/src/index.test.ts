@@ -914,3 +914,46 @@ test('customer/admin DTOs omit private values and TEST metrics never advertise l
     /PAYMENT_AUDIT_APPEND_ONLY/,
   );
 });
+
+test('authenticated website quote and checkout bind the real customer, ignore client totals and dedupe retries', async () => {
+  const customerId = (await db.pool.query("INSERT INTO customers(email) VALUES('web@example.test') RETURNING id")).rows[0]!.id as string;
+  const shopId = (await db.pool.query('SELECT id FROM store_products LIMIT 1')).rows[0]!.id as string;
+  const websiteProvider: QrPayosPort = {
+    mode: 'LIVE',
+    merchantFingerprint: '2'.repeat(64),
+    async create(request) {
+      return { ...request, paymentLinkId: `website-${request.orderCode}`, checkoutUrl: 'https://provider.example/checkout', qrCode: 'ISOLATED_WEBSITE_QR' };
+    },
+    async get() { throw new Error('not used'); },
+    async cancel() { throw new Error('not used'); },
+    async verify() { throw new Error('not used'); },
+  };
+  const website = new PaymentEngine(db.pool, websiteProvider, {
+    ...opts(),
+    enabled: true,
+    mode: 'LIVE',
+    channel: 'WEBSITE',
+    testMode: false,
+    botTestMode: false,
+    returnUrl: 'https://shop.example/return',
+    cancelUrl: 'https://shop.example/cancel',
+  });
+  const quote = await website.websiteQuote(customerId, [{ productId: shopId, quantity: 2 }]);
+  assert.equal(quote.totalVnd, 50000);
+  assert.equal(quote.checkoutAllowed, true);
+  await assert.rejects(
+    website.websiteQuote(customerId, [
+      { productId: shopId, quantity: 1 },
+      { productId: randomUUID(), quantity: 1 },
+    ]),
+    /PRODUCT_UNAVAILABLE/,
+  );
+  const first = await website.websiteCheckout(customerId, shopId, 'web-idempotency-1', 2);
+  const second = await website.websiteCheckout(customerId, shopId, 'web-idempotency-1', 2);
+  assert.equal(second.token, first.token);
+  const row = (await db.pool.query('SELECT customer_id,total_snapshot_vnd,owner_telegram_snapshot FROM orders WHERE public_code=$1', [first.publicCode])).rows[0]!;
+  assert.equal(String(row.customer_id), customerId);
+  assert.equal(Number(row.total_snapshot_vnd), 50000);
+  assert.match(String(row.owner_telegram_snapshot), /^web:[a-f0-9]{48}$/);
+  assert.equal((await db.pool.query("SELECT count(*) FROM orders WHERE customer_id=$1", [customerId])).rows[0]!.count, '1');
+});

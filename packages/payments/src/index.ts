@@ -15,6 +15,8 @@ import type {
   PaymentPage,
   AdminPaymentDetail,
   PaymentEventSummary,
+  WebsiteCartLineInput,
+  WebsiteCartQuote,
 } from '@sumistore/contracts';
 import { BOT_SUPPORT_TEXT, customerCancellationPolicy } from '@sumistore/contracts';
 import {
@@ -405,6 +407,7 @@ export class PaymentEngine {
     checkoutKey = 'default',
     quantity = 1,
     expected?: { token: string; revision: number; chat: string },
+    customerId?: string,
   ): Promise<PaymentView> {
     this.allow(user);
     this.emitPayos('payment.checkout.started', { operation: 'checkout', outcome: 'STARTED' });
@@ -511,14 +514,21 @@ export class PaymentEngine {
         throw new PaymentError('QUANTITY_UNAVAILABLE');
       const total = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
       if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE');
-      const cid =
-        (
-          await c.query(
-            'INSERT INTO customers(telegram_user_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING id',
-            [user],
-          )
-        ).rows[0]?.id ??
-        (await c.query('SELECT id FROM customers WHERE telegram_user_id=$1', [user])).rows[0]!.id;
+      const cid = customerId
+        ? (
+            await c.query('SELECT id FROM customers WHERE id=$1::uuid FOR UPDATE', [customerId])
+          ).rows[0]?.id
+        : (
+            (
+              await c.query(
+                'INSERT INTO customers(telegram_user_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING id',
+                [user],
+              )
+            ).rows[0]?.id ??
+            (await c.query('SELECT id FROM customers WHERE telegram_user_id=$1', [user])).rows[0]
+              ?.id
+          );
+      if (!cid) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
       const oid = randomUUID(),
         publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
         expires = new Date(this.now().getTime() + (this.options.ttlSeconds ?? 900) * 1000);
@@ -587,6 +597,45 @@ export class PaymentEngine {
       await this.status(String(reservation.r.callback_token), user),
       false,
     );
+  }
+  async websiteQuote(customerId: string, lines: WebsiteCartLineInput[]): Promise<WebsiteCartQuote> {
+    if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
+    if (!Array.isArray(lines) || lines.length < 1 || lines.length > 20)
+      throw new PaymentError('INVALID_CART', 400);
+    const deduped = new Map<string, number>();
+    for (const line of lines) {
+      if (!/^[0-9a-f-]{36}$/i.test(line.productId) || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > (this.options.customer.quantityMax ?? 100))
+        throw new PaymentError('INVALID_QUANTITY', 400);
+      deduped.set(line.productId, (deduped.get(line.productId) ?? 0) + line.quantity);
+    }
+    if ([...deduped.values()].some((quantity) => quantity > (this.options.customer.quantityMax ?? 100)))
+      throw new PaymentError('INVALID_QUANTITY', 400);
+    const quoteLines = [] as WebsiteCartQuote['lines'];
+    for (const [productId, quantity] of deduped) {
+      const snapshot = await new CustomerRepository(this.pool, this.options.customer).checkoutSnapshot(productId, false);
+      if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE', 422);
+      if (quantity > snapshot.stockQty) throw new PaymentError('QUANTITY_UNAVAILABLE', 422);
+      const lineTotal = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
+      if (lineTotal > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
+      quoteLines.push({ productId, title: snapshot.title, quantity, unitPriceVnd: snapshot.unitPriceVnd, lineTotalVnd: Number(lineTotal), availableStock: snapshot.stockQty, version: snapshot.version });
+    }
+    const total = quoteLines.reduce((sum, line) => sum + line.lineTotalVnd, 0);
+    if (!Number.isSafeInteger(total)) throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
+    const now = this.now();
+    return {
+      currency: 'VND',
+      lines: quoteLines,
+      totalVnd: total,
+      quotedAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + 30_000).toISOString(),
+      checkoutAllowed: quoteLines.length === 1,
+      checkoutBlockReason: quoteLines.length === 1 ? null : 'MULTI_ITEM_CHECKOUT_UNSUPPORTED',
+    };
+  }
+  async websiteCheckout(customerId: string, productId: string, idempotencyKey: string, quantity: number) {
+    if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) throw new PaymentError('INVALID_IDEMPOTENCY_KEY', 400);
+    return this.checkout(productId, websiteCheckoutOwner(customerId), idempotencyKey, quantity, undefined, customerId);
   }
   private async createReserved(r: Row, user: string): Promise<PaymentView> {
     let linkCreated = false;
@@ -1076,6 +1125,18 @@ export class PaymentEngine {
       await this.pool.query(`${select} WHERE i.callback_token=$1 AND i.sales_channel='WEBSITE'`, [
         token,
       ])
+    ).rows[0];
+    if (!row) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    return this.view(row);
+  }
+  async websiteStatusForCustomer(token: string, customerId: string): Promise<PaymentView> {
+    if (!this.publicWebsiteCheckoutEnabled)
+      throw new PaymentError('WEBSITE_CHECKOUT_UNAVAILABLE', 503);
+    if (!/^[A-Za-z0-9_-]{24}$/.test(token) || !/^[0-9a-f-]{36}$/i.test(customerId))
+      throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    await this.expireDue();
+    const row = (
+      await this.pool.query(`${select} WHERE i.callback_token=$1 AND i.sales_channel='WEBSITE' AND o.customer_id=$2::uuid`, [token, customerId])
     ).rows[0];
     if (!row) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
     return this.view(row);

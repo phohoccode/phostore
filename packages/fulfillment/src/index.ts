@@ -207,7 +207,9 @@ export class FulfillmentEngine {
       r.currency !== 'VND' ||
       r.refund_state !== 'NONE' ||
       r.purchase_state !== 'NOT_QUEUED' ||
-      r.owner_telegram_snapshot !== r.telegram_user_id ||
+      (r.sales_channel === 'WEBSITE'
+        ? r.owner_telegram_snapshot !== `web:${digest(String(r.customer_id)).slice(0, 48)}`
+        : r.owner_telegram_snapshot !== r.telegram_user_id) ||
       (this.options.mode === 'TEST' &&
         !this.options.testOwnerIds!.includes(r.owner_telegram_snapshot)) ||
       String(r.amount_vnd) !== String(r.total_snapshot_vnd) ||
@@ -217,7 +219,9 @@ export class FulfillmentEngine {
     )
       throw new FulfillmentError('PURCHASE_INELIGIBLE');
     if (
-      !/^[1-9][0-9]{0,15}$/.test(r.owner_telegram_snapshot) ||
+      (r.sales_channel === 'WEBSITE'
+        ? !/^web:[a-f0-9]{48}$/.test(r.owner_telegram_snapshot)
+        : !/^[1-9][0-9]{0,15}$/.test(r.owner_telegram_snapshot)) ||
       !/^[A-Za-z0-9_-]{1,200}$/.test(r.supplier_product_snapshot ?? '') ||
       !Number.isSafeInteger(Number(r.cost_price_snapshot_vnd)) ||
       Number(r.cost_price_snapshot_vnd) <= 0 ||

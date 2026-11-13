@@ -82,9 +82,32 @@ const requestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 const telegramUpdateSchema = z.object({ update_id: z.number().int().nonnegative() }).passthrough();
 const publicCheckoutBody = z
   .object({
-    productToken: z.string().regex(/^p[A-Za-z0-9_-]{18}$/),
-    checkoutKey: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/),
+    productToken: z.string().regex(/^p[A-Za-z0-9_-]{18}$/).optional(),
+    productId: z.string().regex(/^(?:product-)?[0-9a-f-]{36}$/i).optional(),
+    checkoutKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
+    idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
     quantity: z.number().int().min(1).max(100).default(1),
+  })
+  .strict()
+  .refine((value) => Boolean(value.productToken) !== Boolean(value.productId), {
+    message: 'exactly one product reference is required',
+  })
+  .refine((value) => Boolean(value.checkoutKey || value.idempotencyKey), {
+    message: 'idempotency key is required',
+  });
+const websiteCartQuoteBody = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            productId: z.string().regex(/^(?:product-)?[0-9a-f-]{36}$/i),
+            quantity: z.number().int().min(1).max(100),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(20),
   })
   .strict();
 function sameSecret(expected: string | undefined, supplied: unknown): boolean {
@@ -306,6 +329,33 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     });
   }
 
+  const requireWebsiteCustomer = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<CustomerIdentity | null> => {
+    if (!options.verifyCustomer) return null;
+    const identity = await options.verifyCustomer(request);
+    if (identity && 'denied' in identity) {
+      await reply.code(identity.denied === 'UNAVAILABLE' ? 503 : 403).send({
+        error: {
+          code:
+            identity.denied === 'UNAVAILABLE'
+              ? 'CUSTOMER_AUTH_UNAVAILABLE'
+              : 'CUSTOMER_PERMISSION_DENIED',
+        },
+        requestId: request.id,
+      });
+      return null;
+    }
+    if (!identity) {
+      await reply
+        .code(401)
+        .send({ error: { code: 'CUSTOMER_AUTH_REQUIRED' }, requestId: request.id });
+      return null;
+    }
+    return identity;
+  };
+
   app.register(
     async (customer: FastifyInstance) => {
       const dataUnavailable = (reply: FastifyReply, request: FastifyRequest) =>
@@ -510,20 +560,63 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
       .code(503)
       .send({ error: 'payment_processing_unavailable', requestId: _request.id });
   });
+  app.post('/checkout/quote', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!options.payments?.publicWebsiteCheckoutEnabled)
+      return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
+    const identity = await requireWebsiteCustomer(request, reply);
+    if (options.verifyCustomer && !identity) return reply;
+    const parsed = websiteCartQuoteBody.safeParse(request.body);
+    if (!parsed.success || !identity)
+      return reply.code(parsed.success ? 401 : 400).send({
+        error: { code: parsed.success ? 'CUSTOMER_AUTH_REQUIRED' : 'INVALID_CART' },
+        requestId: request.id,
+      });
+    try {
+      const items = parsed.data.items.map((item) => ({
+        productId: item.productId.replace(/^product-/, ''),
+        quantity: item.quantity,
+      }));
+      return { data: await options.payments.websiteQuote(identity.customerId, items), requestId: request.id };
+    } catch (error) {
+      if (error instanceof PaymentError)
+        return reply.code(error.statusCode).send({ error: { code: error.code }, requestId: request.id });
+      return reply.code(503).send({ error: { code: 'CHECKOUT_UNAVAILABLE' }, requestId: request.id });
+    }
+  });
   app.post('/checkout', async (request: FastifyRequest, reply: FastifyReply) => {
     if (!options.payments?.publicWebsiteCheckoutEnabled)
       return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
     const parsed = publicCheckoutBody.safeParse(request.body);
     if (!parsed.success)
       return reply.code(400).send({ error: 'invalid_checkout_request', requestId: request.id });
+    const identity = await requireWebsiteCustomer(request, reply);
+    if (options.verifyCustomer && !identity) return reply;
+    const key = parsed.data.idempotencyKey ?? parsed.data.checkoutKey!;
     try {
+      const data = parsed.data.productId
+        ? await options.payments.websiteCheckout(
+            identity!.customerId,
+            parsed.data.productId.replace(/^product-/, ''),
+            key,
+            parsed.data.quantity,
+          )
+        : identity
+          ? await options.payments.checkout(
+              parsed.data.productToken!,
+              websiteCheckoutOwner(`${identity.customerId}:${key}`),
+              key,
+              parsed.data.quantity,
+              undefined,
+              identity.customerId,
+            )
+          : await options.payments.checkout(
+              parsed.data.productToken!,
+              websiteCheckoutOwner(key),
+              key,
+              parsed.data.quantity,
+            );
       return {
-        data: await options.payments.checkout(
-          parsed.data.productToken,
-          websiteCheckoutOwner(parsed.data.checkoutKey),
-          parsed.data.checkoutKey,
-          parsed.data.quantity,
-        ),
+        data,
         requestId: request.id,
       };
     } catch (error) {
@@ -540,9 +633,13 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
       .safeParse(request.params);
     if (!parsed.success)
       return reply.code(400).send({ error: 'invalid_checkout_token', requestId: request.id });
+    const identity = await requireWebsiteCustomer(request, reply);
+    if (options.verifyCustomer && !identity) return reply;
     try {
       return {
-        data: await options.payments.websiteStatus(parsed.data.token),
+        data: identity
+          ? await options.payments.websiteStatusForCustomer(parsed.data.token, identity.customerId)
+          : await options.payments.websiteStatus(parsed.data.token),
         requestId: request.id,
       };
     } catch (error) {

@@ -366,18 +366,21 @@ export class CustomerRepository implements CustomerReadRepository {
   }
   /** Backend-only checkout projection; call inside a transaction. Never serialize to customers. */
   async checkoutSnapshot(t: string, lock = true) {
-    if (!/^p[A-Za-z0-9_-]{18}$/.test(t)) return null;
+    const canonicalId = /^[0-9a-f-]{36}$/i.test(t) ? t : null;
+    if (!canonicalId && !/^p[A-Za-z0-9_-]{18}$/.test(t)) return null;
     // Resolve the opaque token using IDs only. Policy is re-evaluated below on
     // the current row (and under locks for checkout), never from a cached DTO.
-    const candidates = (
-      await this.pool.query(
-        'SELECT id FROM store_products WHERE sellable=true ORDER BY id LIMIT 10001',
-      )
-    ).rows;
+    const candidates = canonicalId
+      ? [{ id: canonicalId }]
+      : (
+          await this.pool.query(
+            'SELECT id FROM store_products WHERE sellable=true ORDER BY id LIMIT 10001',
+          )
+        ).rows;
     if (candidates.length > 10000) throw new Error('customer_catalog_limit');
-    const candidate = candidates.find((r) =>
-      equal(t, token('p', String(r.id), this.options.callbackSecret)),
-    );
+    const candidate = canonicalId
+      ? candidates[0]
+      : candidates.find((r) => equal(t, token('p', String(r.id), this.options.callbackSecret)));
     if (!candidate) return null;
     const locked = await this.pool.query(
       `${safeProductSql} WHERE s.id=$1${lock ? ' FOR UPDATE OF s,p' : ''}`,
