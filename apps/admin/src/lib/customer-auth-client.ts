@@ -257,7 +257,7 @@ export function buildTelegramAuthStartUrl(options?: { mode?: 'login' | 'link'; n
  */
 export async function createTelegramBotLink(
   csrfToken?: string | null,
-): Promise<{ botStartPayload: string; expiresAt: string }> {
+): Promise<{ botStartPayload: string; expiresAt: string; botUsername: string }> {
   const csrf = await resolveCsrfToken(csrfToken);
   const res = await fetch('/api/customer/auth/telegram/link', {
     method: 'POST',
@@ -268,6 +268,6 @@ export async function createTelegramBotLink(
       Accept: 'application/json',
     },
   });
-  return handleResponse<{ botStartPayload: string; expiresAt: string }>(res);
+  return handleResponse<{ botStartPayload: string; expiresAt: string; botUsername: string }>(res);
 }
 

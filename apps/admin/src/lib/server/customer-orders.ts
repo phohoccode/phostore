@@ -8,6 +8,7 @@ import {
 import { createRuntimePool } from '@sumistore/database/pool';
 import { decryptUtf8, loadFulfillmentKeyring, fulfillmentKey } from '@sumistore/security';
 import { planZipDelivery, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
+import { assertCustomerCsrf, getCustomerSession } from './customer-auth';
 import './workspace-env';
 let pool: ReturnType<typeof createRuntimePool> | undefined;
 const localFrontend = () =>
@@ -243,26 +244,34 @@ async function hasNoBody(request: NextRequest): Promise<boolean> {
 
 export function customerDownload(request: NextRequest, code: string) {
   return safe(request, 'download', async () => {
-    csrf(request);
+    const customerSession = await getCustomerSession(request);
+    if (customerSession) assertCustomerCsrf(request);
+    else csrf(request);
     if (!(await hasNoBody(request))) throw new CustomerAccessError('FORBIDDEN');
-    const doc = await access().download(session(request), code, (order, f) => {
+    const build = (
+      order: Record<string, unknown>,
+      f: Record<string, unknown>,
+    ): { filename: string; content: Uint8Array; mimeType: 'application/zip' } => {
       const { keyring } = loadFulfillmentKeyring(process.env);
       const items: unknown = JSON.parse(
         decryptUtf8(
           {
-            ciphertext: f.ciphertext.toString('base64'),
-            nonce: f.nonce.toString('base64'),
-            authTag: f.auth_tag.toString('base64'),
-            keyVersion: f.key_version,
+            ciphertext: (f.ciphertext as Buffer).toString('base64'),
+            nonce: (f.nonce as Buffer).toString('base64'),
+            authTag: (f.auth_tag as Buffer).toString('base64'),
+            keyVersion: String(f.key_version),
           },
-          fulfillmentKey(keyring, f.key_version),
-          `${order.id}:${order.owner_telegram_snapshot}`,
+          fulfillmentKey(keyring, String(f.key_version)),
+          `${String(order.id)}:${String(order.owner_telegram_snapshot)}`,
         ),
       );
       const document = planZipDelivery(order as DeliverySnapshot, items).at(-1)?.document;
       if (!document || document.mimeType !== 'application/zip') throw new Error('ZIP_UNAVAILABLE');
       return document;
-    });
+    };
+    const doc = customerSession
+      ? await access().downloadForCustomer(customerSession.customerId, code, build)
+      : await access().download(session(request), code, build);
     return new NextResponse(new Uint8Array(doc.content), {
       headers: {
         ...headers,

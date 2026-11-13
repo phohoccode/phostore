@@ -11,6 +11,7 @@ import {
   RotateCw,
   ShieldAlert,
   Info,
+  Copy,
 } from 'lucide-react';
 import {
   fetchCustomerSession,
@@ -21,8 +22,6 @@ import {
   CustomerAuthError,
 } from '@/lib/customer-auth-client';
 
-const BOT_USERNAME = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || 'phostore_bot';
-
 export function TelegramLinkCard() {
   const [session, setSession] = useState<CustomerSessionData | null>(null);
   const [isLoadingSession, setIsLoadingSession] = useState(true);
@@ -30,6 +29,8 @@ export function TelegramLinkCard() {
   // Bot Link Challenge State
   const [isInitiating, setIsInitiating] = useState(false);
   const [botPayload, setBotPayload] = useState<string | null>(null);
+  const [botUsername, setBotUsername] = useState<string | null>(null);
+  const [isCommandCopied, setIsCommandCopied] = useState(false);
   const [expiresAt, setExpiresAt] = useState<Date | null>(null);
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number | null>(null);
   const [botLinkError, setBotLinkError] = useState<string | null>(null);
@@ -59,6 +60,29 @@ export function TelegramLinkCard() {
     };
   }, []);
 
+  // Telegram may open an existing chat without forwarding the deep-link
+  // payload. While a challenge is active, refresh the authoritative session
+  // so the card changes to a confirmed state as soon as the bot consumes it.
+  useEffect(() => {
+    if (!botPayload) return;
+    let active = true;
+    const interval = setInterval(() => {
+      void fetchCustomerSession().then((fresh) => {
+        if (!active || !fresh.authenticated) return;
+        setSession(fresh);
+        if (fresh.linkedProviders?.some((provider) => provider.toUpperCase() === 'TELEGRAM_BOT')) {
+          setBotPayload(null);
+          setBotUsername(null);
+          setExpiresAt(null);
+        }
+      });
+    }, 3000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [botPayload]);
+
   // Expiration Countdown
   useEffect(() => {
     if (!expiresAt) {
@@ -86,6 +110,7 @@ export function TelegramLinkCard() {
     try {
       const res = await createTelegramBotLink(session?.csrfToken);
       setBotPayload(res.botStartPayload);
+      setBotUsername(res.botUsername);
       setExpiresAt(new Date(res.expiresAt));
       setIsInitiating(false);
     } catch (err) {
@@ -136,7 +161,18 @@ export function TelegramLinkCard() {
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
 
-  const botDeepLink = botPayload ? `https://t.me/${BOT_USERNAME}?start=${encodeURIComponent(botPayload)}` : null;
+  const botDeepLink = botPayload && botUsername ? `https://t.me/${botUsername}?start=${encodeURIComponent(botPayload)}` : null;
+  const botCommand = botPayload ? `/start ${botPayload}` : null;
+  const telegramLinked = Boolean(
+    session?.linkedProviders?.some((provider) => provider.toUpperCase() === 'TELEGRAM_BOT'),
+  );
+
+  const copyBotCommand = async () => {
+    if (!botCommand || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(botCommand);
+    setIsCommandCopied(true);
+    window.setTimeout(() => setIsCommandCopied(false), 2000);
+  };
 
   return (
     <div className="space-y-6">
@@ -164,7 +200,17 @@ export function TelegramLinkCard() {
           </div>
         )}
 
-        {botPayload && timeLeftSeconds && timeLeftSeconds > 0 ? (
+        {telegramLinked ? (
+          <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+            <div>
+              <p className="font-semibold">Telegram đã được liên kết</p>
+              <p className="mt-1 text-xs leading-relaxed text-emerald-700">
+                Tài khoản Telegram này đã được xác minh và gắn với tài khoản PhoStore hiện tại.
+              </p>
+            </div>
+          </div>
+        ) : botPayload && timeLeftSeconds && timeLeftSeconds > 0 ? (
           <div className="space-y-4 rounded-xl border border-[#2AABEE]/30 bg-sky-50/50 p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-700">Mã liên kết một lần đã sẵn sàng</span>
@@ -180,7 +226,8 @@ export function TelegramLinkCard() {
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
               <a
-                href={botDeepLink!}
+                href={botDeepLink || '#'}
+                onClick={(event) => { if (!botDeepLink) event.preventDefault(); }}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#229ED9] active:scale-[0.99]"
@@ -200,6 +247,28 @@ export function TelegramLinkCard() {
                 <span>Tạo mã mới</span>
               </button>
             </div>
+
+            {botCommand && (
+              <div className="rounded-lg border border-sky-100 bg-white p-3">
+                <p className="text-[11px] text-slate-500">
+                  Nếu Telegram chỉ gửi <code>/start</code>, hãy gửi lệnh đầy đủ này trong cuộc trò chuyện với bot:
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <code className="min-w-0 flex-1 truncate rounded bg-slate-100 px-2.5 py-2 text-[11px] text-slate-700">
+                    {botCommand}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => void copyBotCommand()}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    aria-label="Sao chép lệnh liên kết Telegram"
+                  >
+                    {isCommandCopied ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                    {isCommandCopied ? 'Đã sao chép' : 'Sao chép'}
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="border-t border-sky-100 pt-3 text-[11px] text-slate-500 space-y-1">
               <p className="font-medium text-slate-700">Ghi chú bảo mật:</p>

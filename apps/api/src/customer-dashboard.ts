@@ -1,0 +1,336 @@
+import type { Pool, QueryResultRow } from 'pg';
+import {
+  customerOrderState,
+  customerOrderPaymentState,
+  customerOrderStatusLabels,
+  type CustomerOrder,
+} from '@sumistore/contracts';
+import { CustomerIdentityRepository } from '@sumistore/database';
+
+type Row = QueryResultRow & Record<string, unknown>;
+type CustomerPool = Pick<Pool, 'query' | 'connect'>;
+
+const PROVIDERS = ['SUPABASE', 'GOOGLE', 'TELEGRAM_OIDC', 'TELEGRAM_BOT'] as const;
+type Channel = 'TELEGRAM_QR' | 'WEBSITE';
+const RAW_STATES = new Set([
+  'PENDING_PAYMENT',
+  'PAID',
+  'PAYMENT_EXPIRED',
+  'PAYMENT_MISMATCH',
+  'PAYMENT_RECONCILING',
+  'PAYMENT_CANCELING',
+  'PAYMENT_CANCELED',
+  'NOT_QUEUED',
+  'QUEUED',
+  'PURCHASING',
+  'RECONCILING',
+  'PURCHASE_FAILED',
+  'PURCHASED',
+  'NOT_READY',
+  'DELIVERING',
+  'DELIVERED',
+  'DELIVERY_FAILED',
+  'DELIVERY_UNCERTAIN',
+]);
+const PUBLIC_STATES = new Set<CustomerOrder['state']>([
+  'PENDING_PAYMENT',
+  'CANCELING',
+  'CANCELED',
+  'PAID',
+  'PROCESSING',
+  'DELIVERED',
+  'EXPIRED',
+  'ATTENTION',
+]);
+
+export type CustomerOrderFilters = {
+  page: number;
+  limit: number;
+  channel?: Channel;
+  status?: string;
+  from?: string;
+  to?: string;
+};
+
+export type CustomerDashboard = {
+  profile(customerId: string): Promise<Record<string, unknown>>;
+  overview(customerId: string): Promise<Record<string, unknown>>;
+  listOrders(customerId: string, filters: CustomerOrderFilters): Promise<Record<string, unknown>>;
+  detail(customerId: string, reference: string): Promise<Record<string, unknown> | null>;
+  delivery(customerId: string, reference: string): Promise<Record<string, unknown> | null>;
+  connections(customerId: string): Promise<Record<string, unknown>>;
+};
+
+function asNumber(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function safeMoney(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 0) throw new Error('CUSTOMER_AMOUNT_OUT_OF_RANGE');
+  return n;
+}
+
+function iso(value: unknown): string {
+  return new Date(String(value)).toISOString();
+}
+
+function publicStatus(row: Row): CustomerOrder['state'] {
+  const paymentState = customerOrderPaymentState(
+    String(row.payment_state),
+    row.intent_status == null ? undefined : String(row.intent_status),
+  );
+  if (paymentState === 'PAYMENT_CANCELED') return 'CANCELED';
+  if (paymentState === 'PAYMENT_CANCELING') return 'CANCELING';
+  return customerOrderState({
+    payment_state: paymentState,
+    purchase_state: String(row.purchase_state),
+    fulfillment_state: String(row.fulfillment_state),
+  });
+}
+
+function orderDto(row: Row) {
+  const state = publicStatus(row);
+  const paymentState = customerOrderPaymentState(
+    String(row.payment_state),
+    row.intent_status == null ? undefined : String(row.intent_status),
+  );
+  return {
+    publicCode: String(row.public_code),
+    productTitle:
+      row.product_title_snapshot == null ? 'Sản phẩm' : String(row.product_title_snapshot),
+    quantity: asNumber(row.quantity),
+    amountVnd: safeMoney(row.total_snapshot_vnd ?? row.total_amount),
+    state,
+    statusLabel: customerOrderStatusLabels[state],
+    paymentState,
+    purchaseState: String(row.purchase_state),
+    fulfillmentState: String(row.fulfillment_state),
+    salesChannel: row.sales_channel == null ? null : String(row.sales_channel),
+    createdAt: iso(row.created_at),
+  };
+}
+
+function referencePredicate(reference: string, values: unknown[]): string {
+  values.push(reference);
+  const param = `$${values.length}`;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reference))
+    return `(o.id=${param}::uuid OR o.public_code=${param})`;
+  return `o.public_code=${param}`;
+}
+
+function validateDate(value: string | undefined, name: string): string | undefined {
+  if (value === undefined) return undefined;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error(`CUSTOMER_${name.toUpperCase()}_INVALID`);
+  return date.toISOString();
+}
+
+export function createCustomerDashboard(pool: CustomerPool): CustomerDashboard {
+  const identities = new CustomerIdentityRepository(pool);
+  return {
+    async profile(customerId) {
+      const row = (
+        await pool.query(`SELECT id,email,created_at FROM customers WHERE id=$1::uuid`, [
+          customerId,
+        ])
+      ).rows[0] as Row | undefined;
+      if (!row) throw new Error('CUSTOMER_NOT_FOUND');
+      const providers = await identities.getProvidersForCustomer(customerId);
+      return {
+        customerId,
+        email: row.email == null ? null : String(row.email),
+        createdAt: iso(row.created_at),
+        linkedProviders: PROVIDERS.map((provider) => ({
+          provider,
+          linked: providers.includes(provider),
+        })),
+      };
+    },
+
+    async overview(customerId) {
+      const rows = (
+        await pool.query(
+          `SELECT count(*)::int AS total,
+             count(*) FILTER (WHERE o.payment_state='PAID')::int AS paid,
+             count(*) FILTER (WHERE o.fulfillment_state='DELIVERED')::int AS delivered,
+             count(*) FILTER (WHERE COALESCE(i.status,'')<>'CANCELED'
+               AND o.payment_state NOT IN ('PAYMENT_EXPIRED','PAYMENT_CANCELED')
+               AND NOT (o.payment_state='PAID' AND o.fulfillment_state='DELIVERED'))::int AS pending,
+             COALESCE(sum(COALESCE(o.total_snapshot_vnd, o.quantity*o.sale_price_snapshot_vnd)) FILTER (WHERE o.payment_state='PAID'),0)::numeric AS paid_amount_vnd
+           FROM orders o
+           LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
+           WHERE o.customer_id=$1::uuid`,
+          [customerId],
+        )
+      ).rows[0] as Row;
+      return {
+        orderCount: asNumber(rows.total),
+        paidOrderCount: asNumber(rows.paid),
+        deliveredOrderCount: asNumber(rows.delivered),
+        pendingOrderCount: asNumber(rows.pending),
+        paidAmountVnd: safeMoney(rows.paid_amount_vnd),
+        currency: 'VND',
+      };
+    },
+
+    async listOrders(customerId, filters) {
+      const values: unknown[] = [customerId];
+      const where = ['o.customer_id=$1::uuid'];
+      if (filters.channel) {
+        values.push(filters.channel);
+        where.push(`o.sales_channel=$${values.length}`);
+      }
+      const from = validateDate(filters.from, 'from');
+      const to = validateDate(filters.to, 'to');
+      if (from) {
+        values.push(from);
+        where.push(`o.created_at >= $${values.length}::timestamptz`);
+      }
+      if (to) {
+        values.push(to);
+        where.push(`o.created_at < $${values.length}::timestamptz`);
+      }
+      if (filters.status) {
+        const status = filters.status;
+        if (!RAW_STATES.has(status) && !PUBLIC_STATES.has(status as CustomerOrder['state']))
+          throw new Error('CUSTOMER_STATUS_INVALID');
+        if (RAW_STATES.has(status)) {
+          values.push(status);
+          where.push(
+            `($${values.length} IN (o.payment_state,o.purchase_state,o.fulfillment_state))`,
+          );
+        } else if (status === 'DELIVERED') where.push(`o.fulfillment_state='DELIVERED'`);
+        else if (status === 'PENDING_PAYMENT') where.push(`o.payment_state='PENDING_PAYMENT'`);
+        else if (status === 'EXPIRED') where.push(`o.payment_state='PAYMENT_EXPIRED'`);
+        else if (status === 'CANCELED')
+          where.push(`(o.payment_state='PAYMENT_CANCELED' OR i.status='CANCELED')`);
+        else if (status === 'CANCELING') where.push(`o.payment_state='PAYMENT_CANCELING'`);
+        else if (status === 'PAID')
+          where.push(`o.payment_state='PAID' AND o.purchase_state='NOT_QUEUED'`);
+        else if (status === 'PROCESSING')
+          where.push(
+            `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED' AND o.purchase_state NOT IN ('NOT_QUEUED','PURCHASE_FAILED','RECONCILING')`,
+          );
+        else where.push('FALSE');
+      }
+      const offset = (filters.page - 1) * filters.limit;
+      const count = (
+        await pool.query(
+          `SELECT count(*)::int AS total FROM orders o
+             LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
+           WHERE ${where.join(' AND ')}`,
+          values,
+        )
+      ).rows[0] as Row;
+      const pageValues = [...values, filters.limit + 1, offset];
+      const rows = (
+        await pool.query(
+          `SELECT o.public_code,o.product_title_snapshot,o.quantity,o.sale_price_snapshot_vnd,
+                  o.total_snapshot_vnd,(o.quantity*o.sale_price_snapshot_vnd) AS total_amount,
+                  o.payment_state,o.purchase_state,o.fulfillment_state,o.sales_channel,o.created_at,
+                  i.status AS intent_status
+           FROM orders o
+           LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
+           WHERE ${where.join(' AND ')}
+           ORDER BY o.created_at DESC,o.id DESC LIMIT $${pageValues.length - 1} OFFSET $${pageValues.length}`,
+          pageValues,
+        )
+      ).rows as Row[];
+      const hasNext = rows.length > filters.limit;
+      return {
+        items: rows.slice(0, filters.limit).map(orderDto),
+        page: filters.page,
+        limit: filters.limit,
+        total: asNumber(count.total),
+        hasNext,
+      };
+    },
+
+    async detail(customerId, reference) {
+      const values: unknown[] = [customerId];
+      const ref = referencePredicate(reference, values);
+      const row = (
+        await pool.query(
+          `SELECT o.public_code,o.product_title_snapshot,o.quantity,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,
+                  o.payment_state,o.purchase_state,o.fulfillment_state,o.sales_channel,o.created_at,o.payment_expires_at,
+                  o.delivery_format,o.delivery_metadata_snapshot,o.canceled_at,o.cancellation_reason,
+                  i.status AS intent_status,
+                  EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id
+                    AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot
+                    AND f.state='DELIVERED') AS has_delivery
+           FROM orders o
+           LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
+           WHERE o.customer_id=$1::uuid AND ${ref}`,
+          values,
+        )
+      ).rows[0] as Row | undefined;
+      if (!row) return null;
+      const dto = orderDto(row);
+      const metadata =
+        row.delivery_metadata_snapshot && typeof row.delivery_metadata_snapshot === 'object'
+          ? (row.delivery_metadata_snapshot as Record<string, unknown>)
+          : {};
+      return {
+        ...dto,
+        unitPriceVnd: safeMoney(row.sale_price_snapshot_vnd),
+        expiresAt: row.payment_expires_at ? iso(row.payment_expires_at) : null,
+        canceledAt: row.canceled_at ? iso(row.canceled_at) : null,
+        cancellationReason:
+          row.cancellation_reason == null ? null : String(row.cancellation_reason),
+        deliveryFormat: row.delivery_format == null ? 'P08' : String(row.delivery_format),
+        description: typeof metadata.description === 'string' ? metadata.description : null,
+        usageGuide: typeof metadata.instructions === 'string' ? metadata.instructions : null,
+        warranty: typeof metadata.warranty === 'string' ? metadata.warranty : null,
+        delivery: {
+          state: String(row.fulfillment_state),
+          delivered: Boolean(row.has_delivery),
+          accessEndpoint: `/customer/orders/${encodeURIComponent(String(row.public_code))}/delivery`,
+        },
+      };
+    },
+
+    async delivery(customerId, reference) {
+      const values: unknown[] = [customerId];
+      const ref = referencePredicate(reference, values);
+      const row = (
+        await pool.query(
+          `SELECT o.public_code,o.fulfillment_state,o.delivery_format,
+             (o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE' AND o.delivery_format='ZIP_V1'
+              AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id
+                AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot
+                AND f.state='DELIVERED'
+                AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND p.message_id ~ '^[1-9][0-9]*$')
+                AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR p.message_id !~ '^[1-9][0-9]*$')))
+             ) AS zip_available
+           FROM orders o WHERE o.customer_id=$1::uuid AND ${ref}`,
+          values,
+        )
+      ).rows[0] as Row | undefined;
+      if (!row) return null;
+      return {
+        publicCode: String(row.public_code),
+        fulfillmentState: String(row.fulfillment_state),
+        deliveryFormat: String(row.delivery_format),
+        access: row.zip_available === true ? 'AVAILABLE' : 'UNAVAILABLE',
+        download:
+          row.zip_available === true
+            ? {
+                method: 'POST',
+                endpoint: `/api/customer/orders/${encodeURIComponent(String(row.public_code))}/download`,
+              }
+            : null,
+        reason: row.zip_available === true ? null : 'DELIVERY_NOT_ELIGIBLE',
+      };
+    },
+
+    async connections(customerId) {
+      const providers = await identities.getProvidersForCustomer(customerId);
+      return {
+        items: PROVIDERS.map((provider) => ({ provider, linked: providers.includes(provider) })),
+        linkingSupported: false,
+      };
+    },
+  };
+}

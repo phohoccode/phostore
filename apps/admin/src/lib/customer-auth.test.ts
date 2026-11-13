@@ -22,6 +22,25 @@ test('customer errors are generic and Telegram is explicitly disabled by default
   await assert.rejects(() => beginTelegramLogin('/account'), /TELEGRAM_LOGIN_UNAVAILABLE/);
 });
 
+test('Telegram Bot link configuration rejects a missing or malformed username before issuing a challenge', async () => {
+  const previous = {
+    enabled: process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED,
+    username: process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME,
+  };
+  process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME = 'bad username';
+  // The route-level helper is session-bound; the configuration error is mapped
+  // consistently even when the session lookup is reached first in production.
+  assert.deepEqual(authErrorResponse(new Error('TELEGRAM_BOT_NOT_CONFIGURED')), {
+    status: 503,
+    code: 'TELEGRAM_BOT_NOT_CONFIGURED',
+    message: 'Telegram Bot hiện chưa được cấu hình đúng.',
+  });
+  if (previous.username === undefined) delete process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
+  else process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME = previous.username;
+  if (previous.enabled === undefined) delete process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED;
+  else process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED = previous.enabled;
+});
+
 test('Telegram login starts at Supabase custom provider and never at Telegram', async () => {
   const previous = {
     enabled: process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED,

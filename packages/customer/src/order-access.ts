@@ -61,7 +61,7 @@ export function customerFrontendOrigin(
 }
 type Row = QueryResultRow;
 const eligibleZipSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE' AND o.delivery_format='ZIP_V1'
- AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.owner_telegram_snapshot=o.owner_telegram_snapshot AND f.state='DELIVERED'
+ AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot AND f.state='DELIVERED'
  AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND p.message_id ~ '^[1-9][0-9]*$')
  AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR p.message_id !~ '^[1-9][0-9]*$')))`;
 
@@ -335,27 +335,65 @@ export class CustomerOrderAccess {
     await this.rate(`download:${accessHash(session ?? '')}`, 10);
     return this.tx(async (c) => {
       const r = await this.authorized(c, session, code);
-      if (r.fulfillment_state === 'DELIVERY_UNCERTAIN')
-        throw new CustomerAccessError('DELIVERY_UNCERTAIN', 409);
-      if (r.fulfillment_state !== 'DELIVERED') throw new CustomerAccessError('NOT_DELIVERED', 409);
-      if (!r.zip_available) throw new CustomerAccessError('ZIP_UNAVAILABLE', 409);
-      const f = (
-        await c.query(
-          'SELECT * FROM fulfillments WHERE order_id=$1 AND owner_telegram_snapshot=$2 FOR SHARE',
-          [r.id, r.owner_telegram_snapshot],
-        )
-      ).rows[0]!;
-      let result: T;
-      try {
-        result = build(r, f);
-      } catch {
-        throw new CustomerAccessError('ZIP_UNAVAILABLE', 409);
-      }
-      await c.query(
-        "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('CUSTOMER_ZIP_GENERATED','order',$1,'{}')",
-        [r.id],
-      );
-      return result;
+      return this.buildDownload(c, r, build);
     });
+  }
+
+  /**
+   * Download path for an authenticated Customer identity. This intentionally
+   * bypasses the legacy Telegram one-time-link grant, but keeps the same
+   * escrow, fulfillment and audit checks as the legacy path.
+   */
+  async downloadForCustomer<T>(
+    customerId: string,
+    code: string,
+    build: (order: Row, fulfillment: Row) => T,
+  ): Promise<T> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(customerId))
+      throw new CustomerAccessError('UNAUTHORIZED', 401);
+    await this.rate(`download:customer:${customerId}`, 10);
+    return this.tx(async (c) => {
+      const r = (
+        await c.query(
+          `SELECT o.*,(${eligibleZipSql}) AS zip_available
+           FROM orders o
+           WHERE o.public_code=$1 AND o.customer_id=$2::uuid
+           FOR SHARE OF o`,
+          [code, customerId],
+        )
+      ).rows[0];
+      if (!r) throw new CustomerAccessError('NOT_FOUND', 404);
+      return this.buildDownload(c, r, build);
+    });
+  }
+
+  private async buildDownload<T>(
+    c: PoolClient,
+    r: Row,
+    build: (order: Row, fulfillment: Row) => T,
+  ): Promise<T> {
+    if (r.fulfillment_state === 'DELIVERY_UNCERTAIN')
+      throw new CustomerAccessError('DELIVERY_UNCERTAIN', 409);
+    if (r.fulfillment_state !== 'DELIVERED')
+      throw new CustomerAccessError('NOT_DELIVERED', 409);
+    if (!r.zip_available) throw new CustomerAccessError('ZIP_UNAVAILABLE', 409);
+    const f = (
+      await c.query(
+        'SELECT * FROM fulfillments WHERE order_id=$1 AND owner_telegram_snapshot IS NOT DISTINCT FROM $2 FOR SHARE',
+        [r.id, r.owner_telegram_snapshot],
+      )
+    ).rows[0];
+    if (!f) throw new CustomerAccessError('ZIP_UNAVAILABLE', 409);
+    let result: T;
+    try {
+      result = build(r, f);
+    } catch {
+      throw new CustomerAccessError('ZIP_UNAVAILABLE', 409);
+    }
+    await c.query(
+      "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('CUSTOMER_ZIP_GENERATED','order',$1,'{}')",
+      [r.id],
+    );
+    return result;
   }
 }

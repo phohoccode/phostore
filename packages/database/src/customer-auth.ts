@@ -229,17 +229,58 @@ export class CustomerIdentityRepository {
               )
             ).rows[0]
           : undefined;
+      // Telegram OIDC `sub` is provider-controlled. Only use it as a Bot
+      // identity when the verified claim is already the exact numeric Bot ID;
+      // opaque subjects remain a separate identity until a two-sided link.
+      const botSubject =
+        input.provider === 'TELEGRAM_OIDC' && /^\d{1,30}$/.test(input.providerSubject ?? '')
+          ? input.providerSubject
+          : null;
+      const botRow =
+        botSubject
+          ? (
+              await client.query(
+                `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email
+                 FROM customer_identities i JOIN customers c ON c.id=i.customer_id
+                 WHERE i.provider='TELEGRAM_BOT' AND i.provider_subject=$1 FOR UPDATE OF i,c`,
+                [botSubject],
+              )
+            ).rows[0]
+          : undefined;
+      const botCustomer = botSubject
+        ? (
+            await client.query(
+              'SELECT id FROM customers WHERE telegram_user_id=$1 FOR UPDATE',
+              [botSubject],
+            )
+          ).rows[0]
+        : undefined;
+      const providerCustomerId = providerRow?.customer_id ?? botRow?.customer_id ?? botCustomer?.id;
       if (
         supabaseRow &&
-        providerRow &&
-        String(supabaseRow.customer_id) !== String(providerRow.customer_id)
+        providerCustomerId &&
+        String(supabaseRow.customer_id) !== String(providerCustomerId)
       )
         throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
-      if (input.provider === 'GOOGLE' && providerRow && !supabaseRow)
+      if (
+        (input.provider === 'GOOGLE' || input.provider === 'TELEGRAM_OIDC') &&
+        providerRow &&
+        !supabaseRow
+      )
+        throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
+      if (
+        input.provider === 'TELEGRAM_OIDC' &&
+        providerRow &&
+        (botRow || botCustomer) &&
+        String(providerRow.customer_id) !==
+          String(botRow?.customer_id ?? botCustomer?.id)
+      )
         throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
       const customerId = String(
         supabaseRow?.customer_id ??
           providerRow?.customer_id ??
+          botRow?.customer_id ??
+          botCustomer?.id ??
           (
             await client.query('INSERT INTO customers(email) VALUES($1) RETURNING id', [
               normalizedEmail,
@@ -251,6 +292,12 @@ export class CustomerIdentityRepository {
           customerId,
           normalizedEmail,
         ]);
+      if (input.provider === 'TELEGRAM_OIDC' && botSubject && botCustomer && !botRow)
+        await client.query(
+          `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at)
+           VALUES($1,'TELEGRAM_BOT',$2,now()) ON CONFLICT(provider,provider_subject) DO NOTHING`,
+          [customerId, botSubject],
+        );
       const supabase = supabaseRow
         ? identity(supabaseRow)
         : identity(

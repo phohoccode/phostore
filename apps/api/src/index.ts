@@ -90,6 +90,7 @@ const app = createApi({
         }),
       }
     : {}),
+  ...(catalog ? { databasePool: catalog.pool } : {}),
   ...(env.DATABASE_URL ? { databaseUrl: env.DATABASE_URL } : {}),
   ...(env.TELEGRAM_WEBHOOK_SECRET ? { telegramSecret: env.TELEGRAM_WEBHOOK_SECRET } : {}),
   readyTimeoutMs: env.READY_TIMEOUT_MS,

@@ -45,3 +45,94 @@ test('Google identity provisioning is idempotent and conflict-safe', async () =>
     await db.close();
   }
 });
+
+test('Telegram Bot link challenge consumes once and creates the canonical identity', async () => {
+  const db = await isolatedTestDatabase({ throughMigration: '0037_refund_evidence_contract.sql' });
+  try {
+    await db.pool.query(await readFile(new URL('../../../supabase/migrations/0038_customer_auth_identity.sql', import.meta.url), 'utf8'));
+    const customer = (await db.pool.query("INSERT INTO customers(email) VALUES('link-owner@example.test') RETURNING id")).rows[0]!.id;
+    const repo = new CustomerIdentityRepository(db.pool);
+    const tokenHash = 'b'.repeat(64);
+    await repo.createBotLinkChallenge({
+      tokenHash,
+      customerId: String(customer),
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    });
+
+    const linked = await repo.confirmBotLink(tokenHash, '777777');
+    assert.equal(linked.provider, 'TELEGRAM_BOT');
+    assert.equal(linked.providerSubject, '777777');
+    assert.equal(String(linked.customerId), String(customer));
+    assert.equal(
+      (await db.pool.query('SELECT telegram_user_id FROM customers WHERE id=$1', [customer])).rows[0]!.telegram_user_id,
+      '777777',
+    );
+    await assert.rejects(repo.confirmBotLink(tokenHash, '777777'), /LINK_CHALLENGE_INVALID/);
+  } finally {
+    await db.close();
+  }
+});
+
+test('Telegram OIDC subject resolves to the existing verified Bot owner without merging accounts', async () => {
+  const db = await isolatedTestDatabase({ throughMigration: '0037_refund_evidence_contract.sql' });
+  try {
+    const owner = (await db.pool.query("INSERT INTO customers(telegram_user_id) VALUES('99887766') RETURNING id")).rows[0]!.id;
+    const other = (await db.pool.query("INSERT INTO customers(email) VALUES('other@example.test') RETURNING id")).rows[0]!.id;
+    await db.pool.query(await readFile(new URL('../../../supabase/migrations/0038_customer_auth_identity.sql', import.meta.url), 'utf8'));
+    const repo = new CustomerIdentityRepository(db.pool);
+    const subject = '33333333-3333-4333-8333-333333333333';
+    const linked = await repo.provisionSupabaseIdentityWithProvider({
+      subject,
+      email: 'telegram@example.test',
+      verified: true,
+      provider: 'TELEGRAM_OIDC',
+      providerSubject: '99887766',
+    });
+    assert.equal(String(linked.supabase.customerId), String(owner));
+    assert.equal((await repo.getProvidersForCustomer(String(owner))).includes('TELEGRAM_BOT'), true);
+    assert.equal((await repo.getProvidersForCustomer(String(owner))).includes('TELEGRAM_OIDC'), true);
+    await assert.rejects(
+      repo.provisionSupabaseIdentityWithProvider({
+        subject: '44444444-4444-4444-8444-444444444444',
+        email: 'other@example.test',
+        verified: true,
+        provider: 'TELEGRAM_OIDC',
+        providerSubject: '99887766',
+      }),
+      /ACCOUNT_MERGE_REVIEW_REQUIRED/,
+    );
+    assert.equal(String(other) !== String(owner), true);
+    const opaque = await repo.provisionSupabaseIdentityWithProvider({
+      subject: '55555555-5555-4555-8555-555555555555',
+      email: 'opaque@example.test',
+      verified: true,
+      provider: 'TELEGRAM_OIDC',
+      providerSubject: 'opaque-telegram-subject',
+    });
+    assert.equal(String(opaque.supabase.customerId) !== String(owner), true);
+
+    // A customer created after migration 0038 may have the canonical Telegram
+    // ID without a backfilled TELEGRAM_BOT identity row yet. The first OIDC
+    // login must attach that exact owner, and a repeat login must stay idempotent.
+    const lateOwner = (await db.pool.query("INSERT INTO customers(telegram_user_id) VALUES('88776655') RETURNING id")).rows[0]!.id;
+    const lateSubject = '66666666-6666-4666-8666-666666666666';
+    const lateFirst = await repo.provisionSupabaseIdentityWithProvider({
+      subject: lateSubject,
+      email: 'late-telegram@example.test',
+      verified: true,
+      provider: 'TELEGRAM_OIDC',
+      providerSubject: '88776655',
+    });
+    assert.equal(String(lateFirst.supabase.customerId), String(lateOwner));
+    const lateSecond = await repo.provisionSupabaseIdentityWithProvider({
+      subject: lateSubject,
+      email: 'late-telegram@example.test',
+      verified: true,
+      provider: 'TELEGRAM_OIDC',
+      providerSubject: '88776655',
+    });
+    assert.equal(String(lateSecond.supabase.customerId), String(lateOwner));
+  } finally {
+    await db.close();
+  }
+});

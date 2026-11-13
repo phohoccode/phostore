@@ -27,11 +27,13 @@ import type { AdminReadRepository } from './admin-read-model.js';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 import type { OrderResolutionService } from './order-resolution.js';
 import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
+import { createCustomerDashboard, type CustomerDashboard } from './customer-dashboard.js';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
 export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
 export type CustomerIdentity = { customerId: string; subject: string; email: string | null };
-export type CustomerVerification = CustomerIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
+export type CustomerVerification =
+  CustomerIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
 declare module 'fastify' {
   interface FastifyRequest {
     adminIdentity: AdminIdentity | null;
@@ -54,6 +56,9 @@ export type ApiOptions = {
   adminSettings?: () => AdminSettingsDto | Promise<AdminSettingsDto>;
   updateAdminSettings?: (patch: AdminSettingsPatch, subject: string) => Promise<AdminSettingsDto>;
   orderResolution?: OrderResolutionService;
+  /** Reuse the canonical runtime pool; the API must not silently create a second DB target. */
+  databasePool?: Pick<Pool, 'query' | 'connect'>;
+  customerDashboard?: CustomerDashboard;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -158,8 +163,10 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
   });
   app.decorateRequest('adminIdentity', null);
   app.decorateRequest('customerIdentity', null);
+  const ownsPool = !options.databasePool && Boolean(options.databaseUrl && !options.checkDatabase);
   const pool =
-    options.databaseUrl && !options.checkDatabase
+    options.databasePool ??
+    (options.databaseUrl && !options.checkDatabase
       ? new Pool({
           connectionString: options.databaseUrl,
           max: 1,
@@ -168,7 +175,9 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
           statement_timeout: timeoutMs,
           idleTimeoutMillis: 1000,
         })
-      : undefined;
+      : undefined);
+  const customerDashboard =
+    options.customerDashboard ?? (pool ? createCustomerDashboard(pool) : undefined);
   const databaseCheck =
     options.checkDatabase ??
     (pool
@@ -290,27 +299,157 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     { prefix: '/admin' },
   );
 
-  app.register(async (customer: FastifyInstance) => {
-    customer.addHook('onRequest', async (request: FastifyRequest, reply) => {
-      const identity = await options.verifyCustomer?.(request);
-      if (identity && 'denied' in identity) return reply.code(identity.denied === 'UNAVAILABLE' ? 503 : 403).send({ error: { code: identity.denied === 'UNAVAILABLE' ? 'CUSTOMER_AUTH_UNAVAILABLE' : 'CUSTOMER_PERMISSION_DENIED' }, requestId: request.id });
-      if (!identity) return reply.code(401).send({ error: { code: 'CUSTOMER_AUTH_REQUIRED' }, requestId: request.id });
-      request.customerIdentity = identity;
-    });
-    customer.get('/me', async (request) => ({ data: { customerId: request.customerIdentity!.customerId, subject: request.customerIdentity!.subject, email: request.customerIdentity!.email }, requestId: request.id }));
-    customer.get('/orders', async (request, reply) => {
-      if (!pool) return reply.code(503).send({ error: { code: 'CUSTOMER_DATA_UNAVAILABLE' }, requestId: request.id });
-      const rows = await pool.query(
-        `SELECT id, public_code, payment_state, purchase_state, fulfillment_state,
-                fulfillment_state AS status, quantity, sale_price_snapshot_vnd,
-                (quantity * sale_price_snapshot_vnd) AS total_amount,
-                'VND' AS currency, created_at
-         FROM orders WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT 100`,
-        [request.customerIdentity!.customerId],
-      );
-      return { data: rows.rows, requestId: request.id };
-    });
-  }, { prefix: '/customer' });
+  app.register(
+    async (customer: FastifyInstance) => {
+      const dataUnavailable = (reply: FastifyReply, request: FastifyRequest) =>
+        reply
+          .code(503)
+          .send({ error: { code: 'CUSTOMER_DATA_UNAVAILABLE' }, requestId: request.id });
+      customer.addHook('onRequest', async (request: FastifyRequest, reply) => {
+        const identity = await options.verifyCustomer?.(request);
+        if (identity && 'denied' in identity)
+          return reply
+            .code(identity.denied === 'UNAVAILABLE' ? 503 : 403)
+            .send({
+              error: {
+                code:
+                  identity.denied === 'UNAVAILABLE'
+                    ? 'CUSTOMER_AUTH_UNAVAILABLE'
+                    : 'CUSTOMER_PERMISSION_DENIED',
+              },
+              requestId: request.id,
+            });
+        if (!identity)
+          return reply
+            .code(401)
+            .send({ error: { code: 'CUSTOMER_AUTH_REQUIRED' }, requestId: request.id });
+        request.customerIdentity = identity;
+      });
+      customer.get('/me', async (request, reply) => {
+        if (!customerDashboard)
+          return dataUnavailable(reply, request);
+        try {
+          const profile = await customerDashboard.profile(request.customerIdentity!.customerId);
+          return {
+            data: { ...profile, subject: request.customerIdentity!.subject },
+            requestId: request.id,
+          };
+        } catch (error) {
+          if (error instanceof Error && error.message === 'CUSTOMER_NOT_FOUND')
+            return reply
+              .code(404)
+              .send({ error: { code: 'CUSTOMER_NOT_FOUND' }, requestId: request.id });
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/overview', async (request, reply) => {
+        if (!customerDashboard)
+          return dataUnavailable(reply, request);
+        try {
+          return {
+            data: await customerDashboard.overview(request.customerIdentity!.customerId),
+            requestId: request.id,
+          };
+        } catch {
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/orders', async (request, reply) => {
+        if (!customerDashboard)
+          return dataUnavailable(reply, request);
+        const query = request.query as Record<string, unknown>;
+        const page = Number(query.page ?? 1);
+        const limit = Number(query.limit ?? 20);
+        const channel = query.channel === undefined ? undefined : String(query.channel);
+        const status = query.status === undefined ? undefined : String(query.status);
+        const from = query.from === undefined ? undefined : String(query.from);
+        const to = query.to === undefined ? undefined : String(query.to);
+        if (
+          !Number.isInteger(page) ||
+          page < 1 ||
+          page > 100000 ||
+          !Number.isInteger(limit) ||
+          limit < 1 ||
+          limit > 100
+        )
+          return reply
+            .code(400)
+            .send({ error: { code: 'CUSTOMER_PAGINATION_INVALID' }, requestId: request.id });
+        if (channel !== undefined && channel !== 'TELEGRAM_QR' && channel !== 'WEBSITE')
+          return reply
+            .code(400)
+            .send({ error: { code: 'CUSTOMER_CHANNEL_INVALID' }, requestId: request.id });
+        try {
+          const data = await customerDashboard.listOrders(request.customerIdentity!.customerId, {
+            page,
+            limit,
+            ...(channel ? { channel: channel as 'TELEGRAM_QR' | 'WEBSITE' } : {}),
+            ...(status ? { status } : {}),
+            ...(from ? { from } : {}),
+            ...(to ? { to } : {}),
+          });
+          return { data, requestId: request.id };
+        } catch (error) {
+          if (
+            error instanceof Error &&
+            error.message.startsWith('CUSTOMER_') &&
+            error.message !== 'CUSTOMER_AMOUNT_OUT_OF_RANGE'
+          )
+            return reply.code(400).send({ error: { code: error.message }, requestId: request.id });
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/orders/:id', async (request, reply) => {
+        if (!customerDashboard)
+          return dataUnavailable(reply, request);
+        const reference = String((request.params as { id?: string }).id ?? '');
+        try {
+          const data = await customerDashboard.detail(
+            request.customerIdentity!.customerId,
+            reference,
+          );
+          if (!data)
+            return reply
+              .code(404)
+              .send({ error: { code: 'CUSTOMER_ORDER_NOT_FOUND' }, requestId: request.id });
+          return { data, requestId: request.id };
+        } catch {
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/orders/:id/delivery', async (request, reply) => {
+        if (!customerDashboard)
+          return dataUnavailable(reply, request);
+        const reference = String((request.params as { id?: string }).id ?? '');
+        try {
+          const data = await customerDashboard.delivery(
+            request.customerIdentity!.customerId,
+            reference,
+          );
+          if (!data)
+            return reply
+              .code(404)
+              .send({ error: { code: 'CUSTOMER_ORDER_NOT_FOUND' }, requestId: request.id });
+          return { data, requestId: request.id };
+        } catch {
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/connections', async (request, reply) => {
+        if (!customerDashboard)
+          return dataUnavailable(reply, request);
+        try {
+          return {
+            data: await customerDashboard.connections(request.customerIdentity!.customerId),
+            requestId: request.id,
+          };
+        } catch {
+          return dataUnavailable(reply, request);
+        }
+      });
+    },
+    { prefix: '/customer' },
+  );
 
   app.post('/webhooks/telegram', async (request: FastifyRequest, reply) => {
     if (!options.telegramSecret) {
@@ -406,7 +545,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     }
   });
   app.addHook('onClose', async () => {
-    await pool?.end();
+    if (ownsPool && pool && 'end' in pool && typeof pool.end === 'function') await pool.end();
   });
   return app;
 }

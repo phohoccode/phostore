@@ -42,7 +42,8 @@ This document records requested API contract enhancements from the Gemini Custom
   {
     "data": {
       "botStartPayload": "link_...",
-      "expiresAt": "2026-11-13T16:00:00.000Z"
+      "expiresAt": "2026-11-13T16:00:00.000Z",
+      "botUsername": "phostore_bot"
     }
   }
   ```
@@ -57,6 +58,8 @@ This document records requested API contract enhancements from the Gemini Custom
   }
   ```
 - **Rationale**: Eliminates client-side fallback configuration for `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` and ensures the deep-link URL points to the exact active Bot configured in the runtime environment.
+
+The UI must also show the returned payload as a copyable `/start link_<token>` fallback. Telegram clients sometimes open the bot chat without forwarding the deep-link query; in that case the user sends the copied command manually. While a challenge is active, the UI polls the session endpoint and renders the linked state only after `TELEGRAM_BOT` appears in `linkedProviders`.
 
 ---
 

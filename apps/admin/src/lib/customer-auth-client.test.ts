@@ -319,6 +319,7 @@ test('createTelegramBotLink sends x-csrf-token and returns challenge payload', a
         data: {
           botStartPayload: 'link_test_token_12345',
           expiresAt: '2026-11-13T16:00:00.000Z',
+      botUsername: 'phohoccode_test_bot',
         },
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -328,6 +329,7 @@ test('createTelegramBotLink sends x-csrf-token and returns challenge payload', a
   try {
     const res = await createTelegramBotLink('csrf-link-test');
     assert.equal(res.botStartPayload, 'link_test_token_12345');
+    assert.equal(res.botUsername, 'phohoccode_test_bot');
     assert.equal(capturedHeaders['x-csrf-token'], 'csrf-link-test');
   } finally {
     global.fetch = originalFetch;

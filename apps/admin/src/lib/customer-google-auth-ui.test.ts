@@ -78,3 +78,4 @@ test('authoritative linkedProviders detection handles GOOGLE provider properly',
   assert.equal(hasTelegram, true);
   assert.equal(hasEmail, true);
 });
+

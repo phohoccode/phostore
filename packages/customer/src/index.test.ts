@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository } from '@sumistore/catalog';
 import { CustomerRepository, createPreview, updateHash } from './index.js';
-import { CustomerOrderAccess } from './order-access.js';
+import { CustomerAccessError, CustomerOrderAccess } from './order-access.js';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 const secret = 'local-test-only-callback-secret-32-characters';
@@ -340,6 +340,28 @@ test('order lookup scopes SQL to Telegram identity and maps expired/mismatch saf
     "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd) SELECT 'A-OVERFLOW',id,2,9007199254740991 FROM customers WHERE telegram_user_id='101'",
   );
   await assert.rejects(repo.orders('101'), /order_amount_out_of_range/);
+});
+test('canonical Customer download is customer-scoped and never falls back to a Telegram grant', async () => {
+  const owner = (await db.pool.query("INSERT INTO customers(email) VALUES('canonical-owner@example.test') RETURNING id")).rows[0].id as string;
+  const other = (await db.pool.query("INSERT INTO customers(email) VALUES('canonical-other@example.test') RETURNING id")).rows[0].id as string;
+  const code = 'SSCANONICAL01';
+  await db.pool.query(
+    `INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,payment_state,purchase_state,fulfillment_state)
+     VALUES($1,$2,1,1000,'PENDING_PAYMENT','NOT_QUEUED','NOT_READY')`,
+    [code, owner],
+  );
+  const access = new CustomerOrderAccess(db.pool, 'https://shop.example.com');
+  const build = () => {
+    throw new Error('download builder must not run');
+  };
+  await assert.rejects(
+    access.downloadForCustomer(other, code, build),
+    (error: unknown) => error instanceof CustomerAccessError && error.code === 'NOT_FOUND',
+  );
+  await assert.rejects(
+    access.downloadForCustomer(owner, code, build),
+    (error: unknown) => error instanceof CustomerAccessError && error.code === 'NOT_DELIVERED',
+  );
 });
 test('concurrent update dedupe stores only hash, never Telegram payload', async () => {
   const hash = updateHash({ update_id: 123, text: 'PRIVATE_BODY' });
