@@ -27,4 +27,4 @@ The local Admin process was already occupying port 3000 (`EADDRINUSE`), and the 
 
 The codebase provides bounded request behavior: memoized provider identity, abort-on-dependency-change, serial sync polling, badge in-flight dedupe and a 60-second wallet snapshot interval. No production p50/p95 or request-count claim is made from this isolated run. Live network counts remain **NOT VERIFIED**.
 
-The wallet read gate adds another bound: a background snapshot cannot start while an initial/retry snapshot is in flight, and stale completions are ignored. This is verified by the isolated gate test; browser network counts remain **NOT VERIFIED**.
+The wallet read gate adds another bound: a background snapshot cannot start while an initial/retry snapshot is in flight, and stale completions are ignored. The SHA-256 evidence control is now a shared component for both resolution forms, reducing drawer-owned code without adding requests. These changes are covered by isolated tests; browser network counts remain **NOT VERIFIED**.

@@ -21,8 +21,6 @@ import {
   ArrowLeft,
   MoreHorizontal,
   Info,
-  Upload,
-  Hash,
 } from 'lucide-react';
 import type {
   AdminOrderResolutionDto,
@@ -39,6 +37,7 @@ import {
   inferBadgeToneFromClasses,
 } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
+import { Sha256EvidenceInput } from './Sha256EvidenceInput';
 import { Checkbox } from './Checkbox';
 import { ModalDialog } from './ModalDialog';
 import { OperationalTimeline } from './OperationalTimeline';
@@ -60,12 +59,9 @@ import {
   getOrderPurchaseStageMeta,
 } from '@/lib/formatters';
 import {
-  computeSha256HexFromBytes,
-  computeSha256HexFromText,
   deriveResolutionActionPlan,
   formatResolutionMutationError,
   getRefundRequestStatusPresentation,
-  isValidSha256Hex,
   validateManualRefundInput,
   validateReconcileInput,
   validateRejectReason,
@@ -96,159 +92,6 @@ const ACTION_BUTTON_LABELS: Record<ResolutionFooterActionId, string> = {
   REJECTED: 'Từ chối hoàn',
   RETRY_DELIVERY: 'Thử giao lại',
 };
-
-const MAX_EVIDENCE_HASH_FILE_BYTES = 50 * 1024 * 1024;
-
-interface Sha256EvidenceInputProps {
-  label: string;
-  value: string;
-  onChange: (nextHash: string) => void;
-  disabled?: boolean;
-  canGenerateFromFields: boolean;
-  emptyFieldsHint: string;
-  onBuildTextPayload: () => string;
-  readOnlyNotice?: boolean;
-}
-
-function Sha256EvidenceInput({
-  label,
-  value,
-  onChange,
-  disabled = false,
-  canGenerateFromFields,
-  emptyFieldsHint,
-  onBuildTextPayload,
-}: Sha256EvidenceInputProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [helperNote, setHelperNote] = useState<string | null>(null);
-  const [helperError, setHelperError] = useState<string | null>(null);
-  const [isHashing, setIsHashing] = useState(false);
-
-  const trimmed = value.trim();
-  const validHex = isValidSha256Hex(trimmed);
-
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setHelperError(null);
-    setHelperNote(null);
-
-    if (file.size > MAX_EVIDENCE_HASH_FILE_BYTES) {
-      setHelperError('Tệp vượt quá 50 MB. Hãy chọn ảnh chụp màn hình hoặc biên lai nhỏ hơn.');
-      return;
-    }
-
-    setIsHashing(true);
-    try {
-      const buffer = await file.arrayBuffer();
-      const digest = await computeSha256HexFromBytes(buffer);
-      onChange(digest);
-      setHelperNote(`Đã tính SHA-256 cục bộ từ tệp "${file.name}" (tệp không tải lên máy chủ).`);
-    } catch (err) {
-      setHelperError(err instanceof Error ? err.message : 'Không thể tính SHA-256 từ tệp này.');
-    } finally {
-      setIsHashing(false);
-    }
-  };
-
-  const handleGenerateFromText = async () => {
-    setHelperError(null);
-    setHelperNote(null);
-    if (!canGenerateFromFields) {
-      setHelperError(emptyFieldsHint);
-      return;
-    }
-    setIsHashing(true);
-    try {
-      const payload = onBuildTextPayload();
-      const digest = await computeSha256HexFromText(payload);
-      onChange(digest);
-      setHelperNote('Đã tạo SHA-256 cục bộ từ mã hồ sơ và ghi chú đối soát đã nhập.');
-    } catch (err) {
-      setHelperError(err instanceof Error ? err.message : 'Không thể tạo mã SHA-256.');
-    } finally {
-      setIsHashing(false);
-    }
-  };
-
-  return (
-    <div className="space-y-1.5">
-      <label className="block text-xs font-semibold text-slate-800 space-y-1">
-        <span>{label}</span>
-        <input
-          type="text"
-          required
-          pattern="[a-fA-F0-9]{64}"
-          disabled={disabled || isHashing}
-          value={value}
-          onChange={(e) => {
-            setHelperNote(null);
-            setHelperError(null);
-            onChange(e.target.value);
-          }}
-          placeholder="Chọn file bên dưới để tự điền hoặc dán chuỗi 64 ký tự hex"
-          className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs font-normal text-slate-900 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-        />
-      </label>
-
-      <div className="flex items-center justify-between text-[10px]">
-        <span className={validHex ? 'text-emerald-700 font-semibold' : 'text-slate-400'}>
-          Độ dài: {trimmed.length} / 64 ký tự {validHex ? '• Hợp lệ' : ''}
-        </span>
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-2.5 space-y-2">
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          Chứng từ được băm <strong>SHA-256 ngay trên trình duyệt</strong> để đối chiếu toàn vẹn
-          (ảnh chụp/biên lai gốc <strong>không gửi</strong> lên máy chủ). Chọn ảnh chụp màn hình
-          biên lai/cổng SumiStore, hoặc tạo nhanh từ nội dung đã nhập bên trên:
-        </p>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*,.pdf,.txt,.log,.json,.csv"
-          onChange={handleFileChange}
-          className="hidden"
-          aria-hidden="true"
-          tabIndex={-1}
-        />
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={disabled || isHashing}
-            onClick={() => fileInputRef.current?.click()}
-            className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
-          >
-            <Upload className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-            <span>Chọn ảnh / PDF tính SHA-256</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={disabled || isHashing}
-            onClick={() => void handleGenerateFromText()}
-            className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
-          >
-            <Hash className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-            <span>Tạo từ nội dung đã nhập</span>
-          </button>
-        </div>
-
-        {helperNote && (
-          <p className="text-[11px] text-emerald-700 font-medium leading-snug">{helperNote}</p>
-        )}
-        {helperError && (
-          <p role="alert" className="text-[11px] text-rose-700 font-medium leading-snug">
-            {helperError}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
 
 export function OrderResolutionDrawer({
   orderId,

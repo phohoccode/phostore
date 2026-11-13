@@ -12,6 +12,10 @@ The wallet page now uses one snapshot read path for initial load, retry and back
 
 `wallet-read.test.ts` covers overlapping polls, foreground replacement and stale completion.
 
+## `apps/admin/src/components/Sha256EvidenceInput.tsx`
+
+The reusable local SHA-256 file/text evidence control was extracted from the 85kB `OrderResolutionDrawer.tsx`. Both reconcile and manual-refund panels use the same presentational component; hashing limits, browser-only processing, validation and copy remain unchanged. The drawer keeps resolution state and mutation orchestration, while the extracted component owns only evidence-input UI and local hashing.
+
 ## No backend or contract changes
 
 No API, Worker, Bot, migration, payment, fulfillment or shared package files were changed. No optimistic payment/delivery/refund state was introduced. Existing list fetches, auth handling, badge freshness and polling policies remain intact.
