@@ -161,6 +161,41 @@ test('order amount sorting and status filtering happen before pagination', async
   assert.equal(attention.items[0]?.publicCode, `${prefix}-4`);
 });
 
+test('admin order channel and paid timestamp filters preserve unknown legacy orders', async () => {
+  const customerId = randomUUID();
+  await db.pool.query('INSERT INTO customers(id) VALUES($1)', [customerId]);
+  const website = randomUUID();
+  const telegram = randomUUID();
+  const legacy = randomUUID();
+  const paidAt = '2026-11-10T17:05:00.000Z';
+  await db.pool.query(
+    `INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,payment_state,sales_channel,created_at)
+     VALUES($1,$4,1,1000,'PAID','WEBSITE',$5),($2,$4,1,1000,'PAID','TELEGRAM_QR',$5),($3,$4,1,1000,'PAID',NULL,$5)`,
+    [website, telegram, legacy, customerId, '2026-11-01T00:00:00.000Z'],
+  );
+  await db.pool.query(
+    `INSERT INTO payments(order_id,provider,amount_vnd,status,currency,payos_order_code,received_at)
+     SELECT id,'PAYOS',1000,'PAID','VND',1234567890,$2 FROM orders WHERE public_code=$1`,
+    [website, paidAt],
+  );
+  const repository = new AdminReadRepository(db.pool);
+  assert.equal((await repository.listOrders({ page: 1, limit: 10, channel: 'WEBSITE' })).total, 1);
+  assert.equal((await repository.listOrders({ page: 1, limit: 10, channel: 'TELEGRAM_QR' })).total, 1);
+  const unknown = await repository.listOrders({ page: 1, limit: 10, channel: 'UNKNOWN', publicCode: legacy });
+  assert.equal(unknown.total, 1);
+  assert.equal(unknown.items[0]?.publicCode, legacy);
+  const paid = await repository.listOrders({
+    page: 1,
+    limit: 10,
+    channel: 'WEBSITE',
+    dateField: 'paidAt',
+    from: '2026-11-10T17:00:00.000Z',
+    to: '2026-11-10T17:10:00.000Z',
+  });
+  assert.equal(paid.total, 1);
+  assert.equal(paid.items[0]?.paidAt, paidAt);
+});
+
 test('unknown payment mode never contributes to live revenue or estimated profit', async () => {
   const customerId = randomUUID();
   await db.pool.query('INSERT INTO customers(id,telegram_user_id) VALUES($1,$2)', [

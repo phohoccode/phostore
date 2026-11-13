@@ -113,6 +113,8 @@ export type AdminOrderListQuery = {
   search?: string;
   from?: string;
   to?: string;
+  channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+  dateField?: 'createdAt' | 'paidAt';
   sort?: 'createdAt' | 'amountVnd';
   direction?: 'asc' | 'desc';
 };

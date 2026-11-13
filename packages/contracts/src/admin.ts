@@ -47,6 +47,8 @@ export type AdminOrderDto = {
   quantity: number;
   amountVnd: number | null;
   createdAt: string;
+  /** Payment confirmation timestamp from the persisted payment receipt, when available. */
+  paidAt: string | null;
   updatedAt: string;
   orderState: AdminOrderState;
   paymentStatus: AdminOrderPaymentStatus;
@@ -151,6 +153,8 @@ export type AdminOrderPage = {
   limit: number;
   total: number;
 };
+
+export type AdminOrderChannel = AdminOrderDto['channel'];
 
 export type AdminCustomerDto = {
   customerRef: string;

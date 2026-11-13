@@ -266,11 +266,13 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       const search = searchParams.get('search') || undefined;
       const from = searchParams.get('from') || undefined;
       const to = searchParams.get('to') || undefined;
+      const channel = searchParams.get('channel') as 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' | undefined;
+      const dateField = searchParams.get('dateField') as 'createdAt' | 'paidAt' | undefined;
       const sort = searchParams.get('sort') as 'createdAt' | 'amountVnd' | undefined;
       const direction = searchParams.get('direction') as 'asc' | 'desc' | undefined;
 
       const publicCode = searchParams.get('publicCode') || undefined;
-      const data = await client.listOrders({ page, limit, status, search, publicCode, from, to, sort, direction });
+      const data = await client.listOrders({ page, limit, status, search, publicCode, from, to, channel, dateField, sort, direction });
       return successResponse(data, requestId);
     }
 

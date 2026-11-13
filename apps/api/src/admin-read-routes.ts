@@ -21,6 +21,8 @@ const pageQuery = z.object({
 const orderQuery = pageQuery
   .extend({
     status: z.enum(ADMIN_ORDER_FILTER_STATUSES).optional(),
+    channel: z.enum(['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']).optional(),
+    dateField: z.enum(['createdAt', 'paidAt']).default('createdAt'),
     publicCode: z.string().trim().min(1).max(200).optional(),
     sort: z.enum(['createdAt', 'amountVnd']).optional(),
     direction: z.enum(['asc', 'desc']).optional(),

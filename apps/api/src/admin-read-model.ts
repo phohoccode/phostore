@@ -25,6 +25,8 @@ export type AdminOrderQuery = Page & {
   publicCode?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
+  channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' | undefined;
+  dateField?: 'createdAt' | 'paidAt' | undefined;
   customerRef?: string | undefined;
   sort?: 'createdAt' | 'amountVnd' | undefined;
   direction?: 'asc' | 'desc' | undefined;
@@ -148,6 +150,7 @@ function mapOrder(row: Row, role: AdminCustomerRole = 'admin'): AdminOrderDto {
     quantity: requiredInteger(row.quantity),
     amountVnd: nullableVnd(row.amount_vnd),
     createdAt: iso(row.created_at),
+    paidAt: row.paid_at ? iso(row.paid_at) : null,
     updatedAt: iso(row.updated_at),
     orderState: row.order_state as AdminOrderDto['orderState'],
     paymentStatus,
@@ -178,8 +181,14 @@ function orderWhere(query: AdminOrderQuery, values: unknown[]): string[] {
   const where = ['1=1'];
   if (query.publicCode) where.push(`lower(o.public_code)=lower(${addParam(values, query.publicCode)})`);
   if (query.customerRef) where.push(`o.customer_id=${addParam(values, query.customerRef)}::uuid`);
-  if (query.from) where.push(`o.created_at >= ${addParam(values, query.from)}::timestamptz`);
-  if (query.to) where.push(`o.created_at < ${addParam(values, query.to)}::timestamptz`);
+  const dateColumn = query.dateField === 'paidAt' ? 'p.received_at' : 'o.created_at';
+  if (query.from) where.push(`${dateColumn} >= ${addParam(values, query.from)}::timestamptz`);
+  if (query.to) where.push(`${dateColumn} < ${addParam(values, query.to)}::timestamptz`);
+  if (query.channel === 'UNKNOWN') {
+    where.push('COALESCE(o.sales_channel,i.sales_channel) IS NULL');
+  } else if (query.channel) {
+    where.push(`COALESCE(o.sales_channel,i.sales_channel)=${addParam(values, query.channel)}`);
+  }
   if (query.search?.trim()) {
     const trimmed = query.search.trim();
     const q = `%${trimmed}%`;
@@ -234,6 +243,7 @@ const orderSelect = `
     COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) AS amount_vnd,
     p.status AS payment_row_status,p.id AS payment_id,p.payos_order_code,p.provider_transaction_id,
     i.id AS payment_intent_id,i.status AS intent_status,i.mode AS intent_mode,i.sales_channel AS intent_channel,i.order_code AS intent_order_code,
+    CASE WHEN (${paymentStatusSql})='PAID' THEN p.received_at END AS paid_at,
     (${paymentStatusSql}) AS payment_status,(${orderStateSql}) AS order_state,${orderAttentionSql} AS needs_attention,
     c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,
     s.last_error_code AS purchase_error_code,rc.reason_code AS case_reason_code,
