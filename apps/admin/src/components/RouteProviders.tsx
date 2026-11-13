@@ -5,6 +5,7 @@ import { AdminBadgesProvider } from '@/lib/admin-badges-context';
 import { AdminNotificationsProvider, AdminToaster } from '@/lib/notifications';
 import { PwaProvider } from '@/lib/pwa-context';
 import { PwaNetworkBanner } from '@/components/PwaNetworkBanner';
+import { CartProvider } from '@/lib/cart-context';
 
 export function RouteProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -12,7 +13,9 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
   // pages must not inherit Admin auth state, badges, notifications, or PWA
   // behavior while the storefront is built under the public root.
   const isAdminRoute = pathname === '/admin' || pathname?.startsWith('/admin/');
-  if (!isAdminRoute && pathname !== '/admin/login') return <>{children}</>;
+  if (!isAdminRoute && pathname !== '/admin/login') {
+    return <CartProvider>{children}</CartProvider>;
+  }
   return (
     <AdminNotificationsProvider>
       <AdminToaster />
@@ -20,7 +23,7 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
         <AdminBadgesProvider>
           <PwaProvider>
             <PwaNetworkBanner />
-            {children}
+            <CartProvider>{children}</CartProvider>
           </PwaProvider>
         </AdminBadgesProvider>
       </AdminAuthProvider>

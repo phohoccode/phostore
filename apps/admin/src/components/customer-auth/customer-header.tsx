@@ -3,12 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ShieldCheck, User, LogOut, ArrowRight, Menu, X } from 'lucide-react';
+import { ShieldCheck, User, LogOut, ArrowRight, Menu, X, ShoppingBag } from 'lucide-react';
 import {
   fetchCustomerSession,
   logoutCustomer,
   CustomerSessionData,
 } from '@/lib/customer-auth-client';
+import { useCart } from '@/lib/cart-context';
 
 export function CustomerHeader() {
   const pathname = usePathname();
@@ -16,6 +17,7 @@ export function CustomerHeader() {
   const [session, setSession] = useState<CustomerSessionData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { totalQuantity, isLoaded } = useCart();
 
   useEffect(() => {
     let active = true;
@@ -32,6 +34,7 @@ export function CustomerHeader() {
           setIsLoading(false);
         }
       });
+
     return () => {
       active = false;
     };
@@ -39,13 +42,12 @@ export function CustomerHeader() {
 
   const handleLogout = async () => {
     try {
-      await logoutCustomer(session?.csrfToken);
+      await logoutCustomer();
       setSession({ authenticated: false });
       router.push('/login');
       router.refresh();
     } catch {
-      // Fallback reload if logout needs refresh
-      window.location.href = '/login';
+      router.push('/login');
     }
   };
 
@@ -59,14 +61,11 @@ export function CustomerHeader() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 font-bold text-white shadow-sm shadow-brand-500/20">
             P
           </div>
-          <div className="flex flex-col">
-            <div className="flex items-center gap-1.5">
-              <span className="text-base font-bold tracking-tight text-slate-900">PhoStore</span>
-              <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-brand-700 border border-brand-200/60">
-                Customer
-              </span>
-            </div>
-            <span className="text-[10px] text-slate-400">Tài khoản & Xác thực</span>
+          <div>
+            <span className="font-extrabold tracking-tight text-slate-900 text-base">PhoStore</span>
+            <span className="hidden text-[10px] text-slate-400 font-normal sm:block -mt-1">
+              Bản quyền & Công cụ Dev
+            </span>
           </div>
         </Link>
 
@@ -92,6 +91,25 @@ export function CustomerHeader() {
             }`}
           >
             Sản phẩm
+          </Link>
+
+          {/* Cart Icon & Quantity Badge */}
+          <Link
+            href="/cart"
+            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              pathname.startsWith('/cart')
+                ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/80'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+            aria-label={`Giỏ hàng ${totalQuantity > 0 ? `(${totalQuantity} sản phẩm)` : ''}`}
+          >
+            <ShoppingBag className="h-4 w-4" />
+            <span>Giỏ hàng</span>
+            {isLoaded && totalQuantity > 0 && (
+              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+                {totalQuantity > 99 ? '99+' : totalQuantity}
+              </span>
+            )}
           </Link>
 
           {!isLoading && session?.authenticated ? (
@@ -160,26 +178,41 @@ export function CustomerHeader() {
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
-          ) : null}
+          ) : (
+            <div className="h-8 w-24 rounded-lg bg-slate-100 animate-pulse" />
+          )}
         </nav>
 
-        {/* Mobile menu trigger */}
-        <div className="flex sm:hidden">
+        {/* Mobile Actions: Cart Icon + Menu Toggle Button */}
+        <div className="flex items-center gap-2 sm:hidden">
+          <Link
+            href="/cart"
+            className="relative p-2 text-slate-600 hover:text-slate-900 transition"
+            aria-label={`Giỏ hàng ${totalQuantity > 0 ? `(${totalQuantity} sản phẩm)` : ''}`}
+          >
+            <ShoppingBag className="h-5 w-5" />
+            {isLoaded && totalQuantity > 0 && (
+              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+                {totalQuantity > 99 ? '99+' : totalQuantity}
+              </span>
+            )}
+          </Link>
+
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+            className="p-2 text-slate-600 hover:text-slate-900"
             aria-label="Toggle navigation menu"
           >
-            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile menu dropdown */}
+      {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="border-b border-slate-200 bg-white px-4 py-3 sm:hidden">
-          <div className="flex flex-col gap-2">
+        <div className="border-b border-slate-200 bg-white px-4 py-4 sm:hidden">
+          <div className="flex flex-col space-y-2">
             <Link
               href="/"
               onClick={() => setMobileMenuOpen(false)}
@@ -193,6 +226,21 @@ export function CustomerHeader() {
               className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Cửa hàng sản phẩm
+            </Link>
+            <Link
+              href="/cart"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <div className="flex items-center gap-2">
+                <ShoppingBag className="h-4 w-4 text-brand-600" />
+                <span>Giỏ hàng</span>
+              </div>
+              {isLoaded && totalQuantity > 0 && (
+                <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">
+                  {totalQuantity}
+                </span>
+              )}
             </Link>
             {session?.authenticated ? (
               <>
@@ -221,33 +269,26 @@ export function CustomerHeader() {
                   Sản phẩm đã mua
                 </Link>
                 <Link
-                  href="/account/connections"
+                  href="/account/settings"
                   onClick={() => setMobileMenuOpen(false)}
                   className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
-                  Liên kết tài khoản
-                </Link>
-                <Link
-                  href="/account/security"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Bảo mật & Đổi mật khẩu
+                  Cài đặt tài khoản
                 </Link>
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    void handleLogout();
+                    handleLogout();
                   }}
-                  className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 text-left"
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
                 >
-                  <LogOut className="h-4 w-4 text-rose-500" />
+                  <LogOut className="h-4 w-4" />
                   <span>Đăng xuất</span>
                 </button>
               </>
             ) : (
-              <>
+              <div className="pt-2 border-t border-slate-100 flex flex-col space-y-2">
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
@@ -258,11 +299,11 @@ export function CustomerHeader() {
                 <Link
                   href="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg bg-brand-500 px-3 py-2 text-center text-sm font-semibold text-white hover:bg-brand-600"
+                  className="rounded-lg bg-brand-500 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
                 >
-                  Tạo tài khoản
+                  Tạo tài khoản mới
                 </Link>
-              </>
+              </div>
             )}
           </div>
         </div>

@@ -4,18 +4,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   Package,
-  ArrowLeft,
   Tag,
   CheckCircle2,
-  Clock,
   ShieldCheck,
-  Send,
   FileText,
-  Info,
   Calendar,
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { ProductPurchaseActions } from '@/components/storefront/product-purchase-actions';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
 import {
   formatVnd,
@@ -69,9 +66,6 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
   const availability = getAvailabilityMeta(product.availability);
   const categoryName = product.category?.name || 'Sản phẩm số';
-  const telegramInquiryUrl = `https://t.me/phohoccode?text=${encodeURIComponent(
-    `Chào PhoStore, tôi muốn tìm hiểu và đặt mua sản phẩm: ${product.title} (Mã: ${product.slug})`,
-  )}`;
 
   return (
     <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col font-sans">
@@ -191,39 +185,9 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   )}
                 </div>
 
-                {/* P03 Scope Notice & Action */}
-                <div className="border-t border-slate-100 pt-5 space-y-4">
-                  <div className="rounded-xl border border-brand-200/80 bg-brand-50/40 p-4 text-xs text-slate-700 space-y-1.5">
-                    <div className="flex items-center gap-1.5 font-bold text-brand-800">
-                      <Info className="h-4 w-4 shrink-0 text-brand-600" />
-                      <span>Thông tin đặt mua & Bàn giao sản phẩm</span>
-                    </div>
-                    <p className="text-[11px] leading-relaxed text-slate-600">
-                      Cổng thanh toán tự động payOS trực tiếp trên website đang được đồng bộ trong
-                      Phase P04. Quý khách có thể liên hệ ngay qua Telegram để được hỗ trợ kiểm tra
-                      trạng thái và cấp phép nhanh chóng.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <a
-                      href={telegramInquiryUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-[#229ED9] transition active:scale-95"
-                    >
-                      <Send className="h-4 w-4" />
-                      <span>Hỏi mua qua Telegram @phohoccode</span>
-                    </a>
-
-                    <Link
-                      href="/products"
-                      className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                      <span>Khám phá sản phẩm khác</span>
-                    </Link>
-                  </div>
+                {/* Product Purchase Actions & Cart Integration */}
+                <div className="border-t border-slate-100 pt-5">
+                  <ProductPurchaseActions product={product} />
                 </div>
               </div>
             </div>

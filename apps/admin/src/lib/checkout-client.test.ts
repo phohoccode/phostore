@@ -1,0 +1,223 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  getPaymentStatusMeta,
+  getCheckoutErrorMessage,
+  formatCheckoutError,
+  fetchCartQuote,
+  createCheckout,
+  fetchCheckoutStatus,
+  CheckoutApiError,
+  type PaymentStatus,
+} from './checkout-client';
+
+test('getPaymentStatusMeta returns correct labels and styling for all statuses', () => {
+  // Pending state
+  const pending = getPaymentStatusMeta('PENDING');
+  assert.equal(pending.label, 'Chờ thanh toán');
+  assert.equal(pending.isPending, true);
+  assert.equal(pending.isPaid, false);
+  assert.equal(pending.isTerminal, false);
+  assert.ok(pending.badgeClass.includes('amber'));
+
+  // Paid state
+  const paid = getPaymentStatusMeta('PAID');
+  assert.equal(paid.label, 'Đã thanh toán');
+  assert.equal(paid.isPending, false);
+  assert.equal(paid.isPaid, true);
+  assert.equal(paid.isTerminal, true);
+  assert.ok(paid.badgeClass.includes('emerald'));
+
+  // Expired state
+  const expired = getPaymentStatusMeta('EXPIRED');
+  assert.equal(expired.label, 'Hết hạn thanh toán');
+  assert.equal(expired.isPending, false);
+  assert.equal(expired.isPaid, false);
+  assert.equal(expired.isTerminal, true);
+
+  // Review state
+  const review = getPaymentStatusMeta('PAYMENT_REVIEW');
+  assert.equal(review.label, 'Cần rà soát');
+  assert.equal(review.isTerminal, true);
+
+  // Reconciling / Create Unknown state
+  const unknown = getPaymentStatusMeta('CREATE_UNKNOWN');
+  assert.equal(unknown.label, 'Đang đối soát');
+  assert.equal(unknown.isTerminal, false);
+
+  // Undefined status fallback
+  const fallback = getPaymentStatusMeta(undefined);
+  assert.equal(fallback.label, 'Thanh toán thất bại');
+  assert.equal(fallback.isTerminal, true);
+});
+
+test('getCheckoutErrorMessage provides clear Vietnamese messages for business error codes', () => {
+  assert.equal(
+    getCheckoutErrorMessage('CUSTOMER_AUTH_REQUIRED'),
+    'Vui lòng đăng nhập tài khoản để tiếp tục thanh toán.',
+  );
+  assert.equal(
+    getCheckoutErrorMessage('MULTI_ITEM_CHECKOUT_UNSUPPORTED'),
+    'Hệ thống hiện tại xử lý thanh toán từng sản phẩm cho mỗi đơn hàng để đảm bảo cấp phát tài nguyên tự động.',
+  );
+  assert.equal(
+    getCheckoutErrorMessage('QUANTITY_UNAVAILABLE'),
+    'Số lượng trong kho không đủ đáp ứng yêu cầu đặt hàng của bạn.',
+  );
+  assert.equal(
+    getCheckoutErrorMessage('PRODUCT_UNAVAILABLE'),
+    'Sản phẩm hiện không khả dụng hoặc đã tạm ngừng phân phối.',
+  );
+  assert.equal(
+    getCheckoutErrorMessage('WEBSITE_CHECKOUT_UNAVAILABLE'),
+    'Cổng thanh toán trực tuyến đang bảo trì. Quý khách có thể liên hệ Telegram để đặt mua.',
+  );
+});
+
+test('formatCheckoutError extracts error code and message properly', () => {
+  const apiError = new CheckoutApiError(
+    'MULTI_ITEM_CHECKOUT_UNSUPPORTED',
+    422,
+    'Hệ thống chỉ hỗ trợ thanh toán 1 sản phẩm.',
+  );
+  const formatted = formatCheckoutError(apiError);
+  assert.equal(formatted.code, 'MULTI_ITEM_CHECKOUT_UNSUPPORTED');
+  assert.equal(formatted.message, 'Hệ thống chỉ hỗ trợ thanh toán 1 sản phẩm.');
+
+  const stdError = new Error('Standard failure');
+  assert.equal(formatCheckoutError(stdError).message, 'Standard failure');
+
+  const unknown = formatCheckoutError('unknown error');
+  assert.equal(unknown.message, 'Đã xảy ra lỗi không xác định.');
+});
+
+test('fetchCartQuote sends correct payload to /api/checkout/quote', async () => {
+  const originalFetch = global.fetch;
+  let requestedUrl = '';
+  let requestedOptions: RequestInit | undefined;
+
+  global.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    requestedUrl = String(input);
+    requestedOptions = init;
+    return new Response(
+      JSON.stringify({
+        data: {
+          currency: 'VND',
+          lines: [
+            {
+              productId: 'prod-001',
+              title: 'ChatGPT Plus 1 Tháng',
+              quantity: 2,
+              unitPriceVnd: 250000,
+              lineTotalVnd: 500000,
+              availableStock: 5,
+              version: 1,
+            },
+          ],
+          totalVnd: 500000,
+          quotedAt: '2026-11-14T00:00:00.000Z',
+          expiresAt: '2026-11-14T00:00:30.000Z',
+          checkoutAllowed: true,
+          checkoutBlockReason: null,
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  try {
+    const quote = await fetchCartQuote([{ productId: 'prod-001', quantity: 2 }]);
+    assert.equal(requestedUrl, '/api/checkout/quote');
+    assert.equal(requestedOptions?.method, 'POST');
+    assert.equal(quote.totalVnd, 500000);
+    assert.equal(quote.checkoutAllowed, true);
+    assert.equal(quote.lines.length, 1);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('createCheckout posts single SKU payload to /api/checkout', async () => {
+  const originalFetch = global.fetch;
+  let requestedUrl = '';
+  let requestBody = '';
+
+  global.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    requestedUrl = String(input);
+    requestBody = String(init?.body || '');
+    return new Response(
+      JSON.stringify({
+        data: {
+          token: 'pay_token_123',
+          publicCode: 'ORD-9876',
+          title: 'Claude Pro 1 Tháng',
+          unitPriceVnd: 500000,
+          quantity: 1,
+          amountVnd: 500000,
+          expiresAt: '2026-11-14T01:00:00.000Z',
+          status: 'PENDING',
+          mode: 'WEBSITE',
+          policy: 'DIGITAL_GOODS',
+          checkoutUrl: 'https://pay.payos.vn/web/123',
+          qrPayload: '00020101021238570010A000000727...',
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  try {
+    const payment = await createCheckout({
+      productId: 'prod-002',
+      quantity: 1,
+      idempotencyKey: 'idemp-xyz-123',
+    });
+
+    assert.equal(requestedUrl, '/api/checkout');
+    const parsedBody = JSON.parse(requestBody);
+    assert.equal(parsedBody.productId, 'prod-002');
+    assert.equal(parsedBody.quantity, 1);
+    assert.equal(parsedBody.idempotencyKey, 'idemp-xyz-123');
+
+    assert.equal(payment.token, 'pay_token_123');
+    assert.equal(payment.publicCode, 'ORD-9876');
+    assert.equal(payment.status, 'PENDING');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('fetchCheckoutStatus fetches payment status by token', async () => {
+  const originalFetch = global.fetch;
+  let requestedUrl = '';
+
+  global.fetch = async (input: RequestInfo | URL) => {
+    requestedUrl = String(input);
+    return new Response(
+      JSON.stringify({
+        data: {
+          token: 'token_abc',
+          publicCode: 'ORD-1111',
+          title: 'GitHub Copilot 1 Năm',
+          unitPriceVnd: 1200000,
+          quantity: 1,
+          amountVnd: 1200000,
+          expiresAt: '2026-11-14T02:00:00.000Z',
+          status: 'PAID',
+          mode: 'WEBSITE',
+          policy: 'DIGITAL_GOODS',
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  try {
+    const payment = await fetchCheckoutStatus('token_abc');
+    assert.equal(requestedUrl, '/api/checkout/token_abc');
+    assert.equal(payment.status, 'PAID');
+    assert.equal(payment.publicCode, 'ORD-1111');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

@@ -1,0 +1,290 @@
+import type { PaymentStatus, PaymentView } from '@sumistore/contracts';
+
+export type { PaymentStatus, PaymentView };
+export { formatVnd, formatDateTime } from '@/lib/catalog-client';
+
+export interface CartQuoteItem {
+  productId: string;
+  quantity: number;
+}
+
+export interface CartQuoteLine {
+  productId: string;
+  title: string;
+  quantity: number;
+  unitPriceVnd: number;
+  lineTotalVnd: number;
+  availableStock: number;
+  version: number;
+}
+
+export interface CartQuoteData {
+  currency: 'VND';
+  lines: CartQuoteLine[];
+  totalVnd: number;
+  quotedAt: string;
+  expiresAt: string;
+  checkoutAllowed: boolean;
+  checkoutBlockReason:
+    | 'MULTI_ITEM_CHECKOUT_UNSUPPORTED'
+    | 'PRODUCT_UNAVAILABLE'
+    | 'QUANTITY_UNAVAILABLE'
+    | string
+    | null;
+}
+
+export interface CreateCheckoutPayload {
+  productId: string;
+  idempotencyKey: string;
+  quantity: number;
+}
+
+export class CheckoutApiError extends Error {
+  code: string;
+  status: number;
+
+  constructor(code: string, status: number, message?: string) {
+    super(message || code);
+    this.name = 'CheckoutApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/**
+ * Standard fetch helper for Checkout BFF API
+ */
+async function requestCheckout<T>(
+  endpoint: string,
+  options: RequestInit = {},
+  signal?: AbortSignal,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      ...options,
+      headers: {
+        Accept: 'application/json',
+        ...(options.headers || {}),
+      },
+      signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new CheckoutApiError(
+      'WEBSITE_CHECKOUT_UNAVAILABLE',
+      503,
+      'Không thể kết nối đến máy chủ thanh toán. Vui lòng kiểm tra lại mạng.',
+    );
+  }
+
+  const json = (await response.json().catch(() => null)) as
+    | { data?: T; error?: { code?: string; message?: string } }
+    | null;
+
+  if (!response.ok || !json || json.error) {
+    const code = json?.error?.code || `HTTP_${response.status}`;
+    const message = json?.error?.message || getCheckoutErrorMessage(code, response.status);
+    throw new CheckoutApiError(code, response.status, message);
+  }
+
+  if (json.data === undefined) {
+    throw new CheckoutApiError('INVALID_RESPONSE', response.status, 'Dữ liệu phản hồi không hợp lệ.');
+  }
+
+  return json.data;
+}
+
+/**
+ * Lấy báo giá giỏ hàng xác thực từ máy chủ
+ */
+export async function fetchCartQuote(
+  payload: CartQuoteItem[] | { items: CartQuoteItem[] },
+  signal?: AbortSignal,
+): Promise<CartQuoteData> {
+  const items = Array.isArray(payload) ? payload : payload.items;
+  return requestCheckout<CartQuoteData>(
+    '/api/checkout/quote',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items }),
+    },
+    signal,
+  );
+}
+
+/**
+ * Khởi tạo phiên thanh toán payOS cho 1 sản phẩm
+ */
+export async function createCheckout(
+  payload: CreateCheckoutPayload,
+  signal?: AbortSignal,
+): Promise<PaymentView> {
+  return requestCheckout<PaymentView>(
+    '/api/checkout',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    signal,
+  );
+}
+
+/**
+ * Lấy trạng thái phiên thanh toán theo token
+ */
+export async function fetchCheckoutStatus(
+  token: string,
+  signal?: AbortSignal,
+): Promise<PaymentView> {
+  return requestCheckout<PaymentView>(
+    `/api/checkout/${encodeURIComponent(token)}`,
+    { method: 'GET' },
+    signal,
+  );
+}
+
+/**
+ * Ánh xạ mã lỗi thanh toán sang thông điệp tiếng Việt dễ hiểu
+ */
+export function getCheckoutErrorMessage(code: string, status?: number): string {
+  switch (code) {
+    case 'CUSTOMER_AUTH_REQUIRED':
+      return 'Vui lòng đăng nhập tài khoản để tiếp tục thanh toán.';
+    case 'CUSTOMER_PERMISSION_DENIED':
+      return 'Bạn không có quyền thực hiện thao tác thanh toán này.';
+    case 'CUSTOMER_AUTH_UNAVAILABLE':
+      return 'Dịch vụ xác thực đang bận. Vui lòng thử lại sau giây lát.';
+    case 'INVALID_CART':
+    case 'invalid_checkout_request':
+      return 'Dữ liệu giỏ hàng không hợp lệ. Vui lòng kiểm tra lại.';
+    case 'INVALID_QUANTITY':
+      return 'Số lượng sản phẩm không hợp lệ (tối thiểu 1, tối đa 10).';
+    case 'INVALID_IDEMPOTENCY_KEY':
+      return 'Khóa phiên đặt hàng không hợp lệ. Vui lòng làm mới trang.';
+    case 'PRODUCT_UNAVAILABLE':
+      return 'Sản phẩm hiện không khả dụng hoặc đã tạm ngừng phân phối.';
+    case 'QUANTITY_UNAVAILABLE':
+      return 'Số lượng trong kho không đủ đáp ứng yêu cầu đặt hàng của bạn.';
+    case 'AMOUNT_OUT_OF_RANGE':
+      return 'Số tiền giao dịch vượt quá giới hạn thanh toán cho phép.';
+    case 'MULTI_ITEM_CHECKOUT_UNSUPPORTED':
+      return 'Hệ thống hiện tại xử lý thanh toán từng sản phẩm cho mỗi đơn hàng để đảm bảo cấp phát tài nguyên tự động.';
+    case 'PAYMENT_NOT_FOUND':
+      return 'Không tìm thấy phiên thanh toán hoặc phiên không thuộc tài khoản của bạn.';
+    case 'WEBSITE_CHECKOUT_UNAVAILABLE':
+      return 'Cổng thanh toán trực tuyến đang bảo trì. Quý khách có thể liên hệ Telegram để đặt mua.';
+    default:
+      if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+      if (status === 404) return 'Dữ liệu yêu cầu không tồn tại.';
+      if (status === 422) return 'Yêu cầu không thể xử lý. Vui lòng kiểm tra lại giỏ hàng.';
+      if (status && status >= 500) return 'Máy chủ thanh toán đang gặp sự cố. Vui lòng thử lại sau.';
+      return 'Đã có lỗi xảy ra trong quá trình thanh toán.';
+  }
+}
+
+/**
+ * Format error helper
+ */
+export function formatCheckoutError(error: unknown): { message: string; code?: string } {
+  if (error instanceof CheckoutApiError) {
+    return { message: error.message, code: error.code };
+  }
+  if (error instanceof Error) {
+    return { message: error.message };
+  }
+  return { message: 'Đã xảy ra lỗi không xác định.' };
+}
+
+/**
+ * Ánh xạ trạng thái thanh toán sang nhãn, màu sắc và mô tả
+ */
+export function getPaymentStatusMeta(status?: PaymentStatus | null): {
+  label: string;
+  description: string;
+  badgeClass: string;
+  dotClass: string;
+  isPending: boolean;
+  isPaid: boolean;
+  isTerminal: boolean;
+} {
+  switch (status) {
+    case 'CREATE_PENDING':
+    case 'PENDING':
+      return {
+        label: 'Chờ thanh toán',
+        description: 'Vui lòng quét mã QR VietQR hoặc chuyển khoản đúng số tiền và nội dung.',
+        badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
+        dotClass: 'bg-amber-500 animate-pulse',
+        isPending: true,
+        isPaid: false,
+        isTerminal: false,
+      };
+    case 'CREATE_UNKNOWN':
+    case 'CANCEL_PENDING':
+      return {
+        label: 'Đang đối soát',
+        description: 'Hệ thống đang kiểm tra giao dịch với ngân hàng. Vui lòng không thanh toán lại.',
+        badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/80',
+        dotClass: 'bg-blue-500 animate-pulse',
+        isPending: true,
+        isPaid: false,
+        isTerminal: false,
+      };
+    case 'PAID':
+      return {
+        label: 'Đã thanh toán',
+        description: 'Giao dịch đã được xác nhận thành công. Đơn hàng đang được hệ thống xử lý bàn giao.',
+        badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+        dotClass: 'bg-emerald-500',
+        isPending: false,
+        isPaid: true,
+        isTerminal: true,
+      };
+    case 'PAYMENT_REVIEW':
+      return {
+        label: 'Cần rà soát',
+        description: 'Giao dịch đang được nhân viên rà soát thủ công. Vui lòng liên hệ Telegram nếu cần hỗ trợ.',
+        badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/80',
+        dotClass: 'bg-purple-500',
+        isPending: false,
+        isPaid: false,
+        isTerminal: true,
+      };
+    case 'EXPIRED':
+      return {
+        label: 'Hết hạn thanh toán',
+        description: 'Mã QR thanh toán đã hết hạn (sau 15 phút). Vui lòng tạo đơn mới để thanh toán.',
+        badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+        dotClass: 'bg-slate-400',
+        isPending: false,
+        isPaid: false,
+        isTerminal: true,
+      };
+    case 'CANCELED':
+      return {
+        label: 'Đã hủy',
+        description: 'Yêu cầu thanh toán này đã được hủy bỏ.',
+        badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+        dotClass: 'bg-slate-400',
+        isPending: false,
+        isPaid: false,
+        isTerminal: true,
+      };
+    case 'FAILED':
+    default:
+      return {
+        label: 'Thanh toán thất bại',
+        description: 'Giao dịch không thành công. Vui lòng thử lại hoặc chọn hình thức hỗ trợ qua Telegram.',
+        badgeClass: 'bg-red-50 text-red-700 border-red-200/80',
+        dotClass: 'bg-red-500',
+        isPending: false,
+        isPaid: false,
+        isTerminal: true,
+      };
+  }
+}

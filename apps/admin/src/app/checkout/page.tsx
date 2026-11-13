@@ -1,0 +1,22 @@
+import React from 'react';
+import type { Metadata } from 'next';
+import { CustomerHeader } from '@/components/customer-auth/customer-header';
+import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { CheckoutView } from '@/components/checkout/checkout-view';
+
+export const metadata: Metadata = {
+  title: 'Xác nhận đơn hàng & Thanh toán | PhoStore',
+  description: 'Khởi tạo cổng thanh toán payOS VietQR an toàn, tự động cho bản quyền số tại PhoStore.',
+};
+
+export default function CheckoutPage() {
+  return (
+    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col font-sans">
+      <CustomerHeader />
+      <main className="flex-1">
+        <CheckoutView />
+      </main>
+      <StorefrontFooter />
+    </div>
+  );
+}
