@@ -23,7 +23,7 @@ The actual call graph is Bot `/orders` or `/donhang` → fragment-only token →
 - `apps/admin/src/lib/server/customer-orders.ts` attaches a request ID to every response and records only sanitized cause/SQLSTATE/frame metadata. Unexpected errors remain `500 INTERNAL_ERROR`; missing schema/dependency errors remain `503 SERVICE_UNAVAILABLE`.
 - `packages/customer/src/order-access.ts` makes same-browser redeem recovery idempotent after a lost response, serializes concurrent session binding, and keeps consumed links denied in another browser.
 - Customer client/pages now distinguish network, auth, expired-link, internal, conflict, and dependency errors; retries are user-triggered, bounded, and protected against double-click/request storms. URL history state is preserved while the token fragment is removed. A confirmed additional browser defect is fixed: a newly copied link that only changes the fragment in an existing landing tab now replaces the old expired token instead of leaving the previous error on screen.
-- `scripts/config-check.ts`, `apps/admin/src/lib/server/readiness.ts`, and Compose require/validate the customer origin. No runtime fixture or provider fallback was added.
+- `scripts/config-check.mts`, `apps/admin/src/lib/server/readiness.ts`, and Compose require/validate the customer origin. No runtime fixture or provider fallback was added.
 
 ## Evidence and tests
 

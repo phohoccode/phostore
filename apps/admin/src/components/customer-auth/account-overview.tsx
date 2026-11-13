@@ -81,6 +81,34 @@ export function AccountOverview() {
             </span>
           </div>
         </div>
+
+        {/* Authoritative Linked Providers */}
+        <div className="mt-4 rounded-xl bg-slate-50/80 p-3.5 border border-slate-100">
+          <span className="text-xs font-semibold text-slate-500 block mb-2">Phương thức xác thực đã liên kết</span>
+          <div className="flex flex-wrap gap-2">
+            {session?.linkedProviders && session.linkedProviders.length > 0 ? (
+              session.linkedProviders.map((provider) => {
+                const norm = provider.toUpperCase();
+                const isGoogle = norm === 'GOOGLE';
+                const isTelegram = norm.includes('TELEGRAM');
+                const isEmail = norm === 'SUPABASE';
+                return (
+                  <span
+                    key={provider}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 shadow-2xs"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>
+                      {isGoogle ? 'Google' : isTelegram ? 'Telegram' : isEmail ? 'Email / Mật khẩu' : provider}
+                    </span>
+                  </span>
+                );
+              })
+            ) : (
+              <span className="text-xs text-slate-400">Chưa có thông tin định danh</span>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Quick Navigation Cards */}

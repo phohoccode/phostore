@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertBotLinkProof, assertCustomerRateLimit, assertTelegramNonce, authErrorResponse, beginTelegramLogin, safeCustomerRedirect, validateCredentials } from './server/customer-auth';
+import { assertBotLinkProof, assertCustomerRateLimit, assertTelegramNonce, authErrorResponse, beginGoogleLogin, beginTelegramLogin, safeCustomerRedirect, validateCredentials } from './server/customer-auth';
 
 test('customer redirects are local and never enter Admin', () => {
   assert.equal(safeCustomerRedirect('/account?tab=security'), '/account?tab=security');
@@ -36,10 +36,32 @@ test('Telegram login starts at Supabase custom provider and never at Telegram', 
   assert.equal(url.origin, 'https://example.supabase.co');
   assert.equal(url.pathname, '/auth/v1/authorize');
   assert.equal(url.searchParams.get('provider'), 'custom:telegram');
-  assert.equal(url.searchParams.get('redirect_to'), 'https://phostore.shop/auth/callback?next=%2Faccount');
+  assert.equal(url.searchParams.get('redirect_to'), 'https://phostore.shop/auth/callback?next=%2Faccount&provider=custom%3Atelegram');
   assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
   assert.match(result.verifier, /^[A-Za-z0-9_-]{43,128}$/);
   if (previous.enabled === undefined) delete process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED; else process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED = previous.enabled;
+  if (previous.supabase === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.supabase;
+  if (previous.web === undefined) delete process.env.CUSTOMER_WEB_BASE_URL; else process.env.CUSTOMER_WEB_BASE_URL = previous.web;
+});
+
+test('Google login starts at Supabase native provider and uses PKCE', async () => {
+  const previous = {
+    enabled: process.env.CUSTOMER_GOOGLE_OIDC_ENABLED,
+    supabase: process.env.SUPABASE_URL,
+    web: process.env.CUSTOMER_WEB_BASE_URL,
+  };
+  process.env.CUSTOMER_GOOGLE_OIDC_ENABLED = 'true';
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.CUSTOMER_WEB_BASE_URL = 'https://phostore.shop';
+  const result = await beginGoogleLogin('/account');
+  const url = new URL(result.url);
+  assert.equal(url.origin, 'https://example.supabase.co');
+  assert.equal(url.pathname, '/auth/v1/authorize');
+  assert.equal(url.searchParams.get('provider'), 'google');
+  assert.equal(url.searchParams.get('redirect_to'), 'https://phostore.shop/auth/callback?next=%2Faccount&provider=google');
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  assert.match(result.verifier, /^[A-Za-z0-9_-]{43,128}$/);
+  if (previous.enabled === undefined) delete process.env.CUSTOMER_GOOGLE_OIDC_ENABLED; else process.env.CUSTOMER_GOOGLE_OIDC_ENABLED = previous.enabled;
   if (previous.supabase === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previous.supabase;
   if (previous.web === undefined) delete process.env.CUSTOMER_WEB_BASE_URL; else process.env.CUSTOMER_WEB_BASE_URL = previous.web;
 });

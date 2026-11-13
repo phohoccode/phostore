@@ -270,6 +270,24 @@ export function AccountSecurity() {
             <span className="font-semibold text-slate-800">Supabase Auth + Session mã hóa Server</span>
           </div>
           <div className="flex justify-between py-1 border-b border-slate-200/50">
+            <span className="text-slate-500">Phương thức liên kết</span>
+            <span className="font-semibold text-slate-800">
+              {session?.linkedProviders && session.linkedProviders.length > 0
+                ? session.linkedProviders
+                    .map((p) => {
+                      const norm = p.toUpperCase();
+                      if (norm === 'GOOGLE') return 'Google';
+                      if (norm.includes('TELEGRAM')) return 'Telegram';
+                      if (norm === 'SUPABASE') return 'Email / Mật khẩu';
+                      return p;
+                    })
+                    .join(', ')
+                : isLoadingSession
+                  ? 'Đang tải…'
+                  : 'Chưa có thông tin định danh'}
+            </span>
+          </div>
+          <div className="flex justify-between py-1 border-b border-slate-200/50">
             <span className="text-slate-500">Bảo vệ CSRF</span>
             <span className="font-semibold text-emerald-700">Đã kích hoạt (Double-submit token)</span>
           </div>

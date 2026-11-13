@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import '@/lib/server/workspace-env';
 import { randomUUID } from 'node:crypto';
 import {
   AdminServerApiError,

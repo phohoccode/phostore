@@ -14,6 +14,7 @@ This is the server-owned contract for the Customer surface. The Admin surface re
 | POST | `/api/customer/auth/resend-confirmation` | `{email}` | `200 {data:{accepted:true}}` | `400`, `429`, `503` |
 | POST | `/api/customer/auth/reset-password` | `{password}` + CSRF | `200 {data:{success:true}}` | `400`, `401`, `403`, `503` |
 | GET | `/api/customer/auth/telegram/start?next=/account` | none; add `mode=link` for an authenticated customer | HTTP 302 to the Supabase `/auth/v1/authorize?provider=custom:telegram` URL; the server stores only the short-lived PKCE verifier in an HttpOnly cookie | `401 SESSION_EXPIRED` for link mode, `503 TELEGRAM_LOGIN_UNAVAILABLE` or `AUTH_PROVIDER_NOT_CONFIGURED` |
+| GET | `/api/customer/auth/google/start?next=/account` | none; the UI may first send `probe=1` to check availability | HTTP 302 to the Supabase `/auth/v1/authorize?provider=google` URL; the server stores only the short-lived PKCE verifier in an HttpOnly cookie. A probe returns `200 {data:{available:true}}` or `503 GOOGLE_LOGIN_UNAVAILABLE` | `503 GOOGLE_LOGIN_UNAVAILABLE` or `AUTH_PROVIDER_NOT_CONFIGURED` |
 | POST | `/api/customer/auth/telegram/link` | CSRF header and customer session | `200 {data:{botStartPayload,expiresAt}}` | `401 SESSION_EXPIRED`, `403 CSRF_INVALID`, `409 ACCOUNT_MERGE_REVIEW_REQUIRED` |
 | POST | `/api/customer/auth/telegram/link/confirm` | Internal Bot bridge: `{token,telegramUserId}` plus `x-customer-bot-link-proof` HMAC | `200 {data:{linked:true}}` | `400 LINK_CHALLENGE_INVALID`, `403 LINK_PROOF_INVALID`, `409 ACCOUNT_MERGE_REVIEW_REQUIRED`, `503 LINK_PROOF_UNAVAILABLE` |
 | GET | `/auth/callback?state=&code=&provider=signup|recovery` | Supabase email confirmation/recovery callback; Telegram callbacks carry the Supabase-issued code and may omit the provider marker | Redirect to validated local path after Supabase PKCE exchange | `AUTH_STATE_INVALID`, provider errors |
@@ -37,6 +38,8 @@ When `verifyCustomer` is configured by the runtime, `GET /customer/me` and `GET 
 ## Telegram status
 
 The only website start is Supabase `/auth/v1/authorize?provider=custom:telegram`; Next.js never calls Telegram authorization directly. Supabase brokers provider state/nonce, while the short-lived app PKCE verifier is kept in an HttpOnly cookie and sent only when exchanging the Supabase-issued code. A raw Telegram authorization code cannot be used by this callback. Telegram OIDC is **not browser-verified** in this repository. Unless the operator configures and verifies the Supabase custom OIDC provider, callback allowlist, and BotFather settings, the start endpoint intentionally returns `TELEGRAM_LOGIN_UNAVAILABLE`/`AUTH_PROVIDER_NOT_CONFIGURED`. OIDC `sub` is never cast to a numeric Bot ID and historical Bot orders are not auto-linked.
+
+Google uses the same callback and session architecture with the Supabase native `google` provider. The callback accepts only the Supabase-issued authorization code and the matching HttpOnly PKCE verifier cookie. The Google identity subject is stored as `provider='GOOGLE'`; it is never inferred from email, display name, avatar, or a client-provided customer ID. `CUSTOMER_GOOGLE_OIDC_ENABLED` remains disabled until the external provider and redirect allowlist are verified.
 
 ## UI boundary
 

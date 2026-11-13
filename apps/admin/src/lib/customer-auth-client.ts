@@ -220,6 +220,30 @@ export async function getTelegramAuthStart(options?: {
   return handleResponse<{ available: boolean }>(res);
 }
 
+/**
+ * GET /api/customer/auth/google/start?next=...
+ * The endpoint performs the Supabase-native Google redirect and owns the
+ * short-lived PKCE cookie. The browser must navigate to the returned route.
+ */
+export async function getGoogleAuthStart(options?: { next?: string; probe?: boolean }): Promise<{ available: boolean }> {
+  const params = new URLSearchParams();
+  if (options?.next) params.set('next', options.next);
+  if (options?.probe) params.set('probe', '1');
+  const qs = params.toString();
+  const res = await fetch(`/api/customer/auth/google/start${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  });
+  return handleResponse<{ available: boolean }>(res);
+}
+
+export function buildGoogleAuthStartUrl(next = '/account'): string {
+  const params = new URLSearchParams({ next });
+  return `/api/customer/auth/google/start?${params.toString()}`;
+}
+
 export function buildTelegramAuthStartUrl(options?: { mode?: 'login' | 'link'; next?: string }): string {
   const params = new URLSearchParams();
   if (options?.mode === 'link') params.set('mode', 'link');

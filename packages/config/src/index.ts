@@ -101,6 +101,7 @@ export const envSchema = z
     ADMIN_SESSION_SECURE_COOKIE: boolFromEnv(true),
     CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64: optionalString,
     CUSTOMER_SESSION_TTL_SECONDS: intFromEnv(3600),
+    CUSTOMER_GOOGLE_OIDC_ENABLED: boolFromEnv(false),
     CUSTOMER_TELEGRAM_OIDC_ENABLED: boolFromEnv(false),
     CUSTOMER_BOT_LINK_CONFIRM_SECRET: optionalString,
     ADMIN_ALLOWED_ORIGINS: z.string().default(''),

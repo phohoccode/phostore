@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import '@/lib/server/workspace-env';
 import { buildServiceWorkerScript } from '@/lib/pwa-sw-template';
 
 export const dynamic = 'force-static';

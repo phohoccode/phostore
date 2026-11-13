@@ -24,3 +24,24 @@ test('0038 backfills Bot identity and stores one-time link challenges', async ()
     await db.close();
   }
 });
+
+test('Google identity provisioning is idempotent and conflict-safe', async () => {
+  const db = await isolatedTestDatabase({ throughMigration: '0037_refund_evidence_contract.sql' });
+  try {
+    await db.pool.query(await readFile(new URL('../../../supabase/migrations/0038_customer_auth_identity.sql', import.meta.url), 'utf8'));
+    await db.pool.query(await readFile(new URL('../../../supabase/migrations/0039_customer_google_identity.sql', import.meta.url), 'utf8'));
+    const repo = new CustomerIdentityRepository(db.pool);
+    const subject = '11111111-1111-4111-8111-111111111111';
+    const first = await repo.provisionSupabaseIdentityWithProvider({ subject, email: 'google@example.com', verified: true, provider: 'GOOGLE', providerSubject: 'google-sub-1' });
+    const second = await repo.provisionSupabaseIdentityWithProvider({ subject, email: 'google@example.com', verified: true, provider: 'GOOGLE', providerSubject: 'google-sub-1' });
+    assert.equal(second.supabase.customerId, first.supabase.customerId);
+    assert.equal((await db.pool.query('SELECT count(*)::int AS count FROM customers')).rows[0].count, 1);
+    assert.equal((await db.pool.query("SELECT count(*)::int AS count FROM customer_identities WHERE provider='GOOGLE'")).rows[0].count, 1);
+    await assert.rejects(
+      repo.provisionSupabaseIdentityWithProvider({ subject: '22222222-2222-4222-8222-222222222222', email: 'other@example.com', verified: true, provider: 'GOOGLE', providerSubject: 'google-sub-1' }),
+      /ACCOUNT_MERGE_REVIEW_REQUIRED/,
+    );
+  } finally {
+    await db.close();
+  }
+});

@@ -11,6 +11,7 @@ const PROD_COOKIE = '__Host-customer_auth';
 const LOCAL_COOKIE = 'customer_auth_session';
 const CSRF_COOKIE = 'customer_auth_csrf';
 const TELEGRAM_PKCE_COOKIE = 'customer_telegram_pkce';
+const GOOGLE_PKCE_COOKIE = 'customer_google_pkce';
 let pool: ReturnType<typeof createRuntimePool> | null = null;
 
 function env(name: string): string | undefined { const value = process.env[name]; return value === '' ? undefined : value; }
@@ -121,13 +122,16 @@ export async function resendConfirmation(email: string, redirectTo: string): Pro
   const response = await supabase(`/auth/v1/resend?redirect_to=${encodeURIComponent(callback.toString())}`, { method: 'POST', body: JSON.stringify({ type: 'signup', email, code_challenge: challenge, code_challenge_method: 'S256' }) });
   if (!response.ok && response.status !== 429) throw genericAuthError(response.status);
 }
-export async function createCustomerSession(response: NextResponse, auth: SupabaseSession, linkedCustomerId?: string | null): Promise<CustomerSession> {
+export async function createCustomerSession(response: NextResponse, auth: SupabaseSession, linkedCustomerId?: string | null, requiredProvider?: 'google' | 'telegram'): Promise<CustomerSession> {
   const telegramClaim = auth.user.identities?.find((item) => item.provider === 'telegram' || item.provider === 'custom:telegram');
-  const telegramSubject = telegramClaim?.identity_data?.sub || telegramClaim?.identity_data?.id;
-  if (linkedCustomerId && !telegramSubject) throw new Error('TELEGRAM_IDENTITY_CLAIM_INVALID');
+  const googleClaim = auth.user.identities?.find((item) => item.provider === 'google');
+  const providerClaim = requiredProvider === 'google' ? googleClaim : requiredProvider === 'telegram' ? telegramClaim : undefined;
+  const providerSubject = providerClaim?.identity_data?.sub || providerClaim?.identity_data?.id;
+  if (requiredProvider === 'google' && !providerSubject) throw new Error('GOOGLE_IDENTITY_CLAIM_INVALID');
+  if (linkedCustomerId && !providerSubject) throw new Error('TELEGRAM_IDENTITY_CLAIM_INVALID');
   const identity = linkedCustomerId
-    ? (await getRepo().linkVerifiedSupabaseAndProvider({ customerId: linkedCustomerId, subject: auth.user.id, email: auth.user.email || null, providerSubject: telegramSubject! })).supabase
-    : (await getRepo().provisionSupabaseIdentityWithProvider({ subject: auth.user.id, email: auth.user.email || null, verified: Boolean(auth.user.email_confirmed_at), ...(telegramSubject ? { provider: 'TELEGRAM_OIDC' as const, providerSubject: telegramSubject } : {}) })).supabase;
+    ? (await getRepo().linkVerifiedSupabaseAndProvider({ customerId: linkedCustomerId, subject: auth.user.id, email: auth.user.email || null, provider: requiredProvider === 'google' ? 'GOOGLE' : 'TELEGRAM_OIDC', providerSubject: providerSubject! })).supabase
+    : (await getRepo().provisionSupabaseIdentityWithProvider({ subject: auth.user.id, email: auth.user.email || null, verified: Boolean(auth.user.email_confirmed_at), ...(providerSubject ? { provider: requiredProvider === 'google' ? 'GOOGLE' as const : 'TELEGRAM_OIDC' as const, providerSubject } : {}) })).supabase;
   const rawSession = randomBytes(32).toString('base64url'); const csrfToken = randomBytes(32).toString('base64url');
   const ttl = Math.max(60, Number(process.env.CUSTOMER_SESSION_TTL_SECONDS || 3600));
   await getRepo().createSession({ sessionHash: digest(rawSession), customerId: identity.customerId, authSubject: auth.user.id, accessTokenCiphertext: encrypt(auth.access_token), refreshTokenCiphertext: encrypt(auth.refresh_token), csrfTokenHash: digest(csrfToken), expiresAt: new Date(Date.now() + ttl * 1000) });
@@ -151,7 +155,7 @@ function readCookie(header: string, name: string): string | null { for (const pa
 export async function revokeCustomerSession(request: NextRequest | Request, response: NextResponse): Promise<void> { const raw = request instanceof NextRequest ? request.cookies.get(cookieName())?.value : readCookie(request.headers.get('cookie') || '', cookieName()); if (raw) await getRepo().revokeSession(digest(raw)); response.cookies.set(cookieName(), '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 }); response.cookies.set(CSRF_COOKIE, '', { httpOnly: false, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 }); }
 export function assertCustomerCsrf(request: NextRequest): void { const cookie = request.cookies.get(CSRF_COOKIE)?.value; const header = request.headers.get('x-csrf-token'); if (!cookie || !header || cookie !== header) throw new Error('CSRF_INVALID'); }
 export function validateCredentials(email: unknown, password: unknown): { email: string; password: string } { if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.trim().length > 320) throw new Error('AUTH_INPUT_INVALID'); if (typeof password !== 'string' || password.length < 8 || password.length > 128) throw new Error('AUTH_INPUT_INVALID'); return { email: email.trim().toLowerCase(), password }; }
-export function authErrorResponse(error: unknown): { status: number; code: string; message: string } { const code = error instanceof Error ? error.message : 'AUTH_PROVIDER_UNAVAILABLE'; const map: Record<string, [number, string]> = { AUTH_INPUT_INVALID: [400, 'Thông tin đăng nhập không hợp lệ.'], AUTH_STATE_INVALID: [400, 'Liên kết xác thực không hợp lệ hoặc đã hết hạn.'], LINK_CHALLENGE_INVALID: [400, 'Liên kết Telegram không hợp lệ hoặc đã hết hạn.'], LINK_PROOF_INVALID: [403, 'Yêu cầu liên kết Telegram không hợp lệ.'], LINK_PROOF_UNAVAILABLE: [503, 'Liên kết Telegram hiện chưa được cấu hình.'], AUTH_INVALID_CREDENTIALS: [401, 'Email hoặc mật khẩu không đúng.'], AUTH_RATE_LIMITED: [429, 'Vui lòng thử lại sau.'], AUTH_PROVIDER_NOT_CONFIGURED: [503, 'Đăng nhập hiện chưa được cấu hình.'], TELEGRAM_LOGIN_UNAVAILABLE: [503, 'Đăng nhập Telegram hiện chưa khả dụng.'], TELEGRAM_IDENTITY_CLAIM_INVALID: [400, 'Không xác minh được danh tính Telegram.'], ACCOUNT_MERGE_REVIEW_REQUIRED: [409, 'Danh tính đã thuộc tài khoản khác và cần được xem xét.'], CSRF_INVALID: [403, 'Yêu cầu không hợp lệ.'], SESSION_EXPIRED: [401, 'Phiên đăng nhập đã hết hạn.'], AUTH_PROVIDER_MALFORMED_RESPONSE: [502, 'Nhà cung cấp xác thực trả về dữ liệu không hợp lệ.'] }; const [status, message] = map[code] || [503, 'Không thể hoàn tất yêu cầu xác thực.']; return { status, code, message }; }
+export function authErrorResponse(error: unknown): { status: number; code: string; message: string } { const code = error instanceof Error ? error.message : 'AUTH_PROVIDER_UNAVAILABLE'; const map: Record<string, [number, string]> = { AUTH_INPUT_INVALID: [400, 'Thông tin đăng nhập không hợp lệ.'], AUTH_STATE_INVALID: [400, 'Liên kết xác thực không hợp lệ hoặc đã hết hạn.'], LINK_CHALLENGE_INVALID: [400, 'Liên kết Telegram không hợp lệ hoặc đã hết hạn.'], LINK_PROOF_INVALID: [403, 'Yêu cầu liên kết Telegram không hợp lệ.'], LINK_PROOF_UNAVAILABLE: [503, 'Liên kết Telegram hiện chưa được cấu hình.'], AUTH_INVALID_CREDENTIALS: [401, 'Email hoặc mật khẩu không đúng.'], AUTH_RATE_LIMITED: [429, 'Vui lòng thử lại sau.'], AUTH_PROVIDER_NOT_CONFIGURED: [503, 'Đăng nhập hiện chưa được cấu hình.'], TELEGRAM_LOGIN_UNAVAILABLE: [503, 'Đăng nhập Telegram hiện chưa khả dụng.'], GOOGLE_LOGIN_UNAVAILABLE: [503, 'Đăng nhập Google hiện chưa khả dụng.'], TELEGRAM_IDENTITY_CLAIM_INVALID: [400, 'Không xác minh được danh tính Telegram.'], GOOGLE_IDENTITY_CLAIM_INVALID: [400, 'Không xác minh được danh tính Google.'], ACCOUNT_MERGE_REVIEW_REQUIRED: [409, 'Danh tính đã thuộc tài khoản khác và cần được xem xét.'], CSRF_INVALID: [403, 'Yêu cầu không hợp lệ.'], SESSION_EXPIRED: [401, 'Phiên đăng nhập đã hết hạn.'], AUTH_PROVIDER_MALFORMED_RESPONSE: [502, 'Nhà cung cấp xác thực trả về dữ liệu không hợp lệ.'] }; const [status, message] = map[code] || [503, 'Không thể hoàn tất yêu cầu xác thực.']; return { status, code, message }; }
 
 export async function beginTelegramLogin(nextPath: string, customerId?: string | null): Promise<{ url: string; verifier: string }> {
   if (process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED !== 'true') throw new Error('TELEGRAM_LOGIN_UNAVAILABLE');
@@ -160,10 +164,31 @@ export async function beginTelegramLogin(nextPath: string, customerId?: string |
   if (!base || !appBase) throw new Error('AUTH_PROVIDER_NOT_CONFIGURED');
   const redirectTo = new URL('/auth/callback', appBase);
   redirectTo.searchParams.set('next', safeCustomerRedirect(nextPath));
+  // Keep the provider explicit through the Supabase broker callback so a
+  // stale Google PKCE cookie cannot misclassify a Telegram return.
+  redirectTo.searchParams.set('provider', 'custom:telegram');
   if (customerId) redirectTo.searchParams.set('mode', 'link');
   const verifier = randomBytes(48).toString('base64url');
   const url = new URL(`${base.replace(/\/$/, '')}/auth/v1/authorize`);
   url.searchParams.set('provider', 'custom:telegram');
+  url.searchParams.set('redirect_to', redirectTo.toString());
+  url.searchParams.set('code_challenge', createHash('sha256').update(verifier).digest('base64url'));
+  url.searchParams.set('code_challenge_method', 'S256');
+  return { url: url.toString(), verifier };
+}
+
+export async function beginGoogleLogin(nextPath: string): Promise<{ url: string; verifier: string }> {
+  if (process.env.CUSTOMER_GOOGLE_OIDC_ENABLED !== 'true') throw new Error('GOOGLE_LOGIN_UNAVAILABLE');
+  const base = env('SUPABASE_URL') || env('NEXT_PUBLIC_SUPABASE_URL');
+  const appBase = env('CUSTOMER_WEB_BASE_URL');
+  if (!base || !appBase) throw new Error('AUTH_PROVIDER_NOT_CONFIGURED');
+  const redirectTo = new URL('/auth/callback', appBase);
+  redirectTo.searchParams.set('next', safeCustomerRedirect(nextPath));
+  // Supabase preserves this query when it redirects back to the app.
+  redirectTo.searchParams.set('provider', 'google');
+  const verifier = randomBytes(48).toString('base64url');
+  const url = new URL(`${base.replace(/\/$/, '')}/auth/v1/authorize`);
+  url.searchParams.set('provider', 'google');
   url.searchParams.set('redirect_to', redirectTo.toString());
   url.searchParams.set('code_challenge', createHash('sha256').update(verifier).digest('base64url'));
   url.searchParams.set('code_challenge_method', 'S256');
@@ -203,7 +228,7 @@ export async function completeTelegramLogin(code: string, verifier: string | nul
   // This code is issued by Supabase after it brokers custom:telegram. A raw
   // Telegram authorization code is never accepted by this callback.
   const tokenResponse = await exchangeCodeForSession(code, verifier);
-  if (!tokenResponse.ok) throw new Error('AUTH_PROVIDER_UNAVAILABLE'); const auth = await tokenResponse.json() as SupabaseSession;
+  if (!tokenResponse.ok) throw codeExchangeError(tokenResponse); const auth = await tokenResponse.json() as SupabaseSession;
   if (!auth.access_token || !auth.refresh_token || !auth.user?.id) throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
   // Supabase validates state, PKCE and the provider nonce during the code exchange.
   // Require an identity claim from the trusted response before accepting a link.
@@ -211,26 +236,43 @@ export async function completeTelegramLogin(code: string, verifier: string | nul
   const subject = claim?.identity_data?.sub || claim?.identity_data?.id;
   if (!subject) throw new Error('TELEGRAM_IDENTITY_CLAIM_INVALID');
   response.cookies.set(TELEGRAM_PKCE_COOKIE, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 });
-  await createCustomerSession(response, auth, linkedCustomerId); return safeCustomerRedirect(nextPath);
+  await createCustomerSession(response, auth, linkedCustomerId, 'telegram'); return safeCustomerRedirect(nextPath);
+}
+
+export async function completeGoogleLogin(code: string, verifier: string | null, response: NextResponse, nextPath = '/account'): Promise<string> {
+  if (!code || !verifier || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) throw new Error('AUTH_STATE_INVALID');
+  const tokenResponse = await exchangeCodeForSession(code, verifier);
+  if (!tokenResponse.ok) throw codeExchangeError(tokenResponse);
+  const auth = await tokenResponse.json() as SupabaseSession;
+  if (!auth.access_token || !auth.refresh_token || !auth.user?.id) throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
+  await createCustomerSession(response, auth, null, 'google');
+  response.cookies.set(GOOGLE_PKCE_COOKIE, '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 });
+  return safeCustomerRedirect(nextPath);
 }
 
 async function exchangeCodeForSession(code: string, verifier: string): Promise<Response> {
   return supabase('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: verifier }) });
 }
 
-export { TELEGRAM_PKCE_COOKIE };
+function codeExchangeError(response: Response): Error {
+  if (response.status === 400 || response.status === 401) return new Error('AUTH_STATE_INVALID');
+  if (response.status === 429) return new Error('AUTH_RATE_LIMITED');
+  return new Error('AUTH_PROVIDER_UNAVAILABLE');
+}
+
+export { GOOGLE_PKCE_COOKIE, TELEGRAM_PKCE_COOKIE };
 
 export async function completeRecovery(stateValue: string, code: string, response: NextResponse): Promise<string> {
   const stored = await getRepo().consumeAuthState(digest(stateValue)); if (!stored || stored.provider !== 'RECOVERY' || !stored.codeVerifierCiphertext) throw new Error('AUTH_STATE_INVALID');
   const tokenResponse = await supabase('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: decrypt(stored.codeVerifierCiphertext) }) });
-  if (!tokenResponse.ok) throw new Error('AUTH_PROVIDER_UNAVAILABLE'); const auth = await tokenResponse.json() as SupabaseSession; if (!auth.access_token || !auth.refresh_token || !auth.user?.id) throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE'); await createCustomerSession(response, auth); return stored.nextPath;
+   if (!tokenResponse.ok) throw codeExchangeError(tokenResponse); const auth = await tokenResponse.json() as SupabaseSession; if (!auth.access_token || !auth.refresh_token || !auth.user?.id) throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE'); await createCustomerSession(response, auth); return stored.nextPath;
 }
 
 export async function completeSignup(stateValue: string, code: string, response: NextResponse): Promise<string> {
   const stored = await getRepo().consumeAuthState(digest(stateValue));
   if (!stored || stored.provider !== 'SIGNUP' || !stored.codeVerifierCiphertext) throw new Error('AUTH_STATE_INVALID');
   const tokenResponse = await supabase('/auth/v1/token?grant_type=pkce', { method: 'POST', body: JSON.stringify({ auth_code: code, code_verifier: decrypt(stored.codeVerifierCiphertext) }) });
-  if (!tokenResponse.ok) throw new Error('AUTH_PROVIDER_UNAVAILABLE');
+   if (!tokenResponse.ok) throw codeExchangeError(tokenResponse);
   const auth = await tokenResponse.json() as SupabaseSession;
   if (!auth.access_token || !auth.refresh_token || !auth.user?.id) throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
   await createCustomerSession(response, auth);

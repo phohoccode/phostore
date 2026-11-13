@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, ArrowRight } from 'lucide-react';
 import { loginCustomer, CustomerAuthError } from '@/lib/customer-auth-client';
 import { TelegramLoginButton } from './telegram-login-button';
+import { GoogleLoginButton } from './google-login-button';
 
 const CALLBACK_ERROR_MAP: Record<string, string> = {
   AUTH_STATE_INVALID: 'Liên kết xác thực không hợp lệ hoặc đã hết hạn.',
@@ -13,6 +14,8 @@ const CALLBACK_ERROR_MAP: Record<string, string> = {
   AUTH_RATE_LIMITED: 'Quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.',
   AUTH_PROVIDER_NOT_CONFIGURED: 'Dịch vụ xác thực hiện chưa được cấu hình.',
   TELEGRAM_LOGIN_UNAVAILABLE: 'Đăng nhập Telegram hiện chưa khả dụng.',
+  GOOGLE_LOGIN_UNAVAILABLE: 'Đăng nhập Google hiện chưa khả dụng.',
+  GOOGLE_IDENTITY_CLAIM_INVALID: 'Không xác minh được danh tính Google.',
   ACCOUNT_MERGE_REVIEW_REQUIRED: 'Tài khoản này đã được liên kết với một khách hàng khác. Vui lòng liên hệ hỗ trợ.',
   AUTH_CALLBACK_INVALID: 'Không thể xác thực thông tin đăng nhập từ liên kết.',
 };
@@ -88,8 +91,11 @@ export function LoginForm() {
 
   return (
     <div className="space-y-6">
-      {/* Telegram primary/prominent CTA */}
-      <TelegramLoginButton next={nextPath} />
+      {/* Social Logins: Google & Telegram */}
+      <div className="space-y-3">
+        <GoogleLoginButton next={nextPath} />
+        <TelegramLoginButton next={nextPath} />
+      </div>
 
       {/* Divider */}
       <div className="relative flex items-center justify-center">

@@ -2,6 +2,7 @@ import { createRuntimePool } from '@sumistore/database/pool';
 import { createDatabaseReadiness } from '@sumistore/database/readiness';
 import { loadFulfillmentKeyring } from '@sumistore/security';
 import { customerFrontendOrigin } from '@sumistore/customer';
+import './workspace-env';
 let check: ReturnType<typeof createDatabaseReadiness> | undefined;
 function readinessTimeoutMs() {
   const parsed = Number(process.env.READY_TIMEOUT_MS ?? 5000);

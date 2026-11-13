@@ -1,7 +1,7 @@
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { createHash } from 'node:crypto';
 
-export type CustomerIdentityProvider = 'SUPABASE' | 'TELEGRAM_OIDC' | 'TELEGRAM_BOT';
+export type CustomerIdentityProvider = 'SUPABASE' | 'GOOGLE' | 'TELEGRAM_OIDC' | 'TELEGRAM_BOT';
 export type CustomerAuthStateProvider = 'TELEGRAM_OIDC' | 'RECOVERY' | 'SIGNUP';
 
 export type CustomerIdentity = {
@@ -235,6 +235,8 @@ export class CustomerIdentityRepository {
         String(supabaseRow.customer_id) !== String(providerRow.customer_id)
       )
         throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
+      if (input.provider === 'GOOGLE' && providerRow && !supabaseRow)
+        throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
       const customerId = String(
         supabaseRow?.customer_id ??
           providerRow?.customer_id ??
@@ -321,6 +323,7 @@ export class CustomerIdentityRepository {
     customerId: string;
     subject: string;
     email: string | null;
+    provider: Exclude<CustomerIdentityProvider, 'SUPABASE' | 'TELEGRAM_BOT'>;
     providerSubject: string;
   }): Promise<{ supabase: CustomerIdentity; provider: CustomerIdentity }> {
     if (!/^[0-9a-f-]{36}$/i.test(input.customerId) || !/^[0-9a-f-]{36}$/i.test(input.subject))
@@ -336,7 +339,7 @@ export class CustomerIdentityRepository {
         `customer-auth:SUPABASE:${input.subject}`,
       ]);
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        `customer-auth:TELEGRAM_OIDC:${input.providerSubject}`,
+        `customer-auth:${input.provider}:${input.providerSubject}`,
       ]);
       const owner = (
         await client.query('SELECT id,email FROM customers WHERE id=$1 FOR UPDATE', [
@@ -346,8 +349,8 @@ export class CustomerIdentityRepository {
       if (!owner) throw new Error('CUSTOMER_NOT_FOUND');
       const existing = (
         await client.query(
-          `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE (i.provider='SUPABASE' AND i.provider_subject=$1) OR (i.provider='TELEGRAM_OIDC' AND i.provider_subject=$2) FOR UPDATE OF i,c`,
-          [input.subject, input.providerSubject],
+          `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE (i.provider='SUPABASE' AND i.provider_subject=$1) OR (i.provider=$2 AND i.provider_subject=$3) FOR UPDATE OF i,c`,
+          [input.subject, input.provider, input.providerSubject],
         )
       ).rows;
       if (existing.some((row) => String(row.customer_id) !== input.customerId))
@@ -366,11 +369,11 @@ export class CustomerIdentityRepository {
           )
         ).rows[0];
       const providerRow =
-        existing.find((row) => row.provider === 'TELEGRAM_OIDC') ??
+        existing.find((row) => row.provider === input.provider) ??
         (
           await client.query(
-            `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at) VALUES($1,'TELEGRAM_OIDC',$2,now()) RETURNING id,customer_id,provider,provider_subject,verified_at`,
-            [input.customerId, input.providerSubject],
+            `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at) VALUES($1,$2,$3,now()) RETURNING id,customer_id,provider,provider_subject,verified_at`,
+            [input.customerId, input.provider, input.providerSubject],
           )
         ).rows[0];
       return {

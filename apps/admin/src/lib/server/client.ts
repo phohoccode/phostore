@@ -5,6 +5,7 @@ import {
 } from '@sumistore/admin-server';
 import { requireSession } from './session';
 import { NextRequest } from 'next/server';
+import './workspace-env';
 
 const API_ORIGIN =
   process.env.ADMIN_API_ORIGIN ||

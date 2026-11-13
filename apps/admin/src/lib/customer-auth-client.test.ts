@@ -11,6 +11,8 @@ import {
   resetCustomerPassword,
   getTelegramAuthStart,
   buildTelegramAuthStartUrl,
+  getGoogleAuthStart,
+  buildGoogleAuthStartUrl,
   createTelegramBotLink,
 } from './customer-auth-client';
 
@@ -280,6 +282,30 @@ test('getTelegramAuthStart rejects when Telegram is unavailable (503)', async ()
 test('Telegram start URL uses a browser redirect and probe returns availability JSON', async () => {
   assert.equal(buildTelegramAuthStartUrl({ mode: 'login', next: '/account' }), '/api/customer/auth/telegram/start?next=%2Faccount');
   assert.equal(buildTelegramAuthStartUrl({ mode: 'link', next: '/account/telegram' }), '/api/customer/auth/telegram/start?mode=link&next=%2Faccount%2Ftelegram');
+});
+
+test('Google start URL keeps navigation same-origin and preserves the relative next path', () => {
+  assert.equal(buildGoogleAuthStartUrl('/account'), '/api/customer/auth/google/start?next=%2Faccount');
+  assert.equal(buildGoogleAuthStartUrl('/account/security?tab=sessions'), '/api/customer/auth/google/start?next=%2Faccount%2Fsecurity%3Ftab%3Dsessions');
+});
+
+test('getGoogleAuthStart returns availability and maps provider errors', async () => {
+  const originalFetch = global.fetch;
+  let requested = '';
+  global.fetch = async (input) => {
+    requested = String(input);
+    return new Response(JSON.stringify({ data: { available: true } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+  try {
+    const result = await getGoogleAuthStart({ probe: true, next: '/account' });
+    assert.deepEqual(result, { available: true });
+    assert.equal(requested, '/api/customer/auth/google/start?next=%2Faccount&probe=1');
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
 
 test('createTelegramBotLink sends x-csrf-token and returns challenge payload', async () => {

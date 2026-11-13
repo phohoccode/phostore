@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, ArrowRight, RotateCw } from 'lucide-react';
 import { registerCustomer, resendConfirmationEmail, CustomerAuthError } from '@/lib/customer-auth-client';
+import { GoogleLoginButton } from './google-login-button';
+import { TelegramLoginButton } from './telegram-login-button';
 
 export function RegisterForm() {
   const router = useRouter();
@@ -184,6 +186,20 @@ export function RegisterForm() {
   // State: Standard Registration Form
   return (
     <div className="space-y-6">
+      {/* Social Registration: Google & Telegram */}
+      <div className="space-y-3">
+        <GoogleLoginButton next="/account" label="Tiếp tục với Google" />
+        <TelegramLoginButton next="/account" />
+      </div>
+
+      {/* Divider */}
+      <div className="relative flex items-center justify-center">
+        <div className="w-full border-t border-slate-200" />
+        <span className="absolute bg-white px-3 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+          hoặc đăng ký bằng email
+        </span>
+      </div>
+
       {errorMessage && (
         <div
           role="alert"
