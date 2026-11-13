@@ -11,6 +11,9 @@ export async function GET(request: NextRequest) {
       safeCustomerRedirect(request.nextUrl.searchParams.get('next') || (mode === 'link' ? '/account/telegram' : '/account')),
       session?.customerId,
     );
+    if (request.nextUrl.searchParams.get('probe') === '1') {
+      return NextResponse.json({ data: { available: true } }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     const response = NextResponse.redirect(url);
     response.cookies.set('customer_telegram_pkce', verifier, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 600 });
     return response;

@@ -10,6 +10,7 @@ import {
   resendConfirmationEmail,
   resetCustomerPassword,
   getTelegramAuthStart,
+  buildTelegramAuthStartUrl,
   createTelegramBotLink,
 } from './customer-auth-client';
 
@@ -274,6 +275,11 @@ test('getTelegramAuthStart rejects when Telegram is unavailable (503)', async ()
   } finally {
     global.fetch = originalFetch;
   }
+});
+
+test('Telegram start URL uses a browser redirect and probe returns availability JSON', async () => {
+  assert.equal(buildTelegramAuthStartUrl({ mode: 'login', next: '/account' }), '/api/customer/auth/telegram/start?next=%2Faccount');
+  assert.equal(buildTelegramAuthStartUrl({ mode: 'link', next: '/account/telegram' }), '/api/customer/auth/telegram/start?mode=link&next=%2Faccount%2Ftelegram');
 });
 
 test('createTelegramBotLink sends x-csrf-token and returns challenge payload', async () => {

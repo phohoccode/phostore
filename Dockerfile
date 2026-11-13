@@ -7,6 +7,8 @@ RUN addgroup -S app && adduser -S -G app app
 
 FROM base AS build
 ENV NODE_ENV=development NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
+ENV NEXT_PUBLIC_TELEGRAM_BOT_USERNAME=$NEXT_PUBLIC_TELEGRAM_BOT_USERNAME
 RUN corepack enable && corepack prepare pnpm@10.34.5 --activate
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps ./apps

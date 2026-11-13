@@ -3,6 +3,7 @@ export interface CustomerSessionData {
   customerId?: string;
   email?: string | null;
   csrfToken?: string;
+  linkedProviders?: string[];
 }
 
 export interface CustomerAuthErrorPayload {
@@ -198,10 +199,12 @@ export async function resetCustomerPassword(
 export async function getTelegramAuthStart(options?: {
   mode?: 'login' | 'link';
   next?: string;
-}): Promise<{ authorizationUrl: string; mode: 'login' | 'link' }> {
+  probe?: boolean;
+}): Promise<{ available: boolean }> {
   const params = new URLSearchParams();
   if (options?.mode === 'link') params.set('mode', 'link');
   if (options?.next) params.set('next', options.next);
+  if (options?.probe) params.set('probe', '1');
 
   const qs = params.toString();
   const url = `/api/customer/auth/telegram/start${qs ? `?${qs}` : ''}`;
@@ -214,7 +217,15 @@ export async function getTelegramAuthStart(options?: {
     },
     cache: 'no-store',
   });
-  return handleResponse<{ authorizationUrl: string; mode: 'login' | 'link' }>(res);
+  return handleResponse<{ available: boolean }>(res);
+}
+
+export function buildTelegramAuthStartUrl(options?: { mode?: 'login' | 'link'; next?: string }): string {
+  const params = new URLSearchParams();
+  if (options?.mode === 'link') params.set('mode', 'link');
+  if (options?.next) params.set('next', options.next);
+  const qs = params.toString();
+  return `/api/customer/auth/telegram/start${qs ? `?${qs}` : ''}`;
 }
 
 /**

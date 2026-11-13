@@ -180,6 +180,16 @@ export class CustomerIdentityRepository {
     return row ? identity(row) : null;
   }
 
+  async getProvidersForCustomer(customerId: string): Promise<CustomerIdentityProvider[]> {
+    const rows = (
+      await this.pool.query(
+        `SELECT provider FROM customer_identities WHERE customer_id=$1 ORDER BY provider`,
+        [customerId],
+      )
+    ).rows as { provider: CustomerIdentityProvider }[];
+    return rows.map((row) => row.provider);
+  }
+
   async provisionSupabaseIdentityWithProvider(input: {
     subject: string;
     email: string | null;

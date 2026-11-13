@@ -9,7 +9,7 @@ This is the server-owned contract for the Customer surface. The Admin surface re
 | POST | `/api/customer/auth/register` | `{email,password}` | `201 {data:{authenticated:true,pendingVerification:false}}` or `202 {data:{authenticated:false,pendingVerification:true}}`; the confirmation link returns through `/auth/callback?provider=signup` and establishes the session after PKCE exchange | `400 AUTH_INPUT_INVALID`, `401 AUTH_INVALID_CREDENTIALS`, `429 AUTH_RATE_LIMITED`, `503 AUTH_PROVIDER_NOT_CONFIGURED` |
 | POST | `/api/customer/auth/login` | `{email,password,next?}` | `200 {data:{authenticated:true,next}}` | `400`, `401`, `429`, `503` |
 | POST | `/api/customer/auth/logout` | `x-csrf-token` matching `customer_auth_csrf` | `200 {data:{success:true}}` | `403 CSRF_INVALID` |
-| GET | `/api/customer/auth/session` | Customer cookies | `200 {data:{authenticated:false}}` or authenticated profile and CSRF token | `503` on provider/database failure |
+| GET | `/api/customer/auth/session` | Customer cookies | `200 {data:{authenticated:false}}` or authenticated profile, CSRF token, and authoritative `linkedProviders` from `customer_identities` | `503` on provider/database failure |
 | POST | `/api/customer/auth/forgot-password` | `{email}` | `200 {data:{accepted:true}}` (generic, regardless of account existence); reset link returns through `/auth/callback?provider=recovery` after PKCE exchange | `400`, `429`, `503` |
 | POST | `/api/customer/auth/resend-confirmation` | `{email}` | `200 {data:{accepted:true}}` | `400`, `429`, `503` |
 | POST | `/api/customer/auth/reset-password` | `{password}` + CSRF | `200 {data:{success:true}}` | `400`, `401`, `403`, `503` |

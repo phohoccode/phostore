@@ -2,7 +2,11 @@
 
 import React, { useState } from 'react';
 import { Send, Loader2, AlertCircle, Info } from 'lucide-react';
-import { getTelegramAuthStart, CustomerAuthError } from '@/lib/customer-auth-client';
+import {
+  buildTelegramAuthStartUrl,
+  getTelegramAuthStart,
+  CustomerAuthError,
+} from '@/lib/customer-auth-client';
 
 interface TelegramLoginButtonProps {
   next?: string;
@@ -18,17 +22,25 @@ export function TelegramLoginButton({ next, onUnavailable }: TelegramLoginButton
     setErrorMessage(null);
 
     try {
-      const result = await getTelegramAuthStart({ mode: 'login', next });
-      if (result.authorizationUrl) {
-        window.location.href = result.authorizationUrl;
+      const result = await getTelegramAuthStart({ mode: 'login', next, probe: true });
+      if (result.available) {
+        window.location.href = buildTelegramAuthStartUrl({ mode: 'login', next });
       } else {
-        throw new CustomerAuthError('AUTH_PROVIDER_NOT_CONFIGURED', 'Không nhận được đường dẫn đăng nhập Telegram.', 503);
+        throw new CustomerAuthError(
+          'AUTH_PROVIDER_NOT_CONFIGURED',
+          'Không nhận được đường dẫn đăng nhập Telegram.',
+          503,
+        );
       }
     } catch (err) {
       setIsLoading(false);
-      let msg = 'Đăng nhập Telegram hiện chưa khả dụng trên môi trường này. Vui lòng sử dụng email.';
+      let msg =
+        'Đăng nhập Telegram hiện chưa khả dụng trên môi trường này. Vui lòng sử dụng email.';
       if (err instanceof CustomerAuthError) {
-        if (err.code === 'TELEGRAM_LOGIN_UNAVAILABLE' || err.code === 'AUTH_PROVIDER_NOT_CONFIGURED') {
+        if (
+          err.code === 'TELEGRAM_LOGIN_UNAVAILABLE' ||
+          err.code === 'AUTH_PROVIDER_NOT_CONFIGURED'
+        ) {
           msg = 'Đăng nhập Telegram hiện chưa khả dụng. Vui lòng đăng nhập bằng Email.';
         } else {
           msg = err.message;
@@ -76,4 +88,3 @@ export function TelegramLoginButton({ next, onUnavailable }: TelegramLoginButton
     </div>
   );
 }
-

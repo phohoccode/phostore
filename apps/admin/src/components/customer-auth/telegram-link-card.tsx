@@ -15,6 +15,7 @@ import {
 import {
   fetchCustomerSession,
   createTelegramBotLink,
+  buildTelegramAuthStartUrl,
   getTelegramAuthStart,
   CustomerSessionData,
   CustomerAuthError,
@@ -106,10 +107,10 @@ export function TelegramLinkCard() {
   const handleCheckOidc = async () => {
     setIsCheckingOidc(true);
     try {
-      const res = await getTelegramAuthStart({ mode: 'link', next: '/account/telegram' });
-      if (res.authorizationUrl) {
+      const res = await getTelegramAuthStart({ mode: 'link', next: '/account/telegram', probe: true });
+      if (res.available) {
         setOidcStatus('available');
-        setOidcUrl(res.authorizationUrl);
+        setOidcUrl(buildTelegramAuthStartUrl({ mode: 'link', next: '/account/telegram' }));
       } else {
         setOidcStatus('unavailable');
       }

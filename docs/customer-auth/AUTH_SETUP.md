@@ -1,6 +1,6 @@
 # Customer Auth setup
 
-Set `DATABASE_URL` (the only runtime PostgreSQL variable), `SUPABASE_URL`, and the public Supabase anon key (`SUPABASE_ANON_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY`). Production must set a random 32-byte `CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64`; development has a deterministic fallback only for local testing. Optional `CUSTOMER_SESSION_TTL_SECONDS` defaults to one hour.
+Set `DATABASE_URL` (the only runtime PostgreSQL variable), `SUPABASE_URL`, and the public Supabase anon key (`SUPABASE_ANON_KEY` or `NEXT_PUBLIC_SUPABASE_ANON_KEY`). Keep `SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_URL` on the same project. Production must set a random 32-byte `CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64`; development may use its generated local key. Optional `CUSTOMER_SESSION_TTL_SECONDS` defaults to one hour.
 
 Email signup, resend-confirmation, and password recovery use server-generated one-time state plus PKCE. The corresponding Supabase email redirect must allow `/auth/callback`; the callback consumes the state once and exchanges the returned `code` with `grant_type=pkce` before creating the PhoStore session.
 
@@ -10,6 +10,6 @@ Apply `supabase/migrations/0038_customer_auth_identity.sql` only through the nor
 
 Migration 0038 performs an idempotent `TELEGRAM_BOT` identity backfill from existing `customers.telegram_user_id` values and creates one-time Bot link challenge storage. It does not rewrite orders or payment ownership.
 
-Telegram requires a verified Supabase Custom OIDC provider and `CUSTOMER_TELEGRAM_OIDC_ENABLED=true`, plus matching callback allowlists in Supabase and BotFather. The application starts only at Supabase `/auth/v1/authorize?provider=custom:telegram`; Telegram client credentials are configured only in Supabase and never in Next.js, logs, or documentation.
+Telegram requires a verified Supabase Custom OIDC provider and `CUSTOMER_TELEGRAM_OIDC_ENABLED=true`, plus matching callback allowlists in Supabase and BotFather. Keep `CUSTOMER_BOT_LINK_CONFIRM_SECRET` server-only and set `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` to the public username of the active bot. The application starts only at Supabase `/auth/v1/authorize?provider=custom:telegram`; Telegram client credentials are configured only in Supabase and never in Next.js, logs, or documentation.
 
 For Bot linking, the Customer UI first calls `POST /api/customer/auth/telegram/link` with its CSRF token, then opens the returned `link_<token>` payload through the Bot deep-link URL. The running Bot handles `/start link_<token>` using the verified `ctx.from.id` and consumes the challenge exactly once. The optional HTTP confirm bridge is internal server-to-server only and requires the configured HMAC proof; it is not a public bearer-token endpoint.

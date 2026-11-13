@@ -5,6 +5,8 @@ This document records requested API contract enhancements from the Gemini Custom
 ---
 
 ### Request 1: Include Linked Identities in Session Projection
+
+**Status: implemented.** `GET /api/customer/auth/session` now returns `linkedProviders` from the authoritative `customer_identities` table.
 - **Endpoint**: `GET /api/customer/auth/session`
 - **Current Response**:
   ```json

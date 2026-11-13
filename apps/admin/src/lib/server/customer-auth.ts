@@ -2,10 +2,11 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
 import { NextRequest, NextResponse } from 'next/server';
 import { createRuntimePool } from '@sumistore/database/pool';
 import { CustomerIdentityRepository } from '@sumistore/database/customer-auth';
+import './workspace-env';
 
 type SupabaseIdentityClaim = { provider?: string; identity_data?: { sub?: string; id?: string; nonce?: string } };
 type SupabaseSession = { access_token: string; refresh_token: string; expires_in?: number; user: { id: string; email?: string | null; email_confirmed_at?: string | null; identities?: SupabaseIdentityClaim[] } };
-export type CustomerSession = { customerId: string; authSubject: string; email: string | null; csrfToken: string };
+export type CustomerSession = { customerId: string; authSubject: string; email: string | null; csrfToken: string; linkedProviders: string[] };
 const PROD_COOKIE = '__Host-customer_auth';
 const LOCAL_COOKIE = 'customer_auth_session';
 const CSRF_COOKIE = 'customer_auth_csrf';
@@ -132,7 +133,8 @@ export async function createCustomerSession(response: NextResponse, auth: Supaba
   await getRepo().createSession({ sessionHash: digest(rawSession), customerId: identity.customerId, authSubject: auth.user.id, accessTokenCiphertext: encrypt(auth.access_token), refreshTokenCiphertext: encrypt(auth.refresh_token), csrfTokenHash: digest(csrfToken), expiresAt: new Date(Date.now() + ttl * 1000) });
   response.cookies.set(cookieName(), rawSession, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: ttl });
   response.cookies.set(CSRF_COOKIE, csrfToken, { httpOnly: false, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: ttl });
-  return { customerId: identity.customerId, authSubject: auth.user.id, email: identity.email, csrfToken };
+  const linkedProviders = await getRepo().getProvidersForCustomer(identity.customerId);
+  return { customerId: identity.customerId, authSubject: auth.user.id, email: identity.email, csrfToken, linkedProviders };
 }
 export async function getCustomerSession(request: NextRequest | Request): Promise<CustomerSession | null> {
   const cookieHeader = request.headers.get('cookie') || ''; const raw = request instanceof NextRequest ? request.cookies.get(cookieName())?.value : readCookie(cookieHeader, cookieName()); if (!raw) return null;
@@ -142,7 +144,8 @@ export async function getCustomerSession(request: NextRequest | Request): Promis
   const csrf = request instanceof NextRequest ? request.cookies.get(CSRF_COOKIE)?.value : readCookie(cookieHeader, CSRF_COOKIE); if (!csrf || digest(csrf) !== record.csrfTokenHash) return null;
   void access;
   const identity = await getRepo().getSupabaseIdentity(record.authSubject); if (!identity || identity.customerId !== record.customerId) return null;
-  return { customerId: record.customerId, authSubject: record.authSubject, email: identity.email, csrfToken: csrf };
+  const linkedProviders = await getRepo().getProvidersForCustomer(record.customerId);
+  return { customerId: record.customerId, authSubject: record.authSubject, email: identity.email, csrfToken: csrf, linkedProviders };
 }
 function readCookie(header: string, name: string): string | null { for (const part of header.split(';')) { const [key, ...rest] = part.trim().split('='); if (key === name) return rest.join('=') || null; } return null; }
 export async function revokeCustomerSession(request: NextRequest | Request, response: NextResponse): Promise<void> { const raw = request instanceof NextRequest ? request.cookies.get(cookieName())?.value : readCookie(request.headers.get('cookie') || '', cookieName()); if (raw) await getRepo().revokeSession(digest(raw)); response.cookies.set(cookieName(), '', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 }); response.cookies.set(CSRF_COOKIE, '', { httpOnly: false, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0 }); }
