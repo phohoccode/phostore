@@ -157,10 +157,10 @@ export function assertCustomerCsrf(request: NextRequest): void { const cookie = 
 export function validateCredentials(email: unknown, password: unknown): { email: string; password: string } { if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.trim().length > 320) throw new Error('AUTH_INPUT_INVALID'); if (typeof password !== 'string' || password.length < 8 || password.length > 128) throw new Error('AUTH_INPUT_INVALID'); return { email: email.trim().toLowerCase(), password }; }
 export function authErrorResponse(error: unknown): { status: number; code: string; message: string } { const code = error instanceof Error ? error.message : 'AUTH_PROVIDER_UNAVAILABLE'; const map: Record<string, [number, string]> = { AUTH_INPUT_INVALID: [400, 'Thông tin đăng nhập không hợp lệ.'], AUTH_STATE_INVALID: [400, 'Liên kết xác thực không hợp lệ hoặc đã hết hạn.'], LINK_CHALLENGE_INVALID: [400, 'Liên kết Telegram không hợp lệ hoặc đã hết hạn.'], LINK_PROOF_INVALID: [403, 'Yêu cầu liên kết Telegram không hợp lệ.'], LINK_PROOF_UNAVAILABLE: [503, 'Liên kết Telegram hiện chưa được cấu hình.'], AUTH_INVALID_CREDENTIALS: [401, 'Email hoặc mật khẩu không đúng.'], AUTH_RATE_LIMITED: [429, 'Vui lòng thử lại sau.'], AUTH_PROVIDER_NOT_CONFIGURED: [503, 'Đăng nhập hiện chưa được cấu hình.'], TELEGRAM_LOGIN_UNAVAILABLE: [503, 'Đăng nhập Telegram hiện chưa khả dụng.'], GOOGLE_LOGIN_UNAVAILABLE: [503, 'Đăng nhập Google hiện chưa khả dụng.'], TELEGRAM_IDENTITY_CLAIM_INVALID: [400, 'Không xác minh được danh tính Telegram.'], GOOGLE_IDENTITY_CLAIM_INVALID: [400, 'Không xác minh được danh tính Google.'], ACCOUNT_MERGE_REVIEW_REQUIRED: [409, 'Danh tính đã thuộc tài khoản khác và cần được xem xét.'], CSRF_INVALID: [403, 'Yêu cầu không hợp lệ.'], SESSION_EXPIRED: [401, 'Phiên đăng nhập đã hết hạn.'], AUTH_PROVIDER_MALFORMED_RESPONSE: [502, 'Nhà cung cấp xác thực trả về dữ liệu không hợp lệ.'] }; const [status, message] = map[code] || [503, 'Không thể hoàn tất yêu cầu xác thực.']; return { status, code, message }; }
 
-export async function beginTelegramLogin(nextPath: string, customerId?: string | null): Promise<{ url: string; verifier: string }> {
+export async function beginTelegramLogin(nextPath: string, customerId?: string | null, appBaseOverride?: string): Promise<{ url: string; verifier: string }> {
   if (process.env.CUSTOMER_TELEGRAM_OIDC_ENABLED !== 'true') throw new Error('TELEGRAM_LOGIN_UNAVAILABLE');
   const base = env('SUPABASE_URL') || env('NEXT_PUBLIC_SUPABASE_URL');
-  const appBase = env('CUSTOMER_WEB_BASE_URL');
+  const appBase = appBaseOverride || env('CUSTOMER_WEB_BASE_URL');
   if (!base || !appBase) throw new Error('AUTH_PROVIDER_NOT_CONFIGURED');
   const redirectTo = new URL('/auth/callback', appBase);
   redirectTo.searchParams.set('next', safeCustomerRedirect(nextPath));
@@ -177,10 +177,10 @@ export async function beginTelegramLogin(nextPath: string, customerId?: string |
   return { url: url.toString(), verifier };
 }
 
-export async function beginGoogleLogin(nextPath: string): Promise<{ url: string; verifier: string }> {
+export async function beginGoogleLogin(nextPath: string, appBaseOverride?: string): Promise<{ url: string; verifier: string }> {
   if (process.env.CUSTOMER_GOOGLE_OIDC_ENABLED !== 'true') throw new Error('GOOGLE_LOGIN_UNAVAILABLE');
   const base = env('SUPABASE_URL') || env('NEXT_PUBLIC_SUPABASE_URL');
-  const appBase = env('CUSTOMER_WEB_BASE_URL');
+  const appBase = appBaseOverride || env('CUSTOMER_WEB_BASE_URL');
   if (!base || !appBase) throw new Error('AUTH_PROVIDER_NOT_CONFIGURED');
   const redirectTo = new URL('/auth/callback', appBase);
   redirectTo.searchParams.set('next', safeCustomerRedirect(nextPath));

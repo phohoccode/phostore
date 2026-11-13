@@ -7,7 +7,9 @@ export async function GET(request: NextRequest) {
   try {
     await enforceCustomerRateLimit(request, 'google-start');
     const next = safeCustomerRedirect(request.nextUrl.searchParams.get('next') || '/account');
-    const { url, verifier } = await beginGoogleLogin(next);
+    const isLocal = ['localhost', '127.0.0.1'].includes(request.nextUrl.hostname);
+    const originOverride = isLocal ? request.nextUrl.origin : undefined;
+    const { url, verifier } = await beginGoogleLogin(next, originOverride);
     if (request.nextUrl.searchParams.get('probe') === '1') {
       return NextResponse.json({ data: { available: true } }, { headers: { 'Cache-Control': 'no-store' } });
     }

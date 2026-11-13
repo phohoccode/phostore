@@ -71,6 +71,7 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.redirect(new URL(next, request.url), { headers: response.headers });
   } catch (error) {
+    console.error('[AUTH_CALLBACK_ERROR]', error);
     const mapped = authErrorResponse(error);
     clearPkceCookies(response);
     return NextResponse.redirect(
