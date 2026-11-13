@@ -107,3 +107,40 @@ export type CatalogSyncRunDto = {
   failedCount?: number;
 };
 export type AdminEnvelope<T> = { data: T; requestId: string };
+
+/** Public, customer-safe projection. Supplier, cost, margin and admin state are deliberately absent. */
+export type PublicCatalogAvailability = 'AVAILABLE' | 'OUT_OF_STOCK' | 'UNKNOWN';
+export type PublicCatalogCategory = {
+  id: string;
+  slug: string;
+  name: string;
+  /** Present on `/catalog/categories`; omitted on an embedded product category. */
+  productCount?: number;
+};
+export type PublicCatalogProduct = {
+  id: string;
+  slug: string;
+  title: string;
+  shortDescription: string | null;
+  description: string | null;
+  category: PublicCatalogCategory | null;
+  priceVnd: number;
+  currency: 'VND';
+  availability: PublicCatalogAvailability;
+  stockFreshness: 'FRESH' | 'STALE' | 'UNKNOWN';
+  lastSyncedAt: string;
+  imageUrl?: string;
+  usageInstructions?: string | null;
+  warrantyPolicy?: string | null;
+};
+export type PublicCatalogProductPage = {
+  items: PublicCatalogProduct[];
+  page: number;
+  limit: number;
+  total: number;
+  hasNext: boolean;
+};
+export type PublicCatalogHome = {
+  categories: PublicCatalogCategory[];
+  products: PublicCatalogProductPage;
+};

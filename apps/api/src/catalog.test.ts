@@ -38,7 +38,8 @@ test('admin catalog read and write endpoints deny anonymous/spoofed access; publ
       assert.doesNotMatch(response.body, /supplierCostVnd|supplierBalanceVnd|apiKey/);
     }
     const response = await app.inject({ url: '/catalog/products' });
-    assert.equal(response.statusCode, 404);
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json().data, { items: [], page: 1, limit: 24, total: 0, hasNext: false });
     assert.doesNotMatch(response.body, /supplierCostVnd|supplierBalanceVnd/);
   } finally {
     await app.close();
@@ -296,4 +297,65 @@ test('Supabase verifier requires a verified token AND active admin DB role, neve
     fetchImpl: transport,
   });
   assert.equal(await foreign(request(token)), null);
+});
+
+test('public catalog exposes only approved sellable products and a customer-safe DTO', async () => {
+  const category = randomUUID();
+  await db.pool.query("INSERT INTO categories(id,supplier_category_id,name) VALUES($1,$2,'Games')", [category, `cat-${randomUUID()}`]);
+  const visibleSupplier = randomUUID();
+  const hiddenSupplier = randomUUID();
+  await db.pool.query(
+    "INSERT INTO supplier_products(id,supplier_product_id,category_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active,synced_at) VALUES($1,$2,$3,'Visible source',1000,5,'IN_STOCK',true,now()),($4,$5,$3,'Hidden source',1000,5,'IN_STOCK',true,now())",
+    [visibleSupplier, `sp-${randomUUID()}`, category, hiddenSupplier, `sp-${randomUUID()}`],
+  );
+  const visible = randomUUID();
+  const hidden = randomUUID();
+  await db.pool.query(
+    "INSERT INTO store_products(id,supplier_product_id,display_name,display_description,sale_price_vnd,sellable,overrides_updated_at) VALUES($1,$2,'Visible title','Public description',1500,true,now()),($3,$4,'Hidden title','Private description',1800,false,now())",
+    [visible, visibleSupplier, hidden, hiddenSupplier],
+  );
+  await db.pool.query(
+    "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('STORE_PRODUCT_UPDATED','store_product',$1,$2),('STORE_PRODUCT_UPDATED','store_product',$3,$2)",
+    [visible, JSON.stringify({ fields: ['title'] }), hidden],
+  );
+  const app = createApi({ catalog: { repository: repository() } });
+  try {
+    let response = await app.inject({ url: '/catalog/products?sort=price_asc&limit=10' });
+    assert.equal(response.statusCode, 200);
+    const body = response.json().data;
+    assert.equal(body.total, 1);
+    assert.equal(body.items[0].slug, `product-${visible}`);
+    assert.equal(body.items[0].priceVnd, 1500);
+    assert.equal(body.items[0].currency, 'VND');
+    assert.equal(body.items[0].availability, 'AVAILABLE');
+    response = await app.inject({ url: '/catalog/categories' });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json().data[0], {
+      id: category,
+      slug: `category-${category}`,
+      name: 'Games',
+      productCount: 1,
+    });
+    response = await app.inject({ url: '/catalog/home' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.products.total, 1);
+    response = await app.inject({ url: '/catalog/products?availability=OUT_OF_STOCK' });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.total, 0);
+    response = await app.inject({ url: `/catalog/products?category=category-${category}` });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.total, 1);
+    assert.equal('supplierCostVnd' in body.items[0], false);
+    assert.equal('supplier' in body.items[0], false);
+    assert.equal('isPublished' in body.items[0], false);
+    response = await app.inject({ url: `/catalog/products/product-${hidden}` });
+    assert.equal(response.statusCode, 404);
+    response = await app.inject({ url: '/catalog/products?limit=101' });
+    assert.equal(response.statusCode, 400);
+    response = await app.inject({ url: `/catalog/products/product-${visible}?includeHidden=true` });
+    assert.equal(response.statusCode, 200);
+    assert.doesNotMatch(response.body, /cost_price|supplierCost|raw_metadata|PRIVATE/);
+  } finally {
+    await app.close();
+  }
 });

@@ -1,6 +1,10 @@
 import type { Pool, QueryResultRow } from 'pg';
 import {
   catalogPublishReasonCodes,
+  type PublicCatalogCategory,
+  type PublicCatalogHome,
+  type PublicCatalogProduct,
+  type PublicCatalogProductPage,
   type CatalogProductDto,
   type CatalogSyncRunDto,
   type CatalogWalletDto,
@@ -36,6 +40,17 @@ export const listQuerySchema = z
       .default('default'),
   })
   .strict();
+export const publicCatalogListQuerySchema = z
+  .object({
+    q: z.string().trim().max(100).default(''),
+    search: z.string().trim().max(100).optional(),
+    category: z.string().regex(/^(?:category-)?[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i).optional(),
+    availability: z.enum(['AVAILABLE', 'OUT_OF_STOCK', 'UNKNOWN']).optional(),
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(24),
+    sort: z.enum(['newest', 'price_asc', 'price_desc']).default('newest'),
+  })
+  .strict();
 type Row = QueryResultRow;
 const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
 const select = `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
@@ -47,6 +62,15 @@ function safeMoney(value: unknown): number | null {
   return number;
 }
 const iso = (value: Date | string): string => new Date(value).toISOString();
+const publicProductSlug = (id: string): string => `product-${id}`;
+const publicCategorySlug = (id: string): string => `category-${id}`;
+function publicIdFromSlug(value: string, prefix: 'product' | 'category'): string | null {
+  const raw = value.startsWith(`${prefix}-`) ? value.slice(prefix.length + 1) : value;
+  return z.string().uuid().safeParse(raw).success ? raw : null;
+}
+function escapeLike(value: string): string {
+  return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
+}
 export class CatalogPublishValidationError extends CatalogError {
   constructor(
     readonly reasonCodes: ReturnType<typeof catalogPublishReasonCodes>,
@@ -205,6 +229,109 @@ export class CatalogRepository {
       limit: q.limit,
       total: all.length,
     };
+  }
+  private publicRow(r: Row): PublicCatalogProduct {
+    const syncedAt = new Date(r.synced_at).getTime();
+    const fresh = Date.now() - syncedAt <= this.policy.maxAgeSeconds * 1000;
+    const freshness = !fresh ? 'STALE' : r.stock_status === 'UNKNOWN' ? 'UNKNOWN' : 'FRESH';
+    const availability = !fresh
+      ? 'UNKNOWN'
+      : r.stock_status === 'IN_STOCK'
+        ? 'AVAILABLE'
+        : r.stock_status === 'OUT_OF_STOCK'
+          ? 'OUT_OF_STOCK'
+          : 'UNKNOWN';
+    const category = r.category_id
+      ? {
+          id: r.category_id,
+          slug: publicCategorySlug(r.category_id),
+          name: r.category_name ?? 'Chưa phân loại',
+        }
+      : null;
+    return {
+      id: r.id,
+      slug: publicProductSlug(r.id),
+      title: r.display_name,
+      shortDescription: r.display_description ? String(r.display_description).slice(0, 240) : null,
+      description: r.display_description ?? null,
+      category,
+      priceVnd: safeMoney(r.sale_price_vnd)!,
+      currency: 'VND',
+      availability,
+      stockFreshness: freshness,
+      lastSyncedAt: iso(r.synced_at),
+      ...(r.usage_instructions ? { usageInstructions: r.usage_instructions } : {}),
+      ...(r.warranty_policy ? { warrantyPolicy: r.warranty_policy } : {}),
+    };
+  }
+  private publicWhere(categoryId: string | null, search: string) {
+    return {
+      sql: `WHERE s.sellable=true AND s.sale_price_vnd IS NOT NULL AND s.sale_price_vnd>0
+        AND p.supplier_active=true AND ${titleApproved}
+        AND ($1='' OR s.display_name ILIKE '%'||$1||'%' ESCAPE '\\' OR p.name ILIKE '%'||$1||'%' ESCAPE '\\')
+        AND ($2::uuid IS NULL OR c.id=$2)`,
+      params: [escapeLike(search), categoryId],
+    };
+  }
+  async publicCategories(): Promise<PublicCatalogCategory[]> {
+    const r = await this.pool.query(
+      `SELECT c.id,c.name,COUNT(s.id)::integer AS product_count
+       FROM categories c
+       JOIN supplier_products p ON p.category_id=c.id
+       JOIN store_products s ON s.supplier_product_id=p.id
+       WHERE c.active=true AND s.sellable=true AND s.sale_price_vnd IS NOT NULL AND s.sale_price_vnd>0
+         AND p.supplier_active=true AND ${titleApproved}
+       GROUP BY c.id,c.name ORDER BY c.name,c.id`,
+    );
+    return r.rows.map((row) => ({
+      id: row.id,
+      slug: publicCategorySlug(row.id),
+      name: row.name,
+      productCount: Number(row.product_count),
+    }));
+  }
+  async publicList(input: unknown): Promise<PublicCatalogProductPage> {
+    const parsed = publicCatalogListQuerySchema.safeParse(input);
+    if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
+    const q = parsed.data;
+    const categoryId = q.category ? publicIdFromSlug(q.category, 'category') : null;
+    if (q.category && !categoryId) throw new CatalogError('INVALID_QUERY', 400);
+    const where = this.publicWhere(categoryId, q.q || q.search || '');
+    const order = q.sort === 'price_asc' ? 's.sale_price_vnd ASC,s.id ASC' : q.sort === 'price_desc' ? 's.sale_price_vnd DESC,s.id ASC' : 's.updated_at DESC,s.id ASC';
+    const availabilitySql = q.availability
+      ? ` AND CASE WHEN now()-p.synced_at > ($3::integer * interval '1 second') THEN 'UNKNOWN' WHEN p.stock_status='IN_STOCK' THEN 'AVAILABLE' WHEN p.stock_status='OUT_OF_STOCK' THEN 'OUT_OF_STOCK' ELSE 'UNKNOWN' END=$4`
+      : '';
+    const params = q.availability
+      ? [...where.params, this.policy.maxAgeSeconds, q.availability]
+      : [...where.params];
+    const result = await this.pool.query(
+      `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,p.synced_at,p.stock_status,c.id AS category_id,c.name AS category_name
+       FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id AND c.active=true
+       ${where.sql}${availabilitySql} ORDER BY ${order} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, q.limit, (q.page - 1) * q.limit],
+    );
+    const totalResult = await this.pool.query(
+      `SELECT COUNT(*)::integer AS total FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id AND c.active=true ${where.sql}${availabilitySql}`,
+      params,
+    );
+    const total = Number(totalResult.rows[0]?.total ?? 0);
+    return { items: result.rows.map((row) => this.publicRow(row)), page: q.page, limit: q.limit, total, hasNext: q.page * q.limit < total };
+  }
+  async publicDetail(slug: string): Promise<PublicCatalogProduct> {
+    const id = publicIdFromSlug(slug, 'product');
+    if (!id) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
+    const result = await this.pool.query(
+      `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,p.synced_at,p.stock_status,c.id AS category_id,c.name AS category_name
+       FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id AND c.active=true
+       WHERE s.id=$1 AND s.sellable=true AND s.sale_price_vnd IS NOT NULL AND s.sale_price_vnd>0 AND p.supplier_active=true AND ${titleApproved}`,
+      [id],
+    );
+    if (!result.rows[0]) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
+    return this.publicRow(result.rows[0]);
+  }
+  async publicHome(): Promise<PublicCatalogHome> {
+    const [categories, products] = await Promise.all([this.publicCategories(), this.publicList({ page: 1, limit: 12, sort: 'newest', q: '' })]);
+    return { categories, products };
   }
   async stats() {
     const rows = await this.pool.query(`${select} ORDER BY s.id LIMIT 10001`);

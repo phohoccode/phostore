@@ -137,3 +137,41 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     requestId: request.id,
   }));
 }
+
+/** Customer-safe read-only catalog. This is intentionally separate from the admin route tree. */
+export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
+  app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
+    const code = error instanceof CatalogError ? error.code : 'CATALOG_INTERNAL_ERROR';
+    const status =
+      error instanceof CatalogError
+        ? error.httpStatus
+        : error.statusCode && error.statusCode >= 400 && error.statusCode < 500
+          ? error.statusCode
+          : 500;
+    reply.header('cache-control', 'no-store');
+    return reply.code(status).send({ error: { code }, requestId: request.id });
+  });
+  const cache = (reply: { header(name: string, value: string): unknown }) =>
+    reply.header('cache-control', 'public, max-age=30, stale-while-revalidate=60');
+  app.get('/catalog/home', async (request, reply) => {
+    const data = await api.repository.publicHome();
+    cache(reply);
+    return { data, requestId: request.id };
+  });
+  app.get('/catalog/categories', async (request, reply) => {
+    const data = await api.repository.publicCategories();
+    cache(reply);
+    return { data, requestId: request.id };
+  });
+  app.get('/catalog/products', async (request, reply) => {
+    const data = await api.repository.publicList(request.query);
+    cache(reply);
+    return { data, requestId: request.id };
+  });
+  app.get('/catalog/products/:slug', async (request, reply) => {
+    const slug = (request.params as { slug?: string }).slug ?? '';
+    const data = await api.repository.publicDetail(slug);
+    cache(reply);
+    return { data, requestId: request.id };
+  });
+}

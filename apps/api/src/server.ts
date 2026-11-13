@@ -15,7 +15,7 @@ import {
   performanceSummary,
   type PerformanceTrace,
 } from '@sumistore/config';
-import { registerCatalogRoutes, type CatalogApi } from './catalog-routes.js';
+import { registerCatalogRoutes, registerPublicCatalogRoutes, type CatalogApi } from './catalog-routes.js';
 import { registerPaymentRoutes } from './payment-routes.js';
 import { websiteCheckoutOwner, type PaymentEngine } from '@sumistore/payments';
 import { PaymentError, PaymentWebhookVerificationError } from '@sumistore/payments';
@@ -298,6 +298,13 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     },
     { prefix: '/admin' },
   );
+
+  // Public catalog endpoints use a customer-safe projection and never inherit admin auth.
+  if (options.catalog) {
+    app.register(async (publicCatalog: FastifyInstance) => {
+      registerPublicCatalogRoutes(publicCatalog, options.catalog!);
+    });
+  }
 
   app.register(
     async (customer: FastifyInstance) => {
