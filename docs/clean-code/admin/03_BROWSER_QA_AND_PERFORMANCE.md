@@ -6,7 +6,7 @@
 | --- | --- |
 | `pnpm --filter @sumistore/admin typecheck` | Pass |
 | `pnpm --filter @sumistore/admin lint` | Pass; Next.js config deprecation warning only |
-| `pnpm --filter @sumistore/admin test` | 35 passed, 0 failed |
+| `pnpm --filter @sumistore/admin test` | 36 passed, 0 failed |
 | `pnpm --filter @sumistore/admin build` | Pass; 17 routes generated |
 | `git diff --check` | Pass |
 
@@ -26,3 +26,5 @@ The local Admin process was already occupying port 3000 (`EADDRINUSE`), and the 
 ## Performance evidence
 
 The codebase provides bounded request behavior: memoized provider identity, abort-on-dependency-change, serial sync polling, badge in-flight dedupe and a 60-second wallet snapshot interval. No production p50/p95 or request-count claim is made from this isolated run. Live network counts remain **NOT VERIFIED**.
+
+The wallet read gate adds another bound: a background snapshot cannot start while an initial/retry snapshot is in flight, and stale completions are ignored. This is verified by the isolated gate test; browser network counts remain **NOT VERIFIED**.

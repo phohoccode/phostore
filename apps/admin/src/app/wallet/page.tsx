@@ -12,6 +12,7 @@ import { AdminWalletInfo } from '@/types/dashboard-view';
 import { supplierWalletView } from '@/lib/supplier-wallet';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
+import { createWalletReadGate } from '@/lib/wallet-read';
 
 const WALLET_SNAPSHOT_POLL_MS = 60_000;
 
@@ -25,45 +26,40 @@ export default function WalletPage() {
   const [wallet, setWallet] = useState<AdminWalletInfo | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const refreshPending = useRef(false);
+  const walletReadGate = useRef(createWalletReadGate()).current;
 
-  const fetchWallet = useCallback(
-    async (signal?: AbortSignal) => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const dto = await dataProvider.getSupplierWallet({ signal });
-        if (signal?.aborted) return;
-        setWallet(supplierWalletView(dto));
-        updateBadges({ isLowBalance: dto.isLowBalance === true });
+  const readWallet = useCallback(
+    async (signal?: AbortSignal, background = false) => {
+      // A snapshot poll must never overlap the initial/retry read. Apart from
+      // wasting a request, an older response could overwrite a newer wallet
+      // snapshot when the backend is slow.
+      const sequence = walletReadGate.start(background);
+      if (sequence === null) return;
+      if (!background) {
+        setIsLoading(true);
         setError(null);
-        setIsLoading(false);
-      } catch (err: unknown) {
-        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
-        if (handleAuthError(err)) return;
-        const message = friendlyError(err);
-        setError(message);
-        setIsLoading(false);
       }
-    },
-    [dataProvider, handleAuthError, updateBadges],
-  );
-
-  const pollWalletSnapshot = useCallback(
-    async (signal?: AbortSignal) => {
       try {
         const dto = await dataProvider.getSupplierWallet({ signal });
-        if (signal?.aborted) return;
+        if (signal?.aborted || !walletReadGate.isCurrent(sequence)) return;
         setWallet(supplierWalletView(dto));
         updateBadges({ isLowBalance: dto.isLowBalance === true });
         setError(null);
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (!walletReadGate.isCurrent(sequence)) return;
         if (handleAuthError(err)) return;
+        if (!background) {
+          setError(friendlyError(err));
+          setIsLoading(false);
+        }
         // Keep the current card visible when a background snapshot read fails.
+      } finally {
+        walletReadGate.finish(sequence);
       }
     },
-    [dataProvider, handleAuthError, updateBadges],
+    [dataProvider, handleAuthError, updateBadges, walletReadGate],
   );
 
   const refreshWallet = async () => {
@@ -100,16 +96,16 @@ export default function WalletPage() {
   useEffect(() => {
     if (status !== 'authenticated') return;
     const controller = new AbortController();
-    fetchWallet(controller.signal);
+    readWallet(controller.signal);
     const timer = window.setInterval(
-      () => void pollWalletSnapshot(controller.signal),
+      () => void readWallet(controller.signal, true),
       WALLET_SNAPSHOT_POLL_MS,
     );
     return () => {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [fetchWallet, pollWalletSnapshot, status]);
+  }, [readWallet, status]);
 
   return (
     <AdminShell title="Ví đối tác" isLoading={isLoading}>
@@ -139,7 +135,7 @@ export default function WalletPage() {
           <ErrorState
             title="Không thể kết nối Ví đối tác SumiStore"
             description={error}
-            onRetry={() => fetchWallet()}
+            onRetry={() => readWallet()}
           />
         )}
 
