@@ -2,6 +2,7 @@
   "name": "sumistore-telegram-bot",
   "private": true,
   "version": "0.1.0",
+  "type": "module",
   "packageManager": "pnpm@10.34.5",
   "engines": {
     "node": ">=22.13.1 <23"

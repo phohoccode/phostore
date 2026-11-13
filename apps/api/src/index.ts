@@ -24,9 +24,9 @@ const databaseTarget = env.DATABASE_URL
   ? describeDatabase(env.DATABASE_URL, env.APP_ENV)
   : undefined;
 const supabaseAdminKey =
-  env.SUPABASE_SECRET_KEY && !/^replace_me|^placeholder/i.test(env.SUPABASE_SECRET_KEY)
-    ? env.SUPABASE_SECRET_KEY
-    : env.SUPABASE_SERVICE_ROLE_KEY;
+  env.SUPABASE_SERVICE_ROLE_KEY && !/^replace_me|^placeholder/i.test(env.SUPABASE_SERVICE_ROLE_KEY)
+    ? env.SUPABASE_SERVICE_ROLE_KEY
+    : env.SUPABASE_SECRET_KEY;
 const port = env.API_PORT;
 const paymentRuntime = catalog
   ? createPaymentRuntime(catalog.pool, env, {
