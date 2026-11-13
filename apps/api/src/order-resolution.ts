@@ -136,8 +136,11 @@ export class OrderResolutionService {
     if (status) { values.push(status); where.push(`${resolution}=$${values.length}`); }
     if (overdue) where.push("o.fulfillment_state<>'DELIVERED' AND o.refund_state<>'REFUNDED' AND o.created_at + interval '24 hours' < now()");
     values.push(limit, (page - 1) * limit);
-    const rows = (await this.pool.query(`${select} WHERE ${where.join(' AND ')} ORDER BY o.updated_at DESC,o.id DESC LIMIT $${values.length-1} OFFSET $${values.length}`, values)).rows;
-    const count = (await this.pool.query(`SELECT count(*)::int n FROM orders o LEFT JOIN refund_requests r ON r.order_id=o.id WHERE ${where.join(' AND ')}`, values.slice(0, status ? 1 : 0))).rows[0]?.n ?? 0;
+    const rowsQuery = this.pool.query(`${select} WHERE ${where.join(' AND ')} ORDER BY o.updated_at DESC,o.id DESC LIMIT $${values.length-1} OFFSET $${values.length}`, values);
+    const countQuery = this.pool.query(`SELECT count(*)::int n FROM orders o LEFT JOIN refund_requests r ON r.order_id=o.id WHERE ${where.join(' AND ')}`, values.slice(0, status ? 1 : 0));
+    const [rowsResult, countResult] = await Promise.all([rowsQuery, countQuery]);
+    const rows = rowsResult.rows;
+    const count = countResult.rows[0]?.n ?? 0;
     return { items: rows.map((row) => dto(row, Boolean(this.refundVerifier))), page, limit, total: Number(count) };
   }
   async request(orderId: string, owner: string) {

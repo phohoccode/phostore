@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AdminReadRepository } from './admin-read-model.js';
+import { OrderResolutionService } from './order-resolution.js';
 
 test('overview starts KPI and supplier wallet reads concurrently', async () => {
   let started = 0;
@@ -20,7 +21,8 @@ test('overview starts KPI and supplier wallet reads concurrently', async () => {
       });
     });
   const pool = {
-    query: async ({ text }: { text: string }) => {
+    query: async (input: string | { text: string }) => {
+      const text = typeof input === 'string' ? input : input.text;
       started += 1;
       if (started === 2) release();
       await waitForBothReads();
@@ -67,4 +69,38 @@ test('overview starts KPI and supplier wallet reads concurrently', async () => {
   assert.equal(started, 2);
   assert.equal(result.orders.total, 2);
   assert.equal(result.supplierBalance.supplierBalanceVnd, 100000);
+});
+
+test('resolution queue starts page and count reads concurrently', async () => {
+  let started = 0;
+  let release!: () => void;
+  const bothReadsStarted = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const waitForBothReads = () =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error('resolution reads were started sequentially')),
+        250,
+      );
+      void bothReadsStarted.then(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  const pool = {
+    query: async (input: string | { text: string }) => {
+      const text = typeof input === 'string' ? input : input.text;
+      started += 1;
+      if (started === 2) release();
+      await waitForBothReads();
+      return text.includes('count(*)') ? { rows: [{ n: 0 }] } : { rows: [] };
+    },
+  };
+  const service = new OrderResolutionService(
+    pool as unknown as ConstructorParameters<typeof OrderResolutionService>[0],
+  );
+  const result = await service.list();
+  assert.equal(started, 2);
+  assert.deepEqual(result, { items: [], page: 1, limit: 25, total: 0 });
 });

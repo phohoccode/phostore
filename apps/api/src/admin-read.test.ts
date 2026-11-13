@@ -319,6 +319,7 @@ test('P14 customer identity is Owner-only, masked, audited and exact-scoped with
     assert.equal(customer.orderCount, 2);
     assert.equal(customer.recentOrders.length, 2);
     assert.ok(customer.recentOrders.every((order) => order.publicCode.startsWith('P14-OWN-')));
+    assert.ok(customer.recentOrders.every((order) => order.customerDisplay === 'An Nguyễn'));
     assert.doesNotMatch(
       response.body,
       /1401234567|telegram_user_id|telegram_first_name|email|password|ciphertext/,

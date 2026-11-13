@@ -252,8 +252,8 @@ export class FulfillmentReadRepository {
     if (!/^[a-f0-9-]{36}$/i.test(id)) throw new FulfillmentError('INVALID_ID', 400);
     const row = (await this.pool.query(`${select} AND o.id=$1`, [id])).rows[0];
     if (!row) throw new FulfillmentError('FULFILLMENT_NOT_FOUND', 404);
-    const events = (
-      await this.pool.query(
+    const [eventsResult, noticeResult] = await Promise.all([
+      this.pool.query(
         `SELECT * FROM (SELECT id::text,kind,previous_state,next_state,reason_code,reference_hash,created_at FROM purchase_events WHERE order_id=$1
          UNION ALL SELECT e.id::text,e.kind,e.previous_status,e.next_status,NULL::text,e.reference_hash,e.created_at FROM payment_events e JOIN payment_intents i ON i.id=e.intent_id WHERE i.order_id=$1
          UNION ALL SELECT da.id::text,'DELIVERY_'||da.outcome,NULL::text,CASE WHEN da.outcome='SENT' THEN 'DELIVERED' WHEN da.outcome='FAILED' THEN 'DELIVERY_FAILED' WHEN da.outcome='UNCERTAIN' THEN 'DELIVERY_UNCERTAIN' ELSE 'DELIVERING' END,da.error_code,NULL::text,da.attempted_at FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=$1
@@ -261,8 +261,13 @@ export class FulfillmentReadRepository {
            FROM audit_logs WHERE aggregate_id=$1 AND aggregate_type='order' AND action='RECOVERY_NOTIFICATION_STATE'
          ) timeline ORDER BY created_at ASC,id ASC LIMIT 100`,
         [id],
-      )
-    ).rows.map((r) => ({
+      ),
+      this.pool.query(
+        'SELECT state,attempts,sent_at,last_error_code,telegram_message_id FROM recovery_notifications WHERE order_id=$1',
+        [id],
+      ),
+    ]);
+    const events = eventsResult.rows.map((r) => ({
       id: String(r.id),
       kind: String(r.kind),
       previousState: r.previous_state,
@@ -271,12 +276,7 @@ export class FulfillmentReadRepository {
       referenceHash: r.reference_hash,
       createdAt: new Date(r.created_at).toISOString(),
     }));
-    const notice = (
-      await this.pool.query(
-        'SELECT state,attempts,sent_at,last_error_code,telegram_message_id FROM recovery_notifications WHERE order_id=$1',
-        [id],
-      )
-    ).rows[0];
+    const notice = noticeResult.rows[0];
     return {
       ...view(row, role),
       events,
@@ -295,32 +295,29 @@ export class FulfillmentReadRepository {
     };
   }
   async health(): Promise<FulfillmentHealth> {
-    const r = (
-      await this.pool.query(
-        `SELECT count(*) FILTER(WHERE EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=o.id AND j.kind='PURCHASE' AND j.state='QUEUED'))::int queued,count(*) FILTER(WHERE s.state='RECONCILING')::int reconciling,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=o.id AND j.kind='DELIVERY' AND j.state='QUEUED'))::int delivery,count(*) FILTER(WHERE o.fulfillment_state='DELIVERY_UNCERTAIN')::int uncertain,count(*) FILTER(WHERE o.payment_mode='LIVE')::int live_count ${source}`,
-      )
-    ).rows[0]!;
-    const last = (await this.pool.query('SELECT max(created_at) last FROM purchase_events'))
-      .rows[0]!.last;
-    const queue = (
-      await this.pool.query(
-        `SELECT COALESCE(extract(epoch FROM now()-min(created_at) FILTER(WHERE state IN ('QUEUED','RUNNING'))),0)::int oldest,COALESCE(sum(GREATEST(attempts-1,0)),0)::int retries,count(*) FILTER(WHERE state='FAILED')::int dead FROM worker_jobs WHERE kind IN ('PURCHASE','DELIVERY')`,
-      )
-    ).rows[0]!;
-    const operations = (
-      await this.pool.query(
-        "SELECT count(*) FILTER(WHERE purchase_state='PURCHASED' AND fulfillment_state<>'DELIVERED')::int undelivered,count(*) FILTER(WHERE payment_state='PAID' AND fulfillment_state<>'DELIVERED')::int paid_undelivered,count(*) FILTER(WHERE purchase_state IN ('PURCHASE_FAILED','RECONCILING'))::int failures FROM orders",
-      )
-    ).rows[0]!;
+    const [summaryResult, lastEventResult, queueResult, operationsResult, runtimeResult] =
+      await Promise.all([
+        this.pool.query(
+          `SELECT count(*) FILTER(WHERE EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=o.id AND j.kind='PURCHASE' AND j.state='QUEUED'))::int queued,count(*) FILTER(WHERE s.state='RECONCILING')::int reconciling,count(*) FILTER(WHERE EXISTS(SELECT 1 FROM worker_jobs j WHERE j.aggregate_id=o.id AND j.kind='DELIVERY' AND j.state='QUEUED'))::int delivery,count(*) FILTER(WHERE o.fulfillment_state='DELIVERY_UNCERTAIN')::int uncertain,count(*) FILTER(WHERE o.payment_mode='LIVE')::int live_count ${source}`,
+        ),
+        this.pool.query('SELECT max(created_at) last FROM purchase_events'),
+        this.pool.query(
+          `SELECT COALESCE(extract(epoch FROM now()-min(created_at) FILTER(WHERE state IN ('QUEUED','RUNNING'))),0)::int oldest,COALESCE(sum(GREATEST(attempts-1,0)),0)::int retries,count(*) FILTER(WHERE state='FAILED')::int dead FROM worker_jobs WHERE kind IN ('PURCHASE','DELIVERY')`,
+        ),
+        this.pool.query(
+          "SELECT count(*) FILTER(WHERE purchase_state='PURCHASED' AND fulfillment_state<>'DELIVERED')::int undelivered,count(*) FILTER(WHERE payment_state='PAID' AND fulfillment_state<>'DELIVERED')::int paid_undelivered,count(*) FILTER(WHERE purchase_state IN ('PURCHASE_FAILED','RECONCILING'))::int failures FROM orders",
+        ),
+        this.pool.query(
+          'SELECT worker_ready_until>now() ready FROM fulfillment_runtime_control WHERE singleton',
+        ),
+      ]);
+    const r = summaryResult.rows[0]!;
+    const last = lastEventResult.rows[0]!.last;
+    const queue = queueResult.rows[0]!;
+    const operations = operationsResult.rows[0]!;
     return {
       mode: Number(r.live_count ?? 0) > 0 ? 'LIVE' : 'TEST',
-      livePurchaseEnabled: Boolean(
-        (
-          await this.pool.query(
-            'SELECT worker_ready_until>now() ready FROM fulfillment_runtime_control WHERE singleton',
-          )
-        ).rows[0]?.ready,
-      ),
+      livePurchaseEnabled: Boolean(runtimeResult.rows[0]?.ready),
       purchaseQueued: r.queued,
       purchaseReconciling: r.reconciling,
       deliveryQueued: r.delivery,

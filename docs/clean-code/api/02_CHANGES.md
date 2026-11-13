@@ -1,13 +1,21 @@
 # API changes
 
-## Implemented
+## Behavior fix
 
-`AdminReadRepository.overview` now starts its KPI aggregation and supplier wallet snapshot reads together with `Promise.all`. The reads are independent, so this reduces request wall time to the slower query while preserving the existing two-query behavior, DTO mapping, freshness rules and public response shape.
+`AdminReadRepository.getCustomer` now forwards the caller role to `listOrders`. Owner customer detail therefore keeps owner-authorized `customerDisplay` and masking semantics in `recentOrders`; admin responses remain redacted. A regression assertion in `admin-read.test.ts` proves the owner path.
 
-Added `apps/api/src/admin-read-performance.test.ts`. The test uses a barrier-backed pool double: it only completes when both SQL reads have started. A sequential implementation would time out, so the test protects the concurrency property without using production data or external providers.
+## Read-path performance changes
+
+- `AdminReadRepository.overview` starts KPI aggregation and the supplier wallet snapshot together.
+- `OrderResolutionService.list` starts the page query and independent total-count query together.
+- Fulfillment detail starts timeline and recovery-notification reads together.
+- Fulfillment health starts its independent summary, event, queue, operations and runtime-control reads together.
+- Catalog wallet starts snapshot and latest balance-run reads together; catalog health starts successful-run and latest-run reads together.
+
+Each change preserves the existing SQL predicates, row mapping, ordering, pagination, transaction boundaries and public DTOs. No provider call, migration, index, cache or fallback database path was introduced.
 
 ## Deliberately unchanged
 
-- No endpoint, HTTP method, status code, pagination field, error code, payment state, refund state or database schema changed.
-- No production payOS, supplier or Telegram request is made by the test.
-- No migration, index or fallback database path was added.
+- No endpoint, method, status, response shape, payment/refund/fulfillment state or schema changed.
+- No real payOS, supplier or Telegram request is made by API tests.
+- No production database write, migration, reset, deployment or restart is part of this batch.

@@ -417,7 +417,7 @@ export class AdminReadRepository {
     const page = await this.listCustomers({ page: 1, limit: 1, customerRef: id }, role);
     const item = page.items.find((candidate) => candidate.customerRef === id);
     if (!item) return null;
-    const orders = await this.listOrders({ page: 1, limit: 25, customerRef: id });
+    const orders = await this.listOrders({ page: 1, limit: 25, customerRef: id }, role);
     return { ...item, recentOrders: orders.items };
   }
 

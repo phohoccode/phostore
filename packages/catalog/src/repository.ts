@@ -334,16 +334,14 @@ export class CatalogRepository {
     }
   }
   async wallet(): Promise<CatalogWalletDto> {
-    const row = (
-      await this.pool.query(
-        'SELECT * FROM supplier_balance_snapshots ORDER BY checked_at DESC LIMIT 1',
-      )
-    ).rows[0];
-    const failure = (
-      await this.pool.query(
+    const [snapshotResult, failureResult] = await Promise.all([
+      this.pool.query('SELECT * FROM supplier_balance_snapshots ORDER BY checked_at DESC LIMIT 1'),
+      this.pool.query(
         "SELECT status,error_code FROM catalog_sync_runs WHERE kind='BALANCE' ORDER BY started_at DESC LIMIT 1",
-      )
-    ).rows[0];
+      ),
+    ]);
+    const row = snapshotResult.rows[0];
+    const failure = failureResult.rows[0];
     return {
       supplierBalanceVnd: row ? safeMoney(row.amount_vnd) : null,
       supplierBalanceCheckedAt: row ? iso(row.checked_at) : null,
@@ -385,12 +383,14 @@ export class CatalogRepository {
     }));
   }
   async health() {
-    const r = (
-      await this.pool.query(
+    const [successResult, latestRuns] = await Promise.all([
+      this.pool.query(
         "SELECT max(completed_at) AS last_success_at FROM catalog_sync_runs WHERE kind='FULL' AND status='SUCCEEDED'",
-      )
-    ).rows[0];
-    const latest = (await this.runs())[0] ?? null;
+      ),
+      this.runs(),
+    ]);
+    const r = successResult.rows[0];
+    const latest = latestRuns[0] ?? null;
     const last = r.last_success_at ? iso(r.last_success_at) : null;
     return {
       botHealth: 'UNKNOWN' as const,
