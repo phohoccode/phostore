@@ -21,4 +21,4 @@
 
 ## Handoff status
 
-Code and isolated QA are complete on `main` pending the commit recorded with this handoff. No push, deploy, migration, production write, supplier request or real Telegram message was performed.
+Code and isolated QA are complete for this batch; the change is ready to commit on `main`. No push, deploy, migration, production write, supplier request or real Telegram message was performed.

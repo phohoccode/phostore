@@ -613,7 +613,6 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     }
     if (action === 'orderopen') {
       if (!repository?.orderResolution || !options.orderLinks) return show(ctx, ui.unavailable());
-      await repository.orderResolution(owner, id!);
       const links = await options.orderLinks(owner, [id!]);
       if (!links[id!]) return show(ctx, ui.unavailable());
       try {

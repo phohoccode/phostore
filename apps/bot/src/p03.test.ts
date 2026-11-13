@@ -341,6 +341,29 @@ test('P17 status and refund callbacks stay owner-bound and render safe actions',
   assert.deepEqual(calls.at(-1), 'status:202:SSP17BOT');
 });
 
+test('order open callback uses the owner-scoped link read once', async () => {
+  let resolutionReads = 0;
+  let linkReads = 0;
+  const repository = Object.create(repo) as typeof repo;
+  repository.orderResolution = async () => {
+    resolutionReads += 1;
+    throw new Error('order resolution should not be read for link opening');
+  };
+  const s = setup({
+    repository,
+    orderLinks: async (_owner, codes) => {
+      linkReads += 1;
+      return {
+        [codes[0]!]: `https://shop.example.com/customer/orders/open#token=${'t'.repeat(43)}`,
+      };
+    },
+  });
+  await s.bot.handleUpdate(callback('orderopen:SSOPENONCE'));
+  assert.equal(resolutionReads, 0);
+  assert.equal(linkReads, 1);
+  assert.match(s.texts().at(-1)!, /SSOPENONCE/);
+});
+
 test('protected recovery callbacks never edit or delete the worker notification', async () => {
   const repository = Object.create(repo) as typeof repo;
   repository.orderResolution = async (_owner, code) => ({

@@ -3,7 +3,7 @@
 ## Scope and baseline
 
 - Audit target: `apps/bot`, with the smallest required read interface change in `packages/customer`.
-- Baseline was the clean `main` tree at `e79c343` (`perf(worker): skip recovery for disabled runner`); no pre-existing local edits were overwritten.
+- Baseline was the clean `main` tree at `4980fda` (`perf(worker): batch lease recovery and fence shutdown`); no pre-existing local edits were overwritten.
 - Entrypoint: `apps/bot/src/index.ts`. Bot composition and update routing live in `apps/bot/src/bot.ts`; presentation and callback builders are in `presenters.ts`; payment/QR presentation is in `payments.ts`; navigation serialization is in `navigation.ts`.
 - The bot uses the canonical repository and payment interfaces. Handlers do not issue SQL, call suppliers, or create payment links directly.
 
@@ -46,3 +46,4 @@ Callback data is grammar-validated, UTF-8 bounded to Telegram's 64-byte limit, a
 - Navigation has one active anchor per private chat and controlled fallback from edit to reply. `message is not modified` is a no-op.
 - Payment status callbacks update the existing payment message without fetching or sending QR bytes. Checkout and explicit `payqr` call the payment engine's QR path and use `sendPhoto`; a photo-send failure is represented as uncertain and does not create a second payment.
 - Logs contain correlation IDs, phase timings and safe outcome labels; they exclude QR payloads, tokens, SQL, credentials and customer data.
+- `orderopen` performs one owner-scoped link lookup; it does not first load the full order-resolution view and then repeat the ownership query in link issuance.

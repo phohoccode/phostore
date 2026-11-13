@@ -12,6 +12,8 @@ The public `orders(page, pageSize)` method remains available and delegates to th
 
 Added `orders uses one sentinel read to determine pagination` to `apps/bot/src/p03.test.ts`. It wraps the repository method, sends `/orders` through the real bot pipeline, asserts one window read, and verifies the order remains rendered. Existing pagination, owner isolation, stale callback, link safety, duplicate update, QR, and payment tests remain unchanged.
 
+`orderopen` now relies on the existing owner-scoped `orderLinks` lookup directly. The previous handler called `orderResolution` first and then `issueLinks`, duplicating an owner/order read before rendering the same link. A callback regression test verifies one link lookup and no resolution read.
+
 ## Deliberately unchanged
 
 - Menu labels, callback grammar, callback semantics, payment state transitions, ownership predicates, database schema, provider contracts and worker/API/admin code.
