@@ -15,7 +15,11 @@ import {
   performanceSummary,
   type PerformanceTrace,
 } from '@sumistore/config';
-import { registerCatalogRoutes, registerPublicCatalogRoutes, type CatalogApi } from './catalog-routes.js';
+import {
+  registerCatalogRoutes,
+  registerPublicCatalogRoutes,
+  type CatalogApi,
+} from './catalog-routes.js';
 import { registerPaymentRoutes } from './payment-routes.js';
 import { websiteCheckoutOwner, type PaymentEngine } from '@sumistore/payments';
 import { PaymentError, PaymentWebhookVerificationError } from '@sumistore/payments';
@@ -27,7 +31,11 @@ import type { AdminReadRepository } from './admin-read-model.js';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 import type { OrderResolutionService } from './order-resolution.js';
 import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
-import { createCustomerDashboard, type CustomerDashboard } from './customer-dashboard.js';
+import {
+  createCustomerDashboard,
+  CustomerDashboardError,
+  type CustomerDashboard,
+} from './customer-dashboard.js';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
 export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
@@ -82,10 +90,22 @@ const requestIdSchema = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/);
 const telegramUpdateSchema = z.object({ update_id: z.number().int().nonnegative() }).passthrough();
 const publicCheckoutBody = z
   .object({
-    productToken: z.string().regex(/^p[A-Za-z0-9_-]{18}$/).optional(),
-    productId: z.string().regex(/^(?:product-)?[0-9a-f-]{36}$/i).optional(),
-    checkoutKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
-    idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
+    productToken: z
+      .string()
+      .regex(/^p[A-Za-z0-9_-]{18}$/)
+      .optional(),
+    productId: z
+      .string()
+      .regex(/^(?:product-)?[0-9a-f-]{36}$/i)
+      .optional(),
+    checkoutKey: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{8,64}$/)
+      .optional(),
+    idempotencyKey: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{8,64}$/)
+      .optional(),
     quantity: z.number().int().min(1).max(100).default(1),
   })
   .strict()
@@ -365,17 +385,15 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
       customer.addHook('onRequest', async (request: FastifyRequest, reply) => {
         const identity = await options.verifyCustomer?.(request);
         if (identity && 'denied' in identity)
-          return reply
-            .code(identity.denied === 'UNAVAILABLE' ? 503 : 403)
-            .send({
-              error: {
-                code:
-                  identity.denied === 'UNAVAILABLE'
-                    ? 'CUSTOMER_AUTH_UNAVAILABLE'
-                    : 'CUSTOMER_PERMISSION_DENIED',
-              },
-              requestId: request.id,
-            });
+          return reply.code(identity.denied === 'UNAVAILABLE' ? 503 : 403).send({
+            error: {
+              code:
+                identity.denied === 'UNAVAILABLE'
+                  ? 'CUSTOMER_AUTH_UNAVAILABLE'
+                  : 'CUSTOMER_PERMISSION_DENIED',
+            },
+            requestId: request.id,
+          });
         if (!identity)
           return reply
             .code(401)
@@ -383,8 +401,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         request.customerIdentity = identity;
       });
       customer.get('/me', async (request, reply) => {
-        if (!customerDashboard)
-          return dataUnavailable(reply, request);
+        if (!customerDashboard) return dataUnavailable(reply, request);
         try {
           const profile = await customerDashboard.profile(request.customerIdentity!.customerId);
           return {
@@ -400,8 +417,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         }
       });
       customer.get('/overview', async (request, reply) => {
-        if (!customerDashboard)
-          return dataUnavailable(reply, request);
+        if (!customerDashboard) return dataUnavailable(reply, request);
         try {
           return {
             data: await customerDashboard.overview(request.customerIdentity!.customerId),
@@ -412,8 +428,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         }
       });
       customer.get('/orders', async (request, reply) => {
-        if (!customerDashboard)
-          return dataUnavailable(reply, request);
+        if (!customerDashboard) return dataUnavailable(reply, request);
         const query = request.query as Record<string, unknown>;
         const page = Number(query.page ?? 1);
         const limit = Number(query.limit ?? 20);
@@ -457,8 +472,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         }
       });
       customer.get('/orders/:id', async (request, reply) => {
-        if (!customerDashboard)
-          return dataUnavailable(reply, request);
+        if (!customerDashboard) return dataUnavailable(reply, request);
         const reference = String((request.params as { id?: string }).id ?? '');
         try {
           const data = await customerDashboard.detail(
@@ -475,8 +489,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         }
       });
       customer.get('/orders/:id/delivery', async (request, reply) => {
-        if (!customerDashboard)
-          return dataUnavailable(reply, request);
+        if (!customerDashboard) return dataUnavailable(reply, request);
         const reference = String((request.params as { id?: string }).id ?? '');
         try {
           const data = await customerDashboard.delivery(
@@ -492,9 +505,38 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
           return dataUnavailable(reply, request);
         }
       });
-      customer.get('/connections', async (request, reply) => {
-        if (!customerDashboard)
+      customer.post('/orders/:id/download', async (request, reply) => {
+        if (!customerDashboard?.download) return dataUnavailable(reply, request);
+        // Downloads are deliberately bodyless. A caller cannot smuggle a path,
+        // filename, or entitlement selector through the request payload.
+        if (request.body !== undefined && request.body !== null)
+          return reply
+            .code(400)
+            .send({ error: { code: 'CUSTOMER_DOWNLOAD_BODY_INVALID' }, requestId: request.id });
+        const reference = String((request.params as { id?: string }).id ?? '');
+        try {
+          const artifact = await customerDashboard.download(
+            request.customerIdentity!.customerId,
+            reference,
+          );
+          if (!artifact)
+            return reply
+              .code(404)
+              .send({ error: { code: 'CUSTOMER_ORDER_NOT_FOUND' }, requestId: request.id });
+          return reply
+            .type(artifact.contentType)
+            .header('content-disposition', `attachment; filename="${artifact.filename}"`)
+            .send(Buffer.from(artifact.content));
+        } catch (error) {
+          if (error instanceof CustomerDashboardError)
+            return reply
+              .code(error.status)
+              .send({ error: { code: error.code }, requestId: request.id });
           return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/connections', async (request, reply) => {
+        if (!customerDashboard) return dataUnavailable(reply, request);
         try {
           return {
             data: await customerDashboard.connections(request.customerIdentity!.customerId),
@@ -576,11 +618,18 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         productId: item.productId.replace(/^product-/, ''),
         quantity: item.quantity,
       }));
-      return { data: await options.payments.websiteQuote(identity.customerId, items), requestId: request.id };
+      return {
+        data: await options.payments.websiteQuote(identity.customerId, items),
+        requestId: request.id,
+      };
     } catch (error) {
       if (error instanceof PaymentError)
-        return reply.code(error.statusCode).send({ error: { code: error.code }, requestId: request.id });
-      return reply.code(503).send({ error: { code: 'CHECKOUT_UNAVAILABLE' }, requestId: request.id });
+        return reply
+          .code(error.statusCode)
+          .send({ error: { code: error.code }, requestId: request.id });
+      return reply
+        .code(503)
+        .send({ error: { code: 'CHECKOUT_UNAVAILABLE' }, requestId: request.id });
     }
   });
   app.post('/checkout', async (request: FastifyRequest, reply: FastifyReply) => {

@@ -6,11 +6,17 @@ import {
   type CustomerOrder,
 } from '@sumistore/contracts';
 import { CustomerIdentityRepository } from '@sumistore/database';
+import { decryptUtf8, fulfillmentKey, loadFulfillmentKeyring } from '@sumistore/security';
+import { planZipDelivery, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
 
 type Row = QueryResultRow & Record<string, unknown>;
 type CustomerPool = Pick<Pool, 'query' | 'connect'>;
 
 const PROVIDERS = ['SUPABASE', 'GOOGLE', 'TELEGRAM_OIDC', 'TELEGRAM_BOT'] as const;
+const eligibleZipSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE' AND o.delivery_format='ZIP_V1'
+ AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot AND f.state='DELIVERED'
+ AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND p.message_id ~ '^[1-9][0-9]*$')
+ AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR p.message_id !~ '^[1-9][0-9]*$')))`;
 type Channel = 'TELEGRAM_QR' | 'WEBSITE';
 const RAW_STATES = new Set([
   'PENDING_PAYMENT',
@@ -58,8 +64,25 @@ export type CustomerDashboard = {
   listOrders(customerId: string, filters: CustomerOrderFilters): Promise<Record<string, unknown>>;
   detail(customerId: string, reference: string): Promise<Record<string, unknown> | null>;
   delivery(customerId: string, reference: string): Promise<Record<string, unknown> | null>;
+  download?(customerId: string, reference: string): Promise<CustomerArtifactDownload | null>;
   connections(customerId: string): Promise<Record<string, unknown>>;
 };
+
+export type CustomerArtifactDownload = {
+  filename: string;
+  contentType: 'application/zip';
+  content: Uint8Array;
+};
+
+/** Stable domain error for customer artifact access; route handlers never echo internals. */
+export class CustomerDashboardError extends Error {
+  constructor(
+    readonly code: 'CUSTOMER_DELIVERY_REVIEW' | 'CUSTOMER_ARTIFACT_UNAVAILABLE',
+    readonly status = 409,
+  ) {
+    super(code);
+  }
+}
 
 function asNumber(value: unknown): number {
   const n = Number(value);
@@ -309,11 +332,30 @@ export function createCustomerDashboard(pool: CustomerPool): CustomerDashboard {
         )
       ).rows[0] as Row | undefined;
       if (!row) return null;
+      const payment = String(row.payment_state ?? '');
+      const purchase = String(row.purchase_state ?? '');
+      const fulfillment = String(row.fulfillment_state ?? '');
+      const refund = String(row.refund_state ?? 'NONE');
+      const access =
+        row.zip_available === true
+          ? 'AVAILABLE'
+          : refund !== 'NONE' ||
+              ['PAYMENT_RECONCILING', 'PAYMENT_MISMATCH'].includes(payment) ||
+              ['RECONCILING', 'PURCHASE_FAILED'].includes(purchase) ||
+              ['DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(fulfillment)
+            ? 'REVIEW'
+            : payment === 'PAID' &&
+                fulfillment !== 'DELIVERED' &&
+                !['RECONCILING', 'PURCHASE_FAILED'].includes(purchase)
+              ? 'PROCESSING'
+              : 'UNAVAILABLE';
       return {
         publicCode: String(row.public_code),
-        fulfillmentState: String(row.fulfillment_state),
+        paymentState: payment,
+        purchaseState: purchase,
+        fulfillmentState: fulfillment,
         deliveryFormat: String(row.delivery_format),
-        access: row.zip_available === true ? 'AVAILABLE' : 'UNAVAILABLE',
+        access,
         download:
           row.zip_available === true
             ? {
@@ -323,6 +365,83 @@ export function createCustomerDashboard(pool: CustomerPool): CustomerDashboard {
             : null,
         reason: row.zip_available === true ? null : 'DELIVERY_NOT_ELIGIBLE',
       };
+    },
+
+    async download(customerId, reference) {
+      const values: unknown[] = [customerId];
+      const ref = referencePredicate(reference, values);
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const row = (
+          await client.query(
+            `SELECT o.*,(${eligibleZipSql}) AS zip_available
+             FROM orders o WHERE o.customer_id=$1::uuid AND ${ref}
+             FOR SHARE OF o`,
+            values,
+          )
+        ).rows[0] as Row | undefined;
+        if (!row) {
+          await client.query('COMMIT');
+          return null;
+        }
+        if (row.fulfillment_state === 'DELIVERY_UNCERTAIN')
+          throw new CustomerDashboardError('CUSTOMER_DELIVERY_REVIEW');
+        if (row.zip_available !== true)
+          throw new CustomerDashboardError('CUSTOMER_ARTIFACT_UNAVAILABLE');
+        const fulfillment = (
+          await client.query(
+            `SELECT * FROM fulfillments
+             WHERE order_id=$1 AND owner_telegram_snapshot IS NOT DISTINCT FROM $2
+             FOR SHARE`,
+            [row.id, row.owner_telegram_snapshot],
+          )
+        ).rows[0] as Row | undefined;
+        if (!fulfillment) throw new CustomerDashboardError('CUSTOMER_ARTIFACT_UNAVAILABLE');
+        let document: { filename: string; content: Uint8Array; mimeType: string } | undefined;
+        try {
+          const { keyring } = loadFulfillmentKeyring(process.env);
+          const raw = decryptUtf8(
+            {
+              ciphertext: Buffer.from(fulfillment.ciphertext as Buffer).toString('base64'),
+              nonce: Buffer.from(fulfillment.nonce as Buffer).toString('base64'),
+              authTag: Buffer.from(fulfillment.auth_tag as Buffer).toString('base64'),
+              keyVersion: String(fulfillment.key_version),
+            },
+            fulfillmentKey(keyring, String(fulfillment.key_version)),
+            `${String(row.id)}:${String(row.owner_telegram_snapshot)}`,
+          );
+          const payload: unknown = JSON.parse(raw);
+          const part = planZipDelivery(row as unknown as DeliverySnapshot, payload).find(
+            (candidate) => candidate.kind === 'CREDENTIAL_ZIP_DOCUMENT',
+          );
+          if (
+            part?.kind === 'CREDENTIAL_ZIP_DOCUMENT' &&
+            part.document?.mimeType === 'application/zip' &&
+            part.document.content instanceof Uint8Array
+          )
+            document = part.document;
+        } catch {
+          throw new CustomerDashboardError('CUSTOMER_ARTIFACT_UNAVAILABLE');
+        }
+        if (!document || document.mimeType !== 'application/zip')
+          throw new CustomerDashboardError('CUSTOMER_ARTIFACT_UNAVAILABLE');
+        await client.query(
+          "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('CUSTOMER_ZIP_GENERATED','order',$1,'{}')",
+          [row.id],
+        );
+        await client.query('COMMIT');
+        return {
+          filename: document.filename,
+          contentType: 'application/zip',
+          content: document.content,
+        };
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
     },
 
     async connections(customerId) {
