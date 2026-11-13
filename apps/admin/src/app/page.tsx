@@ -1,67 +1,214 @@
+import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
+import {
+  ArrowRight,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Zap,
+  Terminal,
+  Lock,
+  Package,
+  Layers,
+  Send,
+} from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
-import { ArrowRight, ShieldCheck, User, Store, Lock } from 'lucide-react';
+import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { ProductCard } from '@/components/storefront/product-card';
+import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
+import type { PublicCatalogHome } from '@/lib/catalog-client';
 
-export const dynamic = 'force-static';
+export const revalidate = 30;
 
-export default function CustomerHomePage() {
+export const metadata: Metadata = {
+  title: 'PhoStore — Cửa hàng sản phẩm số & Công cụ cho Developer',
+  description:
+    'Nền tảng phân phối tài nguyên bản quyền số, công cụ lập trình và tài khoản dịch vụ chính hãng dành riêng cho Developer. Đồng bộ hóa đơn hàng đa kênh qua Telegram và Website.',
+  openGraph: {
+    title: 'PhoStore — Cửa hàng sản phẩm số & Công cụ cho Developer',
+    description:
+      'Nền tảng phân phối tài nguyên bản quyền số, công cụ lập trình và tài khoản dịch vụ chính hãng dành riêng cho Developer.',
+    type: 'website',
+  },
+};
+
+export default async function CustomerHomePage() {
+  const homeData = await serverFetchPublicCatalog<PublicCatalogHome>('home');
+  const categories = homeData?.categories || [];
+  const products = homeData?.products?.items || [];
+
   return (
-    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col font-sans">
       <CustomerHeader />
 
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-6 py-12">
-        <div className="w-full max-w-xl rounded-3xl border border-slate-200/90 bg-white p-8 sm:p-10 shadow-card text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-200 shadow-xs mb-5">
-            <Store className="h-7 w-7" />
-          </div>
+      <main className="flex-1">
+        {/* 1. Hero Section */}
+        <section className="relative overflow-hidden border-b border-slate-200/80 bg-white py-16 sm:py-24">
+          {/* Subtle background glow */}
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-full pointer-events-none" />
 
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-600">PhoStore Digital Goods</p>
-          <h1 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Nền tảng tài nguyên số cho Developer
-          </h1>
-          <p className="mt-3 text-sm leading-6 text-slate-600 max-w-md mx-auto">
-            Hệ thống xác thực khách hàng hỗ trợ đăng nhập Email bảo mật và đồng bộ định danh tài khoản Telegram Bot.
-          </p>
+          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1 text-xs font-semibold text-brand-700 shadow-2xs">
+              <Sparkles className="h-3.5 w-3.5 text-brand-600" />
+              <span>Nền tảng sản phẩm số chính hãng cho Developer</span>
+            </div>
 
-          <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-            <Link
-              href="/login"
-              className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 active:scale-[0.99]"
-            >
-              <User className="h-4 w-4" />
-              <span>Đăng nhập khách hàng</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/register"
-              className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-[0.99]"
-            >
-              <span>Tạo tài khoản mới</span>
-            </Link>
-          </div>
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
+              Công cụ lập trình & Tài nguyên bản quyền cho nhà phát triển
+            </h1>
 
-          <div className="mt-10 border-t border-slate-100 pt-6 flex items-center justify-center gap-4 text-xs text-slate-500">
-            <Link
-              href="/account"
-              className="hover:text-brand-600 hover:underline transition"
-            >
-              Khu vực tài khoản
-            </Link>
-            <span>•</span>
-            <Link
-              href="/admin/login"
-              className="inline-flex items-center gap-1 hover:text-slate-800 transition"
-            >
-              <Lock className="h-3 w-3 text-slate-400" />
-              <span>Cổng quản trị viên</span>
-            </Link>
+            <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
+              Phân phối bản quyền phần mềm, tài khoản dịch vụ AI và công cụ dev chính hãng. Quản lý
+              đơn hàng hợp nhất và bàn giao tức thì qua Website & Telegram Bot.
+            </p>
+
+            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+              <Link
+                href="/products"
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition active:scale-95"
+              >
+                <ShoppingBag className="h-4 w-4" />
+                <span>Khám phá sản phẩm</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+
+              <Link
+                href="/account/orders"
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+              >
+                <span>Tra cứu đơn hàng</span>
+              </Link>
+            </div>
           </div>
-        </div>
+        </section>
+
+        {/* 2. Featured Products & Categories Section */}
+        <section className="py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
+            {/* Category Quick Tabs */}
+            {categories.length > 0 && (
+              <div className="flex items-center justify-between border-b border-slate-200 pb-4">
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+                  <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] mr-1 hidden sm:inline">
+                    Danh mục:
+                  </span>
+                  <Link
+                    href="/products"
+                    className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white shadow-2xs whitespace-nowrap"
+                  >
+                    Tất cả danh mục
+                  </Link>
+                  {categories.map((cat) => (
+                    <Link
+                      key={cat.id || cat.slug}
+                      href={`/products?category=${encodeURIComponent(cat.slug)}`}
+                      className="rounded-lg bg-white border border-slate-200 px-3 py-1.5 font-semibold text-slate-600 hover:border-brand-300 hover:text-brand-700 transition whitespace-nowrap shadow-2xs"
+                    >
+                      {cat.name}
+                    </Link>
+                  ))}
+                </div>
+
+                <Link
+                  href="/products"
+                  className="hidden md:inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 transition shrink-0"
+                >
+                  <span>Xem danh mục đầy đủ</span>
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            )}
+
+            {/* Products Grid Header */}
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-slate-900">
+                  Sản phẩm nổi bật & Mới nhất
+                </h2>
+              </div>
+
+              <Link
+                href="/products"
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+              >
+                <span>Xem tất cả ({products.length})</span>
+                <ArrowRight className="h-3 w-3 text-slate-400" />
+              </Link>
+            </div>
+
+            {/* Products List */}
+            {products.length === 0 ? (
+              <div className="rounded-3xl border border-slate-200/90 bg-white p-12 text-center shadow-card">
+                <Package className="mx-auto h-12 w-12 text-slate-300" />
+                <h3 className="mt-3 text-base font-bold text-slate-800">
+                  Danh mục sản phẩm đang được cập nhật
+                </h3>
+                <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
+                  Các sản phẩm số và bản quyền chính hãng sẽ sớm được công bố trên PhoStore.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                {products.map((product) => (
+                  <ProductCard key={product.id || product.slug} product={product} />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 3. Value Pillars / Guarantees */}
+        <section className="border-t border-slate-200/80 bg-white py-12 sm:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="text-center max-w-2xl mx-auto mb-10 space-y-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-brand-600">
+                Lợi thế nền tảng
+              </h3>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
+                Cam kết chất lượng dịch vụ PhoStore
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <ShieldCheck className="h-6 w-6" />
+                </div>
+                <h4 className="text-base font-bold text-slate-900">Bản quyền chính hãng</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Toàn bộ tài nguyên và công cụ lập trình đều được kích hoạt chính thống, kèm chính
+                  sách bảo hành rõ ràng.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                  <Zap className="h-6 w-6" />
+                </div>
+                <h4 className="text-base font-bold text-slate-900">Bàn giao số an toàn</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Thông tin bản quyền và gói tệp tin bàn giao (.ZIP) được cấp phát bảo mật trực tiếp
+                  trên tài khoản khách hàng.
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+                  <Send className="h-6 w-6" />
+                </div>
+                <h4 className="text-base font-bold text-slate-900">Hỗ trợ Telegram 24/7</h4>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Đội ngũ kỹ thuật hỗ trợ trực tiếp và đồng bộ thông báo tiến độ đơn hàng nhanh
+                  chóng qua Telegram Bot.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="border-t border-slate-200/80 bg-white py-6 text-center text-xs text-slate-400">
-        <p>© PhoStore. Nền tảng phân phối tài nguyên số dành cho nhà phát triển.</p>
-      </footer>
+      <StorefrontFooter />
     </div>
   );
 }

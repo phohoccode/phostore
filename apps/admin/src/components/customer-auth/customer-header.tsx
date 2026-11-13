@@ -4,7 +4,11 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ShieldCheck, User, LogOut, ArrowRight, Menu, X } from 'lucide-react';
-import { fetchCustomerSession, logoutCustomer, CustomerSessionData } from '@/lib/customer-auth-client';
+import {
+  fetchCustomerSession,
+  logoutCustomer,
+  CustomerSessionData,
+} from '@/lib/customer-auth-client';
 
 export function CustomerHeader() {
   const pathname = usePathname();
@@ -49,7 +53,7 @@ export function CustomerHeader() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Brand */}
         <Link href="/" className="flex items-center gap-2.5 transition hover:opacity-90">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 font-bold text-white shadow-sm shadow-brand-500/20">
@@ -72,11 +76,22 @@ export function CustomerHeader() {
             href="/"
             className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               pathname === '/'
-                ? 'bg-slate-100 text-slate-900'
+                ? 'bg-slate-100 text-slate-900 font-semibold'
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
             Trang chủ
+          </Link>
+
+          <Link
+            href="/products"
+            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              pathname.startsWith('/products')
+                ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/80'
+                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+            }`}
+          >
+            Sản phẩm
           </Link>
 
           {!isLoading && session?.authenticated ? (
@@ -99,12 +114,14 @@ export function CustomerHeader() {
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
-                Sản phẩm
+                Đã mua
               </Link>
               <Link
                 href="/account"
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  isAccountActive && !pathname.startsWith('/account/orders') && !pathname.startsWith('/account/purchases')
+                  isAccountActive &&
+                  !pathname.startsWith('/account/orders') &&
+                  !pathname.startsWith('/account/purchases')
                     ? 'bg-brand-50 text-brand-800 border border-brand-200/80'
                     : 'text-slate-700 hover:bg-slate-100'
                 }`}
@@ -170,6 +187,13 @@ export function CustomerHeader() {
             >
               Trang chủ
             </Link>
+            <Link
+              href="/products"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cửa hàng sản phẩm
+            </Link>
             {session?.authenticated ? (
               <>
                 <Link
@@ -178,7 +202,9 @@ export function CustomerHeader() {
                   className="flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm font-medium text-brand-800"
                 >
                   <User className="h-4 w-4 text-brand-600" />
-                  <span className="truncate">{session.email || `Khách hàng #${session.customerId?.slice(0, 8)}`}</span>
+                  <span className="truncate">
+                    {session.email || `Khách hàng #${session.customerId?.slice(0, 8)}`}
+                  </span>
                 </Link>
                 <Link
                   href="/account/orders"
@@ -244,4 +270,3 @@ export function CustomerHeader() {
     </header>
   );
 }
-

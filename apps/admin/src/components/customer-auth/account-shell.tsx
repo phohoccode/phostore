@@ -77,7 +77,7 @@ export function AccountShell({ children, title, description }: AccountShellProps
       <CustomerHeader />
 
       <main className="flex-1 py-6 sm:py-10">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6">
           {/* Header & Back link */}
           <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -93,13 +93,18 @@ export function AccountShell({ children, title, description }: AccountShellProps
                 <span className="text-xs font-medium text-brand-600">Khu vực khách hàng</span>
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
-              {description && <p className="mt-1 text-xs sm:text-sm text-slate-500">{description}</p>}
+              {description && (
+                <p className="mt-1 text-xs sm:text-sm text-slate-500">{description}</p>
+              )}
             </div>
           </div>
 
           {/* Navigation Tabs */}
           <div className="mb-6 border-b border-slate-200">
-            <nav className="flex space-x-1 sm:space-x-2 overflow-x-auto pb-px" aria-label="Account navigation">
+            <nav
+              className="flex space-x-1 sm:space-x-2 overflow-x-auto pb-px"
+              aria-label="Account navigation"
+            >
               {navItems.map((item) => {
                 const active = isActive(item);
                 const Icon = item.icon;
@@ -128,8 +133,10 @@ export function AccountShell({ children, title, description }: AccountShellProps
       </main>
 
       <footer className="border-t border-slate-200/80 bg-white py-6 text-center text-xs text-slate-500">
-        <div className="mx-auto max-w-5xl px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p>© {new Date().getFullYear()} PhoStore. Bản quyền nội dung & phần mềm thuộc PhoStore.</p>
+        <div className="mx-auto max-w-7xl px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p>
+            © {new Date().getFullYear()} PhoStore. Bản quyền nội dung & phần mềm thuộc PhoStore.
+          </p>
           <div className="flex items-center gap-4 text-xs">
             <Link href="/" className="hover:text-slate-900 transition">
               Cửa hàng
