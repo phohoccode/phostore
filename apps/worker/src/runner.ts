@@ -36,6 +36,9 @@ export function createWorkerRunner(options: RunnerOptions) {
   let running: Promise<void> | undefined;
   const kinds = Object.keys(options.handlers) as JobKind[];
   async function tick(): Promise<boolean> {
+    // A shutdown signal is a hard boundary: do not start readiness, recovery,
+    // or any other database work after the runner has been asked to stop.
+    if (controller.signal.aborted) return false;
     await options.beforeTick?.();
     // A disabled worker has no claimable work. Avoid opening a recovery
     // transaction on every poll while preserving the beforeTick lifecycle
@@ -65,9 +68,13 @@ export function createWorkerRunner(options: RunnerOptions) {
         }),
       );
     let fenceLost = false;
+    let heartbeatPending = false;
     let outcome = 'running';
     let errorCode: string | undefined;
     const timer = setInterval(() => {
+      // Avoid stacking renewal queries when the database is slower than the interval.
+      if (heartbeatPending) return;
+      heartbeatPending = true;
       void runWithPerformanceTrace(trace, () => heartbeat(options.pool, job, leaseSeconds))
         .then((ok) => {
           if (!ok) fenceLost = true;
@@ -76,6 +83,9 @@ export function createWorkerRunner(options: RunnerOptions) {
         .catch(() => {
           fenceLost = true;
           options.onProgress?.(false);
+        })
+        .finally(() => {
+          heartbeatPending = false;
         });
     }, heartbeatSeconds * 1000);
     await runWithPerformanceTrace(trace, async () => {

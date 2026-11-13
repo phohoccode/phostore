@@ -62,6 +62,66 @@ if (hasDb) {
       await pool.query('DELETE FROM worker_jobs WHERE dedupe_key=$1', [key]);
     }
   });
+  test('expired purchase leases update related state in batches', async () => {
+    const pool = db.pool;
+    const keys = [randomUUID(), randomUUID()];
+    try {
+      for (const key of keys) {
+        const job = await enqueueJob(pool, { kind: 'PURCHASE', dedupeKey: key });
+        const customer = await pool.query<{ id: string }>(
+          'INSERT INTO customers(telegram_user_id) VALUES($1) RETURNING id',
+          [`recovery-${key}`],
+        );
+        const order = await pool.query<{ id: string }>(
+          "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd) VALUES($1,$2,1,2000) RETURNING id",
+          [`recovery-${key}`, customer.rows[0]!.id],
+        );
+        await pool.query(
+          "INSERT INTO payments(order_id,provider,payos_order_code,payos_payment_link_id,provider_transaction_id,amount_vnd,status) VALUES($1,'PAYOS',$2,$3,$4,2000,'PAID')",
+          [order.rows[0]!.id, Number.parseInt(key.replaceAll('-', '').slice(0, 8), 16), key, key],
+        );
+        await pool.query("UPDATE orders SET payment_state='PAID' WHERE id=$1", [
+          order.rows[0]!.id,
+        ]);
+        await pool.query(
+          "INSERT INTO supplier_purchases(order_id,supplier_product_id,partner_ref,quantity,state) VALUES($1,'synthetic-product',$2,1,'QUEUED')",
+          [order.rows[0]!.id, key],
+        );
+        await pool.query("UPDATE orders SET purchase_state='QUEUED' WHERE id=$1", [
+          order.rows[0]!.id,
+        ]);
+        await pool.query("UPDATE orders SET purchase_state='PURCHASING' WHERE id=$1", [
+          order.rows[0]!.id,
+        ]);
+        await pool.query("UPDATE supplier_purchases SET state='PURCHASING' WHERE order_id=$1", [
+          order.rows[0]!.id,
+        ]);
+        await pool.query(
+          "UPDATE worker_jobs SET aggregate_id=$2,state='RUNNING',locked_by='crashed-worker',lease_token=gen_random_uuid(),lease_expires_at=now()-interval '1 second' WHERE id=$1",
+          [job.id, order.rows[0]!.id],
+        );
+      }
+      assert.equal(await recoverExpiredJobs(pool), 2);
+      const states = await pool.query<{ state: string }>(
+        "SELECT state FROM supplier_purchases WHERE partner_ref=ANY($1::text[]) ORDER BY partner_ref",
+        [keys],
+      );
+      assert.deepEqual(states.rows, [{ state: 'RECONCILING' }, { state: 'RECONCILING' }]);
+    } finally {
+      await pool.query('DELETE FROM worker_jobs WHERE dedupe_key=ANY($1::text[])', [keys]);
+      await pool.query(
+        'DELETE FROM payments WHERE order_id IN (SELECT id FROM orders WHERE public_code=ANY($1::text[]))',
+        [keys.map((key) => `recovery-${key}`)],
+      );
+      await pool.query(
+        'DELETE FROM supplier_purchases WHERE order_id IN (SELECT id FROM orders WHERE public_code=ANY($1::text[]))',
+        [keys.map((key) => `recovery-${key}`)],
+      );
+      await pool.query('DELETE FROM orders WHERE public_code=ANY($1::text[])', [
+        keys.map((key) => `recovery-${key}`),
+      ]);
+    }
+  });
   test('lease fencing prevents heartbeat and completion from a different generation', async () => {
     const pool = db.pool;
     const key = randomUUID();

@@ -2,7 +2,7 @@
 
 ## Scope and HEAD
 
-- Audited commit: `9a65c99` on `main`, with the API batch already committed and no unrelated work present.
+- Audited commit before this batch: `82da7f9` on `main`; the Worker changes are committed separately after validation.
 - Runtime entrypoint: `apps/worker/src/index.ts`.
 - Queue runner: `apps/worker/src/runner.ts`; scheduler: `apps/worker/src/catalog-scheduler.ts`.
 - Fulfillment composition: `apps/worker/src/fulfillment-runtime.ts`.
@@ -29,4 +29,6 @@
 
 ## Baseline evidence
 
-The Worker suite contains 50 tests covering competing claims, stale leases, crash-after-provider-commit, Telegram `SEND_UNKNOWN`, multipart delivery, key rotation, recovery notifications and shutdown/heartbeat behavior. Tests run against isolated local PostgreSQL and intercepted transports.
+The Worker suite contains 52 tests covering competing claims, stale leases, crash-after-provider-commit, Telegram `SEND_UNKNOWN`, multipart delivery, key rotation, recovery notifications and shutdown/heartbeat behavior. The Database suite contains 20 tests, including batched expired-lease recovery. Tests run against isolated local PostgreSQL and intercepted transports.
+
+The Fulfillment package discovers 47 tests; 35 live-fixture tests fail closed with `ISOLATED_TEST_REQUIRED` when the isolated harness is not enabled. They are not counted as passing production evidence in a plain package invocation.

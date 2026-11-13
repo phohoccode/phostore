@@ -32,6 +32,26 @@ test('disabled runner skips database recovery when no job handler is registered'
   assert.equal(await runner.tick(), false);
   assert.equal(beforeTicks, 1);
 });
+
+test('runner does not invoke lifecycle hooks after shutdown', async () => {
+  let beforeTicks = 0;
+  const runner = createWorkerRunner({
+    pool: {
+      connect: async () => {
+        throw new Error('shutdown runner must not open a database connection');
+      },
+    } as never,
+    workerId: 'stopped-worker',
+    handlers: { DELIVERY: async () => {} },
+    beforeTick: async () => {
+      beforeTicks += 1;
+    },
+  });
+
+  await runner.stop();
+  assert.equal(await runner.tick(), false);
+  assert.equal(beforeTicks, 0);
+});
 loadEnvFile();
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
 test(

@@ -118,17 +118,25 @@ export async function recoverExpiredJobs(pool: Pool): Promise<number> {
     const r = await client.query<{ kind: JobKind; aggregate_id: string | null }>(
       `UPDATE worker_jobs SET state=CASE WHEN kind='PURCHASE' THEN 'RECONCILING' ELSE 'QUEUED' END,locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=CASE WHEN kind='PURCHASE' THEN 'LEASE_EXPIRED_RECONCILE' ELSE 'LEASE_EXPIRED_REQUEUE' END,next_run_at=now(),updated_at=now() WHERE state='RUNNING' AND lease_expires_at<now() AND COALESCE(payload->>'phase','') NOT IN ('P05_TEST','P08_LIVE') RETURNING kind,aggregate_id`,
     );
-    for (const row of r.rows) {
-      if (row.kind === 'PURCHASE' && row.aggregate_id) {
-        await client.query(
-          "UPDATE supplier_purchases SET state='RECONCILING',last_error_code='LEASE_EXPIRED_RECONCILE',updated_at=now() WHERE order_id=$1 AND state='PURCHASING'",
-          [row.aggregate_id],
-        );
-        await client.query(
-          "UPDATE orders SET purchase_state='RECONCILING',updated_at=now() WHERE id=$1 AND purchase_state='PURCHASING'",
-          [row.aggregate_id],
-        );
-      }
+    const purchaseOrderIds = [
+      ...new Set(
+        r.rows
+          .filter((row) => row.kind === 'PURCHASE' && row.aggregate_id)
+          .map((row) => row.aggregate_id as string),
+      ),
+    ];
+    // Recovery can release many leases at once. Keep the state transitions
+    // transactional, but update each affected table in one statement instead
+    // of issuing two queries per expired purchase.
+    if (purchaseOrderIds.length) {
+      await client.query(
+        "UPDATE supplier_purchases SET state='RECONCILING',last_error_code='LEASE_EXPIRED_RECONCILE',updated_at=now() WHERE order_id=ANY($1::uuid[]) AND state='PURCHASING'",
+        [purchaseOrderIds],
+      );
+      await client.query(
+        "UPDATE orders SET purchase_state='RECONCILING',updated_at=now() WHERE id=ANY($1::uuid[]) AND purchase_state='PURCHASING'",
+        [purchaseOrderIds],
+      );
     }
     await client.query('COMMIT');
     return r.rowCount ?? 0;

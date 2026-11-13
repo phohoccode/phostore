@@ -6,8 +6,11 @@
 | --- | --- |
 | `pnpm --filter @sumistore/worker typecheck` | Pass |
 | `pnpm --filter @sumistore/worker lint` | Pass |
-| Runner focused tests | 3 passed |
-| Full Worker suite in isolated local mode | 50 passed, 0 failed |
+| `pnpm --filter @sumistore/database typecheck` | Pass |
+| `pnpm --filter @sumistore/database lint` | Pass |
+| Worker suite in isolated local mode | 52 passed, 0 failed |
+| Database suite in isolated local mode | 20 passed, 0 failed |
+| Fulfillment package plain invocation | 12 passed, 35 fail-closed (`ISOLATED_TEST_REQUIRED`) |
 
 ## Existing reliability coverage
 
@@ -22,3 +25,5 @@ The Worker and fulfillment suites exercise:
 - shutdown during long jobs with heartbeat and runtime health reporting.
 
 All external transports in these tests are interceptors or explicit fakes. No live supplier POST, Telegram send or payOS mutation is permitted.
+
+New regression coverage proves a pre-stopped runner does not invoke `beforeTick`, and two expired purchase leases update both related state tables successfully through the batched recovery path.
