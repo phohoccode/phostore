@@ -15,10 +15,14 @@ import {
   Calendar,
   Layers,
   ArrowRight,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
 import {
   fetchCustomerOrders,
+  downloadCustomerOrderZip,
+  triggerBlobDownload,
   formatVnd,
   formatDateTime,
   getOrderStatusBadgeStyle,
@@ -50,6 +54,25 @@ export default function CustomerOrdersPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<{ code: string; message: string } | null>(null);
+
+  const handleDownload = async (publicCode: string) => {
+    if (downloadingCode) return;
+    setDownloadingCode(publicCode);
+    setDownloadError(null);
+    try {
+      const { filename, blob } = await downloadCustomerOrderZip(publicCode);
+      triggerBlobDownload(blob, filename);
+    } catch (err) {
+      setDownloadError({
+        code: publicCode,
+        message: err instanceof Error ? err.message : 'Tải xuống thất bại.',
+      });
+    } finally {
+      setDownloadingCode(null);
+    }
+  };
 
   const loadOrders = useCallback(
     async (targetPage: number) => {
@@ -113,6 +136,20 @@ export default function CustomerOrdersPage() {
       description="Quản lý và tra cứu toàn bộ đơn hàng hợp nhất giữa Website PhoStore và Telegram Bot."
     >
       <div className="space-y-6">
+        {/* Shortcut to Purchases */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-1 text-xs">
+          <span className="text-slate-500">
+            Bạn muốn tìm nhanh và tải lại các gói bản quyền đã được bàn giao thành công?
+          </span>
+          <Link
+            href="/account/purchases"
+            className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline shrink-0"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Đến mục Sản phẩm đã mua →</span>
+          </Link>
+        </div>
+
         {/* Filters Bar */}
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-subtle sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -322,13 +359,31 @@ export default function CustomerOrdersPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-4 self-end sm:self-center">
+                    <div className="flex items-center justify-between sm:justify-end gap-3 self-end sm:self-center">
                       <div className="text-right">
                         <span className="block text-sm font-bold text-slate-900 tabular-nums">
                           {formatVnd(order.amountVnd)}
                         </span>
                         <span className="block text-[11px] text-slate-400">Đã bao gồm VAT</span>
                       </div>
+
+                      {order.state === 'DELIVERED' && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(order.publicCode)}
+                          disabled={downloadingCode === order.publicCode}
+                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 transition"
+                          title="Tải gói dữ liệu bản quyền"
+                        >
+                          {downloadingCode === order.publicCode ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Download className="h-3.5 w-3.5" />
+                          )}
+                          <span className="hidden sm:inline">Tải ZIP</span>
+                        </button>
+                      )}
+
                       <Link
                         href={`/account/orders/${order.publicCode}`}
                         className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"

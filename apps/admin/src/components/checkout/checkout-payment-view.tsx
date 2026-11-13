@@ -286,17 +286,17 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           {/* Actions */}
           <div className="max-w-md mx-auto flex flex-col sm:flex-row gap-3 pt-2">
             <Link
-              href={`/account/orders?code=${encodeURIComponent(payment.publicCode)}`}
+              href={`/account/orders/${encodeURIComponent(payment.publicCode)}`}
               className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand-700 transition active:scale-95"
             >
               <FileText className="h-4 w-4" />
-              <span>Xem lịch sử đơn hàng</span>
+              <span>Xem đơn hàng & nhận bản quyền</span>
             </Link>
             <Link
-              href="/products"
+              href="/account/purchases"
               className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              <span>Tiếp tục mua sắm</span>
+              <span>Sản phẩm đã mua</span>
             </Link>
           </div>
         </div>

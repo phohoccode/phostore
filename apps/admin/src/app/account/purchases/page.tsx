@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import {
   Download,
   Package,
   ShoppingBag,
-  ExternalLink,
   RotateCcw,
   AlertCircle,
   ArrowRight,
@@ -14,6 +13,14 @@ import {
   Calendar,
   Layers,
   Loader2,
+  Clock,
+  HelpCircle,
+  Send,
+  Search,
+  Filter,
+  ChevronLeft,
+  ChevronRight,
+  Link2,
 } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
 import {
@@ -23,43 +30,104 @@ import {
   formatVnd,
   formatDateTime,
   getChannelMeta,
+  getOrderStatusBadgeStyle,
+  fetchCustomerConnections,
   type CustomerOrderItem,
+  type CustomerOrderFilters,
+  type CustomerConnectionsData,
 } from '@/lib/customer-dashboard-client';
+
+const STATUS_FILTER_OPTIONS = [
+  { value: '', label: 'Tất cả trạng thái' },
+  { value: 'DELIVERED', label: 'Sẵn sàng tải (Đã giao)' },
+  { value: 'PROCESSING', label: 'Đang xử lý / Đang cấp' },
+  { value: 'PAID', label: 'Đã thanh toán' },
+  { value: 'ATTENTION', label: 'Cần hỗ trợ / Đối soát' },
+];
 
 export default function PurchasesPage() {
   const [items, setItems] = useState<CustomerOrderItem[]>([]);
+  const [page, setPage] = useState<number>(1);
+  const [limit] = useState<number>(10);
+  const [total, setTotal] = useState<number>(0);
+  const [hasNext, setHasNext] = useState<boolean>(false);
+
+  const [selectedChannel, setSelectedChannel] = useState<'ALL' | 'WEBSITE' | 'TELEGRAM_QR'>('ALL');
+  const [selectedStatus, setSelectedStatus] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
-  const [downloadError, setDownloadError] = useState<{ code: string; message: string } | null>(
-    null,
-  );
 
-  const loadPurchases = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      // Fetch delivered orders
-      const res = await fetchCustomerOrders({
-        status: 'DELIVERED',
-        page: 1,
-        limit: 50,
+  const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<{ code: string; message: string } | null>(null);
+
+  const [connections, setConnections] = useState<CustomerConnectionsData | null>(null);
+
+  // Check Telegram link status
+  useEffect(() => {
+    let active = true;
+    fetchCustomerConnections()
+      .then((data) => {
+        if (active) setConnections(data);
+      })
+      .catch(() => {
+        // Silently ignore if connections endpoint is unavailable
       });
-      setItems(res.items);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể tải danh sách sản phẩm đã mua. Vui lòng thử lại.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const loadPurchases = useCallback(
+    async (targetPage: number) => {
+      setIsLoading(true);
+      setError(null);
+      setDownloadError(null);
+      try {
+        const filters: CustomerOrderFilters = {
+          page: targetPage,
+          limit,
+        };
+        if (selectedChannel !== 'ALL') {
+          filters.channel = selectedChannel;
+        }
+        if (selectedStatus) {
+          filters.status = selectedStatus;
+        }
+
+        const res = await fetchCustomerOrders(filters);
+        setItems(res.items);
+        setPage(res.page);
+        setTotal(res.total);
+        setHasNext(res.hasNext);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải danh sách sản phẩm đã mua. Vui lòng thử lại.',
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [limit, selectedChannel, selectedStatus],
+  );
+
   useEffect(() => {
-    void loadPurchases();
+    void loadPurchases(1);
   }, [loadPurchases]);
+
+  // Client-side quick search filter
+  const displayedItems = useMemo(() => {
+    if (!searchQuery.trim()) return items;
+    const query = searchQuery.trim().toLowerCase();
+    return items.filter(
+      (item) =>
+        item.publicCode.toLowerCase().includes(query) ||
+        item.productTitle.toLowerCase().includes(query),
+    );
+  }, [items, searchQuery]);
 
   const handleDownload = async (publicCode: string) => {
     if (downloadingCode) return;
@@ -71,32 +139,139 @@ export default function PurchasesPage() {
     } catch (err) {
       setDownloadError({
         code: publicCode,
-        message: err instanceof Error ? err.message : 'Tải xuống gói dữ liệu thất bại.',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải xuống gói tài nguyên. Vui lòng kiểm tra lại trạng thái đơn hàng.',
       });
     } finally {
       setDownloadingCode(null);
     }
   };
 
+  const isTelegramLinked = connections?.items.some(
+    (c) => (c.provider === 'TELEGRAM_BOT' || c.provider === 'TELEGRAM_OIDC') && c.linked,
+  );
+
   return (
     <AccountShell
       title="Sản phẩm đã mua"
-      description="Quản lý và tải lại toàn bộ tài nguyên, thông tin bản quyền đã được bàn giao thành công."
+      description="Quản lý toàn bộ tài nguyên số, theo dõi tiến trình bàn giao và tải xuống tệp bản quyền đã cấp phát."
     >
-      <div className="space-y-6">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card">
-          <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-4">
+      <div className="space-y-6 font-sans">
+        {/* Telegram Integration Notice if not linked */}
+        {!isTelegramLinked && (
+          <div className="rounded-2xl border border-blue-200/90 bg-blue-50/70 p-4 text-xs text-blue-900 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Link2 className="h-4 w-4 text-[#2AABEE] shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold text-blue-950">Đồng bộ sản phẩm đã mua qua Telegram Bot</p>
+                <p className="text-blue-800 text-[11px] mt-0.5 leading-relaxed">
+                  Nếu bạn đã từng đặt mua qua Telegram Bot @phohoccodeshop_bot, hãy liên kết tài khoản để toàn bộ đơn hàng và tài nguyên được đồng bộ tại đây.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/account/connections"
+              className="inline-flex items-center justify-center gap-1.5 shrink-0 rounded-xl bg-[#2AABEE] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition self-start sm:self-center"
+            >
+              <span>Liên kết ngay</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
+
+        {/* Filter & Search Bar */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-card space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            {/* Channel Tabs */}
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setSelectedChannel('ALL')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  selectedChannel === 'ALL'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Tất cả kênh
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedChannel('WEBSITE')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  selectedChannel === 'WEBSITE'
+                    ? 'bg-white text-emerald-700 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Website PhoStore
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedChannel('TELEGRAM_QR')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  selectedChannel === 'TELEGRAM_QR'
+                    ? 'bg-white text-[#2AABEE] shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Telegram Bot
+              </button>
+            </div>
+
+            {/* Status & Search */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative min-w-[180px]">
+                <select
+                  value={selectedStatus}
+                  onChange={(e) => setSelectedStatus(e.target.value)}
+                  className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-medium text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  aria-label="Lọc theo trạng thái bàn giao"
+                >
+                  {STATUS_FILTER_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <Filter className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              </div>
+
+              <div className="relative min-w-[200px]">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm mã đơn hoặc tên sản phẩm..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 pl-8 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Product Items List Card */}
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Danh mục tài nguyên bản quyền</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Chỉ các đơn hàng ở trạng thái Đã giao hàng mới có quyền truy cập gói dữ liệu bàn giao.
-              </p>
+              <h3 className="text-sm font-bold text-slate-900">
+                Danh sách tài nguyên bản quyền
+                {!isLoading && (
+                  <span className="ml-1 text-xs font-normal text-slate-500">
+                    ({total} đơn hàng)
+                  </span>
+                )}
+              </h3>
             </div>
             <button
               type="button"
-              onClick={loadPurchases}
+              onClick={() => void loadPurchases(page)}
               disabled={isLoading}
               className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
+              title="Làm mới danh sách"
             >
               <RotateCcw className={`h-3 w-3 ${isLoading ? 'animate-spin' : ''}`} />
               <span>Làm mới</span>
@@ -120,7 +295,6 @@ export default function PurchasesPage() {
                       <div className="h-3.5 w-64 rounded bg-slate-200" />
                     </div>
                   </div>
-
                   <div className="flex items-center gap-2 self-end sm:self-center">
                     <div className="h-8 w-28 rounded-xl bg-slate-200" />
                     <div className="h-8 w-20 rounded-xl bg-slate-200" />
@@ -129,30 +303,32 @@ export default function PurchasesPage() {
               ))}
             </div>
           ) : error ? (
-            <div className="my-6 flex flex-col items-center justify-center rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-              <AlertCircle className="h-8 w-8 text-red-500" />
-              <h4 className="mt-2 text-sm font-bold text-red-800">Không thể tải dữ liệu</h4>
-              <p className="mt-1 text-xs text-red-600 max-w-md">{error}</p>
+            <div className="my-6 flex flex-col items-center justify-center rounded-xl border border-rose-200 bg-rose-50 p-6 text-center">
+              <AlertCircle className="h-8 w-8 text-rose-500" />
+              <h4 className="mt-2 text-sm font-bold text-rose-800">Không thể tải dữ liệu</h4>
+              <p className="mt-1 text-xs text-rose-600 max-w-md">{error}</p>
               <button
                 type="button"
-                onClick={loadPurchases}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700 transition"
+                onClick={() => void loadPurchases(page)}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 transition"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Thử lại</span>
               </button>
             </div>
-          ) : items.length === 0 ? (
+          ) : displayedItems.length === 0 ? (
             <div className="py-16 text-center">
               <Download className="mx-auto h-12 w-12 text-slate-300" />
-              <h4 className="mt-3 text-base font-bold text-slate-800">Chưa có sản phẩm nào</h4>
+              <h4 className="mt-3 text-base font-bold text-slate-800">Không tìm thấy sản phẩm</h4>
               <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-                Bạn chưa có đơn hàng nào hoàn tất giao hàng. Khi mua hàng và được bàn giao thành công, tài nguyên sẽ xuất hiện tại đây.
+                {searchQuery || selectedStatus || selectedChannel !== 'ALL'
+                  ? 'Không có sản phẩm nào phù hợp với bộ lọc hiện tại. Quý khách có thể thử chọn điều kiện lọc khác.'
+                  : 'Bạn chưa có sản phẩm nào được ghi nhận. Mọi đơn hàng thanh toán thành công sẽ hiển thị và cấp quyền tại đây.'}
               </p>
               <div className="mt-5">
                 <Link
-                  href="/"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-600 transition"
+                  href="/products"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 transition"
                 >
                   <span>Khám phá sản phẩm ngay</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -161,8 +337,14 @@ export default function PurchasesPage() {
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {items.map((item) => {
+              {displayedItems.map((item) => {
                 const channelMeta = getChannelMeta(item.salesChannel);
+                const statusMeta = getOrderStatusBadgeStyle(item.state);
+                const isDelivered = item.state === 'DELIVERED';
+                const isProcessing = item.state === 'PROCESSING' || item.state === 'PAID';
+                const isAttention = item.state === 'ATTENTION';
+                const isPendingPayment = item.state === 'PENDING_PAYMENT';
+
                 const isDownloadingThis = downloadingCode === item.publicCode;
                 const hasErrorThis = downloadError?.code === item.publicCode;
 
@@ -171,28 +353,37 @@ export default function PurchasesPage() {
                     key={item.publicCode}
                     className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 hover:bg-slate-50/60 rounded-xl px-2 transition sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="flex items-start gap-3.5">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 font-bold border border-emerald-200">
+                    {/* Item Details */}
+                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-emerald-100/60 text-brand-700 font-bold border border-brand-200/60 shadow-2xs">
                         <Package className="h-5 w-5" />
                       </div>
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <Link
                             href={`/account/orders/${item.publicCode}`}
-                            className="text-sm font-bold text-slate-900 hover:text-brand-600 transition"
+                            className="text-sm font-bold text-slate-900 hover:text-brand-600 transition truncate max-w-[280px]"
                           >
                             {item.productTitle}
                           </Link>
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Đã giao hàng
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
+                          >
+                            <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
+                            {item.statusLabel}
                           </span>
                         </div>
 
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                          <span className="font-mono text-slate-700">#{item.publicCode}</span>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span className="font-mono text-slate-700 font-semibold">
+                            #{item.publicCode}
+                          </span>
                           <span className="text-slate-300">•</span>
                           <span>Số lượng: {item.quantity}</span>
+                          <span className="text-slate-300">•</span>
+                          <span className="font-semibold text-slate-800 tabular-nums">
+                            {formatVnd(item.amountVnd)}
+                          </span>
                           <span className="text-slate-300">•</span>
                           <span
                             className={`inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium border ${channelMeta.badgeClass}`}
@@ -204,42 +395,98 @@ export default function PurchasesPage() {
                         </div>
 
                         {hasErrorThis && (
-                          <p className="mt-1.5 text-xs text-rose-600">{downloadError.message}</p>
+                          <p className="mt-1.5 text-xs text-rose-600 font-medium">
+                            {downloadError.message}
+                          </p>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 self-end sm:self-center">
-                      <button
-                        type="button"
-                        onClick={() => handleDownload(item.publicCode)}
-                        disabled={isDownloadingThis}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 transition active:scale-95"
-                      >
-                        {isDownloadingThis ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Đang tải...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Download className="h-3.5 w-3.5" />
-                            <span>Tải xuống ZIP</span>
-                          </>
-                        )}
-                      </button>
+                    {/* Action Buttons */}
+                    <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                      {isDelivered && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(item.publicCode)}
+                          disabled={isDownloadingThis}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 transition active:scale-95"
+                          title="Tải gói tài nguyên bản quyền mã hóa an toàn"
+                        >
+                          {isDownloadingThis ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <span>Đang tải...</span>
+                            </>
+                          ) : (
+                            <>
+                              <Download className="h-3.5 w-3.5" />
+                              <span>Tải xuống ZIP</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+
+                      {isProcessing && (
+                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-medium text-amber-700">
+                          <Clock className="h-3.5 w-3.5 animate-pulse text-amber-600" />
+                          <span>Đang chuẩn bị hàng</span>
+                        </span>
+                      )}
+
+                      {isAttention && (
+                        <a
+                          href={`https://t.me/phohoccode?text=${encodeURIComponent(
+                            `Chào PhoStore, tôi cần hỗ trợ kiểm tra đơn hàng #${item.publicCode}`,
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#2AABEE] px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition"
+                        >
+                          <Send className="h-3 w-3" />
+                          <span>Hỗ trợ</span>
+                        </a>
+                      )}
 
                       <Link
                         href={`/account/orders/${item.publicCode}`}
                         className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
                       >
-                        <span>Chi tiết</span>
+                        <span>{isPendingPayment ? 'Thanh toán' : 'Chi tiết'}</span>
                         <ArrowRight className="h-3 w-3 text-slate-400" />
                       </Link>
                     </div>
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* Pagination Controls */}
+          {!isLoading && total > limit && (
+            <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+              <span className="text-xs text-slate-500">
+                Trang <strong className="text-slate-800">{page}</strong> / {Math.ceil(total / limit)}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadPurchases(page - 1)}
+                  disabled={page <= 1}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Trang trước</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void loadPurchases(page + 1)}
+                  disabled={!hasNext}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition"
+                >
+                  <span>Trang sau</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           )}
         </div>
