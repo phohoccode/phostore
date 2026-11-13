@@ -181,7 +181,11 @@ export function createRuntimePool(
     new Pool({
       ...extra,
       connectionString: url,
-      max: extra.max ?? 8,
+      max:
+        extra.max ??
+        (env.DATABASE_POOL_MAX && Number.isInteger(Number(env.DATABASE_POOL_MAX))
+          ? Number(env.DATABASE_POOL_MAX)
+          : 4),
       connectionTimeoutMillis: extra.connectionTimeoutMillis ?? 3000,
       idleTimeoutMillis: extra.idleTimeoutMillis ?? 30000,
       query_timeout: extra.query_timeout ?? 10000,

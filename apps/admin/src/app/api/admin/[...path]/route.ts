@@ -379,6 +379,7 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
     // Không nằm trong danh mục allowlist -> 404
     return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
   } catch (err: unknown) {
+    console.error('[ADMIN_API_ERROR]', routeKey, err);
     if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) {
       return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
     }
