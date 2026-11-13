@@ -220,6 +220,7 @@ test('orderView maps catalog storeProductId, deliveredAt, safePaymentRef, and al
     customerDisplay: 'Khách hàng #33333333',
     customerIdMasked: null,
     createdAt: '2026-11-10T01:00:00.000Z',
+    paidAt: '2026-11-10T01:02:00.000Z',
     updatedAt: '2026-11-10T01:05:00.000Z',
     deliveredAt: '2026-11-10T01:04:30.000Z',
     paymentId: 'pay-3',

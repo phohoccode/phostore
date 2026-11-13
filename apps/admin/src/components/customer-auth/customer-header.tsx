@@ -82,9 +82,29 @@ export function CustomerHeader() {
           {!isLoading && session?.authenticated ? (
             <div className="flex items-center gap-2">
               <Link
+                href="/account/orders"
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  pathname.startsWith('/account/orders')
+                    ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/80'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                Đơn hàng
+              </Link>
+              <Link
+                href="/account/purchases"
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  pathname.startsWith('/account/purchases')
+                    ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/80'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                Sản phẩm
+              </Link>
+              <Link
                 href="/account"
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  isAccountActive
+                  isAccountActive && !pathname.startsWith('/account/orders') && !pathname.startsWith('/account/purchases')
                     ? 'bg-brand-50 text-brand-800 border border-brand-200/80'
                     : 'text-slate-700 hover:bg-slate-100'
                 }`}
@@ -161,18 +181,32 @@ export function CustomerHeader() {
                   <span className="truncate">{session.email || `Khách hàng #${session.customerId?.slice(0, 8)}`}</span>
                 </Link>
                 <Link
+                  href="/account/orders"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Lịch sử đơn hàng
+                </Link>
+                <Link
+                  href="/account/purchases"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Sản phẩm đã mua
+                </Link>
+                <Link
+                  href="/account/connections"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Liên kết tài khoản
+                </Link>
+                <Link
                   href="/account/security"
                   onClick={() => setMobileMenuOpen(false)}
                   className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Bảo mật & Đổi mật khẩu
-                </Link>
-                <Link
-                  href="/account/telegram"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Liên kết Telegram
                 </Link>
                 <button
                   type="button"
