@@ -9,26 +9,9 @@ import {
   createAdminServerClient,
 } from '@sumistore/admin-server';
 import { createRuntimePool } from '@sumistore/database/pool';
-import { config as loadDotenv } from 'dotenv';
 import { NextRequest } from 'next/server';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-
-// Next.js resolves .env relative to apps/admin. Load the workspace-root
-// environment before any module-level env values are read.
-function loadWorkspaceEnv(): void {
-  let root = process.cwd();
-  while (!existsSync(join(root, 'pnpm-workspace.yaml')) && dirname(root) !== root) {
-    root = dirname(root);
-  }
-  loadDotenv({
-    path: resolve(process.env.ENV_FILE || join(root, '.env')),
-    override: false,
-  });
-}
-
-loadWorkspaceEnv();
+import './workspace-env';
 
 /* -------------------------------------------------------------------------- */
 /*                               TEST HOOKS / IN-MEMORY                       */

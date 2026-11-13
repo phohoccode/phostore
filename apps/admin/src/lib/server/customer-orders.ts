@@ -8,14 +8,7 @@ import {
 import { createRuntimePool } from '@sumistore/database/pool';
 import { decryptUtf8, loadFulfillmentKeyring, fulfillmentKey } from '@sumistore/security';
 import { planZipDelivery, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
-import { config } from 'dotenv';
-import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-
-let root = process.cwd();
-while (!existsSync(join(root, 'pnpm-workspace.yaml')) && dirname(root) !== root)
-  root = dirname(root);
-config({ path: process.env.ENV_FILE || join(root, '.env'), override: false });
+import './workspace-env';
 let pool: ReturnType<typeof createRuntimePool> | undefined;
 const localFrontend = () =>
   customerFrontendOrigin(process.env.CUSTOMER_WEB_BASE_URL).startsWith('http:');

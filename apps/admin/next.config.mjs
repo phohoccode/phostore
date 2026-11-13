@@ -1,8 +1,25 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
+import { config as loadDotenv } from 'dotenv';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Next automatically searches apps/admin for .env files. The workspace keeps
+// the local runtime configuration at its root, so load it before Next creates
+// any server route bundles. Existing process/container variables win.
+let workspaceRoot = __dirname;
+while (
+  !existsSync(path.join(workspaceRoot, 'pnpm-workspace.yaml')) &&
+  path.dirname(workspaceRoot) !== workspaceRoot
+) {
+  workspaceRoot = path.dirname(workspaceRoot);
+}
+loadDotenv({
+  path: path.resolve(process.env.ENV_FILE || path.join(workspaceRoot, '.env')),
+  override: false,
+});
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
