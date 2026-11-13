@@ -658,7 +658,7 @@ export function ProductsLoadingSkeleton() {
 
 /**
  * 4. PAYMENTS PAGE & TABLE SKELETON
- * Matches `/payments` (`app/payments/page.tsx`):
+ * Matches `/admin/payments` (`app/payments/page.tsx`):
  * - 4 KPI cards (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`)
  * - Filter/Tabs/Search container (`p-3.5 rounded-2xl`)
  * - Single `overflow-x-auto` 7-column Table (`min-w-[700px]`, `py-2.5 px-3.5`) + attached TablePagination
@@ -751,7 +751,7 @@ export function PaymentsLoadingSkeleton() {
 
 /**
  * 5. FULFILLMENT PAGE & TABLE SKELETON
- * Matches `/fulfillment` (`app/fulfillment/page.tsx`):
+ * Matches `/admin/fulfillment` (`app/fulfillment/page.tsx`):
  * - 4 KPI cards (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`)
  * - Filter/Tabs/Search container (`p-3.5 rounded-2xl`)
  * - Single `overflow-x-auto` 7-column Table (`min-w-[680px]`, `py-2.5 px-3.5`) + attached TablePagination
@@ -844,7 +844,7 @@ export function FulfillmentLoadingSkeleton() {
 
 /**
  * 6. CUSTOMERS PAGE & TABLE SKELETON
- * Matches `/customers` (`app/customers/page.tsx`):
+ * Matches `/admin/customers` (`app/customers/page.tsx`):
  * - 2 Quick Metric Cards (`grid-cols-1 sm:grid-cols-2 gap-3.5`)
  * - Single `overflow-x-auto` 5-column Table (`min-w-[560px]`, `py-2.5 px-3.5`) + attached TablePagination
  */
@@ -995,7 +995,7 @@ export function WalletLoadingSkeleton() {
 
 /**
  * 8. SETTINGS PAGE SKELETON
- * Matches `/settings`:
+ * Matches `/admin/settings`:
  * - Tabs bar (`Tham số Hệ thống` | `Nội dung Bot Telegram`)
  * - Security notice banner (`p-3.5 rounded-xl`)
  * - Feature flags card (`rounded-xl divide-y`: 5 status rows + 1 select row + scheduler status strip + freshness row)

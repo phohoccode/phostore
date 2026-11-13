@@ -240,12 +240,12 @@ export function OrderDetailDrawer({
           : 'NOT_STARTED');
 
   const fulfillmentHref = order.publicCode
-    ? `/fulfillment?order=${encodeURIComponent(order.publicCode)}&orderId=${encodeURIComponent(order.id)}`
-    : `/fulfillment?orderId=${encodeURIComponent(order.id)}`;
+    ? `/admin/fulfillment?order=${encodeURIComponent(order.publicCode)}&orderId=${encodeURIComponent(order.id)}`
+    : `/admin/fulfillment?orderId=${encodeURIComponent(order.id)}`;
 
   const paymentsHref = order.publicCode
-    ? `/payments?order=${encodeURIComponent(order.publicCode)}&search=${encodeURIComponent(order.publicCode)}`
-    : `/payments?search=${encodeURIComponent(order.id)}`;
+    ? `/admin/payments?order=${encodeURIComponent(order.publicCode)}&search=${encodeURIComponent(order.publicCode)}`
+    : `/admin/payments?search=${encodeURIComponent(order.id)}`;
 
   return (
     <ModalDialog label="Chi tiết đơn hàng" onClose={onClose}>

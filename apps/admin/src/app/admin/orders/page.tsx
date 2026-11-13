@@ -153,7 +153,7 @@ function OrdersContent() {
     const nextStr = next.toString();
     const currStr = searchParams.toString();
     if (nextStr !== currStr) {
-      router.replace(nextStr ? `/orders?${nextStr}` : '/orders', { scroll: false });
+      router.replace(nextStr ? `/admin/orders?${nextStr}` : '/admin/orders', { scroll: false });
     }
   }, [
     activeTab,
@@ -372,7 +372,7 @@ function OrdersContent() {
     next.delete('order');
     next.delete('orderId');
     const nextStr = next.toString();
-    router.replace(nextStr ? `/orders?${nextStr}` : '/orders', { scroll: false });
+    router.replace(nextStr ? `/admin/orders?${nextStr}` : '/admin/orders', { scroll: false });
   }, [router, searchParams]);
 
   // Auto-open OrderDetailDrawer or OrderResolutionDrawer when navigated via deep link (?order= / ?orderId=)

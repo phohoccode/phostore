@@ -19,7 +19,7 @@ export default function BotContentPage() {
         {/* Settings Navigation Tabs */}
         <div className="flex items-center gap-1 border-b border-slate-200">
           <Link
-            href="/settings"
+            href="/admin/settings"
             className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition-colors -mb-px"
           >
             <Sliders className="w-4 h-4" />

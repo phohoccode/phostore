@@ -102,7 +102,7 @@ export function AdminHeader({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      router.push(`/orders?search=${encodeURIComponent(searchQuery.trim())}`);
+      router.push(`/admin/orders?search=${encodeURIComponent(searchQuery.trim())}`);
       setSearchQuery('');
       setShowMobileSearch(false);
     }
@@ -273,7 +273,7 @@ export function AdminHeader({
                     type="button"
                     onClick={() => {
                       setShowUserMenu(false);
-                      router.push('/settings#pwa-install');
+                      router.push('/admin/settings#pwa-install');
                     }}
                     className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                   >

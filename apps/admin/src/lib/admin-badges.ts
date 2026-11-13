@@ -101,7 +101,7 @@ export function patchAdminBadges(
 }
 
 export function isAdminBadgeRoute(pathname: string | null | undefined): boolean {
-  return Boolean(pathname && pathname !== '/login' && !pathname.startsWith('/customer/'));
+  return Boolean(pathname === '/admin' || pathname?.startsWith('/admin/'));
 }
 
 export function shouldFetchAdminBadges(params: {

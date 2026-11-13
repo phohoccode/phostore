@@ -429,7 +429,7 @@ export function FulfillmentDetailDrawer({
                   <div className="flex flex-wrap items-center gap-3">
                     {fulfillment.publicCode && (
                       <Link
-                        href={`/orders?order=${encodeURIComponent(fulfillment.publicCode)}`}
+                        href={`/admin/orders?order=${encodeURIComponent(fulfillment.publicCode)}`}
                         onClick={onClose}
                         className="font-medium text-brand-600 hover:text-brand-700 hover:underline inline-flex items-center gap-1"
                       >
@@ -439,7 +439,7 @@ export function FulfillmentDetailDrawer({
                     )}
                     {fulfillment.publicCode && (
                       <Link
-                        href={`/payments?search=${encodeURIComponent(fulfillment.publicCode)}&order=${encodeURIComponent(fulfillment.publicCode)}`}
+                        href={`/admin/payments?search=${encodeURIComponent(fulfillment.publicCode)}&order=${encodeURIComponent(fulfillment.publicCode)}`}
                         onClick={onClose}
                         className="font-medium text-brand-600 hover:text-brand-700 hover:underline inline-flex items-center gap-1"
                       >
@@ -510,7 +510,7 @@ export function FulfillmentDetailDrawer({
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Link
-                  href={`/products?search=${encodeURIComponent(fulfillment.productTitle)}`}
+                  href={`/admin/products?search=${encodeURIComponent(fulfillment.productTitle)}`}
                   onClick={onClose}
                   className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
                 >

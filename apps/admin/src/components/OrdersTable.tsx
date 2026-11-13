@@ -293,7 +293,7 @@ export function OrdersTable({
                             <span>{order.paymentChannel || 'Chưa xác định'}{order.paymentMode === 'TEST' ? ' (Kiểm thử)' : ''}</span>
                             <span className="text-slate-300">•</span>
                             <Link
-                              href={`/fulfillment?order=${order.publicCode}`}
+                              href={`/admin/fulfillment?order=${order.publicCode}`}
                               onClick={(e) => e.stopPropagation()}
                               className="text-brand-600 hover:text-brand-700 hover:underline font-medium"
                               title="Mở tiến trình vận hành mua & giao"
@@ -404,7 +404,7 @@ export function OrdersTable({
                       {formatCurrencyVnd(order.amountVnd, 'Chưa xác định')}
                     </span>
                     <Link
-                      href={`/fulfillment?order=${order.publicCode}`}
+                      href={`/admin/fulfillment?order=${order.publicCode}`}
                       onClick={(e) => e.stopPropagation()}
                       className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 hover:underline"
                     >

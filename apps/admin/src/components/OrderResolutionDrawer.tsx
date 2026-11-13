@@ -491,11 +491,11 @@ export function OrderResolutionDrawer({
     ? getOrderFulfillmentStageMeta(resolution.fulfillmentState)
     : null;
   const paymentsHref = resolution
-    ? `/payments?order=${encodeURIComponent(resolution.publicCode)}&search=${encodeURIComponent(resolution.publicCode)}`
-    : '/payments';
+    ? `/admin/payments?order=${encodeURIComponent(resolution.publicCode)}&search=${encodeURIComponent(resolution.publicCode)}`
+    : '/admin/payments';
   const fulfillmentHref = resolution
-    ? `/fulfillment?order=${encodeURIComponent(resolution.publicCode)}&orderId=${encodeURIComponent(resolution.orderId)}`
-    : '/fulfillment';
+    ? `/admin/fulfillment?order=${encodeURIComponent(resolution.publicCode)}&orderId=${encodeURIComponent(resolution.orderId)}`
+    : '/admin/fulfillment';
 
   const triggerFooterAction = (id: ResolutionFooterActionId, triggerEl?: HTMLElement | null) => {
     if (id === 'REVIEW') {

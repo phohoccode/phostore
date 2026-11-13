@@ -113,7 +113,7 @@ function PaymentsContent() {
     const nextStr = next.toString();
     const currStr = searchParams.toString();
     if (nextStr !== currStr) {
-      router.replace(nextStr ? `/payments?${nextStr}` : '/payments', { scroll: false });
+      router.replace(nextStr ? `/admin/payments?${nextStr}` : '/admin/payments', { scroll: false });
     }
   }, [activeTab, statusFilter, debouncedSearchQuery, currentPage, orderParam, router, searchParams]);
 
@@ -288,7 +288,7 @@ function PaymentsContent() {
               onClick={() => {
                 setDeepLinkNotice(null);
                 setSearchQuery('');
-                router.replace('/payments', { scroll: false });
+                router.replace('/admin/payments', { scroll: false });
               }}
               className="font-semibold text-amber-800 hover:underline shrink-0"
             >

@@ -147,16 +147,17 @@ test('patchAdminBadges updates only targeted badge fields while retaining others
 });
 
 test('isAdminBadgeRoute and shouldFetchAdminBadges enforce auth, route guards, and staleness window', () => {
-  assert.equal(isAdminBadgeRoute('/'), true);
-  assert.equal(isAdminBadgeRoute('/orders'), true);
-  assert.equal(isAdminBadgeRoute('/payments'), true);
+  assert.equal(isAdminBadgeRoute('/'), false);
+  assert.equal(isAdminBadgeRoute('/admin'), true);
+  assert.equal(isAdminBadgeRoute('/admin/orders'), true);
+  assert.equal(isAdminBadgeRoute('/admin/payments'), true);
   assert.equal(isAdminBadgeRoute('/login'), false);
   assert.equal(isAdminBadgeRoute('/customer/orders/abc'), false);
   assert.equal(isAdminBadgeRoute(null), false);
 
   const base = {
     status: 'authenticated',
-    pathname: '/payments',
+    pathname: '/admin/payments',
     lastFetchedAt: 100_000,
     now: 105_000,
   };

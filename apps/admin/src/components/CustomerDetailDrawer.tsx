@@ -236,7 +236,7 @@ export function CustomerDetailDrawer({
                       </h4>
                       {customerDetail?.recentOrders && customerDetail.recentOrders.length > 0 && (
                         <Link
-                          href={`/orders?search=${encodeURIComponent(customer.id)}`}
+                          href={`/admin/orders?search=${encodeURIComponent(customer.id)}`}
                           className="text-[11px] text-brand-600 hover:text-brand-700 font-semibold flex items-center gap-1"
                         >
                           <span>Xem tất cả</span>
@@ -290,7 +290,7 @@ export function CustomerDetailDrawer({
                                 {formatShortDateTimeVi(order.createdAt)}
                               </span>
                               <Link
-                                href={`/orders?search=${encodeURIComponent(order.publicCode)}`}
+                                href={`/admin/orders?search=${encodeURIComponent(order.publicCode)}`}
                                 className="inline-flex items-center gap-0.5 text-brand-600 hover:text-brand-700 font-medium text-[10px]"
                               >
                                 <span>Chi tiết</span>

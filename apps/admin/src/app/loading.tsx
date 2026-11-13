@@ -1,14 +1,11 @@
-import React from 'react';
-import { AdminShell } from '@/components/AdminShell';
-import { DashboardLoadingSkeleton, PageHeaderSkeleton } from '@/components/LoadingSkeleton';
-
-export default function DashboardLoading() {
+export default function CustomerLoading() {
   return (
-    <AdminShell title="Tổng quan" isLoading={true}>
-      <div className="space-y-6">
-        <PageHeaderSkeleton actionWidths={['w-24']} />
-        <DashboardLoadingSkeleton />
+    <main className="min-h-screen bg-surface-bg flex items-center justify-center p-6">
+      <div className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 shadow-subtle" role="status">
+        <div className="h-3 w-24 rounded bg-slate-200 animate-pulse" />
+        <div className="mt-4 h-8 w-3/4 rounded bg-slate-200 animate-pulse" />
+        <div className="mt-3 h-4 w-full rounded bg-slate-100 animate-pulse" />
       </div>
-    </AdminShell>
+    </main>
   );
 }

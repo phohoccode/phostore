@@ -21,17 +21,9 @@ const nextConfig = {
     ];
     return [
       ...[
-        '/',
+        '/admin',
+        '/admin/:path*',
         '/login',
-        '/dashboard',
-        '/orders',
-        '/products',
-        '/payments',
-        '/fulfillment',
-        '/customers',
-        '/wallet',
-        '/settings',
-        '/settings/:path*',
       ].map((source) => ({ source, headers: adminPageHeaders })),
       {
         source: '/customer/:path*',

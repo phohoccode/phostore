@@ -54,59 +54,59 @@ export function AdminSidebar({
   const navigation = [
     {
       name: 'Tổng quan',
-      href: '/',
+      href: '/admin',
       icon: LayoutDashboard,
-      active: pathname === '/' || pathname === '/dashboard',
+      active: pathname === '/admin' || pathname === '/admin/dashboard',
     },
     {
       name: 'Sản phẩm',
-      href: '/products',
+      href: '/admin/products',
       icon: Package,
-      active: pathname.startsWith('/products'),
+      active: pathname.startsWith('/admin/products'),
     },
     {
       name: 'Đơn hàng',
-      href: '/orders',
+      href: '/admin/orders',
       icon: ShoppingCart,
-      active: pathname.startsWith('/orders'),
+      active: pathname.startsWith('/admin/orders'),
       badge: attentionCount > 0 ? attentionCount : undefined,
       badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
     },
     {
       name: 'Thanh toán',
-      href: '/payments',
+      href: '/admin/payments',
       icon: CreditCard,
-      active: pathname.startsWith('/payments'),
+      active: pathname.startsWith('/admin/payments'),
       badge: paymentReviewCount > 0 ? paymentReviewCount : undefined,
       badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
     },
     {
       name: 'Vận hành đơn',
-      href: '/fulfillment',
+      href: '/admin/fulfillment',
       icon: Truck,
-      active: pathname.startsWith('/fulfillment'),
+      active: pathname.startsWith('/admin/fulfillment'),
       badge: fulfillmentAttentionCount > 0 ? fulfillmentAttentionCount : undefined,
       badgeColor: 'bg-amber-50 text-amber-800 border-amber-200',
     },
     {
       name: 'Khách hàng',
-      href: '/customers',
+      href: '/admin/customers',
       icon: Users,
-      active: pathname.startsWith('/customers'),
+      active: pathname.startsWith('/admin/customers'),
     },
     {
       name: 'Ví SumiStore',
-      href: '/wallet',
+      href: '/admin/wallet',
       icon: Wallet,
-      active: pathname.startsWith('/wallet'),
+      active: pathname.startsWith('/admin/wallet'),
       badge: isLowBalance ? 'Cảnh báo' : undefined,
       badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
     },
     {
       name: 'Cài đặt',
-      href: '/settings',
+      href: '/admin/settings',
       icon: Settings,
-      active: pathname.startsWith('/settings'),
+      active: pathname.startsWith('/admin/settings'),
     },
   ];
 
@@ -129,7 +129,7 @@ export function AdminSidebar({
       >
         {/* Brand Header */}
         <div className="h-16 px-5 border-b border-slate-100 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group" onClick={onClose}>
+          <Link href="/admin" className="flex items-center gap-2.5 group" onClick={onClose}>
             <div className="w-8 h-8 rounded-xl bg-brand-500 text-white flex items-center justify-center font-bold text-base shadow-xs shadow-brand-500/20 group-hover:bg-brand-600 transition-colors">
               S
             </div>

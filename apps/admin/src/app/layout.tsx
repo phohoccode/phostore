@@ -18,9 +18,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  applicationName: 'PhoStore Admin',
-  title: 'PhoStore AutoSales — Hệ thống Quản trị Bán hàng',
-  description: 'Giao diện quản trị hệ thống bot bán hàng tự động PhoStore qua Telegram',
+  applicationName: 'PhoStore',
+  title: 'PhoStore — Cửa hàng trực tuyến',
+  description: 'Cửa hàng trực tuyến PhoStore',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,

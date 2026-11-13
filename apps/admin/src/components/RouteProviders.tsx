@@ -8,7 +8,11 @@ import { PwaNetworkBanner } from '@/components/PwaNetworkBanner';
 
 export function RouteProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname?.startsWith('/customer/')) return <>{children}</>;
+  // Admin providers are scoped to the Admin surface and login flow. Customer
+  // pages must not inherit Admin auth state, badges, notifications, or PWA
+  // behavior while the storefront is built under the public root.
+  const isAdminRoute = pathname === '/admin' || pathname?.startsWith('/admin/');
+  if (!isAdminRoute && pathname !== '/login') return <>{children}</>;
   return (
     <AdminNotificationsProvider>
       <AdminToaster />

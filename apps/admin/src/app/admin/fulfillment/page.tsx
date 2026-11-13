@@ -118,7 +118,7 @@ function FulfillmentContent() {
     const nextStr = next.toString();
     const currStr = searchParams.toString();
     if (nextStr !== currStr) {
-      router.replace(nextStr ? `/fulfillment?${nextStr}` : '/fulfillment', { scroll: false });
+      router.replace(nextStr ? `/admin/fulfillment?${nextStr}` : '/admin/fulfillment', { scroll: false });
     }
   }, [
     activeTab,
@@ -335,7 +335,7 @@ function FulfillmentContent() {
               onClick={() => {
                 setDeepLinkNotice(null);
                 setSearchQuery('');
-                router.replace('/fulfillment', { scroll: false });
+                router.replace('/admin/fulfillment', { scroll: false });
               }}
               className="font-semibold text-amber-800 hover:underline shrink-0"
             >

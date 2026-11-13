@@ -297,7 +297,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                     <div className="flex flex-wrap items-center gap-3">
                       {payment.orderCode && (
                         <Link
-                          href={`/orders?order=${encodeURIComponent(payment.orderCode)}`}
+                          href={`/admin/orders?order=${encodeURIComponent(payment.orderCode)}`}
                           onClick={onClose}
                           className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
                         >
@@ -308,7 +308,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                       )}
                       {payment.orderCode && (isPaid || showReviewAlert) && (
                         <Link
-                          href={`/fulfillment?order=${encodeURIComponent(payment.orderCode)}`}
+                          href={`/admin/fulfillment?order=${encodeURIComponent(payment.orderCode)}`}
                           onClick={onClose}
                           className="text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 hover:underline"
                         >
