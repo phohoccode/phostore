@@ -9,6 +9,7 @@ import { ProductGridSkeleton } from './catalog-skeletons';
 interface ProductGridProps {
   products: PublicCatalogProduct[];
   isLoading?: boolean;
+  isFetching?: boolean;
   error?: string | null;
   onRetry?: () => void;
   emptyTitle?: string;
@@ -18,16 +19,17 @@ interface ProductGridProps {
 export function ProductGrid({
   products,
   isLoading,
+  isFetching,
   error,
   onRetry,
   emptyTitle = 'Không tìm thấy sản phẩm',
   emptyDescription = 'Hiện tại chưa có sản phẩm nào phù hợp với bộ lọc đã chọn.',
 }: ProductGridProps) {
-  if (isLoading) {
+  if (isLoading && products.length === 0) {
     return <ProductGridSkeleton count={8} />;
   }
 
-  if (error) {
+  if (error && products.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-3xl border border-red-200 bg-red-50/70 p-8 text-center sm:p-12">
         <AlertCircle className="h-10 w-10 text-red-500" />
@@ -62,7 +64,11 @@ export function ProductGrid({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+    <div
+      className={`grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 transition-opacity duration-200 ${
+        isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
+      }`}
+    >
       {products.map((product) => (
         <ProductCard key={product.id || product.slug} product={product} />
       ))}

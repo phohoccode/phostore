@@ -36,6 +36,7 @@ import {
   type CustomerOrderFilters,
   type CustomerConnectionsData,
 } from '@/lib/customer-dashboard-client';
+import { customerPurchasesQueryCache, createQueryKey } from '@/lib/query-cache';
 
 const STATUS_FILTER_OPTIONS = [
   { value: '', label: 'Tất cả trạng thái' },
@@ -46,23 +47,31 @@ const STATUS_FILTER_OPTIONS = [
 ];
 
 export default function PurchasesPage() {
-  const [items, setItems] = useState<CustomerOrderItem[]>([]);
+  const initialKey = createQueryKey('customer_purchases', {
+    page: 1,
+    limit: 10,
+  });
+  const cachedInitial = customerPurchasesQueryCache.get(initialKey);
+
+  const [items, setItems] = useState<CustomerOrderItem[]>(() => cachedInitial?.data ?? []);
   const [page, setPage] = useState<number>(1);
   const [limit] = useState<number>(10);
-  const [total, setTotal] = useState<number>(0);
-  const [hasNext, setHasNext] = useState<boolean>(false);
+  const [total, setTotal] = useState<number>(() => cachedInitial?.total ?? 0);
+  const [hasNext, setHasNext] = useState<boolean>(() => (cachedInitial?.total ?? 0) > 10);
 
   const [selectedChannel, setSelectedChannel] = useState<'ALL' | 'WEBSITE' | 'TELEGRAM_QR'>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedInitial);
+  const [isFetching, setIsFetching] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<{ code: string; message: string } | null>(null);
 
   const [connections, setConnections] = useState<CustomerConnectionsData | null>(null);
+  const purchaseRequestIdRef = React.useRef(0);
 
   // Check Telegram link status
   useEffect(() => {
@@ -79,9 +88,48 @@ export default function PurchasesPage() {
     };
   }, []);
 
+  const switchChannel = (channel: 'ALL' | 'WEBSITE' | 'TELEGRAM_QR') => {
+    setSelectedChannel(channel);
+    setPage(1);
+    const nextKey = createQueryKey('customer_purchases', {
+      page: 1,
+      limit,
+      channel: channel !== 'ALL' ? channel : undefined,
+      status: selectedStatus || undefined,
+    });
+    const cached = customerPurchasesQueryCache.get(nextKey);
+    if (cached) {
+      setItems(cached.data);
+      setTotal(cached.total ?? cached.data.length);
+      setHasNext((cached.total ?? cached.data.length) > limit);
+      setIsLoading(false);
+    }
+  };
+
   const loadPurchases = useCallback(
-    async (targetPage: number) => {
-      setIsLoading(true);
+    async (targetPage: number, options?: { forceRefresh?: boolean }) => {
+      const currentRequestId = ++purchaseRequestIdRef.current;
+      const queryKey = createQueryKey('customer_purchases', {
+        page: targetPage,
+        limit,
+        channel: selectedChannel !== 'ALL' ? selectedChannel : undefined,
+        status: selectedStatus || undefined,
+      });
+
+      const cached = customerPurchasesQueryCache.get(queryKey);
+      if (cached && !options?.forceRefresh) {
+        setItems(cached.data);
+        setPage(targetPage);
+        setTotal(cached.total ?? cached.data.length);
+        setHasNext((cached.total ?? cached.data.length) > targetPage * limit);
+        setIsLoading(false);
+        return;
+      }
+
+      if (items.length === 0) {
+        setIsLoading(true);
+      }
+      setIsFetching(true);
       setError(null);
       setDownloadError(null);
       try {
@@ -97,21 +145,29 @@ export default function PurchasesPage() {
         }
 
         const res = await fetchCustomerOrders(filters);
+        if (currentRequestId !== purchaseRequestIdRef.current) return;
+
+        customerPurchasesQueryCache.set(queryKey, res.items, res.total);
         setItems(res.items);
         setPage(res.page);
         setTotal(res.total);
         setHasNext(res.hasNext);
+        setIsLoading(false);
       } catch (err) {
+        if (currentRequestId !== purchaseRequestIdRef.current) return;
         setError(
           err instanceof Error
             ? err.message
             : 'Không thể tải danh sách sản phẩm đã mua. Vui lòng thử lại.',
         );
-      } finally {
         setIsLoading(false);
+      } finally {
+        if (currentRequestId === purchaseRequestIdRef.current) {
+          setIsFetching(false);
+        }
       }
     },
-    [limit, selectedChannel, selectedStatus],
+    [limit, selectedChannel, selectedStatus, items.length],
   );
 
   useEffect(() => {
@@ -188,7 +244,7 @@ export default function PurchasesPage() {
             <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 self-start sm:self-auto">
               <button
                 type="button"
-                onClick={() => setSelectedChannel('ALL')}
+                onClick={() => switchChannel('ALL')}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   selectedChannel === 'ALL'
                     ? 'bg-white text-slate-900 shadow-2xs'
@@ -199,7 +255,7 @@ export default function PurchasesPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedChannel('WEBSITE')}
+                onClick={() => switchChannel('WEBSITE')}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   selectedChannel === 'WEBSITE'
                     ? 'bg-white text-emerald-700 shadow-2xs'
@@ -210,7 +266,7 @@ export default function PurchasesPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setSelectedChannel('TELEGRAM_QR')}
+                onClick={() => switchChannel('TELEGRAM_QR')}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   selectedChannel === 'TELEGRAM_QR'
                     ? 'bg-white text-[#2AABEE] shadow-2xs'
@@ -268,17 +324,17 @@ export default function PurchasesPage() {
             </div>
             <button
               type="button"
-              onClick={() => void loadPurchases(page)}
-              disabled={isLoading}
+              onClick={() => void loadPurchases(page, { forceRefresh: true })}
+              disabled={isLoading || isFetching}
               className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
               title="Làm mới danh sách"
             >
-              <RotateCcw className={`h-3 w-3 ${isLoading ? 'animate-spin' : ''}`} />
+              <RotateCcw className={`h-3 w-3 ${isFetching ? 'animate-spin' : ''}`} />
               <span>Làm mới</span>
             </button>
           </div>
 
-          {isLoading ? (
+          {isLoading && items.length === 0 ? (
             <div className="divide-y divide-slate-100 animate-pulse">
               {[1, 2, 3, 4].map((i) => (
                 <div
@@ -309,7 +365,7 @@ export default function PurchasesPage() {
               <p className="mt-1 text-xs text-rose-600 max-w-md">{error}</p>
               <button
                 type="button"
-                onClick={() => void loadPurchases(page)}
+                onClick={() => void loadPurchases(page, { forceRefresh: true })}
                 className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 transition"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -336,7 +392,11 @@ export default function PurchasesPage() {
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div
+              className={`divide-y divide-slate-100 transition-opacity duration-200 ${
+                isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
+              }`}
+            >
               {displayedItems.map((item) => {
                 const channelMeta = getChannelMeta(item.salesChannel);
                 const statusMeta = getOrderStatusBadgeStyle(item.state);
@@ -462,7 +522,7 @@ export default function PurchasesPage() {
           )}
 
           {/* Pagination Controls */}
-          {!isLoading && total > limit && (
+          {total > limit && (
             <div className="flex items-center justify-between border-t border-slate-100 pt-4">
               <span className="text-xs text-slate-500">
                 Trang <strong className="text-slate-800">{page}</strong> / {Math.ceil(total / limit)}
@@ -471,8 +531,8 @@ export default function PurchasesPage() {
                 <button
                   type="button"
                   onClick={() => void loadPurchases(page - 1)}
-                  disabled={page <= 1}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition"
+                  disabled={page <= 1 || isFetching}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>Trang trước</span>
@@ -480,8 +540,8 @@ export default function PurchasesPage() {
                 <button
                   type="button"
                   onClick={() => void loadPurchases(page + 1)}
-                  disabled={!hasNext}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 transition"
+                  disabled={!hasNext || isFetching}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <span>Trang sau</span>
                   <ChevronRight className="h-3.5 w-3.5" />

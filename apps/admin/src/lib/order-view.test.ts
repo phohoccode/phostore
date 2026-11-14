@@ -279,6 +279,10 @@ test('orderView maps WEBSITE channel and handles null paidAt without defaulting 
     payosOrderCode: null,
     safePaymentRef: null,
     safeReasonCode: null,
+    allowedActions: {
+      canRetryDelivery: false,
+      canManualReview: false,
+    },
     timeline: [],
   };
 

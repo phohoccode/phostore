@@ -16,6 +16,7 @@ import {
   type CatalogSortOption,
 } from '@/lib/catalog-client';
 import { ChevronLeft, ChevronRight, Layers, ArrowLeft } from 'lucide-react';
+import { catalogProductsQueryCache, createQueryKey } from '@/lib/query-cache';
 
 export default function CatalogProductsPage() {
   const router = useRouter();
@@ -29,16 +30,28 @@ export default function CatalogProductsPage() {
   const sortParam = (searchParams.get('sort') as CatalogSortOption) || 'newest';
   const pageParam = parseInt(searchParams.get('page') || '1', 10);
 
+  const initialKey = createQueryKey('catalog', {
+    q: qParam || undefined,
+    category: categoryParam || undefined,
+    availability: availabilityParam || undefined,
+    sort: sortParam,
+    page: pageParam > 0 ? pageParam : 1,
+    limit: 24,
+  });
+  const cachedInitial = catalogProductsQueryCache.get(initialKey);
+
   const [categories, setCategories] = useState<PublicCatalogCategory[]>([]);
-  const [products, setProducts] = useState<PublicCatalogProduct[]>([]);
+  const [products, setProducts] = useState<PublicCatalogProduct[]>(() => cachedInitial?.data ?? []);
   const [page, setPage] = useState<number>(pageParam > 0 ? pageParam : 1);
   const [limit] = useState<number>(24);
-  const [total, setTotal] = useState<number>(0);
-  const [hasNext, setHasNext] = useState<boolean>(false);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [total, setTotal] = useState<number>(() => cachedInitial?.total ?? 0);
+  const [hasNext, setHasNext] = useState<boolean>(() => (cachedInitial?.total ?? 0) > 24);
+  const [isLoading, setIsLoading] = useState<boolean>(() => !cachedInitial);
+  const [isFetching, setIsFetching] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const catalogRequestIdRef = useRef<number>(0);
 
   // Update URL search parameters without triggering a full page reload
   const updateUrlParams = useCallback(
@@ -72,46 +85,79 @@ export default function CatalogProductsPage() {
     };
   }, []);
 
-  // Fetch products with abort handling
-  const loadProducts = useCallback(async () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      const res = await fetchCatalogProducts(
-        {
-          q: qParam || undefined,
-          category: categoryParam || undefined,
-          availability: availabilityParam || undefined,
-          sort: sortParam,
-          page,
-          limit,
-        },
-        controller.signal,
-      );
-
-      setProducts(res.items);
-      setTotal(res.total);
-      setHasNext(res.hasNext);
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        return; // aborted by new request
+  // Fetch products with abort handling and query caching
+  const loadProducts = useCallback(
+    async (options?: { forceRefresh?: boolean }) => {
+      const currentRequestId = ++catalogRequestIdRef.current;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
       }
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Không thể tải danh sách sản phẩm. Vui lòng kiểm tra lại kết nối.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [qParam, categoryParam, availabilityParam, sortParam, page, limit]);
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      const queryKey = createQueryKey('catalog', {
+        q: qParam || undefined,
+        category: categoryParam || undefined,
+        availability: availabilityParam || undefined,
+        sort: sortParam,
+        page,
+        limit,
+      });
+
+      const cached = catalogProductsQueryCache.get(queryKey);
+      if (cached && !options?.forceRefresh) {
+        setProducts(cached.data);
+        setTotal(cached.total ?? cached.data.length);
+        setHasNext((cached.total ?? cached.data.length) > page * limit);
+        setIsLoading(false);
+        return;
+      }
+
+      if (products.length === 0) {
+        setIsLoading(true);
+      }
+      setIsFetching(true);
+      setError(null);
+
+      try {
+        const res = await fetchCatalogProducts(
+          {
+            q: qParam || undefined,
+            category: categoryParam || undefined,
+            availability: availabilityParam || undefined,
+            sort: sortParam,
+            page,
+            limit,
+          },
+          controller.signal,
+        );
+
+        if (currentRequestId !== catalogRequestIdRef.current) return;
+
+        catalogProductsQueryCache.set(queryKey, res.items, res.total);
+        setProducts(res.items);
+        setTotal(res.total);
+        setHasNext(res.hasNext);
+        setIsLoading(false);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return; // aborted by new request
+        }
+        if (currentRequestId !== catalogRequestIdRef.current) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải danh sách sản phẩm. Vui lòng kiểm tra lại kết nối.',
+        );
+        setIsLoading(false);
+      } finally {
+        if (currentRequestId === catalogRequestIdRef.current) {
+          setIsFetching(false);
+        }
+      }
+    },
+    [qParam, categoryParam, availabilityParam, sortParam, page, limit, products.length],
+  );
 
   useEffect(() => {
     void loadProducts();
@@ -197,8 +243,9 @@ export default function CatalogProductsPage() {
             <ProductGrid
               products={products}
               isLoading={isLoading}
+              isFetching={isFetching}
               error={error}
-              onRetry={() => void loadProducts()}
+              onRetry={() => void loadProducts({ forceRefresh: true })}
               emptyTitle="Không có sản phẩm nào phù hợp"
               emptyDescription={
                 qParam || categoryParam || availabilityParam
@@ -220,7 +267,7 @@ export default function CatalogProductsPage() {
                 <button
                   type="button"
                   onClick={() => handlePageChange(page - 1)}
-                  disabled={page <= 1 || isLoading}
+                  disabled={page <= 1 || isFetching}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -229,7 +276,7 @@ export default function CatalogProductsPage() {
                 <button
                   type="button"
                   onClick={() => handlePageChange(page + 1)}
-                  disabled={(!hasNext && page >= totalPages) || isLoading}
+                  disabled={(!hasNext && page >= totalPages) || isFetching}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <span>Trang sau</span>

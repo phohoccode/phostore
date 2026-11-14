@@ -28,6 +28,7 @@ export type ChannelFilterOption = 'ALL' | 'WEBSITE' | 'TELEGRAM_QR' | 'TELEGRAM_
 interface OrdersTableProps {
   orders: AdminOrder[];
   isLoading?: boolean;
+  isFetching?: boolean;
   onSelectOrder: (order: AdminOrder) => void;
   initialFilter?: string;
   searchValue?: string;
@@ -47,6 +48,7 @@ interface OrdersTableProps {
 export function OrdersTable({
   orders,
   isLoading,
+  isFetching = false,
   onSelectOrder,
   initialFilter = 'ALL',
   searchValue,
@@ -298,9 +300,9 @@ export function OrdersTable({
       </div>
 
       {/* Main Content: Desktop Table & Mobile Cards */}
-      {isLoading ? (
+      {isLoading && sortedOrders.length === 0 ? (
         <OrdersTableSkeleton rows={8} />
-      ) : sortedOrders.length === 0 ? (
+      ) : !isLoading && sortedOrders.length === 0 ? (
         <EmptyState
           title={
             !debouncedSearch && (statusFilter === 'ATTENTION' || statusFilter === 'RECONCILING')
@@ -324,7 +326,7 @@ export function OrdersTable({
           }}
         />
       ) : (
-        <>
+        <div className={`space-y-4 transition-opacity duration-200 ${isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}>
           {/* Desktop Table View */}
           <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
             <div className="overflow-x-auto">
@@ -552,7 +554,7 @@ export function OrdersTable({
 
             {pagination && <TablePagination {...pagination} variant="standalone" />}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

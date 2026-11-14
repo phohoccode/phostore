@@ -34,6 +34,7 @@ import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { fulfillmentView } from '@/lib/order-view';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { fulfillmentQueryCache, createQueryKey } from '@/lib/query-cache';
 
 const VALID_FULFILLMENT_STATUSES = new Set<string>([
   'ALL',
@@ -72,12 +73,21 @@ function FulfillmentContent() {
   const searchParam = searchParams.get('search') ?? '';
   const pageParam = parsePositiveInt(searchParams.get('page'), 1);
 
-  const [isLoading, setIsLoading] = useState(true);
+  const initialKey = createQueryKey('fulfillment', {
+    tab: tabParam,
+    status: tabParam === 'all' && statusParam !== 'ALL' ? statusParam : undefined,
+    search: (searchParam || orderParam).trim() || undefined,
+    page: pageParam,
+  });
+  const cachedInitial = fulfillmentQueryCache.get(initialKey);
+
+  const [isLoading, setIsLoading] = useState(() => !cachedInitial);
+  const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
 
-  const [rows, setRows] = useState<FulfillmentUiRow[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [rows, setRows] = useState<FulfillmentUiRow[]>(() => cachedInitial?.data ?? []);
+  const [totalCount, setTotalCount] = useState<number>(() => cachedInitial?.total ?? 0);
   const [metrics, setMetrics] = useState<FulfillmentMetrics | null>(null);
   const [health, setHealth] = useState<FulfillmentHealth | null>(null);
 
@@ -90,9 +100,10 @@ function FulfillmentContent() {
   const [currentPage, setCurrentPage] = useState(pageParam);
   const pageSize = 15;
 
-  const hasLoadedFulfillmentRef = useRef(false);
+  const hasLoadedFulfillmentRef = useRef(Boolean(cachedInitial));
   const previousSearchRef = useRef(debouncedSearchQuery);
   const listRequestRef = useRef<AbortController | null>(null);
+  const fulfillmentRequestIdRef = useRef(0);
   const detailRequestRef = useRef(0);
   const handledDeepLinkRef = useRef<string>('');
 
@@ -132,7 +143,8 @@ function FulfillmentContent() {
   ]);
 
   const fetchFulfillments = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, options?: { forceRefresh?: boolean }) => {
+      const currentRequestId = ++fulfillmentRequestIdRef.current;
       listRequestRef.current?.abort();
       const controller = new AbortController();
       listRequestRef.current = controller;
@@ -140,7 +152,26 @@ function FulfillmentContent() {
         ? AbortSignal.any([signal, controller.signal])
         : controller.signal;
 
-      setIsLoading(true);
+      const queryKey = createQueryKey('fulfillment', {
+        tab: activeTab,
+        status: activeTab === 'all' && statusFilter !== 'ALL' ? statusFilter : undefined,
+        search: debouncedSearchQuery.trim() || undefined,
+        page: currentPage,
+      });
+
+      const cached = fulfillmentQueryCache.get(queryKey);
+      if (cached && !options?.forceRefresh) {
+        setRows(cached.data);
+        setTotalCount(cached.total ?? cached.data.length);
+        setIsLoading(false);
+        hasLoadedFulfillmentRef.current = true;
+        return;
+      }
+
+      if (rows.length === 0) {
+        setIsLoading(true);
+      }
+      setIsFetching(true);
       setError(null);
       try {
         const [pageRes, metricsRes, healthRes] = await Promise.all([
@@ -166,9 +197,12 @@ function FulfillmentContent() {
           dataProvider.getFulfillmentHealth({ signal: requestSignal }),
         ]);
 
-        if (requestSignal.aborted) return;
+        if (requestSignal.aborted || currentRequestId !== fulfillmentRequestIdRef.current) return;
 
-        setRows(pageRes.items.map(fulfillmentView));
+        const mappedRows = pageRes.items.map(fulfillmentView);
+        fulfillmentQueryCache.set(queryKey, mappedRows, pageRes.total);
+
+        setRows(mappedRows);
         setTotalCount(pageRes.total);
         hasLoadedFulfillmentRef.current = true;
         setMetrics(metricsRes);
@@ -176,10 +210,14 @@ function FulfillmentContent() {
         setHealth(healthRes);
         setIsLoading(false);
       } catch (err: unknown) {
-        if (requestSignal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (requestSignal.aborted || currentRequestId !== fulfillmentRequestIdRef.current || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         setError(friendlyError(err));
         setIsLoading(false);
+      } finally {
+        if (listRequestRef.current === controller && currentRequestId === fulfillmentRequestIdRef.current) {
+          setIsFetching(false);
+        }
       }
     },
     [
@@ -189,6 +227,7 @@ function FulfillmentContent() {
       pageSize,
       statusFilter,
       debouncedSearchQuery,
+      rows.length,
       handleAuthError,
       updateBadges,
     ],
@@ -313,14 +352,14 @@ function FulfillmentContent() {
             <button
               type="button"
               onClick={() => {
-                void fetchFulfillments();
+                void fetchFulfillments(undefined, { forceRefresh: true });
                 void refreshBadges({ force: true });
               }}
-              disabled={isLoading}
+              disabled={isLoading || isFetching}
               className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
               />
               <span>Làm mới</span>
             </button>
@@ -421,6 +460,18 @@ function FulfillmentContent() {
                     onClick={() => {
                       setActiveTab('all');
                       setCurrentPage(1);
+                      const nextKey = createQueryKey('fulfillment', {
+                        tab: 'all',
+                        status: statusFilter !== 'ALL' ? statusFilter : undefined,
+                        search: debouncedSearchQuery.trim() || undefined,
+                        page: 1,
+                      });
+                      const cached = fulfillmentQueryCache.get(nextKey);
+                      if (cached) {
+                        setRows(cached.data);
+                        setTotalCount(cached.total ?? cached.data.length);
+                        setIsLoading(false);
+                      }
                     }}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === 'all'
@@ -435,6 +486,17 @@ function FulfillmentContent() {
                     onClick={() => {
                       setActiveTab('reconciliation');
                       setCurrentPage(1);
+                      const nextKey = createQueryKey('fulfillment', {
+                        tab: 'reconciliation',
+                        search: debouncedSearchQuery.trim() || undefined,
+                        page: 1,
+                      });
+                      const cached = fulfillmentQueryCache.get(nextKey);
+                      if (cached) {
+                        setRows(cached.data);
+                        setTotalCount(cached.total ?? cached.data.length);
+                        setIsLoading(false);
+                      }
                     }}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
@@ -503,13 +565,13 @@ function FulfillmentContent() {
               </div>
             </div>
 
-            {isLoading ? (
+            {isLoading && rows.length === 0 ? (
               <FulfillmentTableSkeleton rows={8} />
             ) : error ? (
               <ErrorState
                 title="Lỗi tải dữ liệu thực hiện đơn"
                 description={error}
-                onRetry={() => fetchFulfillments()}
+                onRetry={() => fetchFulfillments(undefined, { forceRefresh: true })}
               />
             ) : rows.length === 0 ? (
               <EmptyState
@@ -526,7 +588,11 @@ function FulfillmentContent() {
                 }}
               />
             ) : (
-              <div className="rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden">
+              <div
+                className={`rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden transition-opacity duration-200 ${
+                  isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
+                }`}
+              >
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left border-collapse text-xs">
                     <thead>
@@ -622,8 +688,9 @@ function FulfillmentContent() {
             onClose={() => setIsDrawerOpen(false)}
             onRetryDetail={(id) => loadDetailById(id, selectedRow)}
             onFulfillmentUpdated={async (id) => {
+              fulfillmentQueryCache.clear();
               await Promise.allSettled([
-                fetchFulfillments(),
+                fetchFulfillments(undefined, { forceRefresh: true }),
                 refreshBadges({ force: true }),
                 loadDetailById(id, selectedRow),
               ]);

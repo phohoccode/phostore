@@ -32,6 +32,7 @@ import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { mapPaymentsSummary, paymentView } from '@/lib/order-view';
+import { paymentsQueryCache, createQueryKey } from '@/lib/query-cache';
 
 const VALID_PAYMENT_FILTERS = new Set<string>([
   'ALL',
@@ -68,12 +69,21 @@ function PaymentsContent() {
   const pageParam = parsePositiveInt(searchParams.get('page'), 1);
   const orderParam = searchParams.get('order')?.trim() || '';
 
-  const [isLoading, setIsLoading] = useState(true);
+  const initialKey = createQueryKey('payments', {
+    tab: tabParam,
+    status: tabParam === 'all' && statusParam !== 'ALL' ? statusParam : undefined,
+    search: (searchParam || orderParam).trim() || undefined,
+    page: pageParam,
+  });
+  const cachedInitial = paymentsQueryCache.get(initialKey);
+
+  const [isLoading, setIsLoading] = useState(() => !cachedInitial);
+  const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
 
-  const [payments, setPayments] = useState<AdminPayment[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [payments, setPayments] = useState<AdminPayment[]>(() => cachedInitial?.data ?? []);
+  const [totalCount, setTotalCount] = useState<number>(() => cachedInitial?.total ?? 0);
   const [summary, setSummary] = useState<PaymentsSummary | null>(null);
   const [healthMode, setHealthMode] = useState<'DISABLED' | 'TEST' | 'LIVE' | null>(null);
 
@@ -86,9 +96,10 @@ function PaymentsContent() {
   const [currentPage, setCurrentPage] = useState(pageParam);
   const pageSize = 15;
 
-  const hasLoadedPaymentsRef = useRef(false);
+  const hasLoadedPaymentsRef = useRef(Boolean(cachedInitial));
   const previousSearchRef = useRef(debouncedSearchQuery);
   const listRequestRef = useRef<AbortController | null>(null);
+  const paymentRequestIdRef = useRef(0);
   const detailRequestRef = useRef(0);
   const handledDeepLinkRef = useRef<string>('');
 
@@ -118,7 +129,8 @@ function PaymentsContent() {
   }, [activeTab, statusFilter, debouncedSearchQuery, currentPage, orderParam, router, searchParams]);
 
   const fetchPayments = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, options?: { forceRefresh?: boolean }) => {
+      const currentRequestId = ++paymentRequestIdRef.current;
       listRequestRef.current?.abort();
       const controller = new AbortController();
       listRequestRef.current = controller;
@@ -126,7 +138,26 @@ function PaymentsContent() {
         ? AbortSignal.any([signal, controller.signal])
         : controller.signal;
 
-      setIsLoading(true);
+      const queryKey = createQueryKey('payments', {
+        tab: activeTab,
+        status: activeTab === 'all' && statusFilter !== 'ALL' ? statusFilter : undefined,
+        search: debouncedSearchQuery.trim() || undefined,
+        page: currentPage,
+      });
+
+      const cached = paymentsQueryCache.get(queryKey);
+      if (cached && !options?.forceRefresh) {
+        setPayments(cached.data);
+        setTotalCount(cached.total ?? cached.data.length);
+        setIsLoading(false);
+        hasLoadedPaymentsRef.current = true;
+        return;
+      }
+
+      if (payments.length === 0) {
+        setIsLoading(true);
+      }
+      setIsFetching(true);
       setError(null);
       try {
         const [pageRes, metricsRes, healthRes] = await Promise.all([
@@ -152,9 +183,12 @@ function PaymentsContent() {
           dataProvider.getPaymentHealth({ signal: requestSignal }),
         ]);
 
-        if (requestSignal.aborted) return;
+        if (requestSignal.aborted || currentRequestId !== paymentRequestIdRef.current) return;
 
-        setPayments(pageRes.items.map(paymentView));
+        const mappedPayments = pageRes.items.map(paymentView);
+        paymentsQueryCache.set(queryKey, mappedPayments, pageRes.total);
+
+        setPayments(mappedPayments);
         setTotalCount(pageRes.total);
         hasLoadedPaymentsRef.current = true;
         const mappedSummary = mapPaymentsSummary(metricsRes);
@@ -163,10 +197,14 @@ function PaymentsContent() {
         setHealthMode(healthRes.mode);
         setIsLoading(false);
       } catch (err: unknown) {
-        if (requestSignal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (requestSignal.aborted || currentRequestId !== paymentRequestIdRef.current || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         setError(friendlyError(err));
         setIsLoading(false);
+      } finally {
+        if (listRequestRef.current === controller && currentRequestId === paymentRequestIdRef.current) {
+          setIsFetching(false);
+        }
       }
     },
     [
@@ -176,6 +214,7 @@ function PaymentsContent() {
       statusFilter,
       activeTab,
       debouncedSearchQuery,
+      payments.length,
       handleAuthError,
       updateBadges,
     ],
@@ -266,14 +305,14 @@ function PaymentsContent() {
             <button
               type="button"
               onClick={() => {
-                void fetchPayments();
+                void fetchPayments(undefined, { forceRefresh: true });
                 void refreshBadges({ force: true });
               }}
-              disabled={isLoading}
+              disabled={isLoading || isFetching}
               className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
               />
               <span>Làm mới</span>
             </button>
@@ -366,6 +405,18 @@ function PaymentsContent() {
                     onClick={() => {
                       setActiveTab('all');
                       setCurrentPage(1);
+                      const nextKey = createQueryKey('payments', {
+                        tab: 'all',
+                        status: statusFilter !== 'ALL' ? statusFilter : undefined,
+                        search: debouncedSearchQuery.trim() || undefined,
+                        page: 1,
+                      });
+                      const cached = paymentsQueryCache.get(nextKey);
+                      if (cached) {
+                        setPayments(cached.data);
+                        setTotalCount(cached.total ?? cached.data.length);
+                        setIsLoading(false);
+                      }
                     }}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === 'all'
@@ -380,6 +431,17 @@ function PaymentsContent() {
                     onClick={() => {
                       setActiveTab('reconciliation');
                       setCurrentPage(1);
+                      const nextKey = createQueryKey('payments', {
+                        tab: 'reconciliation',
+                        search: debouncedSearchQuery.trim() || undefined,
+                        page: 1,
+                      });
+                      const cached = paymentsQueryCache.get(nextKey);
+                      if (cached) {
+                        setPayments(cached.data);
+                        setTotalCount(cached.total ?? cached.data.length);
+                        setIsLoading(false);
+                      }
                     }}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
@@ -445,13 +507,13 @@ function PaymentsContent() {
               </div>
             </div>
 
-            {isLoading ? (
+            {isLoading && payments.length === 0 ? (
               <PaymentsTableSkeleton rows={8} />
             ) : error ? (
               <ErrorState
                 title="Lỗi tải dữ liệu thanh toán"
                 description={error}
-                onRetry={() => fetchPayments()}
+                onRetry={() => fetchPayments(undefined, { forceRefresh: true })}
               />
             ) : payments.length === 0 ? (
               <EmptyState
@@ -470,7 +532,11 @@ function PaymentsContent() {
                 }}
               />
             ) : (
-              <div className="rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden">
+              <div
+                className={`rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden transition-opacity duration-200 ${
+                  isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
+                }`}
+              >
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[700px] text-left border-collapse text-xs">
                     <thead>

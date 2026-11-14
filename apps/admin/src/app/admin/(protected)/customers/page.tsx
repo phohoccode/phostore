@@ -23,33 +23,69 @@ import { AdminCustomer } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { customersQueryCache, createQueryKey } from '@/lib/query-cache';
 
 export default function CustomersPage() {
   const { handleAuthError } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
   const { refreshBadges } = useAdminBadges();
 
-  const [customers, setCustomers] = useState<AdminCustomer[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const initialKey = createQueryKey('customers', {
+    page: 1,
+    limit: 25,
+  });
+  const cachedInitial = customersQueryCache.get(initialKey);
+
+  const [customers, setCustomers] = useState<AdminCustomer[]>(() => cachedInitial?.data ?? []);
+  const [totalCount, setTotalCount] = useState<number>(() => cachedInitial?.total ?? 0);
   const [page, setPage] = useState(1);
   const limit = 25;
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search);
 
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => !cachedInitial);
+  const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedCustomer, setSelectedCustomer] = useState<AdminCustomer | null>(null);
   const [customerDetail, setCustomerDetail] = useState<Awaited<
     ReturnType<typeof dataProvider.getCustomer>
   > | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const hasLoadedCustomersRef = React.useRef(false);
+  const hasLoadedCustomersRef = React.useRef(Boolean(cachedInitial));
   const previousSearchRef = React.useRef(debouncedSearch);
+  const listRequestRef = React.useRef<AbortController | null>(null);
+  const customerRequestIdRef = React.useRef(0);
   const detailRequestRef = React.useRef(0);
 
   const fetchCustomers = useCallback(
-    async (signal?: AbortSignal) => {
-      setIsLoading(true);
+    async (signal?: AbortSignal, options?: { forceRefresh?: boolean }) => {
+      const currentRequestId = ++customerRequestIdRef.current;
+      listRequestRef.current?.abort();
+      const controller = new AbortController();
+      listRequestRef.current = controller;
+      const requestSignal = signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal;
+
+      const queryKey = createQueryKey('customers', {
+        page,
+        limit,
+        search: debouncedSearch.trim() || undefined,
+      });
+
+      const cached = customersQueryCache.get(queryKey);
+      if (cached && !options?.forceRefresh) {
+        setCustomers(cached.data);
+        setTotalCount(cached.total ?? cached.data.length);
+        setIsLoading(false);
+        hasLoadedCustomersRef.current = true;
+        return;
+      }
+
+      if (customers.length === 0) {
+        setIsLoading(true);
+      }
+      setIsFetching(true);
       setError(null);
       try {
         const res = await dataProvider.getCustomers(
@@ -58,8 +94,10 @@ export default function CustomersPage() {
             limit,
             search: debouncedSearch.trim() || undefined,
           },
-          { signal },
+          { signal: requestSignal },
         );
+
+        if (requestSignal.aborted || currentRequestId !== customerRequestIdRef.current) return;
 
         const mapped: AdminCustomer[] = res.items.map((c) => ({
           id: c.customerRef,
@@ -75,21 +113,25 @@ export default function CustomersPage() {
           status: 'ACTIVE',
         }));
 
-        if (signal?.aborted) return;
+        customersQueryCache.set(queryKey, mapped, res.total);
 
         setCustomers(mapped);
         setTotalCount(res.total);
         hasLoadedCustomersRef.current = true;
         setIsLoading(false);
       } catch (err: unknown) {
-        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (requestSignal.aborted || currentRequestId !== customerRequestIdRef.current || (err instanceof Error && err.name === 'AbortError')) return;
         if (handleAuthError(err)) return;
         const message = friendlyError(err);
         setError(message);
         setIsLoading(false);
+      } finally {
+        if (listRequestRef.current === controller && currentRequestId === customerRequestIdRef.current) {
+          setIsFetching(false);
+        }
       }
     },
-    [dataProvider, page, limit, debouncedSearch, handleAuthError],
+    [dataProvider, page, limit, debouncedSearch, customers.length, handleAuthError],
   );
 
   useEffect(() => {
@@ -140,14 +182,14 @@ export default function CustomersPage() {
             <button
               type="button"
               onClick={() => {
-                void fetchCustomers();
+                void fetchCustomers(undefined, { forceRefresh: true });
                 void refreshBadges({ force: true });
               }}
-              disabled={isLoading}
+              disabled={isLoading || isFetching}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
               />
               <span>Làm mới</span>
             </button>
@@ -183,13 +225,13 @@ export default function CustomersPage() {
         </div>
 
         {/* Loading / Error / Empty States */}
-        {isLoading && <CustomersLoadingSkeleton rows={8} />}
+        {isLoading && customers.length === 0 && <CustomersLoadingSkeleton rows={8} />}
 
         {!isLoading && error && (
           <ErrorState
             title="Không thể tải danh sách khách hàng"
             description={error}
-            onRetry={() => fetchCustomers()}
+            onRetry={() => fetchCustomers(undefined, { forceRefresh: true })}
           />
         )}
 
@@ -200,7 +242,7 @@ export default function CustomersPage() {
           />
         )}
 
-        {!isLoading && !error && customers.length > 0 && (
+        {customers.length > 0 && (
           <div className="space-y-4">
             {/* Quick Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -228,7 +270,11 @@ export default function CustomersPage() {
             </div>
 
             {/* Table */}
-            <div className="rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden">
+            <div
+              className={`rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden transition-opacity duration-200 ${
+                isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
+              }`}
+            >
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left border-collapse text-xs">
                 <thead>

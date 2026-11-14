@@ -34,6 +34,7 @@ import { OrderResolutionsTableSkeleton } from './LoadingSkeleton';
 interface OrderResolutionsTableProps {
   items: AdminOrderResolutionDto[];
   isLoading: boolean;
+  isFetching?: boolean;
   onSelectResolution: (item: AdminOrderResolutionDto) => void;
   pagination?: Omit<TablePaginationProps, 'variant'>;
 }
@@ -41,14 +42,17 @@ interface OrderResolutionsTableProps {
 export function OrderResolutionsTable({
   items,
   isLoading,
+  isFetching = false,
   onSelectResolution,
   pagination,
 }: OrderResolutionsTableProps) {
-  if (isLoading) {
+  // Skeleton only on initial load when there is genuinely no data yet
+  if (isLoading && items.length === 0) {
     return <OrderResolutionsTableSkeleton rows={5} />;
   }
 
-  if (items.length === 0) {
+  // Never render empty state while actively loading initial data
+  if (!isLoading && items.length === 0) {
     return (
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-subtle p-8 text-center">
         <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3">
@@ -63,7 +67,9 @@ export function OrderResolutionsTable({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-subtle overflow-hidden">
+    <div className={`bg-white rounded-2xl border border-slate-200/90 shadow-subtle overflow-hidden transition-opacity duration-200 ${
+      isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
+    }`}>
       {/* Desktop Table View */}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full min-w-[700px] text-left border-collapse">
