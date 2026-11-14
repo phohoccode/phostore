@@ -1,4 +1,5 @@
 import { getCustomerCsrfToken, fetchCustomerSession } from './customer-auth-client';
+import type { CustomerOrderPayment } from '@sumistore/contracts';
 
 export type CustomerOrderState =
   | 'PENDING_PAYMENT'
@@ -67,6 +68,7 @@ export interface CustomerOrderDetail extends CustomerOrderItem {
     delivered: boolean;
     accessEndpoint: string;
   };
+  payment?: CustomerOrderPayment | null;
 }
 
 export interface CustomerOrderDelivery {

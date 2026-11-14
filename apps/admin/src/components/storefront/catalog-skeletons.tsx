@@ -24,44 +24,25 @@ import {
  */
 export function ProductCardSkeleton() {
   return (
-    <article className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-subtle">
-      <div>
-        {/* Minimalist Studio Thumbnail */}
-        <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl bg-gradient-to-b from-slate-50 via-slate-100/60 to-slate-50/80 border border-slate-200/60 p-3 flex items-center justify-center">
-          {/* Subtle architectural mesh grid */}
-          <div
-            className="absolute inset-0 opacity-35 [mask-image:radial-gradient(ellipse_at_center,black_45%,transparent_85%)] pointer-events-none"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, #94a3b8 1px, transparent 1px), linear-gradient(to bottom, #94a3b8 1px, transparent 1px)',
-              backgroundSize: '18px 18px',
-            }}
-          />
-
-          {/* Floating Luxury Emblem (Static visual anchor) */}
-          <div className="relative flex flex-col items-center text-center select-none">
-            <div className="relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-white shadow-sm border border-slate-200/80">
-              <Package className="relative h-6 w-6 text-slate-400" strokeWidth={1.75} />
-            </div>
-            <span className="mt-2.5 inline-flex items-center gap-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-              <ShieldCheck className="h-3 w-3 text-slate-400" />
-              Bản quyền chính hãng
-            </span>
-          </div>
-
-          {/* Top-Left Category Tag Skeleton */}
-          <div className="absolute top-2.5 left-2.5 z-10">
-            <div className="h-5 w-20 rounded-full bg-slate-200/80 animate-pulse" />
-          </div>
-
-          {/* Top-Right Availability Badge Skeleton */}
-          <div className="absolute top-2.5 right-2.5 z-10">
-            <div className="h-5 w-18 rounded-full bg-slate-200/80 animate-pulse" />
-          </div>
+    <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-subtle">
+      {/* 1. Full-Bleed Thumbnail Skeleton (0 padding with card border) */}
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 border-b border-slate-100 flex items-center justify-center shrink-0">
+        <div className="flex flex-col items-center justify-center text-slate-300">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-200/80 animate-pulse" />
         </div>
 
-        {/* Dynamic Title & Description Skeleton */}
-        <div className="mt-3.5 space-y-1.5">
+        {/* Badges Skeleton */}
+        <div className="absolute top-3 left-3 z-10">
+          <div className="h-5 w-20 rounded-full bg-slate-200/80 animate-pulse" />
+        </div>
+        <div className="absolute top-3 right-3 z-10">
+          <div className="h-5 w-18 rounded-full bg-slate-200/80 animate-pulse" />
+        </div>
+      </div>
+
+      {/* 2. Content Body Skeleton (Padding applied strictly here) */}
+      <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+        <div className="space-y-1.5">
           <div className="space-y-1.5 animate-pulse">
             <div className="h-5 w-4/5 rounded bg-slate-200" />
             <div className="h-5 w-3/5 rounded bg-slate-200" />
@@ -72,23 +53,23 @@ export function ProductCardSkeleton() {
             <div className="h-3 w-4/5 rounded bg-slate-100" />
           </div>
         </div>
-      </div>
 
-      {/* Footer: Static Labels + Dynamic Price Skeleton */}
-      <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-end justify-between gap-3 relative z-10">
-        <div className="min-w-0">
-          <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-slate-400 block mb-0.5">
-            Giá niêm yết
-          </span>
-          <div className="h-6 w-24 rounded bg-slate-200 animate-pulse" />
-        </div>
+        {/* Footer: Static Labels + Dynamic Price Skeleton */}
+        <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-end justify-between gap-3 relative z-10">
+          <div className="min-w-0">
+            <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-slate-400 block mb-0.5">
+              Giá niêm yết
+            </span>
+            <div className="h-6 w-24 rounded bg-slate-200 animate-pulse" />
+          </div>
 
-        <div
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-3 py-1.5 text-xs font-semibold text-slate-400 shadow-sm shrink-0"
-          aria-hidden="true"
-        >
-          <span>Chi tiết</span>
-          <ArrowRight className="h-3.5 w-3.5 text-slate-300" />
+          <div
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-3 py-1.5 text-xs font-semibold text-slate-400 shadow-2xs shrink-0"
+            aria-hidden="true"
+          >
+            <span>Chi tiết</span>
+            <ArrowRight className="h-3.5 w-3.5 text-slate-300" />
+          </div>
         </div>
       </div>
     </article>
@@ -185,140 +166,102 @@ export function CatalogPageSkeleton() {
  */
 export function ProductDetailSkeleton() {
   return (
-    <div className="space-y-8">
-      {/* Breadcrumb Navigation - Static Root + Dynamic Skeleton End */}
-      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
-        <Link href="/" className="hover:text-slate-800 transition">
+    <div className="space-y-6 sm:space-y-8 font-sans">
+      {/* Breadcrumb Navigation - Compact */}
+      <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 overflow-x-auto scrollbar-none py-1">
+        <Link href="/" className="hover:text-slate-800 transition shrink-0">
           Trang chủ
         </Link>
         <span className="text-slate-300">/</span>
-        <Link href="/products" className="hover:text-slate-800 transition">
+        <Link href="/products" className="hover:text-slate-800 transition shrink-0">
           Sản phẩm
         </Link>
         <span className="text-slate-300">/</span>
-        <div className="h-4 w-32 rounded bg-slate-200 animate-pulse" />
+        <div className="h-4 w-32 rounded bg-slate-200 animate-pulse shrink-0" />
       </nav>
 
-      {/* Primary Product Card */}
-      <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-10 shadow-card">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
-          {/* Left Column: Visual Asset Display */}
-          <div className="lg:col-span-5 flex flex-col items-center">
-            <div className="relative aspect-square w-full rounded-2xl bg-gradient-to-br from-slate-50 via-slate-100 to-brand-50/40 border border-slate-200/80 p-6 flex flex-col items-center justify-center text-center shadow-xs">
-              <div className="absolute inset-0 bg-[radial-gradient(#10b981_1px,transparent_1px)] [background-size:16px_16px] opacity-20" />
+      {/* Primary Product Detail - Responsive 2-Column Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 items-start">
+        {/* Left Column: Visual Asset Display (Compact Mobile Height 180-220px) */}
+        <div className="lg:col-span-5 w-full">
+          <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:aspect-square max-h-[220px] sm:max-h-[280px] lg:max-h-none rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/80 shadow-2xs flex items-center justify-center">
+            <div className="flex flex-col items-center justify-center text-slate-300">
+              <div className="h-11 w-11 sm:h-12 sm:w-12 rounded-2xl bg-slate-200/80 animate-pulse mb-2" />
+              <div className="h-3 w-20 rounded bg-slate-200/80 animate-pulse" />
+            </div>
 
-              <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-white text-brand-600 shadow-md border border-slate-200/60 mb-4">
-                <Package className="h-10 w-10 text-slate-400" />
+            {/* Badges Skeleton */}
+            <div className="absolute top-2.5 left-2.5 z-10">
+              <div className="h-5 w-20 rounded-full bg-slate-200/90 animate-pulse" />
+            </div>
+            <div className="absolute top-2.5 right-2.5 z-10">
+              <div className="h-5 w-18 rounded-full bg-slate-200/90 animate-pulse" />
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Title, Pricing & Details */}
+        <div className="lg:col-span-7 flex flex-col justify-between space-y-4 sm:space-y-6">
+          <div>
+            <div className="flex items-center gap-2 mb-1.5 animate-pulse">
+              <div className="h-3.5 w-20 rounded bg-slate-200" />
+              <span className="text-slate-300">•</span>
+              <div className="h-3.5 w-28 rounded bg-slate-200" />
+            </div>
+
+            <div className="space-y-2 animate-pulse">
+              <div className="h-7 w-4/5 rounded bg-slate-200" />
+              <div className="h-7 w-3/5 rounded bg-slate-200" />
+            </div>
+
+            {/* Price Row Skeleton */}
+            <div className="mt-3 pb-3 border-b border-slate-100 flex items-baseline justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
+                  Giá niêm yết
+                </span>
+                <div className="mt-1 h-8 w-36 rounded bg-slate-200 animate-pulse" />
               </div>
 
-              <span className="relative text-xs font-bold uppercase tracking-wider text-slate-500">
-                Bản quyền số chính hãng
-              </span>
-              <span className="relative mt-1 text-[11px] text-slate-400">
-                Bàn giao mã bản quyền / tài khoản
-              </span>
+              <div className="h-6 w-24 rounded-full bg-slate-200 animate-pulse" />
+            </div>
 
-              {/* Badges Skeleton */}
-              <div className="absolute top-3.5 left-3.5">
-                <div className="h-6 w-24 rounded-lg bg-slate-200/90 animate-pulse" />
-              </div>
-
-              <div className="absolute top-3.5 right-3.5">
-                <div className="h-6 w-20 rounded-full bg-slate-200/90 animate-pulse" />
+            {/* Description Skeleton */}
+            <div className="mt-3 space-y-1.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Mô tả sản phẩm
+              </h3>
+              <div className="space-y-1.5 pt-1 animate-pulse">
+                <div className="h-3.5 w-full rounded bg-slate-200" />
+                <div className="h-3.5 w-5/6 rounded bg-slate-200" />
+                <div className="h-3.5 w-4/6 rounded bg-slate-200" />
               </div>
             </div>
           </div>
 
-          {/* Right Column: Title, Pricing & Details */}
-          <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
-            <div>
-              <div className="flex items-center gap-2 mb-2 animate-pulse">
-                <div className="h-4 w-24 rounded bg-slate-200" />
-                <span className="text-slate-300">•</span>
-                <div className="h-4 w-28 rounded bg-slate-200" />
+          {/* Stepper & Actions Skeleton */}
+          <div className="border-t border-slate-100 pt-4 space-y-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+              <div className="flex items-center gap-2.5 sm:contents">
+                <div className="h-11 w-32 rounded-xl bg-slate-100 border border-slate-200 shrink-0 animate-pulse" />
+                <div className="h-11 flex-1 sm:w-36 rounded-xl bg-slate-100 border border-slate-200 animate-pulse" />
               </div>
-
-              <div className="space-y-2 animate-pulse">
-                <div className="h-8 w-4/5 rounded bg-slate-200" />
-                <div className="h-8 w-3/5 rounded bg-slate-200" />
-              </div>
-
-              {/* Price Box */}
-              <div className="mt-5 rounded-2xl bg-slate-50/80 p-5 border border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
-                    Giá phân phối chính hãng
-                  </span>
-                  <div className="mt-1 h-9 w-36 rounded bg-slate-200 animate-pulse" />
-                </div>
-
-                <div className="self-start sm:self-center">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Giá niêm yết chuẩn VND
-                  </span>
-                </div>
-              </div>
-
-              {/* Description Skeleton with Static Heading */}
-              <div className="mt-6 space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Mô tả sản phẩm
-                </h3>
-                <div className="space-y-2 pt-1 animate-pulse">
-                  <div className="h-3.5 w-full rounded bg-slate-200" />
-                  <div className="h-3.5 w-5/6 rounded bg-slate-200" />
-                  <div className="h-3.5 w-4/6 rounded bg-slate-200" />
-                </div>
-              </div>
-            </div>
-
-            {/* P03 Scope Notice & Action - 100% Static Real UI */}
-            <div className="border-t border-slate-100 pt-5 space-y-4">
-              <div className="rounded-xl border border-brand-200/80 bg-brand-50/40 p-4 text-xs text-slate-700 space-y-1.5">
-                <div className="flex items-center gap-1.5 font-bold text-brand-800">
-                  <Info className="h-4 w-4 shrink-0 text-brand-600" />
-                  <span>Thông tin đặt mua & Bàn giao sản phẩm</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-slate-600">
-                  Cổng thanh toán tự động payOS trực tiếp trên website đang được đồng bộ trong
-                  Phase P04. Quý khách có thể liên hệ ngay qua Telegram để được hỗ trợ kiểm tra
-                  trạng thái và cấp phép nhanh chóng.
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <a
-                  href="https://t.me/phohoccode"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-6 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-[#229ED9] transition active:scale-95"
-                >
-                  <Send className="h-4 w-4" />
-                  <span>Hỏi mua qua Telegram @phohoccode</span>
-                </a>
-
-                <Link
-                  href="/products"
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span>Khám phá sản phẩm khác</span>
-                </Link>
-              </div>
+              <div className="h-11 w-full sm:flex-1 rounded-xl bg-slate-200 animate-pulse" />
             </div>
           </div>
         </div>
       </div>
 
-      {/* Guides Section Skeleton with Static Headings */}
-      <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-card space-y-6">
+      {/* Guides Section Skeleton */}
+      <div className="border-t border-slate-200/80 pt-6 sm:pt-8 space-y-5 sm:space-y-6">
         <div>
           <div className="flex items-center gap-2 mb-2 text-slate-900">
             <FileText className="h-4 w-4 text-brand-600" />
-            <h3 className="text-sm font-bold">Hướng dẫn kích hoạt & sử dụng</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+              Hướng dẫn kích hoạt & sử dụng
+            </h3>
           </div>
-          <div className="rounded-xl bg-slate-50 p-4 border border-slate-100 space-y-2 animate-pulse">
+          <div className="pl-4 sm:pl-6 border-l-2 border-slate-200 space-y-1.5 animate-pulse">
             <div className="h-3.5 w-3/4 rounded bg-slate-200" />
             <div className="h-3.5 w-1/2 rounded bg-slate-200" />
           </div>
@@ -327,17 +270,19 @@ export function ProductDetailSkeleton() {
         <div>
           <div className="flex items-center gap-2 mb-2 text-slate-900">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            <h3 className="text-sm font-bold">Chính sách bảo hành & hỗ trợ</h3>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+              Chính sách bảo hành & hỗ trợ
+            </h3>
           </div>
-          <div className="rounded-xl bg-slate-50 p-4 border border-slate-100 space-y-2 animate-pulse">
+          <div className="pl-4 sm:pl-6 border-l-2 border-slate-200 space-y-1.5 animate-pulse">
             <div className="h-3.5 w-4/5 rounded bg-slate-200" />
             <div className="h-3.5 w-2/3 rounded bg-slate-200" />
           </div>
         </div>
       </div>
 
-      {/* Metadata & Sync Timestamp Skeleton */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      {/* Metadata Skeleton */}
+      <div className="border-t border-slate-200/80 pt-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex items-center gap-2">
           <Calendar className="h-3.5 w-3.5 text-slate-400" />
           <span>Đồng bộ gần nhất từ hệ thống:</span>

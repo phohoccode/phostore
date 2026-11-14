@@ -119,7 +119,7 @@ async function startStandaloneStack() {
     await waitReady(`http://127.0.0.1:${apiPort}/ready`, api);
 
     const admin = start(process.execPath, ['apps/admin/server.js'], standaloneRoot);
-    await waitReady(`${origin}/login`, admin);
+    await waitReady(`${origin}/admin/login`, admin);
 
     return { db, close };
   } catch (error) {
@@ -129,14 +129,14 @@ async function startStandaloneStack() {
 }
 
 async function loginPage(page) {
-  await page.goto(`${origin}/login`);
+  await page.goto(`${origin}/admin/login`);
   await page.locator('#email').fill(process.env.ADMIN_BOOTSTRAP_EMAIL.trim());
   await page.locator('#password').fill(process.env.ADMIN_BOOTSTRAP_PASSWORD);
   const resPromise = page.waitForResponse((r) => r.url() === `${origin}/api/admin/auth/login`);
   await page.getByRole('button', { name: 'Đăng nhập hệ thống', exact: true }).click();
   const res = await resPromise;
   assert.equal(res.status(), 200, 'Admin login should succeed');
-  await expect(page).toHaveURL(`${origin}/`, { timeout: 30000 });
+  await expect(page).toHaveURL(`${origin}/admin`, { timeout: 30000 });
 }
 
 function attachDiagnostics(page, consoleIssues, pageErrors, failedAssets, state) {
@@ -182,7 +182,8 @@ try {
   const manifest = JSON.parse(manifestText);
   assert.equal(manifest.name, 'SumiStore Admin');
   assert.equal(manifest.short_name, 'SumiStore');
-  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.id, '/admin');
+  assert.equal(manifest.start_url, '/admin');
   assert.equal(manifest.scope, '/');
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.theme_color, '#35977D');
@@ -212,7 +213,13 @@ try {
     assert.equal(res.status, 200, `${assetPath} should return 200`);
     assert.match(res.headers.get('content-type') || '', expectedType, `${assetPath} MIME type`);
   }
-  for (const htmlPath of ['/', '/login']) {
+  // The public storefront is intentionally ISR-cacheable. Authentication and
+  // admin HTML must remain private because they can contain session-bound UI.
+  const storefrontRes = await fetch(`${origin}/`);
+  assert.equal(storefrontRes.status, 200, '/ should return 200');
+  assert.match(storefrontRes.headers.get('cache-control') || '', /s-maxage|private/i);
+
+  for (const htmlPath of ['/login', '/admin/login']) {
     const res = await fetch(`${origin}${htmlPath}`);
     assert.equal(res.status, 200, `${htmlPath} should return 200`);
     assert.match(res.headers.get('cache-control') || '', /private/i);
@@ -232,7 +239,7 @@ try {
   const page = await desktopContext.newPage();
   attachDiagnostics(page, desktopConsole, desktopPageErrors, desktopFailedAssets, diagState);
 
-  await page.goto(`${origin}/login`);
+  await page.goto(`${origin}/admin/login`);
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#35977D');
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute(
@@ -284,9 +291,9 @@ try {
   assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
 
   await page.getByRole('link', { name: 'Đơn hàng', exact: true }).click();
-  await expect(page).toHaveURL(`${origin}/orders`);
+  await expect(page).toHaveURL(`${origin}/admin/orders`);
   await page.getByRole('link', { name: 'Cài đặt', exact: true }).click();
-  await expect(page).toHaveURL(`${origin}/settings`);
+  await expect(page).toHaveURL(`${origin}/admin/settings`);
   await expect(page.locator('#pwa-install')).toBeVisible();
 
   // Trigger a synthetic beforeinstallprompt on the page to verify real user-gesture prompt flow
@@ -351,7 +358,7 @@ try {
   });
 
   // Offline banner + offline reload fallback + reconnect recovery
-  await page.goto(`${origin}/`);
+  await page.goto(`${origin}/admin`);
   await expect(page.getByRole('heading', { name: 'Tổng quan Hoạt động' })).toBeVisible();
   await desktopContext.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new window.Event('offline')));
@@ -387,7 +394,7 @@ try {
     (await desktopContext.cookies()).filter((c) => c.name.startsWith('sumistore_admin_')).length,
     0,
   );
-  await page.goto(`${origin}/`);
+  await page.goto(`${origin}/admin`);
   await expect(page).toHaveURL(/\/login/);
   assert.deepEqual(desktopFailedAssets, []);
   assert.deepEqual(desktopPageErrors, []);
@@ -418,7 +425,7 @@ try {
   const standalonePage = await standaloneContext.newPage();
   await loginPage(standalonePage);
   await standalonePage.getByRole('link', { name: 'Cài đặt', exact: true }).click();
-  await expect(standalonePage).toHaveURL(`${origin}/settings`);
+  await expect(standalonePage).toHaveURL(`${origin}/admin/settings`);
   await expect(standalonePage.getByText('Bảo mật cấu hình', { exact: true })).toBeVisible();
   assert.equal(await standalonePage.locator('#pwa-install').count(), 0);
   await standaloneContext.close();
@@ -434,7 +441,7 @@ try {
   });
   const androidPage = await androidContext.newPage();
   await loginPage(androidPage);
-  await androidPage.goto(`${origin}/settings`);
+  await androidPage.goto(`${origin}/admin/settings`);
   await expect(androidPage.locator('#pwa-install')).toBeVisible();
   await expect(androidPage.locator('#pwa-install').getByText(/Android Chrome\/Edge/i)).toBeVisible();
   assert.equal(
@@ -455,7 +462,7 @@ try {
   });
   const iosPage = await iosContext.newPage();
   await loginPage(iosPage);
-  await iosPage.goto(`${origin}/settings`);
+  await iosPage.goto(`${origin}/admin/settings`);
   await expect(iosPage.locator('#pwa-install')).toBeVisible();
   await expect(
     iosPage.locator('#pwa-install').getByText(/Hướng dẫn cài trên iPhone \/ iPad \(Safari\)/),
@@ -484,7 +491,7 @@ try {
       window.__sumistoreNativeInstallPromptFired = true;
     });
   });
-  await persistentPage.goto(`${origin}/login`);
+  await persistentPage.goto(`${origin}/admin/login`);
   await expect
     .poll(async () =>
       persistentPage.evaluate(async () => {

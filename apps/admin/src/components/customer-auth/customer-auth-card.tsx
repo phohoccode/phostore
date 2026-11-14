@@ -17,7 +17,7 @@ export function CustomerAuthCard({
   footer,
 }: CustomerAuthCardProps) {
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-card transition-all">
+    <div className="w-full max-w-md py-4 sm:py-6 transition-all">
       {/* Brand icon & title */}
       <div className="mb-6 text-center">
         <Link

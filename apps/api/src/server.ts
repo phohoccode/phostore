@@ -220,7 +220,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         })
       : undefined);
   const customerDashboard =
-    options.customerDashboard ?? (pool ? createCustomerDashboard(pool) : undefined);
+    options.customerDashboard ?? (pool ? createCustomerDashboard(pool, options.payments) : undefined);
   const databaseCheck =
     options.checkDatabase ??
     (pool

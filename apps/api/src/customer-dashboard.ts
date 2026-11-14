@@ -4,10 +4,13 @@ import {
   customerOrderPaymentState,
   customerOrderStatusLabels,
   type CustomerOrder,
+  type CustomerOrderPayment,
+  type CustomerOrderPaymentReason,
 } from '@sumistore/contracts';
 import { CustomerIdentityRepository } from '@sumistore/database';
 import { decryptUtf8, fulfillmentKey, loadFulfillmentKeyring } from '@sumistore/security';
 import { planZipDelivery, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
+import type { PaymentEngine, PaymentView } from '@sumistore/payments';
 
 type Row = QueryResultRow & Record<string, unknown>;
 type CustomerPool = Pick<Pool, 'query' | 'connect'>;
@@ -150,7 +153,42 @@ function validateDate(value: string | undefined, name: string): string | undefin
   return date.toISOString();
 }
 
-export function createCustomerDashboard(pool: CustomerPool): CustomerDashboard {
+function customerPaymentView(
+  view: PaymentView,
+  row: Row,
+  serverTime: string,
+): CustomerOrderPayment {
+  const status = view.status;
+  const hasQr = Boolean(view.qrPayload || view.checkoutUrl);
+  let reason: CustomerOrderPaymentReason = 'PAYMENT_UNAVAILABLE';
+  if (status === 'PENDING') reason = hasQr ? 'PAYMENT_AVAILABLE' : 'PAYMENT_QR_UNAVAILABLE';
+  else if (status === 'PAID') reason = 'PAYMENT_ALREADY_COMPLETED';
+  else if (status === 'PAYMENT_REVIEW' || status === 'CREATE_UNKNOWN') reason = 'PAYMENT_RECONCILING';
+  else if (status === 'EXPIRED') reason = 'ORDER_EXPIRED';
+  else if (status === 'CANCELED' || status === 'CANCEL_PENDING') reason = 'PAYMENT_CANCELED';
+  else if (status === 'FAILED') reason = 'PAYMENT_FAILED';
+  const orderExpired = String(row.payment_state) === 'PAYMENT_EXPIRED';
+  return {
+    attemptId: String(row.intent_id),
+    attemptNo: Number(row.attempt_no ?? 1),
+    amountVnd: safeMoney(view.amountVnd),
+    currency: 'VND',
+    status,
+    expiresAt: view.expiresAt,
+    serverTime,
+    canPay: status === 'PENDING' && hasQr,
+    canRefreshQr: status === 'PENDING' && !orderExpired,
+    // Renewal is deliberately disabled until an explicit, separately audited
+    // POST flow exists. A read/refresh must never mutate an order.
+    canCreateNewAttempt: false,
+    reason,
+    ...(view.checkoutUrl ? { checkoutUrl: view.checkoutUrl } : {}),
+    ...(view.qrPayload ? { qrPayload: view.qrPayload } : {}),
+    ...(view.transferDescription ? { transferDescription: view.transferDescription } : {}),
+  };
+}
+
+export function createCustomerDashboard(pool: CustomerPool, payments?: Pick<PaymentEngine, 'websiteStatusForCustomerOrder'>): CustomerDashboard {
   const identities = new CustomerIdentityRepository(pool);
   return {
     async profile(customerId) {
@@ -279,7 +317,7 @@ export function createCustomerDashboard(pool: CustomerPool): CustomerDashboard {
           `SELECT o.public_code,o.product_title_snapshot,o.quantity,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,
                   o.payment_state,o.purchase_state,o.fulfillment_state,o.sales_channel,o.created_at,o.payment_expires_at,
                   o.delivery_format,o.delivery_metadata_snapshot,o.canceled_at,o.cancellation_reason,
-                  i.status AS intent_status,
+                  i.status AS intent_status,i.id AS intent_id,i.attempt_no,
                   EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id
                     AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot
                     AND f.state='DELIVERED') AS has_delivery
@@ -295,14 +333,51 @@ export function createCustomerDashboard(pool: CustomerPool): CustomerDashboard {
         row.delivery_metadata_snapshot && typeof row.delivery_metadata_snapshot === 'object'
           ? (row.delivery_metadata_snapshot as Record<string, unknown>)
           : {};
+      let payment: CustomerOrderPayment | null = null;
+      if (String(row.sales_channel) === 'WEBSITE' && row.intent_id && payments) {
+        try {
+          const view = await payments.websiteStatusForCustomerOrder(
+            String(row.public_code),
+            customerId,
+          );
+          payment = customerPaymentView(view, row, new Date().toISOString());
+        } catch (error) {
+          // A missing/superseded attempt is represented as unavailable. The
+          // order detail itself remains readable and no provider error leaks.
+          if (!(error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === 'PAYMENT_NOT_FOUND'))
+            payment = {
+              attemptId: String(row.intent_id),
+              attemptNo: Number(row.attempt_no ?? 1),
+              amountVnd: safeMoney(row.total_snapshot_vnd ?? row.total_amount),
+              currency: 'VND',
+              status: 'PAYMENT_REVIEW',
+              expiresAt: row.payment_expires_at ? iso(row.payment_expires_at) : new Date().toISOString(),
+              serverTime: new Date().toISOString(),
+              canPay: false,
+              canRefreshQr: false,
+              canCreateNewAttempt: false,
+              reason: 'PAYMENT_UNAVAILABLE',
+            };
+        }
+      }
       return {
         ...dto,
+        title: dto.productTitle,
+        totalVnd: dto.amountVnd,
         unitPriceVnd: safeMoney(row.sale_price_snapshot_vnd),
         expiresAt: row.payment_expires_at ? iso(row.payment_expires_at) : null,
         canceledAt: row.canceled_at ? iso(row.canceled_at) : null,
         cancellationReason:
           row.cancellation_reason == null ? null : String(row.cancellation_reason),
+        payment,
         deliveryFormat: row.delivery_format == null ? 'P08' : String(row.delivery_format),
+        zipAvailable: false,
+        supportText: 'Nếu cần hỗ trợ, vui lòng liên hệ Telegram của cửa hàng.',
+        resolutionState: 'NONE' as const,
+        refundStatus: null,
+        refundConsiderationAmountVnd: null,
+        canRequestRefund: false,
+        canCancel: String(row.payment_state) === 'PENDING_PAYMENT' && !row.canceled_at,
         description: typeof metadata.description === 'string' ? metadata.description : null,
         usageGuide: typeof metadata.instructions === 'string' ? metadata.instructions : null,
         warranty: typeof metadata.warranty === 'string' ? metadata.warranty : null,

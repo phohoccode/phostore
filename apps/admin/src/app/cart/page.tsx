@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function CartPage() {
   return (
-    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col font-sans">
+    <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans">
       <CustomerHeader />
       <main className="flex-1">
         <CartView />

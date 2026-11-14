@@ -13,6 +13,8 @@ import {
   XCircle,
   ExternalLink,
   ShieldCheck,
+  ShieldAlert,
+  Lock,
   RefreshCw,
   ArrowRight,
   Package,
@@ -34,7 +36,7 @@ interface CheckoutPaymentViewProps {
 
 export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
   const router = useRouter();
-  const { payment, isLoading, error, refresh } = usePaymentStatus(token);
+  const { payment, isLoading, error, errorCode, errorStatus, refresh } = usePaymentStatus(token);
   const { removeItem } = useCart();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -56,7 +58,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       canvasRef.current,
       payment.qrPayload,
       {
-        width: 256,
+        width: 240,
         margin: 2,
         color: {
           dark: '#0f172a',
@@ -94,11 +96,10 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
     return () => clearInterval(interval);
   }, [payment?.expiresAt]);
 
-  // Handle PAID state: remove item from cart if not already removed
+  // Handle PAID state
   useEffect(() => {
     if (payment?.status === 'PAID' && !hasClearedCart && payment.token) {
       setHasClearedCart(true);
-      // In PhoStore, if the cart has items, we can safely clear or let customer see empty cart
     }
   }, [payment?.status, payment?.token, hasClearedCart]);
 
@@ -134,55 +135,130 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
     return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
   };
 
-  // Loading skeleton
-  if (isLoading && !payment) {
-    return (
-      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-        <div className="animate-pulse space-y-6">
-          <div className="h-8 w-48 rounded-lg bg-slate-200" />
-          <div className="rounded-3xl border border-slate-200 bg-white p-8 space-y-6">
-            <div className="h-6 w-60 rounded bg-slate-200" />
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="h-64 rounded-2xl bg-slate-200" />
-              <div className="h-64 rounded-2xl bg-slate-200" />
+  // 1. Error state when payment not loaded
+  if (!payment) {
+    if (error) {
+      const isAuthRequired = errorStatus === 401 || errorCode === 'CUSTOMER_AUTH_REQUIRED';
+      const isPermissionDenied = errorStatus === 403 || errorCode === 'CUSTOMER_PERMISSION_DENIED';
+      const isNotFound = errorStatus === 404 || errorCode === 'PAYMENT_NOT_FOUND';
+      const isNetworkOrUnavailable =
+        errorStatus === 503 || errorCode === 'WEBSITE_CHECKOUT_UNAVAILABLE';
+
+      return (
+        <div className="mx-auto max-w-lg px-4 py-16 sm:px-6 font-sans">
+          <div className="text-center py-12 space-y-5">
+            <div
+              className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
+                isAuthRequired || isNetworkOrUnavailable
+                  ? 'bg-amber-50 text-amber-600'
+                  : 'bg-rose-50 text-rose-600'
+              }`}
+            >
+              {isAuthRequired ? (
+                <Lock className="h-7 w-7" />
+              ) : isPermissionDenied ? (
+                <ShieldAlert className="h-7 w-7" />
+              ) : isNetworkOrUnavailable ? (
+                <AlertTriangle className="h-7 w-7" />
+              ) : (
+                <XCircle className="h-7 w-7" />
+              )}
+            </div>
+
+            <div>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                {isAuthRequired
+                  ? 'Yêu cầu đăng nhập tài khoản'
+                  : isPermissionDenied
+                  ? 'Từ chối quyền truy cập'
+                  : isNotFound
+                  ? 'Không tìm thấy thông tin thanh toán'
+                  : isNetworkOrUnavailable
+                  ? 'Không thể kết nối đến máy chủ thanh toán'
+                  : 'Lỗi tải phiên thanh toán'}
+              </h2>
+              <p className="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
+                {isAuthRequired
+                  ? 'Vui lòng đăng nhập tài khoản để xem thông tin thanh toán và nhận bản quyền đơn hàng.'
+                  : isPermissionDenied
+                  ? 'Phiên thanh toán này thuộc về tài khoản khác. Vui lòng đăng nhập đúng tài khoản đã đặt mua.'
+                  : isNotFound
+                  ? 'Mã giao dịch không tồn tại, đã hết hạn hoặc bạn không có quyền truy cập vào phiên thanh toán này.'
+                  : isNetworkOrUnavailable
+                  ? 'Hệ thống thanh toán đang bận hoặc gián đoạn kết nối. Vui lòng thử tải lại hoặc liên hệ hỗ trợ.'
+                  : error}
+              </p>
+            </div>
+
+            <div className="space-y-3 pt-2">
+              {isAuthRequired ? (
+                <Link
+                  href={`/login?returnUrl=${encodeURIComponent(`/checkout/${token}`)}`}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                >
+                  <Lock className="h-4 w-4" />
+                  <span>Đăng nhập tài khoản</span>
+                </Link>
+              ) : isPermissionDenied ? (
+                <Link
+                  href="/account/orders"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                >
+                  <span>Xem đơn hàng của tôi</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={refresh}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  <span>Thử tải lại</span>
+                </button>
+              )}
+
+              <Link
+                href="/products"
+                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                <span>Xem danh mục sản phẩm</span>
+              </Link>
             </div>
           </div>
         </div>
-      </div>
-    );
-  }
+      );
+    }
 
-  // Error / Payment Not Found state
-  if (error || !payment) {
+    // Loading skeleton in Open Split Layout
     return (
-      <div className="mx-auto max-w-lg px-4 py-16 sm:px-6 font-sans">
-        <div className="text-center rounded-3xl border border-slate-200/90 bg-white p-8 sm:p-12 shadow-card space-y-5">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
-            <XCircle className="h-8 w-8" />
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 sm:px-6 space-y-6 font-sans">
+        {/* Breadcrumb Skeleton */}
+        <div className="flex items-center gap-2">
+          <div className="h-3.5 w-16 rounded bg-slate-200 animate-pulse" />
+          <span className="text-slate-300">/</span>
+          <div className="h-3.5 w-16 rounded bg-slate-200 animate-pulse" />
+          <span className="text-slate-300">/</span>
+          <div className="h-3.5 w-32 rounded bg-slate-200 animate-pulse" />
+        </div>
+
+        {/* Title Skeleton */}
+        <div className="space-y-2 border-b border-slate-100 pb-5">
+          <div className="h-8 w-64 rounded-xl bg-slate-200 animate-pulse" />
+          <div className="h-4 w-48 rounded bg-slate-100 animate-pulse" />
+        </div>
+
+        {/* Split Layout Skeleton - Flat */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+          <div className="md:col-span-5 space-y-4 flex flex-col items-center">
+            <div className="w-56 h-56 rounded-xl bg-slate-200 animate-pulse" />
+            <div className="h-4 w-40 rounded bg-slate-200 animate-pulse" />
+            <div className="h-8 w-full rounded-xl bg-slate-100 animate-pulse" />
           </div>
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              Không tìm thấy thông tin thanh toán
-            </h2>
-            <p className="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Mã giao dịch không tồn tại, đã hết hạn hoặc bạn không có quyền truy cập vào phiên thanh toán này.
-            </p>
-          </div>
-          <div className="space-y-3 pt-2">
-            <button
-              type="button"
-              onClick={refresh}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-700 transition"
-            >
-              <RefreshCw className="h-4 w-4" />
-              <span>Thử tải lại</span>
-            </button>
-            <Link
-              href="/products"
-              className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
-            >
-              <span>Xem danh mục sản phẩm</span>
-            </Link>
+          <div className="md:col-span-7 space-y-4 md:border-l md:border-slate-200/80 md:pl-8">
+            <div className="h-4 w-40 rounded bg-slate-200 animate-pulse" />
+            <div className="h-6 w-64 rounded bg-slate-200 animate-pulse" />
+            <div className="h-20 w-full rounded-xl bg-slate-100 animate-pulse" />
+            <div className="h-20 w-full rounded-xl bg-slate-100 animate-pulse" />
           </div>
         </div>
       </div>
@@ -192,18 +268,18 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
   const isTerminalSuccess = payment.status === 'PAID';
   const isPending = payment.status === 'PENDING' || payment.status === 'CREATE_PENDING';
   const isReview = payment.status === 'PAYMENT_REVIEW' || payment.status === 'CREATE_UNKNOWN';
-  const isFailedOrExpired = payment.status === 'EXPIRED' || payment.status === 'CANCELED' || payment.status === 'FAILED';
+  const isFailedOrExpired =
+    payment.status === 'EXPIRED' || payment.status === 'CANCELED' || payment.status === 'FAILED';
 
-  // Telegram support URL
   const telegramSupportUrl = `https://t.me/phohoccode?text=${encodeURIComponent(
     `Chào PhoStore, tôi cần hỗ trợ đối soát đơn hàng: ${payment.publicCode} (${formatVnd(payment.amountVnd)})`,
   )}`;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:py-12 sm:px-6 space-y-8 font-sans">
-      {/* Breadcrumb & Header */}
-      <div>
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500 mb-3">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 sm:px-6 space-y-6 font-sans">
+      {/* Open Page Header (Directly on canvas, no giant outer card) */}
+      <div className="border-b border-slate-200/80 pb-5 space-y-3">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-slate-500">
           <Link href="/" className="hover:text-slate-800 transition">
             Trang chủ
           </Link>
@@ -214,7 +290,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           <span className="text-slate-300">/</span>
           <span className="text-brand-600 font-semibold">Cổng thanh toán VietQR</span>
         </nav>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
               Chi tiết thanh toán đơn hàng
@@ -223,78 +300,82 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               Mã giao dịch hệ thống: <strong className="font-mono text-slate-800">{payment.publicCode}</strong>
             </p>
           </div>
-          {/* Status Badge */}
+
           <div className="self-start sm:self-auto">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${statusMeta.badgeClass}`}
             >
-              <span className={`h-2 w-2 rounded-full ${statusMeta.dotClass} ${isPending ? 'animate-ping' : ''}`} />
+              <span
+                className={`h-2 w-2 rounded-full ${statusMeta.dotClass} ${isPending ? 'animate-ping' : ''}`}
+              />
               {statusMeta.label}
             </span>
           </div>
         </div>
       </div>
 
-      {/* SUCCESS: PAID STATE */}
+      {/* STATE 1: TERMINAL SUCCESS (PAID) */}
       {isTerminalSuccess && (
-        <div className="rounded-3xl border border-emerald-200 bg-white p-6 sm:p-10 shadow-card space-y-8 text-center">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-emerald-100 text-emerald-600 shadow-sm">
-            <CheckCircle2 className="h-10 w-10" />
+        <div className="space-y-6 text-center max-w-2xl mx-auto py-8">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 shadow-sm">
+            <CheckCircle2 className="h-8 w-8" />
           </div>
 
-          <div className="max-w-md mx-auto space-y-2">
-            <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          <div className="space-y-1.5">
+            <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
               Thanh toán thành công!
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Cổng thanh toán payOS đã xác thực giao dịch chuyển khoản của quý khách. Cảm ơn quý khách đã mua sắm tại PhoStore!
+              Cổng thanh toán payOS đã xác thực giao dịch chuyển khoản. Cảm ơn quý khách đã mua sắm tại PhoStore!
             </p>
           </div>
 
-          {/* Paid Order Summary Card */}
-          <div className="max-w-lg mx-auto rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 text-left space-y-3">
-            <div className="flex justify-between items-center text-xs">
+          {/* Paid Order Summary */}
+          <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 text-left space-y-2.5 text-xs">
+            <div className="flex justify-between items-center">
               <span className="text-slate-500">Mã đơn hàng:</span>
               <strong className="font-mono text-slate-900 text-sm">{payment.publicCode}</strong>
             </div>
-            <div className="flex justify-between items-center text-xs">
-              <span className="text-slate-500">Sản phẩm số:</span>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Sản phẩm:</span>
               <span className="font-bold text-slate-900 truncate max-w-[240px]">{payment.title}</span>
             </div>
-            <div className="flex justify-between items-center text-xs">
+            <div className="flex justify-between items-center">
               <span className="text-slate-500">Số lượng:</span>
               <span className="font-semibold text-slate-800">× {payment.quantity}</span>
             </div>
-            <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-xs">
+            <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
               <span className="text-slate-600 font-semibold">Tổng tiền đã thanh toán:</span>
-              <span className="font-bold text-emerald-700 text-base tabular-nums">{formatVnd(payment.amountVnd)}</span>
+              <span className="font-bold text-emerald-700 text-base tabular-nums">
+                {formatVnd(payment.amountVnd)}
+              </span>
             </div>
           </div>
 
-          {/* Delivery & Fulfillment Notice (Contract-compliant: No direct download link until P05) */}
-          <div className="max-w-lg mx-auto rounded-2xl border border-brand-200/80 bg-brand-50/40 p-4 text-xs text-brand-900 text-left space-y-1.5">
-            <div className="flex items-center gap-2 font-bold text-brand-800">
+          {/* Fulfillment note */}
+          <div className="rounded-xl border border-brand-200/80 bg-brand-50/40 p-3.5 text-xs text-brand-900 text-left space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-brand-800">
               <ShieldCheck className="h-4 w-4 text-brand-600 shrink-0" />
               <span>Quy trình bàn giao bản quyền số</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Đơn hàng của bạn đã được ghi nhận vào hệ thống quản lý tài khoản. Mã kích hoạt hoặc thông tin tài khoản sẽ được cấp phát và đồng bộ trực tiếp tại mục{' '}
-              <strong className="text-slate-800">Lịch sử đơn hàng</strong> trong tài khoản của bạn.
+              Mã kích hoạt hoặc thông tin bàn giao đã được cập nhật trực tiếp tại mục{' '}
+              <strong className="text-slate-800">Lịch sử đơn hàng</strong> trong tài khoản của quý khách.
             </p>
           </div>
 
           {/* Actions */}
-          <div className="max-w-md mx-auto flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link
               href={`/account/orders/${encodeURIComponent(payment.publicCode)}`}
-              className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-brand-700 transition active:scale-95"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition active:scale-95"
             >
               <FileText className="h-4 w-4" />
               <span>Xem đơn hàng & nhận bản quyền</span>
             </Link>
             <Link
               href="/account/purchases"
-              className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <span>Sản phẩm đã mua</span>
             </Link>
@@ -302,173 +383,167 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
         </div>
       )}
 
-      {/* PENDING: ACTIVE PAYMENT SCAN VIEW */}
+      {/* STATE 2: PENDING PAYMENT (Split Layout: VietQR Canvas Left + Transfer Info Right) */}
       {isPending && (
-        <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-10 shadow-card">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
-            {/* Left: VietQR Code Canvas */}
-            <div className="md:col-span-5 flex flex-col items-center">
-              <div className="relative rounded-2xl border-2 border-slate-200 bg-white p-4 shadow-sm flex flex-col items-center">
-                {/* VietQR Canvas */}
-                <canvas ref={canvasRef} className="max-w-full rounded-lg" />
-
-                {/* Subtitle instructions */}
-                <div className="mt-3 text-center">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                    Mã VietQR NAPAS 24/7
-                  </span>
-                  <span className="text-[10px] text-slate-400">
-                    Sử dụng App Ngân hàng bất kỳ để quét mã
-                  </span>
-                </div>
-              </div>
-
-              {/* Countdown timer */}
-              <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200/80 rounded-xl px-3.5 py-1.5">
-                <Clock className="h-4 w-4 text-amber-600" />
-                <span>Hiệu lực thanh toán:</span>
-                <span className="font-mono text-sm font-bold">{formatCountdown(timeLeftSec)}</span>
-              </div>
-
-              {/* Provider external link */}
-              {payment.checkoutUrl && (
-                <div className="mt-3">
-                  <a
-                    href={payment.checkoutUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700 underline hover:no-underline"
-                  >
-                    <span>Mở trang thanh toán cổng payOS</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              )}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+          {/* Left Column: Dedicated VietQR Action - Flat */}
+          <div className="md:col-span-5 flex flex-col items-center space-y-4">
+            <div className="p-3 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
+              <canvas ref={canvasRef} className="max-w-full rounded-lg" aria-label="Mã VietQR" />
             </div>
 
-            {/* Right: Transfer details and instructions */}
-            <div className="md:col-span-7 space-y-5">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
-                  Thông tin chuyển khoản chính xác
-                </span>
-                <h2 className="mt-1 text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                  Quét mã hoặc chuyển khoản thủ công
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Hệ thống tự động phát hiện và xác thực giao dịch trong 3-15 giây ngay khi tiền về tài khoản.
-                </p>
-              </div>
+            <div className="text-center">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 block">
+                Mã VietQR NAPAS 24/7
+              </span>
+              <span className="text-[10px] text-slate-400">
+                Sử dụng App Ngân hàng bất kỳ để quét mã
+              </span>
+            </div>
 
-              {/* Transfer Details Card */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 space-y-4">
-                {/* Amount Row */}
-                <div className="flex items-center justify-between">
-                  <div>
-                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                      Số tiền chính xác
-                    </span>
-                    <span className="mt-0.5 text-2xl font-bold text-brand-700 tabular-nums block">
-                      {formatVnd(payment.amountVnd)}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyAmount}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
-                  >
-                    {copiedAmount ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span className="text-emerald-700">Đã chép</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Sao chép</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+            {/* Countdown timer */}
+            <div className="flex w-full items-center justify-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2">
+              <Clock className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>Hiệu lực thanh toán:</span>
+              <span className="font-mono text-sm font-bold">{formatCountdown(timeLeftSec)}</span>
+            </div>
 
-                {/* Transfer Code / PublicCode Row */}
-                <div className="pt-3 border-t border-slate-200/80 flex items-center justify-between">
-                  <div>
-                    <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                      Nội dung chuyển khoản (bắt buộc)
-                    </span>
-                    <span className="mt-0.5 font-mono text-lg font-bold text-slate-900 block tracking-wider">
-                      {payment.publicCode}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyCode}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 transition shadow-2xs"
-                  >
-                    {copiedCode ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        <span>Đã chép</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Sao chép</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+            {/* PayOS external link */}
+            {payment.checkoutUrl && (
+              <a
+                href={payment.checkoutUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline pt-1"
+              >
+                <span>Mở trang thanh toán cổng payOS</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
 
-                {/* Product line item note */}
-                <div className="pt-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-600">
-                  <span>Sản phẩm đặt mua:</span>
-                  <span className="font-semibold text-slate-800 truncate max-w-[220px]">
-                    {payment.title} (x{payment.quantity})
+          {/* Right Column: Flat Transfer Details & Guidance */}
+          <div className="md:col-span-7 space-y-5 md:border-l md:border-slate-200/80 md:pl-8">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
+                Thông tin chuyển khoản chính xác
+              </span>
+              <h2 className="mt-1 text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+                Quét mã hoặc chuyển khoản thủ công
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Hệ thống tự động phát hiện và xác thực giao dịch trong 3-15 giây ngay khi tiền về tài khoản.
+              </p>
+            </div>
+
+            {/* Transfer Details Flat Rows with divide-y */}
+            <div className="divide-y divide-slate-200/80 text-xs sm:text-sm">
+              {/* Amount Row */}
+              <div className="py-3 flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
+                    Số tiền chính xác
+                  </span>
+                  <span className="mt-0.5 text-2xl font-bold text-brand-700 tabular-nums block">
+                    {formatVnd(payment.amountVnd)}
                   </span>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleCopyAmount}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
+                >
+                  {copiedAmount ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <span className="text-emerald-700">Đã chép</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Sao chép</span>
+                    </>
+                  )}
+                </button>
               </div>
 
-              {/* Crucial Note Alert */}
-              <div className="rounded-xl border border-amber-200/90 bg-amber-50/70 p-3.5 text-xs text-amber-900 space-y-1">
-                <div className="flex items-center gap-1.5 font-bold">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-                  <span>Lưu ý quan trọng khi chuyển khoản</span>
+              {/* Public Code Row */}
+              <div className="py-3 flex items-center justify-between">
+                <div className="min-w-0 flex-1 mr-3">
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
+                    Nội dung chuyển khoản (bắt buộc)
+                  </span>
+                  <span className="mt-0.5 font-mono text-lg font-bold text-slate-900 block tracking-wider truncate">
+                    {payment.publicCode}
+                  </span>
                 </div>
-                <p className="leading-relaxed text-amber-800 text-[11px]">
-                  Vui lòng chuyển <strong>đúng số tiền</strong> và điền <strong>chính xác nội dung chuyển khoản</strong> ({payment.publicCode}). Không sửa đổi nội dung để hệ thống tự động hoàn tất đơn hàng.
-                </p>
+                <button
+                  type="button"
+                  onClick={handleCopyCode}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition shadow-2xs shrink-0"
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Đã chép</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Sao chép</span>
+                    </>
+                  )}
+                </button>
               </div>
 
-              {/* Live polling indicator */}
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <RefreshCw className="h-3.5 w-3.5 animate-spin text-brand-600" />
-                <span>Trình duyệt đang tự động chờ tín hiệu thanh toán từ cổng payOS...</span>
+              {/* Product item snapshot */}
+              <div className="py-3 flex items-center justify-between text-xs text-slate-600">
+                <span>Sản phẩm đặt mua:</span>
+                <span className="font-semibold text-slate-800 truncate max-w-[240px]">
+                  {payment.title} (x{payment.quantity})
+                </span>
               </div>
+            </div>
+
+            {/* Crucial Note Alert: Subtle left accent border instead of heavy nested card */}
+            <div className="border-l-4 border-amber-400 bg-amber-50/50 rounded-r-xl p-3.5 text-xs text-amber-900 space-y-1">
+              <div className="flex items-center gap-1.5 font-bold">
+                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+                <span>Lưu ý quan trọng khi chuyển khoản</span>
+              </div>
+              <p className="leading-relaxed text-amber-800 text-[11px]">
+                Vui lòng chuyển <strong>đúng số tiền</strong> và điền <strong>chính xác nội dung chuyển khoản</strong> ({payment.publicCode}). Không sửa đổi nội dung để hệ thống tự động hoàn tất đơn hàng.
+              </p>
+            </div>
+
+            {/* Live Polling Signal */}
+            <div className="flex items-center gap-2 text-xs text-slate-400 pt-1">
+              <RefreshCw className="h-3.5 w-3.5 animate-spin text-brand-600" />
+              <span>Trình duyệt đang tự động chờ tín hiệu thanh toán từ cổng payOS...</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* RECONCILING / REVIEW STATE */}
+      {/* STATE 3: REVIEW / RECONCILING */}
       {isReview && (
-        <div className="rounded-3xl border border-amber-200 bg-white p-6 sm:p-10 shadow-card space-y-6 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
-            <Clock className="h-8 w-8 animate-pulse" />
+        <div className="space-y-5 text-center max-w-xl mx-auto py-8">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+            <Clock className="h-7 w-7 animate-pulse" />
           </div>
-          <div className="max-w-md mx-auto space-y-2">
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <div className="space-y-1.5">
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">
               Đang đối soát giao dịch
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Hệ thống đã nhận được yêu cầu và đang tiến hành kiểm tra dữ liệu đối soát với ngân hàng. Quý khách vui lòng không thực hiện tạo thêm thanh toán mới để tránh trùng lặp.
+              Hệ thống đã nhận được yêu cầu và đang đối soát dữ liệu với ngân hàng. Quý khách vui lòng không thực hiện thanh toán mới để tránh trùng lặp.
             </p>
           </div>
-          <div className="max-w-sm mx-auto flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <button
               type="button"
               onClick={refresh}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2 text-xs font-semibold text-white hover:bg-brand-700 transition"
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Kiểm tra lại</span>
@@ -477,7 +552,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               href={telegramSupportUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-5 py-2 text-xs font-semibold text-white hover:bg-[#229ED9] transition"
+              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-5 py-2 text-xs font-semibold text-white hover:bg-[#229ED9] transition"
             >
               <Send className="h-3.5 w-3.5" />
               <span>Hỗ trợ Telegram</span>
@@ -486,14 +561,14 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
         </div>
       )}
 
-      {/* TERMINAL ERROR: EXPIRED / CANCELED / FAILED */}
+      {/* STATE 4: EXPIRED / CANCELED / FAILED */}
       {isFailedOrExpired && (
-        <div className="rounded-3xl border border-rose-200 bg-white p-6 sm:p-10 shadow-card space-y-6 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
-            <XCircle className="h-8 w-8" />
+        <div className="space-y-5 text-center max-w-xl mx-auto py-8">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+            <XCircle className="h-7 w-7" />
           </div>
-          <div className="max-w-md mx-auto space-y-2">
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <div className="space-y-1.5">
+            <h2 className="text-xl font-bold text-slate-900 tracking-tight">
               Giao dịch đã kết thúc
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
@@ -502,10 +577,10 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 : 'Giao dịch thanh toán đã bị hủy bỏ hoặc không thể hoàn tất.'}
             </p>
           </div>
-          <div className="max-w-md mx-auto flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link
               href="/cart"
-              className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-brand-700 transition"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
               <span>Tạo lại thanh toán mới</span>
               <ArrowRight className="h-4 w-4" />
@@ -514,20 +589,20 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               href={telegramSupportUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              <Send className="h-4 w-4 text-[#2AABEE]" />
+              <Send className="h-3.5 w-3.5 text-[#2AABEE]" />
               <span>Hỗ trợ trực tiếp</span>
             </a>
           </div>
         </div>
       )}
 
-      {/* Footer Support Info */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      {/* Flat Footer Trust Bar */}
+      <div className="border-t border-slate-200/80 pt-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          <span>Giao dịch được bảo vệ và xử lý bởi hệ thống đối soát tự động PhoStore V1.</span>
+          <span>Hệ thống đối soát tự động PhoStore V1. Bảo mật SSL 256-bit.</span>
         </div>
         <div className="flex items-center gap-2">
           <span>Hỗ trợ kỹ thuật:</span>

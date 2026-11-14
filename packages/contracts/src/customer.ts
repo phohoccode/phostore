@@ -103,4 +103,39 @@ export type CustomerOrderWebView = {
   canCancel: boolean;
   canceledAt: string | null;
   cancellationReason?: string | null;
+  /** Safe, customer-owned payment projection. Never contains callback tokens. */
+  payment: CustomerOrderPayment | null;
+};
+
+export type CustomerOrderPaymentReason =
+  | 'PAYMENT_AVAILABLE'
+  | 'PAYMENT_QR_UNAVAILABLE'
+  | 'PAYMENT_ALREADY_COMPLETED'
+  | 'PAYMENT_RECONCILING'
+  | 'PAYMENT_ATTEMPT_EXPIRED'
+  | 'ORDER_EXPIRED'
+  | 'PAYMENT_CANCELED'
+  | 'PAYMENT_FAILED'
+  | 'PAYMENT_UNAVAILABLE';
+
+/**
+ * The account page receives only fields needed to render a payment state.
+ * `qrPayload` is included only for the authenticated owner's current website
+ * attempt while it is pending and unexpired.
+ */
+export type CustomerOrderPayment = {
+  attemptId: string;
+  attemptNo: number;
+  amountVnd: number;
+  currency: 'VND';
+  status: import('./payment.js').PaymentStatus;
+  expiresAt: string;
+  serverTime: string;
+  canPay: boolean;
+  canRefreshQr: boolean;
+  canCreateNewAttempt: boolean;
+  reason: CustomerOrderPaymentReason;
+  checkoutUrl?: string;
+  qrPayload?: string;
+  transferDescription?: string;
 };

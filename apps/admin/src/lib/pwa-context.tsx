@@ -155,7 +155,12 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
     let disposed = false;
 
-    if (process.env.NODE_ENV !== 'production') {
+    const isDevOrLocalhost =
+      process.env.NODE_ENV !== 'production' ||
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1';
+
+    if (isDevOrLocalhost) {
       void (async () => {
         try {
           const regs = await window.navigator.serviceWorker.getRegistrations();

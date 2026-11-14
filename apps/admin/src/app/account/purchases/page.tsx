@@ -217,12 +217,12 @@ export default function PurchasesPage() {
       <div className="space-y-6 font-sans">
         {/* Telegram Integration Notice if not linked */}
         {!isTelegramLinked && (
-          <div className="rounded-2xl border border-blue-200/90 bg-blue-50/70 p-4 text-xs text-blue-900 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="border-l-2 border-[#2AABEE] bg-sky-50/40 pl-4 py-3 pr-3 text-xs text-sky-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Link2 className="h-4 w-4 text-[#2AABEE] shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold text-blue-950">Đồng bộ sản phẩm đã mua qua Telegram Bot</p>
-                <p className="text-blue-800 text-[11px] mt-0.5 leading-relaxed">
+                <p className="font-bold text-sky-950">Đồng bộ sản phẩm đã mua qua Telegram Bot</p>
+                <p className="text-sky-800 text-[11px] mt-0.5 leading-relaxed">
                   Nếu bạn đã từng đặt mua qua Telegram Bot @phohoccodeshop_bot, hãy liên kết tài khoản để toàn bộ đơn hàng và tài nguyên được đồng bộ tại đây.
                 </p>
               </div>
@@ -237,81 +237,79 @@ export default function PurchasesPage() {
           </div>
         )}
 
-        {/* Filter & Search Bar */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-card space-y-4">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            {/* Channel Tabs */}
-            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => switchChannel('ALL')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selectedChannel === 'ALL'
-                    ? 'bg-white text-slate-900 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+        {/* Flat Toolbar: Channel Filter & Search */}
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          {/* Channel Tabs */}
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-xl bg-slate-100 p-1 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => switchChannel('ALL')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                selectedChannel === 'ALL'
+                  ? 'bg-white text-slate-900 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Tất cả kênh
+            </button>
+            <button
+              type="button"
+              onClick={() => switchChannel('WEBSITE')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                selectedChannel === 'WEBSITE'
+                  ? 'bg-white text-emerald-700 shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Website PhoStore
+            </button>
+            <button
+              type="button"
+              onClick={() => switchChannel('TELEGRAM_QR')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                selectedChannel === 'TELEGRAM_QR'
+                  ? 'bg-white text-[#2AABEE] shadow-2xs'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Telegram Bot
+            </button>
+          </div>
+
+          {/* Status & Search */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative min-w-[180px]">
+              <select
+                value={selectedStatus}
+                onChange={(e) => setSelectedStatus(e.target.value)}
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-medium text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                aria-label="Lọc theo trạng thái bàn giao"
               >
-                Tất cả kênh
-              </button>
-              <button
-                type="button"
-                onClick={() => switchChannel('WEBSITE')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selectedChannel === 'WEBSITE'
-                    ? 'bg-white text-emerald-700 shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Website PhoStore
-              </button>
-              <button
-                type="button"
-                onClick={() => switchChannel('TELEGRAM_QR')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  selectedChannel === 'TELEGRAM_QR'
-                    ? 'bg-white text-[#2AABEE] shadow-2xs'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Telegram Bot
-              </button>
+                {STATUS_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <Filter className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             </div>
 
-            {/* Status & Search */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative min-w-[180px]">
-                <select
-                  value={selectedStatus}
-                  onChange={(e) => setSelectedStatus(e.target.value)}
-                  className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-medium text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                  aria-label="Lọc theo trạng thái bàn giao"
-                >
-                  {STATUS_FILTER_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <Filter className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              </div>
-
-              <div className="relative min-w-[200px]">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm mã đơn hoặc tên sản phẩm..."
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 pl-8 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-                />
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              </div>
+            <div className="relative min-w-[200px]">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm mã đơn hoặc tên sản phẩm..."
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 pl-8 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             </div>
           </div>
         </div>
 
-        {/* Product Items List Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        {/* Product Items List - Flat Canvas */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
                 Danh sách tài nguyên bản quyền
@@ -335,7 +333,7 @@ export default function PurchasesPage() {
           </div>
 
           {isLoading && items.length === 0 ? (
-            <div className="divide-y divide-slate-100 animate-pulse">
+            <div className="divide-y divide-slate-200/70 animate-pulse">
               {[1, 2, 3, 4].map((i) => (
                 <div
                   key={i}
@@ -393,7 +391,7 @@ export default function PurchasesPage() {
             </div>
           ) : (
             <div
-              className={`divide-y divide-slate-100 transition-opacity duration-200 ${
+              className={`divide-y divide-slate-200/70 transition-opacity duration-200 ${
                 isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
               }`}
             >
@@ -411,7 +409,7 @@ export default function PurchasesPage() {
                 return (
                   <div
                     key={item.publicCode}
-                    className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 hover:bg-slate-50/60 rounded-xl px-2 transition sm:flex-row sm:items-center sm:justify-between"
+                    className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 hover:bg-slate-50/70 rounded-lg px-2 transition sm:flex-row sm:items-center sm:justify-between"
                   >
                     {/* Item Details */}
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
@@ -523,7 +521,7 @@ export default function PurchasesPage() {
 
           {/* Pagination Controls */}
           {total > limit && (
-            <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+            <div className="flex items-center justify-between border-t border-slate-200/80 pt-4">
               <span className="text-xs text-slate-500">
                 Trang <strong className="text-slate-800">{page}</strong> / {Math.ceil(total / limit)}
               </span>

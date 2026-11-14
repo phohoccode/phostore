@@ -9,6 +9,7 @@ import { OrderStatusBanner } from '@/components/customer/OrderStatusBanner';
 import { OrderSummaryCard } from '@/components/customer/OrderSummaryCard';
 import { DeliveryZipCard } from '@/components/customer/DeliveryZipCard';
 import { ProductInfoAccordion } from '@/components/customer/ProductInfoAccordion';
+import { CustomerPaymentCard } from '@/components/customer/CustomerPaymentCard';
 import { CustomerErrorState } from '@/components/customer/CustomerErrorState';
 import { CustomerOrderSkeleton } from '@/components/customer/CustomerOrderSkeleton';
 import {
@@ -93,6 +94,12 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!order?.payment || !['PENDING', 'CREATE_PENDING', 'CREATE_UNKNOWN', 'PAYMENT_REVIEW'].includes(order.payment.status)) return;
+    const timer = window.setInterval(() => loadData(true), 5000);
+    return () => window.clearInterval(timer);
+  }, [order?.payment, loadData]);
+
   const handleRefresh = () => {
     loadData(true);
   };
@@ -101,7 +108,7 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
     order && ['PENDING_PAYMENT', 'PROCESSING', 'CANCELING'].includes(order.status);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col antialiased text-slate-800">
+    <div className="relative z-10 min-h-screen flex flex-col antialiased text-slate-800">
       <CustomerHeader />
 
       <main className="flex-1 max-w-2xl w-full mx-auto p-4 sm:p-6 space-y-4 sm:space-y-5">
@@ -134,8 +141,9 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
 
             {/* 1. Status Banner with 3-Step Progress */}
             <OrderStatusBanner order={order} />
+            <CustomerPaymentCard order={order} />
             {order.canCancel && (
-              <p className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-600">
+              <p className="border-l-4 border-slate-300 bg-slate-50 p-3 text-xs text-slate-600">
                 Muốn hủy đơn chưa thanh toán? Quay lại Telegram Bot, mở Đơn hàng → Mở đơn → Hủy đơn để xác nhận.
               </p>
             )}
@@ -154,7 +162,7 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
             <ProductInfoAccordion order={order} />
 
             {/* 5. Support Section */}
-            <footer className="rounded-2xl bg-white/70 border border-slate-200/80 p-4 text-center space-y-1.5">
+            <footer className="pt-4 border-t border-slate-200/80 text-center space-y-1.5">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                 <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
                 <span>Hỗ trợ đơn hàng</span>

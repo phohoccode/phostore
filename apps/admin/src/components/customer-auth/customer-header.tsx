@@ -1,49 +1,80 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ShieldCheck, User, LogOut, ArrowRight, Menu, X, ShoppingBag } from 'lucide-react';
 import {
-  fetchCustomerSession,
-  logoutCustomer,
-  CustomerSessionData,
-} from '@/lib/customer-auth-client';
+  House,
+  Store,
+  ShoppingCart,
+  ClipboardList,
+  PackageCheck,
+  LayoutDashboard,
+  Settings,
+  LogOut,
+  ChevronDown,
+  User,
+  Menu,
+  X,
+  ArrowRight,
+} from 'lucide-react';
+import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { useCart } from '@/lib/cart-context';
+import { cn } from '@/lib/utils';
 
 export function CustomerHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const [session, setSession] = useState<CustomerSessionData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { session, isLoading, logout } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const { totalQuantity, isLoaded } = useCart();
 
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // Close menus on route change
   useEffect(() => {
-    let active = true;
-    fetchCustomerSession()
-      .then((data) => {
-        if (active) {
-          setSession(data);
-          setIsLoading(false);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setSession({ authenticated: false });
-          setIsLoading(false);
-        }
-      });
+    setUserMenuOpen(false);
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  // Handle click outside and Escape key for the account dropdown
+  useEffect(() => {
+    if (!userMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(target) &&
+        triggerRef.current &&
+        !triggerRef.current.contains(target)
+      ) {
+        setUserMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setUserMenuOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      active = false;
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [pathname]);
+  }, [userMenuOpen]);
 
   const handleLogout = async () => {
     try {
-      await logoutCustomer();
-      setSession({ authenticated: false });
+      await logout();
+      setUserMenuOpen(false);
       router.push('/login');
       router.refresh();
     } catch {
@@ -51,12 +82,46 @@ export function CustomerHeader() {
     }
   };
 
-  const isAccountActive = pathname.startsWith('/account');
+  // 4 Primary Navigation Tabs for the header bar
+  const primaryNavItems = [
+    {
+      href: '/',
+      label: 'Trang chủ',
+      icon: House,
+      isActive: pathname === '/',
+      badge: null,
+    },
+    {
+      href: '/products',
+      label: 'Sản phẩm',
+      icon: Store,
+      isActive: pathname.startsWith('/products'),
+      badge: null,
+    },
+    {
+      href: '/cart',
+      label: 'Giỏ hàng',
+      icon: ShoppingCart,
+      isActive: pathname.startsWith('/cart'),
+      badge: isLoaded && totalQuantity > 0 ? (totalQuantity > 99 ? '99+' : totalQuantity) : null,
+    },
+    {
+      href: '/account/orders',
+      label: 'Đơn hàng',
+      icon: ClipboardList,
+      isActive: pathname.startsWith('/account/orders'),
+      badge: null,
+    },
+  ];
+
+  // Whether user is currently on an account secondary page (excluding orders which is a primary tab)
+  const isAccountActive =
+    pathname.startsWith('/account') && !pathname.startsWith('/account/orders');
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        {/* Brand */}
+        {/* Brand Logo & Name */}
         <Link href="/" className="flex items-center gap-2.5 transition hover:opacity-90">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 font-bold text-white shadow-sm shadow-brand-500/20">
             P
@@ -69,128 +134,204 @@ export function CustomerHeader() {
           </div>
         </Link>
 
-        {/* Desktop Navigation */}
-        <nav className="hidden items-center gap-2 sm:flex">
-          <Link
-            href="/"
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              pathname === '/'
-                ? 'bg-slate-100 text-slate-900 font-semibold'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-          >
-            Trang chủ
-          </Link>
+        {/* Desktop Navigation (4 Primary Tabs + Account Area) */}
+        <nav className="hidden items-center gap-1.5 sm:flex" aria-label="Điều hướng chính">
+          {primaryNavItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition border',
+                  item.isActive
+                    ? 'bg-brand-50 text-brand-800 font-semibold border-brand-200/80 shadow-2xs'
+                    : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50',
+                )}
+                aria-current={item.isActive ? 'page' : undefined}
+              >
+                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span>{item.label}</span>
+                {item.badge !== null && (
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
 
-          <Link
-            href="/products"
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              pathname.startsWith('/products')
-                ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/80'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-          >
-            Sản phẩm
-          </Link>
-
-          {/* Cart Icon & Quantity Badge */}
-          <Link
-            href="/cart"
-            className={`relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-              pathname.startsWith('/cart')
-                ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/80'
-                : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            }`}
-            aria-label={`Giỏ hàng ${totalQuantity > 0 ? `(${totalQuantity} sản phẩm)` : ''}`}
-          >
-            <ShoppingBag className="h-4 w-4" />
-            <span>Giỏ hàng</span>
-            {isLoaded && totalQuantity > 0 && (
-              <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
-                {totalQuantity > 99 ? '99+' : totalQuantity}
-              </span>
-            )}
-          </Link>
-
+          {/* Account Trigger & Dropdown Menu */}
           {!isLoading && session?.authenticated ? (
-            <div className="flex items-center gap-2">
-              <Link
-                href="/account/orders"
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  pathname.startsWith('/account/orders')
-                    ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/80'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+            <div className="relative ml-1">
+              <button
+                ref={triggerRef}
+                type="button"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                className={cn(
+                  'inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium transition border',
+                  userMenuOpen || isAccountActive
+                    ? 'bg-brand-50 text-brand-800 border-brand-200/80 shadow-2xs font-semibold'
+                    : 'border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50',
+                )}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Menu tài khoản"
               >
-                Đơn hàng
-              </Link>
-              <Link
-                href="/account/purchases"
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  pathname.startsWith('/account/purchases')
-                    ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/80'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                Đã mua
-              </Link>
-              <Link
-                href="/account"
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  isAccountActive &&
-                  !pathname.startsWith('/account/orders') &&
-                  !pathname.startsWith('/account/purchases')
-                    ? 'bg-brand-50 text-brand-800 border border-brand-200/80'
-                    : 'text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <User className="h-3.5 w-3.5 text-brand-600" />
-                <span className="max-w-[150px] truncate">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-100 text-brand-700 font-bold text-[10px] shrink-0">
+                  {session.email ? session.email.charAt(0).toUpperCase() : <User className="h-3 w-3" />}
+                </div>
+                <span className="max-w-[130px] sm:max-w-[150px] truncate">
                   {session.email || `ID: ${session.customerId?.slice(0, 8)}`}
                 </span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 active:scale-95"
-              >
-                <LogOut className="h-3.5 w-3.5 text-slate-400" />
-                <span>Đăng xuất</span>
+                <ChevronDown
+                  className={cn(
+                    'h-3.5 w-3.5 text-slate-400 transition-transform duration-200 shrink-0',
+                    userMenuOpen && 'rotate-180',
+                  )}
+                  strokeWidth={1.75}
+                />
               </button>
+
+              {/* Account Popover / Dropdown */}
+              {userMenuOpen && (
+                <div
+                  ref={dropdownRef}
+                  role="menu"
+                  aria-label="Tài khoản cá nhân"
+                  className="absolute right-0 top-full mt-2 w-64 origin-top-right rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-elevated z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none"
+                >
+                  {/* Account Header Info */}
+                  <div className="px-3 py-2.5 border-b border-slate-100">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 border border-brand-200/70 text-brand-700 font-bold text-sm shrink-0">
+                        {session.email ? session.email.charAt(0).toUpperCase() : <User className="h-4 w-4" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="text-xs font-semibold text-slate-900 truncate"
+                          title={session.email || undefined}
+                        >
+                          {session.email || 'Khách hàng'}
+                        </p>
+                        <span className="inline-block text-[10px] text-slate-400 font-medium truncate">
+                          {session.customerId ? `ID: ${session.customerId.slice(0, 8)}` : 'Tài khoản PhoStore'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Secondary Account Navigation Links */}
+                  <div className="py-1 space-y-0.5">
+                    {/* Đã mua (Purchases) - Moved into Account Dropdown */}
+                    <Link
+                      href="/account/purchases"
+                      onClick={() => setUserMenuOpen(false)}
+                      role="menuitem"
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
+                        pathname.startsWith('/account/purchases')
+                          ? 'bg-brand-50 text-brand-800 font-semibold'
+                          : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
+                      )}
+                    >
+                      <PackageCheck className="h-4 w-4 text-brand-600 shrink-0" strokeWidth={1.75} />
+                      <div className="flex-1 truncate">
+                        <span>Sản phẩm đã mua</span>
+                      </div>
+                    </Link>
+
+                    {/* Tổng quan tài khoản */}
+                    <Link
+                      href="/account"
+                      onClick={() => setUserMenuOpen(false)}
+                      role="menuitem"
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
+                        pathname === '/account'
+                          ? 'bg-brand-50 text-brand-800 font-semibold'
+                          : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
+                      )}
+                    >
+                      <LayoutDashboard className="h-4 w-4 text-slate-500 shrink-0" strokeWidth={1.75} />
+                      <div className="flex-1 truncate">
+                        <span>Tổng quan tài khoản</span>
+                      </div>
+                    </Link>
+
+                    {/* Cài đặt tài khoản */}
+                    <Link
+                      href="/account/settings"
+                      onClick={() => setUserMenuOpen(false)}
+                      role="menuitem"
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
+                        pathname.startsWith('/account/settings')
+                          ? 'bg-brand-50 text-brand-800 font-semibold'
+                          : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
+                      )}
+                    >
+                      <Settings className="h-4 w-4 text-slate-500 shrink-0" strokeWidth={1.75} />
+                      <div className="flex-1 truncate">
+                        <span>Cài đặt tài khoản</span>
+                      </div>
+                    </Link>
+                  </div>
+
+                  {/* Divider */}
+                  <div className="border-t border-slate-100 my-1" />
+
+                  {/* Logout Button */}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    role="menuitem"
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <LogOut className="h-4 w-4 text-red-500 shrink-0" strokeWidth={1.75} />
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              )}
             </div>
           ) : !isLoading ? (
-            <div className="flex items-center gap-2">
+            /* Unauthenticated State */
+            <div className="flex items-center gap-2 ml-1">
               <Link
                 href="/login"
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                className={cn(
+                  'rounded-xl px-3 py-1.5 text-xs font-medium transition border',
                   pathname === '/login'
-                    ? 'bg-slate-100 text-slate-900'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                    ? 'bg-slate-100 text-slate-900 border-slate-200'
+                    : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900',
+                )}
               >
                 Đăng nhập
               </Link>
               <Link
                 href="/register"
-                className="flex items-center gap-1 rounded-lg bg-brand-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-600 active:scale-95"
               >
                 <span>Tạo tài khoản</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
           ) : (
-            <div className="h-8 w-24 rounded-lg bg-slate-100 animate-pulse" />
+            /* Loading Skeleton */
+            <div className="h-8 w-28 rounded-xl bg-slate-100 animate-pulse ml-1" />
           )}
         </nav>
 
-        {/* Mobile Actions: Cart Icon + Menu Toggle Button */}
-        <div className="flex items-center gap-2 sm:hidden">
+        {/* Mobile Actions: Cart Icon Button + Menu Hamburger */}
+        <div className="flex items-center gap-1 sm:hidden">
           <Link
             href="/cart"
-            className="relative p-2 text-slate-600 hover:text-slate-900 transition"
+            className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 transition rounded-xl active:bg-slate-100"
             aria-label={`Giỏ hàng ${totalQuantity > 0 ? `(${totalQuantity} sản phẩm)` : ''}`}
           >
-            <ShoppingBag className="h-5 w-5" />
+            <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
             {isLoaded && totalQuantity > 0 && (
               <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
                 {totalQuantity > 99 ? '99+' : totalQuantity}
@@ -201,105 +342,141 @@ export function CustomerHeader() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 text-slate-600 hover:text-slate-900"
+            className="flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 rounded-xl active:bg-slate-100"
             aria-label="Toggle navigation menu"
+            aria-expanded={mobileMenuOpen}
           >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {mobileMenuOpen ? (
+              <X className="h-6 w-6" strokeWidth={1.75} />
+            ) : (
+              <Menu className="h-6 w-6" strokeWidth={1.75} />
+            )}
           </button>
         </div>
       </div>
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="border-b border-slate-200 bg-white px-4 py-4 sm:hidden">
-          <div className="flex flex-col space-y-2">
-            <Link
-              href="/"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Trang chủ
-            </Link>
-            <Link
-              href="/products"
-              onClick={() => setMobileMenuOpen(false)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Cửa hàng sản phẩm
-            </Link>
-            <Link
-              href="/cart"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <div className="flex items-center gap-2">
-                <ShoppingBag className="h-4 w-4 text-brand-600" />
-                <span>Giỏ hàng</span>
-              </div>
-              {isLoaded && totalQuantity > 0 && (
-                <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">
-                  {totalQuantity}
-                </span>
-              )}
-            </Link>
+        <div className="border-b border-slate-200 bg-white px-4 py-4 sm:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain shadow-lg">
+          <div className="flex flex-col space-y-1">
+            {/* Primary Navigation Tabs */}
+            {primaryNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                    item.isActive
+                      ? 'bg-brand-50 text-brand-800 font-semibold'
+                      : 'text-slate-700 hover:bg-slate-50',
+                  )}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Icon className="h-4 w-4 text-brand-600 shrink-0" strokeWidth={1.75} />
+                    <span>{item.label}</span>
+                  </div>
+                  {item.badge !== null && (
+                    <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+
+            {/* Authenticated User Secondary Links & Actions */}
             {session?.authenticated ? (
               <>
-                <Link
-                  href="/account"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm font-medium text-brand-800"
-                >
-                  <User className="h-4 w-4 text-brand-600" />
-                  <span className="truncate">
-                    {session.email || `Khách hàng #${session.customerId?.slice(0, 8)}`}
-                  </span>
-                </Link>
-                <Link
-                  href="/account/orders"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Lịch sử đơn hàng
-                </Link>
+                <div className="my-2 border-t border-slate-100 pt-2" />
+
+                {/* Mobile User Profile Header */}
+                <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 mb-1">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-100 text-brand-700 font-bold text-xs shrink-0">
+                    {session.email ? session.email.charAt(0).toUpperCase() : <User className="h-4 w-4" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-slate-900 truncate">
+                      {session.email || 'Khách hàng'}
+                    </p>
+                    <span className="text-[10px] text-slate-400 font-medium">
+                      {session.customerId ? `ID: ${session.customerId.slice(0, 8)}` : 'Tài khoản PhoStore'}
+                    </span>
+                  </div>
+                </div>
+
                 <Link
                   href="/account/purchases"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
+                    pathname.startsWith('/account/purchases')
+                      ? 'bg-brand-50 text-brand-800 font-semibold'
+                      : 'text-slate-700 hover:bg-slate-50',
+                  )}
                 >
-                  Sản phẩm đã mua
+                  <PackageCheck className="h-4 w-4 text-brand-600 shrink-0" strokeWidth={1.75} />
+                  <span>Sản phẩm đã mua</span>
                 </Link>
+
+                <Link
+                  href="/account"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
+                    pathname === '/account'
+                      ? 'bg-brand-50 text-brand-800 font-semibold'
+                      : 'text-slate-700 hover:bg-slate-50',
+                  )}
+                >
+                  <LayoutDashboard className="h-4 w-4 text-slate-500 shrink-0" strokeWidth={1.75} />
+                  <span>Tổng quan tài khoản</span>
+                </Link>
+
                 <Link
                   href="/account/settings"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
+                    pathname.startsWith('/account/settings')
+                      ? 'bg-brand-50 text-brand-800 font-semibold'
+                      : 'text-slate-700 hover:bg-slate-50',
+                  )}
                 >
-                  Cài đặt tài khoản
+                  <Settings className="h-4 w-4 text-slate-500 shrink-0" strokeWidth={1.75} />
+                  <span>Cài đặt tài khoản</span>
                 </Link>
+
+                <div className="my-1 border-t border-slate-100" />
+
                 <button
                   type="button"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     handleLogout();
                   }}
-                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50"
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50 transition"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4 text-red-500 shrink-0" strokeWidth={1.75} />
                   <span>Đăng xuất</span>
                 </button>
               </>
             ) : (
+              /* Unauthenticated Mobile Actions */
               <div className="pt-2 border-t border-slate-100 flex flex-col space-y-2">
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 text-center border border-slate-200"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg bg-brand-500 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
+                  className="rounded-xl bg-brand-500 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
                 >
                   Tạo tài khoản mới
                 </Link>

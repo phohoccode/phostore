@@ -97,12 +97,14 @@ test('resolvePwaInstallMode hides install UI in standalone and avoids fake promp
   );
 });
 
-test('buildServiceWorkerScript versions caches and explicitly bypasses private/auth/customer routes', () => {
+test('buildServiceWorkerScript versions caches and preserves offline fallback for admin navigation', () => {
   const script = buildServiceWorkerScript('rel-20261110');
   assert.match(script, new RegExp(`${STATIC_CACHE_PREFIX}rel-20261110`));
   assert.ok(script.includes("pathname.startsWith('/api/')"));
   assert.ok(script.includes("pathname.startsWith('/customer/')"));
   assert.ok(script.includes("pathname.startsWith('/webhooks/')"));
+  assert.doesNotMatch(script, /pathname\.startsWith\('\/admin\/'\)/);
+  assert.doesNotMatch(script, /pathname === '\/admin'/);
   assert.ok(script.includes("pathname.startsWith('/_next/static/')"));
   assert.ok(script.includes("request.mode === 'navigate'"));
   assert.ok(script.includes("request.method !== 'GET'"));

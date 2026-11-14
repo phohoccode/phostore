@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   ArrowLeft,
-  ShoppingBag,
   Download,
   CheckCircle2,
   AlertCircle,
@@ -19,9 +18,8 @@ import {
   Loader2,
   FileText,
   RotateCcw,
-  ExternalLink,
   ChevronRight,
-  Layers,
+  ExternalLink,
 } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
 import {
@@ -37,6 +35,7 @@ import {
   type CustomerOrderDelivery,
 } from '@/lib/customer-dashboard-client';
 import { OrderDetailSkeleton } from '@/components/customer-auth/account-skeletons';
+import { AccountPaymentCard } from '@/components/customer-auth/account-payment-card';
 
 export default function OrderDetailPage() {
   const params = useParams();
@@ -46,43 +45,102 @@ export default function OrderDetailPage() {
   const [order, setOrder] = useState<CustomerOrderDetail | null>(null);
   const [delivery, setDelivery] = useState<CustomerOrderDelivery | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isDeliveryLoading, setIsDeliveryLoading] = useState<boolean>(true);
+  const [isDeliveryLoading, setIsDeliveryLoading] = useState<boolean>(false);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    if (!orderId) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const detail = await fetchCustomerOrderDetail(orderId);
-      setOrder(detail);
-      setIsLoading(false);
+  const hasLoadedRef = useRef<boolean>(false);
+  const deliveryRef = useRef<CustomerOrderDelivery | null>(null);
+  deliveryRef.current = delivery;
 
-      // Load delivery availability
-      setIsDeliveryLoading(true);
-      try {
-        const deliveryData = await fetchCustomerOrderDelivery(detail.publicCode);
-        setDelivery(deliveryData);
-      } catch {
-        // Delivery info might be unavailable for canceled/unpaid orders
-        setDelivery(null);
-      } finally {
-        setIsDeliveryLoading(false);
+  const loadData = useCallback(
+    async (options?: { silent?: boolean; isManual?: boolean }) => {
+      if (!orderId) return;
+      const isSilent = options?.silent ?? false;
+      const isManual = options?.isManual ?? false;
+
+      // Skeleton ONLY on initial load before any order data exists
+      if (!hasLoadedRef.current && !isSilent && !isManual) {
+        setIsLoading(true);
       }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Không thể tải chi tiết đơn hàng. Vui lòng thử lại.',
-      );
-      setIsLoading(false);
-    }
-  }, [orderId]);
+      if (isManual) {
+        setIsRefreshing(true);
+      }
+      if (!isSilent) {
+        setError(null);
+      }
+
+      try {
+        const detail = await fetchCustomerOrderDetail(orderId);
+        setOrder(detail);
+        hasLoadedRef.current = true;
+
+        // Load delivery availability only for paid or fulfilled orders
+        const isPaidOrDelivered =
+          detail.state === 'PAID' ||
+          detail.state === 'DELIVERED' ||
+          detail.fulfillmentState === 'DELIVERED';
+
+        if (isPaidOrDelivered) {
+          if (!deliveryRef.current && !isSilent) {
+            setIsDeliveryLoading(true);
+          }
+          try {
+            const deliveryData = await fetchCustomerOrderDelivery(detail.publicCode);
+            setDelivery(deliveryData);
+          } catch {
+            setDelivery(null);
+          } finally {
+            setIsDeliveryLoading(false);
+          }
+        } else {
+          setDelivery(null);
+          setIsDeliveryLoading(false);
+        }
+      } catch (err) {
+        // If error occurs during background silent polling, retain current UI
+        if (!hasLoadedRef.current || !isSilent) {
+          setError(
+            err instanceof Error ? err.message : 'Không thể tải chi tiết đơn hàng. Vui lòng thử lại.',
+          );
+        }
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [orderId],
+  );
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  // Polling for pending/processing states every 3 seconds (silent background check without skeleton flicker)
+  useEffect(() => {
+    const isPendingPayment =
+      order?.payment &&
+      ['PENDING', 'CREATE_PENDING', 'CREATE_UNKNOWN', 'PAYMENT_REVIEW'].includes(
+        order.payment.status,
+      );
+    const isProcessing =
+      order?.state === 'PROCESSING' ||
+      order?.purchaseState === 'PURCHASING' ||
+      order?.purchaseState === 'QUEUED';
+
+    if (!isPendingPayment && !isProcessing) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      void loadData({ silent: true });
+    }, 3000);
+
+    return () => window.clearInterval(timer);
+  }, [order?.payment?.status, order?.state, order?.purchaseState, loadData]);
 
   const copyCode = () => {
     if (!order?.publicCode) return;
@@ -121,17 +179,22 @@ export default function OrderDetailPage() {
   if (error || !order) {
     return (
       <AccountShell title="Chi tiết đơn hàng">
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center font-sans">
-          <AlertCircle className="mx-auto h-10 w-10 text-rose-500" />
-          <h3 className="mt-3 text-base font-bold text-rose-800">Không tìm thấy đơn hàng</h3>
-          <p className="mt-1 text-xs text-rose-600 max-w-md mx-auto">
+        <div className="py-12 text-center font-sans">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 mb-3">
+            <AlertCircle className="h-8 w-8" />
+          </div>
+          <h3 className="text-lg font-bold text-slate-900">Không tìm thấy đơn hàng</h3>
+          <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
             {error || 'Đơn hàng không tồn tại hoặc bạn không có quyền truy cập.'}
           </p>
           <div className="mt-6 flex items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => void loadData()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 transition"
+              onClick={() => {
+                hasLoadedRef.current = false;
+                void loadData();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Thử lại</span>
@@ -152,10 +215,13 @@ export default function OrderDetailPage() {
   const statusMeta = getOrderStatusBadgeStyle(order.state);
   const channelMeta = getChannelMeta(order.salesChannel);
 
-  // Determine delivery access state per P05 contract
-  const deliveryAccess = delivery?.access || (order.state === 'DELIVERED' ? 'AVAILABLE' : 'UNAVAILABLE');
+  // Delivery access state per P05
+  const deliveryAccess =
+    delivery?.access || (order.state === 'DELIVERED' ? 'AVAILABLE' : 'UNAVAILABLE');
   const isAvailable = deliveryAccess === 'AVAILABLE';
-  const isProcessing = deliveryAccess === 'PROCESSING' || (!delivery && (order.state === 'PROCESSING' || order.state === 'PAID'));
+  const isProcessing =
+    deliveryAccess === 'PROCESSING' ||
+    (!delivery && (order.state === 'PROCESSING' || order.state === 'PAID'));
   const isReview = deliveryAccess === 'REVIEW' || order.state === 'ATTENTION';
 
   // Support link
@@ -163,50 +229,59 @@ export default function OrderDetailPage() {
     `Chào PhoStore, tôi cần hỗ trợ cho đơn hàng #${order.publicCode} (${order.productTitle})`,
   )}`;
 
+  const isPendingOrder = order.state === 'PENDING_PAYMENT';
+
   return (
     <AccountShell
       title={`Đơn hàng #${order.publicCode}`}
       description="Xem chi tiết thanh toán, tiến trình xử lý và tài liệu bàn giao sản phẩm."
     >
       <div className="space-y-6 font-sans">
-        {/* Navigation Breadcrumb */}
-        <div className="flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-slate-500">
-            <Link href="/account/orders" className="hover:text-slate-800 transition flex items-center gap-1">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Danh sách đơn hàng</span>
+        {/* Open Header Section (Sits directly on canvas, no giant outer card) */}
+        <div className="border-b border-slate-200/80 pb-5 space-y-3">
+          {/* Breadcrumb Navigation */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-slate-500">
+              <Link
+                href="/account/orders"
+                className="hover:text-slate-800 transition flex items-center gap-1"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Danh sách đơn hàng</span>
+              </Link>
+              <span className="text-slate-300">/</span>
+              <span className="font-mono text-slate-700 font-semibold break-all">
+                #{order.publicCode}
+              </span>
+            </div>
+
+            <Link
+              href="/account/purchases"
+              className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline"
+            >
+              <span>Đến Sản phẩm đã mua</span>
+              <ChevronRight className="h-3.5 w-3.5" />
             </Link>
-            <span className="text-slate-300">/</span>
-            <span className="font-mono text-slate-700 font-semibold">#{order.publicCode}</span>
           </div>
 
-          <Link
-            href="/account/purchases"
-            className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline"
-          >
-            <span>Đến Sản phẩm đã mua</span>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-
-        {/* 1. Primary Order Header Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card space-y-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-5">
+          {/* Main Title Row */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-lg font-bold text-slate-900">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-mono text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                   #{order.publicCode}
-                </span>
+                </h1>
                 <button
                   type="button"
                   onClick={copyCode}
                   className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
                   title="Sao chép mã đơn hàng"
+                  aria-label="Sao chép mã đơn hàng"
                 >
                   {copied ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    <Check className="h-4 w-4 text-emerald-600" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5" />
+                    <Copy className="h-4 w-4" />
                   )}
                 </button>
                 <span
@@ -221,7 +296,7 @@ export default function OrderDetailPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 self-start sm:self-auto">
               <span
                 className={`inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-medium border ${channelMeta.badgeClass}`}
               >
@@ -229,342 +304,387 @@ export default function OrderDetailPage() {
               </span>
             </div>
           </div>
-
-          {/* Pricing & Item Info */}
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Sản phẩm đặt mua
-              </h4>
-              <div className="mt-3 flex items-start gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 font-bold border border-brand-200">
-                  <Package className="h-6 w-6" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">{order.productTitle}</h3>
-                  <div className="mt-1 text-xs text-slate-500">
-                    <span>Số lượng: <strong className="text-slate-800">{order.quantity}</strong></span>
-                    <span className="mx-2 text-slate-300">•</span>
-                    <span>Đơn giá: <strong className="text-slate-800 tabular-nums">{formatVnd(order.unitPriceVnd)}</strong></span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl bg-slate-50/80 p-4 border border-slate-100 flex flex-col justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
-                Tổng thanh toán
-              </span>
-              <div className="mt-2">
-                <p className="text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
-                  {formatVnd(order.amountVnd)}
-                </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  Đã bao gồm toàn bộ thuế, phí dịch vụ và bảo hành chính hãng.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Pipeline Milestones: Payment -> Purchase -> Delivery */}
-          <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-4">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-              Tiến trình thực hiện đơn hàng
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  order.paymentState === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
-                }`}>
-                  1
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-800">Thanh toán payOS</p>
-                  <p className="text-[11px] text-slate-500">{order.paymentState === 'PAID' ? 'Đã xác nhận' : 'Chờ xử lý'}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  order.purchaseState === 'PURCHASED' ? 'bg-emerald-100 text-emerald-700' : order.purchaseState === 'PURCHASING' || order.purchaseState === 'QUEUED' ? 'bg-amber-100 text-amber-700 animate-pulse' : 'bg-slate-200 text-slate-600'
-                }`}>
-                  2
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-800">Mua nguồn bản quyền</p>
-                  <p className="text-[11px] text-slate-500">{order.purchaseState === 'PURCHASED' ? 'Đã hoàn tất' : order.purchaseState === 'PURCHASING' ? 'Đang thực hiện' : 'Theo thứ tự'}</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <div className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  order.fulfillmentState === 'DELIVERED' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
-                }`}>
-                  3
-                </div>
-                <div>
-                  <p className="font-semibold text-slate-800">Bàn giao tài nguyên</p>
-                  <p className="text-[11px] text-slate-500">{order.fulfillmentState === 'DELIVERED' ? 'Sẵn sàng tải ZIP' : 'Chờ cấp phát'}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Timing & Cancellation Details if applicable */}
-          {(order.expiresAt || order.canceledAt) && (
-            <div className="rounded-xl bg-amber-50/60 p-4 border border-amber-200/60 text-xs">
-              {order.expiresAt && order.state === 'PENDING_PAYMENT' && (
-                <div className="flex items-center gap-2 text-amber-800">
-                  <Clock className="h-4 w-4 shrink-0 text-amber-600" />
-                  <span>
-                    Thời hạn thanh toán đơn hàng:{' '}
-                    <strong>{formatDateTime(order.expiresAt)}</strong>
-                  </span>
-                </div>
-              )}
-              {order.canceledAt && (
-                <div className="flex items-center gap-2 text-rose-800">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
-                  <span>
-                    Đơn hàng đã hủy vào lúc <strong>{formatDateTime(order.canceledAt)}</strong>.
-                    {order.cancellationReason && ` Lý do: ${order.cancellationReason}`}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
         </div>
 
-        {/* 2. Delivery & Entitlement Card (P05 Website Fulfillment) */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">Tài liệu & Bàn giao sản phẩm</h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Quyền truy cập và gói tài nguyên mã hóa bản quyền được cấp phát tự động theo hợp đồng P05.
-              </p>
-            </div>
-            {isAvailable && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Sẵn sàng tải xuống
+        {/* Split Layout: Content (Left) + Sticky Payment/QR Action Panel (Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          {/* LEFT COLUMN: Flat Content Sections */}
+          <div
+            className={`divide-y divide-slate-200/80 lg:col-span-7 xl:col-span-8 ${
+              isPendingOrder ? 'order-2 lg:order-1' : 'order-1 lg:order-1'
+            }`}
+          >
+            {/* 1. Flat Section: Sản phẩm đặt mua */}
+            <div className="pb-8 space-y-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                Sản phẩm đặt mua
               </span>
-            )}
-          </div>
-
-          <div>
-            {isDeliveryLoading ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 animate-pulse">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <div className="h-11 w-11 shrink-0 rounded-xl bg-slate-200" />
-                    <div className="space-y-2">
-                      <div className="h-4 w-56 rounded bg-slate-200" />
-                      <div className="h-3 w-72 rounded bg-slate-200" />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
+                    <Package className="h-6 w-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-slate-900 leading-snug">
+                      {order.productTitle}
+                    </h3>
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                      <span>
+                        Số lượng: <strong className="text-slate-800">{order.quantity}</strong>
+                      </span>
+                      <span>•</span>
+                      <span>
+                        Đơn giá:{' '}
+                        <strong className="text-slate-800 tabular-nums">
+                          {formatVnd(order.unitPriceVnd)}
+                        </strong>
+                      </span>
                     </div>
                   </div>
-                  <div className="h-10 w-36 rounded-xl bg-slate-200" />
-                </div>
-              </div>
-            ) : isAvailable ? (
-              /* State: AVAILABLE -> Render Download CTA */
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-5 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-start gap-3.5">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-                      <Download className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">
-                        Gói thông tin bàn giao bản quyền (.ZIP)
-                      </h4>
-                      <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                        Chứa thông tin tài khoản bản quyền, license key hoặc tệp dữ liệu được mã hóa an toàn kèm tài liệu hướng dẫn.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleDownload}
-                    disabled={isDownloading}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 transition active:scale-95"
-                  >
-                    {isDownloading ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Đang tải xuống...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Download className="h-4 w-4" />
-                        <span>Tải xuống gói .ZIP</span>
-                      </>
-                    )}
-                  </button>
                 </div>
 
-                {downloadError && (
-                  <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700 font-medium">
-                    {downloadError}
-                  </div>
-                )}
-
-                <div className="pt-2 border-t border-emerald-200/60 flex items-center justify-between text-xs text-emerald-800">
-                  <span className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                    <span>Dữ liệu được bảo mật bằng tiêu chuẩn mã hóa AES-256-GCM.</span>
+                <div className="text-left sm:text-right border-t sm:border-t-0 border-slate-100 pt-2 sm:pt-0">
+                  <span className="text-xs text-slate-400 block">Thành tiền</span>
+                  <span className="text-lg font-bold text-brand-700 tabular-nums">
+                    {formatVnd(order.amountVnd)}
                   </span>
-                  <Link
-                    href="/account/purchases"
-                    className="font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
-                  >
-                    Xem trong mục Sản phẩm đã mua →
-                  </Link>
                 </div>
               </div>
-            ) : isProcessing ? (
-              /* State: PROCESSING -> Polling/Refresh Guidance */
-              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <Clock className="h-5 w-5 text-amber-600 shrink-0 mt-0.5 animate-pulse" />
-                    <div>
-                      <h4 className="text-sm font-bold text-amber-900">
-                        Đang chuẩn bị gói tài nguyên bản quyền
-                      </h4>
-                      <p className="mt-1 text-xs text-amber-800 leading-relaxed">
-                        Đơn hàng đã thanh toán thành công. Worker đang xử lý mua nguồn và niêm phong gói dữ liệu bản quyền. Quá trình thường diễn ra trong 30 giây đến 3 phút.
-                      </p>
-                    </div>
-                  </div>
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={() => void loadData()}
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs font-semibold text-amber-900 shadow-2xs hover:bg-amber-100/50 transition"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    <span>Làm mới tiến trình</span>
-                  </button>
-                </div>
-              </div>
-            ) : isReview ? (
-              /* State: REVIEW -> Support CTA */
-              <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-5 space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="h-5 w-5 text-purple-600 shrink-0 mt-0.5" />
-                    <div>
-                      <h4 className="text-sm font-bold text-purple-900">
-                        Đơn hàng đang trong quy trình rà soát đối soát
-                      </h4>
-                      <p className="mt-1 text-xs text-purple-800 leading-relaxed">
-                        Hệ thống đang tiến hành đối soát thông tin với nhà cung cấp để bảo đảm bản quyền chính xác nhất. Vui lòng liên hệ hỗ trợ để được ưu tiên xử lý.
-                      </p>
-                    </div>
-                  </div>
-
-                  <a
-                    href={supportTelegramUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2AABEE] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition"
-                  >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>Hỗ trợ qua Telegram</span>
-                  </a>
-                </div>
-              </div>
-            ) : (
-              /* State: UNAVAILABLE -> Helpful explanation */
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+            {/* 2. Flat Section: Tiến trình thực hiện đơn hàng (Horizontal 3-Step Milestone) */}
+            <div className="py-8 space-y-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                Tiến trình xử lý đơn hàng
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                {/* Step 1: Payment */}
                 <div className="flex items-start gap-3">
-                  <Clock className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                      order.paymentState === 'PAID'
+                        ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                        : 'bg-slate-100 text-slate-600 border border-slate-200'
+                    }`}
+                  >
+                    1
+                  </div>
                   <div>
-                    <h4 className="text-xs font-bold text-slate-800">
-                      Tài nguyên bàn giao chưa sẵn sàng
-                    </h4>
-                    <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                      {order.state === 'PENDING_PAYMENT'
-                        ? 'Vui lòng hoàn tất thanh toán để hệ thống tự động khởi tạo gói bản quyền số.'
-                        : order.state === 'CANCELED' || order.state === 'EXPIRED'
-                        ? 'Đơn hàng đã hết hạn thanh toán hoặc bị hủy. Không có tài nguyên bàn giao.'
-                        : order.salesChannel === 'TELEGRAM_QR'
-                        ? 'Đơn hàng từ kênh Telegram Bot. Nếu chưa liên kết, vui lòng kết nối tài khoản tại mục Kết nối để đồng bộ dữ liệu.'
-                        : 'Đơn hàng chưa đủ điều kiện tải xuống tài liệu.'}
+                    <p className="font-semibold text-slate-900">Thanh toán payOS</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {order.paymentState === 'PAID' ? 'Đã xác nhận an toàn' : 'Chờ khách chuyển khoản'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Step 2: Source Purchase */}
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                      order.purchaseState === 'PURCHASED'
+                        ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                        : order.purchaseState === 'PURCHASING' || order.purchaseState === 'QUEUED'
+                        ? 'bg-amber-100 text-amber-700 border border-amber-300 animate-pulse'
+                        : 'bg-slate-100 text-slate-600 border border-slate-200'
+                    }`}
+                  >
+                    2
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-900">Mua nguồn bản quyền</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {order.purchaseState === 'PURCHASED'
+                        ? 'Đã hoàn tất nguồn'
+                        : order.purchaseState === 'PURCHASING'
+                        ? 'Đang mua từ đối tác'
+                        : 'Theo quy trình tự động'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Step 3: Fulfillment */}
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                      order.fulfillmentState === 'DELIVERED'
+                        ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
+                        : 'bg-slate-100 text-slate-600 border border-slate-200'
+                    }`}
+                  >
+                    3
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-900">Bàn giao tài nguyên</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {order.fulfillmentState === 'DELIVERED'
+                        ? 'Sẵn sàng tải gói ZIP'
+                        : 'Chờ cấp phát bảo mật'}
                     </p>
                   </div>
                 </div>
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* 3. Product Guides & Warranty */}
-        {(order.usageGuide || order.warranty || order.description) && (
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card space-y-6">
-            {order.usageGuide && (
-              <div>
-                <div className="flex items-center gap-2 mb-2 text-slate-900">
-                  <FileText className="h-4 w-4 text-brand-600" />
-                  <h3 className="text-sm font-bold">Hướng dẫn kích hoạt & sử dụng</h3>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-4 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans border border-slate-100">
-                  {order.usageGuide}
-                </div>
-              </div>
-            )}
-
-            {order.warranty && (
-              <div>
-                <div className="flex items-center gap-2 mb-2 text-slate-900">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  <h3 className="text-sm font-bold">Chính sách bảo hành</h3>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-4 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans border border-slate-100">
-                  {order.warranty}
-                </div>
-              </div>
-            )}
-
-            {order.description && (
-              <div>
-                <div className="flex items-center gap-2 mb-2 text-slate-900">
-                  <Package className="h-4 w-4 text-slate-600" />
-                  <h3 className="text-sm font-bold">Mô tả sản phẩm</h3>
-                </div>
-                <div className="rounded-xl bg-slate-50 p-4 text-xs text-slate-600 leading-relaxed font-sans border border-slate-100">
-                  {order.description}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* 4. Customer Support Assistance Box */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2AABEE]/10 text-[#0088cc]">
-              <HelpCircle className="h-5 w-5" />
             </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-900">Cần hỗ trợ về đơn hàng này?</h4>
-              <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
-                Đội ngũ PhoStore sẵn sàng hỗ trợ kích hoạt và giải quyết sự cố 24/7 qua Telegram.
-              </p>
+
+            {/* 3. Flat Section: Tài liệu & Bàn giao sản phẩm (P05) */}
+            <div className="py-8 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Tài liệu & Bàn giao sản phẩm
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Gói tài nguyên mã hóa bản quyền được cấp phát tự động theo hợp đồng P05.
+                  </p>
+                </div>
+                {isAvailable && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Sẵn sàng tải
+                  </span>
+                )}
+              </div>
+
+              {isDeliveryLoading ? (
+                <div className="border-l-2 border-slate-200 pl-4 py-3 space-y-2 animate-pulse">
+                  <div className="h-4 w-48 rounded bg-slate-200" />
+                  <div className="h-3 w-64 rounded bg-slate-200" />
+                </div>
+              ) : isAvailable ? (
+                /* State: AVAILABLE -> Render Download CTA */
+                <div className="border-l-2 border-emerald-500 bg-emerald-50/30 pl-4 py-4 pr-2 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+                        <Download className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900">
+                          Gói thông tin bàn giao bản quyền (.ZIP)
+                        </h4>
+                        <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                          Chứa thông tin tài khoản bản quyền, license key hoặc tệp dữ liệu được mã hóa an toàn kèm tài liệu hướng dẫn.
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleDownload}
+                      disabled={isDownloading}
+                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 transition active:scale-95"
+                    >
+                      {isDownloading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Đang tải...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Download className="h-4 w-4" />
+                          <span>Tải xuống gói .ZIP</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {downloadError && (
+                    <div className="border-l-2 border-rose-400 bg-rose-50/60 p-2.5 text-xs text-rose-700 font-medium">
+                      {downloadError}
+                    </div>
+                  )}
+
+                  <div className="pt-2 border-t border-emerald-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-emerald-800">
+                    <span className="flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>Dữ liệu được bảo mật bằng tiêu chuẩn mã hóa AES-256-GCM.</span>
+                    </span>
+                    <Link
+                      href="/account/purchases"
+                      className="font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
+                    >
+                      Xem trong mục Đã mua →
+                    </Link>
+                  </div>
+                </div>
+              ) : isProcessing ? (
+                /* State: PROCESSING -> Polling/Refresh Guidance */
+                <div className="border-l-2 border-amber-400 bg-amber-50/40 pl-4 py-3 pr-2 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <Clock className="h-4 w-4 text-amber-600 shrink-0 mt-0.5 animate-pulse" />
+                      <div>
+                        <h4 className="text-xs font-bold text-amber-900">
+                          Đang chuẩn bị gói tài nguyên bản quyền
+                        </h4>
+                        <p className="mt-0.5 text-xs text-amber-800 leading-relaxed">
+                          Đơn hàng đã thanh toán thành công. Worker đang xử lý mua nguồn và niêm phong gói dữ liệu bản quyền.
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void loadData({ isManual: true })}
+                      disabled={isRefreshing}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-amber-900 shadow-2xs hover:bg-amber-100/50 transition self-start sm:self-auto disabled:opacity-50"
+                    >
+                      <RotateCcw className={`h-3 w-3 ${isRefreshing ? 'animate-spin' : ''}`} />
+                      <span>{isRefreshing ? 'Đang tải...' : 'Làm mới'}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : isReview ? (
+                /* State: REVIEW -> Support CTA */
+                <div className="border-l-2 border-purple-500 bg-purple-50/40 pl-4 py-3 pr-2 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <AlertCircle className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
+                      <div>
+                        <h4 className="text-xs font-bold text-purple-900">
+                          Đơn hàng đang trong quy trình rà soát đối soát
+                        </h4>
+                        <p className="mt-0.5 text-xs text-purple-800 leading-relaxed">
+                          Hệ thống đang đối soát thông tin với nhà cung cấp. Vui lòng liên hệ hỗ trợ để được ưu tiên xử lý.
+                        </p>
+                      </div>
+                    </div>
+
+                    <a
+                      href={supportTelegramUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#2AABEE] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition self-start sm:self-auto"
+                    >
+                      <Send className="h-3 w-3" />
+                      <span>Hỗ trợ Telegram</span>
+                    </a>
+                  </div>
+                </div>
+              ) : (
+                /* State: UNAVAILABLE */
+                <div className="border-l-2 border-slate-300 pl-4 py-2 text-xs text-slate-500 leading-relaxed">
+                  <p>
+                    {order.state === 'PENDING_PAYMENT'
+                      ? 'Vui lòng hoàn tất thanh toán theo mã QR bên cạnh để hệ thống tự động cấp phát gói bản quyền số.'
+                      : order.state === 'CANCELED' || order.state === 'EXPIRED'
+                      ? 'Đơn hàng đã hết hạn thanh toán hoặc bị hủy. Không có tài nguyên bàn giao.'
+                      : 'Đơn hàng chưa đủ điều kiện tải xuống tài liệu.'}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* 4. Flat Section: Product Guides & Warranty */}
+            {(order.usageGuide || order.warranty || order.description) && (
+              <div className="py-8 space-y-5">
+                {order.usageGuide && (
+                  <div>
+                    <div className="flex items-center gap-2 mb-2 text-slate-900">
+                      <FileText className="h-4 w-4 text-brand-600" />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                        Hướng dẫn kích hoạt & sử dụng
+                      </h3>
+                    </div>
+                    <div className="border-l-2 border-brand-500 pl-3.5 py-1 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans">
+                      {order.usageGuide}
+                    </div>
+                  </div>
+                )}
+
+                {order.warranty && (
+                  <div>
+                    <div className="flex items-center gap-2 mb-2 text-slate-900">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                        Chính sách bảo hành
+                      </h3>
+                    </div>
+                    <div className="border-l-2 border-emerald-500 pl-3.5 py-1 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans">
+                      {order.warranty}
+                    </div>
+                  </div>
+                )}
+
+                {order.description && (
+                  <div>
+                    <div className="flex items-center gap-2 mb-2 text-slate-900">
+                      <Package className="h-4 w-4 text-slate-600" />
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                        Mô tả sản phẩm
+                      </h3>
+                    </div>
+                    <div className="border-l-2 border-slate-300 pl-3.5 py-1 text-xs text-slate-600 leading-relaxed font-sans">
+                      {order.description}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 5. Flat Section: Customer Support Assistance */}
+            <div className="pt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2AABEE]/10 text-[#0088cc]">
+                  <HelpCircle className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900">Cần hỗ trợ về đơn hàng này?</h4>
+                  <p className="text-[11px] text-slate-500">
+                    Đội ngũ PhoStore sẵn sàng giải quyết sự cố 24/7 qua Telegram.
+                  </p>
+                </div>
+              </div>
+
+              <a
+                href={supportTelegramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2AABEE] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition shrink-0 self-start sm:self-auto"
+              >
+                <Send className="h-3 w-3" />
+                <span>Hỗ trợ Telegram</span>
+              </a>
             </div>
           </div>
 
-          <a
-            href={supportTelegramUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-4 py-2.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition shrink-0"
+          {/* RIGHT COLUMN: Consolidated Sticky Payment & VietQR Panel */}
+          <div
+            className={`space-y-4 lg:col-span-5 xl:col-span-4 lg:sticky lg:top-24 lg:border-l lg:border-slate-200/80 lg:pl-8 ${
+              isPendingOrder ? 'order-1 lg:order-2' : 'order-2 lg:order-2'
+            }`}
           >
-            <Send className="h-3.5 w-3.5" />
-            <span>Liên hệ hỗ trợ Telegram</span>
-          </a>
+            <AccountPaymentCard
+              payment={order.payment}
+              amountVnd={order.amountVnd}
+              publicCode={order.publicCode}
+              orderState={order.state}
+              onRefresh={() => void loadData({ isManual: true })}
+              refreshing={isRefreshing}
+            />
+
+            {/* Timing / Expiry alert if applicable */}
+            {(order.expiresAt || order.canceledAt) && (
+              <div className="border-l-2 border-amber-400 bg-amber-50/40 pl-3 py-2 text-xs">
+                {order.expiresAt && order.state === 'PENDING_PAYMENT' && (
+                  <div className="flex items-center gap-2 text-amber-800">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span>
+                      Hạn thanh toán:{' '}
+                      <strong>{formatDateTime(order.expiresAt)}</strong>
+                    </span>
+                  </div>
+                )}
+                {order.canceledAt && (
+                  <div className="flex items-center gap-2 text-rose-800">
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                    <span>
+                      Đơn hàng đã hủy lúc <strong>{formatDateTime(order.canceledAt)}</strong>.
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </AccountShell>

@@ -1141,6 +1141,27 @@ export class PaymentEngine {
     if (!row) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
     return this.view(row);
   }
+  /**
+   * Read the active website attempt for an owned order without accepting a
+   * callback token from the browser. This is deliberately read-only: it runs
+   * expiry reconciliation and returns the same authoritative PaymentView used
+   * by the checkout page, but never creates or replaces an attempt.
+   */
+  async websiteStatusForCustomerOrder(publicCode: string, customerId: string): Promise<PaymentView> {
+    if (!this.publicWebsiteCheckoutEnabled)
+      throw new PaymentError('WEBSITE_CHECKOUT_UNAVAILABLE', 503);
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(publicCode) || !/^[0-9a-f-]{36}$/i.test(customerId))
+      throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    await this.expireDue();
+    const row = (
+      await this.pool.query(
+        `${select} WHERE o.public_code=$1 AND o.customer_id=$2::uuid AND i.sales_channel='WEBSITE' AND i.superseded_by IS NULL`,
+        [publicCode, customerId],
+      )
+    ).rows[0];
+    if (!row) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    return this.view(row);
+  }
   async qr(token: string, user: string): Promise<string | null> {
     const r = await this.owned(token, user);
     return r.status === 'PENDING' &&

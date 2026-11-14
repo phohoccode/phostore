@@ -1,11 +1,11 @@
 {
-  "id": "/",
+  "id": "/admin",
   "name": "SumiStore Admin",
   "short_name": "SumiStore",
   "description": "Hệ thống quản trị bán hàng tự động SumiStore qua Telegram",
   "lang": "vi",
   "dir": "ltr",
-  "start_url": "/",
+  "start_url": "/admin",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],

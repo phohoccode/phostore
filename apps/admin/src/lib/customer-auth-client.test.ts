@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CustomerAuthError,
   fetchCustomerSession,
+  invalidateCustomerSessionCache,
   loginCustomer,
   registerCustomer,
   logoutCustomer,
@@ -25,6 +26,7 @@ test('CustomerAuthError preserves code, message, and HTTP status', () => {
 });
 
 test('fetchCustomerSession returns session data when authenticated', async () => {
+  invalidateCustomerSessionCache();
   const originalFetch = global.fetch;
   global.fetch = async (input, init) => {
     assert.equal(String(input), '/api/customer/auth/session');
@@ -50,10 +52,12 @@ test('fetchCustomerSession returns session data when authenticated', async () =>
     assert.equal(session.csrfToken, 'mock-csrf-token');
   } finally {
     global.fetch = originalFetch;
+    invalidateCustomerSessionCache();
   }
 });
 
 test('fetchCustomerSession handles unauthenticated response safely', async () => {
+  invalidateCustomerSessionCache();
   const originalFetch = global.fetch;
   global.fetch = async () => {
     return new Response(
@@ -72,6 +76,57 @@ test('fetchCustomerSession handles unauthenticated response safely', async () =>
     assert.equal(session.customerId, undefined);
   } finally {
     global.fetch = originalFetch;
+    invalidateCustomerSessionCache();
+  }
+});
+
+test('fetchCustomerSession deduplicates concurrent requests and reuses stale cache', async () => {
+  invalidateCustomerSessionCache();
+  const originalFetch = global.fetch;
+  let fetchCallCount = 0;
+
+  global.fetch = async (input, init) => {
+    fetchCallCount++;
+    // Simulate slight latency
+    await new Promise((r) => setTimeout(r, 20));
+    return new Response(
+      JSON.stringify({
+        data: {
+          authenticated: true,
+          customerId: 'c9a2958f-dedup-0000-0000-000000000001',
+          email: 'dedup@example.com',
+          csrfToken: 'csrf-dedup',
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  try {
+    // 1. Concurrent calls in-flight -> should only trigger 1 fetch
+    const [sess1, sess2, sess3] = await Promise.all([
+      fetchCustomerSession(),
+      fetchCustomerSession(),
+      fetchCustomerSession(),
+    ]);
+
+    assert.equal(fetchCallCount, 1);
+    assert.equal(sess1.customerId, 'c9a2958f-dedup-0000-0000-000000000001');
+    assert.equal(sess2.customerId, 'c9a2958f-dedup-0000-0000-000000000001');
+    assert.equal(sess3.customerId, 'c9a2958f-dedup-0000-0000-000000000001');
+
+    // 2. Sequential call within stale window -> should return cache without fetching
+    const sess4 = await fetchCustomerSession();
+    assert.equal(fetchCallCount, 1);
+    assert.equal(sess4.email, 'dedup@example.com');
+
+    // 3. Forced call -> should bypass cache and fetch again
+    const sess5 = await fetchCustomerSession({ force: true });
+    assert.equal(fetchCallCount, 2);
+    assert.equal(sess5.email, 'dedup@example.com');
+  } finally {
+    global.fetch = originalFetch;
+    invalidateCustomerSessionCache();
   }
 });
 

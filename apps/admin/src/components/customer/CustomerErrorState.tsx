@@ -38,7 +38,7 @@ export function CustomerErrorState({
   };
 
   return (
-    <div className="max-w-md mx-auto my-auto p-6 sm:p-8 rounded-2xl bg-white border border-slate-200 shadow-subtle text-center space-y-4">
+    <div className="max-w-md mx-auto py-10 px-4 text-center space-y-4">
       {/* Icon */}
       <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-center">
         {isExpired ? (

@@ -8,13 +8,13 @@ import { Loader2 } from 'lucide-react';
 
 export default function RegisterPage() {
   return (
-    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col">
+    <div className="relative z-10 min-h-screen text-slate-900 flex flex-col">
       <CustomerHeader />
 
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6 py-10 sm:py-16">
         <Suspense
           fallback={
-            <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-card flex flex-col items-center justify-center">
+            <div className="w-full max-w-md py-12 text-center flex flex-col items-center justify-center">
               <Loader2 className="h-8 w-8 animate-spin text-brand-500 mb-3" />
               <p className="text-xs text-slate-500">Đang tải biểu mẫu tạo tài khoản...</p>
             </div>

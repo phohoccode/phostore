@@ -313,6 +313,7 @@ export class CustomerOrderAccess {
           r.refund_state === 'NONE' &&
           !resolution.refund_status &&
           resolution.captured_amount_vnd != null,
+        payment: null,
       };
     });
   }

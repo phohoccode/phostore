@@ -77,8 +77,8 @@ export function StorefrontFooter() {
 
         {/* Bottom copyright */}
         <div className="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
-          <p>© {new Date().getFullYear()} PhoStore. Bản quyền nội dung & phần mềm thuộc PhoStore.</p>
-          <div className="flex items-center gap-4 text-xs">
+          <p className="text-center sm:text-left">© {new Date().getFullYear()} PhoStore. Bản quyền nội dung & phần mềm thuộc PhoStore.</p>
+          <div className="flex flex-wrap justify-center sm:justify-end items-center gap-3 sm:gap-4 text-xs">
             <Link href="/" className="hover:text-slate-700 transition">
               Trang chủ
             </Link>

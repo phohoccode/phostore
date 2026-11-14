@@ -7,18 +7,21 @@ import {
   type PaymentStatus,
   formatCheckoutError,
 } from './checkout-client';
+import { checkoutPaymentCache } from './query-cache';
 
-interface UsePaymentStatusOptions {
+export interface UsePaymentStatusOptions {
   intervalMs?: number;
   enabled?: boolean;
 }
 
-interface UsePaymentStatusResult {
+export interface UsePaymentStatusResult {
   payment: PaymentView | null;
   status: PaymentStatus | null;
   isLoading: boolean;
   isPolling: boolean;
   error: string | null;
+  errorCode: string | null;
+  errorStatus: number | null;
   refetch: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -37,17 +40,32 @@ export function usePaymentStatus(
 ): UsePaymentStatusResult {
   const { intervalMs = 3000, enabled = true } = options;
 
-  const [payment, setPayment] = useState<PaymentView | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Initial data check from memory cache to avoid flash during client route navigation
+  const cached = token ? checkoutPaymentCache.get(token)?.data as PaymentView | undefined : undefined;
+
+  const [payment, setPayment] = useState<PaymentView | null>(cached || null);
+  const [isLoading, setIsLoading] = useState<boolean>(!cached);
   const [isPolling, setIsPolling] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const timeoutIdRef = useRef<NodeJS.Timeout | null>(null);
   const isMountedRef = useRef<boolean>(true);
+  const requestIdRef = useRef<number>(0);
+  const paymentRef = useRef<PaymentView | null>(cached || null);
+
+  // Keep paymentRef up to date
+  useEffect(() => {
+    paymentRef.current = payment;
+  }, [payment]);
 
   const fetchStatus = useCallback(async () => {
     if (!token || !token.trim()) return;
+
+    // Increment request ID to ignore stale responses
+    const requestId = ++requestIdRef.current;
 
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -57,29 +75,59 @@ export function usePaymentStatus(
 
     try {
       const data = await fetchCheckoutStatus(token, controller.signal);
-      if (!isMountedRef.current) return;
+
+      // Ignore if unmounted or if another newer request started
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return;
+
+      checkoutPaymentCache.set(token, data);
       setPayment(data);
       setError(null);
+      setErrorCode(null);
+      setErrorStatus(null);
+      setIsLoading(false);
 
-      // Check if terminal
+      // Stop polling on terminal statuses
       if (TERMINAL_STATUSES.includes(data.status)) {
         setIsPolling(false);
+        if (timeoutIdRef.current) {
+          clearTimeout(timeoutIdRef.current);
+          timeoutIdRef.current = null;
+        }
       }
-    } catch (err) {
-      if (!isMountedRef.current) return;
-      if (err instanceof DOMException && err.name === 'AbortError') {
+    } catch (err: unknown) {
+      // If unmounted or stale request, ignore completely
+      if (!isMountedRef.current || requestId !== requestIdRef.current) return;
+
+      const isAborted =
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err instanceof Error && err.name === 'AbortError') ||
+        controller.signal.aborted;
+
+      if (isAborted) {
+        // Abort was intentional (cancelled for newer request or unmount)
         return;
       }
-      setError(formatCheckoutError(err).message);
-    } finally {
-      if (isMountedRef.current) {
-        setIsLoading(false);
-      }
+
+      const formatted = formatCheckoutError(err);
+      setError(formatted.message);
+      setErrorCode(formatted.code || null);
+      setErrorStatus(formatted.status || null);
+      setIsLoading(false);
     }
   }, [token]);
 
   useEffect(() => {
     isMountedRef.current = true;
+
+    // Reset state on token change if not matching current payment
+    if (paymentRef.current && paymentRef.current.token !== token) {
+      const freshCached = checkoutPaymentCache.get(token)?.data as PaymentView | undefined;
+      setPayment(freshCached || null);
+      setIsLoading(!freshCached);
+      setError(null);
+      setErrorCode(null);
+      setErrorStatus(null);
+    }
 
     if (!enabled || !token) {
       setIsLoading(false);
@@ -87,33 +135,49 @@ export function usePaymentStatus(
       return;
     }
 
-    // Initial load
-    setIsLoading(true);
+    // Trigger initial fetch
     void fetchStatus();
 
-    // Start polling loop
+    // Start background polling loop
     let isTerminated = false;
     setIsPolling(true);
 
-    const poll = async () => {
+    const schedulePoll = () => {
       if (!isMountedRef.current || isTerminated) return;
-      // Skip polling if tab is hidden
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        timeoutIdRef.current = setTimeout(poll, intervalMs);
-        return;
+      if (timeoutIdRef.current) {
+        clearTimeout(timeoutIdRef.current);
       }
+      timeoutIdRef.current = setTimeout(async () => {
+        if (!isMountedRef.current || isTerminated) return;
 
-      await fetchStatus();
+        // Skip polling if tab is hidden
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          schedulePoll();
+          return;
+        }
 
-      // Check current payment status from state ref if needed
-      timeoutIdRef.current = setTimeout(poll, intervalMs);
+        // Only poll if not already terminal
+        if (paymentRef.current && TERMINAL_STATUSES.includes(paymentRef.current.status)) {
+          setIsPolling(false);
+          return;
+        }
+
+        await fetchStatus();
+        schedulePoll();
+      }, intervalMs);
     };
 
-    timeoutIdRef.current = setTimeout(poll, intervalMs);
+    schedulePoll();
 
     const handleVisibilityChange = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        void fetchStatus();
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'visible' &&
+        isMountedRef.current
+      ) {
+        if (!paymentRef.current || !TERMINAL_STATUSES.includes(paymentRef.current.status)) {
+          void fetchStatus();
+        }
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -123,6 +187,7 @@ export function usePaymentStatus(
       isTerminated = true;
       if (timeoutIdRef.current) {
         clearTimeout(timeoutIdRef.current);
+        timeoutIdRef.current = null;
       }
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
@@ -134,9 +199,11 @@ export function usePaymentStatus(
   return {
     payment,
     status: payment?.status || null,
-    isLoading,
+    isLoading: isLoading && !payment,
     isPolling: isPolling && !TERMINAL_STATUSES.includes(payment?.status as PaymentStatus),
     error,
+    errorCode,
+    errorStatus,
     refetch: fetchStatus,
     refresh: fetchStatus,
   };

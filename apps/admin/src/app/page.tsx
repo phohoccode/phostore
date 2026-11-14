@@ -39,12 +39,12 @@ export default async function CustomerHomePage() {
   const products = homeData?.products?.items || [];
 
   return (
-    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col font-sans">
+    <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans">
       <CustomerHeader />
 
       <main className="flex-1">
         {/* 1. Hero Section */}
-        <section className="relative overflow-hidden border-b border-slate-200/80 bg-white py-16 sm:py-24">
+        <section className="relative overflow-hidden border-b border-slate-200/80 bg-white/70 backdrop-blur-[2px] py-12 sm:py-20 lg:py-24">
           {/* Subtle background glow */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-full pointer-events-none" />
 
@@ -54,7 +54,7 @@ export default async function CustomerHomePage() {
               <span>Nền tảng sản phẩm số chính hãng cho Developer</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
               Công cụ lập trình & Tài nguyên bản quyền cho nhà phát triển
             </h1>
 

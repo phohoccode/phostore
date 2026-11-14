@@ -254,6 +254,17 @@ const API_ORIGIN =
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/**
+ * Select the key allowed for Supabase's email/password token endpoint.
+ * Server-only secret/service-role keys are intentionally excluded: Supabase
+ * rejects them on this endpoint.
+ */
+export function getSupabasePasswordGrantKey(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  return env.SUPABASE_ANON_KEY || env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+}
+
 function isOpaqueAuthToken(value: unknown, minimumLength: number): value is string {
   return (
     typeof value === 'string' &&
@@ -329,11 +340,11 @@ export async function authenticateAndEstablishSession(credentials: {
   } else {
     // 2. Real Supabase Authentication
     const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseKey =
-      process.env.SUPABASE_SECRET_KEY ||
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.SUPABASE_ANON_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    // The password grant is a public Auth endpoint. Supabase deliberately
+    // rejects the server-only `sb_secret_*` key here ("Forbidden use of
+    // secret API key in browser"). Keep admin/service-role keys for the
+    // backend verifier, but use the anon/publishable key for sign-in.
+    const supabaseKey = getSupabasePasswordGrantKey();
 
     // Fail closed: reject placeholder or unconfigured Supabase
     if (

@@ -31,6 +31,9 @@ const PRECACHE_URLS = ${JSON.stringify(PRECACHE_STATIC_URLS)};
 const FALLBACK_OFFLINE_HTML = ${JSON.stringify(FALLBACK_OFFLINE_HTML)};
 
 function isBypassPath(pathname) {
+  if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
+    return true;
+  }
   return (
     pathname.startsWith('/api/') ||
     pathname === '/api' ||
@@ -38,8 +41,6 @@ function isBypassPath(pathname) {
     pathname === '/customer' ||
     pathname.startsWith('/webhooks/') ||
     pathname.startsWith('/payment/') ||
-    pathname.startsWith('/admin/') ||
-    pathname === '/admin' ||
     pathname.startsWith('/checkout/') ||
     pathname === '/checkout' ||
     pathname === '/health' ||
@@ -95,10 +96,12 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
+      const isLocalhost =
+        self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1';
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter((name) => name !== STATIC_CACHE)
+          .filter((name) => isLocalhost || name !== STATIC_CACHE)
           .map((name) => caches.delete(name)),
       );
       await self.clients.claim();

@@ -194,7 +194,7 @@ export default function CatalogProductsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col font-sans">
+    <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans">
       <CustomerHeader />
 
       <main className="flex-1 py-8 sm:py-12">

@@ -69,8 +69,9 @@ async function requestCheckout<T>(
       },
       signal,
     });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === 'AbortError') {
+  } catch (err: unknown) {
+    const errorName = err instanceof Error ? err.name : (err as { name?: string })?.name;
+    if (errorName === 'AbortError' || (err instanceof DOMException && err.name === 'AbortError')) {
       throw err;
     }
     throw new CheckoutApiError(
@@ -190,12 +191,20 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
 /**
  * Format error helper
  */
-export function formatCheckoutError(error: unknown): { message: string; code?: string } {
+export function formatCheckoutError(error: unknown): {
+  message: string;
+  code?: string;
+  status?: number;
+} {
   if (error instanceof CheckoutApiError) {
-    return { message: error.message, code: error.code };
+    return { message: error.message, code: error.code, status: error.status };
   }
   if (error instanceof Error) {
-    return { message: error.message };
+    return {
+      message: error.message,
+      code: (error as { code?: string }).code,
+      status: (error as { status?: number }).status,
+    };
   }
   return { message: 'Đã xảy ra lỗi không xác định.' };
 }

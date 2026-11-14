@@ -53,24 +53,88 @@ async function resolveCsrfToken(provided?: string | null): Promise<string> {
   throw new CustomerAuthError('CSRF_INVALID', 'Phiên làm việc thiếu mã bảo mật CSRF. Vui lòng tải lại trang.', 403);
 }
 
+interface CachedCustomerSession {
+  data: CustomerSessionData;
+  timestamp: number;
+}
+
+let inFlightSessionPromise: Promise<CustomerSessionData> | null = null;
+let memoryCachedSession: CachedCustomerSession | null = null;
+const CUSTOMER_SESSION_STALE_MS = 15_000;
+
+export function invalidateCustomerSessionCache(): void {
+  memoryCachedSession = null;
+  inFlightSessionPromise = null;
+}
+
+export function setCustomerSessionCache(data: CustomerSessionData): void {
+  memoryCachedSession = {
+    data,
+    timestamp: Date.now(),
+  };
+}
+
+export function getCachedCustomerSession(): CustomerSessionData | null {
+  if (!memoryCachedSession) return null;
+  if (Date.now() - memoryCachedSession.timestamp > CUSTOMER_SESSION_STALE_MS) {
+    return null;
+  }
+  return memoryCachedSession.data;
+}
+
+export interface FetchCustomerSessionOptions {
+  force?: boolean;
+  signal?: AbortSignal;
+}
+
 /**
  * GET /api/customer/auth/session
  */
-export async function fetchCustomerSession(): Promise<CustomerSessionData> {
-  try {
-    const res = await fetch('/api/customer/auth/session', {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: {
-        Accept: 'application/json',
-      },
-      cache: 'no-store',
-    });
-    return await handleResponse<CustomerSessionData>(res);
-  } catch (err) {
-    if (err instanceof CustomerAuthError) throw err;
-    return { authenticated: false };
+export async function fetchCustomerSession(
+  options?: FetchCustomerSessionOptions,
+): Promise<CustomerSessionData> {
+  const force = options?.force === true;
+
+  // 1. Return fresh cached session if not forced and within stale window
+  if (!force && memoryCachedSession && Date.now() - memoryCachedSession.timestamp < CUSTOMER_SESSION_STALE_MS) {
+    return memoryCachedSession.data;
   }
+
+  // 2. Return in-flight request if one is currently pending and not forced
+  if (!force && inFlightSessionPromise) {
+    return inFlightSessionPromise;
+  }
+
+  async function executeFetch(): Promise<CustomerSessionData> {
+    try {
+      const res = await fetch('/api/customer/auth/session', {
+        method: 'GET',
+        credentials: 'same-origin',
+        headers: {
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+        signal: options?.signal,
+      });
+      const data = await handleResponse<CustomerSessionData>(res);
+      setCustomerSessionCache(data);
+      return data;
+    } catch (err) {
+      if (err instanceof CustomerAuthError) {
+        if (err.status === 401 || err.status === 403) {
+          setCustomerSessionCache({ authenticated: false });
+        }
+        throw err;
+      }
+      return { authenticated: false };
+    } finally {
+      inFlightSessionPromise = null;
+    }
+  }
+
+  const promise = executeFetch();
+  inFlightSessionPromise = promise;
+  return promise;
 }
 
 /**
@@ -81,6 +145,7 @@ export async function loginCustomer(input: {
   password: string;
   next?: string;
 }): Promise<{ authenticated: boolean; next: string }> {
+  invalidateCustomerSessionCache();
   const res = await fetch('/api/customer/auth/login', {
     method: 'POST',
     credentials: 'same-origin',
@@ -94,7 +159,9 @@ export async function loginCustomer(input: {
       next: input.next,
     }),
   });
-  return handleResponse<{ authenticated: boolean; next: string }>(res);
+  const result = await handleResponse<{ authenticated: boolean; next: string }>(res);
+  invalidateCustomerSessionCache();
+  return result;
 }
 
 /**
@@ -104,6 +171,7 @@ export async function registerCustomer(input: {
   email: string;
   password: string;
 }): Promise<{ authenticated: boolean; pendingVerification: boolean }> {
+  invalidateCustomerSessionCache();
   const res = await fetch('/api/customer/auth/register', {
     method: 'POST',
     credentials: 'same-origin',
@@ -123,17 +191,22 @@ export async function registerCustomer(input: {
  * POST /api/customer/auth/logout
  */
 export async function logoutCustomer(csrfToken?: string | null): Promise<{ success: boolean }> {
-  const csrf = await resolveCsrfToken(csrfToken);
-  const res = await fetch('/api/customer/auth/logout', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-csrf-token': csrf,
-      Accept: 'application/json',
-    },
-  });
-  return handleResponse<{ success: boolean }>(res);
+  invalidateCustomerSessionCache();
+  try {
+    const csrf = await resolveCsrfToken(csrfToken);
+    const res = await fetch('/api/customer/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-csrf-token': csrf,
+        Accept: 'application/json',
+      },
+    });
+    return await handleResponse<{ success: boolean }>(res);
+  } finally {
+    invalidateCustomerSessionCache();
+  }
 }
 
 /**

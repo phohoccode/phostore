@@ -73,7 +73,7 @@ export function AccountShell({ children, title, description }: AccountShellProps
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAF9] text-slate-900 flex flex-col font-sans">
+    <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans">
       <CustomerHeader />
 
       <main className="flex-1 py-6 sm:py-10">
@@ -102,7 +102,7 @@ export function AccountShell({ children, title, description }: AccountShellProps
           {/* Navigation Tabs */}
           <div className="mb-6 border-b border-slate-200">
             <nav
-              className="flex space-x-1 sm:space-x-2 overflow-x-auto pb-px"
+              className="flex space-x-1 sm:space-x-2 overflow-x-auto pb-px scrollbar-none"
               aria-label="Account navigation"
             >
               {navItems.map((item) => {

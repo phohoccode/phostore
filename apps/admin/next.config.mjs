@@ -28,6 +28,18 @@ const nextConfig = {
     outputFileTracingRoot: path.resolve(__dirname, '../..'),
     outputFileTracingIgnores: ['**/.next-*/**', '**/.qa-artifacts/**'],
   },
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: '*.supabase.co',
+      },
+      {
+        protocol: 'https',
+        hostname: 'sumistore.me',
+      },
+    ],
+  },
   reactStrictMode: true,
   async headers() {
     const adminPageHeaders = [

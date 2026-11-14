@@ -16,8 +16,8 @@ export function OrderSummaryCard({ order }: OrderSummaryCardProps) {
   const isPending = order.status === 'PENDING_PAYMENT';
 
   return (
-    <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4 sm:p-5 space-y-4">
-      <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+    <div className="space-y-4 border-b border-slate-200/80 pb-5">
+      <div className="flex items-center gap-2 pb-2.5 border-b border-slate-200/80">
         <ShoppingBag className="w-4 h-4 text-brand-600" />
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
           Thông tin thanh toán
@@ -37,12 +37,12 @@ export function OrderSummaryCard({ order }: OrderSummaryCardProps) {
           </div>
         </div>
 
-        {/* Total Price Box */}
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+        {/* Total Price Row */}
+        <div className="pt-3 border-t border-slate-200/80 flex items-baseline justify-between">
           <span className="text-xs font-medium text-slate-600">
             Tổng thanh toán:
           </span>
-          <span className="text-base sm:text-lg font-bold text-brand-600">
+          <span className="text-base sm:text-xl font-bold text-brand-600 tabular-nums">
             {formatCurrencyVnd(order.totalVnd)}
           </span>
         </div>

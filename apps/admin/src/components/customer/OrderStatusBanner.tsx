@@ -43,9 +43,9 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
   const isAttention = order.status === 'ATTENTION';
 
   return (
-    <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4 sm:p-5 space-y-4">
+    <div className="space-y-4 border-b border-slate-200/80 pb-5">
       {/* Top Row: Public Code, Date, Status Chip */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-200/80">
         <div>
           <div className="flex items-center gap-1.5">
             <span className="font-mono text-sm sm:text-base font-bold text-slate-900 tracking-tight">

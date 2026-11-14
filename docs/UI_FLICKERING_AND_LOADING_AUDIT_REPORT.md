@@ -110,3 +110,4 @@ Qua quá trình audit chuyên sâu React rendering lifecycles và asynchronous s
 - [x] Không giật layout, không thu nhỏ chiều cao container khi đang phân trang hoặc đổi bộ lọc.
 - [x] Không hiển thị sai dữ liệu của tab khác khi chuyển đổi nhanh (Race condition fencing).
 - [x] Dữ liệu 100% từ backend thực tế, không dùng dữ liệu giả hay timeout nhân tạo.
+

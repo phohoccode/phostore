@@ -29,11 +29,11 @@ import {
   type CustomerOrderItem,
   type CustomerProfileData,
 } from '@/lib/customer-dashboard-client';
-import { fetchCustomerSession, type CustomerSessionData } from '@/lib/customer-auth-client';
+import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { AccountOverviewSkeleton } from './account-skeletons';
 
 export function AccountOverview() {
-  const [session, setSession] = useState<CustomerSessionData | null>(null);
+  const { session } = useCustomerAuth();
   const [profile, setProfile] = useState<CustomerProfileData | null>(null);
   const [overview, setOverview] = useState<CustomerOverviewData | null>(null);
   const [recentOrders, setRecentOrders] = useState<CustomerOrderItem[]>([]);
@@ -46,15 +46,7 @@ export function AccountOverview() {
   const loadData = useCallback(() => {
     let active = true;
 
-    // Load session & profile
-    fetchCustomerSession()
-      .then((sess) => {
-        if (active) setSession(sess);
-      })
-      .catch(() => {
-        if (active) setSession({ authenticated: false });
-      });
-
+    // Load profile
     fetchCustomerMe()
       .then((data) => {
         if (active) {
@@ -122,12 +114,12 @@ export function AccountOverview() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* 1. Profile Greeting Card */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card">
+    <div className="space-y-6 font-sans">
+      {/* 1. Flat Profile Greeting Section */}
+      <div className="space-y-4 pb-6 border-b border-slate-200/80">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 font-bold text-xl border border-brand-200">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 font-bold text-xl border border-brand-200/80">
               {profile?.email
                 ? profile.email[0].toUpperCase()
                 : session?.email
@@ -165,24 +157,28 @@ export function AccountOverview() {
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-xl bg-slate-50/80 p-3.5 border border-slate-100">
-            <span className="text-xs font-semibold text-slate-500 block">Địa chỉ email</span>
-            <span className="text-sm font-medium text-slate-900 mt-0.5 block truncate">
+        <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+          <div>
+            <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px] block">
+              Địa chỉ email
+            </span>
+            <span className="text-sm font-semibold text-slate-800 mt-0.5 block truncate">
               {emailDisplay}
             </span>
           </div>
-          <div className="rounded-xl bg-slate-50/80 p-3.5 border border-slate-100">
-            <span className="text-xs font-semibold text-slate-500 block">Phiên làm việc</span>
-            <span className="text-sm font-medium text-slate-900 mt-0.5 block">
+          <div>
+            <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px] block">
+              Bảo mật phiên
+            </span>
+            <span className="text-sm font-semibold text-slate-800 mt-0.5 block">
               Cookie HttpOnly chuẩn SameSite
             </span>
           </div>
-          <div className="rounded-xl bg-slate-50/80 p-3.5 border border-slate-100 sm:col-span-2 lg:col-span-1">
-            <span className="text-xs font-semibold text-slate-500 block">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px] block">
               Phương thức đăng nhập
             </span>
-            <div className="mt-1 flex flex-wrap gap-1.5">
+            <div className="mt-0.5 flex flex-wrap gap-1.5">
               {profile?.linkedProviders && profile.linkedProviders.length > 0 ? (
                 profile.linkedProviders.map((p) => {
                   if (!p.linked) return null;
@@ -198,7 +194,7 @@ export function AccountOverview() {
                   return (
                     <span
                       key={p.provider}
-                      className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 border border-slate-200"
+                      className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
                     >
                       <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                       {label}
@@ -213,10 +209,10 @@ export function AccountOverview() {
         </div>
       </div>
 
-      {/* 2. KPI Metrics Grid */}
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+      {/* 2. KPI Metrics Grid in Cards */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
             Thống kê tài khoản
           </h3>
           {overview && (
@@ -339,11 +335,11 @@ export function AccountOverview() {
         ) : null}
       </div>
 
-      {/* 3. Recent Orders Section */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+      {/* 3. Flat Recent Orders Section */}
+      <div className="py-6 border-b border-slate-200/80 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
           <div>
-            <h3 className="text-base font-bold text-slate-900">Đơn hàng gần đây</h3>
+            <h3 className="text-sm font-bold text-slate-900">Đơn hàng gần đây</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Cập nhật đồng bộ tức thời từ kênh Website và Telegram Bot PhoStore.
             </p>
@@ -357,13 +353,13 @@ export function AccountOverview() {
           </Link>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-2">
           {isOrdersLoading ? (
-            <div className="divide-y divide-slate-100 animate-pulse">
+            <div className="divide-y divide-slate-200/70 animate-pulse">
               {[1, 2, 3, 4].map((i) => (
                 <div
                   key={i}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 px-1"
                 >
                   <div className="flex items-start sm:items-center gap-3">
                     <div className="h-10 w-10 shrink-0 rounded-xl bg-slate-200" />
@@ -388,7 +384,7 @@ export function AccountOverview() {
               ))}
             </div>
           ) : ordersError ? (
-            <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
+            <div className="flex items-center justify-between border-l-2 border-red-400 bg-red-50/50 p-3 text-xs text-red-800">
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
                 <span>{ordersError}</span>
@@ -421,14 +417,14 @@ export function AccountOverview() {
               </div>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-200/70">
               {recentOrders.map((order) => {
                 const statusMeta = getOrderStatusBadgeStyle(order.state);
                 const channelMeta = getChannelMeta(order.salesChannel);
                 return (
                   <div
                     key={order.publicCode}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 hover:bg-slate-50/50 rounded-xl px-2 transition"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 hover:bg-slate-50/70 px-1 transition"
                   >
                     <div className="flex items-start sm:items-center gap-3">
                       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 font-mono text-xs font-bold border border-slate-200">
@@ -485,75 +481,76 @@ export function AccountOverview() {
         </div>
       </div>
 
-      {/* 4. Quick Navigation Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Order History */}
-        <Link
-          href="/account/orders"
-          className="group rounded-2xl border border-slate-200/90 bg-white p-5 shadow-subtle transition hover:border-brand-300 hover:shadow-card"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 group-hover:bg-brand-100 transition">
-              <ShoppingBag className="h-5 w-5" />
+      {/* 4. Flat Quick Navigation Section */}
+      <div className="pt-2 space-y-4">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+          Khu vực quản lý
+        </h3>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Order History */}
+          <Link
+            href="/account/orders"
+            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-brand-500 pl-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-brand-600 transition">
+                Lịch sử đơn hàng
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
             </div>
-            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
-          </div>
-          <h4 className="mt-4 text-sm font-bold text-slate-900">Lịch sử đơn hàng</h4>
-          <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-            Tra cứu toàn bộ đơn hàng hợp nhất giữa Website và Telegram Bot.
-          </p>
-        </Link>
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+              Tra cứu toàn bộ đơn hàng hợp nhất giữa Website và Telegram Bot.
+            </p>
+          </Link>
 
-        {/* Purchases */}
-        <Link
-          href="/account/purchases"
-          className="group rounded-2xl border border-slate-200/90 bg-white p-5 shadow-subtle transition hover:border-brand-300 hover:shadow-card"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 group-hover:bg-emerald-100 transition">
-              <Download className="h-5 w-5" />
+          {/* Purchases */}
+          <Link
+            href="/account/purchases"
+            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-emerald-500 pl-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-emerald-600 transition">
+                Sản phẩm đã mua
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition" />
             </div>
-            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
-          </div>
-          <h4 className="mt-4 text-sm font-bold text-slate-900">Sản phẩm đã mua</h4>
-          <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-            Xem và tải lại gói dữ liệu bàn giao (.ZIP) cho các đơn hàng hoàn tất.
-          </p>
-        </Link>
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+              Xem và tải lại gói dữ liệu bàn giao (.ZIP) cho các đơn hàng hoàn tất.
+            </p>
+          </Link>
 
-        {/* Connections */}
-        <Link
-          href="/account/connections"
-          className="group rounded-2xl border border-slate-200/90 bg-white p-5 shadow-subtle transition hover:border-[#2AABEE]/40 hover:shadow-card"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2AABEE]/10 text-[#0088cc] group-hover:bg-[#2AABEE]/20 transition">
-              <Link2 className="h-5 w-5" />
+          {/* Connections */}
+          <Link
+            href="/account/connections"
+            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-[#2AABEE] pl-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-[#0088cc] transition">
+                Liên kết tài khoản
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-[#2AABEE] group-hover:translate-x-0.5 transition" />
             </div>
-            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#2AABEE] group-hover:translate-x-0.5 transition" />
-          </div>
-          <h4 className="mt-4 text-sm font-bold text-slate-900">Liên kết tài khoản</h4>
-          <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-            Quản lý liên kết Google, Email và kết nối an toàn với Telegram Bot.
-          </p>
-        </Link>
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+              Quản lý liên kết Google, Email và kết nối an toàn với Telegram Bot.
+            </p>
+          </Link>
 
-        {/* Security */}
-        <Link
-          href="/account/security"
-          className="group rounded-2xl border border-slate-200/90 bg-white p-5 shadow-subtle transition hover:border-brand-300 hover:shadow-card"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700 group-hover:bg-brand-50 group-hover:text-brand-600 transition">
-              <ShieldCheck className="h-5 w-5" />
+          {/* Security */}
+          <Link
+            href="/account/security"
+            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-brand-500 pl-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-brand-600 transition">
+                Bảo mật & Đăng nhập
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
             </div>
-            <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
-          </div>
-          <h4 className="mt-4 text-sm font-bold text-slate-900">Bảo mật & Đăng nhập</h4>
-          <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-            Đổi mật khẩu tài khoản và kiểm tra thông tin phiên bảo mật.
-          </p>
-        </Link>
+            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+              Đổi mật khẩu tài khoản và kiểm tra thông tin phiên bảo mật.
+            </p>
+          </Link>
+        </div>
       </div>
     </div>
   );

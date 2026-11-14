@@ -27,11 +27,11 @@ function ExpandableSection({ title, icon, content, defaultExpanded = true }: Sec
   const isLong = trimmed.length > 220;
 
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white overflow-hidden transition-all">
+    <div className="border-b border-slate-100 last:border-b-0 transition-all">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-3.5 sm:p-4 text-left hover:bg-slate-50/70 transition-colors gap-2"
+        className="w-full flex items-center justify-between py-3 text-left hover:text-brand-600 transition-colors gap-2"
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2.5">
@@ -48,7 +48,7 @@ function ExpandableSection({ title, icon, content, defaultExpanded = true }: Sec
       </button>
 
       {isOpen && (
-        <div className="px-4 pb-4 pt-1 border-t border-slate-100 text-xs sm:text-sm text-slate-600 leading-relaxed">
+        <div className="pb-3 pt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
           <div className={`whitespace-pre-line break-words ${!isFullText && isLong ? 'line-clamp-4' : ''}`}>
             {trimmed}
           </div>
@@ -80,15 +80,15 @@ export function ProductInfoAccordion({ order }: ProductInfoAccordionProps) {
   }
 
   return (
-    <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4 sm:p-5 space-y-3">
-      <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+    <div className="space-y-3 border-b border-slate-200/80 pb-5">
+      <div className="flex items-center gap-2 pb-2 border-b border-slate-200/80">
         <FileText className="w-4 h-4 text-brand-600" />
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
           Thông tin chi tiết sản phẩm
         </h3>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="divide-y divide-slate-100">
         <ExpandableSection
           title="Mô tả sản phẩm"
           icon={<FileText className="w-3.5 h-3.5" />}

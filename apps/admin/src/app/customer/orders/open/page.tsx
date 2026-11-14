@@ -107,7 +107,7 @@ export default function CustomerOrderOpenPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col antialiased text-slate-800">
+    <div className="relative z-10 min-h-screen flex flex-col antialiased text-slate-800">
       <CustomerHeader />
 
       <main className="flex-1 max-w-lg w-full mx-auto p-4 sm:p-6 flex flex-col justify-center">
@@ -131,7 +131,7 @@ export default function CustomerOrderOpenPage() {
           />
         ) : (
           // Ready to open confirmation screen
-          <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-6 sm:p-8 space-y-6 text-center animate-fade-in">
+          <div className="py-8 px-4 space-y-6 text-center animate-fade-in">
             {/* Visual Icon */}
             <div className="w-16 h-16 mx-auto rounded-2xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 shadow-xs">
               <PackageCheck className="w-8 h-8" />

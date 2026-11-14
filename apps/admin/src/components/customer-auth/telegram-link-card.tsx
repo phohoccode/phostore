@@ -14,17 +14,16 @@ import {
   Copy,
 } from 'lucide-react';
 import {
-  fetchCustomerSession,
   createTelegramBotLink,
   buildTelegramAuthStartUrl,
   getTelegramAuthStart,
   CustomerSessionData,
   CustomerAuthError,
 } from '@/lib/customer-auth-client';
+import { useCustomerAuth } from '@/lib/customer-auth-context';
 
 export function TelegramLinkCard() {
-  const [session, setSession] = useState<CustomerSessionData | null>(null);
-  const [isLoadingSession, setIsLoadingSession] = useState(true);
+  const { session, isLoading: isLoadingSession, refreshSession } = useCustomerAuth();
 
   // Bot Link Challenge State
   const [isInitiating, setIsInitiating] = useState(false);
@@ -41,28 +40,11 @@ export function TelegramLinkCard() {
   const [oidcUrl, setOidcUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    let active = true;
-    fetchCustomerSession()
-      .then((data) => {
-        if (active) {
-          setSession(data);
-          if (data.linkedProviders?.some((provider) => provider.toUpperCase() === 'TELEGRAM_OIDC')) {
-            setOidcStatus('available');
-            setOidcUrl(buildTelegramAuthStartUrl({ mode: 'link', next: '/account/telegram' }));
-          }
-          setIsLoadingSession(false);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setSession({ authenticated: false });
-          setIsLoadingSession(false);
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    if (session?.linkedProviders?.some((provider) => provider.toUpperCase() === 'TELEGRAM_OIDC')) {
+      setOidcStatus('available');
+      setOidcUrl(buildTelegramAuthStartUrl({ mode: 'link', next: '/account/telegram' }));
+    }
+  }, [session]);
 
   // Telegram may open an existing chat without forwarding the deep-link
   // payload. While a challenge is active, refresh the authoritative session
@@ -71,9 +53,8 @@ export function TelegramLinkCard() {
     if (!botPayload) return;
     let active = true;
     const interval = setInterval(() => {
-      void fetchCustomerSession().then((fresh) => {
+      void refreshSession({ force: true }).then((fresh) => {
         if (!active || !fresh.authenticated) return;
-        setSession(fresh);
         if (fresh.linkedProviders?.some((provider) => provider.toUpperCase() === 'TELEGRAM_OIDC')) {
           setOidcStatus('available');
           setOidcUrl(buildTelegramAuthStartUrl({ mode: 'link', next: '/account/telegram' }));
@@ -89,7 +70,7 @@ export function TelegramLinkCard() {
       active = false;
       clearInterval(interval);
     };
-  }, [botPayload]);
+  }, [botPayload, refreshSession]);
 
   // Expiration Countdown
   useEffect(() => {
@@ -186,25 +167,20 @@ export function TelegramLinkCard() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Bot Link Challenge Card (Primary verified method) */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2AABEE]/10 text-[#2AABEE] border border-[#2AABEE]/20">
-            <Send className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              {telegramOidcLinked && !telegramBotLinked
-                ? 'Đã đăng nhập Telegram — liên kết Bot để đồng bộ'
-                : 'Liên kết tài khoản với Telegram Bot'}
-            </h2>
-            <p className="text-xs text-slate-500">
-              {telegramOidcLinked && !telegramBotLinked
-                ? 'Telegram Web đã xác minh danh tính. Liên kết thêm Bot để đồng bộ lịch sử đơn hàng và nhận thông báo.'
-                : 'Kết nối định danh an toàn để đồng bộ lịch sử đơn hàng và nhận thông báo từ PhoStore Bot.'}
-            </p>
-          </div>
+    <div className="space-y-8 font-sans">
+      {/* 1. Bot Link Challenge Section (Primary verified method) - Flat */}
+      <div className="space-y-4">
+        <div className="border-b border-slate-200/80 pb-3">
+          <h2 className="text-sm font-bold text-slate-900">
+            {telegramOidcLinked && !telegramBotLinked
+              ? 'Đã đăng nhập Telegram — liên kết Bot để đồng bộ'
+              : 'Liên kết tài khoản với Telegram Bot'}
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {telegramOidcLinked && !telegramBotLinked
+              ? 'Telegram Web đã xác minh danh tính. Liên kết thêm Bot để đồng bộ lịch sử đơn hàng và nhận thông báo.'
+              : 'Kết nối định danh an toàn để đồng bộ lịch sử đơn hàng và nhận thông báo từ PhoStore Bot.'}
+          </p>
         </div>
 
         {botLinkError && (
@@ -328,21 +304,16 @@ export function TelegramLinkCard() {
         )}
       </div>
 
-      {/* Telegram OIDC Status Card */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card">
-        <div className="flex items-center gap-3 mb-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-            <Info className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Liên kết trực tiếp qua Telegram Web (OIDC)</h2>
-            <p className="text-xs text-slate-500">
-              Phương thức đăng nhập trực tiếp qua trình duyệt bằng giao thức OIDC.
-            </p>
-          </div>
+      {/* 2. Telegram OIDC Status Section - Flat */}
+      <div className="border-t border-slate-200/80 pt-6 space-y-4">
+        <div className="border-b border-slate-200/80 pb-3">
+          <h2 className="text-sm font-bold text-slate-900">Liên kết trực tiếp qua Telegram Web (OIDC)</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Phương thức đăng nhập trực tiếp qua trình duyệt bằng giao thức OIDC.
+          </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 text-xs text-slate-600 space-y-3">
+        <div className="text-xs text-slate-600 space-y-3">
           <p className="leading-relaxed">
             Telegram Web (OIDC) và Telegram Bot là hai định danh được xác minh riêng. OIDC dùng cho đăng nhập trình duyệt;
             Bot dùng để đồng bộ đơn hàng và nhận thông báo.

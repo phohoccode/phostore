@@ -6,6 +6,8 @@ import { AdminNotificationsProvider, AdminToaster } from '@/lib/notifications';
 import { PwaProvider } from '@/lib/pwa-context';
 import { PwaNetworkBanner } from '@/components/PwaNetworkBanner';
 import { CartProvider } from '@/lib/cart-context';
+import { CustomerAuthProvider } from '@/lib/customer-auth-context';
+import { DotPatternBackground } from '@/components/storefront/dot-pattern';
 
 export function RouteProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -14,7 +16,14 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
   // behavior while the storefront is built under the public root.
   const isAdminRoute = pathname === '/admin' || pathname?.startsWith('/admin/');
   if (!isAdminRoute && pathname !== '/admin/login') {
-    return <CartProvider>{children}</CartProvider>;
+    return (
+      <CustomerAuthProvider>
+        <CartProvider>
+          <DotPatternBackground />
+          {children}
+        </CartProvider>
+      </CustomerAuthProvider>
+    );
   }
   return (
     <AdminNotificationsProvider>

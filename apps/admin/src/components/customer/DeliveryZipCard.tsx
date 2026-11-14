@@ -52,10 +52,10 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
   // Case 2: ATTENTION / Issues
   if (order.status === 'ATTENTION') {
     return (
-      <div className="rounded-2xl bg-rose-50/70 border border-rose-200/80 p-4 sm:p-5 shadow-subtle space-y-3">
+      <div className="border-l-4 border-rose-500 bg-rose-50/60 p-4 space-y-2">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
-            <AlertCircle className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+            <AlertCircle className="w-4 h-4" />
           </div>
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-rose-950">
@@ -73,16 +73,16 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
   // Case 3: PAID or PROCESSING (Not yet delivered)
   if (!isDelivered || !order.zipAvailable) {
     return (
-      <div className="rounded-2xl bg-brand-50/50 border border-brand-200/80 p-4 sm:p-5 shadow-subtle space-y-3">
+      <div className="border-l-4 border-amber-400 bg-amber-50/50 p-4 space-y-2">
         <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
-            <Clock className="w-5 h-5 animate-spin-slow" />
+          <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <Clock className="w-4 h-4 animate-spin-slow" />
           </div>
           <div className="space-y-1 flex-1">
-            <h3 className="text-sm font-bold text-brand-950">
+            <h3 className="text-sm font-bold text-slate-900">
               Đã nhận thanh toán. Sản phẩm đang được chuẩn bị
             </h3>
-            <p className="text-xs text-brand-800 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Hệ thống đang xử lý và đóng gói dữ liệu đơn hàng. Tệp ZIP sản phẩm sẽ sẵn sàng tải xuống tại đây ngay khi quá trình hoàn tất.
             </p>
           </div>
@@ -95,14 +95,14 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
   const zipFileName = `SumiStore_${order.publicCode}.zip`;
 
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-white to-emerald-50/30 border border-emerald-200/90 shadow-subtle p-4 sm:p-5 space-y-4">
+    <div className="space-y-4 border-b border-slate-200/80 pb-5">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-emerald-100/80">
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
         <div className="flex items-center gap-2 text-emerald-800">
           <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-700">
             <Archive className="w-4 h-4" />
           </div>
-          <h3 className="text-xs font-bold uppercase tracking-wider">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
             Tải sản phẩm của bạn
           </h3>
         </div>
@@ -112,11 +112,11 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
         </span>
       </div>
 
-      {/* File Info Box */}
-      <div className="p-3.5 rounded-xl bg-white border border-emerald-100 shadow-xs flex items-center justify-between gap-3">
+      {/* File Info Row */}
+      <div className="py-2.5 border-b border-slate-100 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-brand-500/10 text-brand-600 flex items-center justify-center shrink-0">
-            <Archive className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <Archive className="w-4 h-4" />
           </div>
           <div className="min-w-0">
             <p className="text-sm font-mono font-bold text-slate-900 truncate">
@@ -151,7 +151,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
         </button>
 
         {downloadError && (
-          <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-2.5 flex items-center gap-1.5 animate-fade-in">
+          <p className="text-xs text-rose-600 bg-rose-50 border-l-4 border-rose-500 p-2.5 flex items-center gap-1.5 animate-fade-in">
             <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
             <span>{downloadError}</span>
           </p>

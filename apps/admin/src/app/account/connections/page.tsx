@@ -69,12 +69,12 @@ export default function AccountConnectionsPage() {
       title="Liên kết tài khoản"
       description="Xem trạng thái kết nối các phương thức đăng nhập và đồng bộ hóa đơn hàng Telegram."
     >
-      <div className="space-y-6">
-        {/* Provider List Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+      <div className="space-y-8 font-sans">
+        {/* Provider List - Flat Section */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-slate-900">
                 Phương thức định danh & Xác thực
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -92,9 +92,9 @@ export default function AccountConnectionsPage() {
             </button>
           </div>
 
-          <div className="mt-5">
+          <div>
             {isLoading ? (
-              <div className="divide-y divide-slate-100 animate-pulse">
+              <div className="divide-y divide-slate-200/70 animate-pulse">
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
@@ -127,7 +127,7 @@ export default function AccountConnectionsPage() {
                 </button>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-200/80">
                 {connections?.items.map((item) => {
                   const meta = PROVIDER_NAMES[item.provider] || {
                     title: item.provider,
