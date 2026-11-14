@@ -15,7 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { Portal } from './Portal';
-import { OrderStatusBadge } from './StatusBadge';
+import { OrderStatusBadge, ChannelBadge } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { AdminCustomer } from '@/types/dashboard-view';
 import type { AdminCustomerDetail, AdminOrderDto } from '@sumistore/contracts';
@@ -254,10 +254,11 @@ export function CustomerDetailDrawer({
                         {customerDetail.recentOrders.map((order: AdminOrderDto) => (
                           <div key={order.id} className="py-3 first:pt-1 last:pb-1 space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <span className="font-mono text-xs font-bold text-slate-900">
                                   {order.publicCode}
                                 </span>
+                                <ChannelBadge channel={order.channel} short />
                                 <button
                                   type="button"
                                   onClick={() => handleCopyOrderCode(order.publicCode)}

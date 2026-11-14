@@ -157,6 +157,8 @@ export function orderView(order: AdminOrderDto | AdminOrderDetail): AdminOrder {
     status: order.orderState,
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
+    paidAt: order.paidAt ?? null,
+    channel: order.channel,
     needsAttention: order.needsAttention,
     paymentChannel: {
       TELEGRAM_QR: 'payOS VietQR (Bot)',

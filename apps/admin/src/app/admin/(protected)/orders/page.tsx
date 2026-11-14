@@ -37,6 +37,9 @@ function parsePositiveInt(raw: string | null, fallback = 1): number {
   return Number.isInteger(n) && n >= 1 ? n : fallback;
 }
 
+const VALID_CHANNELS = ['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN'] as const;
+type ChannelFilterType = 'ALL' | (typeof VALID_CHANNELS)[number];
+
 function OrdersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -44,6 +47,11 @@ function OrdersContent() {
   const tabParam = searchParams.get('tab') === 'resolutions' ? 'resolutions' : 'orders';
   const searchParam = searchParams.get('search') || '';
   const statusParam = searchParams.get('status') || 'ALL';
+  const channelParamRaw = searchParams.get('channel') || 'ALL';
+  const channelParam: ChannelFilterType =
+    VALID_CHANNELS.includes(channelParamRaw as any) ? (channelParamRaw as any) : 'ALL';
+  const dateFieldParam: 'createdAt' | 'paidAt' =
+    searchParams.get('dateField') === 'paidAt' ? 'paidAt' : 'createdAt';
   const sortParam = searchParams.get('sort') === 'amountVnd' ? 'amountVnd' : 'createdAt';
   const dirParam = searchParams.get('dir') === 'asc' ? 'asc' : 'desc';
   const pageParam = parsePositiveInt(searchParams.get('page'), 1);
@@ -75,6 +83,8 @@ function OrdersContent() {
   const [search, setSearch] = useState(searchParam);
   const debouncedSearch = useDebouncedValue(search);
   const [selectedStatus, setSelectedStatus] = useState<string>(statusParam);
+  const [selectedChannel, setSelectedChannel] = useState<ChannelFilterType>(channelParam);
+  const [dateField, setDateField] = useState<'createdAt' | 'paidAt'>(dateFieldParam);
   const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>(sortParam);
   const [sortAsc, setSortAsc] = useState(dirParam === 'asc');
 
@@ -108,6 +118,8 @@ function OrdersContent() {
   useEffect(() => {
     setActiveTab(tabParam);
     setSelectedStatus(statusParam);
+    setSelectedChannel(channelParam);
+    setDateField(dateFieldParam);
     setSortField(sortParam);
     setSortAsc(dirParam === 'asc');
     setPage(pageParam);
@@ -119,6 +131,8 @@ function OrdersContent() {
     tabParam,
     searchParam,
     statusParam,
+    channelParam,
+    dateFieldParam,
     sortParam,
     dirParam,
     pageParam,
@@ -141,6 +155,8 @@ function OrdersContent() {
     if (activeTab === 'resolutions') next.set('tab', 'resolutions');
     if (debouncedSearch.trim()) next.set('search', debouncedSearch.trim());
     if (selectedStatus !== 'ALL') next.set('status', selectedStatus);
+    if (selectedChannel !== 'ALL') next.set('channel', selectedChannel);
+    if (dateField !== 'createdAt') next.set('dateField', dateField);
     if (sortField !== 'createdAt') next.set('sort', sortField);
     if (sortAsc) next.set('dir', 'asc');
     if (page > 1) next.set('page', String(page));
@@ -159,6 +175,8 @@ function OrdersContent() {
     activeTab,
     debouncedSearch,
     selectedStatus,
+    selectedChannel,
+    dateField,
     sortField,
     sortAsc,
     page,
@@ -193,6 +211,8 @@ function OrdersContent() {
             page,
             limit,
             status: selectedStatus === 'ALL' ? undefined : selectedStatus,
+            channel: selectedChannel === 'ALL' ? undefined : selectedChannel,
+            dateField: dateField,
             search: debouncedSearch.trim() || undefined,
             sort: sortField,
             direction: sortAsc ? 'asc' : 'desc',
@@ -205,7 +225,7 @@ function OrdersContent() {
 
         setOrders(mapped);
         setTotalCount(res.total);
-        if (selectedStatus === 'ATTENTION' && !debouncedSearch.trim()) {
+        if (selectedStatus === 'ATTENTION' && !debouncedSearch.trim() && selectedChannel === 'ALL') {
           updateBadges({ attentionCount: res.total });
         }
         setIsLoading(false);
@@ -224,6 +244,8 @@ function OrdersContent() {
       page,
       limit,
       selectedStatus,
+      selectedChannel,
+      dateField,
       debouncedSearch,
       sortField,
       sortAsc,
@@ -576,6 +598,16 @@ function OrdersContent() {
                   attentionCount={badgesLoaded ? badgeAttentionCount : undefined}
                   onStatusChange={(value) => {
                     setSelectedStatus(value);
+                    setPage(1);
+                  }}
+                  channelFilter={selectedChannel}
+                  onChannelChange={(channel) => {
+                    setSelectedChannel(channel);
+                    setPage(1);
+                  }}
+                  dateField={dateField}
+                  onDateFieldChange={(df) => {
+                    setDateField(df);
                     setPage(1);
                   }}
                   sortField={sortField}

@@ -80,6 +80,10 @@ export interface AdminOrder {
   status: OrderStatus;
   createdAt: string;
   updatedAt?: string;
+  /** Payment confirmation timestamp when recognized as PAID */
+  paidAt?: string | null;
+  /** Sales channel origin */
+  channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
   needsAttention?: boolean;
   // Extended timeline info for drawer detail
   customerTgId?: string | null;

@@ -242,10 +242,52 @@ test('orderView maps catalog storeProductId, deliveredAt, safePaymentRef, and al
   assert.equal(view.deliveredAt, '2026-11-10T01:04:30.000Z');
   assert.equal(view.customerTgId, null);
   assert.equal(view.customerLabel, 'Khách hàng #33333333');
+  assert.equal(view.paidAt, '2026-11-10T01:02:00.000Z');
+  assert.equal(view.channel, 'TELEGRAM_QR');
   assert.deepEqual(view.allowedActions, {
     canRetryDelivery: false,
     canManualReview: false,
   });
+});
+
+test('orderView maps WEBSITE channel and handles null paidAt without defaulting to createdAt', () => {
+  const webOrder: AdminOrderDetail = {
+    id: '55555555-5555-4555-8555-555555555555',
+    publicCode: 'WEB-ORD-1',
+    storeProductId: '66666666-6666-4666-8666-666666666666',
+    productTitle: 'CapCut Pro 1 Year',
+    quantity: 1,
+    amountVnd: 250000,
+    channel: 'WEBSITE',
+    mode: 'LIVE',
+    paymentStatus: 'PENDING',
+    purchaseStatus: 'NOT_STARTED',
+    fulfillmentState: 'NOT_STARTED',
+    deliveryState: 'NOT_STARTED',
+    orderState: 'PENDING_PAYMENT',
+    refundState: 'NONE',
+    needsAttention: false,
+    customerRef: 'web-user-1',
+    customerDisplay: 'khachhang@gmail.com',
+    customerIdMasked: null,
+    createdAt: '2026-11-14T08:00:00.000Z',
+    paidAt: null,
+    updatedAt: '2026-11-14T08:00:00.000Z',
+    deliveredAt: null,
+    paymentId: null,
+    paymentIntentId: null,
+    payosOrderCode: null,
+    safePaymentRef: null,
+    safeReasonCode: null,
+    timeline: [],
+  };
+
+  const view = orderView(webOrder);
+  assert.equal(view.channel, 'WEBSITE');
+  assert.equal(view.paymentChannel, 'payOS VietQR (Web)');
+  assert.equal(view.paidAt, null);
+  assert.notEqual(view.paidAt, view.createdAt);
+  assert.equal(view.customerLabel, 'khachhang@gmail.com');
 });
 
 test('getFulfillmentActionAvailability enforces OWNER role and canonical allowedActions', () => {

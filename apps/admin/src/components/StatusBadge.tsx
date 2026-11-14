@@ -553,3 +553,64 @@ export function RefundStatusBadge({
     </StatusBadge>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/*                               CHANNEL BADGE                                */
+/* -------------------------------------------------------------------------- */
+
+export type AdminChannel = 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+
+export const CHANNEL_META: Record<AdminChannel, { label: string; shortLabel: string; tone: BadgeTone; title: string }> = {
+  WEBSITE: {
+    label: 'Website PhoStore',
+    shortLabel: 'Website',
+    tone: 'success',
+    title: 'Kênh Website PhoStore (payOS VietQR)',
+  },
+  TELEGRAM_QR: {
+    label: 'Telegram Bot',
+    shortLabel: 'Telegram QR',
+    tone: 'info',
+    title: 'Kênh Telegram Bot (payOS VietQR)',
+  },
+  TELEGRAM_STARS: {
+    label: 'Telegram Stars',
+    shortLabel: 'Stars',
+    tone: 'warning',
+    title: 'Kênh Telegram Stars',
+  },
+  UNKNOWN: {
+    label: 'Chưa xác định',
+    shortLabel: 'Chưa rõ',
+    tone: 'neutral',
+    title: 'Chưa xác định kênh bán (cần rà soát)',
+  },
+};
+
+export interface ChannelBadgeProps {
+  channel?: AdminChannel | string | null;
+  showDot?: boolean;
+  short?: boolean;
+  className?: string;
+}
+
+export function ChannelBadge({
+  channel,
+  showDot = true,
+  short = false,
+  className = '',
+}: ChannelBadgeProps) {
+  const key: AdminChannel = channel && channel in CHANNEL_META ? (channel as AdminChannel) : 'UNKNOWN';
+  const meta = CHANNEL_META[key];
+
+  return (
+    <StatusBadge
+      tone={meta.tone}
+      dot={showDot}
+      title={meta.title}
+      className={className}
+    >
+      {short ? meta.shortLabel : meta.label}
+    </StatusBadge>
+  );
+}

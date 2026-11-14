@@ -167,6 +167,8 @@ export interface AdminDataProvider {
       search?: string;
       from?: string;
       to?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+      dateField?: 'createdAt' | 'paidAt';
       sort?: 'createdAt' | 'amountVnd';
       direction?: 'asc' | 'desc';
     },
@@ -504,6 +506,8 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       search?: string;
       from?: string;
       to?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+      dateField?: 'createdAt' | 'paidAt';
       sort?: 'createdAt' | 'amountVnd';
       direction?: 'asc' | 'desc';
     },
@@ -516,6 +520,8 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.search) sp.set('search', query.search);
     if (query?.from) sp.set('from', query.from);
     if (query?.to) sp.set('to', query.to);
+    if (query?.channel && (query.channel as string) !== 'ALL') sp.set('channel', query.channel);
+    if (query?.dateField) sp.set('dateField', query.dateField);
     if (query?.sort) sp.set('sort', query.sort);
     if (query?.direction) sp.set('direction', query.direction);
 

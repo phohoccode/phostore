@@ -31,6 +31,7 @@ import {
   DeliveryStatusBadge,
   PaidUndeliveredBadge,
   SupplierStockBadge,
+  ChannelBadge,
 } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { ModalDialog } from './ModalDialog';
@@ -264,8 +265,9 @@ export function OrderDetailDrawer({
             <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
             <div className="flex items-center justify-between w-full">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-bold text-slate-900">Chi tiết đơn hàng</h3>
+                  <ChannelBadge channel={order.channel} />
                   {paidUndelivered ? (
                     <PaidUndeliveredBadge order={order} />
                   ) : (
@@ -392,10 +394,32 @@ export function OrderDetailDrawer({
 
                     <div className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
                       <div>
+                        <span className="text-slate-400">Kênh bán hàng:</span>
+                        <div className="mt-1">
+                          <ChannelBadge channel={order.channel} />
+                        </div>
+                      </div>
+                      <div>
                         <span className="text-slate-400">Phương thức thanh toán:</span>
                         <p className="font-medium text-slate-800 flex items-center gap-1 mt-0.5">
                           <QrCode className="w-3.5 h-3.5 text-brand-600" />
                           {order.paymentChannel || '—'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Trạng thái thanh toán:</span>
+                        <p className="font-medium text-slate-700 mt-0.5">
+                          {formatOrderPaymentStateLabel(order.paymentStatus)}
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-slate-400">Thời gian xác nhận thanh toán:</span>
+                        <p className={`font-medium mt-0.5 ${order.paidAt ? 'text-slate-800 font-semibold' : 'text-slate-500 italic'}`}>
+                          {order.paidAt
+                            ? formatDateTimeVi(order.paidAt)
+                            : (order.paymentStatus === 'PAID'
+                                ? 'Chờ xác nhận thanh toán'
+                                : 'Chưa có xác nhận thanh toán')}
                         </p>
                       </div>
                       <div>
@@ -406,13 +430,13 @@ export function OrderDetailDrawer({
                         </p>
                       </div>
                       <div>
-                        <span className="text-slate-400">Trạng thái thanh toán:</span>
+                        <span className="text-slate-400">Thời gian tạo đơn:</span>
                         <p className="font-medium text-slate-700 mt-0.5">
-                          {formatOrderPaymentStateLabel(order.paymentStatus)}
+                          {formatDateTimeVi(order.createdAt)}
                         </p>
                       </div>
                       <div>
-                        <span className="text-slate-400">Lần cập nhật:</span>
+                        <span className="text-slate-400">Lần cập nhật cuối:</span>
                         <p className="font-medium text-slate-700 mt-0.5">
                           {formatDateTimeVi(order.updatedAt || order.createdAt)}
                         </p>
@@ -464,7 +488,7 @@ export function OrderDetailDrawer({
                     </div>
                     <div>
                       <span className="text-slate-400 text-[11px] block mb-1">
-                        Giao qua Telegram:
+                        {order.channel === 'WEBSITE' ? 'Giao qua Website / Tải số:' : 'Giao qua Telegram:'}
                       </span>
                       <DeliveryStatusBadge status={computedDeliveryState} />
                     </div>
@@ -605,17 +629,28 @@ export function OrderDetailDrawer({
                   </h4>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Tên hiển thị:</span>
+                      <span className="text-slate-400">
+                        {order.channel === 'WEBSITE' ? 'Tài khoản người mua:' : 'Tên hiển thị:'}
+                      </span>
                       <span className="font-medium text-slate-800">
                         {order.customerLabel || '—'}
                       </span>
                     </div>
-                    <div className="flex justify-between items-center">
-                      <span className="text-slate-400">Mã định danh Telegram:</span>
-                      <code className="font-mono text-[11px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
-                        {order.customerTgId || '—'}
-                      </code>
-                    </div>
+                    {order.customerTgId ? (
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400">Mã định danh Telegram:</span>
+                        <code className="font-mono text-[11px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+                          {order.customerTgId}
+                        </code>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-400">Định danh Telegram:</span>
+                        <span className="text-slate-400 italic text-[11px]">
+                          {order.channel === 'WEBSITE' ? 'Không áp dụng (kênh Website)' : 'Chưa thu thập'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
