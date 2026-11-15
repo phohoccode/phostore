@@ -27,6 +27,18 @@ export async function readBoundedAdminImage(
   request: NextRequest,
   maxBytes = ADMIN_BFF_IMAGE_MAX_BODY_BYTES,
 ): Promise<Uint8Array> {
+  if (typeof request.arrayBuffer === 'function') {
+    try {
+      const ab = await request.arrayBuffer();
+      if (ab.byteLength > maxBytes) {
+        throw new Error('PRODUCT_IMAGE_TOO_LARGE');
+      }
+      return new Uint8Array(ab);
+    } catch (err: unknown) {
+      if (err instanceof Error && err.message === 'PRODUCT_IMAGE_TOO_LARGE') throw err;
+    }
+  }
+
   const reader = request.body?.getReader();
   if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = [];

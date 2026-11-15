@@ -149,6 +149,18 @@ test('preflight is config-only by default; unsafe modes, wrong target and transa
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
   assert.match(ok.stdout, /NOT_RUN/);
   assert.ok(!(ok.stdout + ok.stderr).includes(secret));
+  const secretOnly = run('deploy/preflight.mjs', [], {
+    SUPABASE_SECRET_KEY: 'isolated-modern-server-key',
+    SUPABASE_SERVICE_ROLE_KEY: '',
+  });
+  assert.equal(secretOnly.status, 0, secretOnly.stdout + secretOnly.stderr);
+  assert.ok(!(secretOnly.stdout + secretOnly.stderr).includes('isolated-modern-server-key'));
+  const missingServerKey = run('deploy/preflight.mjs', [], {
+    SUPABASE_SECRET_KEY: '',
+    SUPABASE_SERVICE_ROLE_KEY: '',
+  });
+  assert.notEqual(missingServerKey.status, 0);
+  assert.match(missingServerKey.stdout, /SUPABASE_SECRET_KEY_OR_SUPABASE_SERVICE_ROLE_KEY/);
   assert.notEqual(run('deploy/preflight.mjs', [], { PURCHASE_RUNTIME_MODE: 'live' }).status, 0);
   assert.match(
     run('deploy/preflight.mjs', [
@@ -189,13 +201,46 @@ test('preflight is config-only by default; unsafe modes, wrong target and transa
   assert.notEqual(run('deploy/migrate.mjs', ['--seed']).status, 0);
 });
 
-test('production Compose publishes API/Admin only on loopback with immutable targets and bounded logs/resources', () => {
+test('production Compose publishes API/Admin only on loopback with immutable targets and bounded logs/resources', async (t) => {
+  const fixtureDir = await mkdtemp(join(tmpdir(), 'compose-env-contract-'));
+  t.after(() => rm(fixtureDir, { recursive: true, force: true }));
+  const fixturePath = join(fixtureDir, 'synthetic.env');
+  const publicWebsite = {
+    NEXT_PUBLIC_SITE_OWNER_NAME: 'Synthetic Owner',
+    NEXT_PUBLIC_SITE_TAX_ID: 'synthetic-tax-id',
+    NEXT_PUBLIC_SITE_CONTACT_ADDRESS: 'Synthetic Address',
+    NEXT_PUBLIC_SITE_CONTACT_EMAIL: 'contact@example.invalid',
+    NEXT_PUBLIC_SITE_CONTACT_PHONE: 'synthetic-phone',
+    NEXT_PUBLIC_BCT_VERIFIED: 'false',
+    NEXT_PUBLIC_BCT_URL: 'https://online.gov.vn/synthetic-test',
+  };
+  const fixture = {
+    SUMISTORE_RELEASE: 'deploy-local-20261108',
+    DATABASE_URL:
+      'postgresql://fixture:invalid@db.fixture.supabase.co:5432/postgres?sslmode=require',
+    SUPABASE_URL: 'https://fixture.supabase.co',
+    SUPABASE_ANON_KEY: 'synthetic-public-key',
+    SUPABASE_SECRET_KEY: 'synthetic-server-key',
+    SUPABASE_SERVICE_ROLE_KEY: '',
+    ADMIN_ALLOWED_ORIGINS: 'https://shop.example.invalid',
+    ADMIN_SESSION_ENCRYPTION_KEY_BASE64: randomBytes(32).toString('base64'),
+    CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64: randomBytes(32).toString('base64'),
+    CUSTOMER_BOT_LINK_CONFIRM_SECRET: 'synthetic-internal-link-secret',
+    NEXT_PUBLIC_TELEGRAM_BOT_USERNAME: 'synthetic_test_bot',
+    ...publicWebsite,
+  };
+  await writeFile(
+    fixturePath,
+    Object.entries(fixture)
+      .map(([name, value]) => `${name}=${value}`)
+      .join('\n'),
+  );
   const r = spawnSync(
     'docker',
     [
       'compose',
       '--env-file',
-      'docs/deploy-audit/evidence/compose-synthetic.env',
+      fixturePath,
       '-f',
       'compose.production.yml',
       '--profile',
@@ -209,6 +254,7 @@ test('production Compose publishes API/Admin only on loopback with immutable tar
       windowsHide: true,
       env: {
         ...process.env,
+        ...fixture,
         SUMISTORE_API_PORT_HOST: '3301',
         SUMISTORE_ADMIN_PORT_HOST: '3300',
         CUSTOMER_WEB_BASE_URL: 'https://shop.example.invalid',
@@ -239,4 +285,16 @@ test('production Compose publishes API/Admin only on loopback with immutable tar
   assert.equal(c.services.worker.environment.PURCHASE_RUNTIME_MODE, 'disabled');
   assert.equal(c.services.api.environment.PAYMENT_RUNTIME_MODE, 'disabled');
   assert.equal(c.services.admin.environment.ADMIN_API_ORIGIN, 'http://api:3001');
+  for (const [name, value] of Object.entries(publicWebsite)) {
+    assert.equal(c.services.admin.build.args[name], value);
+    assert.equal(c.services.admin.environment[name], value);
+  }
+  assert.equal(c.services.admin.build.args.SUPABASE_URL, fixture.SUPABASE_URL);
+  assert.equal(c.services.admin.environment.SUPABASE_SECRET_KEY, fixture.SUPABASE_SECRET_KEY);
+  assert.equal(c.services.admin.environment.SUPABASE_SERVICE_ROLE_KEY, '');
+  assert.ok(
+    !Object.keys(c.services.admin.build.args).some((name) =>
+      /SECRET|PASSWORD|SERVICE_ROLE/.test(name),
+    ),
+  );
 });

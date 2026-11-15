@@ -37,15 +37,18 @@ Compose uses init, 60s drain, 128 application PIDs/64nginx and json-file10m×3. 
 
 ## Runtime ENV matrix
 
-All variables below are server/runtime configuration, not NEXT_PUBLIC build arguments. No provider/session/key secret is injected at build time. Client requests stay same-origin.
+Most variables below are server/runtime configuration. The explicitly listed
+`NEXT_PUBLIC_*` Website fields are public build arguments as well as runtime
+values; no provider/session/key secret is injected at build time. Client
+requests stay same-origin.
 
 | Variables | Consumers | Requirement / safe initial value |
 |---|---|---|
 | SUMISTORE_RELEASE, SUMISTORE_IMAGE_PREFIX | Compose/operator | Unique reviewed release required; prefix defaults sumistore |
 | NODE_ENV, APP_ENV, ENV_FILE | all | production/production; Compose forces ENV_FILE=/dev/null |
 | DATABASE_URL | all | One intended external PostgreSQL URL with TLS; never local or transaction-pooler6543 |
-| SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY | API/Admin | Required Auth HTTPS project + server-only key; separate from DB |
-| SUPABASE_SECRET_KEY | API only | Optional preferred API key; empty uses service-role fallback |
+| SUPABASE_URL, SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY | API/Admin | Required Auth HTTPS project + one server-only key; separate from DB |
+| NEXT_PUBLIC_SITE_OWNER_NAME, NEXT_PUBLIC_SITE_TAX_ID, NEXT_PUBLIC_SITE_CONTACT_ADDRESS, NEXT_PUBLIC_SITE_CONTACT_EMAIL, NEXT_PUBLIC_SITE_CONTACT_PHONE, NEXT_PUBLIC_BCT_VERIFIED, NEXT_PUBLIC_BCT_URL | Admin build/runtime | Public Website legal/contact values; passed as Next build args and runtime values; unknown values remain empty and BCT false |
 | ADMIN_API_ORIGIN, INTERNAL_API_BASE_URL | Admin server | Compose fixes both to http://api:3001; browser never calls this origin |
 | ADMIN_ALLOWED_ORIGINS | API/Admin | Exact approved HTTPS origins, comma-separated; no wildcard |
 | ADMIN_SESSION_ENCRYPTION_KEY_BASE64 | Admin only | Required32-byte key (supported hex alternative); not supplied to normal API |
@@ -70,10 +73,10 @@ All variables below are server/runtime configuration, not NEXT_PUBLIC build argu
 | TELEGRAM_WEBHOOK_SECRET | API | Optional existing incoming route guard; no public Bot webhook is enabled by this stack |
 | CUSTOMER_WEB_BASE_URL | Admin/Bot | Exact owned HTTPS frontend origin for customer links |
 | FULFILLMENT_ENCRYPTION_KEY_VERSION, FULFILLMENT_ENCRYPTION_KEY_BASE64, FULFILLMENT_KEYRING_FILE | Admin/Worker | Current version + all historical keys; optional only when entitlement capability unused |
-| FULFILLMENT_KEYRING_HOST_FILE | Compose optional override/operator | Private host path outside repository; readable by UID100; runtime path /run/secrets/fulfillment-keyring.json |
+| SUPABASE_CA_HOST_FILE, FULFILLMENT_KEYRING_HOST_FILE | Compose optional override/operator | Private host paths outside repository; readable by UID100; mounted only by the corresponding override |
 | WORKER_LEASE_SECONDS, WORKER_HEARTBEAT_SECONDS | Worker |60/15; heartbeat strictly below lease |
 | API_HOST, API_PORT; HOSTNAME, PORT | API; Admin | Compose fixes0.0.0.0:3001;0.0.0.0:3000 |
 
 Other parser variables keep source defaults unless explicitly passed by a reviewed override; putting an arbitrary variable in Compose's interpolation file does not automatically forward it. No LOCAL_DATABASE_URL precedence or legacy live-enable flag exists in this deployment.
 
-Keep private env in /etc/sumistore with restrictive ownership/mode600 and preserve keys across releases/backups. Compose secrets are read-only bind files, not an encrypted vault; Docker metadata/group access can reveal runtime env. The operator preflight one-shot receives the full file, including the Admin key, while normal API does not. No actual .env was edited.
+Keep private env in /etc/sumistore with restrictive ownership/mode600 and preserve keys across releases/backups. Compose secrets are read-only bind files, not an encrypted vault; Docker metadata/group access can reveal runtime env. The operator preflight one-shot receives the full file, including the Admin key, while normal API does not. The 2026-11-15 env sync appended missing names to the local private files while preserving existing values; it did not change the VPS environment.

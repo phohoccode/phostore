@@ -47,6 +47,21 @@ describe('configuration', () => {
   it('accepts blank optional credentials and URLs', () => {
     expect(parseEnv({ PAYOS_WEBHOOK_URL: '', DATABASE_URL: '' }).DATABASE_URL).toBeUndefined();
   });
+  it('keeps public Website legal fields in the parsed environment contract', () => {
+    const env = parseEnv({
+      NEXT_PUBLIC_SITE_OWNER_NAME: 'Owner',
+      NEXT_PUBLIC_SITE_TAX_ID: 'TAX-1',
+      NEXT_PUBLIC_SITE_CONTACT_ADDRESS: 'Address',
+      NEXT_PUBLIC_SITE_CONTACT_EMAIL: 'owner@example.com',
+      NEXT_PUBLIC_SITE_CONTACT_PHONE: '+84123456789',
+      NEXT_PUBLIC_BCT_VERIFIED: 'true',
+      NEXT_PUBLIC_BCT_URL: 'https://online.gov.vn/verify',
+    });
+    expect(env.NEXT_PUBLIC_SITE_OWNER_NAME).toBe('Owner');
+    expect(env.NEXT_PUBLIC_BCT_VERIFIED).toBe(true);
+    expect(env.NEXT_PUBLIC_BCT_URL).toBe('https://online.gov.vn/verify');
+    expect(parseEnv({ NEXT_PUBLIC_BCT_VERIFIED: '' }).NEXT_PUBLIC_BCT_VERIFIED).toBe(false);
+  });
   it('requires Supabase variables to be Auth project origins', () => {
     expect(() => parseEnv({ SUPABASE_URL: 'https://project.supabase.co/rest/v1' })).toThrow(
       /Auth project origin/,

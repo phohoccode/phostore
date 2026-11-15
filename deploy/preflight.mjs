@@ -24,10 +24,15 @@ try {
     throw new Error('DB_SESSION_CONNECTION_REQUIRED');
   const missing = [
     'SUPABASE_URL',
-    'SUPABASE_SERVICE_ROLE_KEY',
     'ADMIN_SESSION_ENCRYPTION_KEY_BASE64',
     'ADMIN_ALLOWED_ORIGINS',
   ].filter((n) => !env[n] || /^(<|replace_me|placeholder)/i.test(env[n]));
+  if (
+    ![env.SUPABASE_SECRET_KEY, env.SUPABASE_SERVICE_ROLE_KEY].some(
+      (key) => key && !/^(<|replace_me|placeholder)/i.test(key),
+    )
+  )
+    missing.push('SUPABASE_SECRET_KEY_OR_SUPABASE_SERVICE_ROLE_KEY');
   if (missing.length) {
     console.log(JSON.stringify({ missing }));
     throw new Error('PREFLIGHT_REQUIRED_CONFIG_MISSING');

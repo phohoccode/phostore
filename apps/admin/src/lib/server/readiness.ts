@@ -35,7 +35,7 @@ export async function adminReadiness() {
     if (
       !process.env.ADMIN_SESSION_ENCRYPTION_KEY_BASE64 ||
       !process.env.SUPABASE_URL ||
-      !process.env.SUPABASE_SERVICE_ROLE_KEY
+      !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)
     )
       throw new Error();
     customerFrontendOrigin(process.env.CUSTOMER_WEB_BASE_URL);

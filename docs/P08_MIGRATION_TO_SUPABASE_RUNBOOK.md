@@ -5,7 +5,7 @@ This is an operator-reviewed procedure. Codex did not connect to or write to a S
 ## 1. Prepare and approve
 
 1. Select the exact Supabase project and schema owner. Copy its connection URI from Dashboard → Connect; decide direct versus Shared Pooler Session mode based on VPS networking. Record the target without pasting the password into chat or source control.
-2. Confirm a secret manager entry for `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SESSION_ENCRYPTION_KEY_BASE64`, and the other server-only credentials. Keep `SUPABASE_SERVICE_ROLE_KEY` server-side; never expose it to the browser.
+2. Confirm a secret manager entry for `DATABASE_URL`, `SUPABASE_URL`, either `SUPABASE_SECRET_KEY` or legacy `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SESSION_ENCRYPTION_KEY_BASE64`, and the other server-only credentials. Keep both server-side; never expose them to the browser.
 3. Review the migration diff in `supabase/migrations/` and application schema assumptions. Confirm `schema_migrations`, `admin_users`, `admin_sessions`, catalog, queue, payment, and fulfillment tables, indexes, constraints, grants, and RLS policies.
 4. Take and verify a backup of the source database. Define an owner-approved rollback point and a maintenance window. Do not use `db reset`, destructive seed, or automatic migration on API startup.
 

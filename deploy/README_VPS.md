@@ -33,7 +33,17 @@ ${EDITOR:-nano} "$SUMISTORE_ENV_FILE"
 
 Set the same release ID inside the private file; shell variables override Compose env-file values. Never reuse a release tag or use `latest`. Record immutable image IDs/digests and retain the previous release. Optional `SUMISTORE_IMAGE_PREFIX` supports an approved registry namespace; pushing/publishing requires its own authorized workflow. Never publish the `qa` image.
 
-Required names: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SESSION_ENCRYPTION_KEY_BASE64`, `ADMIN_ALLOWED_ORIGINS`. Later approved capabilities require Bot/callback/supplier/payOS credentials and historical fulfillment keys. Values remain outside Git. `ADMIN_API_ORIGIN=http://api:3001` is server-only; browsers use the same-origin BFF. Customer and Admin origins must be exact HTTPS origins. `SUPABASE_URL` is Auth, not database routing.
+Required names: `DATABASE_URL`, `SUPABASE_URL`, either `SUPABASE_SECRET_KEY` or legacy `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_SESSION_ENCRYPTION_KEY_BASE64`, `ADMIN_ALLOWED_ORIGINS`. Later approved capabilities require Bot/callback/supplier/payOS credentials and historical fulfillment keys. Values remain outside Git. `ADMIN_API_ORIGIN=http://api:3001` is server-only; browsers use the same-origin BFF. Customer and Admin origins must be exact HTTPS origins. `SUPABASE_URL` is Auth, not database routing.
+
+The Website image host allowlist uses `SUPABASE_URL` during the Admin image build.
+Public Website fields `NEXT_PUBLIC_SITE_OWNER_NAME`, `NEXT_PUBLIC_SITE_TAX_ID`,
+`NEXT_PUBLIC_SITE_CONTACT_ADDRESS`, `NEXT_PUBLIC_SITE_CONTACT_EMAIL`,
+`NEXT_PUBLIC_SITE_CONTACT_PHONE`, `NEXT_PUBLIC_BCT_VERIFIED`, and
+`NEXT_PUBLIC_BCT_URL` are passed to both build and runtime. Leave unknown fields
+empty and BCT verification false until verified; these values are public.
+Changing a `NEXT_PUBLIC_*` value requires rebuilding the Admin image; restarting
+with a changed runtime env alone does not update the compiled browser bundle.
+Customer Google/Telegram OIDC flags remain server-side runtime switches.
 
 For Supabase TLS verification, store the downloaded Root CA at `/etc/sumistore/prod-ca-2021.crt`, set `SUPABASE_CA_HOST_FILE` to that host path, and use `sslmode=verify-full&sslrootcert=%2Frun%2Fsecrets%2Fsupabase-root.crt` in `DATABASE_URL`. The `deploy/compose.supabase-ca.yml` override mounts the CA read-only into API, Admin, Worker and Bot. The certificate is never baked into an image.
 

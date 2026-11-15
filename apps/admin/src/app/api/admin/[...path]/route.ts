@@ -41,6 +41,7 @@ function errorResponse(
   requestId: string,
   extra?: { reasonCodes?: string[] },
 ): NextResponse {
+  console.log('[BFF errorResponse]', status, code);
   const headers = new Headers();
   headers.set('cache-control', 'no-store');
   headers.set('content-type', 'application/json');

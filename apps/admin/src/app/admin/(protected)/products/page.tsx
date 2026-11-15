@@ -495,6 +495,7 @@ export default function ProductsPage() {
       customTitle?: string;
       description?: string;
       status?: ProductStatus;
+      version?: number;
     },
   ) => {
     if (mutationLocks.current.has(productId)) throw new Error('MUTATION_IN_PROGRESS');
@@ -503,11 +504,12 @@ export default function ProductsPage() {
     setConflictError(null);
 
     const target = products.find((p) => p.id === productId);
+    const productVersion = data.version ?? target?.version;
 
     try {
-      if (!target?.version) throw new Error('PRODUCT_VERSION_REQUIRED');
+      if (!productVersion) throw new Error('PRODUCT_VERSION_REQUIRED');
       const updated = await dataProvider.updateCatalogProduct(productId, {
-        version: target.version,
+        version: productVersion,
         title: data.customTitle,
         description: data.description,
         salePriceVnd: data.salePriceVnd,
@@ -515,7 +517,7 @@ export default function ProductsPage() {
         // the publish toggle. Re-saving price/text on an already published
         // product must not re-run the activation gate just because supplier
         // freshness changed between reads.
-        ...(data.status !== undefined && (data.status === 'ACTIVE') !== target.isPublished
+        ...(data.status !== undefined && (data.status === 'ACTIVE') !== target?.isPublished
           ? { isPublished: data.status === 'ACTIVE' }
           : {}),
       });
@@ -544,6 +546,17 @@ export default function ProductsPage() {
       mutationLocks.current.delete(productId);
       setIsSaving(false);
     }
+  };
+
+  const handleImageUpdated = (productId: string, newImageUrl: string | null, newVersion: number) => {
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === productId ? { ...p, websiteImageUrl: newImageUrl, version: newVersion } : p
+      )
+    );
+    setSelectedProduct((prev) =>
+      prev && prev.id === productId ? { ...prev, websiteImageUrl: newImageUrl, version: newVersion } : prev
+    );
   };
 
   // Filtered & Sorted products list
@@ -1264,6 +1277,7 @@ export default function ProductsPage() {
           setConflictError(null);
         }}
         onSave={handleSaveProduct}
+        onImageUpdated={handleImageUpdated}
       />
     </AdminShell>
   );

@@ -691,7 +691,7 @@ export function OrderDetailDrawer({
           </div>
 
           {/* Footer actions */}
-          <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2.5 text-xs shrink-0">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"

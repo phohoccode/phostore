@@ -432,7 +432,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
           </div>
 
           {/* Footer */}
-          <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-xs">
+          <div className="p-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-xs shrink-0">
             <span className="text-slate-400 text-[11px]">
               {payment.isTestMode ? 'Chế độ thử nghiệm' : 'Thanh toán trực tuyến'}
             </span>

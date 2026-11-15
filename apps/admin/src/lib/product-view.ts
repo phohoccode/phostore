@@ -33,5 +33,6 @@ export function productView(item: CatalogProductDto): AdminProduct {
       ? `Tỷ suất thấp hơn ${item.minimumMarginBps / 100}%`
       : null,
     version: item.version,
+    websiteImageUrl: item.websiteImageUrl ?? null,
   };
 }

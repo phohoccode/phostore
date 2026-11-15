@@ -12,7 +12,8 @@ Audited `compose.production.yml` against the API, Bot, Worker and Next server en
 | API and Bot | `PAYMENT_LINK_TTL_SECONDS`                                     | Use the configured payment expiry instead of silently reverting to 900 seconds.                                                                          |
 | Bot         | `PAYOS_REQUEST_TIMEOUT_MS`, `PAYOS_MAX_RETRIES`                | Match the configured payOS transport policy used by API.                                                                                                 |
 | Bot         | `BOT_RATE_LIMIT_PER_MINUTE`, `TELEGRAM_WEBHOOK_URL`            | Honor configured interaction limits and detect polling/webhook configuration conflicts.                                                                  |
-| Admin       | `STORE_SUPPORT_TEXT`, `SUPABASE_SECRET_KEY`                    | Honor customer order support text and the existing server-side Supabase key preference. `SUPABASE_SERVICE_ROLE_KEY` remains required by Admin readiness. |
+| Admin       | `STORE_SUPPORT_TEXT`, `SUPABASE_SECRET_KEY`                    | Honor customer order support text and the existing server-side Supabase key preference. Admin readiness accepts either `SUPABASE_SECRET_KEY` or the legacy `SUPABASE_SERVICE_ROLE_KEY`. |
+| Admin build/runtime | `NEXT_PUBLIC_SITE_OWNER_NAME`, `NEXT_PUBLIC_SITE_TAX_ID`, `NEXT_PUBLIC_SITE_CONTACT_ADDRESS`, `NEXT_PUBLIC_SITE_CONTACT_EMAIL`, `NEXT_PUBLIC_SITE_CONTACT_PHONE`, `NEXT_PUBLIC_BCT_VERIFIED`, `NEXT_PUBLIC_BCT_URL` | Keep public legal/contact values aligned between the Next build args and runtime environment. Unknown values stay empty and BCT remains false until verified. |
 
 The earlier QR fix also added the Bot's six supplier settings: `LIVE_READ_ONLY_CONSENT`, `SUMISTORE_BASE_URL`, `SUMISTORE_PARTNER_API_KEY`, `SUMISTORE_REQUEST_TIMEOUT_MS`, `SUMISTORE_MAX_RETRIES`, and `SUMISTORE_MIN_INTERVAL_MS`.
 
@@ -22,7 +23,7 @@ The production template `.env.production.example` now documents these knobs and 
 
 - Production Worker receives `CATALOG_SYNC_INTERVAL_SECONDS` and reconciles it into `settings.catalog_sync_interval_seconds` every scheduler tick when the row is deployment-managed (`updated_by IS NULL`). The default is 900 seconds (15 minutes). An owner-edited Admin value remains authoritative; setting ENV to 0 disables only deployment-managed scheduling.
 - `LOG_LEVEL` and `CUSTOMER_LINK_TTL_SECONDS` are now forwarded to every production service and documented in `.env.production.example`. They currently retain their shared-schema defaults because no code path consumes them yet; forwarding them keeps the production environment complete for future consumers without changing current behavior.
-- `NEXT_PUBLIC_SUPABASE_*` and `SUPABASE_ANON_KEY` are optional login fallbacks. Production already supplies server-side `SUPABASE_URL` and the required service role key; no public auth variables are required for this server-mediated flow.
+- Current Customer Auth/Admin login uses `SUPABASE_ANON_KEY` (or its public alias) for Supabase's public token endpoint; a server-only key cannot replace it there. Compose requires `SUPABASE_ANON_KEY`; `NEXT_PUBLIC_SUPABASE_*` aliases default to the same project/key.
 - `TEST_DATABASE_URL` and `LOCAL_DATABASE_ALLOW_NONLOOPBACK` belong to local test helpers. Production keeps a single `DATABASE_URL` and verified TLS.
 - The API fulfillment read repository only reads safe database projections; it does not load decryption keys. The optional Admin session key comparison in the shared keyring helper runs in Admin, where both keys are available. No Admin session secret was copied to Worker.
 - Internal API origins/ports, `NODE_ENV=production` and secure Admin cookies remain explicitly set in Compose.
@@ -51,8 +52,9 @@ Added the missing optional `TELEGRAM_WEBHOOK_SECRET` entry to
 `.env.production.example`. Compose already forwards it to API. Leave it empty
 for polling; this addition does not enable webhook consumption.
 
-The production template now also includes the host-only paths
-`SUPABASE_CA_HOST_FILE` and `FULFILLMENT_KEYRING_HOST_FILE`. They are consumed
+The production template now also includes the public Website legal/contact
+variables and the host-only paths
+`SUPABASE_CA_HOST_FILE` and `FULFILLMENT_KEYRING_HOST_FILE`. The host paths are consumed
 only by the corresponding Compose override files and are never injected into
 application containers. This prevents `:?set ...` interpolation failures when
 the documented CA/keyring overrides are enabled.
@@ -82,4 +84,32 @@ docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/c
 docker compose -f compose.production.yml -f compose.shared-proxy.yml -f deploy/compose.supabase-ca.yml --profile bot logs --since=5m api admin bot
 ```
 
-The environment-only mapping changes do not require an image rebuild. `restart` alone does not inject the new variables; use `up` to recreate the affected containers. Do not restart the Docker daemon or shared proxy. This audit has not deployed or tested live payment creation on VPS.
+Runtime-only mapping changes do not require an image rebuild. The public
+Website fields added on 2026-11-15 require rebuilding the Admin image because
+Next compiles `NEXT_PUBLIC_*` into browser bundles. `restart` alone does not
+inject new runtime variables; use `up` to recreate affected containers. This
+audit has not deployed or tested live payment creation on VPS.
+
+## Synchronization — 2026-11-15
+
+All four files `.env`, `.env.production`, `.env.example`, and
+`.env.production.example` now have the same 96 unique variable names. Missing
+names were appended to the private files without replacing existing values.
+Public contact/owner values default empty, BCT verification defaults false,
+and Google OIDC remains false in production unless explicitly configured.
+Shared config now parses the seven Website fields; Docker/Compose pass those
+fields to both the Admin build and runtime. Server credentials remain runtime
+only. Admin readiness and config-only preflight accept either supported
+Supabase server key name.
+
+Verification: config tests 13/13; targeted preflight/Compose tests 2/2;
+Config/API/Admin typechecks and Admin lint passed. Config-only rendering of
+base Compose and the CA/keyring overrides passed with synthetic values.
+The Compose test now creates its own temporary fixture instead of depending
+on an absent evidence file. No containers, provider calls, or DB writes were
+started by these checks.
+
+The existing private `.env.production` still has blank `SUPABASE_ANON_KEY`,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME`. These
+must be supplied from that production project's configuration before Compose
+deployment; local project keys/usernames were not copied across environments.

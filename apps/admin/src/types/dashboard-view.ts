@@ -67,6 +67,7 @@ export interface AdminProduct {
   supplierPriceChangeNote?: string | null; // e.g., "Giá vốn tăng 15.000 ₫"
   marginWarning?: string | null; // e.g., "Tỷ suất thấp < 15%"
   version?: number;
+  websiteImageUrl?: string | null;
 }
 
 export interface AdminOrder {
