@@ -638,6 +638,34 @@ export function CheckoutView() {
                 )}
               </button>
 
+              <p className="text-[11px] text-center text-slate-500 leading-relaxed px-1">
+                Bằng việc tạo mã thanh toán, bạn xác nhận đồng ý với{' '}
+                <Link
+                  href="/policies/terms"
+                  target="_blank"
+                  className="font-medium text-slate-700 hover:text-brand-700 underline underline-offset-2"
+                >
+                  Điều khoản dịch vụ
+                </Link>
+                ,{' '}
+                <Link
+                  href="/policies/payment"
+                  target="_blank"
+                  className="font-medium text-slate-700 hover:text-brand-700 underline underline-offset-2"
+                >
+                  Chính sách thanh toán
+                </Link>{' '}
+                và{' '}
+                <Link
+                  href="/policies/refund"
+                  target="_blank"
+                  className="font-medium text-slate-700 hover:text-brand-700 underline underline-offset-2"
+                >
+                  Chính sách hoàn tiền
+                </Link>{' '}
+                của PhoStore.
+              </p>
+
               <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                 <span>Thanh toán tự động 24/7 qua cổng VietQR payOS</span>

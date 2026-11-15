@@ -139,6 +139,14 @@ export function AccountShell({ children, title, description }: AccountShellProps
               Tra cứu đơn hàng
             </Link>
             <span className="text-slate-300">•</span>
+            <Link href="/policies/terms" className="hover:text-slate-900 transition">
+              Điều khoản
+            </Link>
+            <span className="text-slate-300">•</span>
+            <Link href="/policies/privacy" className="hover:text-slate-900 transition">
+              Bảo mật
+            </Link>
+            <span className="text-slate-300">•</span>
             <a
               href="https://t.me/phohoccode"
               target="_blank"

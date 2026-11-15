@@ -3,6 +3,8 @@ import { parseEnv } from '@sumistore/config';
 import { createSupplierAdapter, LiveCatalogSource } from '@sumistore/sumistore';
 import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
+import { ProductWebsiteImages } from './website-image.js';
+import { SupabaseProductImageStorage } from './website-image-storage.js';
 
 export function createCatalogRuntime(
   input: NodeJS.ProcessEnv = process.env,
@@ -44,6 +46,7 @@ export function createCatalogRuntime(
   return {
     pool,
     repository,
+    images: new ProductWebsiteImages(pool, new SupabaseProductImageStorage(input), input),
     sync,
     supplierClient,
     syncDisabledReason,

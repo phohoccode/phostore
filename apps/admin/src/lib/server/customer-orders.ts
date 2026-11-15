@@ -28,6 +28,11 @@ const cookieOptions = () => ({
   sameSite: 'strict' as const,
   path: '/',
 });
+/** True when this browser carries the session issued by a Telegram order link. */
+export function hasCustomerLinkSession(request: NextRequest): boolean {
+  const value = request.cookies.get(sessionCookie())?.value;
+  return Boolean(value && /^[A-Za-z0-9_-]{43}$/.test(value));
+}
 function access() {
   const origin = customerFrontendOrigin(process.env.CUSTOMER_WEB_BASE_URL);
   if (!pool) {

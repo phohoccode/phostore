@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import '@/lib/server/workspace-env';
 import { randomUUID } from 'node:crypto';
+import { revalidatePath } from 'next/cache';
 import {
   AdminServerApiError,
   AdminServerAuthError,
@@ -20,6 +21,8 @@ import { getAuthenticatedServerClient } from '@/lib/server/client';
 import { dispatchAdminReadRoute } from '@/lib/server/admin-bff-read-handler';
 import {
   bodyTooLarge,
+  ADMIN_BFF_IMAGE_MAX_BODY_BYTES,
+  readBoundedAdminImage,
   getExpectedOrigin,
   hasBrowserAuthorization,
   invalidAdminPath,
@@ -519,13 +522,62 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
   return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
 }
 
-export async function DELETE() {
+async function websiteImageMutation(
+  request: NextRequest,
+  params: { path: string[] },
+  method: 'PUT' | 'DELETE',
+) {
   const requestId = randomUUID();
-  // Không có route xóa nào trong P07 Admin API
-  return errorResponse(405, 'METHOD_NOT_ALLOWED', requestId);
+  const path = params.path;
+  if (hasBrowserAuthorization(request)) return errorResponse(400, 'BROWSER_AUTHORIZATION_PROHIBITED', requestId);
+  if (invalidAdminPath(path)) return errorResponse(400, 'INVALID_PATH_TRAVERSAL', requestId);
+  if (path.length !== 4 || path[0] !== 'catalog' || path[1] !== 'products' || path[3] !== 'website-image' || !uuidPattern.test(path[2]!))
+    return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
+  if (bodyTooLarge(request, ADMIN_BFF_IMAGE_MAX_BODY_BYTES)) return errorResponse(413, 'PRODUCT_IMAGE_TOO_LARGE', requestId);
+  if (!validateExactOrigin(request)) return errorResponse(403, 'ORIGIN_INVALID', requestId);
+  try {
+    const manager = getAdminSessionManager();
+    await manager.protectMutation({
+      cookieHeader: extractCookieHeader(request),
+      csrfToken: request.headers.get('x-csrf-token'),
+      origin: request.headers.get('origin'),
+      expectedOrigin: getExpectedOrigin(request),
+      method,
+    });
+    const { client } = await getAuthenticatedServerClient(request, requestId);
+    const version = request.headers.get('if-match');
+    if (!version || !/^"[1-9][0-9]{0,9}"$/.test(version) || Number(version.slice(1, -1)) > 2147483646)
+      return errorResponse(400, 'PRODUCT_IMAGE_VERSION_REQUIRED', requestId);
+    let data;
+    if (method === 'PUT') {
+      const contentType = request.headers.get('content-type') || '';
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) return errorResponse(415, 'PRODUCT_IMAGE_INVALID_TYPE', requestId);
+      const bytes = await readBoundedAdminImage(request);
+      if (!bytes.length) return errorResponse(400, 'PRODUCT_IMAGE_INVALID', requestId);
+      data = await client.uploadCatalogProductImage(path[2]!, Number(version.slice(1, -1)), bytes, contentType);
+    } else {
+      const body = await readBoundedAdminImage(request, 0);
+      if (body.length) return errorResponse(400, 'PRODUCT_IMAGE_BODY_PROHIBITED', requestId);
+      data = await client.removeCatalogProductImage(path[2]!, Number(version.slice(1, -1)));
+    }
+    revalidatePath('/');
+    revalidatePath('/products');
+    revalidatePath('/products/[slug]', 'page');
+    return successResponse(data, requestId);
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message === 'PRODUCT_IMAGE_TOO_LARGE')
+      return errorResponse(method === 'PUT' ? 413 : 400, method === 'PUT' ? 'PRODUCT_IMAGE_TOO_LARGE' : 'PRODUCT_IMAGE_BODY_PROHIBITED', requestId);
+    if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
+    if (err instanceof AdminSessionSecurityError) return errorResponse(403, err.code, requestId);
+    if (err instanceof AdminServerApiError) return errorResponse(err.statusCode, err.code, requestId);
+    return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
+  }
 }
 
-export async function PUT() {
-  const requestId = randomUUID();
-  return errorResponse(405, 'METHOD_NOT_ALLOWED', requestId);
+export function PUT(request: NextRequest, context: { params: { path: string[] } }) {
+  return websiteImageMutation(request, context.params, 'PUT');
+}
+
+export function DELETE(request: NextRequest, context: { params: { path: string[] } }) {
+  return websiteImageMutation(request, context.params, 'DELETE');
 }

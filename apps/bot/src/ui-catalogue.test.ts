@@ -332,6 +332,16 @@ test('complete renderer catalogue: every keyboard row/action, callback route, la
   }
 });
 
+test('Website image metadata cannot alter a Bot product screen', () => {
+  const withWebsiteImage = {
+    ...product,
+    websiteImageUrl: 'https://synthetic.supabase.co/storage/v1/object/public/product-images/test.webp',
+    imageUrl: 'https://synthetic.supabase.co/image.webp',
+  };
+  assert.deepEqual(ui.detail(withWebsiteImage), ui.detail(product));
+  assert.doesNotMatch(JSON.stringify(ui.detail(withWebsiteImage)), /synthetic|sendPhoto|imageUrl|websiteImage/);
+});
+
 test('custom emoji permission/asset fallback and client-ignored decoration preserve actions and text', () => {
   for (const key of Object.keys(botButtonRegistry) as BotButtonSemantic[]) {
     const label = `${botButtonRegistry[key].icon} Thao tác`.trim();

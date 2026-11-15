@@ -144,6 +144,17 @@ test('new unpublished catalog stays empty; price/publish-only edit does not appr
   assert.equal(p.title, 'Đã duyệt tên');
   assert.equal(p.description, null);
 });
+test('Website image keys never enter the Bot catalog projection', async () => {
+  const { shop } = await product();
+  const before = (await repo.products(null, 1)).items[0]!;
+  await db.pool.query('UPDATE store_products SET website_image_path=$2 WHERE id=$1', [
+    shop, `${shop}/${randomUUID()}.webp`,
+  ]);
+  const page = await repo.products(null, 1);
+  assert.deepEqual(page.items[0], before);
+  assert.deepEqual(await repo.product(before.id), before);
+  assert.doesNotMatch(JSON.stringify(page), /website_image|websiteImage|imageUrl|product-images|\.webp/);
+});
 test('null price/cost/stock, stale, disabled, depleted, low margin and cost review all block preview', async () => {
   for (const change of [
     'price',

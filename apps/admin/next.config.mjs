@@ -21,6 +21,19 @@ loadDotenv({
   override: false,
 });
 
+// Only the configured project's public product-image objects may be optimized.
+const productImagePatterns = [];
+try {
+  const url = new URL(process.env.SUPABASE_URL || '');
+  const local = process.env.NODE_ENV !== 'production' && process.env.APP_ENV !== 'production' &&
+    url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+  if ((local || (url.protocol === 'https:' && /^[a-z0-9-]+\.supabase\.co$/.test(url.hostname) && !url.port)) &&
+    !url.username && !url.password && !url.search && !url.hash && url.pathname === '/') {
+    productImagePatterns.push({ protocol: url.protocol.slice(0, -1), hostname: url.hostname, port: url.port,
+      pathname: '/storage/v1/object/public/product-images/**' });
+  }
+} catch { /* Unconfigured projects keep the existing no-image fallback. */ }
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
@@ -32,10 +45,7 @@ const nextConfig = {
   },
   images: {
     remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '*.supabase.co',
-      },
+      ...productImagePatterns,
       {
         protocol: 'https',
         hostname: 'sumistore.me',

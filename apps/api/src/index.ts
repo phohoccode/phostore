@@ -69,7 +69,7 @@ const app = createApi({
   adminSettings: settings.read,
   updateAdminSettings: settings.update,
   ...(payments ? { payments } : {}),
-  catalog: catalog ? { repository: catalog.repository, sync: catalog.sync } : undefined,
+  catalog: catalog ? { repository: catalog.repository, sync: catalog.sync, images: catalog.images } : undefined,
   ...(catalog
     ? {
         verifyAdmin: createSupabaseAdminVerifier({

@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 
 export const ADMIN_BFF_MAX_BODY_BYTES = 65_536;
+export const ADMIN_BFF_IMAGE_MAX_BODY_BYTES = 5 * 1024 * 1024;
 
 export function routeKey(path: string[]): string {
   return path.join('/');
@@ -16,9 +17,41 @@ export function hasBrowserAuthorization(request: NextRequest): boolean {
   return Boolean(request.headers.get('authorization'));
 }
 
-export function bodyTooLarge(request: NextRequest): boolean {
+export function bodyTooLarge(request: NextRequest, maxBytes = ADMIN_BFF_MAX_BODY_BYTES): boolean {
   const contentLength = Number(request.headers.get('content-length') || 0);
-  return Number.isFinite(contentLength) && contentLength > ADMIN_BFF_MAX_BODY_BYTES;
+  return Number.isFinite(contentLength) && contentLength > maxBytes;
+}
+
+/** Enforce bytes actually read, including chunked requests without Content-Length. */
+export async function readBoundedAdminImage(
+  request: NextRequest,
+  maxBytes = ADMIN_BFF_IMAGE_MAX_BODY_BYTES,
+): Promise<Uint8Array> {
+  const reader = request.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      size += result.value.length;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new Error('PRODUCT_IMAGE_TOO_LARGE');
+      }
+      chunks.push(result.value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.length;
+    }
+    return bytes;
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 export function getExpectedOrigin(request: NextRequest): string {

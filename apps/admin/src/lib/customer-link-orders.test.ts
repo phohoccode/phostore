@@ -156,8 +156,9 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
   assert.equal(opened.redirectPath, `/customer/orders/${publicCode}`);
   assert.equal((await redeemCustomerLink(token, csrf)).publicCode, publicCode); // lost response replay
 
-  // Reproduce the old collision: these web routes prioritize the unrelated web identity.
-  // Only the upstream ownership miss is stubbed; both app sessions/grants are real DB records.
+  // Backward compatibility: an older page bundle may still call the generic
+  // route. With both sessions present it must recover through the Telegram
+  // grant instead of surfacing the authenticated customer's 404.
   const browserFetch = globalThis.fetch;
   let upstreamReads = 0;
   globalThis.fetch = async (input) => {
@@ -168,8 +169,8 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
   const oldDetail = await webDetail(request(`/api/customer/orders/${publicCode}`), {
     params: { publicCode },
   });
-  assert.equal(oldDetail.status, 404);
-  assert.equal((await oldDetail.json()).error.code, 'CUSTOMER_ORDER_NOT_FOUND');
+  assert.equal(oldDetail.status, 200);
+  assert.equal((await oldDetail.json()).data.publicCode, publicCode);
   const oldDownload = await webDownload(
     request(`/api/customer/orders/${publicCode}/download`, {
       method: 'POST',
@@ -177,8 +178,57 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
     }),
     { params: { publicCode } },
   );
-  assert.equal(oldDownload.status, 403);
+  assert.equal(oldDownload.status, 200);
+  assert.match(oldDownload.headers.get('content-type') || '', /application\/zip/);
   assert.equal(upstreamReads, 1);
+
+  // Authenticated dashboard requests still take priority for orders they own.
+  globalThis.fetch = async () => NextResponse.json({ data: { publicCode: 'SSWEBOWNED' } });
+  const ownWeb = await webDetail(request('/api/customer/orders/SSWEBOWNED'), {
+    params: { publicCode: 'SSWEBOWNED' },
+  });
+  assert.equal((await ownWeb.json()).data.publicCode, 'SSWEBOWNED');
+  // Neither an unrelated order nor a forged/expired link session can turn the
+  // canonical auth 404 into a successful read.
+  globalThis.fetch = async () =>
+    NextResponse.json({ error: { code: 'CUSTOMER_ORDER_NOT_FOUND' } }, { status: 404 });
+  const denied = await webDetail(request('/api/customer/orders/SSUNGRANTED'), {
+    params: { publicCode: 'SSUNGRANTED' },
+  });
+  assert.equal(denied.status, 404);
+  assert.equal((await denied.json()).error.code, 'CUSTOMER_ORDER_NOT_FOUND');
+  const withoutLink = cookieHeader().replace(/customer_dev_session=[^;]*(;\s*)?/, '');
+  const forged = `${withoutLink}; customer_dev_session=${randomBytes(32).toString('base64url')}`;
+  for (const cookies of [withoutLink, forged]) {
+    const denied = await webDetail(request('/unused', {}, cookies), { params: { publicCode } });
+    assert.equal(denied.status, 404);
+    assert.equal((await denied.json()).error.code, 'CUSTOMER_ORDER_NOT_FOUND');
+  }
+  assert.equal(
+    (
+      await webDownload(
+        request('/unused', {
+          method: 'POST',
+          headers: { 'x-customer-csrf': 'incorrect-csrf' },
+        }),
+        { params: { publicCode } },
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await webDownload(
+        request('/unused', {
+          method: 'POST',
+          headers: { 'x-customer-csrf': csrf },
+          body: '{}',
+        }),
+        { params: { publicCode } },
+      )
+    ).status,
+    403,
+  );
   globalThis.fetch = browserFetch;
 
   for (const withWebAuth of [true, false]) {

@@ -2,13 +2,18 @@
 // Telegram update/API and supplier are intercepted; no live messages or purchases.
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
-import { randomBytes } from 'node:crypto';
+import { createCipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { chromium } from '@playwright/test';
-import { isolatedTestDatabase } from '../packages/database/dist/index.js';
+import {
+  CustomerIdentityRepository,
+  isolatedTestDatabase,
+} from '../packages/database/dist/index.js';
+import { localDatabaseUrl } from '../packages/database/dist/pool.js';
+import { loadEnvFile } from '../packages/config/dist/index.js';
 import { CustomerRepository, CustomerOrderAccess } from '../packages/customer/dist/index.js';
 import { isolatedLivePaidFixture, syntheticOptions } from '../packages/fulfillment/dist/testing.js';
 import { FulfillmentEngine } from '../packages/fulfillment/dist/index.js';
@@ -23,12 +28,15 @@ assert.ok(
   existsSync('apps/admin/src/app/customer/orders/[publicCode]/page.tsx'),
   'Gemini detail page is required',
 );
-assert.ok(process.env.TEST_DATABASE_URL, 'Explicit isolated test database required');
+loadEnvFile();
+// Validate the loopback-only test target before creating the isolated schema.
+const testDatabaseUrl = localDatabaseUrl();
 process.env.NODE_ENV = 'test';
 process.env.PURCHASE_RUNTIME_MODE = 'live';
 const origin = 'https://shop.example.com';
 const local = 'http://127.0.0.1:3317';
 const key = randomBytes(32).toString('base64');
+const sessionKey = randomBytes(32);
 const db = await isolatedTestDatabase();
 let server, browser;
 let api;
@@ -38,6 +46,34 @@ const browserRequests = [];
 const network = [];
 let idleRequests;
 try {
+  // Create a genuine encrypted Customer Auth session for a different customer.
+  // Only the provider transport is replaced; Next reads the real DB session.
+  const identities = new CustomerIdentityRepository(db.pool);
+  const subject = randomUUID();
+  const webIdentity = await identities.provisionSupabaseIdentity({
+    subject,
+    email: 'browser-link@example.test',
+    verified: true,
+  });
+  const webSid = randomBytes(32).toString('base64url');
+  const webCsrf = randomBytes(32).toString('base64url');
+  const bearer = 'synthetic-browser-link-bearer';
+  const hash = (value) => createHash('sha256').update(value).digest('hex');
+  const encrypt = (value) => {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', sessionKey, iv);
+    const body = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()]);
+    return [iv, cipher.getAuthTag(), body].map((part) => part.toString('base64url')).join('.');
+  };
+  await identities.createSession({
+    sessionHash: hash(webSid),
+    customerId: webIdentity.customerId,
+    authSubject: subject,
+    accessTokenCiphertext: encrypt(bearer),
+    refreshTokenCiphertext: encrypt('synthetic-refresh'),
+    csrfTokenHash: hash(webCsrf),
+    expiresAt: new Date(Date.now() + 3600_000),
+  });
   const fixture = await isolatedLivePaidFixture(db.pool, 2, true, {
     description: 'Dummy browser product',
     usageInstructions: 'Dummy guide',
@@ -114,9 +150,14 @@ try {
   const entity = message.entities.find((e) => e.type === 'text_link');
   assert.ok(entity?.url);
   const rawToken = new URL(entity.url).hash.slice(7);
-  const dbUrl = new URL(process.env.TEST_DATABASE_URL);
+  const dbUrl = new URL(testDatabaseUrl);
   dbUrl.searchParams.set('options', `-c search_path=${db.schema},public`);
   api = createApi({
+    databasePool: db.pool,
+    verifyCustomer: async (request) =>
+      request.headers.authorization === `Bearer ${bearer}`
+        ? { customerId: webIdentity.customerId, subject, email: webIdentity.email }
+        : null,
     checkDatabase: async () => {
       await db.pool.query('SELECT 1');
     },
@@ -135,8 +176,13 @@ try {
         NODE_ENV: 'development',
         APP_ENV: 'test',
         DATABASE_URL: dbUrl.toString(),
+        TEST_DATABASE_URL: dbUrl.toString(),
         CUSTOMER_WEB_BASE_URL: `${origin}/return`,
+        CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64: sessionKey.toString('base64'),
+        INTERNAL_API_BASE_URL: apiOrigin,
+        ADMIN_API_ORIGIN: apiOrigin,
         ADMIN_BUILD_DIR: '.next-p10-browser',
+        FULFILLMENT_KEYRING_FILE: '',
         FULFILLMENT_ENCRYPTION_KEY_VERSION: 'test_v1',
         FULFILLMENT_ENCRYPTION_KEY_BASE64: key,
         PURCHASE_RUNTIME_MODE: 'disabled',
@@ -172,6 +218,17 @@ try {
     acceptDownloads: true,
     serviceWorkers: 'block',
   });
+  await context.addCookies([
+    {
+      name: 'customer_auth_session',
+      value: webSid,
+      url: origin,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+    },
+    { name: 'customer_auth_csrf', value: webCsrf, url: origin, secure: true, sameSite: 'Lax' },
+  ]);
   const errors = [];
   context.on('page', (page) => page.on('pageerror', (e) => errors.push(e.message)));
   await context.route('**/*', async (route) => {
@@ -208,7 +265,7 @@ try {
         : await response.json().catch(() => null);
       network.push({
         method: request.method(),
-        path: url.pathname.replace(/\/orders\/[^/]+/, '/orders/[redacted]'),
+        path: url.pathname.replace(/\/(orders|link-orders)\/[^/]+/, '/$1/[redacted]'),
         status: response.status(),
         ...(body?.error
           ? { error: body.error.code, requestId: body.requestId }
@@ -220,6 +277,15 @@ try {
     await route.fulfill({ response });
   });
   const page = await context.newPage();
+  await page.goto(`${origin}/customer/orders/open`);
+  assert.equal(
+    await page.evaluate(async () => {
+      const response = await fetch('/api/customer/auth/session');
+      return (await response.json()).data?.authenticated;
+    }),
+    true,
+    'Unrelated Customer Auth session is active',
+  );
   await page.goto(`${origin}/telegram-fixture`);
   await page.getByRole('link', { name: 'Mở đơn', exact: true }).click();
   await page.getByRole('button', { name: /Mở đơn/i }).waitFor({ timeout: 60000 });
@@ -258,6 +324,22 @@ try {
   assert.equal(zip.readUInt32LE(0), 0x04034b50);
   assert.ok(zip.includes(Buffer.from('DUMMY_BROWSER_ONE')));
   assert.equal(supplierPosts, 1);
+  // The actual page and ZIP component must exclusively use the link endpoints.
+  assert.ok(
+    network.some((r) => r.path === '/api/customer/link-orders/[redacted]' && r.status === 200),
+  );
+  assert.ok(
+    network.some(
+      (r) => r.path === '/api/customer/link-orders/[redacted]/download' && r.status === 200,
+    ),
+  );
+  assert.ok(!network.some((r) => r.path.startsWith('/api/customer/orders/')));
+  // Already-open tabs using the old endpoint keep working with both sessions.
+  const compatibility = await page.evaluate(async (code) => {
+    const response = await fetch(`/api/customer/orders/${encodeURIComponent(code)}`);
+    return { status: response.status, code: (await response.json()).data?.publicCode };
+  }, fixture.view.publicCode);
+  assert.deepEqual(compatibility, { status: 200, code: fixture.view.publicCode });
   assert.ok(!serverLog.includes(rawToken));
   assert.ok(!serverLog.includes('DUMMY_BROWSER_ONE'));
   assert.ok(!browserRequests.some((r) => r.path.startsWith('/api/admin/')));
@@ -285,7 +367,7 @@ try {
   );
   try {
     const down = page.waitForResponse(
-      (r) => new URL(r.url()).pathname === `/api/customer/orders/${fixture.view.publicCode}`,
+      (r) => new URL(r.url()).pathname === `/api/customer/link-orders/${fixture.view.publicCode}`,
     );
     await page.reload();
     assert.equal((await down).status(), 503);
@@ -298,7 +380,7 @@ try {
     );
   }
   const recovered = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === `/api/customer/orders/${fixture.view.publicCode}`,
+    (r) => new URL(r.url()).pathname === `/api/customer/link-orders/${fixture.view.publicCode}`,
   );
   await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
   assert.equal((await recovered).status(), 200);
@@ -331,7 +413,7 @@ try {
   await page.getByText(fixture.view.publicCode, { exact: false }).first().waitFor();
   await context.clearCookies();
   const anonymous = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === `/api/customer/orders/${fixture.view.publicCode}`,
+    (r) => new URL(r.url()).pathname === `/api/customer/link-orders/${fixture.view.publicCode}`,
   );
   await page.goto(`${origin}/customer/orders/${fixture.view.publicCode}`);
   assert.equal((await anonymous).status(), 401);
@@ -346,6 +428,8 @@ try {
       {
         status: 'PASS',
         runtime: 'Next dev + isolated PostgreSQL + actual Fastify readiness',
+        unrelatedCustomerAuthSession: true,
+        legacyRouteCompatibility: true,
         idle45SecondsAdditionalRequests: idleRequests,
         pageErrors: errors.length,
         network,

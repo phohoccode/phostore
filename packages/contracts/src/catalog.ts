@@ -18,6 +18,8 @@ export function catalogPublishReasonCodes(value: unknown): CatalogPublishReasonC
 }
 export type CatalogProductStatus = 'ACTIVE' | 'DISABLED' | 'OUT_OF_STOCK' | 'UNKNOWN';
 export type CatalogProductDto = {
+  /** Website-only image; omitted by older API versions. */
+  websiteImageUrl?: string | null;
   supplierAvailability?: {
     status: string;
     reason: string | null;
@@ -129,7 +131,7 @@ export type PublicCatalogProduct = {
   availability: PublicCatalogAvailability;
   stockFreshness: 'FRESH' | 'STALE' | 'UNKNOWN';
   lastSyncedAt: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   usageInstructions?: string | null;
   warrantyPolicy?: string | null;
 };
@@ -143,4 +145,10 @@ export type PublicCatalogProductPage = {
 export type PublicCatalogHome = {
   categories: PublicCatalogCategory[];
   products: PublicCatalogProductPage;
+};
+
+export type CatalogProductImageDto = {
+  productId: string;
+  websiteImageUrl: string | null;
+  version: number;
 };

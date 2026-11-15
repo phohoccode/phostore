@@ -1,0 +1,171 @@
+import React from 'react';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { PolicyLayout } from '@/components/policy/policy-layout';
+
+export const metadata: Metadata = {
+  title: 'Chính sách thanh toán trực tuyến | PhoStore',
+  description:
+    'Hướng dẫn hình thức thanh toán chuyển khoản ngân hàng quét mã VietQR tự động 24/7 qua cổng trung gian thanh toán payOS tại PhoStore.',
+};
+
+const TOC = [
+  { id: 'hinh-thuc-thanh-toan', title: '1. Phương thức thanh toán chấp nhận' },
+  { id: 'quy-trinh-thanh-toan', title: '2. Quy trình thanh toán từng bước' },
+  { id: 'chi-phi-giao-dich', title: '3. Biểu phí & Tính toàn vẹn giá bán' },
+  { id: 'noi-dung-chuyen-khoan', title: '4. Yêu cầu về mã đơn & Nội dung chuyển khoản' },
+  { id: 'xu-ly-su-co', title: '5. Xử lý trường hợp chậm trễ hoặc phát sinh lỗi' },
+  { id: 'bao-mat-thanh-toan', title: '6. An toàn giao dịch tài chính' },
+];
+
+export default function PaymentPolicyPage() {
+  return (
+    <PolicyLayout
+      badge="Giao dịch trực tuyến an toàn"
+      title="Chính sách thanh toán"
+      description="Quy định và hướng dẫn thanh toán tự động qua chuyển khoản ngân hàng quét mã VietQR tại website PhoStore."
+      lastUpdated="15/11/2026"
+      tableOfContents={TOC}
+    >
+      <div className="space-y-8 text-sm text-slate-700 leading-relaxed">
+        {/* Section 1 */}
+        <section id="hinh-thuc-thanh-toan" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            1. Phương thức thanh toán chấp nhận
+          </h2>
+          <p>
+            Nhằm đảm bảo an toàn tuyệt đối, tối ưu hóa tốc độ xử lý và thuận tiện cho khách hàng tại
+            Việt Nam, website PhoStore áp dụng phương thức thanh toán chính thức:{' '}
+            <strong>Chuyển khoản ngân hàng quét mã VietQR tự động 24/7 qua cổng thanh toán payOS</strong>.
+          </p>
+          <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+            <li>
+              Hỗ trợ quét mã thanh toán từ ứng dụng Mobile Banking của tất cả các ngân hàng thương
+              mại tại Việt Nam (Vietcombank, MBBank, Techcombank, BIDV, VPBank, ACB, v.v.).
+            </li>
+            <li>
+              Hỗ trợ các ví điện tử liên kết chuẩn Napas VietQR (MoMo, Viettel Money, VNPay, ZaloPay,
+              v.v.).
+            </li>
+            <li>
+              Giao dịch xử lý tự động liên tục cả ngày nghỉ, ngày lễ và ngoài giờ hành chính.
+            </li>
+          </ul>
+        </section>
+
+        {/* Section 2 */}
+        <section id="quy-trinh-thanh-toan" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            2. Quy trình thanh toán từng bước
+          </h2>
+          <ol className="list-decimal pl-5 space-y-2 text-slate-600">
+            <li>
+              <strong>Bước 1 - Lựa chọn sản phẩm:</strong> Khách hàng chọn gói bản quyền hoặc tài
+              nguyên số cần mua trên website và bấm vào giỏ hàng hoặc nút &ldquo;Mua ngay&rdquo;.
+            </li>
+            <li>
+              <strong>Bước 2 - Tạo mã thanh toán:</strong> Tại trang Xác nhận đơn hàng (/checkout),
+              khách hàng kiểm tra tóm tắt chi phí và nhấn &ldquo;Tạo mã thanh toán VietQR&rdquo;.
+            </li>
+            <li>
+              <strong>Bước 3 - Quét mã VietQR:</strong> Màn hình thanh toán hiển thị mã QR có chứa đầy
+              đủ số tiền, tên tài khoản thụ hưởng và cú pháp nội dung chuyển khoản theo chuẩn VietQR.
+              Khách hàng mở ứng dụng ngân hàng, chọn tính năng quét QR và xác nhận giao dịch.
+            </li>
+            <li>
+              <strong>Bước 4 - Xác nhận tự động & Bàn giao:</strong> Cổng payOS gửi tín hiệu xác thực
+              ngay khi tiền vào tài khoản. Màn hình tự động chuyển sang trạng thái &ldquo;Thanh toán
+              thành công&rdquo; và cấp phát thông tin sản phẩm số hoặc gói tệp tin tải về.
+            </li>
+          </ol>
+        </section>
+
+        {/* Section 3 */}
+        <section id="chi-phi-giao-dich" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            3. Biểu phí & Tính toàn vẹn giá bán
+          </h2>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-1.5">
+            <span className="font-bold text-emerald-950 block">Miễn phí giao dịch hoàn toàn:</span>
+            <p className="text-xs text-emerald-900">
+              PhoStore không thu bất kỳ khoản phụ phí thanh toán nào. Số tiền hiển thị trên đơn hàng
+              là số tiền cuối cùng khách hàng cần thanh toán (Phí xử lý giao dịch: 0 ₫).
+            </p>
+          </div>
+          <p className="text-slate-600">
+            Giá bán các gói sản phẩm số được niêm yết công khai bằng Đồng Việt Nam (VND). Giá tại
+            thời điểm khách hàng tạo mã thanh toán được cố định và không thay đổi trong suốt thời gian
+            hiệu lực của phiên giao dịch.
+          </p>
+        </section>
+
+        {/* Section 4 */}
+        <section id="noi-dung-chuyen-khoan" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            4. Yêu cầu về mã đơn & Nội dung chuyển khoản
+          </h2>
+          <p>
+            Mã VietQR do hệ thống tạo ra đã được cấu hình sẵn nội dung chuyển khoản tự động tương ứng
+            với mã đơn hàng của Quý khách.
+          </p>
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
+            <span className="font-bold text-amber-950 block">Lưu ý quan trọng:</span>
+            <p className="text-xs text-amber-900 leading-relaxed">
+              Nếu Quý khách chuyển khoản bằng hình thức nhập tay số tài khoản (không quét QR), Quý
+              khách bắt buộc phải sao chép <strong>chính xác 100% nội dung chuyển khoản</strong> được
+              hướng dẫn trên màn hình. Nếu nhập sai nội dung hoặc thiếu mã đơn, hệ thống sẽ không thể
+              nhận diện tự động để cấp phát sản phẩm ngay lập tức.
+            </p>
+          </div>
+        </section>
+
+        {/* Section 5 */}
+        <section id="xu-ly-su-co" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            5. Xử lý trường hợp chậm trễ hoặc phát sinh lỗi
+          </h2>
+          <p>
+            Trong phần lớn trường hợp, hệ thống nhận diện giao dịch thành công trong vòng 5 - 15 giây.
+            Nếu Quý khách đã bị trừ tiền thành công tại tài khoản ngân hàng nhưng hệ thống website chưa
+            chuyển trạng thái sau 3 phút:
+          </p>
+          <ul className="list-disc pl-5 space-y-2 text-slate-600">
+            <li>
+              <strong>Kiểm tra tại Tra cứu đơn hàng:</strong> Quý khách truy cập trang{' '}
+              <Link href="/account/orders" className="text-brand-700 font-semibold hover:underline">
+                Đơn hàng & Bản quyền
+              </Link>{' '}
+              để kiểm tra xem đơn hàng đã được ghi nhận hay chưa.
+            </li>
+            <li>
+              <strong>Hỗ trợ đối soát thủ công:</strong> Quý khách gửi ảnh chụp biên lai chuyển tiền
+              thành công kèm mã đơn hàng tới kênh Telegram{' '}
+              <a
+                href="https://t.me/phohoccode"
+                target="_blank"
+                rel="noreferrer"
+                className="text-brand-700 font-semibold hover:underline"
+              >
+                @phohoccode
+              </a>
+              . Kỹ thuật viên sẽ kiểm tra trực tiếp với cổng payOS và hoàn tất kích hoạt đơn hàng cho
+              Quý khách ngay lập tức.
+            </li>
+          </ul>
+        </section>
+
+        {/* Section 6 */}
+        <section id="bao-mat-thanh-toan" className="space-y-3">
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
+            6. An toàn giao dịch tài chính
+          </h2>
+          <p>
+            PhoStore không đóng vai trò tổ chức tài chính hoặc cổng thanh toán trực tiếp. Toàn bộ hạ
+            tầng tiếp nhận thanh toán được vận hành thông qua payOS - đơn vị trung gian thanh toán tuân
+            thủ tiêu chuẩn bảo mật PCI-DSS và các quy định của Ngân hàng Nhà nước Việt Nam.
+          </p>
+        </section>
+      </div>
+    </PolicyLayout>
+  );
+}

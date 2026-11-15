@@ -2,6 +2,7 @@
 
 import type {
   CatalogProductDto,
+  CatalogProductImageDto,
   CatalogWalletDto,
   CatalogSyncRunDto,
   CatalogProductStatsDto,
@@ -32,6 +33,7 @@ import type {
 
 import type { AdminOverview } from '@/types/dashboard-view';
 import { isValidAdminBadgesDto, type AdminBadgesDto } from './admin-badges';
+import { catalogProductsQueryCache } from './query-cache';
 
 /* -------------------------------------------------------------------------- */
 /*                                ERROR TYPES                                 */
@@ -112,6 +114,8 @@ export interface AdminDataProvider {
     patch: CatalogProductPatch,
     options?: RequestOptions,
   ): Promise<CatalogProductDto>;
+  uploadCatalogProductImage(id: string, version: number, file: Blob, options?: RequestOptions): Promise<CatalogProductImageDto>;
+  removeCatalogProductImage(id: string, version: number, options?: RequestOptions): Promise<CatalogProductImageDto>;
   getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
@@ -237,7 +241,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   private async fetchApi<T>(subPath: string, options: RequestInit = {}): Promise<T> {
     const headers = new Headers(options.headers || {});
-    headers.set('content-type', 'application/json');
+    if (!headers.has('content-type') && !(options.body instanceof Blob)) headers.set('content-type', 'application/json');
     headers.set('accept', 'application/json');
 
     // Attach CSRF token on mutation requests (POST / PATCH / PUT / DELETE)
@@ -351,6 +355,25 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   async getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto> {
     return this.fetchApi<CatalogWalletDto>('supplier/wallet', { signal: options?.signal });
+  }
+
+  async uploadCatalogProductImage(id: string, version: number, file: Blob, options?: RequestOptions): Promise<CatalogProductImageDto> {
+    const data = await this.fetchApi<CatalogProductImageDto>(`catalog/products/${encodeURIComponent(id)}/website-image`, {
+      method: 'PUT',
+      headers: { 'content-type': file.type || 'application/octet-stream', 'if-match': `"${version}"` },
+      body: file,
+      signal: options?.signal,
+    });
+    catalogProductsQueryCache.clear();
+    return data;
+  }
+
+  async removeCatalogProductImage(id: string, version: number, options?: RequestOptions): Promise<CatalogProductImageDto> {
+    const data = await this.fetchApi<CatalogProductImageDto>(`catalog/products/${encodeURIComponent(id)}/website-image`, {
+      method: 'DELETE', headers: { 'if-match': `"${version}"` }, signal: options?.signal,
+    });
+    catalogProductsQueryCache.clear();
+    return data;
   }
   async refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto> {
     return this.fetchApi<CatalogWalletDto>('supplier/wallet/refresh', {

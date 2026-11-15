@@ -6,7 +6,7 @@ const API_ORIGIN =
 
 const defaultHeaders = {
   'X-Content-Type-Options': 'nosniff',
-  'Cache-Control': 'public, max-age=30, stale-while-revalidate=60',
+  'Cache-Control': 'no-store',
 };
 
 export async function proxyPublicCatalog(
@@ -23,7 +23,7 @@ export async function proxyPublicCatalog(
       headers: {
         Accept: 'application/json',
       },
-      next: { revalidate: 30 },
+      cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
 
@@ -66,7 +66,7 @@ export async function serverFetchPublicCatalog<T>(path: string, searchParams?: R
       headers: {
         Accept: 'application/json',
       },
-      next: { revalidate: 30 },
+      cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
 

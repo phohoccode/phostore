@@ -11,6 +11,7 @@ import {
 } from '@sumistore/contracts';
 import { z } from 'zod';
 import { CatalogError } from './sync.js';
+import { productImagePublicUrl } from './website-image-storage.js';
 
 export const productPatchSchema = z
   .object({
@@ -53,7 +54,7 @@ export const publicCatalogListQuerySchema = z
   .strict();
 type Row = QueryResultRow;
 const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
-const select = `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
 function safeMoney(value: unknown): number | null {
   if (value == null) return null;
   const number = Number(value);
@@ -160,6 +161,7 @@ export class CatalogRepository {
         stockQty: r.availability_stock_qty ?? null,
       },
       id: r.id,
+      websiteImageUrl: productImagePublicUrl(r.website_image_path, String(r.id)),
       title: r.display_name,
       description: r.display_description,
       usageInstructions: r.usage_instructions,
@@ -251,6 +253,7 @@ export class CatalogRepository {
     return {
       id: r.id,
       slug: publicProductSlug(r.id),
+      imageUrl: productImagePublicUrl(r.website_image_path, String(r.id)),
       title: r.display_name,
       shortDescription: r.display_description ? String(r.display_description).slice(0, 240) : null,
       description: r.display_description ?? null,
@@ -305,7 +308,7 @@ export class CatalogRepository {
       ? [...where.params, this.policy.maxAgeSeconds, q.availability]
       : [...where.params];
     const result = await this.pool.query(
-      `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,p.synced_at,p.stock_status,c.id AS category_id,c.name AS category_name
+      `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,p.synced_at,p.stock_status,c.id AS category_id,c.name AS category_name
        FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id AND c.active=true
        ${where.sql}${availabilitySql} ORDER BY ${order} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, q.limit, (q.page - 1) * q.limit],
@@ -321,7 +324,7 @@ export class CatalogRepository {
     const id = publicIdFromSlug(slug, 'product');
     if (!id) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
     const result = await this.pool.query(
-      `SELECT s.id,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,p.synced_at,p.stock_status,c.id AS category_id,c.name AS category_name
+      `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,p.synced_at,p.stock_status,c.id AS category_id,c.name AS category_name
        FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id AND c.active=true
        WHERE s.id=$1 AND s.sellable=true AND s.sale_price_vnd IS NOT NULL AND s.sale_price_vnd>0 AND p.supplier_active=true AND ${titleApproved}`,
       [id],

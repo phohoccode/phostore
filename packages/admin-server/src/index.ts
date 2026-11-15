@@ -11,6 +11,7 @@ import type {
   CatalogCategoryDto,
   CatalogHealthDto,
   CatalogProductDto,
+  CatalogProductImageDto,
   CatalogProductPage,
   CatalogProductStatsDto,
   CatalogSyncRunDto,
@@ -255,17 +256,18 @@ export class AdminServerClient {
     return signOutAdmin(this.options.session);
   }
   private async request<T>(
-    method: 'GET' | 'PATCH' | 'POST',
+    method: 'GET' | 'PATCH' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     session?: AdminSession,
     body?: unknown,
     timeoutMs = this.timeoutMs,
+    raw?: { body?: Uint8Array; contentType?: string; ifMatch?: string },
   ): Promise<T> {
     const trace = createPerformanceTrace(this.options.requestId ?? randomUUID());
     try {
       return await runWithPerformanceTrace(trace, () =>
         measurePerformancePhase('bffApi', () =>
-          this.requestInternal<T>(method, path, trace.correlationId, session, body, timeoutMs),
+          this.requestInternal<T>(method, path, trace.correlationId, session, body, timeoutMs, raw),
         ),
       );
     } finally {
@@ -280,12 +282,13 @@ export class AdminServerClient {
     }
   }
   private async requestInternal<T>(
-    method: 'GET' | 'PATCH' | 'POST',
+    method: 'GET' | 'PATCH' | 'POST' | 'PUT' | 'DELETE',
     path: string,
     correlationId: string,
     session: AdminSession | undefined,
     body: unknown,
     timeoutMs: number,
+    raw?: { body?: Uint8Array; contentType?: string; ifMatch?: string },
   ): Promise<T> {
     let current = session ?? (await requireAdmin(this.options.session));
     const url = new URL(path.replace(/^\//, ''), `${this.origin.toString().replace(/\/$/, '')}/`);
@@ -303,9 +306,18 @@ export class AdminServerClient {
             accept: 'application/json',
             authorization: `Bearer ${current.accessToken}`,
             'x-request-id': correlationId,
-            ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+            ...(raw?.contentType
+              ? { 'content-type': raw.contentType }
+              : body === undefined
+                ? {}
+                : { 'content-type': 'application/json' }),
+            ...(raw?.ifMatch ? { 'if-match': raw.ifMatch } : {}),
           },
-          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          ...(raw?.body !== undefined
+            ? { body: new Uint8Array(raw.body) }
+            : body === undefined
+              ? {}
+              : { body: JSON.stringify(body) }),
         });
       } catch {
         if (method === 'GET' && attempt + 1 < attempts) {
@@ -399,6 +411,35 @@ export class AdminServerClient {
       `/admin/catalog/products/${safePathSegment(id, 'PRODUCT_ID')}`,
       undefined,
       patch,
+    );
+  }
+  async uploadCatalogProductImage(
+    id: string,
+    version: number,
+    bytes: Uint8Array,
+    contentType: string,
+  ): Promise<CatalogProductImageDto> {
+    if (!Number.isInteger(version) || version < 1 || !bytes.length || !contentType)
+      throw new AdminServerApiError('INVALID_PRODUCT_IMAGE_REQUEST', 400, null);
+    return this.request(
+      'PUT',
+      `/admin/catalog/products/${safePathSegment(id, 'PRODUCT_ID')}/website-image`,
+      undefined,
+      undefined,
+      30000,
+      { body: bytes, contentType, ifMatch: `"${version}"` },
+    );
+  }
+  async removeCatalogProductImage(id: string, version: number): Promise<CatalogProductImageDto> {
+    if (!Number.isInteger(version) || version < 1)
+      throw new AdminServerApiError('INVALID_PRODUCT_IMAGE_REQUEST', 400, null);
+    return this.request(
+      'DELETE',
+      `/admin/catalog/products/${safePathSegment(id, 'PRODUCT_ID')}/website-image`,
+      undefined,
+      undefined,
+      30000,
+      { ifMatch: `"${version}"` },
     );
   }
   async startCatalogSync(input: CatalogSyncInput): Promise<CatalogSyncStart> {

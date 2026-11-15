@@ -8,7 +8,7 @@
     "start": "next start -p 3000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --tsconfig tsconfig.json --test \"src/lib/*.test.ts\""
+    "test": "tsx --tsconfig tsconfig.json --test \"src/**/*.test.ts\""
   },
   "dependencies": {
     "@sumistore/contracts": "workspace:*",
