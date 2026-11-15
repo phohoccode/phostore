@@ -69,7 +69,9 @@ const app = createApi({
   adminSettings: settings.read,
   updateAdminSettings: settings.update,
   ...(payments ? { payments } : {}),
-  catalog: catalog ? { repository: catalog.repository, sync: catalog.sync, images: catalog.images } : undefined,
+  catalog: catalog
+    ? { repository: catalog.repository, sync: catalog.sync, images: catalog.images }
+    : undefined,
   ...(catalog
     ? {
         verifyAdmin: createSupabaseAdminVerifier({
@@ -96,7 +98,28 @@ const app = createApi({
   readyTimeoutMs: env.READY_TIMEOUT_MS,
   ...(checkDatabase ? { checkDatabase } : {}),
 });
+let paymentMaintenance: Promise<unknown> | undefined;
+const paymentTimer = payments?.enabled
+  ? setInterval(() => {
+      if (paymentMaintenance) return;
+      paymentMaintenance = (async () => {
+        await payments.expireDue();
+        await payments.drain();
+        await payments.recoverPending();
+        await payments.recoverCancellations();
+      })()
+        .catch(() =>
+          app.log.warn({ code: 'PAYMENT_MAINTENANCE_DEFERRED' }, 'payment maintenance deferred'),
+        )
+        .finally(() => {
+          paymentMaintenance = undefined;
+        });
+    }, 15_000)
+  : undefined;
+paymentTimer?.unref();
 app.addHook('onClose', async () => {
+  if (paymentTimer) clearInterval(paymentTimer);
+  await paymentMaintenance;
   await catalog?.close();
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const)

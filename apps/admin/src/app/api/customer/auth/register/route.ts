@@ -27,7 +27,8 @@ export async function POST(request: NextRequest) {
       },
       { status: result.session ? 201 : 202 },
     );
-    if (result.session) await createCustomerSession(response, result.session);
+    if (result.session)
+      await createCustomerSession(response, result.session, null, undefined, true);
     return response;
   } catch (error) {
     const mapped = authErrorResponse(error);

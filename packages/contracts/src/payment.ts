@@ -40,7 +40,10 @@ export type PaymentView = {
   qrPayload?: string;
   transferDescription?: string;
 };
-export type AdminPaymentListItem = Omit<PaymentView, 'token' | 'checkoutUrl' | 'qrPayload' | 'productId'> & {
+export type AdminPaymentListItem = Omit<
+  PaymentView,
+  'token' | 'checkoutUrl' | 'qrPayload' | 'productId'
+> & {
   id: string;
   orderId: string;
   createdAt: string;
@@ -112,6 +115,7 @@ export type WebsiteCartQuoteLine = {
   version: number;
 };
 export type WebsiteCartQuote = {
+  quoteToken?: string;
   currency: 'VND';
   lines: WebsiteCartQuoteLine[];
   totalVnd: number;

@@ -127,7 +127,7 @@ beforeEach(async () => {
   ).rows[0]!.id;
   const supplier = (
     await db.pool.query(
-      "INSERT INTO supplier_products(supplier_product_id,category_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES($1,$2,'Fixture',10000,4,'IN_STOCK',true) RETURNING id",
+      "INSERT INTO supplier_products(supplier_product_id,category_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES($1,$2,'Fixture',10000,1000,'IN_STOCK',true) RETURNING id",
       [randomUUID(), category],
     )
   ).rows[0]!.id;

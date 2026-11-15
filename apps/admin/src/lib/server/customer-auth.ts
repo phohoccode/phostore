@@ -34,6 +34,7 @@ export type CustomerSession = {
   email: string | null;
   csrfToken: string;
   linkedProviders: string[];
+  hasPassword: boolean;
 };
 export type CustomerSessionWithBearer = {
   session: CustomerSession;
@@ -314,6 +315,7 @@ export async function createCustomerSession(
   auth: SupabaseSession,
   linkedCustomerId?: string | null,
   requiredProvider?: 'google' | 'telegram',
+  hasPassword?: boolean,
 ): Promise<CustomerSession> {
   const accessExpiresAt = accessExpiry(auth);
   const telegramClaim = auth.user.identities?.find(
@@ -347,6 +349,7 @@ export async function createCustomerSession(
           subject: auth.user.id,
           email: auth.user.email || null,
           verified: Boolean(auth.user.email_confirmed_at),
+          hasPassword,
           ...(providerSubject
             ? {
                 provider:
@@ -356,6 +359,9 @@ export async function createCustomerSession(
             : {}),
         })
       ).supabase;
+  if (hasPassword === true) {
+    await getRepo().setPasswordCredential(identity.customerId, true);
+  }
   const rawSession = randomBytes(32).toString('base64url');
   const csrfToken = randomBytes(32).toString('base64url');
   const ttl = Number(process.env.CUSTOMER_SESSION_TTL_SECONDS || 3600);
@@ -385,12 +391,14 @@ export async function createCustomerSession(
     maxAge: ttl,
   });
   const linkedProviders = await getRepo().getProvidersForCustomer(identity.customerId);
+  const hasPasswordFlag = await getRepo().hasPasswordCredential(identity.customerId);
   return {
     customerId: identity.customerId,
     authSubject: auth.user.id,
     email: identity.email,
     csrfToken,
     linkedProviders,
+    hasPassword: hasPasswordFlag,
   };
 }
 async function readCustomerSession(
@@ -434,6 +442,7 @@ async function readCustomerSession(
   const identity = await getRepo().getSupabaseIdentity(record.authSubject);
   if (!identity || identity.customerId !== record.customerId) return null;
   const linkedProviders = await getRepo().getProvidersForCustomer(record.customerId);
+  const hasPassword = await getRepo().hasPasswordCredential(record.customerId);
   return {
     session: {
       customerId: record.customerId,
@@ -441,6 +450,7 @@ async function readCustomerSession(
       email: identity.email,
       csrfToken: csrf,
       linkedProviders,
+      hasPassword,
     },
     bearerToken: access,
   };
@@ -554,6 +564,10 @@ export function authErrorResponse(error: unknown): {
     TELEGRAM_IDENTITY_CLAIM_INVALID: [400, 'Không xác minh được danh tính Telegram.'],
     GOOGLE_IDENTITY_CLAIM_INVALID: [400, 'Không xác minh được danh tính Google.'],
     ACCOUNT_MERGE_REVIEW_REQUIRED: [409, 'Danh tính đã thuộc tài khoản khác và cần được xem xét.'],
+    PASSWORD_CREDENTIAL_REQUIRED: [
+      403,
+      'Tài khoản đăng nhập qua mạng xã hội không hỗ trợ đổi mật khẩu PhoStore.',
+    ],
     CSRF_INVALID: [403, 'Yêu cầu không hợp lệ.'],
     SESSION_EXPIRED: [401, 'Phiên đăng nhập đã hết hạn.'],
     AUTH_PROVIDER_MALFORMED_RESPONSE: [502, 'Nhà cung cấp xác thực trả về dữ liệu không hợp lệ.'],
@@ -753,7 +767,7 @@ export async function completeTelegramLogin(
     path: '/',
     maxAge: 0,
   });
-  await createCustomerSession(response, auth, linkedCustomerId, 'telegram');
+  await createCustomerSession(response, auth, linkedCustomerId, 'telegram', false);
   return safeCustomerRedirect(nextPath);
 }
 
@@ -770,7 +784,7 @@ export async function completeGoogleLogin(
   const auth = (await tokenResponse.json()) as SupabaseSession;
   if (!auth.access_token || !auth.refresh_token || !auth.user?.id)
     throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
-  await createCustomerSession(response, auth, null, 'google');
+  await createCustomerSession(response, auth, null, 'google', false);
   response.cookies.set(GOOGLE_PKCE_COOKIE, '', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -815,7 +829,7 @@ export async function completeRecovery(
   const auth = (await tokenResponse.json()) as SupabaseSession;
   if (!auth.access_token || !auth.refresh_token || !auth.user?.id)
     throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
-  await createCustomerSession(response, auth);
+  await createCustomerSession(response, auth, null, undefined, true);
   return stored.nextPath;
 }
 
@@ -838,7 +852,7 @@ export async function completeSignup(
   const auth = (await tokenResponse.json()) as SupabaseSession;
   if (!auth.access_token || !auth.refresh_token || !auth.user?.id)
     throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
-  await createCustomerSession(response, auth);
+  await createCustomerSession(response, auth, null, undefined, true);
   return stored.nextPath;
 }
 
@@ -848,6 +862,10 @@ export async function resetPasswordForSession(
 ): Promise<void> {
   const authenticated = await getCustomerSessionWithBearerToken(request);
   if (!authenticated) throw new Error('SESSION_EXPIRED');
+  const hasPassword = await getRepo().hasPasswordCredential(authenticated.session.customerId);
+  if (!hasPassword) {
+    throw new Error('PASSWORD_CREDENTIAL_REQUIRED');
+  }
   const accessToken = authenticated.bearerToken;
   const response = await supabase('/auth/v1/user', {
     method: 'PUT',
@@ -855,4 +873,5 @@ export async function resetPasswordForSession(
     body: JSON.stringify({ password }),
   });
   if (!response.ok) throw genericAuthError(response.status);
+  await getRepo().setPasswordCredential(authenticated.session.customerId, true);
 }

@@ -107,6 +107,7 @@ const publicCheckoutBody = z
       .regex(/^[A-Za-z0-9_-]{8,64}$/)
       .optional(),
     quantity: z.number().int().min(1).max(100).default(1),
+    quoteToken: z.string().min(1).max(2048).optional(),
   })
   .strict()
   .refine((value) => Boolean(value.productToken) !== Boolean(value.productId), {
@@ -114,6 +115,12 @@ const publicCheckoutBody = z
   })
   .refine((value) => Boolean(value.checkoutKey || value.idempotencyKey), {
     message: 'idempotency key is required',
+  })
+  .refine((value) => !(value.checkoutKey && value.idempotencyKey), {
+    message: 'only one idempotency key is allowed',
+  })
+  .refine((value) => !value.quoteToken || Boolean(value.productId), {
+    message: 'quote tokens require a product ID',
   });
 const websiteCartQuoteBody = z
   .object({
@@ -179,6 +186,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
   const webhookWindows = new Map<string, { startedAt: number; count: number }>();
   const webhookWindowMs = 60_000;
   const webhookMaxPerWindow = 120;
+  let webhookCleanupAfter = 0;
   app.addHook('onRequest', async (request, reply) => {
     requestStartedAt.set(request, process.hrtime.bigint());
     if (request.method !== 'POST' || request.raw.url?.split('?')[0] !== '/webhooks/payos') return;
@@ -188,6 +196,33 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         if (now - window.startedAt >= webhookWindowMs) webhookWindows.delete(ip);
     }
     const ip = request.ip || 'unknown';
+    if (pool) {
+      try {
+        const bucket = new Date(Math.floor(now / webhookWindowMs) * webhookWindowMs);
+        const result = await pool.query(
+          `INSERT INTO payment_webhook_rate_limits(bucket_start,client_ip,request_count)
+          VALUES($1,$2,1) ON CONFLICT(bucket_start,client_ip) DO UPDATE
+          SET request_count=LEAST(payment_webhook_rate_limits.request_count+1,121) RETURNING request_count`,
+          [bucket, ip.slice(0, 128)],
+        );
+        if (now >= webhookCleanupAfter) {
+          webhookCleanupAfter = now + webhookWindowMs;
+          await pool.query(
+            "DELETE FROM payment_webhook_rate_limits WHERE bucket_start < $1::timestamptz-interval '2 minutes'",
+            [bucket],
+          );
+        }
+        if (Number(result.rows[0]?.request_count) > webhookMaxPerWindow)
+          return reply
+            .code(429)
+            .header('retry-after', '60')
+            .send({ error: 'webhook_rate_limited', requestId: request.id });
+      } catch {
+        return reply
+          .code(503)
+          .send({ error: 'payment_processing_unavailable', requestId: request.id });
+      }
+    }
     const current = webhookWindows.get(ip);
     if (!current && webhookWindows.size >= 4096)
       return reply
@@ -665,13 +700,14 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
       const data = parsed.data.productId
         ? await options.payments.websiteCheckout(
             identity.customerId,
-            parsed.data.productId.replace(/^product-/, ''),
+            parsed.data.productId.replace(/^product-/i, ''),
             key,
             parsed.data.quantity,
+            parsed.data.quoteToken,
           )
         : await options.payments.checkout(
             parsed.data.productToken!,
-            websiteCheckoutOwner(`${identity.customerId}:${key}`),
+            websiteCheckoutOwner(identity.customerId),
             key,
             parsed.data.quantity,
             undefined,

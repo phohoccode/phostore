@@ -11,6 +11,8 @@ export type CustomerIdentity = {
   providerSubject: string;
   verifiedAt: string | null;
   email: string | null;
+  hasPassword?: boolean;
+  passwordSetAt?: string | null;
 };
 
 export type CustomerAuthSessionRecord = {
@@ -56,6 +58,8 @@ const identity = (row: Row): CustomerIdentity => ({
   providerSubject: String(row.provider_subject),
   verifiedAt: row.verified_at ? new Date(row.verified_at).toISOString() : null,
   email: row.email == null ? null : String(row.email),
+  hasPassword: Boolean(row.has_password),
+  passwordSetAt: row.password_set_at ? new Date(row.password_set_at).toISOString() : null,
 });
 
 const session = (row: Row): CustomerAuthSessionRecord => ({
@@ -115,6 +119,7 @@ export class CustomerIdentityRepository {
     subject: string;
     email: string | null;
     verified: boolean;
+    hasPassword?: boolean;
   }): Promise<CustomerIdentity> {
     if (!/^[0-9a-f-]{36}$/i.test(input.subject)) throw new Error('CUSTOMER_AUTH_SUBJECT_INVALID');
     const normalizedEmail = input.email?.trim().toLowerCase() || null;
@@ -129,7 +134,7 @@ export class CustomerIdentityRepository {
       ]);
       const existing = (
         await client.query(
-          `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email
+          `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,i.has_password,i.password_set_at,c.email
            FROM customer_identities i JOIN customers c ON c.id=i.customer_id
            WHERE i.provider='SUPABASE' AND i.provider_subject=$1 FOR UPDATE OF i,c`,
           [input.subject],
@@ -137,9 +142,12 @@ export class CustomerIdentityRepository {
       ).rows[0];
       if (existing) {
         await client.query(
-          `UPDATE customer_identities SET verified_at=CASE WHEN $2::boolean THEN COALESCE(verified_at,now()) ELSE verified_at END
+          `UPDATE customer_identities
+           SET verified_at=CASE WHEN $2::boolean THEN COALESCE(verified_at,now()) ELSE verified_at END,
+               has_password=CASE WHEN $3::boolean THEN true ELSE has_password END,
+               password_set_at=CASE WHEN $3::boolean THEN COALESCE(password_set_at, now()) ELSE password_set_at END
            WHERE id=$1`,
-          [existing.id, input.verified],
+          [existing.id, input.verified, Boolean(input.hasPassword)],
         );
         if (normalizedEmail && existing.email !== normalizedEmail)
           await client.query('UPDATE customers SET email=$2 WHERE id=$1', [
@@ -148,7 +156,7 @@ export class CustomerIdentityRepository {
           ]);
         const refreshed = (
           await client.query(
-            `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email
+            `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,i.has_password,i.password_set_at,c.email
              FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE i.id=$1`,
             [existing.id],
           )
@@ -162,10 +170,10 @@ export class CustomerIdentityRepository {
       ).rows[0]!;
       const created = (
         await client.query(
-          `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at)
-           VALUES($1,'SUPABASE',$2,CASE WHEN $3::boolean THEN now() ELSE NULL END)
-           RETURNING id,customer_id,provider,provider_subject,verified_at`,
-          [customer.id, input.subject, input.verified],
+          `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at,has_password,password_set_at)
+           VALUES($1,'SUPABASE',$2,CASE WHEN $3::boolean THEN now() ELSE NULL END,$4,CASE WHEN $4 THEN now() ELSE NULL END)
+           RETURNING id,customer_id,provider,provider_subject,verified_at,has_password,password_set_at`,
+          [customer.id, input.subject, input.verified, Boolean(input.hasPassword)],
         )
       ).rows[0]!;
       return identity({ ...created, email: normalizedEmail });
@@ -175,7 +183,7 @@ export class CustomerIdentityRepository {
   async getSupabaseIdentity(subject: string): Promise<CustomerIdentity | null> {
     const row = (
       await this.pool.query(
-        `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email
+        `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,i.has_password,i.password_set_at,c.email
          FROM customer_identities i JOIN customers c ON c.id=i.customer_id
          WHERE i.provider='SUPABASE' AND i.provider_subject=$1`,
         [subject],
@@ -194,12 +202,37 @@ export class CustomerIdentityRepository {
     return rows.map((row) => row.provider);
   }
 
+  async hasPasswordCredential(customerId: string): Promise<boolean> {
+    const row = (
+      await this.pool.query(
+        `SELECT EXISTS (
+          SELECT 1 FROM customer_identities
+          WHERE customer_id = $1 AND provider = 'SUPABASE' AND has_password = true
+        ) AS has_password`,
+        [customerId],
+      )
+    ).rows[0];
+    return Boolean(row?.has_password);
+  }
+
+  async setPasswordCredential(customerId: string, hasPassword: boolean): Promise<void> {
+    await this.pool.query(
+      `UPDATE customer_identities
+       SET has_password = $2,
+           password_set_at = CASE WHEN $2 THEN COALESCE(password_set_at, now()) ELSE NULL END,
+           updated_at = now()
+       WHERE customer_id = $1 AND provider = 'SUPABASE'`,
+      [customerId, hasPassword],
+    );
+  }
+
   async provisionSupabaseIdentityWithProvider(input: {
     subject: string;
     email: string | null;
     verified: boolean;
     provider?: Exclude<CustomerIdentityProvider, 'SUPABASE'>;
     providerSubject?: string;
+    hasPassword?: boolean;
   }): Promise<{ supabase: CustomerIdentity; provider: CustomerIdentity | null }> {
     if (!/^[0-9a-f-]{36}$/i.test(input.subject)) throw new Error('CUSTOMER_AUTH_SUBJECT_INVALID');
     const normalizedEmail = input.email?.trim().toLowerCase() || null;
@@ -220,7 +253,7 @@ export class CustomerIdentityRepository {
         ]);
       const supabaseRow = (
         await client.query(
-          `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE i.provider='SUPABASE' AND i.provider_subject=$1 FOR UPDATE OF i,c`,
+          `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,i.has_password,i.password_set_at,c.email FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE i.provider='SUPABASE' AND i.provider_subject=$1 FOR UPDATE OF i,c`,
           [input.subject],
         )
       ).rows[0];
@@ -228,7 +261,7 @@ export class CustomerIdentityRepository {
         input.provider && input.providerSubject
           ? (
               await client.query(
-                `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE i.provider=$1 AND i.provider_subject=$2 FOR UPDATE OF i,c`,
+                `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,i.has_password,i.password_set_at,c.email FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE i.provider=$1 AND i.provider_subject=$2 FOR UPDATE OF i,c`,
                 [input.provider, input.providerSubject],
               )
             ).rows[0]
@@ -261,13 +294,24 @@ export class CustomerIdentityRepository {
           customerId,
           normalizedEmail,
         ]);
+      if (supabaseRow && input.hasPassword === true && !supabaseRow.has_password) {
+        await client.query(
+          `UPDATE customer_identities
+           SET has_password = true,
+               password_set_at = COALESCE(password_set_at, now()),
+               updated_at = now()
+           WHERE id = $1`,
+          [supabaseRow.id],
+        );
+        supabaseRow.has_password = true;
+      }
       const supabase = supabaseRow
         ? identity(supabaseRow)
         : identity(
             (
               await client.query(
-                `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at) VALUES($1,'SUPABASE',$2,CASE WHEN $3::boolean THEN now() ELSE NULL END) RETURNING id,customer_id,provider,provider_subject,verified_at`,
-                [customerId, input.subject, input.verified],
+                `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at,has_password,password_set_at) VALUES($1,'SUPABASE',$2,CASE WHEN $3::boolean THEN now() ELSE NULL END,$4,CASE WHEN $4 THEN now() ELSE NULL END) RETURNING id,customer_id,provider,provider_subject,verified_at,has_password,password_set_at`,
+                [customerId, input.subject, input.verified, Boolean(input.hasPassword)],
               )
             ).rows[0],
           );

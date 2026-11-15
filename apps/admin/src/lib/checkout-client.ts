@@ -19,6 +19,7 @@ export interface CartQuoteLine {
 }
 
 export interface CartQuoteData {
+  quoteToken?: string;
   currency: 'VND';
   lines: CartQuoteLine[];
   totalVnd: number;
@@ -37,6 +38,7 @@ export interface CreateCheckoutPayload {
   productId: string;
   idempotencyKey: string;
   quantity: number;
+  quoteToken?: string;
 }
 
 export class CheckoutApiError extends Error {
@@ -81,9 +83,10 @@ async function requestCheckout<T>(
     );
   }
 
-  const json = (await response.json().catch(() => null)) as
-    | { data?: T; error?: { code?: string; message?: string } }
-    | null;
+  const json = (await response.json().catch(() => null)) as {
+    data?: T;
+    error?: { code?: string; message?: string };
+  } | null;
 
   if (!response.ok || !json || json.error) {
     const code = json?.error?.code || `HTTP_${response.status}`;
@@ -92,7 +95,11 @@ async function requestCheckout<T>(
   }
 
   if (json.data === undefined) {
-    throw new CheckoutApiError('INVALID_RESPONSE', response.status, 'Dữ liệu phản hồi không hợp lệ.');
+    throw new CheckoutApiError(
+      'INVALID_RESPONSE',
+      response.status,
+      'Dữ liệu phản hồi không hợp lệ.',
+    );
   }
 
   return json.data;
@@ -175,6 +182,15 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
       return 'Số lượng sản phẩm không hợp lệ (tối thiểu 1, tối đa 10).';
     case 'INVALID_IDEMPOTENCY_KEY':
       return 'Khóa phiên đặt hàng không hợp lệ. Vui lòng làm mới trang.';
+    case 'QUOTE_CHANGED':
+    case 'INVALID_QUOTE':
+      return 'Báo giá đã thay đổi hoặc hết hạn. Vui lòng kiểm tra báo giá mới trước khi thanh toán.';
+    case 'CHECKOUT_CONFLICT':
+      return 'Phiên đặt hàng đã gắn với sản phẩm hoặc số lượng khác. Vui lòng chọn lại sản phẩm.';
+    case 'ACTIVE_ORDER_DIFFERENT_QUANTITY':
+      return 'Bạn đang có đơn thanh toán cùng sản phẩm với số lượng khác. Vui lòng kiểm tra hoặc hủy đơn đó trước.';
+    case 'PAYMENT_RECONCILIATION_REQUIRED':
+      return 'Đơn trước đang được đối soát thanh toán. Vui lòng kiểm tra lịch sử đơn hàng trước khi tạo đơn mới.';
     case 'PRODUCT_UNAVAILABLE':
       return 'Sản phẩm hiện không khả dụng hoặc đã tạm ngừng phân phối.';
     case 'QUANTITY_UNAVAILABLE':
@@ -191,7 +207,8 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
       if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
       if (status === 404) return 'Dữ liệu yêu cầu không tồn tại.';
       if (status === 422) return 'Yêu cầu không thể xử lý. Vui lòng kiểm tra lại giỏ hàng.';
-      if (status && status >= 500) return 'Máy chủ thanh toán đang gặp sự cố. Vui lòng thử lại sau.';
+      if (status && status >= 500)
+        return 'Máy chủ thanh toán đang gặp sự cố. Vui lòng thử lại sau.';
       return 'Đã có lỗi xảy ra trong quá trình thanh toán.';
   }
 }
@@ -245,7 +262,8 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
     case 'CANCEL_PENDING':
       return {
         label: 'Đang đối soát',
-        description: 'Hệ thống đang kiểm tra giao dịch với ngân hàng. Vui lòng không thanh toán lại.',
+        description:
+          'Hệ thống đang kiểm tra giao dịch với ngân hàng. Vui lòng không thanh toán lại.',
         badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/80',
         dotClass: 'bg-blue-500 animate-pulse',
         isPending: true,
@@ -255,7 +273,8 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
     case 'PAID':
       return {
         label: 'Đã thanh toán',
-        description: 'Giao dịch đã được xác nhận thành công. Đơn hàng đang được hệ thống xử lý bàn giao.',
+        description:
+          'Giao dịch đã được xác nhận thành công. Đơn hàng đang được hệ thống xử lý bàn giao.',
         badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
         dotClass: 'bg-emerald-500',
         isPending: false,
@@ -265,7 +284,8 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
     case 'PAYMENT_REVIEW':
       return {
         label: 'Cần rà soát',
-        description: 'Giao dịch đang được nhân viên rà soát thủ công. Vui lòng liên hệ Telegram nếu cần hỗ trợ.',
+        description:
+          'Giao dịch đang được nhân viên rà soát thủ công. Vui lòng liên hệ Telegram nếu cần hỗ trợ.',
         badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/80',
         dotClass: 'bg-purple-500',
         isPending: false,
@@ -275,7 +295,8 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
     case 'EXPIRED':
       return {
         label: 'Hết hạn thanh toán',
-        description: 'Mã QR thanh toán đã hết hạn (sau 15 phút). Vui lòng tạo đơn mới để thanh toán.',
+        description:
+          'Mã QR thanh toán đã hết hạn (sau 15 phút). Vui lòng tạo đơn mới để thanh toán.',
         badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
         dotClass: 'bg-slate-400',
         isPending: false,
@@ -296,7 +317,8 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
     default:
       return {
         label: 'Thanh toán thất bại',
-        description: 'Giao dịch không thành công. Vui lòng thử lại hoặc chọn hình thức hỗ trợ qua Telegram.',
+        description:
+          'Giao dịch không thành công. Vui lòng thử lại hoặc chọn hình thức hỗ trợ qua Telegram.',
         badgeClass: 'bg-red-50 text-red-700 border-red-200/80',
         dotClass: 'bg-red-500',
         isPending: false,

@@ -10,6 +10,7 @@ export interface CustomerSessionData {
   email?: string | null;
   csrfToken?: string;
   linkedProviders?: string[];
+  hasPassword?: boolean;
 }
 
 export interface CustomerAuthErrorPayload {

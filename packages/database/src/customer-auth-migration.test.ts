@@ -16,6 +16,12 @@ test('0038 backfills Bot identity and stores one-time link challenges', async ()
         'utf8',
       ),
     );
+    await db.pool.query(
+      await readFile(
+        new URL('../../../supabase/migrations/0045_customer_password_credential.sql', import.meta.url),
+        'utf8',
+      ),
+    );
     const identity = (
       await db.pool.query(
         "SELECT provider,provider_subject,customer_id FROM customer_identities WHERE provider='TELEGRAM_BOT' AND provider_subject='123456'",
@@ -61,7 +67,19 @@ test('Google identity provisioning is idempotent and conflict-safe', async () =>
     );
     await db.pool.query(
       await readFile(
+        new URL('../../../supabase/migrations/0045_customer_password_credential.sql', import.meta.url),
+        'utf8',
+      ),
+    );
+    await db.pool.query(
+      await readFile(
         new URL('../../../supabase/migrations/0039_customer_google_identity.sql', import.meta.url),
+        'utf8',
+      ),
+    );
+    await db.pool.query(
+      await readFile(
+        new URL('../../../supabase/migrations/0045_customer_password_credential.sql', import.meta.url),
         'utf8',
       ),
     );
@@ -118,6 +136,12 @@ test('Telegram Bot link challenge consumes once and creates the canonical identi
         'utf8',
       ),
     );
+    await db.pool.query(
+      await readFile(
+        new URL('../../../supabase/migrations/0045_customer_password_credential.sql', import.meta.url),
+        'utf8',
+      ),
+    );
     const customer = (
       await db.pool.query(
         "INSERT INTO customers(email) VALUES('link-owner@example.test') RETURNING id",
@@ -158,6 +182,12 @@ test('numeric and opaque Telegram OIDC subjects stay separate from Bot IDs until
     await db.pool.query(
       await readFile(
         new URL('../../../supabase/migrations/0038_customer_auth_identity.sql', import.meta.url),
+        'utf8',
+      ),
+    );
+    await db.pool.query(
+      await readFile(
+        new URL('../../../supabase/migrations/0045_customer_password_credential.sql', import.meta.url),
         'utf8',
       ),
     );
@@ -236,3 +266,68 @@ test('numeric and opaque Telegram OIDC subjects stay separate from Bot IDs until
     await db.close();
   }
 });
+
+test('0045 tracks password credentials accurately without presuming credentials on legacy or OAuth accounts', async () => {
+  const db = await isolatedTestDatabase();
+  try {
+    const repo = new CustomerIdentityRepository(db.pool);
+
+    // 1. Provision an OAuth-only account (e.g. Google)
+    const googleSubject = '11111111-1111-4111-8111-111111111111';
+    const oauthUser = await repo.provisionSupabaseIdentityWithProvider({
+      subject: googleSubject,
+      email: 'oauth.user@example.test',
+      verified: true,
+      provider: 'GOOGLE',
+      providerSubject: 'google-sub-12345',
+      hasPassword: false,
+    });
+    const oauthCustomerId = oauthUser.supabase.customerId;
+
+    // OAuth-only must NOT have a password credential
+    assert.equal(await repo.hasPasswordCredential(oauthCustomerId), false);
+    assert.equal(oauthUser.supabase.hasPassword, false);
+
+    // 2. Provision a Telegram-only account
+    const tgSubject = '22222222-2222-4222-8222-222222222222';
+    const tgUser = await repo.provisionSupabaseIdentityWithProvider({
+      subject: tgSubject,
+      email: null,
+      verified: true,
+      provider: 'TELEGRAM_OIDC',
+      providerSubject: 'telegram-sub-99999',
+    });
+    assert.equal(await repo.hasPasswordCredential(tgUser.supabase.customerId), false);
+
+    // 3. Provision an Email/Password account
+    const pwdSubject = '33333333-3333-4333-8333-333333333333';
+    const pwdUser = await repo.provisionSupabaseIdentity({
+      subject: pwdSubject,
+      email: 'password.user@example.test',
+      verified: true,
+      hasPassword: true,
+    });
+    const pwdCustomerId = pwdUser.customerId;
+    assert.equal(await repo.hasPasswordCredential(pwdCustomerId), true);
+    assert.equal(pwdUser.hasPassword, true);
+
+    // 4. Existing password account logs in or links OAuth: password credential is PRESERVED
+    const relink = await repo.provisionSupabaseIdentityWithProvider({
+      subject: pwdSubject,
+      email: 'password.user@example.test',
+      verified: true,
+      provider: 'GOOGLE',
+      providerSubject: 'google-sub-pwd-user',
+      hasPassword: false, // login via OAuth must NOT wipe password credential
+    });
+    assert.equal(await repo.hasPasswordCredential(pwdCustomerId), true);
+    assert.equal(relink.supabase.hasPassword, true);
+
+    // 5. Updating password credential explicitly
+    await repo.setPasswordCredential(oauthCustomerId, true);
+    assert.equal(await repo.hasPasswordCredential(oauthCustomerId), true);
+  } finally {
+    await db.close();
+  }
+});
+

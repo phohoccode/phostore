@@ -40,7 +40,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [copiedAmount, setCopiedAmount] = useState<boolean>(false);
   const [timeLeftSec, setTimeLeftSec] = useState<number | null>(null);
-  const [hasReconciledCart, setHasReconciledCart] = useState<boolean>(false);
+  const [reconciledToken, setReconciledToken] = useState<string | null>(null);
+  const [reconcileRetry, setReconcileRetry] = useState(0);
 
   // Status metadata
   const statusMeta = useMemo(() => {
@@ -96,16 +97,33 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
   // Reconcile only after the server reports a verified PAID state. The payment
   // token makes this idempotent across polling, refreshes and duplicate tabs.
   useEffect(() => {
-    if (payment?.status === 'PAID' && !hasReconciledCart && payment.token && payment.productId) {
-      reconcilePaidCheckout(payment.token, payment.productId, payment.quantity);
-      setHasReconciledCart(true);
-    }
+    if (
+      payment?.status !== 'PAID' ||
+      reconciledToken === payment.token ||
+      !payment.token ||
+      !payment.productId
+    )
+      return;
+    let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    void reconcilePaidCheckout(payment.token, payment.productId, payment.quantity)
+      .then(() => {
+        if (!cancelled) setReconciledToken(payment.token);
+      })
+      .catch(() => {
+        if (!cancelled) retry = setTimeout(() => setReconcileRetry((n) => n + 1), 1000);
+      });
+    return () => {
+      cancelled = true;
+      if (retry) clearTimeout(retry);
+    };
   }, [
     payment?.status,
     payment?.token,
     payment?.productId,
     payment?.quantity,
-    hasReconciledCart,
+    reconciledToken,
+    reconcileRetry,
     reconcilePaidCheckout,
   ]);
 

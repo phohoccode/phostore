@@ -48,6 +48,7 @@ function loadStoredSessionSnapshot(): CustomerSessionData | null {
         customerId: parsed.customerId,
         email: parsed.email,
         linkedProviders: parsed.linkedProviders,
+        hasPassword: typeof parsed.hasPassword === 'boolean' ? parsed.hasPassword : undefined,
       };
     }
   } catch {}
@@ -65,6 +66,7 @@ function persistSessionSnapshot(data: CustomerSessionData | null): void {
           customerId: data.customerId,
           email: data.email,
           linkedProviders: data.linkedProviders,
+          hasPassword: data.hasPassword,
         }),
       );
     } else {

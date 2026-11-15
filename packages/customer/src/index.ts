@@ -8,7 +8,11 @@ export {
 } from './refund-request.js';
 export * from './order-access.js';
 export { customerOrderStatusLabels } from '@sumistore/contracts';
-import { customerOrderState, customerOrderPaymentState, canCustomerCancelOrder } from '@sumistore/contracts';
+import {
+  customerOrderState,
+  customerOrderPaymentState,
+  canCustomerCancelOrder,
+} from '@sumistore/contracts';
 import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 import type { Pool, QueryResultRow } from 'pg';
 import { ShoppingDraftRepository, MAX_PURCHASE_QUANTITY } from './shopping.js';
@@ -49,7 +53,10 @@ export type CustomerReadRepository = {
   orders(telegramUserId: string, page?: number, pageSize?: number): Promise<CustomerOrder[]>;
   /** Optional offset-based window used by high-volume bot pagination. */
   ordersWindow?(telegramUserId: string, offset: number, limit: number): Promise<CustomerOrder[]>;
-  navigationSession?(ownerTelegramId: string, chatId: string): Promise<{
+  navigationSession?(
+    ownerTelegramId: string,
+    chatId: string,
+  ): Promise<{
     messageId: number;
     messageKind: 'TEXT' | 'REPLY_HOME';
     version: number;
@@ -365,6 +372,19 @@ export class CustomerRepository implements CustomerReadRepository {
     return row ? this.publicProduct(row) : null;
   }
   /** Backend-only checkout projection; call inside a transaction. Never serialize to customers. */
+  async checkoutProductId(t: string): Promise<string | null> {
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t))
+      return t.toLowerCase();
+    if (!/^p[A-Za-z0-9_-]{18}$/.test(t)) return null;
+    const candidates = (
+      await this.pool.query('SELECT id FROM store_products ORDER BY id LIMIT 10001')
+    ).rows;
+    if (candidates.length > 10000) throw new Error('customer_catalog_limit');
+    const candidate = candidates.find((r) =>
+      equal(t, token('p', String(r.id), this.options.callbackSecret)),
+    );
+    return candidate ? String(candidate.id) : null;
+  }
   async checkoutSnapshot(t: string, lock = true) {
     const canonicalId = /^[0-9a-f-]{36}$/i.test(t) ? t : null;
     if (!canonicalId && !/^p[A-Za-z0-9_-]{18}$/.test(t)) return null;
@@ -446,8 +466,7 @@ export class CustomerRepository implements CustomerReadRepository {
     chatId: string,
     messageId?: number,
   ): Promise<void> {
-    if (!/^[1-9][0-9]{0,15}$/.test(telegramUserId) || !/^[1-9][0-9]{0,15}$/.test(chatId))
-      return;
+    if (!/^[1-9][0-9]{0,15}$/.test(telegramUserId) || !/^[1-9][0-9]{0,15}$/.test(chatId)) return;
     await this.pool.query(
       `DELETE FROM telegram_navigation_sessions
        WHERE owner_telegram_id=$1 AND chat_id=$2 AND ($3::bigint IS NULL OR message_id=$3)`,
@@ -471,7 +490,13 @@ export class CustomerRepository implements CustomerReadRepository {
     offset: number,
     limit: number,
   ): Promise<CustomerOrder[]> {
-    if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 10)
+    if (
+      !Number.isInteger(offset) ||
+      offset < 0 ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 10
+    )
       throw new Error('INVALID_ORDER_PAGE');
     if (!/^[0-9]{1,30}$/.test(telegramUserId)) return [];
     const rows = await this.pool.query(
@@ -488,12 +513,17 @@ export class CustomerRepository implements CustomerReadRepository {
         productTitle:
           (r.payment_mode === 'TEST' ? '[TEST] ' : '') + String(r.display_name ?? 'Sản phẩm'),
         quantity: Number(r.quantity),
-        paymentState: customerOrderPaymentState(String(r.payment_state),r.intent_status),
+        paymentState: customerOrderPaymentState(String(r.payment_state), r.intent_status),
         purchaseState: String(r.purchase_state),
         fulfillmentState: String(r.fulfillment_state),
         amountVnd: Number(total),
         state: customerOrderState(
-          r as { payment_state: string; purchase_state: string; fulfillment_state: string; intent_status?: string },
+          r as {
+            payment_state: string;
+            purchase_state: string;
+            fulfillment_state: string;
+            intent_status?: string;
+          },
         ),
         createdAt: iso(r.created_at),
       };
@@ -519,7 +549,7 @@ export class CustomerRepository implements CustomerReadRepository {
       amountVnd: Number(r.total_snapshot_vnd ?? 0),
       canCancel: canCustomerCancelOrder(r),
       canceledAt: r.canceled_at ? iso(r.canceled_at) : null,
-      paymentState: customerOrderPaymentState(String(r.payment_state),r.intent_status),
+      paymentState: customerOrderPaymentState(String(r.payment_state), r.intent_status),
       purchaseState: String(r.purchase_state),
       fulfillmentState: String(r.fulfillment_state),
       resolutionState: String(r.order_resolution_state),

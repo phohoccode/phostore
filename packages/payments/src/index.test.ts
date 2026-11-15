@@ -143,7 +143,7 @@ test('LIVE maintenance uses DB override then ENV fallback and never posts when b
     await db.pool.query("DELETE FROM settings WHERE key='sales_maintenance'");
   }
 });
-test('expired reconciliation attempts are never reused as a new QR; a fresh checkout gets a new order', async () => {
+test('expired reconciliation attempts block replacement orders until reconciliation completes', async () => {
   let creates = 0;
   const liveProvider: QrPayosPort = {
     mode: 'LIVE',
@@ -184,14 +184,15 @@ test('expired reconciliation attempts are never reused as a new QR; a fresh chec
     [first.token],
   );
   now = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  const second = await live.checkout(product, '101', 'new-attempt', 1, undefined, undefined, true);
-  assert.equal(second.status, 'PENDING');
-  assert.notEqual(second.token, first.token);
-  assert.equal(creates, 2);
-  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 2);
+  assert.equal((await live.checkout(product, '101', 'new-attempt')).token, first.token);
+  await assert.rejects(
+    live.checkout(product, '101', 'new-quantity', 2),
+    /PAYMENT_RECONCILIATION_REQUIRED/,
+  );
+  assert.equal(creates, 1);
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 1);
   assert.equal((await live.status(first.token, '101')).status, 'PAYMENT_REVIEW');
   assert.equal(await live.qr(first.token, '101'), null);
-  assert.ok(await live.qr(second.token, '101'));
 });
 test('LIVE Telegram checkout reuses concurrent intents, verifies signed receipts and preserves owner/mode boundaries', async () => {
   let creates = 0;
@@ -966,17 +967,31 @@ test('customer/admin DTOs omit private values and TEST metrics never advertise l
 });
 
 test('authenticated website quote and checkout bind the real customer, ignore client totals and dedupe retries', async () => {
-  const customerId = (await db.pool.query("INSERT INTO customers(email) VALUES('web@example.test') RETURNING id")).rows[0]!.id as string;
-  const shopId = (await db.pool.query('SELECT id FROM store_products LIMIT 1')).rows[0]!.id as string;
+  const customerId = (
+    await db.pool.query("INSERT INTO customers(email) VALUES('web@example.test') RETURNING id")
+  ).rows[0]!.id as string;
+  const shopId = (await db.pool.query('SELECT id FROM store_products LIMIT 1')).rows[0]!
+    .id as string;
   const websiteProvider: QrPayosPort = {
     mode: 'LIVE',
     merchantFingerprint: '2'.repeat(64),
     async create(request) {
-      return { ...request, paymentLinkId: `website-${request.orderCode}`, checkoutUrl: 'https://provider.example/checkout', qrCode: 'ISOLATED_WEBSITE_QR' };
+      return {
+        ...request,
+        paymentLinkId: `website-${request.orderCode}`,
+        checkoutUrl: 'https://provider.example/checkout',
+        qrCode: 'ISOLATED_WEBSITE_QR',
+      };
     },
-    async get() { throw new Error('not used'); },
-    async cancel() { throw new Error('not used'); },
-    async verify() { throw new Error('not used'); },
+    async get() {
+      throw new Error('not used');
+    },
+    async cancel() {
+      throw new Error('not used');
+    },
+    async verify() {
+      throw new Error('not used');
+    },
   };
   const website = new PaymentEngine(db.pool, websiteProvider, {
     ...opts(),
@@ -1001,9 +1016,18 @@ test('authenticated website quote and checkout bind the real customer, ignore cl
   const first = await website.websiteCheckout(customerId, shopId, 'web-idempotency-1', 2);
   const second = await website.websiteCheckout(customerId, shopId, 'web-idempotency-1', 2);
   assert.equal(second.token, first.token);
-  const row = (await db.pool.query('SELECT customer_id,total_snapshot_vnd,owner_telegram_snapshot FROM orders WHERE public_code=$1', [first.publicCode])).rows[0]!;
+  const row = (
+    await db.pool.query(
+      'SELECT customer_id,total_snapshot_vnd,owner_telegram_snapshot FROM orders WHERE public_code=$1',
+      [first.publicCode],
+    )
+  ).rows[0]!;
   assert.equal(String(row.customer_id), customerId);
   assert.equal(Number(row.total_snapshot_vnd), 50000);
   assert.match(String(row.owner_telegram_snapshot), /^web:[a-f0-9]{48}$/);
-  assert.equal((await db.pool.query("SELECT count(*) FROM orders WHERE customer_id=$1", [customerId])).rows[0]!.count, '1');
+  assert.equal(
+    (await db.pool.query('SELECT count(*) FROM orders WHERE customer_id=$1', [customerId])).rows[0]!
+      .count,
+    '1',
+  );
 });

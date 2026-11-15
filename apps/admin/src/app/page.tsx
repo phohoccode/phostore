@@ -20,7 +20,8 @@ import { HeroTypewriter } from '@/components/storefront/hero-typewriter';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
 import type { PublicCatalogHome } from '@/lib/catalog-client';
 
-export const revalidate = 30;
+// Catalog data comes from the runtime API, which is unavailable during image/CI builds.
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'PhoStore — Cửa hàng sản phẩm số & Công cụ cho Developer',

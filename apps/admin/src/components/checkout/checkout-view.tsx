@@ -42,6 +42,7 @@ export function CheckoutView() {
     selectItemForCheckout,
     setCheckoutQuoteSnapshot,
     setCheckoutPaymentToken,
+    setCheckoutIdempotencyKey,
     totalQuantity,
     isLoaded,
   } = useCart();
@@ -55,6 +56,13 @@ export function CheckoutView() {
   const [submitState, setSubmitState] = useState<CheckoutSubmitState>('idle');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitErrorCode, setSubmitErrorCode] = useState<string | null>(null);
+  const quoteRequestId = React.useRef(0);
+  const quoteAbort = React.useRef<AbortController | null>(null);
+  const submitLock = React.useRef(false);
+  const cancelCheckoutQuote = useCallback(() => {
+    ++quoteRequestId.current;
+    quoteAbort.current?.abort();
+  }, []);
 
   const checkoutItem = checkoutDraft || (items.length === 1 ? items[0] : null);
 
@@ -74,6 +82,10 @@ export function CheckoutView() {
 
       setIsQuoting(true);
       setQuoteError(null);
+      const requestId = ++quoteRequestId.current;
+      quoteAbort.current?.abort();
+      const controller = new AbortController();
+      quoteAbort.current = controller;
 
       try {
         const quotePayload = currentItems.map((item) => ({
@@ -81,16 +93,19 @@ export function CheckoutView() {
           quantity: item.quantity,
         }));
 
-        const quoteData = await fetchCartQuote(quotePayload, undefined, csrfToken);
+        const quoteData = await fetchCartQuote(quotePayload, controller.signal, csrfToken);
+        if (requestId !== quoteRequestId.current) return;
         setQuote(quoteData);
         const line = quoteData.lines[0];
         if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
       } catch (err: unknown) {
         const formatted = formatCheckoutError(err);
-        setQuoteError(formatted.message);
-        setQuote(null);
+        if (requestId === quoteRequestId.current && !controller.signal.aborted) {
+          setQuoteError(formatted.message);
+          setQuote(null);
+        }
       } finally {
-        setIsQuoting(false);
+        if (requestId === quoteRequestId.current) setIsQuoting(false);
       }
     },
     [setCheckoutQuoteSnapshot],
@@ -100,8 +115,9 @@ export function CheckoutView() {
     if (!isLoaded || isSessionLoading) return;
 
     if (session?.authenticated && checkoutItem) {
-      loadCheckoutQuote([checkoutItem], session?.csrfToken);
+      void loadCheckoutQuote([checkoutItem], session?.csrfToken);
     }
+    return cancelCheckoutQuote;
   }, [
     checkoutItem,
     isLoaded,
@@ -109,7 +125,19 @@ export function CheckoutView() {
     session?.csrfToken,
     isSessionLoading,
     loadCheckoutQuote,
+    cancelCheckoutQuote,
   ]);
+
+  useEffect(() => {
+    if (!quote || !checkoutItem || submitState !== 'idle') return;
+    const timer = setTimeout(
+      () => {
+        void loadCheckoutQuote([checkoutItem], session?.csrfToken);
+      },
+      Math.max(1000, Date.parse(quote.expiresAt) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [quote, checkoutItem, submitState, session?.csrfToken, loadCheckoutQuote]);
 
   // Handle single item selection if multi-SKU is present
   const handleSelectSingleSKU = (productId: string) => {
@@ -119,7 +147,18 @@ export function CheckoutView() {
   // Submit checkout
   const handleCreateCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitState !== 'idle' || !checkoutItem) return;
+    if (
+      submitLock.current ||
+      submitState !== 'idle' ||
+      !checkoutItem ||
+      !quote ||
+      !quote.quoteToken ||
+      quote.lines[0]?.productId !== checkoutItem.productId ||
+      quote.lines[0]?.quantity !== checkoutItem.quantity ||
+      Date.parse(quote.expiresAt) <= Date.now()
+    )
+      return;
+    submitLock.current = true;
 
     const targetItem = checkoutItem;
     setSubmitState('creating');
@@ -128,13 +167,17 @@ export function CheckoutView() {
 
     try {
       const randomSuffix = Math.random().toString(36).substring(2, 10);
-      const idempotencyKey = `ck_${Date.now()}_${targetItem.productId.substring(0, 8)}_${randomSuffix}`;
+      const idempotencyKey =
+        checkoutDraft?.idempotencyKey ??
+        `ck_${Date.now()}_${targetItem.productId.substring(0, 8)}_${randomSuffix}`;
+      setCheckoutIdempotencyKey(idempotencyKey);
 
       const paymentView = await createCheckout(
         {
           productId: targetItem.productId,
           quantity: targetItem.quantity,
           idempotencyKey,
+          ...(quote?.quoteToken ? { quoteToken: quote.quoteToken } : {}),
         },
         undefined,
         session?.csrfToken,
@@ -151,6 +194,9 @@ export function CheckoutView() {
       setSubmitError(formatted.message);
       setSubmitErrorCode(formatted.code || null);
       setSubmitState('idle');
+      submitLock.current = false;
+      if (formatted.code === 'QUOTE_CHANGED')
+        void loadCheckoutQuote([targetItem], session?.csrfToken);
     }
   };
 
@@ -338,7 +384,14 @@ export function CheckoutView() {
     typeof serverLine?.availableStock === 'number' &&
     serverLine.availableStock < singleItem.quantity;
   const isPriceChanged = Boolean(serverLine && serverLine.unitPriceVnd !== singleItem.priceVnd);
-  const isCheckoutBlocked = Boolean(isOutOfStock || (quote && quote.checkoutAllowed === false));
+  const isCheckoutBlocked = Boolean(
+    !quote ||
+    !quote.quoteToken ||
+    quote.lines[0]?.productId !== singleItem.productId ||
+    quote.lines[0]?.quantity !== singleItem.quantity ||
+    isOutOfStock ||
+    quote.checkoutAllowed === false,
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 sm:px-6 space-y-6 font-sans">

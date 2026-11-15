@@ -86,8 +86,11 @@ export function isBotCallback(data: string): boolean {
  * identity owned by another customer.
  */
 function isCustomerTelegramLinkCommand(ctx: Context): boolean {
-  return ctx.hasCommand(['start', 'menu']) &&
-    typeof ctx.match === 'string' && ctx.match.trim().startsWith('link_');
+  return (
+    ctx.hasCommand(['start', 'menu']) &&
+    typeof ctx.match === 'string' &&
+    ctx.match.trim().startsWith('link_')
+  );
 }
 
 async function render(
@@ -415,7 +418,9 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       const retry =
         readCallback &&
         isBotCallback(readCallback) &&
-        /^(cats:|list:|detail:|orders(?::|$)|ordercheck:|ordercancel(?:confirm|keep)?:)/.test(readCallback)
+        /^(cats:|list:|detail:|orders(?::|$)|ordercheck:|ordercancel(?:confirm|keep)?:)/.test(
+          readCallback,
+        )
           ? readCallback
           : ctx.message?.text?.match(/^\/(products|danhmuc)(?:@\w+)?$/)
             ? 'cats:1'
@@ -545,7 +550,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       let text: string;
       try {
         const linked = await options.confirmCustomerTelegramLink(
-          payload.slice('link_'.length), String(ctx.from?.id ?? ''),
+          payload.slice('link_'.length),
+          String(ctx.from?.id ?? ''),
         );
         text = linked
           ? 'Đã liên kết Telegram với tài khoản PhoStore của bạn.'
@@ -555,16 +561,25 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
         if (reason === 'LINK_CHALLENGE_INVALID' || reason === 'CUSTOMER_IDENTITY_SUBJECT_INVALID') {
           text = 'Liên kết Telegram không hợp lệ hoặc đã hết hạn. Hãy tạo mã mới trên website.';
         } else if (reason === 'ACCOUNT_MERGE_REVIEW_REQUIRED') {
-          text = 'Không thể tự động liên kết: hai hồ sơ đã có dữ liệu hoặc danh tính tài khoản riêng. Vui lòng liên hệ hỗ trợ để xem xét liên kết; tạo mã mới sẽ không giải quyết được xung đột này.';
+          text =
+            'Không thể tự động liên kết: hai hồ sơ đã có dữ liệu hoặc danh tính tài khoản riêng. Vui lòng liên hệ hỗ trợ để xem xét liên kết; tạo mã mới sẽ không giải quyết được xung đột này.';
         } else {
           text = 'Hệ thống tạm thời không thể xác nhận liên kết Telegram. Vui lòng thử lại sau.';
         }
-        console.error(JSON.stringify({
-          service: 'bot', event: 'customer_link.failed',
-          code: ['LINK_CHALLENGE_INVALID', 'CUSTOMER_IDENTITY_SUBJECT_INVALID', 'ACCOUNT_MERGE_REVIEW_REQUIRED'].includes(reason)
-            ? reason : 'LINK_CONFIRM_UNAVAILABLE',
-          correlationId: traces.get(ctx)?.correlationId,
-        }));
+        console.error(
+          JSON.stringify({
+            service: 'bot',
+            event: 'customer_link.failed',
+            code: [
+              'LINK_CHALLENGE_INVALID',
+              'CUSTOMER_IDENTITY_SUBJECT_INVALID',
+              'ACCOUNT_MERGE_REVIEW_REQUIRED',
+            ].includes(reason)
+              ? reason
+              : 'LINK_CONFIRM_UNAVAILABLE',
+            correlationId: traces.get(ctx)?.correlationId,
+          }),
+        );
       }
       return show(ctx, { text, keyboard: new InlineKeyboard() });
     }
@@ -614,7 +629,12 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     const data = rawData.startsWith('notice:') ? rawData.slice('notice:'.length) : rawData;
     const owner = String(ctx.from.id),
       chat = String(ctx.chat!.id);
-    if (!data.startsWith('q:') && !data.startsWith('pay') && !data.startsWith('ordercheck:') && !data.startsWith('ordercancel'))
+    if (
+      !data.startsWith('q:') &&
+      !data.startsWith('pay') &&
+      !data.startsWith('ordercheck:') &&
+      !data.startsWith('ordercancel')
+    )
       await drafts?.clear(owner, chat);
     if (data === 'home') return show(ctx, ui.home(content));
     if (data === 'orders' || data.startsWith('orders:'))
@@ -629,17 +649,36 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             : ui.support(content, data === 'paysupport'),
       );
     const [action, id, page, operation] = data.split(':');
-    if (action === 'ordercheck' || action === 'refundrequest' || action === 'ordercancel' || action === 'ordercancelconfirm' || action === 'ordercancelkeep') {
+    if (
+      action === 'ordercheck' ||
+      action === 'refundrequest' ||
+      action === 'ordercancel' ||
+      action === 'ordercancelconfirm' ||
+      action === 'ordercancelkeep'
+    ) {
       if (!repository?.orderResolution) return show(ctx, ui.errorScreen());
       if (action === 'ordercancelkeep')
-        return show(ctx, ui.orderResolution(await repository.orderResolution(owner, id!), Boolean(options.orderLinks)));
+        return show(
+          ctx,
+          ui.orderResolution(
+            await repository.orderResolution(owner, id!),
+            Boolean(options.orderLinks),
+          ),
+        );
       if (action === 'ordercancel') {
         const detail = await repository.orderResolution(owner, id!);
-        return show(ctx, detail.canCancel ? ui.orderCancellationConfirmation(detail) : ui.orderResolution(detail, Boolean(options.orderLinks)));
+        return show(
+          ctx,
+          detail.canCancel
+            ? ui.orderCancellationConfirmation(detail)
+            : ui.orderResolution(detail, Boolean(options.orderLinks)),
+        );
       }
       if (action === 'ordercancelconfirm') {
         if (!options.payments?.enabled) return show(ctx, ui.errorScreen());
-        const result = await paymentCall(ctx, 'orderCancel', () => options.payments!.requestCustomerOrderCancellation(owner, id!));
+        const result = await paymentCall(ctx, 'orderCancel', () =>
+          options.payments!.requestCustomerOrderCancellation(owner, id!),
+        );
         const detail = await repository.orderResolution(owner, id!);
         return show(ctx, ui.orderCancellationResult(detail, result.outcome));
       }
@@ -768,8 +807,6 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             `${draft.token}_${draft.revision}`,
             draft.quantity!,
             { token: draft.token, revision: draft.revision, chat },
-            undefined,
-            true,
           ),
         );
         await presentPayment(ctx, () =>
@@ -833,11 +870,12 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
                 ? 'Chưa thể xác minh tồn kho nguồn hàng. Cửa hàng chưa tạo liên kết thanh toán; vui lòng thử lại sau.'
                 : error instanceof PaymentError && error.code === 'ACTIVE_ORDER_DIFFERENT_QUANTITY'
                   ? 'Bạn đã có đơn chờ thanh toán với số lượng khác. Kiểm tra hoặc hủy đơn đó trước khi tạo đơn mới.'
-                  : error instanceof PaymentError && error.code === 'PAYMENT_RECONCILIATION_REQUIRED'
+                  : error instanceof PaymentError &&
+                      error.code === 'PAYMENT_RECONCILIATION_REQUIRED'
                     ? 'Phiên xác nhận này đang gắn với một thanh toán cần đối soát. Vui lòng mở “Sản phẩm” và chọn lại để bắt đầu đơn mới; cửa hàng không dùng lại QR cũ.'
-                  : error instanceof PaymentError && error.code === 'SALES_MAINTENANCE'
-                    ? 'Cửa hàng đang bảo trì thanh toán. Vui lòng quay lại sau.'
-                    : 'Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.';
+                    : error instanceof PaymentError && error.code === 'SALES_MAINTENANCE'
+                      ? 'Cửa hàng đang bảo trì thanh toán. Vui lòng quay lại sau.'
+                      : 'Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.';
         await show(ctx, ui.confirmation(preview, draft, false, message));
       }
       return;
@@ -902,8 +940,12 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
           };
           const expired = await maintenanceCall('expireDue', () => options.payments!.expireDue());
           const drained = await maintenanceCall('drain', () => options.payments!.drain());
+          if (typeof options.payments!.recoverPending === 'function')
+            await maintenanceCall('recoverPending', () => options.payments!.recoverPending());
           if (typeof options.payments!.recoverCancellations === 'function')
-            await maintenanceCall('recoverCancellations', () => options.payments!.recoverCancellations());
+            await maintenanceCall('recoverCancellations', () =>
+              options.payments!.recoverCancellations(),
+            );
           await maintenanceCall('notifications', () =>
             options.payments!.notifications(async (user, view) => {
               if (!options.testMode || allowed.has(user))

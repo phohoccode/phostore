@@ -34,7 +34,7 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
   ).rows[0]!.id;
   const supplier = (
     await db.pool.query(
-      "INSERT INTO supplier_products(supplier_product_id,category_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES('quantity-fixture',$1,'PRIVATE_SUPPLIER',1000,20,'IN_STOCK',true) RETURNING id",
+      "INSERT INTO supplier_products(supplier_product_id,category_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES('quantity-fixture',$1,'PRIVATE_SUPPLIER',1000,1000,'IN_STOCK',true) RETURNING id",
       [category],
     )
   ).rows[0]!.id;
@@ -125,11 +125,18 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
   );
   const websiteOwner = (await db.pool.query('INSERT INTO customers DEFAULT VALUES RETURNING id'))
     .rows[0].id as string;
+  const checkoutOwners = new Map<string, string>();
+  for (const quantity of [1, 2, 3, 5, 10]) {
+    checkoutOwners.set(
+      `website-quantity-${quantity}`,
+      (await db.pool.query('INSERT INTO customers DEFAULT VALUES RETURNING id')).rows[0].id,
+    );
+  }
   const app = createApi({
     logger: pino({ level: 'silent' }),
     payments,
-    verifyCustomer: async () => ({
-      customerId: websiteOwner,
+    verifyCustomer: async (request) => ({
+      customerId: String(request.headers['x-test-customer'] ?? websiteOwner),
       subject: 'quantity-test',
       email: null,
     }),
@@ -138,6 +145,7 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
     app.inject({
       method: 'POST',
       url: '/checkout',
+      headers: { 'x-test-customer': checkoutOwners.get(checkoutKey) ?? websiteOwner },
       payload: { productToken: product.id, checkoutKey, quantity, ...extra },
     });
   try {
@@ -163,7 +171,12 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
       );
       assert.equal(view.checkoutUrl, `https://provider.example/checkout/${request.orderCode}`);
       assert.equal(
-        (await app.inject({ url: `/checkout/${view.token}` })).json().data.token,
+        (
+          await app.inject({
+            url: `/checkout/${view.token}`,
+            headers: { 'x-test-customer': checkoutOwners.get(key)! },
+          })
+        ).json().data.token,
         view.token,
       );
       assert.doesNotMatch(
@@ -178,14 +191,21 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
       repeated.every((r) => r.statusCode === 200 && r.json().data.token === views[2]!.token),
     );
     assert.equal(requests.length, 5);
-    assert.equal((await checkout('website-quantity-3', 2)).statusCode, 422);
+    assert.equal((await checkout('website-quantity-3', 2)).statusCode, 409);
+    const changedQuantity = await checkout('another-key-same-owner', 2, {});
+    assert.equal(changedQuantity.statusCode, 200);
+    assert.equal(
+      (await checkout('another-key-same-owner-different-quantity', 3)).json().error,
+      'ACTIVE_ORDER_DIFFERENT_QUANTITY',
+    );
+    await payments.cancel(changedQuantity.json().data.token, websiteCheckoutOwner(websiteOwner));
     for (const quantity of [0, -1, 1.5, '3', 'abc', 101, Number.MAX_SAFE_INTEGER])
       assert.equal((await checkout('invalid-quantity-key', quantity)).statusCode, 400);
     assert.equal((await checkout('above-max-quantity', 11)).statusCode, 422);
     assert.equal((await checkout('injected-unit-price', 3, { unitPriceVnd: 1 })).statusCode, 400);
     await db.pool.query('UPDATE supplier_products SET stock_qty=1');
     assert.equal((await checkout('stock-changed-key', 2)).statusCode, 422);
-    await db.pool.query('UPDATE supplier_products SET stock_qty=20');
+    await db.pool.query('UPDATE supplier_products SET stock_qty=1000');
     // Reused attempts keep the issued snapshot; new checkouts use the current server price.
     await db.pool.query('UPDATE store_products SET sale_price_vnd=12000');
     assert.equal((await checkout('website-quantity-3', 3)).json().data.amountVnd, 30000);
@@ -266,7 +286,7 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
       (
         await payments.cancel(
           views[0]!.token,
-          websiteCheckoutOwner(`${websiteOwner}:website-quantity-1`),
+          websiteCheckoutOwner(checkoutOwners.get('website-quantity-1')!),
         )
       ).status,
       'CANCELED',

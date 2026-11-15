@@ -32,7 +32,7 @@ class Fixture implements QrPayosPort {
   fact(overrides:Partial<PayosFact>={}) : PayosFact {
     return {orderCode:this.request.orderCode,linkAmount:this.request.amount,amount:this.state==='PAID'?this.request.amount:0,
       currency:'VND',linkId:`link-${this.request.orderCode}`,reference:`receipt-${this.request.orderCode}`,
-      eventKey:`${this.state}-${this.request.orderCode}`,status:this.state,...overrides};
+      eventKey:`${overrides.status ?? this.state}-${this.request.orderCode}`,status:this.state,...overrides};
   }
   async get() { this.gets++; return this.onGet ? this.onGet() : this.fact(); }
   async cancel() { this.cancels++; if(this.onCancel) return this.onCancel(); this.state='CANCELED'; return this.fact(); }

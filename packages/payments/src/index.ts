@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import {
@@ -64,6 +64,8 @@ export class PaymentWebhookVerificationError extends PaymentError {
 }
 type Row = QueryResultRow;
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
+const canonicalProductReference = (value: string) =>
+  /^[0-9a-f-]{36}$/i.test(value) ? value.toLowerCase() : value;
 export const paymentIntentStatusSql = `(CASE WHEN i.status='PENDING' AND i.cancellation_state<>'NONE' THEN 'CANCEL_PENDING' ELSE i.status END)`;
 const paymentIntentStatus = (r: Row): PaymentStatus =>
   r.status === 'PENDING' && r.cancellation_state !== 'NONE'
@@ -71,9 +73,9 @@ const paymentIntentStatus = (r: Row): PaymentStatus =>
     : (r.status as PaymentStatus);
 export const websiteCheckoutOwner = (checkoutKey: string) =>
   `web:${hash(checkoutKey).slice(0, 48)}`;
-const select = `SELECT i.*,o.public_code,o.store_product_id,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
-const PAYMENT_REVIEW_SQL = `(i.status='PAYMENT_REVIEW' OR (i.status='FAILED' AND o.refund_state<>'REFUNDED' AND NOT EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='RESOLVED')))`;
-const adminSelect = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.customer_id,o.refund_state,p.payos_order_code,p.payos_payment_link_id,p.provider_transaction_id,p.provider_event_id,p.received_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,inbox.inbox_exists,inbox.signature_verified,inbox.processed_at AS inbox_processed_at,review_ev.kind AS review_event_kind,(${PAYMENT_REVIEW_SQL}) AS needs_review FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN LATERAL (SELECT true AS inbox_exists,e.signature_verified,e.processed_at FROM payment_event_inbox e WHERE (p.provider_event_id IS NOT NULL AND e.event_key=p.provider_event_id) OR e.intent_id=i.id ORDER BY e.signature_verified DESC,e.processed_at DESC NULLS LAST,e.received_at DESC LIMIT 1) inbox ON true LEFT JOIN LATERAL (SELECT pe.kind FROM payment_events pe WHERE pe.intent_id=i.id AND pe.next_status='PAYMENT_REVIEW' ORDER BY pe.created_at DESC,pe.id DESC LIMIT 1) review_ev ON true`;
+const select = `SELECT i.*,p.payos_payment_link_id,p.provider_transaction_id,o.public_code,o.store_product_id,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
+const PAYMENT_REVIEW_SQL = `(i.status='PAYMENT_REVIEW' OR EXISTS(SELECT 1 FROM payment_receipt_reviews pr WHERE pr.intent_id=i.id AND pr.resolved_at IS NULL) OR (i.status='FAILED' AND o.refund_state<>'REFUNDED' AND NOT EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='RESOLVED')))`;
+const adminSelect = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.customer_id,o.refund_state,p.payos_order_code,p.payos_payment_link_id,p.provider_transaction_id,p.provider_event_id,p.received_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,inbox.inbox_exists,inbox.signature_verified,inbox.processed_at AS inbox_processed_at,review_ev.kind AS review_event_kind,(${PAYMENT_REVIEW_SQL}) AS needs_review FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN LATERAL (SELECT true AS inbox_exists,e.signature_verified,e.processed_at FROM payment_event_inbox e WHERE (p.provider_event_id IS NOT NULL AND e.event_key=p.provider_event_id) OR e.intent_id=i.id ORDER BY e.signature_verified DESC,e.processed_at DESC NULLS LAST,e.received_at DESC LIMIT 1) inbox ON true LEFT JOIN LATERAL (SELECT pe.kind FROM payment_events pe WHERE pe.intent_id=i.id AND (pe.next_status='PAYMENT_REVIEW' OR pe.kind IN ('ADDITIONAL_PAYMENT','REFERENCE_REUSED','AMOUNT_MISMATCH','ASSOCIATION_MISMATCH')) ORDER BY pe.created_at DESC,pe.id DESC LIMIT 1) review_ev ON true`;
 function maskTelegramId(value: string | null): string | null {
   if (!value) return null;
   if (value.length <= 4) return '*'.repeat(value.length);
@@ -409,9 +411,21 @@ export class PaymentEngine {
     quantity = 1,
     expected?: { token: string; revision: number; chat: string },
     customerId?: string,
-    forceNewOrder = false,
+    quoted?: { unitPriceVnd: number; version: number; expiresAt: number },
   ): Promise<PaymentView> {
     this.allow(user);
+    const originalReference = productToken;
+    const originalUser = user;
+    const resolvedId = await new CustomerRepository(
+      this.pool,
+      this.options.customer,
+    ).checkoutProductId(productToken);
+    if (!resolvedId) throw new PaymentError('PRODUCT_UNAVAILABLE');
+    productToken = resolvedId;
+    if (this.channel() === 'WEBSITE' && customerId) {
+      customerId = customerId.toLowerCase();
+      user = websiteCheckoutOwner(customerId);
+    }
     this.emitPayos('payment.checkout.started', { operation: 'checkout', outcome: 'STARTED' });
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(checkoutKey)) throw new PaymentError('INVALID_CHECKOUT_KEY');
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 100)
@@ -419,20 +433,32 @@ export class PaymentEngine {
     const idempotency = hash(
       `checkout:${this.mode()}:${this.channel()}:${user}:${productToken}:${checkoutKey}`,
     );
-    const prior = (
-      await this.pool.query(
-        `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 AND i.superseded_by IS NULL LIMIT 1`,
-        [user, idempotency],
-      )
-    ).rows[0];
+    const requestHash = hash(
+      `checkout-request:v1:${this.mode()}:${this.channel()}:${user}:${checkoutKey}`,
+    );
+    const legacyKeys = [
+      ...new Set([
+        originalUser,
+        user,
+        ...(customerId ? [websiteCheckoutOwner(`${customerId}:${checkoutKey}`)] : []),
+      ]),
+    ].flatMap((owner) =>
+      [originalReference, productToken].map((reference) =>
+        hash(`checkout:${this.mode()}:${this.channel()}:${owner}:${reference}:${checkoutKey}`),
+      ),
+    );
+    const requestSelect = `${select} WHERE i.superseded_by IS NULL AND
+      (EXISTS(SELECT 1 FROM checkout_request_keys k WHERE k.order_id=o.id AND k.request_hash=$1)
+       OR (i.idempotency_key=ANY($2::text[]) AND (o.owner_telegram_snapshot=$3 OR o.customer_id=$4::uuid))) LIMIT 1`;
+    const requestValues = [requestHash, legacyKeys, user, customerId ?? null];
+    const prior = (await this.pool.query(requestSelect, requestValues)).rows[0];
     if (prior) {
-      if (prior.quantity !== quantity) throw new PaymentError('CHECKOUT_CONFLICT');
-      if (
-        prior.status === 'PAYMENT_REVIEW' ||
-        (prior.status === 'CREATE_UNKNOWN' && new Date(prior.payment_expires_at) <= this.now())
-      )
-        throw new PaymentError('PAYMENT_RECONCILIATION_REQUIRED', 409);
-      const result = await this.status(String(prior.callback_token), user);
+      if (prior.quantity !== quantity || String(prior.store_product_id) !== productToken)
+        throw new PaymentError('CHECKOUT_CONFLICT', 409);
+      const result = await this.status(
+        String(prior.callback_token),
+        String(prior.owner_telegram_snapshot),
+      );
       return this.checkoutResult(result, false);
     }
     const availability = await this.options.supplierPreflight?.(productToken, quantity);
@@ -449,16 +475,12 @@ export class PaymentEngine {
     }
     const reservation = await this.tx(async (c) => {
       await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        `checkout:${this.mode()}:${this.channel()}:${user}:${productToken}`,
+        `checkout:${this.mode()}:${this.channel()}:${user}`,
       ]);
-      const existing = (
-        await c.query(
-          `${select} WHERE o.owner_telegram_snapshot=$1 AND i.idempotency_key=$2 AND i.superseded_by IS NULL LIMIT 1`,
-          [user, idempotency],
-        )
-      ).rows[0];
+      const existing = (await c.query(requestSelect, requestValues)).rows[0];
       if (existing) {
-        if (existing.quantity !== quantity) throw new PaymentError('CHECKOUT_CONFLICT');
+        if (existing.quantity !== quantity || String(existing.store_product_id) !== productToken)
+          throw new PaymentError('CHECKOUT_CONFLICT', 409);
         return { r: existing, create: false };
       }
       const draft = expected
@@ -472,24 +494,44 @@ export class PaymentEngine {
         : null;
       if (
         expected &&
-        (!draft || draft.quantity !== quantity || draft.product_token !== productToken)
+        (!draft || draft.quantity !== quantity || draft.product_token !== originalReference)
       )
         throw new PaymentError('DRAFT_EXPIRED');
       if (this.mode() === 'LIVE') {
-        const active = !forceNewOrder
-          ? (
-              await c.query(
-                `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL AND
-              i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND
-              i.cancellation_state='NONE' AND o.payment_expires_at>$5
+        const unresolved = (
+          await c.query(
+            `${select} WHERE (o.owner_telegram_snapshot=$1 OR o.customer_id=$4::uuid)
+           AND o.store_product_id=$2::uuid AND i.mode=$3 AND i.superseded_by IS NULL
+           AND (i.status IN ('CREATE_UNKNOWN','PAYMENT_REVIEW')
+             OR (i.status='CREATE_PENDING' AND o.payment_expires_at<=$5)
+             OR (i.status='PENDING' AND i.cancellation_state<>'NONE')) LIMIT 1`,
+            [user, productToken, this.mode(), customerId ?? null, this.now()],
+          )
+        ).rows[0];
+        if (unresolved) {
+          if (unresolved.quantity !== quantity || unresolved.cancellation_state !== 'NONE')
+            throw new PaymentError('PAYMENT_RECONCILIATION_REQUIRED', 409);
+          await c.query(
+            'INSERT INTO checkout_request_keys(request_hash,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING',
+            [requestHash, unresolved.order_id],
+          );
+          return { r: unresolved, create: false };
+        }
+        const active = (
+          await c.query(
+            `${select} WHERE (o.owner_telegram_snapshot=$1 OR o.customer_id=$6::uuid) AND o.store_product_id=$2::uuid AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL AND
+              i.status IN ('CREATE_PENDING','PENDING') AND i.cancellation_state='NONE' AND o.payment_expires_at>$5
               ORDER BY i.created_at DESC LIMIT 1`,
-                [user, productToken, this.mode(), this.channel(), this.now()],
-              )
-            ).rows[0]
-          : null;
+            [user, productToken, this.mode(), this.channel(), this.now(), customerId ?? null],
+          )
+        ).rows[0];
         if (active) {
           if (active.quantity !== quantity)
             throw new PaymentError('ACTIVE_ORDER_DIFFERENT_QUANTITY');
+          await c.query(
+            'INSERT INTO checkout_request_keys(request_hash,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING',
+            [requestHash, active.order_id],
+          );
           return { r: active, create: false };
         }
 
@@ -517,6 +559,13 @@ export class PaymentEngine {
       );
       if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE');
       if (
+        quoted &&
+        (quoted.expiresAt <= this.now().getTime() ||
+          quoted.unitPriceVnd !== snapshot.unitPriceVnd ||
+          quoted.version !== snapshot.version)
+      )
+        throw new PaymentError('QUOTE_CHANGED', 409);
+      if (
         availability &&
         (Date.now() - Date.parse(availability.checkedAt) > 45_000 ||
           availability.unitCostVnd !== snapshot.costVnd ||
@@ -531,6 +580,16 @@ export class PaymentEngine {
       )
         throw new PaymentError('QUOTE_CHANGED');
       if (quantity > (this.options.customer.quantityMax ?? 100) || quantity > snapshot.stockQty)
+        throw new PaymentError('QUANTITY_UNAVAILABLE');
+      if (
+        this.mode() === 'LIVE' &&
+        quantity >
+          (await this.availableStock(
+            c,
+            snapshot.supplierProductId,
+            availability?.stockQty ?? snapshot.stockQty,
+          ))
+      )
         throw new PaymentError('QUANTITY_UNAVAILABLE');
       const total = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
       if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE');
@@ -607,13 +666,43 @@ export class PaymentEngine {
         null,
         'CREATE_PENDING',
       );
+      await c.query('INSERT INTO checkout_request_keys(request_hash,order_id) VALUES($1,$2)', [
+        requestHash,
+        oid,
+      ]);
+      if (this.mode() === 'LIVE')
+        await c.query(
+          `INSERT INTO checkout_stock_reservations(order_id,supplier_product_id,quantity)
+          SELECT $1,id,$3 FROM supplier_products WHERE supplier_product_id=$2`,
+          [oid, snapshot.supplierProductId, quantity],
+        );
       return { r: (await c.query(`${select} WHERE i.id=$1`, [intent.id])).rows[0]!, create: true };
     });
     if (reservation.create) return this.createReserved(reservation.r, user);
     return this.checkoutResult(
-      await this.status(String(reservation.r.callback_token), user),
+      await this.status(
+        String(reservation.r.callback_token),
+        String(reservation.r.owner_telegram_snapshot),
+      ),
       false,
     );
+  }
+  private async availableStock(
+    c: Pick<Pool, 'query'>,
+    supplierProductId: string,
+    remoteStock: number,
+    ownOrderId: string | null = null,
+  ) {
+    const row = (
+      await c.query(
+        `SELECT GREATEST(0,LEAST(p.stock_qty,$2::integer)-COALESCE(sum(r.quantity)
+      FILTER(WHERE r.state='HELD' OR (r.state='CONSUMED' AND r.consumed_at>=p.synced_at)),0))::integer AS available
+      FROM supplier_products p LEFT JOIN checkout_stock_reservations r ON r.supplier_product_id=p.id AND r.order_id IS DISTINCT FROM $3::uuid
+      WHERE p.supplier_product_id=$1 GROUP BY p.id`,
+        [supplierProductId, remoteStock, ownOrderId],
+      )
+    ).rows[0];
+    return Number(row?.available ?? 0);
   }
   async websiteQuote(customerId: string, lines: WebsiteCartLineInput[]): Promise<WebsiteCartQuote> {
     if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
@@ -628,7 +717,8 @@ export class PaymentEngine {
         line.quantity > (this.options.customer.quantityMax ?? 100)
       )
         throw new PaymentError('INVALID_QUANTITY', 400);
-      deduped.set(line.productId, (deduped.get(line.productId) ?? 0) + line.quantity);
+      const productId = canonicalProductReference(line.productId);
+      deduped.set(productId, (deduped.get(productId) ?? 0) + line.quantity);
     }
     if (
       [...deduped.values()].some(
@@ -636,36 +726,82 @@ export class PaymentEngine {
       )
     )
       throw new PaymentError('INVALID_QUANTITY', 400);
-    const quoteLines = [] as WebsiteCartQuote['lines'];
-    for (const [productId, quantity] of deduped) {
-      const snapshot = await new CustomerRepository(
-        this.pool,
-        this.options.customer,
-      ).checkoutSnapshot(productId, false);
-      if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE', 422);
-      if (quantity > snapshot.stockQty) throw new PaymentError('QUANTITY_UNAVAILABLE', 422);
-      const lineTotal = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
-      if (lineTotal > BigInt(Number.MAX_SAFE_INTEGER))
-        throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
-      quoteLines.push({
-        productId,
-        title: snapshot.title,
-        quantity,
-        unitPriceVnd: snapshot.unitPriceVnd,
-        lineTotalVnd: Number(lineTotal),
-        availableStock: snapshot.stockQty,
-        version: snapshot.version,
-      });
-    }
+    const quoteLines = await this.tx(async (c) => {
+      await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+      const repository = new CustomerRepository(c, this.options.customer);
+      const lines = [] as WebsiteCartQuote['lines'];
+      // One MVCC snapshot covers every line and its stock holds.
+      for (const [productId, quantity] of [...deduped.entries()].sort(([a], [b]) =>
+        a.localeCompare(b),
+      )) {
+        const snapshot = await repository.checkoutSnapshot(productId, false);
+        if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE', 422);
+        // A retry may need a fresh quote after the original response was lost.
+        // Its own pending hold must not make the same checkout appear sold out.
+        const ownOrder =
+          this.mode() === 'LIVE'
+            ? (
+                await c.query(
+                  `SELECT o.id FROM orders o JOIN payment_intents i ON i.order_id=o.id
+           WHERE o.customer_id=$1 AND o.store_product_id=$2 AND o.quantity=$3
+           AND i.mode='LIVE' AND i.sales_channel='WEBSITE' AND i.superseded_by IS NULL
+           AND i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING','PAYMENT_REVIEW')
+           AND i.cancellation_state='NONE' ORDER BY i.created_at DESC LIMIT 1`,
+                  [customerId, productId, quantity],
+                )
+              ).rows[0]?.id
+            : null;
+        const stock =
+          this.mode() === 'LIVE'
+            ? await this.availableStock(
+                c,
+                snapshot.supplierProductId,
+                snapshot.stockQty,
+                ownOrder ?? null,
+              )
+            : snapshot.stockQty;
+        if (quantity > stock) throw new PaymentError('QUANTITY_UNAVAILABLE', 422);
+        const lineTotal = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
+        if (lineTotal > BigInt(Number.MAX_SAFE_INTEGER))
+          throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
+        lines.push({
+          productId,
+          title: snapshot.title,
+          quantity,
+          unitPriceVnd: snapshot.unitPriceVnd,
+          lineTotalVnd: Number(lineTotal),
+          availableStock: stock,
+          version: snapshot.version,
+        });
+      }
+      return lines;
+    });
     const total = quoteLines.reduce((sum, line) => sum + line.lineTotalVnd, 0);
     if (!Number.isSafeInteger(total)) throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
     const now = this.now();
+    const expiresAt = now.getTime() + 30_000;
+    const singleLine = quoteLines.length === 1 ? quoteLines[0] : undefined;
+    const quotePayload = singleLine
+      ? Buffer.from(
+          JSON.stringify({
+            customerId: customerId.toLowerCase(),
+            productId: singleLine.productId,
+            quantity: singleLine.quantity,
+            unitPriceVnd: singleLine.unitPriceVnd,
+            version: singleLine.version,
+            expiresAt,
+          }),
+        ).toString('base64url')
+      : undefined;
     return {
       currency: 'VND',
       lines: quoteLines,
       totalVnd: total,
       quotedAt: now.toISOString(),
-      expiresAt: new Date(now.getTime() + 30_000).toISOString(),
+      expiresAt: new Date(expiresAt).toISOString(),
+      ...(quotePayload
+        ? { quoteToken: `${quotePayload}.${this.quoteSignature(quotePayload)}` }
+        : {}),
       checkoutAllowed: quoteLines.length === 1,
       checkoutBlockReason: quoteLines.length === 1 ? null : 'MULTI_ITEM_CHECKOUT_UNSUPPORTED',
     };
@@ -675,18 +811,53 @@ export class PaymentEngine {
     productId: string,
     idempotencyKey: string,
     quantity: number,
+    quoteToken?: string,
   ) {
     if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey))
       throw new PaymentError('INVALID_IDEMPOTENCY_KEY', 400);
+    const quoted = quoteToken
+      ? this.verifyQuote(quoteToken, customerId, productId, quantity)
+      : undefined;
     return this.checkout(
-      productId,
+      canonicalProductReference(productId),
       websiteCheckoutOwner(customerId),
       idempotencyKey,
       quantity,
       undefined,
       customerId,
+      quoted,
     );
+  }
+  private quoteSignature(payload: string) {
+    return createHmac('sha256', this.options.customer.callbackSecret)
+      .update(`website-quote:v1:${payload}`)
+      .digest('base64url');
+  }
+  private verifyQuote(token: string, customerId: string, productId: string, quantity: number) {
+    try {
+      if (token.length > 2048) throw new Error();
+      const [payload, signature, extra] = token.split('.');
+      if (!payload || !signature || extra) throw new Error();
+      const actual = Buffer.from(signature);
+      const expected = Buffer.from(this.quoteSignature(payload));
+      if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
+        throw new Error();
+      const quote = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      if (
+        quote.customerId !== customerId.toLowerCase() ||
+        quote.productId !== canonicalProductReference(productId) ||
+        quote.quantity !== quantity ||
+        !Number.isSafeInteger(quote.unitPriceVnd) ||
+        quote.unitPriceVnd <= 0 ||
+        !Number.isSafeInteger(quote.version) ||
+        !Number.isSafeInteger(quote.expiresAt)
+      )
+        throw new Error();
+      return quote as { unitPriceVnd: number; version: number; expiresAt: number };
+    } catch {
+      throw new PaymentError('INVALID_QUOTE', 400);
+    }
   }
   private async createReserved(r: Row, user: string): Promise<PaymentView> {
     let linkCreated = false;
@@ -1183,6 +1354,7 @@ export class PaymentEngine {
   async websiteStatusForCustomer(token: string, customerId: string): Promise<PaymentView> {
     if (!this.publicWebsiteCheckoutEnabled)
       throw new PaymentError('WEBSITE_CHECKOUT_UNAVAILABLE', 503);
+    customerId = customerId.toLowerCase();
     if (!/^[A-Za-z0-9_-]{24}$/.test(token) || !/^[0-9a-f-]{36}$/i.test(customerId))
       throw new PaymentError('PAYMENT_NOT_FOUND', 404);
     await this.expireDue();
@@ -1193,7 +1365,55 @@ export class PaymentEngine {
       )
     ).rows[0];
     if (!row) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
+    if (await this.claimStatusCheck(row))
+      return this.check(token, String(row.owner_telegram_snapshot));
     return this.view(row);
+  }
+  private async claimStatusCheck(r: Row) {
+    if (
+      this.mode() !== 'LIVE' ||
+      !['CREATE_PENDING', 'CREATE_UNKNOWN', 'PENDING'].includes(r.status)
+    )
+      return false;
+    const result = await this.pool.query(
+      `UPDATE payment_intents SET status_check_after=$3
+      WHERE id=$1 AND status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING')
+      AND created_at<=$2::timestamptz-interval '15 seconds'
+      AND (status_check_after IS NULL OR status_check_after<=$2)
+      AND (reconcile_lease_until IS NULL OR reconcile_lease_until<=$2)
+      AND (reconcile_after IS NULL OR reconcile_after<=$2) RETURNING id`,
+      [r.id, this.now(), new Date(this.now().getTime() + 30_000)],
+    );
+    return Boolean(result.rowCount);
+  }
+  async recoverPending(limit = 20) {
+    if (!this.enabled || this.mode() !== 'LIVE') return 0;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+      throw new PaymentError('INVALID_DRAIN_LIMIT');
+    const rows = (
+      await this.pool.query(
+        `${select} WHERE i.mode=$1 AND i.sales_channel=$2
+      AND i.superseded_by IS NULL AND i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING')
+      AND (i.status_check_after IS NULL OR i.status_check_after<=$3)
+      ORDER BY i.status_check_after NULLS FIRST,i.created_at LIMIT $4`,
+        [this.mode(), this.channel(), this.now(), limit],
+      )
+    ).rows;
+    let count = 0;
+    for (const row of rows) {
+      if (!(await this.claimStatusCheck(row))) continue;
+      try {
+        await this.check(String(row.callback_token), String(row.owner_telegram_snapshot));
+      } catch {
+        this.log(
+          'warn',
+          { event: 'payment.recovery.deferred', intentId: row.id },
+          'payment recovery deferred',
+        );
+      }
+      count++;
+    }
+    return count;
   }
   /**
    * Read the active website attempt for an owned order without accepting a
@@ -1635,10 +1855,16 @@ export class PaymentEngine {
       !['PAID', 'PENDING', 'EXPIRED', 'CANCELED', 'PAYMENT_REVIEW'].includes(fact.status)
     )
       throw new PaymentError('INVALID_PAYMENT_FACT');
-    const eventKey = hash(`${source}:${fact.eventKey}`);
+    // The provider event key is the replay identity. Keep it independent of
+    // source (WEBHOOK vs RECONCILE) and payload formatting so a replay cannot
+    // create a second capture or job.
+    const eventKey = hash(fact.eventKey);
     // Durable verified projection: no account numbers, descriptions, raw response or signature retained.
     await this.pool.query(
-      'INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,link_amount,currency,remote_status,mode,signature_verified,remote_description,remote_created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT(event_key) DO NOTHING',
+      `INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,link_amount,currency,remote_status,mode,signature_verified,remote_description,remote_created_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       ON CONFLICT(event_key) DO UPDATE SET source=CASE WHEN EXCLUDED.signature_verified THEN 'WEBHOOK' ELSE payment_event_inbox.source END,
+         signature_verified=payment_event_inbox.signature_verified OR EXCLUDED.signature_verified`,
       [
         eventKey,
         source,
@@ -1657,18 +1883,20 @@ export class PaymentEngine {
         fact.createdAt && Number.isFinite(Date.parse(fact.createdAt)) ? fact.createdAt : null,
       ],
     );
-    await this.drain();
     // A bounded drain may leave this event behind a backlog or another consumer.
-    // Wait for that consumer's row lock, then acknowledge only committed processing.
-    await this.tx(async (c) => {
-      const event = (
-        await c.query(
-          'SELECT processed_at FROM payment_event_inbox WHERE event_key=$1 FOR UPDATE',
-          [eventKey],
-        )
-      ).rows[0];
-      if (!event?.processed_at) throw new PaymentError('PAYMENT_PROCESSING_PENDING', 503);
-    });
+    // Keep claiming short drain passes until this receipt is durably processed;
+    // concurrent webhook deliveries may each hold a different inbox row lock.
+    // The loop is deliberately bounded so a broken database still fails closed.
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await this.drain();
+      const processed = await this.pool.query(
+        'SELECT processed_at FROM payment_event_inbox WHERE event_key=$1',
+        [eventKey],
+      );
+      if (processed.rows[0]?.processed_at) return;
+      if (attempt < 19) await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    throw new PaymentError('PAYMENT_PROCESSING_PENDING', 503);
   }
   async drain(limit = 100) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000)
@@ -1795,6 +2023,11 @@ export class PaymentEngine {
             );
           }
           await this.notice(c, r.id, 'PAYMENT_REVIEW');
+          if (r.status === 'PAID')
+            await c.query(
+              'INSERT INTO payment_receipt_reviews(event_key,intent_id,reason) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',
+              [e.event_key, r.id, reason],
+            );
         } else if (e.remote_status === 'PAID' && r.status !== 'PAID') {
           next = 'PAID';
           await c.query(

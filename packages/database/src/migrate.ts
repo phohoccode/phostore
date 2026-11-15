@@ -2,6 +2,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { loadEnvFile } from '@sumistore/config';
 import { createLocalPool } from './pool.js';
+import { CHECKOUT_DRAFT_CHECKSUM, checkoutSchemaCompatibilitySql } from './checkout-schema.js';
 
 loadEnvFile();
 const pool = createLocalPool();
@@ -13,14 +14,19 @@ const knownHistoricalChecksums: Record<string, readonly string[]> = {
   '0026_p17_order_resolution.sql': [
     '1892268ea5909f0d712d9baa596ad4eb3eff8cc2e335b8f80e19ab5f53f606a0',
   ],
+  '0046_checkout_safety.sql': [CHECKOUT_DRAFT_CHECKSUM],
 };
 
 async function historicalMigrationIsCompatible(
-  client: { query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }> },
+  client: {
+    query: (text: string, values?: unknown[]) => Promise<{ rows: Array<Record<string, unknown>> }>;
+  },
   name: string,
   checksum: string,
 ) {
   if (!knownHistoricalChecksums[name]?.includes(checksum)) return false;
+  if (name === '0046_checkout_safety.sql')
+    return (await client.query(checkoutSchemaCompatibilitySql)).rows[0]?.ok === true;
   const result = await client.query(`
     SELECT
       to_regclass('public.refund_requests') IS NOT NULL AS refund_requests,
@@ -37,9 +43,9 @@ async function historicalMigrationIsCompatible(
   const row = result.rows[0];
   return Boolean(
     row?.refund_requests &&
-      row.refund_request_events &&
-      row.order_resolution_state &&
-      row.refund_revision,
+    row.refund_request_events &&
+    row.order_resolution_state &&
+    row.refund_revision,
   );
 }
 
@@ -61,7 +67,9 @@ try {
       if (applied.rows[0].checksum !== checksum) {
         if (!(await historicalMigrationIsCompatible(client, name, applied.rows[0].checksum)))
           throw new Error('MIGRATION_CHECKSUM_CHANGED');
-        console.log(JSON.stringify({ migration: name, status: 'already_applied_historical_checksum' }));
+        console.log(
+          JSON.stringify({ migration: name, status: 'already_applied_historical_checksum' }),
+        );
       } else console.log(JSON.stringify({ migration: name, status: 'already_applied' }));
       continue;
     }

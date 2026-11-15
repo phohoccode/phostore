@@ -672,13 +672,13 @@ export function AccountConnectionsSkeleton() {
 export function AccountSecuritySkeleton() {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12 items-start font-sans">
-      {/* 1. Đổi mật khẩu skeleton */}
+      {/* 1. Phương thức xác thực skeleton */}
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Đổi mật khẩu tài khoản</h3>
+            <h3 className="text-sm font-bold text-slate-900">Bảo mật tài khoản</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Thiết lập mật khẩu mới có độ dài tối thiểu 8 ký tự để bảo vệ tài khoản.
+              Đang tải cài đặt phương thức xác thực và bảo mật...
             </p>
           </div>
         </div>

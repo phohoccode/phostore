@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { CHECKOUT_DRAFT_CHECKSUM, checkoutSchemaCompatibilitySql } from './checkout-schema.js';
 
 let manifest: Promise<Array<{ version: string; checksum: string }>> | undefined;
 function migrationManifest() {
@@ -51,18 +52,21 @@ export function createDatabaseReadiness(
         const schema = (await c.query('SELECT current_schema() AS name')).rows[0]?.name as string;
         if (!schema || !/^[A-Za-z0-9_]+$/.test(schema)) throw new Error();
         const publicLedger = (
-          await c.query(`SELECT to_regclass(format('%I.schema_migrations', $1::text)) IS NOT NULL AS present`, [
-            schema,
-          ])
+          await c.query(
+            `SELECT to_regclass(format('%I.schema_migrations', $1::text)) IS NOT NULL AS present`,
+            [schema],
+          )
         ).rows[0]?.present;
         if (publicLedger) {
           const rows = (await c.query(`SELECT version,checksum FROM "${schema}".schema_migrations`))
             .rows;
           for (const file of required) {
             const actual = rows.find((r) => r.version === file.version)?.checksum;
-            const historical =
+            let historical =
               file.version === '0026_p17_order_resolution.sql' &&
               actual === '1892268ea5909f0d712d9baa596ad4eb3eff8cc2e335b8f80e19ab5f53f606a0';
+            if (file.version === '0046_checkout_safety.sql' && actual === CHECKOUT_DRAFT_CHECKSUM)
+              historical = (await c.query(checkoutSchemaCompatibilitySql)).rows[0]?.ok === true;
             if (actual !== file.checksum && !historical) throw new Error();
           }
         } else {
@@ -76,7 +80,9 @@ export function createDatabaseReadiness(
           ).rows[0]?.present;
           if (!nativeLedger) throw new Error();
           const rows = (
-            await c.query('SELECT version,name FROM supabase_migrations.schema_migrations ORDER BY version')
+            await c.query(
+              'SELECT version,name FROM supabase_migrations.schema_migrations ORDER BY version',
+            )
           ).rows;
           if (rows.length !== required.length) throw new Error();
           for (const [index, file] of required.entries()) {
