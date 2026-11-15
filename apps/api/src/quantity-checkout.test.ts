@@ -138,6 +138,7 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
       assert.equal(response.statusCode, 200, response.body);
       const view = response.json().data;
       views.push(view);
+      assert.equal(view.productId, shop);
       assert.equal(view.quantity, quantity);
       assert.equal(view.unitPriceVnd, 10000);
       assert.equal(view.amountVnd, 10000 * quantity);

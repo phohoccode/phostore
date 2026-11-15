@@ -63,6 +63,7 @@ const preview: CustomerPreview = {
 const payment: PaymentView = {
   token: 't'.repeat(24),
   publicCode: 'SSUIQA01',
+  productId: '00000000-0000-4000-8000-000000000001',
   title: product.title,
   unitPriceVnd: 25000,
   quantity: 2,

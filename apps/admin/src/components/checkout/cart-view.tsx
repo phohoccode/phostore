@@ -17,6 +17,7 @@ import {
   Package,
   Clock,
   Sparkles,
+  QrCode,
 } from 'lucide-react';
 import { useCart, CartItem } from '@/lib/cart-context';
 import {
@@ -37,7 +38,8 @@ export function CartView() {
     updateQuantity,
     removeItem,
     clearCart,
-    isolateItemForCheckout,
+    selectItemForCheckout,
+    checkoutDraft,
     isLoaded,
   } = useCart();
 
@@ -96,15 +98,18 @@ export function CartView() {
   }, [items, isLoaded, session?.authenticated, session?.csrfToken, isSessionLoading, loadServerQuote]);
 
   const handleCheckoutSingle = (productId: string) => {
-    isolateItemForCheckout(productId);
+    selectItemForCheckout(productId);
     startTransition(() => {
       router.push('/checkout');
     });
   };
 
   const handleProceedToCheckout = () => {
-    if (items.length === 1) {
-      router.push('/checkout');
+    if (items.length === 1 && items[0]) {
+      selectItemForCheckout(items[0].productId);
+      startTransition(() => {
+        router.push('/checkout');
+      });
     }
   };
 
@@ -387,21 +392,54 @@ export function CartView() {
                     </div>
                   </div>
 
-                  {/* Row 2: Clean Per-Product Checkout CTA */}
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2.5 border-t border-dashed border-slate-100">
-                    <span className="text-[11px] text-slate-400 sm:hidden">
-                      {isMultiItem ? 'Thanh toán sản phẩm này:' : 'Thanh toán:'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCheckoutSingle(item.productId)}
-                      className="w-full sm:w-auto inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 py-2 text-xs font-semibold shadow-2xs transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                    >
-                      <Zap className="h-3.5 w-3.5" />
-                      <span>{isMultiItem ? 'Thanh toán riêng sản phẩm này' : 'Thanh toán sản phẩm này'}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  {/* Row 2: Per-Product Actions: Pending Payment Recognition or Direct Checkout */}
+                  {checkoutDraft?.paymentToken && checkoutDraft.productId === item.productId ? (
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-2.5 border-t border-dashed border-slate-100">
+                      <div className="flex items-center gap-1.5 text-xs text-amber-700 font-medium">
+                        <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                        <span>Có đơn hàng đang chờ thanh toán</span>
+                      </div>
+                      <div className="flex items-center gap-2 self-end sm:self-auto">
+                        <button
+                          type="button"
+                          onClick={() => handleCheckoutSingle(item.productId)}
+                          className="text-xs text-slate-500 hover:text-slate-800 underline px-1 py-1"
+                        >
+                          Tạo đơn mới
+                        </button>
+                        <Link
+                          href={`/checkout/${checkoutDraft.paymentToken}`}
+                          className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white px-3.5 py-2 text-xs font-semibold shadow-2xs transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          <span>Xem đơn đang chờ thanh toán</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between sm:justify-end gap-3 pt-2.5 border-t border-dashed border-slate-100">
+                      <span className="text-[11px] text-slate-400 sm:hidden">
+                        {isMultiItem ? 'Thanh toán sản phẩm này:' : 'Thanh toán:'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCheckoutSingle(item.productId)}
+                        disabled={maxStock === 0}
+                        className="w-full sm:w-auto inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 py-2 text-xs font-semibold shadow-2xs transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                      >
+                        {maxStock === 0 ? (
+                          <span>Tạm hết hàng</span>
+                        ) : (
+                          <>
+                            <Zap className="h-3.5 w-3.5" />
+                            <span>{isMultiItem ? 'Thanh toán riêng sản phẩm này' : 'Thanh toán sản phẩm này'}</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

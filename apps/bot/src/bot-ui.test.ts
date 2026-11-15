@@ -40,6 +40,7 @@ test('home, support and payment keyboards expose semantic styles, real support a
   const payment = paymentKeyboard({
     token: 't'.repeat(24),
     publicCode: 'SS123',
+    productId: '00000000-0000-4000-8000-000000000001',
     title: 'Sản phẩm',
     unitPriceVnd: 1000,
     quantity: 1,

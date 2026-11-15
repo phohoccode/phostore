@@ -15,6 +15,7 @@ export type PaymentPolicy = 'PLATFORM_COMPLIANCE_BLOCKED' | 'NONE';
 export type PaymentView = {
   token: string;
   publicCode: string;
+  productId: string;
   title: string;
   unitPriceVnd: number;
   quantity: number;
@@ -39,7 +40,7 @@ export type PaymentView = {
   qrPayload?: string;
   transferDescription?: string;
 };
-export type AdminPaymentListItem = Omit<PaymentView, 'token' | 'checkoutUrl' | 'qrPayload'> & {
+export type AdminPaymentListItem = Omit<PaymentView, 'token' | 'checkoutUrl' | 'qrPayload' | 'productId'> & {
   id: string;
   orderId: string;
   createdAt: string;

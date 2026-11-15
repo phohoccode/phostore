@@ -181,7 +181,11 @@ export function CustomerHeader() {
                 aria-label="Menu tài khoản"
               >
                 <div className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-100 text-brand-700 font-bold text-[10px] shrink-0">
-                  {session.email ? session.email.charAt(0).toUpperCase() : <User className="h-3 w-3" />}
+                  {session.email ? (
+                    session.email.charAt(0).toUpperCase()
+                  ) : (
+                    <User className="h-3 w-3" />
+                  )}
                 </div>
                 <span className="max-w-[130px] sm:max-w-[150px] truncate">
                   {session.email || `ID: ${session.customerId?.slice(0, 8)}`}
@@ -207,7 +211,11 @@ export function CustomerHeader() {
                   <div className="px-3 py-2.5 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 border border-brand-200/70 text-brand-700 font-bold text-sm shrink-0">
-                        {session.email ? session.email.charAt(0).toUpperCase() : <User className="h-4 w-4" />}
+                        {session.email ? (
+                          session.email.charAt(0).toUpperCase()
+                        ) : (
+                          <User className="h-4 w-4" />
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p
@@ -217,7 +225,9 @@ export function CustomerHeader() {
                           {session.email || 'Khách hàng'}
                         </p>
                         <span className="inline-block text-[10px] text-slate-400 font-medium truncate">
-                          {session.customerId ? `ID: ${session.customerId.slice(0, 8)}` : 'Tài khoản PhoStore'}
+                          {session.customerId
+                            ? `ID: ${session.customerId.slice(0, 8)}`
+                            : 'Tài khoản PhoStore'}
                         </span>
                       </div>
                     </div>
@@ -237,7 +247,10 @@ export function CustomerHeader() {
                           : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
                       )}
                     >
-                      <PackageCheck className="h-4 w-4 text-brand-600 shrink-0" strokeWidth={1.75} />
+                      <PackageCheck
+                        className="h-4 w-4 text-brand-600 shrink-0"
+                        strokeWidth={1.75}
+                      />
                       <div className="flex-1 truncate">
                         <span>Sản phẩm đã mua</span>
                       </div>
@@ -255,7 +268,10 @@ export function CustomerHeader() {
                           : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
                       )}
                     >
-                      <LayoutDashboard className="h-4 w-4 text-slate-500 shrink-0" strokeWidth={1.75} />
+                      <LayoutDashboard
+                        className="h-4 w-4 text-slate-500 shrink-0"
+                        strokeWidth={1.75}
+                      />
                       <div className="flex-1 truncate">
                         <span>Tổng quan tài khoản</span>
                       </div>
@@ -395,14 +411,20 @@ export function CustomerHeader() {
                 {/* Mobile User Profile Header */}
                 <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 mb-1">
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-100 text-brand-700 font-bold text-xs shrink-0">
-                    {session.email ? session.email.charAt(0).toUpperCase() : <User className="h-4 w-4" />}
+                    {session.email ? (
+                      session.email.charAt(0).toUpperCase()
+                    ) : (
+                      <User className="h-4 w-4" />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-slate-900 truncate">
                       {session.email || 'Khách hàng'}
                     </p>
                     <span className="text-[10px] text-slate-400 font-medium">
-                      {session.customerId ? `ID: ${session.customerId.slice(0, 8)}` : 'Tài khoản PhoStore'}
+                      {session.customerId
+                        ? `ID: ${session.customerId.slice(0, 8)}`
+                        : 'Tài khoản PhoStore'}
                     </span>
                   </div>
                 </div>

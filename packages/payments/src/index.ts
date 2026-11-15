@@ -71,7 +71,7 @@ const paymentIntentStatus = (r: Row): PaymentStatus =>
     : (r.status as PaymentStatus);
 export const websiteCheckoutOwner = (checkoutKey: string) =>
   `web:${hash(checkoutKey).slice(0, 48)}`;
-const select = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
+const select = `SELECT i.*,o.public_code,o.store_product_id,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
 const PAYMENT_REVIEW_SQL = `(i.status='PAYMENT_REVIEW' OR (i.status='FAILED' AND o.refund_state<>'REFUNDED' AND NOT EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='RESOLVED')))`;
 const adminSelect = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.customer_id,o.refund_state,p.payos_order_code,p.payos_payment_link_id,p.provider_transaction_id,p.provider_event_id,p.received_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,inbox.inbox_exists,inbox.signature_verified,inbox.processed_at AS inbox_processed_at,review_ev.kind AS review_event_kind,(${PAYMENT_REVIEW_SQL}) AS needs_review FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN LATERAL (SELECT true AS inbox_exists,e.signature_verified,e.processed_at FROM payment_event_inbox e WHERE (p.provider_event_id IS NOT NULL AND e.event_key=p.provider_event_id) OR e.intent_id=i.id ORDER BY e.signature_verified DESC,e.processed_at DESC NULLS LAST,e.received_at DESC LIMIT 1) inbox ON true LEFT JOIN LATERAL (SELECT pe.kind FROM payment_events pe WHERE pe.intent_id=i.id AND pe.next_status='PAYMENT_REVIEW' ORDER BY pe.created_at DESC,pe.id DESC LIMIT 1) review_ev ON true`;
 function maskTelegramId(value: string | null): string | null {
@@ -331,6 +331,7 @@ export class PaymentEngine {
     const result: PaymentView = {
       token: String(r.callback_token),
       publicCode: String(r.public_code),
+      productId: String(r.store_product_id),
       title: String(r.product_title_snapshot),
       unitPriceVnd: Number(r.sale_price_snapshot_vnd),
       quantity: Number(r.quantity),

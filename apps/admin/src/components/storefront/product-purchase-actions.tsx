@@ -22,7 +22,7 @@ interface ProductPurchaseActionsProps {
 
 export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps) {
   const router = useRouter();
-  const { addItem, isolateItemForCheckout } = useCart();
+  const { addItem, selectItemForCheckout } = useCart();
   const [quantity, setQuantity] = useState<number>(1);
   const [addedToast, setAddedToast] = useState<boolean>(false);
 
@@ -65,8 +65,15 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
       },
       quantity,
     );
-    // Isolate single SKU so checkout proceeds directly with this item
-    isolateItemForCheckout(product.id);
+    // Create a checkout draft without mutating or filtering the cart.
+    selectItemForCheckout(product.id, {
+      productId: product.id,
+      slug: product.slug,
+      title: product.title,
+      priceVnd: product.priceVnd,
+      quantity,
+      categoryName,
+    });
     router.push('/checkout');
   };
 

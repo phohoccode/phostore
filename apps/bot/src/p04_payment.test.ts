@@ -20,6 +20,7 @@ import {
 const view = {
   token: 'abcdefghijklmnopqrstuvwx',
   publicCode: 'SSTEST01',
+  productId: '00000000-0000-4000-8000-000000000001',
   orderId: '00000000-0000-4000-8000-000000000001',
   title: 'Tên shop đã duyệt',
   unitPriceVnd: 25000,

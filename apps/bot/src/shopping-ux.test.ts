@@ -43,6 +43,7 @@ test('payment status callbacks remain compact and bounded', () => {
   const markup = paymentKeyboard({
     token: 't'.repeat(24),
     publicCode: 'SS123',
+    productId: '00000000-0000-4000-8000-000000000001',
     title: product.title,
     unitPriceVnd: 25000,
     quantity: 10,

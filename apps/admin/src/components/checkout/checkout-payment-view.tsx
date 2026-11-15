@@ -17,6 +17,7 @@ import {
   Lock,
   RefreshCw,
   ArrowRight,
+  ArrowLeft,
   Package,
   HelpCircle,
   FileText,
@@ -37,13 +38,13 @@ interface CheckoutPaymentViewProps {
 export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
   const router = useRouter();
   const { payment, isLoading, error, errorCode, errorStatus, refresh } = usePaymentStatus(token);
-  const { removeItem } = useCart();
+  const { reconcilePaidCheckout } = useCart();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [copiedAmount, setCopiedAmount] = useState<boolean>(false);
   const [timeLeftSec, setTimeLeftSec] = useState<number | null>(null);
-  const [hasClearedCart, setHasClearedCart] = useState<boolean>(false);
+  const [hasReconciledCart, setHasReconciledCart] = useState<boolean>(false);
 
   // Status metadata
   const statusMeta = useMemo(() => {
@@ -96,12 +97,19 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
     return () => clearInterval(interval);
   }, [payment?.expiresAt]);
 
-  // Handle PAID state
+  // Reconcile only after the server reports a verified PAID state. The payment
+  // token makes this idempotent across polling, refreshes and duplicate tabs.
   useEffect(() => {
-    if (payment?.status === 'PAID' && !hasClearedCart && payment.token) {
-      setHasClearedCart(true);
+    if (
+      payment?.status === 'PAID' &&
+      !hasReconciledCart &&
+      payment.token &&
+      payment.productId
+    ) {
+      reconcilePaidCheckout(payment.token, payment.productId, payment.quantity);
+      setHasReconciledCart(true);
     }
-  }, [payment?.status, payment?.token, hasClearedCart]);
+  }, [payment?.status, payment?.token, payment?.productId, payment?.quantity, hasReconciledCart, reconcilePaidCheckout]);
 
   // Copy helpers
   const handleCopyCode = async () => {
@@ -521,6 +529,24 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               <RefreshCw className="h-3.5 w-3.5 animate-spin text-brand-600" />
               <span>Trình duyệt đang tự động chờ tín hiệu thanh toán từ cổng payOS...</span>
             </div>
+
+            {/* Navigation: Back to Cart without mutating cart, or View in Orders */}
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <Link
+                href="/cart"
+                className="inline-flex items-center gap-1.5 font-semibold text-slate-500 hover:text-slate-800 transition"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Quay lại giỏ hàng (giữ nguyên đơn)</span>
+              </Link>
+              <Link
+                href="/account/orders"
+                className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline"
+              >
+                <span>Xem trong Lịch sử đơn hàng</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
           </div>
         </div>
       )}
@@ -602,7 +628,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       <div className="border-t border-slate-200/80 pt-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          <span>Hệ thống đối soát tự động PhoStore V1. Bảo mật SSL 256-bit.</span>
+          <span>Hệ thống đối soát tự động PhoStore V1 qua cổng thanh toán payOS VietQR.</span>
         </div>
         <div className="flex items-center gap-2">
           <span>Hỗ trợ kỹ thuật:</span>
