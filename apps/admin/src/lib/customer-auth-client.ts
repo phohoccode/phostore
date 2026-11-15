@@ -1,3 +1,9 @@
+import {
+  customerOrdersQueryCache,
+  customerPurchasesQueryCache,
+  checkoutPaymentCache,
+} from './query-cache';
+
 export interface CustomerSessionData {
   authenticated: boolean;
   customerId?: string;
@@ -50,7 +56,11 @@ async function resolveCsrfToken(provided?: string | null): Promise<string> {
   if (fromCookie) return fromCookie;
   const session = await fetchCustomerSession();
   if (session.csrfToken) return session.csrfToken;
-  throw new CustomerAuthError('CSRF_INVALID', 'Phiên làm việc thiếu mã bảo mật CSRF. Vui lòng tải lại trang.', 403);
+  throw new CustomerAuthError(
+    'CSRF_INVALID',
+    'Phiên làm việc thiếu mã bảo mật CSRF. Vui lòng tải lại trang.',
+    403,
+  );
 }
 
 interface CachedCustomerSession {
@@ -61,13 +71,29 @@ interface CachedCustomerSession {
 let inFlightSessionPromise: Promise<CustomerSessionData> | null = null;
 let memoryCachedSession: CachedCustomerSession | null = null;
 const CUSTOMER_SESSION_STALE_MS = 15_000;
+let authGeneration = 0;
+
+export function getCustomerAuthGeneration(): number {
+  return authGeneration;
+}
 
 export function invalidateCustomerSessionCache(): void {
+  authGeneration += 1;
   memoryCachedSession = null;
   inFlightSessionPromise = null;
+  customerOrdersQueryCache.clear();
+  customerPurchasesQueryCache.clear();
+  checkoutPaymentCache.clear();
 }
 
 export function setCustomerSessionCache(data: CustomerSessionData): void {
+  const previous = memoryCachedSession?.data;
+  if (
+    previous &&
+    (previous.customerId !== data.customerId || previous.csrfToken !== data.csrfToken)
+  ) {
+    invalidateCustomerSessionCache();
+  }
   memoryCachedSession = {
     data,
     timestamp: Date.now(),
@@ -96,15 +122,20 @@ export async function fetchCustomerSession(
   const force = options?.force === true;
 
   // 1. Return fresh cached session if not forced and within stale window
-  if (!force && memoryCachedSession && Date.now() - memoryCachedSession.timestamp < CUSTOMER_SESSION_STALE_MS) {
+  if (
+    !force &&
+    memoryCachedSession &&
+    Date.now() - memoryCachedSession.timestamp < CUSTOMER_SESSION_STALE_MS
+  ) {
     return memoryCachedSession.data;
   }
 
-  // 2. Return in-flight request if one is currently pending and not forced
-  if (!force && inFlightSessionPromise) {
+  // Force bypasses cached data, never an already running validation.
+  if (inFlightSessionPromise) {
     return inFlightSessionPromise;
   }
 
+  const generation = authGeneration;
   async function executeFetch(): Promise<CustomerSessionData> {
     try {
       const res = await fetch('/api/customer/auth/session', {
@@ -117,22 +148,24 @@ export async function fetchCustomerSession(
         signal: options?.signal,
       });
       const data = await handleResponse<CustomerSessionData>(res);
+      if (generation !== authGeneration) throw new DOMException('Session changed', 'AbortError');
       setCustomerSessionCache(data);
       return data;
     } catch (err) {
+      if (generation !== authGeneration) throw new DOMException('Session changed', 'AbortError');
       if (err instanceof CustomerAuthError) {
-        if (err.status === 401 || err.status === 403) {
+        if (generation === authGeneration && (err.status === 401 || err.status === 403)) {
           setCustomerSessionCache({ authenticated: false });
         }
         throw err;
       }
-      return { authenticated: false };
+      throw err;
     } finally {
-      inFlightSessionPromise = null;
+      if (inFlightSessionPromise === promise) inFlightSessionPromise = null;
     }
   }
 
-  const promise = executeFetch();
+  const promise = Promise.resolve().then(executeFetch);
   inFlightSessionPromise = promise;
   return promise;
 }
@@ -298,7 +331,10 @@ export async function getTelegramAuthStart(options?: {
  * The endpoint performs the Supabase-native Google redirect and owns the
  * short-lived PKCE cookie. The browser must navigate to the returned route.
  */
-export async function getGoogleAuthStart(options?: { next?: string; probe?: boolean }): Promise<{ available: boolean }> {
+export async function getGoogleAuthStart(options?: {
+  next?: string;
+  probe?: boolean;
+}): Promise<{ available: boolean }> {
   const params = new URLSearchParams();
   if (options?.next) params.set('next', options.next);
   if (options?.probe) params.set('probe', '1');
@@ -317,7 +353,10 @@ export function buildGoogleAuthStartUrl(next = '/account'): string {
   return `/api/customer/auth/google/start?${params.toString()}`;
 }
 
-export function buildTelegramAuthStartUrl(options?: { mode?: 'login' | 'link'; next?: string }): string {
+export function buildTelegramAuthStartUrl(options?: {
+  mode?: 'login' | 'link';
+  next?: string;
+}): string {
   const params = new URLSearchParams();
   if (options?.mode === 'link') params.set('mode', 'link');
   if (options?.next) params.set('next', options.next);
@@ -343,4 +382,3 @@ export async function createTelegramBotLink(
   });
   return handleResponse<{ botStartPayload: string; expiresAt: string; botUsername: string }>(res);
 }
-

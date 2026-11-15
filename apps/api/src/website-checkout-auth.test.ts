@@ -7,6 +7,48 @@ import { createApi } from './server.js';
 const productId = '00000000-0000-4000-8000-000000000001';
 const token = 'A'.repeat(24);
 
+test('website checkout fails closed when its customer verifier is not configured', async () => {
+  let called = false;
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    payments: {
+      publicWebsiteCheckoutEnabled: true,
+      checkout: async () => {
+        called = true;
+      },
+      websiteStatus: async () => {
+        called = true;
+      },
+    } as unknown as PaymentEngine,
+  });
+  try {
+    for (const input of [
+      {
+        method: 'POST' as const,
+        url: '/checkout',
+        payload: {
+          productToken: `p${'A'.repeat(18)}`,
+          checkoutKey: 'auth-disabled-checkout',
+          quantity: 1,
+        },
+      },
+      {
+        method: 'POST' as const,
+        url: '/checkout/quote',
+        payload: { items: [{ productId, quantity: 1 }] },
+      },
+      { method: 'GET' as const, url: `/checkout/${token}` },
+    ]) {
+      const response = await app.inject(input);
+      assert.equal(response.statusCode, 503);
+      assert.equal(response.json().error.code, 'CUSTOMER_AUTH_UNAVAILABLE');
+    }
+    assert.equal(called, false);
+  } finally {
+    await app.close();
+  }
+});
+
 test('website checkout routes require verified customer ownership and pass server identity', async () => {
   const calls: Array<{ operation: string; customerId: string }> = [];
   const ownerA = '00000000-0000-4000-8000-0000000000a1';
@@ -18,7 +60,17 @@ test('website checkout routes require verified customer ownership and pass serve
       calls.push({ operation: 'quote', customerId });
       return {
         currency: 'VND',
-        lines: [{ productId, title: 'Fixture', quantity: 2, unitPriceVnd: 1000, lineTotalVnd: 2000, availableStock: 3, version: 1 }],
+        lines: [
+          {
+            productId,
+            title: 'Fixture',
+            quantity: 2,
+            unitPriceVnd: 1000,
+            lineTotalVnd: 2000,
+            availableStock: 3,
+            version: 1,
+          },
+        ],
         totalVnd: 2000,
         quotedAt: new Date(0).toISOString(),
         expiresAt: new Date(30_000).toISOString(),
@@ -49,7 +101,13 @@ test('website checkout routes require verified customer ownership and pass serve
   });
   try {
     assert.equal(
-      (await app.inject({ method: 'POST', url: '/checkout/quote', payload: { items: [{ productId, quantity: 2 }] } })).statusCode,
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/checkout/quote',
+          payload: { items: [{ productId, quantity: 2 }] },
+        })
+      ).statusCode,
       401,
     );
     const quote = await app.inject({
@@ -68,8 +126,16 @@ test('website checkout routes require verified customer ownership and pass serve
     });
     assert.equal(checkout.statusCode, 200);
     assert.equal(checkout.json().data.token, token);
-    assert.equal((await app.inject({ url: `/checkout/${token}`, headers: { authorization: 'Bearer A' } })).statusCode, 200);
-    assert.equal((await app.inject({ url: `/checkout/${token}`, headers: { authorization: 'Bearer B' } })).statusCode, 404);
+    assert.equal(
+      (await app.inject({ url: `/checkout/${token}`, headers: { authorization: 'Bearer A' } }))
+        .statusCode,
+      200,
+    );
+    assert.equal(
+      (await app.inject({ url: `/checkout/${token}`, headers: { authorization: 'Bearer B' } }))
+        .statusCode,
+      404,
+    );
     assert.deepEqual(calls, [
       { operation: 'quote', customerId: ownerA },
       { operation: 'checkout', customerId: ownerA },

@@ -3,13 +3,29 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, CheckCircle2, ArrowRight, RotateCw } from 'lucide-react';
-import { registerCustomer, resendConfirmationEmail, CustomerAuthError } from '@/lib/customer-auth-client';
+import {
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  ArrowRight,
+  RotateCw,
+} from 'lucide-react';
+import {
+  registerCustomer,
+  resendConfirmationEmail,
+  CustomerAuthError,
+} from '@/lib/customer-auth-client';
+import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { GoogleLoginButton } from './google-login-button';
 import { TelegramLoginButton } from './telegram-login-button';
 
 export function RegisterForm() {
   const router = useRouter();
+  const { refreshSession } = useCustomerAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -76,6 +92,12 @@ export function RegisterForm() {
         setIsPendingVerification(true);
         setIsLoading(false);
       } else if (result.authenticated) {
+        if (!(await refreshSession({ force: true })).authenticated)
+          throw new CustomerAuthError(
+            'AUTH_PROVIDER_UNAVAILABLE',
+            'Không thể tải phiên đăng nhập. Vui lòng thử lại.',
+            503,
+          );
         // HTTP 201: Account immediately confirmed
         router.push('/account');
         router.refresh();
@@ -119,9 +141,7 @@ export function RegisterForm() {
         </div>
 
         <div className="space-y-2">
-          <h2 className="text-xl font-bold text-slate-900">
-            Kiểm tra email để xác nhận tài khoản
-          </h2>
+          <h2 className="text-xl font-bold text-slate-900">Kiểm tra email để xác nhận tài khoản</h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             Hệ thống đã gửi liên kết kích hoạt đến địa chỉ:
           </p>
@@ -238,9 +258,7 @@ export function RegisterForm() {
               }`}
             />
           </div>
-          {fieldErrors.email && (
-            <p className="mt-1 text-xs text-rose-600">{fieldErrors.email}</p>
-          )}
+          {fieldErrors.email && <p className="mt-1 text-xs text-rose-600">{fieldErrors.email}</p>}
         </div>
 
         {/* Password */}
@@ -262,7 +280,8 @@ export function RegisterForm() {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                if (fieldErrors.password)
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="Tối thiểu 8 ký tự"
               className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-10 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
@@ -308,7 +327,9 @@ export function RegisterForm() {
               }}
               placeholder="Nhập lại mật khẩu"
               className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-10 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
-                fieldErrors.confirmPassword ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200 bg-white'
+                fieldErrors.confirmPassword
+                  ? 'border-rose-300 bg-rose-50/30'
+                  : 'border-slate-200 bg-white'
               }`}
             />
             <button
@@ -345,11 +366,13 @@ export function RegisterForm() {
       {/* Footer link to Login */}
       <div className="text-center text-xs text-slate-500">
         Đã có tài khoản?{' '}
-        <Link href="/login" className="font-semibold text-brand-600 hover:text-brand-700 hover:underline">
+        <Link
+          href="/login"
+          className="font-semibold text-brand-600 hover:text-brand-700 hover:underline"
+        >
           Đăng nhập
         </Link>
       </div>
     </div>
   );
 }
-

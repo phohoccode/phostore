@@ -2,7 +2,7 @@ import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import { createHash } from 'node:crypto';
 
 export type CustomerIdentityProvider = 'SUPABASE' | 'GOOGLE' | 'TELEGRAM_OIDC' | 'TELEGRAM_BOT';
-export type CustomerAuthStateProvider = 'TELEGRAM_OIDC' | 'RECOVERY' | 'SIGNUP';
+export type CustomerAuthStateProvider = 'TELEGRAM_OIDC' | 'GOOGLE' | 'RECOVERY' | 'SIGNUP';
 
 export type CustomerIdentity = {
   id: string;
@@ -21,6 +21,7 @@ export type CustomerAuthSessionRecord = {
   refreshTokenCiphertext: string;
   csrfTokenHash: string;
   expiresAt: Date;
+  accessExpiresAt: Date;
   revokedAt: Date | null;
   createdAt: Date;
   lastSeenAt: Date;
@@ -32,6 +33,7 @@ export type CustomerAuthStateRecord = {
   codeVerifierCiphertext: string | null;
   nonceHash: string | null;
   customerId: string | null;
+  sessionHash: string | null;
   nextPath: string;
   expiresAt: Date;
   consumedAt: Date | null;
@@ -64,6 +66,7 @@ const session = (row: Row): CustomerAuthSessionRecord => ({
   refreshTokenCiphertext: String(row.refresh_token_ciphertext),
   csrfTokenHash: String(row.csrf_token_hash),
   expiresAt: new Date(row.expires_at),
+  accessExpiresAt: new Date(row.access_expires_at ?? row.created_at),
   revokedAt: row.revoked_at ? new Date(row.revoked_at) : null,
   createdAt: new Date(row.created_at),
   lastSeenAt: new Date(row.last_seen_at),
@@ -76,6 +79,7 @@ const state = (row: Row): CustomerAuthStateRecord => ({
     row.code_verifier_ciphertext == null ? null : String(row.code_verifier_ciphertext),
   nonceHash: row.nonce_hash == null ? null : String(row.nonce_hash),
   customerId: row.customer_id == null ? null : String(row.customer_id),
+  sessionHash: row.session_hash == null ? null : String(row.session_hash),
   nextPath: String(row.next_path),
   expiresAt: new Date(row.expires_at),
   consumedAt: row.consumed_at ? new Date(row.consumed_at) : null,
@@ -229,33 +233,8 @@ export class CustomerIdentityRepository {
               )
             ).rows[0]
           : undefined;
-      // Telegram OIDC `sub` is provider-controlled. Only use it as a Bot
-      // identity when the verified claim is already the exact numeric Bot ID;
-      // opaque subjects remain a separate identity until a two-sided link.
-      const botSubject =
-        input.provider === 'TELEGRAM_OIDC' && /^\d{1,30}$/.test(input.providerSubject ?? '')
-          ? input.providerSubject
-          : null;
-      const botRow =
-        botSubject
-          ? (
-              await client.query(
-                `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email
-                 FROM customer_identities i JOIN customers c ON c.id=i.customer_id
-                 WHERE i.provider='TELEGRAM_BOT' AND i.provider_subject=$1 FOR UPDATE OF i,c`,
-                [botSubject],
-              )
-            ).rows[0]
-          : undefined;
-      const botCustomer = botSubject
-        ? (
-            await client.query(
-              'SELECT id FROM customers WHERE telegram_user_id=$1 FOR UPDATE',
-              [botSubject],
-            )
-          ).rows[0]
-        : undefined;
-      const providerCustomerId = providerRow?.customer_id ?? botRow?.customer_id ?? botCustomer?.id;
+      // OIDC subjects are opaque, even when they contain only decimal digits.
+      const providerCustomerId = providerRow?.customer_id;
       if (
         supabaseRow &&
         providerCustomerId &&
@@ -268,19 +247,9 @@ export class CustomerIdentityRepository {
         !supabaseRow
       )
         throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
-      if (
-        input.provider === 'TELEGRAM_OIDC' &&
-        providerRow &&
-        (botRow || botCustomer) &&
-        String(providerRow.customer_id) !==
-          String(botRow?.customer_id ?? botCustomer?.id)
-      )
-        throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
       const customerId = String(
         supabaseRow?.customer_id ??
           providerRow?.customer_id ??
-          botRow?.customer_id ??
-          botCustomer?.id ??
           (
             await client.query('INSERT INTO customers(email) VALUES($1) RETURNING id', [
               normalizedEmail,
@@ -292,12 +261,6 @@ export class CustomerIdentityRepository {
           customerId,
           normalizedEmail,
         ]);
-      if (input.provider === 'TELEGRAM_OIDC' && botSubject && botCustomer && !botRow)
-        await client.query(
-          `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at)
-           VALUES($1,'TELEGRAM_BOT',$2,now()) ON CONFLICT(provider,provider_subject) DO NOTHING`,
-          [customerId, botSubject],
-        );
       const supabase = supabaseRow
         ? identity(supabaseRow)
         : identity(
@@ -485,10 +448,11 @@ export class CustomerIdentityRepository {
     refreshTokenCiphertext: string;
     csrfTokenHash: string;
     expiresAt: Date;
+    accessExpiresAt?: Date;
   }): Promise<void> {
     await this.pool.query(
-      `INSERT INTO customer_auth_sessions(session_hash,customer_id,auth_subject,access_token_ciphertext,refresh_token_ciphertext,csrf_token_hash,expires_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7)`,
+      `INSERT INTO customer_auth_sessions(session_hash,customer_id,auth_subject,access_token_ciphertext,refresh_token_ciphertext,csrf_token_hash,expires_at,access_expires_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
       [
         record.sessionHash,
         record.customerId,
@@ -497,6 +461,7 @@ export class CustomerIdentityRepository {
         record.refreshTokenCiphertext,
         record.csrfTokenHash,
         record.expiresAt,
+        record.accessExpiresAt ?? new Date(0),
       ],
     );
   }
@@ -510,17 +475,62 @@ export class CustomerIdentityRepository {
     return row ? session(row) : null;
   }
 
-  async touchSession(
+  /** Serialize token rotation across processes. Always reread after acquiring
+   * the row lock, and never extend/revive a revoked or absolutely expired session. */
+  async refreshSession(
     sessionHash: string,
-    expiresAt: Date,
-    accessTokenCiphertext: string,
-    refreshTokenCiphertext: string,
-  ): Promise<void> {
-    await this.pool.query(
-      `UPDATE customer_auth_sessions SET expires_at=$2,access_token_ciphertext=$3,refresh_token_ciphertext=$4,last_seen_at=now()
-       WHERE session_hash=$1 AND revoked_at IS NULL`,
-      [sessionHash, expiresAt, accessTokenCiphertext, refreshTokenCiphertext],
-    );
+    refresh: (current: CustomerAuthSessionRecord) => Promise<{
+      accessTokenCiphertext: string;
+      refreshTokenCiphertext: string;
+      accessExpiresAt: Date;
+    } | null>,
+  ): Promise<CustomerAuthSessionRecord | null> {
+    return this.tx(async (client) => {
+      const row = (
+        await client.query(
+          'SELECT * FROM customer_auth_sessions WHERE session_hash=$1 FOR UPDATE',
+          [sessionHash],
+        )
+      ).rows[0];
+      if (!row || row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) return null;
+      const current = session(row);
+      if (current.accessExpiresAt.getTime() > Date.now() + 60_000) return current;
+      const next = await refresh(current);
+      if (!next) {
+        await client.query(
+          'UPDATE customer_auth_sessions SET revoked_at=clock_timestamp() WHERE session_hash=$1',
+          [sessionHash],
+        );
+        return null;
+      }
+      const updated = (
+        await client.query(
+          `UPDATE customer_auth_sessions SET access_token_ciphertext=$2,refresh_token_ciphertext=$3,
+         access_expires_at=$4,last_seen_at=clock_timestamp()
+         WHERE session_hash=$1 AND revoked_at IS NULL AND expires_at>clock_timestamp() RETURNING *`,
+          [
+            sessionHash,
+            next.accessTokenCiphertext,
+            next.refreshTokenCiphertext,
+            next.accessExpiresAt,
+          ],
+        )
+      ).rows[0];
+      return updated ? session(updated) : null;
+    });
+  }
+
+  /** Bounded maintenance; retain expired auth material for seven days only. */
+  async cleanupExpiredAuthData(): Promise<void> {
+    for (const [table, cutoff] of [
+      ['customer_auth_sessions', "expires_at < now()-interval '7 days'"],
+      ['customer_auth_states', "expires_at < now()-interval '7 days'"],
+      ['customer_identity_link_challenges', "expires_at < now()-interval '7 days'"],
+      ['customer_access_rates', "window_start < now()-interval '1 day'"],
+    ]) {
+      await this.pool.query(`DELETE FROM ${table} WHERE ctid IN
+        (SELECT ctid FROM ${table} WHERE ${cutoff} LIMIT 1000 FOR UPDATE SKIP LOCKED)`);
+    }
   }
 
   async revokeSession(sessionHash: string): Promise<void> {
@@ -551,12 +561,13 @@ export class CustomerIdentityRepository {
     codeVerifierCiphertext: string | null;
     nonceHash: string | null;
     customerId?: string | null;
+    sessionHash?: string | null;
     nextPath: string;
     expiresAt: Date;
   }): Promise<void> {
     await this.pool.query(
-      `INSERT INTO customer_auth_states(state_hash,provider,code_verifier_ciphertext,nonce_hash,customer_id,next_path,expires_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7)`,
+      `INSERT INTO customer_auth_states(state_hash,provider,code_verifier_ciphertext,nonce_hash,customer_id,next_path,expires_at,session_hash)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
       [
         record.stateHash,
         record.provider,
@@ -565,6 +576,7 @@ export class CustomerIdentityRepository {
         record.customerId ?? null,
         record.nextPath,
         record.expiresAt,
+        record.sessionHash ?? null,
       ],
     );
   }
@@ -573,7 +585,7 @@ export class CustomerIdentityRepository {
     return this.tx(async (client) => {
       const row = (
         await client.query(
-          `UPDATE customer_auth_states SET consumed_at=now() WHERE state_hash=$1 AND consumed_at IS NULL AND expires_at>now()
+          `UPDATE customer_auth_states SET consumed_at=clock_timestamp() WHERE state_hash=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp()
            RETURNING *`,
           [stateHash],
         )
@@ -665,15 +677,30 @@ export class CustomerIdentityRepository {
             [customerId, botOwner.id],
           )
         ).rows[0]!;
-        if (guard.has_history || guard.web_accounts !== 1 || guard.web_has_bot || guard.bot_has_web || botOwner.email)
+        if (
+          guard.has_history ||
+          guard.web_accounts !== 1 ||
+          guard.web_has_bot ||
+          guard.bot_has_web ||
+          botOwner.email
+        )
           throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
         const sourceId = customerId;
         customerId = String(botOwner.id);
-        await client.query('UPDATE customer_identities SET customer_id=$2 WHERE customer_id=$1', [sourceId, customerId]);
-        await client.query('UPDATE customer_auth_sessions SET customer_id=$2 WHERE customer_id=$1', [sourceId, customerId]);
+        await client.query('UPDATE customer_identities SET customer_id=$2 WHERE customer_id=$1', [
+          sourceId,
+          customerId,
+        ]);
+        await client.query(
+          'UPDATE customer_auth_sessions SET customer_id=$2 WHERE customer_id=$1',
+          [sourceId, customerId],
+        );
         // Outstanding OAuth/link transactions still name the old empty profile.
         // Invalidate them instead of allowing a delayed callback to split it again.
-        await client.query('UPDATE customer_auth_states SET consumed_at=now() WHERE customer_id=$1 AND consumed_at IS NULL', [sourceId]);
+        await client.query(
+          'UPDATE customer_auth_states SET consumed_at=now() WHERE customer_id=$1 AND consumed_at IS NULL',
+          [sourceId],
+        );
         await client.query(
           'UPDATE customer_identity_link_challenges SET expires_at=LEAST(expires_at,now()) WHERE customer_id=$1 AND consumed_at IS NULL',
           [sourceId],

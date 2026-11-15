@@ -18,9 +18,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import {
-  fetchCustomerOverview,
-  fetchCustomerOrders,
-  fetchCustomerMe,
+  fetchCustomerDashboard,
   formatVnd,
   formatDateTime,
   getOrderStatusBadgeStyle,
@@ -46,56 +44,30 @@ export function AccountOverview() {
   const loadData = useCallback(() => {
     let active = true;
 
-    // Load profile
-    fetchCustomerMe()
-      .then((data) => {
-        if (active) {
-          setProfile(data);
-          setIsLoading(false);
-        }
-      })
-      .catch(() => {
-        if (active) setIsLoading(false);
-      });
-
-    // Load overview KPIs
     setIsOverviewLoading(true);
-    setOverviewError(null);
-    fetchCustomerOverview()
-      .then((data) => {
-        if (active) {
-          setOverview(data);
-          setIsOverviewLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setOverviewError(
-            err instanceof Error ? err.message : 'Không thể tải số liệu tổng quan lúc này.',
-          );
-          setIsOverviewLoading(false);
-        }
-      });
-
-    // Load recent 5 orders
     setIsOrdersLoading(true);
+    setOverviewError(null);
     setOrdersError(null);
-    fetchCustomerOrders({ page: 1, limit: 5 })
-      .then((res) => {
-        if (active) {
-          setRecentOrders(res.items);
-          setIsOrdersLoading(false);
-        }
+    fetchCustomerDashboard()
+      .then((data) => {
+        if (!active) return;
+        setProfile(data.profile);
+        setOverview(data.overview);
+        setRecentOrders(data.orders.items);
       })
       .catch((err) => {
-        if (active) {
-          setOrdersError(
-            err instanceof Error ? err.message : 'Không thể tải danh sách đơn hàng gần đây.',
-          );
-          setIsOrdersLoading(false);
-        }
+        if (!active) return;
+        const message =
+          err instanceof Error ? err.message : 'Không thể tải dữ liệu tài khoản lúc này.';
+        setOverviewError(message);
+        setOrdersError(message);
+      })
+      .finally(() => {
+        if (!active) return;
+        setIsLoading(false);
+        setIsOverviewLoading(false);
+        setIsOrdersLoading(false);
       });
-
     return () => {
       active = false;
     };

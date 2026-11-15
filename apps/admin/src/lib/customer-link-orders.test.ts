@@ -100,6 +100,7 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
   // A real, encrypted Customer Auth session for a different customer, in the same cookie jar.
   const established = NextResponse.json({});
   const webSession = await createCustomerSession(established, {
+    expires_in: 3600,
     access_token: 'synthetic-access',
     refresh_token: 'synthetic-refresh',
     user: {

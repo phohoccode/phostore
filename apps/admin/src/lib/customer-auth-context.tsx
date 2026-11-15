@@ -14,15 +14,12 @@ import {
   logoutCustomer,
   invalidateCustomerSessionCache,
   getCachedCustomerSession,
+  setCustomerSessionCache,
   type CustomerSessionData,
 } from './customer-auth-client';
 
 export type CustomerAuthStatus =
-  | 'initial_loading'
-  | 'authenticated'
-  | 'unauthenticated'
-  | 'validating'
-  | 'error';
+  'initial_loading' | 'authenticated' | 'unauthenticated' | 'validating' | 'error';
 
 export interface CustomerAuthContextType {
   session: CustomerSessionData | null;
@@ -93,10 +90,12 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   const [isValidating, setIsValidating] = useState<boolean>(false);
   const isMountedRef = useRef(true);
   const sessionRef = useRef(session);
+  const refreshIdRef = useRef(0);
   sessionRef.current = session;
 
   const refreshSession = useCallback(
     async (options?: { force?: boolean }): Promise<CustomerSessionData> => {
+      const refreshId = ++refreshIdRef.current;
       const hasExistingSession = sessionRef.current !== null;
 
       if (hasExistingSession) {
@@ -108,14 +107,19 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
 
       try {
         const data = await fetchCustomerSession({ force: options?.force });
-        if (!isMountedRef.current) return data;
+        if (!isMountedRef.current || refreshId !== refreshIdRef.current) return data;
 
         setSession(data);
         setStatus(data.authenticated ? 'authenticated' : 'unauthenticated');
         persistSessionSnapshot(data);
         return data;
       } catch (err: unknown) {
-        if (!isMountedRef.current) return { authenticated: false };
+        if (
+          !isMountedRef.current ||
+          refreshId !== refreshIdRef.current ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        )
+          return { authenticated: false };
 
         // Server confirmed unauthenticated (401 or 403)
         if (
@@ -143,7 +147,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
         setStatus('unauthenticated');
         return unauth;
       } finally {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && refreshId === refreshIdRef.current) {
           setIsValidating(false);
         }
       }
@@ -152,8 +156,13 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   );
 
   const logout = useCallback(async () => {
+    ++refreshIdRef.current;
+    const csrf = sessionRef.current?.csrfToken;
+    setSession({ authenticated: false });
+    persistSessionSnapshot(null);
+    setStatus('unauthenticated');
     try {
-      await logoutCustomer(sessionRef.current?.csrfToken);
+      await logoutCustomer(csrf);
     } finally {
       invalidateCustomerSessionCache();
       persistSessionSnapshot(null);
@@ -165,6 +174,8 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   }, []);
 
   const updateSessionSnapshot = useCallback((data: CustomerSessionData) => {
+    ++refreshIdRef.current;
+    setCustomerSessionCache(data);
     persistSessionSnapshot(data);
     setSession(data);
     setStatus(data.authenticated ? 'authenticated' : 'unauthenticated');
@@ -184,7 +195,7 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
     if (typeof window === 'undefined') return;
 
     const handleFocus = () => {
-      void refreshSession();
+      void refreshSession({ force: true });
     };
 
     const handleOnline = () => {
@@ -215,7 +226,11 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
 
   return (
     <CustomerAuthContext.Provider value={value}>
-      {children}
+      <React.Fragment
+        key={`${session?.customerId || 'anonymous'}:${session?.csrfToken || 'unverified'}`}
+      >
+        {children}
+      </React.Fragment>
     </CustomerAuthContext.Provider>
   );
 }

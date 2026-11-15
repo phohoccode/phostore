@@ -123,7 +123,17 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
       now: () => now,
     },
   );
-  const app = createApi({ logger: pino({ level: 'silent' }), payments });
+  const websiteOwner = (await db.pool.query('INSERT INTO customers DEFAULT VALUES RETURNING id'))
+    .rows[0].id as string;
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    payments,
+    verifyCustomer: async () => ({
+      customerId: websiteOwner,
+      subject: 'quantity-test',
+      email: null,
+    }),
+  });
   const checkout = (checkoutKey: string, quantity: unknown, extra = {}) =>
     app.inject({
       method: 'POST',
@@ -253,7 +263,12 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
     );
     assert.equal((await payments.websiteStatus(views[2]!.token)).status, 'PAID');
     assert.equal(
-      (await payments.cancel(views[0]!.token, websiteCheckoutOwner('website-quantity-1'))).status,
+      (
+        await payments.cancel(
+          views[0]!.token,
+          websiteCheckoutOwner(`${websiteOwner}:website-quantity-1`),
+        )
+      ).status,
       'CANCELED',
     );
     now = new Date(now.getTime() + 901000);

@@ -18,7 +18,7 @@
 - Customer SQL predicates use the verified identity's `customer_id`; no query accepts a customer selector from the client.
 - Pagination is bounded (`limit <= 100`) and ordered by `created_at DESC, id DESC`.
 - Delivery access checks retained ZIP escrow and acknowledged delivery parts without exposing encrypted payloads. The POST download path now reuses the same checks for canonical Customer sessions and legacy Telegram link sessions.
-- Telegram OIDC identity provisioning resolves an exact numeric verified `sub` to an existing `TELEGRAM_BOT` owner and rejects a second Supabase subject with `ACCOUNT_MERGE_REVIEW_REQUIRED`; isolated database test covers this mapping.
+- Telegram OIDC identity provisioning keeps `sub` opaque and separate from `TELEGRAM_BOT`; only the explicit verified Bot challenge can link them. A second Supabase subject for an already claimed provider identity returns `ACCOUNT_MERGE_REVIEW_REQUIRED`; isolated database tests cover this policy.
 - Regression coverage also verifies a post-0038 customer with only `telegram_user_id` is mapped on first OIDC login and remains idempotent on repeat login.
 
 ## Current gate

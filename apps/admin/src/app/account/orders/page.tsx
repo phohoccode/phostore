@@ -33,6 +33,9 @@ import {
   type CustomerConnectionsData,
 } from '@/lib/customer-dashboard-client';
 import { customerOrdersQueryCache, createQueryKey } from '@/lib/query-cache';
+import { useCustomerAuth } from '@/lib/customer-auth-context';
+import { getCustomerAuthGeneration } from '@/lib/customer-auth-client';
+import { OrdersListSkeleton } from '@/components/customer-auth/account-skeletons';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Tất cả trạng thái' },
@@ -47,7 +50,16 @@ const STATUS_OPTIONS = [
 ];
 
 export default function CustomerOrdersPage() {
+  const { session } = useCustomerAuth();
+  if (!session?.authenticated || !session.customerId || !session.csrfToken)
+    return <OrdersListSkeleton />;
+  const scope = `${session.customerId}:${session.csrfToken}`;
+  return <CustomerOrdersContent key={scope} scope={scope} />;
+}
+
+function CustomerOrdersContent({ scope }: { scope: string }) {
   const initialKey = createQueryKey('customer_orders', {
+    scope,
     page: 1,
     limit: 10,
   });
@@ -128,6 +140,7 @@ export default function CustomerOrdersPage() {
     setSelectedChannel(channel);
     setPage(1);
     const nextKey = createQueryKey('customer_orders', {
+      scope,
       page: 1,
       limit,
       channel: channel !== 'ALL' ? channel : undefined,
@@ -145,7 +158,9 @@ export default function CustomerOrdersPage() {
   const loadOrders = useCallback(
     async (targetPage: number, options?: { forceRefresh?: boolean }) => {
       const currentRequestId = ++orderRequestIdRef.current;
+      const generation = getCustomerAuthGeneration();
       const queryKey = createQueryKey('customer_orders', {
+        scope,
         page: targetPage,
         limit,
         channel: selectedChannel !== 'ALL' ? selectedChannel : undefined,
@@ -180,7 +195,11 @@ export default function CustomerOrdersPage() {
         }
 
         const data = await fetchCustomerOrders(filters);
-        if (currentRequestId !== orderRequestIdRef.current) return;
+        if (
+          currentRequestId !== orderRequestIdRef.current ||
+          generation !== getCustomerAuthGeneration()
+        )
+          return;
 
         customerOrdersQueryCache.set(queryKey, data.items, data.total);
         setItems(data.items);
@@ -189,7 +208,11 @@ export default function CustomerOrdersPage() {
         setHasNext(data.hasNext);
         setIsLoading(false);
       } catch (err) {
-        if (currentRequestId !== orderRequestIdRef.current) return;
+        if (
+          currentRequestId !== orderRequestIdRef.current ||
+          generation !== getCustomerAuthGeneration()
+        )
+          return;
         setError(
           err instanceof Error
             ? err.message
@@ -202,7 +225,7 @@ export default function CustomerOrdersPage() {
         }
       }
     },
-    [limit, selectedChannel, selectedStatus],
+    [limit, selectedChannel, selectedStatus, scope],
   );
 
   useEffect(() => {

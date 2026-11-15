@@ -5,15 +5,20 @@ import {
   completeRecovery,
   completeSignup,
   completeTelegramLogin,
-  getCustomerSession,
+  consumeCustomerOAuthCallback,
+  customerOAuthCookieName,
   GOOGLE_PKCE_COOKIE,
   TELEGRAM_PKCE_COOKIE,
 } from '@/lib/server/customer-auth';
 import { customerRedirectUrl } from '@/lib/server/customer-web-url';
 export const dynamic = 'force-dynamic';
 
-function clearPkceCookies(response: NextResponse): void {
-  for (const name of [GOOGLE_PKCE_COOKIE, TELEGRAM_PKCE_COOKIE]) {
+function clearPkceCookies(response: NextResponse, transactionCookie?: string): void {
+  for (const name of [
+    GOOGLE_PKCE_COOKIE,
+    TELEGRAM_PKCE_COOKIE,
+    ...(transactionCookie ? [transactionCookie] : []),
+  ]) {
     response.cookies.set(name, '', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -24,59 +29,66 @@ function clearPkceCookies(response: NextResponse): void {
   }
 }
 
+function redirectWithCookies(url: URL, source: NextResponse): NextResponse {
+  const redirect = NextResponse.redirect(url);
+  // Copy each cookie explicitly: forwarding a combined Set-Cookie header can
+  // drop all but the first cookie in adapters that parse Headers as one value.
+  for (const cookie of source.cookies.getAll()) redirect.cookies.set(cookie);
+  redirect.headers.set('Cache-Control', 'no-store, private');
+  return redirect;
+}
+
 export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(
     customerRedirectUrl('/login?error=AUTH_CALLBACK_INVALID', request.url),
   );
+  let transactionCookie: string | undefined;
   try {
     if (request.nextUrl.searchParams.get('error')) throw new Error('AUTH_STATE_INVALID');
     const state = request.nextUrl.searchParams.get('state') || '';
     const code = request.nextUrl.searchParams.get('code') || '';
     const provider =
       request.nextUrl.searchParams.get('provider') || request.nextUrl.searchParams.get('type');
-    const googleVerifier = request.cookies.get(GOOGLE_PKCE_COOKIE)?.value || null;
-    const telegramVerifier = request.cookies.get(TELEGRAM_PKCE_COOKIE)?.value || null;
+    const appState = request.nextUrl.searchParams.get('app_state') || '';
+    if (provider === 'google' || provider === 'telegram' || provider === 'custom:telegram')
+      transactionCookie = customerOAuthCookieName(
+        provider === 'google' ? 'GOOGLE' : 'TELEGRAM_OIDC',
+        appState,
+      );
+    const verifier = transactionCookie
+      ? request.cookies.get(transactionCookie)?.value || null
+      : null;
     let next: string;
     if (provider === 'recovery') next = await completeRecovery(state, code, response);
     else if (provider === 'signup') next = await completeSignup(state, code, response);
-    else if (
-      provider === 'google' ||
-      (!provider && googleVerifier && !telegramVerifier)
-    ) {
-      next = await completeGoogleLogin(
-        code,
-        googleVerifier,
-        response,
-        request.nextUrl.searchParams.get('next') || '/account',
+    else if (provider === 'google') {
+      const transaction = await consumeCustomerOAuthCallback(request, appState, 'GOOGLE', verifier);
+      next = await completeGoogleLogin(code, verifier, response, transaction.nextPath);
+    } else if (provider === 'telegram' || provider === 'custom:telegram') {
+      const transaction = await consumeCustomerOAuthCallback(
+        request,
+        appState,
+        'TELEGRAM_OIDC',
+        verifier,
       );
-    } else if (!provider && googleVerifier && telegramVerifier) {
-      // Without the explicit marker, two active PKCE cookies are ambiguous;
-      // fail closed instead of exchanging a code with the wrong verifier.
-      throw new Error('AUTH_STATE_INVALID');
-    } else if (!provider || provider === 'telegram' || provider === 'custom:telegram') {
-      const linkSession =
-        request.nextUrl.searchParams.get('mode') === 'link'
-          ? await getCustomerSession(request)
-          : null;
-      if (request.nextUrl.searchParams.get('mode') === 'link' && !linkSession)
-        throw new Error('SESSION_EXPIRED');
       next = await completeTelegramLogin(
         code,
-        telegramVerifier,
+        verifier,
         response,
-        request.nextUrl.searchParams.get('next') || '/account',
-        linkSession?.customerId,
+        transaction.nextPath,
+        transaction.customerId,
       );
     } else {
       throw new Error('AUTH_STATE_INVALID');
     }
-    return NextResponse.redirect(customerRedirectUrl(next, request.url), { headers: response.headers });
+    clearPkceCookies(response, transactionCookie);
+    return redirectWithCookies(customerRedirectUrl(next, request.url), response);
   } catch (error) {
     const mapped = authErrorResponse(error);
-    clearPkceCookies(response);
-    return NextResponse.redirect(
+    clearPkceCookies(response, transactionCookie);
+    return redirectWithCookies(
       customerRedirectUrl(`/login?error=${encodeURIComponent(mapped.code)}`, request.url),
-      { headers: response.headers },
+      response,
     );
   }
 }

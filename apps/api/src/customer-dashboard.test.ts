@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { encryptUtf8 } from '@sumistore/security';
 import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
+import { customerOrderState } from '@sumistore/contracts';
 import { createApi } from './server.js';
 import {
   CustomerDashboardError,
@@ -78,7 +79,7 @@ test('customer dashboard resolves ownership, filters pages, and hides another cu
       true,
     );
     const list = await app.inject({
-      url: '/customer/orders?page=1&limit=1&channel=WEBSITE&status=PAID',
+      url: '/customer/orders?page=1&limit=1&channel=WEBSITE&status=DELIVERED',
       headers,
     });
     assert.equal(list.statusCode, 200);
@@ -99,6 +100,16 @@ test('customer dashboard resolves ownership, filters pages, and hides another cu
     const overview = await app.inject({ url: '/customer/overview', headers });
     assert.equal(overview.json().data.orderCount, 3);
     assert.equal(overview.json().data.pendingOrderCount, 1);
+    const dashboard = await app.inject({ url: '/customer/dashboard', headers });
+    assert.equal(dashboard.statusCode, 200);
+    assert.equal(dashboard.json().data.profile.customerId, owner);
+    assert.equal(dashboard.json().data.overview.orderCount, 3);
+    assert.equal(dashboard.json().data.orders.total, 3);
+    assert(
+      dashboard
+        .json()
+        .data.orders.items.every((item: { publicCode: string }) => item.publicCode !== otherCode),
+    );
     const detail = await app.inject({
       url: `/customer/orders/${encodeURIComponent(ownedCode)}`,
       headers,
@@ -155,6 +166,62 @@ test('paid purchased order with delivery pending is projected as awaiting delive
   assert.equal(delivery?.fulfillmentState, 'NOT_READY');
 });
 
+test('public filters, counts and pagination match the displayed state for all lifecycle combinations', async () => {
+  const customerId = randomUUID();
+  await db.pool.query('INSERT INTO customers(id) VALUES($1)', [customerId]);
+  const expected = new Map<string, string[]>();
+  const combinations = [
+    ['PENDING_PAYMENT', 'NOT_QUEUED', 'NOT_READY'],
+    ['PAID', 'NOT_QUEUED', 'NOT_READY'],
+    ['PAID', 'PURCHASED', 'NOT_READY'],
+    ['PAID', 'PURCHASED', 'DELIVERED'],
+    ['PAID', 'PURCHASED', 'DELIVERY_FAILED'],
+    ['PAID', 'PURCHASE_FAILED', 'NOT_READY'],
+    ['PAYMENT_EXPIRED', 'NOT_QUEUED', 'NOT_READY'],
+    ['PAYMENT_MISMATCH', 'NOT_QUEUED', 'NOT_READY'],
+    ['PAYMENT_RECONCILING', 'NOT_QUEUED', 'NOT_READY'],
+    ['PAYMENT_CANCELING', 'NOT_QUEUED', 'NOT_READY'],
+    ['PAYMENT_CANCELED', 'NOT_QUEUED', 'NOT_READY'],
+  ] as const;
+  for (const [payment, purchase, fulfillment] of combinations) {
+    const code = randomUUID();
+    await db.pool.query(
+      `INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,
+          payment_state,purchase_state,fulfillment_state,sales_channel,canceled_at)
+          VALUES($1,$2,1,1000,$3,$4,$5,'WEBSITE',CASE WHEN $3='PAYMENT_CANCELED' THEN now() ELSE NULL END)`,
+      [code, customerId, payment, purchase, fulfillment],
+    );
+    const state = customerOrderState({
+      payment_state: payment,
+      purchase_state: purchase,
+      fulfillment_state: fulfillment,
+    });
+    expected.set(state, [...(expected.get(state) || []), code]);
+  }
+  const dashboard = createCustomerDashboard(db.pool);
+  for (const [state, codes] of expected) {
+    const result = (await dashboard.listOrders(customerId, {
+      page: 1,
+      limit: 100,
+      status: state,
+    })) as { items: { publicCode: string; state: string }[]; total: number; hasNext: boolean };
+    assert.equal(result.total, codes.length, state);
+    assert.equal(result.hasNext, false, state);
+    assert(
+      result.items.every((item) => item.state === state),
+      state,
+    );
+    assert.deepEqual(result.items.map((item) => item.publicCode).sort(), codes.sort(), state);
+  }
+  const beyond = await dashboard.listOrders(customerId, {
+    page: 1000,
+    limit: 10,
+    status: 'ATTENTION',
+  });
+  assert.deepEqual(beyond.items, []);
+  assert.equal(beyond.total, expected.get('ATTENTION')?.length);
+});
+
 test('customer routes reject missing authentication before querying customer data', async () => {
   const app = createApi({
     logger: pino({ level: 'silent' }),
@@ -165,6 +232,7 @@ test('customer routes reject missing authentication before querying customer dat
     for (const url of [
       '/customer/me',
       '/customer/overview',
+      '/customer/dashboard',
       '/customer/orders',
       '/customer/connections',
     ])

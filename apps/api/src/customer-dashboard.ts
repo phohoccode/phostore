@@ -53,6 +53,18 @@ const PUBLIC_STATES = new Set<CustomerOrder['state']>([
   'ATTENTION',
 ]);
 
+// Same precedence as customerOrderState/paymentState. One expression serves
+// both filtering and the returned projection, including legacy canceled intents.
+const PUBLIC_STATE_SQL = `CASE
+  WHEN o.payment_state='PAYMENT_CANCELED' OR (o.payment_state<>'PAID' AND i.status='CANCELED') THEN 'CANCELED'
+  WHEN o.payment_state='PAYMENT_CANCELING' THEN 'CANCELING'
+  WHEN o.payment_state='PAYMENT_EXPIRED' THEN 'EXPIRED'
+  WHEN o.payment_state NOT IN ('PAID','PENDING_PAYMENT') THEN 'ATTENTION'
+  WHEN o.fulfillment_state='DELIVERED' THEN 'DELIVERED'
+  WHEN o.payment_state='PENDING_PAYMENT' THEN 'PENDING_PAYMENT'
+  WHEN o.purchase_state IN ('PURCHASE_FAILED','RECONCILING') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') THEN 'ATTENTION'
+  WHEN o.purchase_state='NOT_QUEUED' THEN 'PAID'
+  ELSE 'PROCESSING' END`;
 export type CustomerOrderFilters = {
   page: number;
   limit: number;
@@ -104,6 +116,7 @@ function iso(value: unknown): string {
 }
 
 function publicStatus(row: Row): CustomerOrder['state'] {
+  if (row.public_state) return String(row.public_state) as CustomerOrder['state'];
   const paymentState = customerOrderPaymentState(
     String(row.payment_state),
     row.intent_status == null ? undefined : String(row.intent_status),
@@ -262,54 +275,43 @@ export function createCustomerDashboard(
         const status = filters.status;
         if (!RAW_STATES.has(status) && !PUBLIC_STATES.has(status as CustomerOrder['state']))
           throw new Error('CUSTOMER_STATUS_INVALID');
-        if (RAW_STATES.has(status)) {
+        if (PUBLIC_STATES.has(status as CustomerOrder['state'])) {
+          values.push(status);
+          where.push(`(${PUBLIC_STATE_SQL})=$${values.length}`);
+        } else {
           values.push(status);
           where.push(
             `($${values.length} IN (o.payment_state,o.purchase_state,o.fulfillment_state))`,
           );
-        } else if (status === 'DELIVERED') where.push(`o.fulfillment_state='DELIVERED'`);
-        else if (status === 'PENDING_PAYMENT') where.push(`o.payment_state='PENDING_PAYMENT'`);
-        else if (status === 'EXPIRED') where.push(`o.payment_state='PAYMENT_EXPIRED'`);
-        else if (status === 'CANCELED')
-          where.push(`(o.payment_state='PAYMENT_CANCELED' OR i.status='CANCELED')`);
-        else if (status === 'CANCELING') where.push(`o.payment_state='PAYMENT_CANCELING'`);
-        else if (status === 'PAID')
-          where.push(`o.payment_state='PAID' AND o.purchase_state='NOT_QUEUED'`);
-        else if (status === 'PROCESSING')
-          where.push(
-            `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED' AND o.purchase_state NOT IN ('NOT_QUEUED','PURCHASE_FAILED','RECONCILING')`,
-          );
-        else where.push('FALSE');
+        }
       }
       const offset = (filters.page - 1) * filters.limit;
-      const count = (
-        await pool.query(
-          `SELECT count(*)::int AS total FROM orders o
-             LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
-           WHERE ${where.join(' AND ')}`,
-          values,
-        )
-      ).rows[0] as Row;
       const pageValues = [...values, filters.limit + 1, offset];
-      const rows = (
+      const result = (
         await pool.query(
-          `SELECT o.public_code,o.product_title_snapshot,o.quantity,o.sale_price_snapshot_vnd,
+          `SELECT (SELECT count(*)::int FROM orders o
+                    LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
+                    WHERE ${where.join(' AND ')}) AS total,
+           (SELECT COALESCE(json_agg(page),'[]'::json) FROM (
+           SELECT o.public_code,o.product_title_snapshot,o.quantity,o.sale_price_snapshot_vnd,
                   o.total_snapshot_vnd,(o.quantity*o.sale_price_snapshot_vnd) AS total_amount,
                   o.payment_state,o.purchase_state,o.fulfillment_state,o.sales_channel,o.created_at,
-                  i.status AS intent_status
+                  i.status AS intent_status,(${PUBLIC_STATE_SQL}) AS public_state
            FROM orders o
            LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
            WHERE ${where.join(' AND ')}
-           ORDER BY o.created_at DESC,o.id DESC LIMIT $${pageValues.length - 1} OFFSET $${pageValues.length}`,
+           ORDER BY o.created_at DESC,o.id DESC LIMIT $${pageValues.length - 1} OFFSET $${pageValues.length}
+           ) page) AS items`,
           pageValues,
         )
-      ).rows as Row[];
+      ).rows[0] as Row;
+      const rows = result.items as Row[];
       const hasNext = rows.length > filters.limit;
       return {
         items: rows.slice(0, filters.limit).map(orderDto),
         page: filters.page,
         limit: filters.limit,
-        total: asNumber(count.total),
+        total: asNumber(result.total),
         hasNext,
       };
     },

@@ -220,7 +220,8 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         })
       : undefined);
   const customerDashboard =
-    options.customerDashboard ?? (pool ? createCustomerDashboard(pool, options.payments) : undefined);
+    options.customerDashboard ??
+    (pool ? createCustomerDashboard(pool, options.payments) : undefined);
   const databaseCheck =
     options.checkDatabase ??
     (pool
@@ -353,7 +354,12 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     request: FastifyRequest,
     reply: FastifyReply,
   ): Promise<CustomerIdentity | null> => {
-    if (!options.verifyCustomer) return null;
+    if (!options.verifyCustomer) {
+      await reply
+        .code(503)
+        .send({ error: { code: 'CUSTOMER_AUTH_UNAVAILABLE' }, requestId: request.id });
+      return null;
+    }
     const identity = await options.verifyCustomer(request);
     if (identity && 'denied' in identity) {
       await reply.code(identity.denied === 'UNAVAILABLE' ? 503 : 403).send({
@@ -423,6 +429,20 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
             data: await customerDashboard.overview(request.customerIdentity!.customerId),
             requestId: request.id,
           };
+        } catch {
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/dashboard', async (request, reply) => {
+        if (!customerDashboard) return dataUnavailable(reply, request);
+        try {
+          const customerId = request.customerIdentity!.customerId;
+          const [profile, overview, orders] = await Promise.all([
+            customerDashboard.profile(customerId),
+            customerDashboard.overview(customerId),
+            customerDashboard.listOrders(customerId, { page: 1, limit: 5 }),
+          ]);
+          return { data: { profile, overview, orders }, requestId: request.id };
         } catch {
           return dataUnavailable(reply, request);
         }
@@ -606,7 +626,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     if (!options.payments?.publicWebsiteCheckoutEnabled)
       return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
     const identity = await requireWebsiteCustomer(request, reply);
-    if (options.verifyCustomer && !identity) return reply;
+    if (!identity) return reply;
     const parsed = websiteCartQuoteBody.safeParse(request.body);
     if (!parsed.success || !identity)
       return reply.code(parsed.success ? 401 : 400).send({
@@ -639,31 +659,24 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     if (!parsed.success)
       return reply.code(400).send({ error: 'invalid_checkout_request', requestId: request.id });
     const identity = await requireWebsiteCustomer(request, reply);
-    if (options.verifyCustomer && !identity) return reply;
+    if (!identity) return reply;
     const key = parsed.data.idempotencyKey ?? parsed.data.checkoutKey!;
     try {
       const data = parsed.data.productId
         ? await options.payments.websiteCheckout(
-            identity!.customerId,
+            identity.customerId,
             parsed.data.productId.replace(/^product-/, ''),
             key,
             parsed.data.quantity,
           )
-        : identity
-          ? await options.payments.checkout(
-              parsed.data.productToken!,
-              websiteCheckoutOwner(`${identity.customerId}:${key}`),
-              key,
-              parsed.data.quantity,
-              undefined,
-              identity.customerId,
-            )
-          : await options.payments.checkout(
-              parsed.data.productToken!,
-              websiteCheckoutOwner(key),
-              key,
-              parsed.data.quantity,
-            );
+        : await options.payments.checkout(
+            parsed.data.productToken!,
+            websiteCheckoutOwner(`${identity.customerId}:${key}`),
+            key,
+            parsed.data.quantity,
+            undefined,
+            identity.customerId,
+          );
       return {
         data,
         requestId: request.id,
@@ -683,12 +696,13 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
     if (!parsed.success)
       return reply.code(400).send({ error: 'invalid_checkout_token', requestId: request.id });
     const identity = await requireWebsiteCustomer(request, reply);
-    if (options.verifyCustomer && !identity) return reply;
+    if (!identity) return reply;
     try {
       return {
-        data: identity
-          ? await options.payments.websiteStatusForCustomer(parsed.data.token, identity.customerId)
-          : await options.payments.websiteStatus(parsed.data.token),
+        data: await options.payments.websiteStatusForCustomer(
+          parsed.data.token,
+          identity.customerId,
+        ),
         requestId: request.id,
       };
     } catch (error) {

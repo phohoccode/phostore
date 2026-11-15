@@ -171,7 +171,7 @@ export function AdminHeader({
 
         {/* Notifications Dropdown */}
         <div className="relative" ref={notifRef}>
-          <button
+          {/* <button
             type="button"
             onClick={() => setShowNotifications(!showNotifications)}
             aria-label={`Thông báo cần xử lý (${attentionCount})`}
@@ -182,7 +182,7 @@ export function AdminHeader({
             {attentionCount > 0 && (
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white" />
             )}
-          </button>
+          </button> */}
 
           {showNotifications && (
             <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-elevated p-3 z-50 animate-in fade-in-50 zoom-in-95">

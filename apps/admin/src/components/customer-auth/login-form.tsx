@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Mail, Lock, Eye, EyeOff, Loader2, AlertCircle, ArrowRight } from 'lucide-react';
 import { loginCustomer, CustomerAuthError } from '@/lib/customer-auth-client';
+import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { TelegramLoginButton } from './telegram-login-button';
 import { GoogleLoginButton } from './google-login-button';
 
@@ -16,12 +17,14 @@ const CALLBACK_ERROR_MAP: Record<string, string> = {
   TELEGRAM_LOGIN_UNAVAILABLE: 'Đăng nhập Telegram hiện chưa khả dụng.',
   GOOGLE_LOGIN_UNAVAILABLE: 'Đăng nhập Google hiện chưa khả dụng.',
   GOOGLE_IDENTITY_CLAIM_INVALID: 'Không xác minh được danh tính Google.',
-  ACCOUNT_MERGE_REVIEW_REQUIRED: 'Tài khoản này đã được liên kết với một khách hàng khác. Vui lòng liên hệ hỗ trợ.',
+  ACCOUNT_MERGE_REVIEW_REQUIRED:
+    'Tài khoản này đã được liên kết với một khách hàng khác. Vui lòng liên hệ hỗ trợ.',
   AUTH_CALLBACK_INVALID: 'Không thể xác thực thông tin đăng nhập từ liên kết.',
 };
 
 export function LoginForm() {
   const router = useRouter();
+  const { refreshSession } = useCustomerAuth();
   const searchParams = useSearchParams();
 
   const nextPath = searchParams?.get('next') || '/account';
@@ -32,7 +35,9 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(
-    urlErrorCode ? CALLBACK_ERROR_MAP[urlErrorCode] || 'Không thể hoàn tất yêu cầu đăng nhập.' : null,
+    urlErrorCode
+      ? CALLBACK_ERROR_MAP[urlErrorCode] || 'Không thể hoàn tất yêu cầu đăng nhập.'
+      : null,
   );
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
 
@@ -70,9 +75,16 @@ export function LoginForm() {
       });
 
       if (result.authenticated) {
-        const destination = result.next && result.next.startsWith('/') && !result.next.startsWith('//')
-          ? result.next
-          : '/account';
+        if (!(await refreshSession({ force: true })).authenticated)
+          throw new CustomerAuthError(
+            'AUTH_PROVIDER_UNAVAILABLE',
+            'Không thể tải phiên đăng nhập. Vui lòng thử lại.',
+            503,
+          );
+        const destination =
+          result.next && result.next.startsWith('/') && !result.next.startsWith('//')
+            ? result.next
+            : '/account';
         router.push(destination);
         router.refresh();
       } else {
@@ -145,9 +157,7 @@ export function LoginForm() {
               }`}
             />
           </div>
-          {fieldErrors.email && (
-            <p className="mt-1 text-xs text-rose-600">{fieldErrors.email}</p>
-          )}
+          {fieldErrors.email && <p className="mt-1 text-xs text-rose-600">{fieldErrors.email}</p>}
         </div>
 
         {/* Password */}
@@ -177,7 +187,8 @@ export function LoginForm() {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+                if (fieldErrors.password)
+                  setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="••••••••"
               className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-10 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
@@ -228,4 +239,3 @@ export function LoginForm() {
     </div>
   );
 }
-

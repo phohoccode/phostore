@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { loadEnvFile, parseEnv } from '@sumistore/config';
-import { createRuntimePool, describeDatabase, writeRuntimeHealth } from '@sumistore/database';
+import {
+  createRuntimePool,
+  describeDatabase,
+  writeRuntimeHealth,
+  CustomerIdentityRepository,
+} from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
 import { catalogJobHandler, createCatalogScheduler } from './catalog-scheduler.js';
@@ -68,6 +73,8 @@ try {
     ...(fulfillment ? { renew: fulfillment.heartbeat } : {}),
   });
   await observability.start();
+  const customerAuth = new CustomerIdentityRepository(pool);
+  let nextAuthCleanupAt = 0;
   const runner = createWorkerRunner({
     pool,
     workerId: randomUUID(),
@@ -76,11 +83,16 @@ try {
     heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
     onProgress: observability.progress,
     liveFulfillmentOnly: live,
-    ...(fulfillment
-      ? {
-          beforeTick: fulfillment.beforeTick,
-        }
-      : {}),
+    beforeTick: async () => {
+      await fulfillment?.beforeTick();
+      if (Date.now() < nextAuthCleanupAt) return;
+      nextAuthCleanupAt = Date.now() + 600_000;
+      try {
+        await customerAuth.cleanupExpiredAuthData();
+      } catch {
+        console.error(JSON.stringify({ service: 'worker', code: 'CUSTOMER_AUTH_CLEANUP_FAILED' }));
+      }
+    },
   });
   catalogScheduler = createCatalogScheduler({
     pool,

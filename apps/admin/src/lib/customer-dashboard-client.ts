@@ -196,6 +196,14 @@ export async function fetchCustomerOverview(): Promise<CustomerOverviewData> {
   return requestCustomerBff<CustomerOverviewData>('/api/customer/overview');
 }
 
+export async function fetchCustomerDashboard(): Promise<{
+  profile: CustomerProfileData;
+  overview: CustomerOverviewData;
+  orders: CustomerOrderListPage;
+}> {
+  return requestCustomerBff('/api/customer/dashboard');
+}
+
 /**
  * Lấy danh sách lịch sử đơn hàng có phân trang & bộ lọc
  */

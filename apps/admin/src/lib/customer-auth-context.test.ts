@@ -74,10 +74,11 @@ test('Background revalidation preserves valid snapshot on transient network erro
       throw new TypeError('Failed to fetch');
     };
 
-    // Stale cached session is preserved within stale window
-    const session2 = await fetchCustomerSession();
-    assert.equal(session2.authenticated, true);
-    assert.equal(session2.email, 'snapshot@phostore.com');
+    // Actually perform a network request: transient failure must propagate to
+    // the context's snapshot-preserving branch without invalidating the cache.
+    await assert.rejects(fetchCustomerSession({ force: true }), /Failed to fetch/);
+    assert.equal(getCachedCustomerSession()?.authenticated, true);
+    assert.equal(getCachedCustomerSession()?.email, 'snapshot@phostore.com');
   } finally {
     global.fetch = originalFetch;
     invalidateCustomerSessionCache();

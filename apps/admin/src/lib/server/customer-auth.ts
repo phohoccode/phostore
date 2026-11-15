@@ -8,6 +8,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { isIP } from 'node:net';
 import { createRuntimePool } from '@sumistore/database/pool';
 import { CustomerIdentityRepository } from '@sumistore/database/customer-auth';
 import './workspace-env';
@@ -73,20 +74,6 @@ function encryptionKey(): Buffer {
 function digest(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
-export function assertTelegramNonce(expectedHash: string | null, returnedNonce: unknown): void {
-  if (
-    !expectedHash ||
-    !/^[a-f0-9]{64}$/i.test(expectedHash) ||
-    typeof returnedNonce !== 'string' ||
-    returnedNonce.length === 0
-  ) {
-    throw new Error('AUTH_STATE_INVALID');
-  }
-  const expected = Buffer.from(expectedHash, 'hex');
-  const actual = createHash('sha256').update(returnedNonce).digest();
-  if (expected.length !== actual.length || !timingSafeEqual(expected, actual))
-    throw new Error('AUTH_STATE_INVALID');
-}
 function encrypt(value: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', encryptionKey(), iv);
@@ -140,8 +127,19 @@ const rateBuckets = new Map<string, RateBucket>();
 const AUTH_RATE_WINDOW_MS = 60_000;
 const AUTH_RATE_LIMIT = 12;
 export function customerRateLimitKey(request: Request, action: string): string {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const address = forwarded || request.headers.get('x-real-ip') || 'unknown';
+  // Request has no authenticated socket address. Only trust an explicitly
+  // configured suffix of the proxy chain; by default all callers share a
+  // conservative bucket instead of trusting client-supplied IP headers.
+  const hops = Number(env('CUSTOMER_AUTH_TRUSTED_PROXY_HOPS') ?? 0);
+  const forwarded = request.headers
+    .get('x-forwarded-for')
+    ?.split(',')
+    .map((ip) => ip.trim());
+  const candidate =
+    Number.isInteger(hops) && hops > 0 && hops <= 10 && forwarded
+      ? forwarded[forwarded.length - hops]
+      : undefined;
+  const address = candidate && isIP(candidate) ? candidate.toLowerCase() : 'unknown';
   return `${action}:${address.slice(0, 128)}`;
 }
 export function assertCustomerRateLimit(
@@ -168,11 +166,20 @@ export async function enforceCustomerRateLimit(
   await getRepo().consumeRateLimit(customerRateLimitKey(request, action), limit);
 }
 async function supabase(path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`${supabaseUrl()}${path}`, {
-    ...init,
-    headers: { apikey: anonKey(), 'content-type': 'application/json', ...(init.headers || {}) },
-    cache: 'no-store',
-  });
+  const target = `${supabaseUrl()}${path}`;
+  const publicKey = anonKey();
+  try {
+    return await fetch(target, {
+      ...init,
+      headers: { apikey: publicKey, 'content-type': 'application/json', ...(init.headers || {}) },
+      cache: 'no-store',
+      signal: init.signal
+        ? AbortSignal.any([init.signal, AbortSignal.timeout(5000)])
+        : AbortSignal.timeout(5000),
+    });
+  } catch {
+    throw new Error('AUTH_PROVIDER_UNAVAILABLE');
+  }
 }
 function genericAuthError(status: number): Error {
   if (status === 429) return new Error('AUTH_RATE_LIMITED');
@@ -230,8 +237,21 @@ async function refreshCustomer(refreshToken: string): Promise<SupabaseSession> {
     method: 'POST',
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
-  if (!response.ok) throw new Error('SESSION_EXPIRED');
-  return (await response.json()) as SupabaseSession;
+  if (!response.ok) {
+    if (response.status === 400 || response.status === 401) throw new Error('SESSION_EXPIRED');
+    throw new Error('AUTH_PROVIDER_UNAVAILABLE');
+  }
+  const auth = (await response.json()) as SupabaseSession;
+  if (!auth.access_token || !auth.refresh_token || !auth.user?.id)
+    throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
+  return auth;
+}
+
+function accessExpiry(auth: SupabaseSession): Date {
+  const seconds = Number(auth.expires_in);
+  if (!Number.isFinite(seconds) || seconds <= 0)
+    throw new Error('AUTH_PROVIDER_MALFORMED_RESPONSE');
+  return new Date(Date.now() + seconds * 1000);
 }
 export async function requestPasswordReset(email: string, redirectTo: string): Promise<void> {
   const state = randomBytes(32).toString('base64url');
@@ -295,6 +315,7 @@ export async function createCustomerSession(
   linkedCustomerId?: string | null,
   requiredProvider?: 'google' | 'telegram',
 ): Promise<CustomerSession> {
+  const accessExpiresAt = accessExpiry(auth);
   const telegramClaim = auth.user.identities?.find(
     (item) => item.provider === 'telegram' || item.provider === 'custom:telegram',
   );
@@ -308,6 +329,8 @@ export async function createCustomerSession(
   const providerSubject = providerClaim?.identity_data?.sub || providerClaim?.identity_data?.id;
   if (requiredProvider === 'google' && !providerSubject)
     throw new Error('GOOGLE_IDENTITY_CLAIM_INVALID');
+  if (requiredProvider === 'telegram' && !providerSubject)
+    throw new Error('TELEGRAM_IDENTITY_CLAIM_INVALID');
   if (linkedCustomerId && !providerSubject) throw new Error('TELEGRAM_IDENTITY_CLAIM_INVALID');
   const identity = linkedCustomerId
     ? (
@@ -335,7 +358,8 @@ export async function createCustomerSession(
       ).supabase;
   const rawSession = randomBytes(32).toString('base64url');
   const csrfToken = randomBytes(32).toString('base64url');
-  const ttl = Math.max(60, Number(process.env.CUSTOMER_SESSION_TTL_SECONDS || 3600));
+  const ttl = Number(process.env.CUSTOMER_SESSION_TTL_SECONDS || 3600);
+  if (!Number.isFinite(ttl) || ttl < 60) throw new Error('CUSTOMER_SESSION_TTL_INVALID');
   await getRepo().createSession({
     sessionHash: digest(rawSession),
     customerId: identity.customerId,
@@ -344,6 +368,7 @@ export async function createCustomerSession(
     refreshTokenCiphertext: encrypt(auth.refresh_token),
     csrfTokenHash: digest(csrfToken),
     expiresAt: new Date(Date.now() + ttl * 1000),
+    accessExpiresAt,
   });
   response.cookies.set(cookieName(), rawSession, {
     httpOnly: true,
@@ -377,36 +402,35 @@ async function readCustomerSession(
       ? request.cookies.get(cookieName())?.value
       : readCookie(cookieHeader, cookieName());
   if (!raw) return null;
-  const record = await getRepo().getSession(digest(raw));
+  let record = await getRepo().getSession(digest(raw));
   if (!record || record.revokedAt || record.expiresAt.getTime() <= Date.now()) return null;
+  const csrf = readCookie(cookieHeader, CSRF_COOKIE);
+  if (!csrf || digest(csrf) !== record.csrfTokenHash) return null;
   let access = '';
-  let refresh = '';
   try {
     access = decrypt(record.accessTokenCiphertext);
-    refresh = decrypt(record.refreshTokenCiphertext);
   } catch {
     return null;
   }
-  if (record.expiresAt.getTime() - Date.now() < 60_000) {
-    try {
-      const next = await refreshCustomer(refresh);
-      await getRepo().touchSession(
-        digest(raw),
-        new Date(Date.now() + (next.expires_in || 3600) * 1000),
-        encrypt(next.access_token),
-        encrypt(next.refresh_token),
-      );
-      access = next.access_token;
-    } catch {
-      await getRepo().revokeSession(digest(raw));
-      return null;
-    }
+  if (record.accessExpiresAt.getTime() <= Date.now() + 60_000) {
+    record = await getRepo().refreshSession(digest(raw), async (current) => {
+      try {
+        const next = await refreshCustomer(decrypt(current.refreshTokenCiphertext));
+        if (next.user.id !== current.authSubject) throw new Error('SESSION_EXPIRED');
+        return {
+          accessTokenCiphertext: encrypt(next.access_token),
+          refreshTokenCiphertext: encrypt(next.refresh_token),
+          accessExpiresAt: accessExpiry(next),
+        };
+      } catch (error) {
+        if (error instanceof Error && error.message === 'SESSION_EXPIRED') return null;
+        // A timeout, network error or provider 5xx must not destroy a valid session.
+        throw new Error('AUTH_PROVIDER_UNAVAILABLE');
+      }
+    });
+    if (!record) return null;
+    access = decrypt(record.accessTokenCiphertext);
   }
-  const csrf =
-    request instanceof NextRequest
-      ? request.cookies.get(CSRF_COOKIE)?.value
-      : readCookie(cookieHeader, CSRF_COOKIE);
-  if (!csrf || digest(csrf) !== record.csrfTokenHash) return null;
   const identity = await getRepo().getSupabaseIdentity(record.authSubject);
   if (!identity || identity.customerId !== record.customerId) return null;
   const linkedProviders = await getRepo().getProvidersForCustomer(record.customerId);
@@ -425,14 +449,21 @@ async function readCustomerSession(
 export async function getCustomerSession(
   request: NextRequest | Request,
 ): Promise<CustomerSession | null> {
-  return (await readCustomerSession(request))?.session ?? null;
+  return (await getCustomerSessionWithBearerToken(request))?.session ?? null;
 }
+
+const requestSessions = new WeakMap<Request, Promise<CustomerSessionWithBearer | null>>();
 
 /** Read the authenticated session and its decrypted bearer in one repository pass. */
 export async function getCustomerSessionWithBearerToken(
   request: NextRequest | Request,
 ): Promise<CustomerSessionWithBearer | null> {
-  return readCustomerSession(request);
+  let pending = requestSessions.get(request);
+  if (!pending) {
+    pending = readCustomerSession(request);
+    requestSessions.set(request, pending);
+  }
+  return pending;
 }
 
 /** Validate the CSRF header for an authenticated customer BFF mutation. */
@@ -450,7 +481,7 @@ export function isCustomerSessionCsrfValid(
 export async function getCustomerBearerToken(
   request: NextRequest | Request,
 ): Promise<string | null> {
-  return (await readCustomerSession(request))?.bearerToken ?? null;
+  return (await getCustomerSessionWithBearerToken(request))?.bearerToken ?? null;
 }
 function readCookie(header: string, name: string): string | null {
   for (const part of header.split(';')) {
@@ -574,6 +605,72 @@ export async function beginGoogleLogin(
   url.searchParams.set('code_challenge', createHash('sha256').update(verifier).digest('base64url'));
   url.searchParams.set('code_challenge_method', 'S256');
   return { url: url.toString(), verifier };
+}
+
+function rawSessionCookie(request: Request): string | null {
+  return readCookie(request.headers.get('cookie') || '', cookieName());
+}
+
+/** One-time app transaction in addition to the broker's upstream state/PKCE.
+ * Bind the browser verifier, provider, next path and the exact linking session. */
+export async function bindCustomerOAuthStart(
+  request: Request,
+  start: { url: string; verifier: string },
+  provider: 'GOOGLE' | 'TELEGRAM_OIDC',
+  nextPath: string,
+  customerId?: string,
+): Promise<{ url: string; cookieName: string }> {
+  const appState = randomBytes(32).toString('base64url');
+  const raw = rawSessionCookie(request);
+  if (customerId && !raw) throw new Error('SESSION_EXPIRED');
+  await getRepo().createAuthState({
+    stateHash: digest(appState),
+    provider,
+    codeVerifierCiphertext: encrypt(start.verifier),
+    nonceHash: null,
+    customerId,
+    sessionHash: raw ? digest(raw) : null,
+    nextPath: safeCustomerRedirect(nextPath),
+    expiresAt: new Date(Date.now() + 600_000),
+  });
+  const url = new URL(start.url);
+  const callback = new URL(url.searchParams.get('redirect_to')!);
+  callback.searchParams.set('app_state', appState);
+  url.searchParams.set('redirect_to', callback.toString());
+  return { url: url.toString(), cookieName: customerOAuthCookieName(provider, appState) };
+}
+
+export function customerOAuthCookieName(
+  provider: 'GOOGLE' | 'TELEGRAM_OIDC',
+  appState: string,
+): string {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(appState)) throw new Error('AUTH_STATE_INVALID');
+  return `${provider === 'GOOGLE' ? GOOGLE_PKCE_COOKIE : TELEGRAM_PKCE_COOKIE}_${appState}`;
+}
+
+export async function consumeCustomerOAuthCallback(
+  request: Request,
+  appState: string,
+  provider: 'GOOGLE' | 'TELEGRAM_OIDC',
+  verifier: string | null,
+): Promise<{ nextPath: string; customerId: string | null }> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(appState) || !verifier) throw new Error('AUTH_STATE_INVALID');
+  const transaction = await getRepo().consumeAuthState(digest(appState));
+  if (!transaction || transaction.provider !== provider || !transaction.codeVerifierCiphertext)
+    throw new Error('AUTH_STATE_INVALID');
+  const expected = Buffer.from(decrypt(transaction.codeVerifierCiphertext));
+  const supplied = Buffer.from(verifier);
+  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied))
+    throw new Error('AUTH_STATE_INVALID');
+  const raw = rawSessionCookie(request);
+  if (transaction.sessionHash && (!raw || digest(raw) !== transaction.sessionHash))
+    throw new Error('AUTH_STATE_INVALID');
+  if (transaction.customerId) {
+    const current = await getCustomerSession(request);
+    if (!current || current.customerId !== transaction.customerId)
+      throw new Error('AUTH_STATE_INVALID');
+  }
+  return { nextPath: transaction.nextPath, customerId: transaction.customerId };
 }
 
 export async function createTelegramBotLink(
@@ -749,12 +846,9 @@ export async function resetPasswordForSession(
   request: NextRequest,
   password: string,
 ): Promise<void> {
-  const raw = request.cookies.get(cookieName())?.value;
-  if (!raw) throw new Error('SESSION_EXPIRED');
-  const record = await getRepo().getSession(digest(raw));
-  if (!record || record.revokedAt || record.expiresAt.getTime() <= Date.now())
-    throw new Error('SESSION_EXPIRED');
-  const accessToken = decrypt(record.accessTokenCiphertext);
+  const authenticated = await getCustomerSessionWithBearerToken(request);
+  if (!authenticated) throw new Error('SESSION_EXPIRED');
+  const accessToken = authenticated.bearerToken;
   const response = await supabase('/auth/v1/user', {
     method: 'PUT',
     headers: { authorization: `Bearer ${accessToken}` },

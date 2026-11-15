@@ -1,5 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authErrorResponse, beginTelegramLogin, enforceCustomerRateLimit, getCustomerSession, safeCustomerRedirect } from '@/lib/server/customer-auth';
+import {
+  authErrorResponse,
+  beginTelegramLogin,
+  bindCustomerOAuthStart,
+  enforceCustomerRateLimit,
+  getCustomerSession,
+  safeCustomerRedirect,
+} from '@/lib/server/customer-auth';
 export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   try {
@@ -7,18 +14,38 @@ export async function GET(request: NextRequest) {
     const mode = request.nextUrl.searchParams.get('mode');
     const session = mode === 'link' ? await getCustomerSession(request) : null;
     if (mode === 'link' && !session) throw new Error('SESSION_EXPIRED');
-    const { url, verifier } = await beginTelegramLogin(
-      safeCustomerRedirect(request.nextUrl.searchParams.get('next') || (mode === 'link' ? '/account/telegram' : '/account')),
+    const next = safeCustomerRedirect(
+      request.nextUrl.searchParams.get('next') ||
+        (mode === 'link' ? '/account/telegram' : '/account'),
+    );
+    const { url, verifier } = await beginTelegramLogin(next, session?.customerId);
+    if (request.nextUrl.searchParams.get('probe') === '1') {
+      return NextResponse.json(
+        { data: { available: true } },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+    const bound = await bindCustomerOAuthStart(
+      request,
+      { url, verifier },
+      'TELEGRAM_OIDC',
+      next,
       session?.customerId,
     );
-    if (request.nextUrl.searchParams.get('probe') === '1') {
-      return NextResponse.json({ data: { available: true } }, { headers: { 'Cache-Control': 'no-store' } });
-    }
-    const response = NextResponse.redirect(url);
-    response.cookies.set('customer_telegram_pkce', verifier, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 600 });
+    const response = NextResponse.redirect(bound.url);
+    response.cookies.set(bound.cookieName, verifier, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 600,
+    });
     return response;
   } catch (error) {
     const mapped = authErrorResponse(error);
-    return NextResponse.json({ error: { code: mapped.code, message: mapped.message } }, { status: mapped.status });
+    return NextResponse.json(
+      { error: { code: mapped.code, message: mapped.message } },
+      { status: mapped.status },
+    );
   }
 }
