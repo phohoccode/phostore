@@ -53,6 +53,7 @@ type Claim = {
   ownerId: string;
   publicCode: string;
   title: string;
+  channel: 'WEBSITE' | 'TELEGRAM';
   fulfillmentId?: string;
   partNo?: number;
 };
@@ -361,6 +362,7 @@ export class FulfillmentEngine {
         ownerId: o.owner_telegram_snapshot,
         publicCode: o.public_code,
         title: o.product_title_snapshot,
+        channel: o.sales_channel === 'WEBSITE' ? 'WEBSITE' : 'TELEGRAM',
       };
     });
   }
@@ -633,7 +635,7 @@ export class FulfillmentEngine {
       // As with purchase, an already leased job must not be skipped on contention.
       const j = (
         await c.query(
-          `SELECT j.* FROM worker_jobs j ${this.options.mode === 'TEST' ? 'JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id' : ''} WHERE j.kind='DELIVERY' AND j.payload->>'phase'=$1 AND ${job ? "j.id=$2 AND j.state='RUNNING' AND j.lease_token=$3 AND j.lease_expires_at>now()" : "j.state='QUEUED' AND j.next_run_at<=now()"} ORDER BY j.created_at,j.id FOR UPDATE OF j ${job ? '' : 'SKIP LOCKED'} LIMIT 1`,
+          `SELECT j.* FROM worker_jobs j ${this.options.mode === 'TEST' ? 'JOIN synthetic_purchase_authorizations a ON a.order_id=j.aggregate_id' : ''} WHERE j.kind='DELIVERY' AND j.payload->>'phase'=$1 AND ${job ? "j.id=$2 AND j.state='RUNNING' AND j.lease_token=$3 AND j.lease_expires_at>now()" : "(j.state='QUEUED' OR (j.state='FAILED' AND j.last_error_code='USER_UNAVAILABLE' AND EXISTS(SELECT 1 FROM orders web_order WHERE web_order.id=j.aggregate_id AND web_order.sales_channel='WEBSITE'))) AND j.next_run_at<=now()"} ORDER BY j.created_at,j.id FOR UPDATE OF j ${job ? '' : 'SKIP LOCKED'} LIMIT 1`,
           job ? [this.phase, job.id, job.leaseToken] : [this.phase],
         )
       ).rows[0];
@@ -677,8 +679,13 @@ export class FulfillmentEngine {
       const token = job?.leaseToken ?? randomUUID();
       const attempt = (
         await c.query(
-          "INSERT INTO delivery_attempts(fulfillment_id,channel,attempt_no,outcome,delivery_part) VALUES($1,'TELEGRAM',$2,'STARTED',$3) RETURNING id",
-          [r.fulfillment_id, j.attempts + (job ? 0 : 1), part?.part_no ?? null],
+          "INSERT INTO delivery_attempts(fulfillment_id,channel,attempt_no,outcome,delivery_part) VALUES($1,$2,$3,'STARTED',$4) RETURNING id",
+          [
+            r.fulfillment_id,
+            r.sales_channel === 'WEBSITE' ? 'WEBSITE' : 'TELEGRAM',
+            j.attempts + (job ? 0 : 1),
+            part?.part_no ?? null,
+          ],
         )
       ).rows[0]!;
       if (!job)
@@ -707,6 +714,7 @@ export class FulfillmentEngine {
         ownerId: r.fulfillment_owner,
         publicCode: r.public_code,
         title: r.product_title_snapshot,
+        channel: r.sales_channel === 'WEBSITE' ? 'WEBSITE' : 'TELEGRAM',
         input: {
           productId: r.supplier_product_id,
           quantity: r.quantity,
@@ -788,16 +796,26 @@ export class FulfillmentEngine {
       return part;
     });
     let response;
-    try {
-      response = await this.telegram.sendPrivate({
-        ownerId: claim.ownerId,
-        ...delivery,
-        ...orderCopyPresentation(delivery.text, claim.publicCode, delivery.entities),
-        dedupeMarker: `delivery:${claim.orderId}`,
-        disableLinkPreviews: true,
-      });
-    } catch {
-      response = { kind: 'UNCERTAIN' as const, reason: 'TRANSPORT_UNKNOWN' as const };
+    if (claim.channel === 'WEBSITE') {
+      // Website customers receive the encrypted artifact through the
+      // authenticated download endpoint. There is no Telegram recipient or
+      // external transport acknowledgement to wait for in this channel.
+      response = {
+        kind: 'SENT' as const,
+        messageId: `WEB:${claim.fulfillmentId}:${claim.partNo ?? 1}`,
+      };
+    } else {
+      try {
+        response = await this.telegram.sendPrivate({
+          ownerId: claim.ownerId,
+          ...delivery,
+          ...orderCopyPresentation(delivery.text, claim.publicCode, delivery.entities),
+          dedupeMarker: `delivery:${claim.orderId}`,
+          disableLinkPreviews: true,
+        });
+      } catch {
+        response = { kind: 'UNCERTAIN' as const, reason: 'TRANSPORT_UNKNOWN' as const };
+      }
     }
     const result = response;
     await this.tx(async (c) => {

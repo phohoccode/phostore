@@ -223,8 +223,33 @@ export default function OrderDetailPage() {
   const isAvailable = deliveryAccess === 'AVAILABLE';
   const isProcessing =
     deliveryAccess === 'PROCESSING' ||
-    (!delivery && (order.state === 'PROCESSING' || order.state === 'PAID'));
-  const isReview = deliveryAccess === 'REVIEW' || order.state === 'ATTENTION';
+    (!delivery && (order.state === 'PROCESSING' || order.state === 'PAID')) ||
+    (order.paymentState === 'PAID' &&
+      order.purchaseState === 'PURCHASED' &&
+      !['DELIVERED', 'DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(order.fulfillmentState));
+  // Keep payment reconciliation separate from fulfillment. A verified paid
+  // order with a pending delivery must remain an awaiting-delivery state;
+  // only an explicit purchase/delivery failure is routed to support review.
+  const paymentReview =
+    order.paymentState !== 'PAID' &&
+    ['PAYMENT_RECONCILING', 'PAYMENT_MISMATCH'].includes(order.paymentState);
+  const purchaseReview =
+    order.paymentState === 'PAID' &&
+    ['RECONCILING', 'PURCHASE_FAILED'].includes(order.purchaseState);
+  const deliveryReview =
+    order.paymentState === 'PAID' &&
+    ['DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(order.fulfillmentState);
+  const isReview = paymentReview || purchaseReview || deliveryReview;
+  const reviewTitle = paymentReview
+    ? 'Thanh toán đang được đối soát'
+    : purchaseReview
+      ? 'Đơn hàng đang cần đối soát nguồn bản quyền'
+      : 'Đã thanh toán — cần hỗ trợ giao sản phẩm';
+  const reviewDescription = paymentReview
+    ? 'Hệ thống đang kiểm tra trạng thái thanh toán với nhà cung cấp thanh toán. Vui lòng không tạo thêm thanh toán.'
+    : purchaseReview
+      ? 'Thanh toán đã được xác nhận nhưng kết quả mua nguồn chưa rõ. Vui lòng liên hệ hỗ trợ; hệ thống không tự mua lại.'
+      : 'Thanh toán đã được xác nhận nhưng quá trình giao sản phẩm gặp sự cố. Vui lòng liên hệ hỗ trợ để kiểm tra hoặc thử lại giao hàng.';
 
   // Support link
   const supportTelegramUrl = `https://t.me/phohoccode?text=${encodeURIComponent(
@@ -544,10 +569,10 @@ export default function OrderDetailPage() {
                       <AlertCircle className="h-4 w-4 text-purple-600 shrink-0 mt-0.5" />
                       <div>
                         <h4 className="text-xs font-bold text-purple-900">
-                          Đơn hàng đang trong quy trình rà soát đối soát
+                          {reviewTitle}
                         </h4>
                         <p className="mt-0.5 text-xs text-purple-800 leading-relaxed">
-                          Hệ thống đang đối soát thông tin với nhà cung cấp. Vui lòng liên hệ hỗ trợ để được ưu tiên xử lý.
+                          {reviewDescription}
                         </p>
                       </div>
                     </div>

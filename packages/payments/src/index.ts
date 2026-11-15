@@ -426,6 +426,11 @@ export class PaymentEngine {
     ).rows[0];
     if (prior) {
       if (prior.quantity !== quantity) throw new PaymentError('CHECKOUT_CONFLICT');
+      if (
+        prior.status === 'PAYMENT_REVIEW' ||
+        (prior.status === 'CREATE_UNKNOWN' && new Date(prior.payment_expires_at) <= this.now())
+      )
+        throw new PaymentError('PAYMENT_RECONCILIATION_REQUIRED', 409);
       const result = await this.status(String(prior.callback_token), user);
       return this.checkoutResult(result, false);
     }
@@ -473,10 +478,8 @@ export class PaymentEngine {
         const active = (
           await c.query(
             `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL AND
-              ((i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND o.payment_expires_at>$5) OR
-               (i.status='PENDING' AND i.cancellation_state<>'NONE') OR
-               i.status='PAYMENT_REVIEW' OR
-               (i.status<>'PAID' AND i.create_outcome IN ('RESERVED','UNKNOWN','ALREADY_EXISTS','NEEDS_MANUAL_RECONCILIATION')))
+              i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND
+              i.cancellation_state='NONE' AND o.payment_expires_at>$5
               ORDER BY i.created_at DESC LIMIT 1`,
             [user, productToken, this.mode(), this.channel(), this.now()],
           )
@@ -486,6 +489,21 @@ export class PaymentEngine {
             throw new PaymentError('ACTIVE_ORDER_DIFFERENT_QUANTITY');
           return { r: active, create: false };
         }
+
+        // An unresolved provider outcome can still settle later. Never create
+        // a second payment while the original attempt is unknown or under
+        // reconciliation, even after its payment window has expired. In
+        // particular, do not surface that old attempt as a new QR.
+        const unresolved = (
+          await c.query(
+            `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL
+             AND (i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PAYMENT_REVIEW')
+                  OR (i.status='PENDING' AND i.cancellation_state<>'NONE'))
+             ORDER BY i.created_at DESC LIMIT 1`,
+            [user, productToken, this.mode(), this.channel()],
+          )
+        ).rows[0];
+        if (unresolved) throw new PaymentError('PAYMENT_RECONCILIATION_REQUIRED', 409);
 
         const setting = (await c.query("SELECT value FROM settings WHERE key='sales_maintenance'"))
           .rows[0];

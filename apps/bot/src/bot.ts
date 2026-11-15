@@ -794,6 +794,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
                 ? 'Chưa thể xác minh tồn kho nguồn hàng. Cửa hàng chưa tạo liên kết thanh toán; vui lòng thử lại sau.'
                 : error instanceof PaymentError && error.code === 'ACTIVE_ORDER_DIFFERENT_QUANTITY'
                   ? 'Bạn đã có đơn chờ thanh toán với số lượng khác. Kiểm tra hoặc hủy đơn đó trước khi tạo đơn mới.'
+                  : error instanceof PaymentError && error.code === 'PAYMENT_RECONCILIATION_REQUIRED'
+                    ? 'Đơn thanh toán trước đó chưa xác định được kết quả. Vui lòng bấm “Kiểm tra thanh toán” trong Đơn hàng hoặc liên hệ hỗ trợ; cửa hàng chưa tạo QR mới để tránh thanh toán trùng.'
                   : error instanceof PaymentError && error.code === 'SALES_MAINTENANCE'
                     ? 'Cửa hàng đang bảo trì thanh toán. Vui lòng quay lại sau.'
                     : 'Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.';

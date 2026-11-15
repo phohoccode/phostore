@@ -16,10 +16,11 @@ type Row = QueryResultRow & Record<string, unknown>;
 type CustomerPool = Pick<Pool, 'query' | 'connect'>;
 
 const PROVIDERS = ['SUPABASE', 'GOOGLE', 'TELEGRAM_OIDC', 'TELEGRAM_BOT'] as const;
+const acknowledgedDeliveryPartSql = `(o.sales_channel='WEBSITE' AND p.message_id ~ '^WEB:[a-f0-9-]+:[1-9][0-9]*$') OR (o.sales_channel<>'WEBSITE' AND p.message_id ~ '^[1-9][0-9]*$')`;
 const eligibleZipSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE' AND o.delivery_format='ZIP_V1'
  AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot AND f.state='DELIVERED'
- AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND p.message_id ~ '^[1-9][0-9]*$')
- AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR p.message_id !~ '^[1-9][0-9]*$')))`;
+ AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
+ AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR NOT (${acknowledgedDeliveryPartSql}))))`;
 type Channel = 'TELEGRAM_QR' | 'WEBSITE';
 const RAW_STATES = new Set([
   'PENDING_PAYMENT',
@@ -163,7 +164,8 @@ function customerPaymentView(
   let reason: CustomerOrderPaymentReason = 'PAYMENT_UNAVAILABLE';
   if (status === 'PENDING') reason = hasQr ? 'PAYMENT_AVAILABLE' : 'PAYMENT_QR_UNAVAILABLE';
   else if (status === 'PAID') reason = 'PAYMENT_ALREADY_COMPLETED';
-  else if (status === 'PAYMENT_REVIEW' || status === 'CREATE_UNKNOWN') reason = 'PAYMENT_RECONCILING';
+  else if (status === 'PAYMENT_REVIEW' || status === 'CREATE_UNKNOWN')
+    reason = 'PAYMENT_RECONCILING';
   else if (status === 'EXPIRED') reason = 'ORDER_EXPIRED';
   else if (status === 'CANCELED' || status === 'CANCEL_PENDING') reason = 'PAYMENT_CANCELED';
   else if (status === 'FAILED') reason = 'PAYMENT_FAILED';
@@ -188,7 +190,10 @@ function customerPaymentView(
   };
 }
 
-export function createCustomerDashboard(pool: CustomerPool, payments?: Pick<PaymentEngine, 'websiteStatusForCustomerOrder'>): CustomerDashboard {
+export function createCustomerDashboard(
+  pool: CustomerPool,
+  payments?: Pick<PaymentEngine, 'websiteStatusForCustomerOrder'>,
+): CustomerDashboard {
   const identities = new CustomerIdentityRepository(pool);
   return {
     async profile(customerId) {
@@ -344,14 +349,21 @@ export function createCustomerDashboard(pool: CustomerPool, payments?: Pick<Paym
         } catch (error) {
           // A missing/superseded attempt is represented as unavailable. The
           // order detail itself remains readable and no provider error leaks.
-          if (!(error && typeof error === 'object' && 'code' in error && (error as { code?: unknown }).code === 'PAYMENT_NOT_FOUND'))
+          if (!(
+            error &&
+            typeof error === 'object' &&
+            'code' in error &&
+            (error as { code?: unknown }).code === 'PAYMENT_NOT_FOUND'
+          ))
             payment = {
               attemptId: String(row.intent_id),
               attemptNo: Number(row.attempt_no ?? 1),
               amountVnd: safeMoney(row.total_snapshot_vnd ?? row.total_amount),
               currency: 'VND',
               status: 'PAYMENT_REVIEW',
-              expiresAt: row.payment_expires_at ? iso(row.payment_expires_at) : new Date().toISOString(),
+              expiresAt: row.payment_expires_at
+                ? iso(row.payment_expires_at)
+                : new Date().toISOString(),
               serverTime: new Date().toISOString(),
               canPay: false,
               canRefreshQr: false,
@@ -394,13 +406,13 @@ export function createCustomerDashboard(pool: CustomerPool, payments?: Pick<Paym
       const ref = referencePredicate(reference, values);
       const row = (
         await pool.query(
-          `SELECT o.public_code,o.fulfillment_state,o.delivery_format,
+          `SELECT o.public_code,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.delivery_format,
              (o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE' AND o.delivery_format='ZIP_V1'
               AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id
                 AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot
                 AND f.state='DELIVERED'
-                AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND p.message_id ~ '^[1-9][0-9]*$')
-                AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR p.message_id !~ '^[1-9][0-9]*$')))
+                AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
+                AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR NOT (${acknowledgedDeliveryPartSql}))))
              ) AS zip_available
            FROM orders o WHERE o.customer_id=$1::uuid AND ${ref}`,
           values,

@@ -143,6 +143,56 @@ test('LIVE maintenance uses DB override then ENV fallback and never posts when b
     await db.pool.query("DELETE FROM settings WHERE key='sales_maintenance'");
   }
 });
+test('expired reconciliation attempts are never reused as a new QR', async () => {
+  let creates = 0;
+  const liveProvider: QrPayosPort = {
+    mode: 'LIVE',
+    merchantFingerprint: 'a'.repeat(64),
+    create: async (request) => {
+      creates++;
+      return {
+        ...request,
+        paymentLinkId: `fixture-${request.orderCode}`,
+        checkoutUrl: `https://provider.example/${request.orderCode}`,
+        qrCode: `LIVE_FIXTURE_QR|${request.orderCode}|${request.amount}`,
+      };
+    },
+    get: async () => {
+      throw new Error('GET_NOT_EXPECTED');
+    },
+    cancel: async () => {
+      throw new Error('CANCEL_NOT_EXPECTED');
+    },
+    verify: async () => {
+      throw new Error('VERIFY_NOT_EXPECTED');
+    },
+  };
+  const live = new PaymentEngine(db.pool, liveProvider, {
+    ...opts(),
+    mode: 'LIVE',
+    channel: 'TELEGRAM_QR',
+    testMode: false,
+    botTestMode: false,
+    testUserIds: [],
+    returnUrl: 'https://shop.example/return',
+    cancelUrl: 'https://shop.example/cancel',
+  });
+  const { token: product } = await token();
+  const first = await live.checkout(product, '101', 'old-attempt');
+  await db.pool.query(
+    "UPDATE payment_intents SET status='PAYMENT_REVIEW',create_outcome='NEEDS_MANUAL_RECONCILIATION' WHERE callback_token=$1",
+    [first.token],
+  );
+  now = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  await assert.rejects(
+    live.checkout(product, '101', 'new-attempt'),
+    (error: unknown) =>
+      error instanceof PaymentError && error.code === 'PAYMENT_RECONCILIATION_REQUIRED',
+  );
+  assert.equal(creates, 1);
+  assert.equal((await live.status(first.token, '101')).status, 'PAYMENT_REVIEW');
+  assert.equal(await live.qr(first.token, '101'), null);
+});
 test('LIVE Telegram checkout reuses concurrent intents, verifies signed receipts and preserves owner/mode boundaries', async () => {
   let creates = 0;
   const sdk = liveSdk({

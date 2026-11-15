@@ -60,10 +60,11 @@ export function customerFrontendOrigin(
   return customerWebOrigin(url || (local ? 'http://localhost:3000' : undefined), local);
 }
 type Row = QueryResultRow;
+const acknowledgedDeliveryPartSql = `(o.sales_channel='WEBSITE' AND p.message_id ~ '^WEB:[a-f0-9-]+:[1-9][0-9]*$') OR (o.sales_channel<>'WEBSITE' AND p.message_id ~ '^[1-9][0-9]*$')`;
 const eligibleZipSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE' AND o.delivery_format='ZIP_V1'
  AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot AND f.state='DELIVERED'
- AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND p.message_id ~ '^[1-9][0-9]*$')
- AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR p.message_id !~ '^[1-9][0-9]*$')))`;
+ AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
+ AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR NOT (${acknowledgedDeliveryPartSql}))))`;
 
 /** Shared by Bot and Next customer BFF. Never imported into a browser bundle. */
 export class CustomerOrderAccess {
@@ -288,7 +289,7 @@ export class CustomerOrderAccess {
         unitPriceVnd: Number(r.sale_price_snapshot_vnd),
         totalVnd: Number(r.total_snapshot_vnd ?? Number(r.sale_price_snapshot_vnd) * r.quantity),
         createdAt: new Date(r.created_at).toISOString(),
-        paymentState: customerOrderPaymentState(r.payment_state,resolution.intent_status),
+        paymentState: customerOrderPaymentState(r.payment_state, resolution.intent_status),
         purchaseState: r.purchase_state,
         fulfillmentState: r.fulfillment_state,
         status,
@@ -350,7 +351,9 @@ export class CustomerOrderAccess {
     code: string,
     build: (order: Row, fulfillment: Row) => T,
   ): Promise<T> {
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(customerId))
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(customerId)
+    )
       throw new CustomerAccessError('UNAUTHORIZED', 401);
     await this.rate(`download:customer:${customerId}`, 10);
     return this.tx(async (c) => {
@@ -375,8 +378,7 @@ export class CustomerOrderAccess {
   ): Promise<T> {
     if (r.fulfillment_state === 'DELIVERY_UNCERTAIN')
       throw new CustomerAccessError('DELIVERY_UNCERTAIN', 409);
-    if (r.fulfillment_state !== 'DELIVERED')
-      throw new CustomerAccessError('NOT_DELIVERED', 409);
+    if (r.fulfillment_state !== 'DELIVERED') throw new CustomerAccessError('NOT_DELIVERED', 409);
     if (!r.zip_available) throw new CustomerAccessError('ZIP_UNAVAILABLE', 409);
     const f = (
       await c.query(

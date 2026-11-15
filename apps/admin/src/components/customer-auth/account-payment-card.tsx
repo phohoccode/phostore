@@ -284,7 +284,9 @@ export function AccountPaymentCard({
             Thanh toán an toàn đã xác nhận
           </p>
           <p className="text-emerald-700 leading-relaxed">
-            Đơn hàng đã được thanh toán đầy đủ. Quý khách có thể tải tài nguyên bản quyền tại phần Bàn giao sản phẩm.
+            {orderState === 'DELIVERED'
+              ? 'Đơn hàng đã được thanh toán đầy đủ. Tài nguyên bản quyền đã sẵn sàng trong phần Bàn giao sản phẩm.'
+              : 'Đơn hàng đã được thanh toán đầy đủ. Hệ thống đang tiếp tục xử lý và bàn giao tài nguyên bản quyền.'}
           </p>
         </div>
       )}

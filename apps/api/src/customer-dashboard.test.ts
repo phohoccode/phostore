@@ -4,7 +4,11 @@ import { randomUUID } from 'node:crypto';
 import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { createApi } from './server.js';
-import { CustomerDashboardError, type CustomerDashboard } from './customer-dashboard.js';
+import {
+  CustomerDashboardError,
+  createCustomerDashboard,
+  type CustomerDashboard,
+} from './customer-dashboard.js';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
@@ -73,7 +77,7 @@ test('customer dashboard resolves ownership, filters pages, and hides another cu
       true,
     );
     const list = await app.inject({
-      url: '/customer/orders?page=1&limit=1&channel=WEBSITE',
+      url: '/customer/orders?page=1&limit=1&channel=WEBSITE&status=PAID',
       headers,
     });
     assert.equal(list.statusCode, 200);
@@ -120,6 +124,34 @@ test('customer dashboard resolves ownership, filters pages, and hides another cu
   } finally {
     await app.close();
   }
+});
+
+test('paid purchased order with delivery pending is projected as awaiting delivery, not review', async () => {
+  const customerId = randomUUID();
+  const publicCode = `P02-DELIVERY-PENDING-${randomUUID()}`;
+  await db.pool.query('INSERT INTO customers(id,email) VALUES($1,$2)', [
+    customerId,
+    'delivery-pending@example.test',
+  ]);
+  await db.pool.query(
+    `INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,total_snapshot_vnd,
+       payment_state,purchase_state,fulfillment_state,sales_channel)
+     VALUES($1,$2,1,25000,25000,'PAID','PURCHASED','NOT_READY','WEBSITE')`,
+    [publicCode, customerId],
+  );
+
+  const dashboard = createCustomerDashboard(db.pool);
+  const detail = await dashboard.detail(customerId, publicCode);
+  assert.equal(detail?.state, 'PROCESSING');
+  assert.equal(detail?.paymentState, 'PAID');
+  assert.equal(detail?.purchaseState, 'PURCHASED');
+  assert.equal(detail?.fulfillmentState, 'NOT_READY');
+
+  const delivery = await dashboard.delivery(customerId, publicCode);
+  assert.equal(delivery?.access, 'PROCESSING');
+  assert.equal(delivery?.paymentState, 'PAID');
+  assert.equal(delivery?.purchaseState, 'PURCHASED');
+  assert.equal(delivery?.fulfillmentState, 'NOT_READY');
 });
 
 test('customer routes reject missing authentication before querying customer data', async () => {
