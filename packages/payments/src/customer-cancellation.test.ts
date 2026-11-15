@@ -133,7 +133,7 @@ for(const failure of ['timeout','401','429','malformed','NOT_FOUND','UNKNOWN','b
     assert.equal((await engine.status(view.token,'101')).status,'CANCEL_PENDING');
     assert.equal(await engine.qr(view.token,'101'),null);
     now=new Date(now.getTime()+901000);await engine.expireDue();
-    await engine.checkout(product,'101','different-after-ttl');assert.equal(port.creates,1);
+    await assert.rejects(engine.checkout(product,'101','different-after-ttl'),/PAYMENT_RECONCILIATION_REQUIRED/);assert.equal(port.creates,1);
     assert.equal((await row()).payment_state,'PAYMENT_CANCELING');await noWork();
   });
 }

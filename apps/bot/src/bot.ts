@@ -731,6 +731,8 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
             `${draft.token}_${draft.revision}`,
             draft.quantity!,
             { token: draft.token, revision: draft.revision, chat },
+            undefined,
+            true,
           ),
         );
         await presentPayment(ctx, () =>
@@ -795,7 +797,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
                 : error instanceof PaymentError && error.code === 'ACTIVE_ORDER_DIFFERENT_QUANTITY'
                   ? 'Bạn đã có đơn chờ thanh toán với số lượng khác. Kiểm tra hoặc hủy đơn đó trước khi tạo đơn mới.'
                   : error instanceof PaymentError && error.code === 'PAYMENT_RECONCILIATION_REQUIRED'
-                    ? 'Đơn thanh toán trước đó chưa xác định được kết quả. Vui lòng bấm “Kiểm tra thanh toán” trong Đơn hàng hoặc liên hệ hỗ trợ; cửa hàng chưa tạo QR mới để tránh thanh toán trùng.'
+                    ? 'Phiên xác nhận này đang gắn với một thanh toán cần đối soát. Vui lòng mở “Sản phẩm” và chọn lại để bắt đầu đơn mới; cửa hàng không dùng lại QR cũ.'
                   : error instanceof PaymentError && error.code === 'SALES_MAINTENANCE'
                     ? 'Cửa hàng đang bảo trì thanh toán. Vui lòng quay lại sau.'
                     : 'Chưa thể tạo thanh toán. Kiểm tra Đơn hàng hoặc liên hệ hỗ trợ trước khi thử lại.';

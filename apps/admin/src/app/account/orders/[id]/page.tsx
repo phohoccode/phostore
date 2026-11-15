@@ -37,6 +37,7 @@ import {
 } from '@/lib/customer-dashboard-client';
 import { OrderDetailSkeleton } from '@/components/customer-auth/account-skeletons';
 import { AccountPaymentCard } from '@/components/customer-auth/account-payment-card';
+import { ProductDescription } from '@/components/storefront/product-description';
 
 export default function OrderDetailPage() {
   const params = useParams();
@@ -642,7 +643,7 @@ export default function OrderDetailPage() {
                       </h3>
                     </div>
                     <div className="border-l-2 border-slate-300 pl-3.5 py-1 text-xs text-slate-600 leading-relaxed font-sans">
-                      {order.description}
+                      <ProductDescription content={order.description} />
                     </div>
                   </div>
                 )}

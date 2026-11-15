@@ -143,7 +143,7 @@ test('LIVE maintenance uses DB override then ENV fallback and never posts when b
     await db.pool.query("DELETE FROM settings WHERE key='sales_maintenance'");
   }
 });
-test('expired reconciliation attempts are never reused as a new QR', async () => {
+test('expired reconciliation attempts are never reused as a new QR; a fresh checkout gets a new order', async () => {
   let creates = 0;
   const liveProvider: QrPayosPort = {
     mode: 'LIVE',
@@ -184,14 +184,14 @@ test('expired reconciliation attempts are never reused as a new QR', async () =>
     [first.token],
   );
   now = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-  await assert.rejects(
-    live.checkout(product, '101', 'new-attempt'),
-    (error: unknown) =>
-      error instanceof PaymentError && error.code === 'PAYMENT_RECONCILIATION_REQUIRED',
-  );
-  assert.equal(creates, 1);
+  const second = await live.checkout(product, '101', 'new-attempt', 1, undefined, undefined, true);
+  assert.equal(second.status, 'PENDING');
+  assert.notEqual(second.token, first.token);
+  assert.equal(creates, 2);
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 2);
   assert.equal((await live.status(first.token, '101')).status, 'PAYMENT_REVIEW');
   assert.equal(await live.qr(first.token, '101'), null);
+  assert.ok(await live.qr(second.token, '101'));
 });
 test('LIVE Telegram checkout reuses concurrent intents, verifies signed receipts and preserves owner/mode boundaries', async () => {
   let creates = 0;

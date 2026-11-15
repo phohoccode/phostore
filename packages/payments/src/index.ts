@@ -409,6 +409,7 @@ export class PaymentEngine {
     quantity = 1,
     expected?: { token: string; revision: number; chat: string },
     customerId?: string,
+    forceNewOrder = false,
   ): Promise<PaymentView> {
     this.allow(user);
     this.emitPayos('payment.checkout.started', { operation: 'checkout', outcome: 'STARTED' });
@@ -475,35 +476,35 @@ export class PaymentEngine {
       )
         throw new PaymentError('DRAFT_EXPIRED');
       if (this.mode() === 'LIVE') {
-        const active = (
-          await c.query(
-            `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL AND
+        const active = !forceNewOrder
+          ? (
+              await c.query(
+                `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL AND
               i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING') AND
               i.cancellation_state='NONE' AND o.payment_expires_at>$5
               ORDER BY i.created_at DESC LIMIT 1`,
-            [user, productToken, this.mode(), this.channel(), this.now()],
-          )
-        ).rows[0];
+                [user, productToken, this.mode(), this.channel(), this.now()],
+              )
+            ).rows[0]
+          : null;
         if (active) {
           if (active.quantity !== quantity)
             throw new PaymentError('ACTIVE_ORDER_DIFFERENT_QUANTITY');
           return { r: active, create: false };
         }
 
-        // An unresolved provider outcome can still settle later. Never create
-        // a second payment while the original attempt is unknown or under
-        // reconciliation, even after its payment window has expired. In
-        // particular, do not surface that old attempt as a new QR.
-        const unresolved = (
+        // A cancellation request is a different safety fence: the original
+        // payment may still settle, so a replacement order would create a
+        // second charge against an order that is actively being canceled.
+        const canceling = (
           await c.query(
             `${select} WHERE o.owner_telegram_snapshot=$1 AND i.product_token=$2 AND i.mode=$3 AND i.sales_channel=$4 AND i.superseded_by IS NULL
-             AND (i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PAYMENT_REVIEW')
-                  OR (i.status='PENDING' AND i.cancellation_state<>'NONE'))
+             AND i.status='PENDING' AND i.cancellation_state<>'NONE'
              ORDER BY i.created_at DESC LIMIT 1`,
             [user, productToken, this.mode(), this.channel()],
           )
         ).rows[0];
-        if (unresolved) throw new PaymentError('PAYMENT_RECONCILIATION_REQUIRED', 409);
+        if (canceling) throw new PaymentError('PAYMENT_RECONCILIATION_REQUIRED', 409);
 
         const setting = (await c.query("SELECT value FROM settings WHERE key='sales_maintenance'"))
           .rows[0];
@@ -534,19 +535,16 @@ export class PaymentEngine {
       const total = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
       if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE');
       const cid = customerId
-        ? (
-            await c.query('SELECT id FROM customers WHERE id=$1::uuid FOR UPDATE', [customerId])
-          ).rows[0]?.id
-        : (
-            (
-              await c.query(
-                'INSERT INTO customers(telegram_user_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING id',
-                [user],
-              )
-            ).rows[0]?.id ??
-            (await c.query('SELECT id FROM customers WHERE telegram_user_id=$1', [user])).rows[0]
-              ?.id
-          );
+        ? (await c.query('SELECT id FROM customers WHERE id=$1::uuid FOR UPDATE', [customerId]))
+            .rows[0]?.id
+        : ((
+            await c.query(
+              'INSERT INTO customers(telegram_user_id) VALUES($1) ON CONFLICT DO NOTHING RETURNING id',
+              [user],
+            )
+          ).rows[0]?.id ??
+          (await c.query('SELECT id FROM customers WHERE telegram_user_id=$1', [user])).rows[0]
+            ?.id);
       if (!cid) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
       const oid = randomUUID(),
         publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
@@ -623,20 +621,41 @@ export class PaymentEngine {
       throw new PaymentError('INVALID_CART', 400);
     const deduped = new Map<string, number>();
     for (const line of lines) {
-      if (!/^[0-9a-f-]{36}$/i.test(line.productId) || !Number.isSafeInteger(line.quantity) || line.quantity < 1 || line.quantity > (this.options.customer.quantityMax ?? 100))
+      if (
+        !/^[0-9a-f-]{36}$/i.test(line.productId) ||
+        !Number.isSafeInteger(line.quantity) ||
+        line.quantity < 1 ||
+        line.quantity > (this.options.customer.quantityMax ?? 100)
+      )
         throw new PaymentError('INVALID_QUANTITY', 400);
       deduped.set(line.productId, (deduped.get(line.productId) ?? 0) + line.quantity);
     }
-    if ([...deduped.values()].some((quantity) => quantity > (this.options.customer.quantityMax ?? 100)))
+    if (
+      [...deduped.values()].some(
+        (quantity) => quantity > (this.options.customer.quantityMax ?? 100),
+      )
+    )
       throw new PaymentError('INVALID_QUANTITY', 400);
     const quoteLines = [] as WebsiteCartQuote['lines'];
     for (const [productId, quantity] of deduped) {
-      const snapshot = await new CustomerRepository(this.pool, this.options.customer).checkoutSnapshot(productId, false);
+      const snapshot = await new CustomerRepository(
+        this.pool,
+        this.options.customer,
+      ).checkoutSnapshot(productId, false);
       if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE', 422);
       if (quantity > snapshot.stockQty) throw new PaymentError('QUANTITY_UNAVAILABLE', 422);
       const lineTotal = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
-      if (lineTotal > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
-      quoteLines.push({ productId, title: snapshot.title, quantity, unitPriceVnd: snapshot.unitPriceVnd, lineTotalVnd: Number(lineTotal), availableStock: snapshot.stockQty, version: snapshot.version });
+      if (lineTotal > BigInt(Number.MAX_SAFE_INTEGER))
+        throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
+      quoteLines.push({
+        productId,
+        title: snapshot.title,
+        quantity,
+        unitPriceVnd: snapshot.unitPriceVnd,
+        lineTotalVnd: Number(lineTotal),
+        availableStock: snapshot.stockQty,
+        version: snapshot.version,
+      });
     }
     const total = quoteLines.reduce((sum, line) => sum + line.lineTotalVnd, 0);
     if (!Number.isSafeInteger(total)) throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
@@ -651,10 +670,23 @@ export class PaymentEngine {
       checkoutBlockReason: quoteLines.length === 1 ? null : 'MULTI_ITEM_CHECKOUT_UNSUPPORTED',
     };
   }
-  async websiteCheckout(customerId: string, productId: string, idempotencyKey: string, quantity: number) {
+  async websiteCheckout(
+    customerId: string,
+    productId: string,
+    idempotencyKey: string,
+    quantity: number,
+  ) {
     if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
-    if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) throw new PaymentError('INVALID_IDEMPOTENCY_KEY', 400);
-    return this.checkout(productId, websiteCheckoutOwner(customerId), idempotencyKey, quantity, undefined, customerId);
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey))
+      throw new PaymentError('INVALID_IDEMPOTENCY_KEY', 400);
+    return this.checkout(
+      productId,
+      websiteCheckoutOwner(customerId),
+      idempotencyKey,
+      quantity,
+      undefined,
+      customerId,
+    );
   }
   private async createReserved(r: Row, user: string): Promise<PaymentView> {
     let linkCreated = false;
@@ -1155,7 +1187,10 @@ export class PaymentEngine {
       throw new PaymentError('PAYMENT_NOT_FOUND', 404);
     await this.expireDue();
     const row = (
-      await this.pool.query(`${select} WHERE i.callback_token=$1 AND i.sales_channel='WEBSITE' AND o.customer_id=$2::uuid`, [token, customerId])
+      await this.pool.query(
+        `${select} WHERE i.callback_token=$1 AND i.sales_channel='WEBSITE' AND o.customer_id=$2::uuid`,
+        [token, customerId],
+      )
     ).rows[0];
     if (!row) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
     return this.view(row);
@@ -1166,7 +1201,10 @@ export class PaymentEngine {
    * expiry reconciliation and returns the same authoritative PaymentView used
    * by the checkout page, but never creates or replaces an attempt.
    */
-  async websiteStatusForCustomerOrder(publicCode: string, customerId: string): Promise<PaymentView> {
+  async websiteStatusForCustomerOrder(
+    publicCode: string,
+    customerId: string,
+  ): Promise<PaymentView> {
     if (!this.publicWebsiteCheckoutEnabled)
       throw new PaymentError('WEBSITE_CHECKOUT_UNAVAILABLE', 503);
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(publicCode) || !/^[0-9a-f-]{36}$/i.test(customerId))

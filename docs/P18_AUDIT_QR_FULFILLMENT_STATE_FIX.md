@@ -17,9 +17,10 @@ Các phần webhook payOS, ownership callback, idempotency key, DB lock, signed 
 - `packages/payments/src/index.ts`
   - Chỉ reuse attempt LIVE khi status là `CREATE_PENDING`, `CREATE_UNKNOWN` hoặc `PENDING`, cancellation state là `NONE`, và cửa sổ thanh toán còn hạn.
   - Attempt `PAYMENT_REVIEW`, `CREATE_UNKNOWN` đã hết hạn, hoặc PENDING đang hủy không bao giờ được trả về như QR mới. Checkout trả `PAYMENT_RECONCILIATION_REQUIRED` để người dùng kiểm tra attempt cũ/support.
+  - Bot đánh dấu checkout từ draft xác nhận mới bằng `forceNewOrder`; checkout đó luôn tạo order + payment intent mới. Attempt cũ vẫn giữ nguyên để đối soát, không bị reuse hay retry mù. Cùng callback/idempotency key cũ vẫn idempotent và không tạo bản ghi thứ hai. Các luồng gọi engine khác vẫn giữ cơ chế reuse active intent mặc định.
   - Cùng idempotency key không làm blind retry với attempt đã cần reconciliation.
 - `apps/bot/src/bot.ts`
-  - Thông báo riêng cho reconciliation, nêu rõ chưa tạo QR mới để tránh thanh toán trùng.
+  - Draft xác nhận mới truyền cờ tạo order mới nên bot gửi QR của attempt mới; chỉ callback/idempotency cũ hoặc đơn đang hủy mới hiện hướng dẫn đối soát.
 - `apps/api/src/customer-dashboard.ts`
   - Delivery projection lấy đủ các trục payment/purchase/fulfillment/refund trước khi tính `AVAILABLE`, `PROCESSING`, `REVIEW`.
 - `apps/admin/src/app/account/orders/[id]/page.tsx`

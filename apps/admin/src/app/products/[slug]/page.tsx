@@ -14,6 +14,7 @@ import {
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { ProductPurchaseActions } from '@/components/storefront/product-purchase-actions';
+import { ProductDescription } from '@/components/storefront/product-description';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
 import {
   formatVnd,
@@ -193,9 +194,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Mô tả sản phẩm
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-line font-sans break-words [overflow-wrap:anywhere]">
-                      {product.description}
-                    </p>
+                    <ProductDescription content={product.description} />
                   </div>
                 )}
               </div>
