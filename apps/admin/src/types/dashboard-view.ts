@@ -85,6 +85,7 @@ export interface AdminOrder {
   paidAt?: string | null;
   /** Sales channel origin */
   channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+  deliveryChannel?: 'WEBSITE' | 'TELEGRAM' | 'UNKNOWN';
   needsAttention?: boolean;
   // Extended timeline info for drawer detail
   customerTgId?: string | null;
@@ -316,6 +317,10 @@ export interface FulfillmentUiRow {
   id: string;
   orderId: string;
   publicCode: string;
+  salesChannel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+  deliveryChannel?: 'WEBSITE' | 'TELEGRAM' | 'UNKNOWN';
+  deliveryEvidence?: 'VERIFIED' | 'UNVERIFIED' | 'NOT_DELIVERED';
+  readyToDownload?: boolean;
   productTitle: string;
   customerTg: string | null;
   customerIdMasked?: string | null;

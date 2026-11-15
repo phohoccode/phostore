@@ -276,7 +276,7 @@ export default function CustomerOrdersPage() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Tất cả kênh
+                Tất cả
               </button>
               <button
                 type="button"
@@ -287,7 +287,7 @@ export default function CustomerOrdersPage() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Website PhoStore
+                Website
               </button>
               <button
                 type="button"

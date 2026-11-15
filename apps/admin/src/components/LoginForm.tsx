@@ -19,6 +19,7 @@ import { useAdminAuth } from '@/lib/auth-context';
 import { safeAdminRedirect } from '@/lib/auth-navigation';
 import { ErrorState } from '@/components/ErrorState';
 import { useNotifications } from '@/lib/notifications';
+import { useScrollLock } from '@/lib/scroll-lock';
 
 function useSafeRouter() {
   try {
@@ -60,6 +61,8 @@ export function LoginForm() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showHelpModal, setShowHelpModal] = useState(false);
 
+  useScrollLock(showHelpModal);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && showHelpModal) {
@@ -68,11 +71,9 @@ export function LoginForm() {
     }
     if (showHelpModal) {
       window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
     };
   }, [showHelpModal]);
 

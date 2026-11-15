@@ -79,6 +79,17 @@ export function isBotCallback(data: string): boolean {
   );
 }
 
+/**
+ * A customer-link `/start` must be handled before the normal Telegram profile
+ * provisioning middleware. Provisioning first creates a standalone customer
+ * for the Bot ID, which then makes the two-sided link look like a conflicting
+ * identity owned by another customer.
+ */
+function isCustomerTelegramLinkCommand(ctx: Context): boolean {
+  return ctx.hasCommand(['start', 'menu']) &&
+    typeof ctx.match === 'string' && ctx.match.trim().startsWith('link_');
+}
+
 async function render(
   ctx: Context,
   screen: ui.Screen,
@@ -375,7 +386,11 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
       };
       const hash = updateHash(profile);
       const previous = profiles.get(owner);
-      if (!previous || previous.hash !== hash || Date.now() - previous.checkedAt > 300000) {
+      const isLinkCommand = isCustomerTelegramLinkCommand(ctx);
+      if (
+        !isLinkCommand &&
+        (!previous || previous.hash !== hash || Date.now() - previous.checkedAt > 300000)
+      ) {
         await repository.ensureCustomer(owner, profile);
         if (profiles.size >= 1000) profiles.delete(profiles.keys().next().value!);
         profiles.set(owner, { hash, checkedAt: Date.now() });
@@ -527,9 +542,31 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   bot.command(['start', 'menu'], async (ctx) => {
     const payload = typeof ctx.match === 'string' ? ctx.match.trim() : '';
     if (payload.startsWith('link_') && options.confirmCustomerTelegramLink) {
-      const linked = await options.confirmCustomerTelegramLink(payload.slice('link_'.length), String(ctx.from?.id ?? ''));
-      if (linked) return show(ctx, { text: 'Đã liên kết Telegram với tài khoản PhoStore của bạn.', keyboard: new InlineKeyboard() });
-      return show(ctx, { text: 'Liên kết Telegram không hợp lệ hoặc đã hết hạn.', keyboard: new InlineKeyboard() });
+      let text: string;
+      try {
+        const linked = await options.confirmCustomerTelegramLink(
+          payload.slice('link_'.length), String(ctx.from?.id ?? ''),
+        );
+        text = linked
+          ? 'Đã liên kết Telegram với tài khoản PhoStore của bạn.'
+          : 'Liên kết Telegram không hợp lệ hoặc đã hết hạn. Hãy tạo mã mới trên website.';
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : '';
+        if (reason === 'LINK_CHALLENGE_INVALID' || reason === 'CUSTOMER_IDENTITY_SUBJECT_INVALID') {
+          text = 'Liên kết Telegram không hợp lệ hoặc đã hết hạn. Hãy tạo mã mới trên website.';
+        } else if (reason === 'ACCOUNT_MERGE_REVIEW_REQUIRED') {
+          text = 'Không thể tự động liên kết: hai hồ sơ đã có dữ liệu hoặc danh tính tài khoản riêng. Vui lòng liên hệ hỗ trợ để xem xét liên kết; tạo mã mới sẽ không giải quyết được xung đột này.';
+        } else {
+          text = 'Hệ thống tạm thời không thể xác nhận liên kết Telegram. Vui lòng thử lại sau.';
+        }
+        console.error(JSON.stringify({
+          service: 'bot', event: 'customer_link.failed',
+          code: ['LINK_CHALLENGE_INVALID', 'CUSTOMER_IDENTITY_SUBJECT_INVALID', 'ACCOUNT_MERGE_REVIEW_REQUIRED'].includes(reason)
+            ? reason : 'LINK_CONFIRM_UNAVAILABLE',
+          correlationId: traces.get(ctx)?.correlationId,
+        }));
+      }
+      return show(ctx, { text, keyboard: new InlineKeyboard() });
     }
     await show(ctx, ui.home(content));
   });

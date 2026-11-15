@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Bot, Eye, Loader2, Sparkles, AlertCircle } from 'lucide-react';
 import { Portal } from '@/components/Portal';
 import { useAdminDataProvider } from '@/lib/auth-context';
+import { useScrollLock } from '@/lib/scroll-lock';
 
 interface BotPreviewModalProps {
   isOpen: boolean;
@@ -25,17 +26,17 @@ export function BotPreviewModal({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useScrollLock(isOpen);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && isOpen) onClose();
     }
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
     };
   }, [isOpen, onClose]);
 

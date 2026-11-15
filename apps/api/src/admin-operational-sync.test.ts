@@ -318,9 +318,9 @@ test('admin operational triad: real payments KPI/reconciliation, fulfillment att
   });
   const fulfillDeliveredId = (
     await db.pool.query(
-      `INSERT INTO fulfillments(order_id, ciphertext, nonce, auth_tag, key_version, state, updated_at)
-       VALUES($1, $2, $3, $4, 'v1', 'DELIVERED', '2026-11-10T09:30:00Z') RETURNING id`,
-      [ordDelivered, cipher, nonce, authTag],
+      `INSERT INTO fulfillments(order_id, ciphertext, nonce, auth_tag, key_version, state, updated_at,owner_telegram_snapshot,supplier_order_code_private)
+       VALUES($1, $2, $3, $4, 'v1', 'DELIVERED', '2026-11-10T09:30:00Z',$5,'ISOLATED_DELIVERED') RETURNING id`,
+      [ordDelivered, cipher, nonce, authTag,rawTelegramId],
     )
   ).rows[0]!.id as string;
   await db.pool.query(
@@ -329,10 +329,12 @@ test('admin operational triad: real payments KPI/reconciliation, fulfillment att
     [ordDelivered, supplierProductExt, `pref-${randomUUID()}`],
   );
   await db.pool.query(
-    `INSERT INTO delivery_attempts(fulfillment_id, channel, attempt_no, outcome, attempted_at)
-     VALUES($1, 'TELEGRAM', 1, 'SENT', '2026-11-10T09:30:00Z')`,
+    `INSERT INTO delivery_attempts(fulfillment_id, channel, attempt_no, outcome, attempted_at,delivery_part,telegram_message_id)
+     VALUES($1, 'TELEGRAM', 1, 'SENT', '2026-11-10T09:30:00Z',1,'12345')`,
     [fulfillDeliveredId],
   );
+  await db.pool.query(`INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no,part_kind,state,message_id)
+    VALUES($1,1,'CREDENTIAL_ZIP_DOCUMENT','SENT','12345')`, [fulfillDeliveredId]);
 
   //    b) DELIVERY_FAILED order (canRetryDelivery=true, canManualReview=true)
   const ordDelivFailed = await seedOrder({
@@ -418,6 +420,44 @@ test('admin operational triad: real payments KPI/reconciliation, fulfillment att
   const adminHeaders = { authorization: 'Bearer admin-token' };
 
   try {
+    await t.test('delivery evidence is scoped to its fulfillment and requires a matching sent attempt', async () => {
+      async function assertDelivery(verified: boolean) {
+        for (const route of ['orders', 'fulfillment']) {
+          const response = await app.inject({
+            url: `/admin/${route}/${ordDelivered}`,
+            headers: ownerHeaders,
+          });
+          assert.equal(response.statusCode, 200, response.body);
+          const data = response.json().data;
+          assert.equal(data.deliveryChannel, 'TELEGRAM');
+          assert.equal(data.deliveryEvidence, verified ? 'VERIFIED' : 'UNVERIFIED');
+          assert.equal(data.deliveryState, verified ? 'DELIVERED' : 'UNKNOWN');
+          assert.equal(
+            route === 'orders' ? data.orderState : data.purchaseStatus,
+            verified ? 'DELIVERED' : 'UNKNOWN',
+          );
+        }
+      }
+
+      // SS-DF-1 has a pending part without a matching sent attempt; it must not
+      // invalidate the fully acknowledged delivery of SS-DELIV-1.
+      await assertDelivery(true);
+      await db.pool.query(
+        "UPDATE fulfillment_delivery_parts SET message_id='99999' WHERE fulfillment_id=$1",
+        [fulfillDeliveredId],
+      );
+      try {
+        // A SENT part alone is insufficient when its message has no matching attempt.
+        await assertDelivery(false);
+      } finally {
+        await db.pool.query(
+          "UPDATE fulfillment_delivery_parts SET message_id='12345' WHERE fulfillment_id=$1",
+          [fulfillDeliveredId],
+        );
+      }
+      await assertDelivery(true);
+    });
+
     // --- A. PAYMENTS SUMMARY & RECONCILIATION CONSISTENCY ---
     const sumRes = await app.inject({ url: '/admin/payments/summary', headers: ownerHeaders });
     assert.equal(sumRes.statusCode, 200);

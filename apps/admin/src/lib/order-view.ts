@@ -114,7 +114,10 @@ function sortByCreatedAsc<T extends { createdAt: string; id?: string }>(events: 
   });
 }
 
-function eventStatusFor(kind: string, nextState: string | null | undefined): 'completed' | 'current' | 'failed' {
+function eventStatusFor(
+  kind: string,
+  nextState: string | null | undefined,
+): 'completed' | 'current' | 'failed' {
   const next = nextState ?? '';
   if (
     kind.startsWith('CREATE_FAILURE') ||
@@ -131,7 +134,8 @@ function eventStatusFor(kind: string, nextState: string | null | undefined): 'co
 
 export function orderView(order: AdminOrderDto | AdminOrderDetail): AdminOrder {
   const isDetail = 'timeline' in order;
-  const sortedTimeline = isDetail && Array.isArray(order.timeline) ? sortByCreatedAsc(order.timeline) : [];
+  const sortedTimeline =
+    isDetail && Array.isArray(order.timeline) ? sortByCreatedAsc(order.timeline) : [];
 
   let latestReasonCode: string | null = isDetail ? order.safeReasonCode : null;
   if (!latestReasonCode) {
@@ -159,6 +163,7 @@ export function orderView(order: AdminOrderDto | AdminOrderDetail): AdminOrder {
     updatedAt: order.updatedAt,
     paidAt: order.paidAt ?? null,
     channel: order.channel,
+    deliveryChannel: order.deliveryChannel,
     needsAttention: order.needsAttention,
     paymentChannel: {
       TELEGRAM_QR: 'payOS VietQR (Bot)',
@@ -183,7 +188,7 @@ export function orderView(order: AdminOrderDto | AdminOrderDetail): AdminOrder {
           allowedActions: order.allowedActions,
           timeline: sortedTimeline.map((event) => ({
             id: event.id,
-            step: timelineEventLabel(event.kind),
+            step: timelineEventLabel(event.kind, event.deliveryChannel, event.nextState),
             time: formatDateTimeVi(event.createdAt),
             status: eventStatusFor(event.kind, event.nextState),
             note: event.reasonCode ? domainReasonLabel(event.reasonCode) : undefined,
@@ -267,13 +272,17 @@ export function fulfillmentView(i: FulfillmentView | FulfillmentDetail): Fulfill
     id: i.orderId,
     orderId: i.orderId,
     publicCode: i.publicCode,
+    salesChannel: i.salesChannel,
+    deliveryChannel: i.deliveryChannel,
+    deliveryEvidence: i.deliveryEvidence,
+    readyToDownload: i.readyToDownload,
     productTitle: i.productTitle,
     customerTg: i.customerDisplay ?? null,
     customerIdMasked: i.customerIdMasked ?? null,
     quantity: i.quantity,
     amountVnd: i.amountVnd ?? null,
     paymentState: i.paymentStatus,
-    purchaseState: [
+    purchaseState: i.purchaseState === 'PURCHASED' ? 'CONFIRMED' : i.purchaseState === 'NOT_QUEUED' ? 'NOT_STARTED' : i.purchaseState ? i.purchaseState as FulfillmentUiRow['purchaseState'] : [
       'NOT_STARTED',
       'QUEUED',
       'PURCHASING',
@@ -282,8 +291,9 @@ export function fulfillmentView(i: FulfillmentView | FulfillmentDetail): Fulfill
     ].includes(i.purchaseStatus)
       ? (i.purchaseStatus as FulfillmentUiRow['purchaseState'])
       : 'CONFIRMED',
-    deliveryState:
-      i.purchaseStatus === 'DELIVERING'
+    deliveryState: i.deliveryState
+      ? (i.deliveryState === 'NOT_READY' ? 'NOT_STARTED' : i.deliveryState) as FulfillmentUiRow['deliveryState']
+      : i.purchaseStatus === 'UNKNOWN' ? 'UNKNOWN' : i.purchaseStatus === 'DELIVERING'
         ? 'DELIVERING'
         : i.purchaseStatus === 'DELIVERED'
           ? 'DELIVERED'
@@ -310,13 +320,13 @@ export function fulfillmentView(i: FulfillmentView | FulfillmentDetail): Fulfill
     reconciliationCaseStatus: i.reconciliationCaseStatus,
     allowedActions: i.allowedActions,
     decisionGuidance: i.decisionGuidance,
-    recoveryNotification: isDetail ? i.recoveryNotification ?? null : undefined,
+    recoveryNotification: isDetail ? (i.recoveryNotification ?? null) : undefined,
     timeline: sortedEvents.map((event) => ({
       id: event.id,
-      step: timelineEventLabel(event.kind),
+      step: timelineEventLabel(event.kind, event.deliveryChannel, event.nextState),
       time: formatDateTimeVi(event.createdAt),
       status: eventStatusFor(event.kind, event.nextState),
-      note: event.reasonCode ? domainReasonLabel(event.reasonCode) : undefined,
+      note: [event.attemptNo != null ? `Lần thử ${event.attemptNo}${event.partNo != null ? ` · Phần ${event.partNo}` : ''}` : '', event.reasonCode ? domainReasonLabel(event.reasonCode) : ''].filter(Boolean).join(' · ') || undefined,
       referenceHash: event.referenceHash,
     })),
   };

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { plannedDeliveryChannel } from '@sumistore/contracts';
 import { createHmac } from 'node:crypto';
 import type { ClaimedJob } from '@sumistore/database';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
@@ -25,6 +26,7 @@ import { digest, FulfillmentError } from './read.js';
 import { assertIsolatedTestPool } from './boundary.js';
 export * from './delivery.js';
 export * from './read.js';
+export * from './channel-projection.js';
 export * from './recovery-notifications.js';
 
 type Row = QueryResultRow;
@@ -156,9 +158,10 @@ export class FulfillmentEngine {
     next: string | null,
     reason: string | null = null,
     reference?: string,
+    deliveryAttemptId?: string,
   ) {
     await c.query(
-      'INSERT INTO purchase_events(order_id,supplier_purchase_id,event_key,kind,previous_state,next_state,reason_code,reference_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
+      'INSERT INTO purchase_events(order_id,supplier_purchase_id,event_key,kind,previous_state,next_state,reason_code,reference_hash,delivery_attempt_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [
         orderId,
         purchaseId,
@@ -168,6 +171,7 @@ export class FulfillmentEngine {
         next,
         reason,
         reference ? digest(reference) : null,
+        deliveryAttemptId ?? null,
       ],
     );
   }
@@ -362,7 +366,7 @@ export class FulfillmentEngine {
         ownerId: o.owner_telegram_snapshot,
         publicCode: o.public_code,
         title: o.product_title_snapshot,
-        channel: o.sales_channel === 'WEBSITE' ? 'WEBSITE' : 'TELEGRAM',
+        channel: this.deliveryChannel(o.sales_channel),
       };
     });
   }
@@ -377,12 +381,13 @@ export class FulfillmentEngine {
     if (j.aggregate_id !== claim.orderId) throw new FulfillmentError('CLAIM_BINDING_MISMATCH');
     const identity = (
       await c.query(
-        `SELECT s.*,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot FROM supplier_purchases s JOIN orders o ON o.id=s.order_id WHERE s.id=$1 AND s.order_id=$2`,
+        `SELECT s.*,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.sales_channel FROM supplier_purchases s JOIN orders o ON o.id=s.order_id WHERE s.id=$1 AND s.order_id=$2`,
         [claim.purchaseId, claim.orderId],
       )
     ).rows[0];
     if (
       !identity ||
+      plannedDeliveryChannel(identity.sales_channel) !== claim.channel ||
       identity.customer_owner_snapshot !== claim.ownerId ||
       identity.owner_telegram_snapshot !== claim.ownerId ||
       identity.public_code !== claim.publicCode ||
@@ -629,6 +634,11 @@ export class FulfillmentEngine {
     return true;
   }
 
+  private deliveryChannel(salesChannel: unknown): 'WEBSITE' | 'TELEGRAM' {
+    const channel = plannedDeliveryChannel(salesChannel);
+    if (channel === 'UNKNOWN') throw new FulfillmentError('DELIVERY_CHANNEL_UNKNOWN');
+    return channel;
+  }
   async claimDelivery(job?: ClaimedJob): Promise<Claim | null> {
     await this.context();
     return this.tx(async (c) => {
@@ -650,6 +660,7 @@ export class FulfillmentEngine {
         !r ||
         r.payment_state !== 'PAID' ||
         r.refund_state !== 'NONE' ||
+        plannedDeliveryChannel(r.sales_channel) === 'UNKNOWN' ||
         !(
           this.options.mode === 'LIVE'
             ? ['NOT_READY', 'DELIVERY_FAILED', 'DELIVERING']
@@ -682,7 +693,7 @@ export class FulfillmentEngine {
           "INSERT INTO delivery_attempts(fulfillment_id,channel,attempt_no,outcome,delivery_part) VALUES($1,$2,$3,'STARTED',$4) RETURNING id",
           [
             r.fulfillment_id,
-            r.sales_channel === 'WEBSITE' ? 'WEBSITE' : 'TELEGRAM',
+            this.deliveryChannel(r.sales_channel),
             j.attempts + (job ? 0 : 1),
             part?.part_no ?? null,
           ],
@@ -702,6 +713,9 @@ export class FulfillmentEngine {
         'DELIVERY_STARTED',
         r.fulfillment_state,
         'DELIVERING',
+        null,
+        undefined,
+        attempt.id,
       );
       return {
         jobId: j.id,
@@ -714,7 +728,7 @@ export class FulfillmentEngine {
         ownerId: r.fulfillment_owner,
         publicCode: r.public_code,
         title: r.product_title_snapshot,
-        channel: r.sales_channel === 'WEBSITE' ? 'WEBSITE' : 'TELEGRAM',
+        channel: this.deliveryChannel(r.sales_channel),
         input: {
           productId: r.supplier_product_id,
           quantity: r.quantity,
@@ -896,6 +910,7 @@ export class FulfillmentEngine {
         next,
         reason,
         result.kind === 'SENT' ? result.messageId : undefined,
+        claim.attemptId,
       );
       await this.finishJob(
         c,

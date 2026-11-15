@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { loadEnvFile, parseEnv } from '@sumistore/config';
 import {
   CustomerRepository,
@@ -17,6 +16,7 @@ import {
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
 import { pollingLock } from './polling-lock.js';
+import { customerTelegramLinkConfirmer } from './customer-link.js';
 import { createPaymentRuntime } from '@sumistore/payments';
 
 loadEnvFile();
@@ -118,17 +118,7 @@ try {
             minMarginBps: env.MIN_GROSS_MARGIN_BPS,
             costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
           }),
-          confirmCustomerTelegramLink: async (token: string, telegramUserId: string) => {
-            try {
-              await new CustomerIdentityRepository(pool!).confirmBotLink(
-                createHash('sha256').update(token).digest('hex'),
-                telegramUserId,
-              );
-              return true;
-            } catch {
-              return false;
-            }
-          },
+          confirmCustomerTelegramLink: customerTelegramLinkConfirmer(new CustomerIdentityRepository(pool)),
           acquirePolling: () => pollingLock(pool!, env.TELEGRAM_BOT_TOKEN ?? ''),
           ...(env.CUSTOMER_WEB_BASE_URL ||
           (env.NODE_ENV !== 'production' && env.APP_ENV !== 'production')

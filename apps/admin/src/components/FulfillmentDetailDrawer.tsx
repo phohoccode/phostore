@@ -24,11 +24,17 @@ import {
   formatRecoveryNoticeStateLabel,
   FULFILLMENT_DECISION_META,
 } from '@/lib/formatters';
-import { PurchaseStatusBadge, DeliveryStatusBadge } from './StatusBadge';
+import { PurchaseStatusBadge, DeliveryStatusBadge, ChannelBadge } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { ModalDialog } from './ModalDialog';
 import { OperationalTimeline } from './OperationalTimeline';
-import { domainReasonLabel } from '@/lib/admin-display';
+import {
+  domainReasonLabel,
+  deliveryChannelLabel,
+  deliveryDrawerStatusHeading,
+  deliverySecurityDescription,
+  deliveryRetryConfirmMessage,
+} from '@/lib/admin-display';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
@@ -299,6 +305,10 @@ export function FulfillmentDetailDrawer({
                       </p>
                     </div>
                     <div>
+                      <span className="text-slate-400 text-[11px]">Kênh đặt đơn:</span>
+                      <div className="mt-1"><ChannelBadge channel={fulfillment.salesChannel} /></div>
+                    </div>
+                    <div>
                       <span className="text-slate-400 text-[11px]">Số lượng & Thanh toán:</span>
                       <p className="font-semibold text-slate-800 mt-0.5">
                         {fulfillment.quantity} gói •{' '}
@@ -343,10 +353,19 @@ export function FulfillmentDetailDrawer({
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-400 text-[11px]">Trạng thái giao tin bot:</span>
+                      <span className="text-slate-400 text-[11px]">
+                        {deliveryDrawerStatusHeading(fulfillment.deliveryChannel)}
+                      </span>
                       <div className="mt-1">
-                        <DeliveryStatusBadge status={fulfillment.deliveryState} />
+                        <DeliveryStatusBadge
+                          status={fulfillment.deliveryState}
+                          channel={fulfillment.deliveryChannel}
+                          readyToDownload={fulfillment.readyToDownload}
+                        />
                       </div>
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        Kênh giao: <strong className="text-slate-700">{deliveryChannelLabel(fulfillment.deliveryChannel)}</strong>
+                      </p>
                     </div>
                     <div>
                       <span className="text-slate-400 text-[11px]">Số lần worker thử:</span>
@@ -396,8 +415,7 @@ export function FulfillmentDetailDrawer({
                     <span>Nội dung giao hàng được bảo vệ</span>
                   </div>
                   <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Nội dung tài khoản/mã kích hoạt được mã hóa và không hiển thị tại đây. Kiểm tra
-                    kết quả gửi trong tiến trình bên dưới.
+                    {deliverySecurityDescription(fulfillment.deliveryChannel)}
                   </p>
                 </div>
 
@@ -475,12 +493,12 @@ export function FulfillmentDetailDrawer({
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
                 <p className="font-semibold text-amber-950">
                   {confirmAction === 'retry-delivery'
-                    ? 'Xác nhận xếp hàng thử giao lại Telegram?'
+                    ? deliveryRetryConfirmMessage(fulfillment.deliveryChannel).title
                     : 'Xác nhận chuyển đơn sang hàng đợi đối soát thủ công?'}
                 </p>
                 <p className="text-[11px] text-amber-900 leading-relaxed">
                   {confirmAction === 'retry-delivery'
-                    ? 'Hệ thống chỉ thử gửi lại tin nhắn giao hàng đã mua từ trước, tuyệt đối không mua lại đơn mới.'
+                    ? deliveryRetryConfirmMessage(fulfillment.deliveryChannel).instruction
                     : 'Hệ thống sẽ tạm dừng các job đang chờ và mở hồ sơ đối soát để ngăn mua/giao tự động ngoài ý muốn.'}
                 </p>
                 <div className="flex items-center justify-end gap-2">

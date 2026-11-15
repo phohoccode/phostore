@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
-import { canRetryDeliverySql, canManualReviewSql } from '@sumistore/fulfillment';
+import {
+  canRetryDeliverySql,
+  canManualReviewSql,
+  deliveryChannelSql,
+  verifiedDeliverySql,
+  deliveryTimelineSql,
+  deliveryFields,
+  serializeDeliveryEvent,
+} from '@sumistore/fulfillment';
 import { readRevenueTimeline } from './revenue-timeline.js';
 import { PAYMENT_STATUSES } from '@sumistore/contracts';
 import { paymentIntentStatusSql } from '@sumistore/payments';
@@ -52,10 +60,12 @@ const paymentStatusSql = `CASE WHEN i.status IN (${PAYMENT_STATUSES.map((status)
   WHEN o.payment_state='PAYMENT_CANCELING' THEN 'CANCEL_PENDING'
   WHEN o.payment_state IN ('PAYMENT_MISMATCH','PAYMENT_RECONCILING') THEN 'PAYMENT_REVIEW'
   ELSE 'UNKNOWN' END`;
-const orderAttentionSql = `((${paymentStatusSql})='PAYMENT_REVIEW' OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR o.refund_state='REFUND_PENDING')`;
+const deliveryVerifiedSql = verifiedDeliverySql();
+const orderAttentionSql = `((${paymentStatusSql})='PAYMENT_REVIEW' OR o.purchase_state IN ('RECONCILING','PURCHASE_FAILED') OR o.fulfillment_state IN ('DELIVERY_FAILED','DELIVERY_UNCERTAIN') OR (o.fulfillment_state='DELIVERED' AND NOT ${deliveryVerifiedSql}) OR o.refund_state='REFUND_PENDING')`;
 const orderStateSql = `CASE
   WHEN o.refund_state IN ('REFUNDED','REFUND_PENDING') THEN o.refund_state
-  WHEN o.fulfillment_state IN ('DELIVERING','DELIVERED','DELIVERY_FAILED','DELIVERY_UNCERTAIN') THEN o.fulfillment_state
+  WHEN o.fulfillment_state='DELIVERED' THEN CASE WHEN ${deliveryVerifiedSql} THEN 'DELIVERED' ELSE 'UNKNOWN' END
+  WHEN o.fulfillment_state IN ('DELIVERING','DELIVERY_FAILED','DELIVERY_UNCERTAIN') THEN o.fulfillment_state
   WHEN o.purchase_state IN ('QUEUED','PURCHASING','RECONCILING','PURCHASE_FAILED','PURCHASED') THEN o.purchase_state
   WHEN (${paymentStatusSql})='PENDING' THEN 'PENDING_PAYMENT'
   ELSE (${paymentStatusSql}) END`;
@@ -157,8 +167,12 @@ function mapOrder(row: Row, role: AdminCustomerRole = 'admin'): AdminOrderDto {
     channel: mapChannel(row),
     mode: mapMode(row),
     purchaseStatus: mapPurchase(row.purchase_state),
+    ...deliveryFields(row),
     fulfillmentState: String(row.fulfillment_state ?? 'UNKNOWN'),
-    deliveryState: mapDelivery(row.fulfillment_state),
+    deliveryState:
+      row.fulfillment_state === 'DELIVERED' && row.delivery_verified !== true
+        ? 'UNKNOWN'
+        : mapDelivery(row.fulfillment_state),
     refundState:
       row.refund_state === 'NONE' ||
       row.refund_state === 'REFUND_PENDING' ||
@@ -179,7 +193,8 @@ function addParam(values: unknown[], value: unknown): string {
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function orderWhere(query: AdminOrderQuery, values: unknown[]): string[] {
   const where = ['1=1'];
-  if (query.publicCode) where.push(`lower(o.public_code)=lower(${addParam(values, query.publicCode)})`);
+  if (query.publicCode)
+    where.push(`lower(o.public_code)=lower(${addParam(values, query.publicCode)})`);
   if (query.customerRef) where.push(`o.customer_id=${addParam(values, query.customerRef)}::uuid`);
   const dateColumn = query.dateField === 'paidAt' ? 'p.received_at' : 'o.created_at';
   if (query.from) where.push(`${dateColumn} >= ${addParam(values, query.from)}::timestamptz`);
@@ -213,7 +228,12 @@ function orderWhere(query: AdminOrderQuery, values: unknown[]): string[] {
     const statusMap: Record<string, string> = {
       PENDING_PAYMENT: `(${paymentStatusSql})='PENDING'`,
       CANCEL_PENDING: `(${paymentStatusSql})='CANCEL_PENDING'`,
-      ...Object.fromEntries(PAYMENT_STATUSES.filter((state) => state !== 'PENDING').map((state) => [state, `(${paymentStatusSql})='${state}'`])),
+      ...Object.fromEntries(
+        PAYMENT_STATUSES.filter((state) => state !== 'PENDING').map((state) => [
+          state,
+          `(${paymentStatusSql})='${state}'`,
+        ]),
+      ),
       UNKNOWN: `(${orderStateSql})='UNKNOWN'`,
       QUEUED: "o.purchase_state='QUEUED'",
       PURCHASING: "o.purchase_state='PURCHASING'",
@@ -238,7 +258,8 @@ const orderSource = `FROM orders o
   LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL`;
 const orderSelect = `
   SELECT o.id,o.public_code,o.store_product_id,o.quantity,o.created_at,o.updated_at,o.payment_state,o.payment_mode,
-    o.sales_channel,o.purchase_state,o.fulfillment_state,o.refund_state,o.customer_id,o.canceled_at,o.cancellation_reason,
+    o.sales_channel,o.purchase_state,o.fulfillment_state,o.delivery_format,o.refund_state,o.customer_id,o.canceled_at,o.cancellation_reason,
+    (${deliveryChannelSql()}) AS delivery_channel,(${deliveryVerifiedSql}) AS delivery_verified,
     COALESCE(o.product_title_snapshot,sp.display_name) AS product_title,
     COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) AS amount_vnd,
     p.status AS payment_row_status,p.id AS payment_id,p.payos_order_code,p.provider_transaction_id,
@@ -248,7 +269,7 @@ const orderSelect = `
     c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,
     s.last_error_code AS purchase_error_code,rc.reason_code AS case_reason_code,
     last_delivery.error_code AS delivery_error_code,
-    (CASE WHEN o.fulfillment_state='DELIVERED' THEN (SELECT max(da.attempted_at) FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome='SENT') END) AS delivered_at,
+    (CASE WHEN o.fulfillment_state='DELIVERED' AND (${deliveryVerifiedSql}) THEN (SELECT max(da.attempted_at) FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome='SENT') END) AS delivered_at,
     ${canRetryDeliverySql('o', 's')} AS can_retry_delivery,
     ${canManualReviewSql('o', 'rc')} AS can_manual_review
   ${orderSource}
@@ -301,10 +322,7 @@ export class AdminReadRepository {
     return requiredInteger(result.rows[0]?.total ?? 0);
   }
 
-  async getOrder(
-    id: string,
-    role: AdminCustomerRole = 'admin',
-  ): Promise<AdminOrderDetail | null> {
+  async getOrder(id: string, role: AdminCustomerRole = 'admin'): Promise<AdminOrderDetail | null> {
     const result = await this.pool.query({
       text: `${orderSelect} WHERE o.id=$1::uuid`,
       values: [id],
@@ -315,26 +333,16 @@ export class AdminReadRepository {
     const customer = mapOrderCustomer(row, role);
     const events = await this.pool.query({
       text: `
-        SELECT id::text,kind,previous_status AS previous_state,next_status AS next_state,NULL::text AS reason_code,reference_hash,created_at
+        SELECT id::text,kind,previous_status AS previous_state,next_status AS next_state,NULL::text AS reason_code,reference_hash,created_at,NULL::text AS delivery_channel,NULL::int AS attempt_no,NULL::int AS part_no,'PAYMENT_EVENT'::text AS source
         FROM payment_events WHERE intent_id=$1::uuid
         UNION ALL
-        SELECT id::text,kind,previous_state,next_state,reason_code,reference_hash,created_at
-        FROM purchase_events WHERE order_id=$2::uuid
-        UNION ALL
-        SELECT da.id::text,'DELIVERY_'||da.outcome,NULL::text,CASE WHEN da.outcome='SENT' THEN 'DELIVERED' WHEN da.outcome='FAILED' THEN 'DELIVERY_FAILED' WHEN da.outcome='UNCERTAIN' THEN 'DELIVERY_UNCERTAIN' ELSE 'DELIVERING' END,da.error_code,NULL::text,da.attempted_at
-        FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=$2::uuid
+        ${deliveryTimelineSql('$2::uuid')}
         ORDER BY created_at ASC,id ASC`,
       values: [row.payment_intent_id, id],
     });
-    const timeline: AdminOrderTimelineEvent[] = events.rows.map((event: Row) => ({
-      id: String(event.id),
-      kind: String(event.kind),
-      previousState: event.previous_state === null ? null : String(event.previous_state),
-      nextState: event.next_state === null ? null : String(event.next_state),
-      reasonCode: event.reason_code === null ? null : String(event.reason_code),
-      referenceHash: event.reference_hash === null ? null : String(event.reference_hash),
-      createdAt: iso(event.created_at),
-    }));
+    const timeline: AdminOrderTimelineEvent[] = events.rows.map((event: Row) =>
+      serializeDeliveryEvent(event),
+    );
     const safeReasonCode =
       row.case_reason_code ?? row.purchase_error_code ?? row.delivery_error_code ?? null;
     const payosOrderCode = integer(row.payos_order_code ?? row.intent_order_code);
@@ -345,9 +353,13 @@ export class AdminReadRepository {
       paymentId: row.payment_id ? String(row.payment_id) : null,
       payosOrderCode,
       safePaymentRef: row.provider_transaction_id
-        ? createHash('sha256').update(String(row.provider_transaction_id)).digest('hex').slice(0, 16)
+        ? createHash('sha256')
+            .update(String(row.provider_transaction_id))
+            .digest('hex')
+            .slice(0, 16)
         : null,
-      deliveredAt: row.delivered_at ? iso(row.delivered_at) : null,
+      deliveredAt:
+        row.delivery_verified === true && row.delivered_at ? iso(row.delivered_at) : null,
       safeReasonCode: safeReasonCode ? String(safeReasonCode) : null,
       customerRef: String(row.customer_id),
       customerDisplay: customer.customerDisplay,

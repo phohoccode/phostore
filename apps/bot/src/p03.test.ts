@@ -1,16 +1,17 @@
 import test, { before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { GrammyError, type InputFile } from 'grammy';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 import type { Update } from 'grammy/types';
-import { isolatedTestDatabase } from '@sumistore/database';
+import { CustomerIdentityRepository, isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository } from '@sumistore/catalog';
 import { CustomerRepository } from '@sumistore/customer';
 import { createBot, registerMenu, BOT_COMMANDS, isBotCallback, type BotRuntimeOptions } from './bot.js';
 import { pollingLock } from './polling-lock.js';
+import { customerTelegramLinkConfirmer } from './customer-link.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
 import { paymentCaption, paymentKeyboard } from './payments.js';
 import { BotContentCache, BotContentStore, CustomerOrderAccess } from '@sumistore/customer';
@@ -223,6 +224,87 @@ test('customer Telegram deep-link confirmation uses ctx.from.id and reports one-
   ]);
   assert.match(s.texts()[0]!, /Đã liên kết Telegram/);
   assert.match(s.texts()[1]!, /không hợp lệ hoặc đã hết hạn/);
+});
+
+test('customer Telegram linking confirms before creating a standalone Bot customer', async () => {
+  const customer = (
+    await db.pool.query("INSERT INTO customers(email) VALUES('link-owner@example.test') RETURNING id")
+  ).rows[0]!.id as string;
+  const token = randomBytes(32).toString('base64url');
+  await new CustomerIdentityRepository(db.pool).createBotLinkChallenge({
+    tokenHash: createHash('sha256').update(token).digest('hex'),
+    customerId: customer,
+    expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+  });
+  const identityRepo = new CustomerIdentityRepository(db.pool);
+  const s = setup({
+    confirmCustomerTelegramLink: customerTelegramLinkConfirmer(identityRepo),
+  });
+
+  await s.bot.handleUpdate(command(`/start link_${token}`, 987654));
+
+  assert.match(s.texts()[0]!, /Đã liên kết Telegram/);
+  const linked = (
+    await db.pool.query(
+      "SELECT telegram_user_id FROM customers WHERE id=$1",
+      [customer],
+    )
+  ).rows[0]!;
+  assert.equal(linked.telegram_user_id, '987654');
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT count(*)::int AS count FROM customers WHERE telegram_user_id='987654'",
+      )
+    ).rows[0]!.count,
+    1,
+  );
+});
+
+test('customer Telegram link after plain start keeps Bot orders and moves the empty web login and session', async () => {
+  const identities = new CustomerIdentityRepository(db.pool);
+  const web = await identities.provisionSupabaseIdentity({
+    subject: randomUUID(), email: 'web@example.test', verified: true,
+  });
+  await identities.linkIdentity({customerId: web.customerId, provider: 'TELEGRAM_OIDC', providerSubject: 'opaque-oidc-subject'});
+  const s = setup({confirmCustomerTelegramLink: customerTelegramLinkConfirmer(identities)});
+  await s.bot.handleUpdate(command('/start', 987654));
+  const botId = (await db.pool.query("SELECT id FROM customers WHERE telegram_user_id='987654'")).rows[0]!.id;
+  await db.pool.query(
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd) VALUES('SSLINKHISTORY',$1,1,25000)", [botId],
+  );
+  const sessionHash = 'c'.repeat(64);
+  await identities.createSession({
+    sessionHash, customerId: web.customerId, authSubject: web.providerSubject,
+    accessTokenCiphertext: 'encrypted-access', refreshTokenCiphertext: 'encrypted-refresh',
+    csrfTokenHash: 'd'.repeat(64), expiresAt: new Date(Date.now()+3600000),
+  });
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  await identities.createBotLinkChallenge({tokenHash, customerId:web.customerId, expiresAt:new Date(Date.now()+300000)});
+  await s.bot.handleUpdate(command(`/start@test_bot link_${token}`,987654));
+
+  assert.match(s.texts().at(-1)!, /Đã liên kết Telegram/);
+  assert.equal((await identities.getSupabaseIdentity(web.providerSubject))!.customerId,botId);
+  assert.equal((await identities.getSession(sessionHash))!.customerId,botId);
+  assert.deepEqual(await identities.getProvidersForCustomer(botId),['SUPABASE','TELEGRAM_BOT','TELEGRAM_OIDC']);
+  assert.equal((await db.pool.query("SELECT customer_id FROM orders WHERE public_code='SSLINKHISTORY'")).rows[0]!.customer_id,botId);
+  assert.ok((await db.pool.query('SELECT consumed_at FROM customer_identity_link_challenges WHERE token_hash=$1',[tokenHash])).rows[0]!.consumed_at);
+  await s.bot.handleUpdate(command(`/start link_${token}`,987654));
+  assert.match(s.texts().at(-1)!, /không hợp lệ hoặc đã hết hạn/);
+});
+
+test('customer Telegram link distinguishes account conflicts and outages from expired tokens', async () => {
+  for (const [reason, expected] of [
+    ['ACCOUNT_MERGE_REVIEW_REQUIRED', /hai hồ sơ đã có dữ liệu/],
+    ['connection password=PRIVATE token=PRIVATE', /tạm thời không thể xác nhận/],
+    ['LINK_CHALLENGE_INVALID', /không hợp lệ hoặc đã hết hạn/],
+  ] as const) {
+    const s = setup({confirmCustomerTelegramLink:async()=>{throw new Error(reason);}});
+    await s.bot.handleUpdate(command('/start link_example',987654));
+    assert.match(s.texts().at(-1)!,expected);
+    assert.doesNotMatch(s.texts().at(-1)!,/PRIVATE/);
+  }
 });
 
 test('customer cancellation callbacks validate bytes and grammar; list/detail/confirm/keep/cancel stay owner-bound', async () => {

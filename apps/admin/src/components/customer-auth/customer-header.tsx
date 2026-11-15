@@ -20,6 +20,7 @@ import {
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { useCart } from '@/lib/cart-context';
 import { cn } from '@/lib/utils';
+import { useScrollLock } from '@/lib/scroll-lock';
 
 export function CustomerHeader() {
   const pathname = usePathname();
@@ -38,13 +39,15 @@ export function CustomerHeader() {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  // Handle click outside and Escape key for the account dropdown
-  useEffect(() => {
-    if (!userMenuOpen) return;
+  // Lock body & html scroll when mobile menu drawer is open
+  useScrollLock(mobileMenuOpen);
 
+  // Handle click outside and Escape key for dropdowns & mobile drawer
+  useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as Node;
       if (
+        userMenuOpen &&
         dropdownRef.current &&
         !dropdownRef.current.contains(target) &&
         triggerRef.current &&
@@ -56,8 +59,13 @@ export function CustomerHeader() {
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setUserMenuOpen(false);
-        triggerRef.current?.focus();
+        if (mobileMenuOpen) {
+          setMobileMenuOpen(false);
+        }
+        if (userMenuOpen) {
+          setUserMenuOpen(false);
+          triggerRef.current?.focus();
+        }
       }
     };
 
@@ -68,7 +76,7 @@ export function CustomerHeader() {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [userMenuOpen]);
+  }, [userMenuOpen, mobileMenuOpen]);
 
   const handleLogout = async () => {
     try {
@@ -336,23 +344,53 @@ export function CustomerHeader() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 rounded-xl active:bg-slate-100"
-            aria-label="Toggle navigation menu"
+            className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 rounded-xl active:bg-slate-100 transition-colors"
+            aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation-drawer"
           >
-            {mobileMenuOpen ? (
-              <X className="h-6 w-6" strokeWidth={1.75} />
-            ) : (
-              <Menu className="h-6 w-6" strokeWidth={1.75} />
-            )}
+            <Menu
+              className={cn(
+                'h-6 w-6 transition-all duration-200 absolute',
+                mobileMenuOpen ? 'rotate-90 opacity-0 scale-75' : 'rotate-0 opacity-100 scale-100',
+              )}
+              strokeWidth={1.75}
+            />
+            <X
+              className={cn(
+                'h-6 w-6 transition-all duration-200 absolute',
+                mobileMenuOpen ? 'rotate-0 opacity-100 scale-100' : '-rotate-90 opacity-0 scale-75',
+              )}
+              strokeWidth={1.75}
+            />
           </button>
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer */}
-      {mobileMenuOpen && (
-        <div className="border-b border-slate-200 bg-white px-4 py-4 sm:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain shadow-lg">
-          <div className="flex flex-col space-y-1">
+      {/* Mobile Backdrop Overlay with smooth fade */}
+      <div
+        onClick={() => setMobileMenuOpen(false)}
+        aria-hidden="true"
+        className={cn(
+          'fixed inset-x-0 bottom-0 top-16 bg-slate-900/25 backdrop-blur-xs z-30 sm:hidden transition-opacity duration-300 ease-out',
+          mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
+        )}
+      />
+
+      {/* Mobile Navigation Drawer with smooth CSS Grid height + slide + fade transition */}
+      <div
+        id="mobile-navigation-drawer"
+        role="region"
+        aria-label="Menu điều hướng di động"
+        className={cn(
+          'relative z-40 border-b bg-white sm:hidden shadow-lg grid transition-[grid-template-rows,opacity,transform,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          mobileMenuOpen
+            ? 'grid-rows-[1fr] opacity-100 translate-y-0 border-slate-200 pointer-events-auto'
+            : 'grid-rows-[0fr] opacity-0 -translate-y-2 border-transparent pointer-events-none',
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="px-4 py-4 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain flex flex-col space-y-1">
             {/* Primary Navigation Tabs */}
             {primaryNavItems.map((item) => {
               const Icon = item.icon;
@@ -470,7 +508,7 @@ export function CustomerHeader() {
             )}
           </div>
         </div>
-      )}
+      </div>
     </header>
   );
 }

@@ -30,6 +30,7 @@ import {
 import { SupplierStockBadge } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { Portal } from './Portal';
+import { useScrollLock } from '@/lib/scroll-lock';
 
 interface ProductPriceDrawerProps {
   product: AdminProduct | null;
@@ -185,6 +186,8 @@ export function ProductPriceDrawer({
   }, [isDirty, isSaving, onClose]);
 
   // Keyboard Escape listener
+  useScrollLock(isOpen);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && isOpen) {
@@ -197,11 +200,9 @@ export function ProductPriceDrawer({
     }
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
     };
   }, [isOpen, showDiscardConfirm, handleRequestClose]);
 

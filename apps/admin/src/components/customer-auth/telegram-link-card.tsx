@@ -217,7 +217,7 @@ export function TelegramLinkCard() {
           <div className="space-y-4 rounded-xl border border-[#2AABEE]/30 bg-sky-50/50 p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-700">Mã liên kết một lần đã sẵn sàng</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 border border-sky-200 shadow-xs">
+              <span className="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 border border-sky-200 shadow-xs">
                 <Clock className="h-3.5 w-3.5 text-sky-600" />
                 Hết hạn sau: {formatCountdown(timeLeftSeconds)}
               </span>
@@ -339,7 +339,7 @@ export function TelegramLinkCard() {
               <p>Cổng OIDC đã sẵn sàng. Bạn có thể nhấn để hoàn tất liên kết.</p>
               <a
                 href={oidcUrl}
-                className="ml-auto inline-flex items-center gap-1 rounded bg-brand-500 px-2 py-1 text-white text-[11px] font-semibold"
+                className="ml-auto whitespace-nowrap inline-flex items-center gap-1 rounded bg-brand-500 px-2 py-1 text-white text-[11px] font-semibold"
               >
                 <span>Mở OIDC</span>
                 <ExternalLink className="h-3 w-3" />

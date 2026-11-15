@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { RotateCcw, AlertTriangle, X, Loader2 } from 'lucide-react';
 import { Portal } from '@/components/Portal';
+import { useScrollLock } from '@/lib/scroll-lock';
 
 interface BotResetDialogProps {
   isOpen: boolean;
@@ -25,17 +26,17 @@ export function BotResetDialog({
   isAll = false,
   isResetting,
 }: BotResetDialogProps) {
+  useScrollLock(isOpen);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && isOpen && !isResetting) onClose();
     }
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
     };
   }, [isOpen, onClose, isResetting]);
 

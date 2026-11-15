@@ -249,7 +249,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
     label: 'Đang giao hàng',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
     dotClass: 'bg-blue-500',
-    description: 'Đang gửi mã bản quyền / tài khoản vào chat Telegram của khách',
+    description: 'Đang tiến hành bàn giao mã bản quyền / tài khoản cho khách',
   },
   DELIVERED: {
     label: 'Đã giao thành công',
@@ -261,7 +261,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
     label: 'Giao hàng lỗi',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
     dotClass: 'bg-rose-500',
-    description: 'Không gửi được tin nhắn cho khách (bị chặn hoặc chat lỗi)',
+    description: 'Không giao được sản phẩm cho khách. Cần kiểm tra lại',
     isAttention: true,
   },
   REFUND_PENDING: {
@@ -784,38 +784,38 @@ export const DELIVERY_STATE_META: Record<DeliveryUiState, StatusMeta> = {
     label: 'Chưa giao',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
-    description: 'Chưa kích hoạt luồng gửi key cho khách',
+    description: 'Chưa kích hoạt luồng bàn giao key cho khách',
   },
   READY: {
     label: 'Sẵn sàng giao',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
     dotClass: 'bg-blue-500',
-    description: 'Key đã mã hóa xong, đang xếp hàng gửi qua Telegram bot',
+    description: 'Key đã mã hóa xong, đang xếp hàng bàn giao cho khách',
   },
   DELIVERING: {
-    label: 'Đang gửi bot',
+    label: 'Đang giao',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
     dotClass: 'bg-blue-500',
-    description: 'Bot Telegram đang thực hiện lệnh gửi tin nhắn cho khách hàng',
+    description: 'Hệ thống đang thực hiện lệnh giao sản phẩm cho khách hàng',
   },
   DELIVERED: {
     label: 'Đã giao',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dotClass: 'bg-emerald-500',
-    description: 'Khách hàng đã nhận được tin nhắn chứa nội dung sản phẩm trong bot',
+    description: 'Khách hàng đã nhận được sản phẩm thành công',
   },
   DELIVERY_FAILED: {
     label: 'Gửi thất bại',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
     dotClass: 'bg-rose-500',
-    description: 'Bot không gửi được (Khách đã chặn bot hoặc chat bị xóa). Chỉ retry giao!',
+    description: 'Giao sản phẩm không thành công. Chỉ retry giao!',
     isAttention: true,
   },
   DELIVERY_UNCERTAIN: {
     label: 'Gửi bất định',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     dotClass: 'bg-amber-500',
-    description: 'Mất kết nối với Telegram API. Chưa rõ khách đã nhận key chưa, nguy cơ gửi trùng!',
+    description: 'Mất kết nối hoặc phản hồi timeout. Chưa rõ khách đã nhận key chưa, nguy cơ gửi trùng!',
     isAttention: true,
   },
 };
@@ -838,7 +838,7 @@ export const FULFILLMENT_DECISION_META: Record<
   DELIVERY_RETRY_ONLY_NO_PURCHASE: {
     title: 'Cần gửi lại sản phẩm',
     instruction:
-      'Sản phẩm đã được mua thành công nhưng chưa giao qua Telegram. Chỉ thực hiện gửi lại sản phẩm, không tạo giao dịch mua mới.',
+      'Sản phẩm đã được mua thành công nhưng chưa giao thành công. Chỉ thực hiện gửi lại sản phẩm, không tạo giao dịch mua mới.',
     warningLevel: 'danger',
   },
 
@@ -852,7 +852,7 @@ export const FULFILLMENT_DECISION_META: Record<
   DELIVERY_UNCERTAIN_VERIFY_FIRST: {
     title: 'Cần xác minh giao hàng',
     instruction:
-      'Chưa xác định được khách hàng đã nhận sản phẩm hay chưa. Kiểm tra lịch sử gửi Telegram trước khi thực hiện gửi lại.',
+      'Chưa xác định được khách hàng đã nhận sản phẩm hay chưa. Kiểm tra lịch sử giao hàng trước khi thực hiện gửi lại.',
     warningLevel: 'warning',
   },
 
@@ -929,7 +929,7 @@ export const ORDER_FULFILLMENT_STAGE_META: Record<string, StatusMeta> = {
   NOT_READY: {
     ...DELIVERY_STATE_META.NOT_STARTED,
     label: 'Chưa giao',
-    description: 'Chưa bước vào khâu gửi mã sản phẩm qua Telegram.',
+    description: 'Chưa bước vào khâu bàn giao mã sản phẩm cho khách.',
   },
   NOT_STARTED: DELIVERY_STATE_META.NOT_STARTED,
   READY: DELIVERY_STATE_META.READY,

@@ -556,7 +556,7 @@ function FulfillmentContent() {
                     <option value="RECONCILING">Cần đối soát mua</option>
                     <option value="PURCHASE_FAILED">Mua thất bại</option>
                     <option value="READY_TO_DELIVER">Đã mua · Chờ giao</option>
-                    <option value="DELIVERING">Đang gửi Telegram</option>
+                    <option value="DELIVERING">Đang giao hàng</option>
                     <option value="DELIVERED">Đã giao khách</option>
                     <option value="DELIVERY_FAILED">Giao thất bại</option>
                     <option value="DELIVERY_UNCERTAIN">Giao bất định</option>
@@ -610,7 +610,7 @@ function FulfillmentContent() {
                           Mua SumiStore
                         </th>
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
-                          Giao Telegram
+                          Giao hàng
                         </th>
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                           Thời gian
@@ -645,7 +645,29 @@ function FulfillmentContent() {
                             <PurchaseStatusBadge status={r.purchaseState} />
                           </td>
                           <td className="py-2.5 px-3.5 whitespace-nowrap">
-                            <DeliveryStatusBadge status={r.deliveryState} />
+                            <DeliveryStatusBadge
+                              status={r.deliveryState}
+                              channel={r.deliveryChannel}
+                              readyToDownload={r.readyToDownload}
+                            />
+                            <p className="text-[10px] text-slate-500 mt-1 flex items-center gap-1 font-medium">
+                              <span>Kênh:</span>
+                              <span
+                                className={
+                                  r.deliveryChannel === 'WEBSITE'
+                                    ? 'text-brand-700 font-semibold'
+                                    : r.deliveryChannel === 'TELEGRAM'
+                                      ? 'text-sky-700 font-semibold'
+                                      : 'text-slate-400 italic'
+                                }
+                              >
+                                {r.deliveryChannel === 'WEBSITE'
+                                  ? 'Website'
+                                  : r.deliveryChannel === 'TELEGRAM'
+                                    ? 'Telegram'
+                                    : 'Chưa rõ kênh'}
+                              </span>
+                            </p>
                           </td>
                           <td className="py-2.5 px-3.5 text-slate-500 tabular-nums whitespace-nowrap">
                             {formatShortDateTimeVi(r.updatedAt)}

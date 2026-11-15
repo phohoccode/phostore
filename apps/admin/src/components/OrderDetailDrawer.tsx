@@ -414,12 +414,14 @@ export function OrderDetailDrawer({
                       </div>
                       <div>
                         <span className="text-slate-400">Thời gian xác nhận thanh toán:</span>
-                        <p className={`font-medium mt-0.5 ${order.paidAt ? 'text-slate-800 font-semibold' : 'text-slate-500 italic'}`}>
+                        <p
+                          className={`font-medium mt-0.5 ${order.paidAt ? 'text-slate-800 font-semibold' : 'text-slate-500 italic'}`}
+                        >
                           {order.paidAt
                             ? formatDateTimeVi(order.paidAt)
-                            : (order.paymentStatus === 'PAID'
-                                ? 'Chờ xác nhận thanh toán'
-                                : 'Chưa có xác nhận thanh toán')}
+                            : order.paymentStatus === 'PAID'
+                              ? 'Chờ xác nhận thanh toán'
+                              : 'Chưa có xác nhận thanh toán'}
                         </p>
                       </div>
                       <div>
@@ -488,9 +490,17 @@ export function OrderDetailDrawer({
                     </div>
                     <div>
                       <span className="text-slate-400 text-[11px] block mb-1">
-                        {order.channel === 'WEBSITE' ? 'Giao qua Website / Tải số:' : 'Giao qua Telegram:'}
+                        {order.deliveryChannel === 'WEBSITE'
+                          ? 'Giao qua Website / Tải số:'
+                          : order.deliveryChannel === 'TELEGRAM'
+                            ? 'Giao qua Telegram:'
+                            : 'Giao hàng:'}
                       </span>
-                      <DeliveryStatusBadge status={computedDeliveryState} />
+                      <DeliveryStatusBadge
+                        status={computedDeliveryState}
+                        channel={order.deliveryChannel}
+                        readyToDownload={(order as { readyToDownload?: boolean }).readyToDownload}
+                      />
                     </div>
                   </div>
 
@@ -647,7 +657,9 @@ export function OrderDetailDrawer({
                       <div className="flex justify-between items-center">
                         <span className="text-slate-400">Định danh Telegram:</span>
                         <span className="text-slate-400 italic text-[11px]">
-                          {order.channel === 'WEBSITE' ? 'Không áp dụng (kênh Website)' : 'Chưa thu thập'}
+                          {order.channel === 'WEBSITE'
+                            ? 'Không áp dụng (kênh Website)'
+                            : 'Chưa thu thập'}
                         </span>
                       </div>
                     )}

@@ -1,4 +1,6 @@
+import type { DeliveryChannelFields, DeliveryEventFields } from './channels.js';
 export type FulfillmentStatus =
+  | 'UNKNOWN'
   | 'NOT_STARTED'
   | 'QUEUED'
   | 'PURCHASING'
@@ -21,7 +23,7 @@ export type FulfillmentAllowedActions = {
   canRetryDelivery: boolean;
   canManualReview: boolean;
 };
-export type FulfillmentView = {
+export type FulfillmentView = DeliveryChannelFields & {
   orderId: string;
   publicCode: string;
   productTitle: string;
@@ -32,6 +34,9 @@ export type FulfillmentView = {
   customerIdMasked: string | null;
   paymentStatus: string;
   purchaseStatus: FulfillmentStatus;
+  /** Supplier purchase state; purchaseStatus remains the legacy combined projection. */
+  purchaseState?: string;
+  deliveryState?: string;
   safeReasonCode: string | null;
   safeReasonMessage: string | null;
   decisionGuidance: FulfillmentDecisionGuidance;
@@ -47,7 +52,7 @@ export type FulfillmentView = {
   allowedActions: FulfillmentAllowedActions;
   mode: FulfillmentMode;
 };
-export type FulfillmentEvent = {
+export type FulfillmentEvent = DeliveryEventFields & {
   id: string;
   kind: string;
   previousState: string | null;

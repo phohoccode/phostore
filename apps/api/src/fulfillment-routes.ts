@@ -8,6 +8,7 @@ const query = z
     search: z.string().trim().max(200).optional(),
     status: z
       .enum([
+        'UNKNOWN',
         'NOT_STARTED',
         'QUEUED',
         'PURCHASING',

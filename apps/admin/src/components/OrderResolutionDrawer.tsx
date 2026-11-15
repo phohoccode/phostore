@@ -568,7 +568,12 @@ export function OrderResolutionDrawer({
                 : purchaseStage.description,
           },
           {
-            step: '3. Giao qua Telegram',
+            step:
+              (resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE'
+                ? '3. Cấp quyền nhận hàng Website'
+                : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM'
+                  ? '3. Giao qua Telegram'
+                  : '3. Giao hàng cho khách',
             meta: fulfillmentStage,
             detail: fulfillmentStage.description,
           },
@@ -767,7 +772,7 @@ export function OrderResolutionDrawer({
                         Yêu cầu hoàn tiền đã chuyển sang <strong>Đã từ chối</strong>. Đơn vẫn giữ
                         trong danh sách vì đã thu tiền nhưng nguồn hàng (
                         <strong>{purchaseStage?.label ?? resolution.purchaseState}</strong>) và giao
-                        Telegram (
+                        hàng (
                         <strong>{fulfillmentStage?.label ?? resolution.fulfillmentState}</strong>)
                         chưa ghi nhận hoàn tất. Hãy kiểm tra tại <strong>Vận hành đơn</strong>.
                       </p>
@@ -865,7 +870,7 @@ export function OrderResolutionDrawer({
                       Tiến trình 3 khâu xử lý đơn
                     </h4>
                     <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                      Tách riêng thanh toán payOS, mua nguồn SumiStore và giao hàng Telegram. Thanh
+                      Tách riêng thanh toán payOS, mua nguồn SumiStore và giao hàng cho khách. Thanh
                       toán thành công không đồng nghĩa đã giao hàng hoặc đã hoàn tiền.
                     </p>
                   </div>
@@ -1211,7 +1216,11 @@ export function OrderResolutionDrawer({
                             ? 'Từ chối yêu cầu hoàn tiền'
                             : activePanel === 'verify-refund'
                               ? 'Xác minh hoàn tiền'
-                              : 'Xác nhận thử giao lại Telegram'}
+                              : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE'
+                                ? 'Xác nhận thử cấp quyền Website'
+                                : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM'
+                                  ? 'Xác nhận thử giao lại Telegram'
+                                  : 'Xác nhận thử giao lại'}
                     </h4>
                     <p className="text-[11px] text-slate-500 font-mono truncate">
                       {resolution.publicCode} • Phiên bản #{resolution.revision ?? '—'}
@@ -1386,7 +1395,13 @@ export function OrderResolutionDrawer({
                           <span className="font-medium text-slate-800">{purchaseStage?.label}</span>
                         </div>
                         <div>
-                          <span className="text-slate-500 block">Giao Telegram:</span>
+                          <span className="text-slate-500 block">
+                            {(resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE'
+                              ? 'Giao Website:'
+                              : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM'
+                                ? 'Giao Telegram:'
+                                : 'Giao hàng:'}
+                          </span>
                           <span className="font-medium text-slate-800">
                             {fulfillmentStage?.label}
                           </span>
@@ -1552,7 +1567,7 @@ export function OrderResolutionDrawer({
                         <span>Lưu ý thông báo khách hàng</span>
                       </div>
                       <p className="text-[11px] leading-relaxed text-rose-900">
-                        Lý do từ chối sẽ được gửi trực tiếp cho khách hàng qua Telegram và lưu vĩnh
+                        Lý do từ chối sẽ được gửi trực tiếp cho khách hàng và lưu vĩnh
                         viễn vào lịch sử đơn hàng. Không nhập thông tin nội bộ, token hoặc khóa bảo
                         mật.
                       </p>
@@ -1664,12 +1679,32 @@ export function OrderResolutionDrawer({
                   <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
                     <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2 text-xs">
                       <div className="font-bold text-amber-900">
-                        Xác nhận gửi lại mã sản phẩm qua Telegram
+                        {(resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE'
+                          ? 'Xác nhận cấp lại quyền nhận hàng trên Website'
+                          : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM'
+                            ? 'Xác nhận gửi lại mã sản phẩm qua Telegram'
+                            : 'Xác nhận thử giao lại sản phẩm'}
                       </div>
                       <p className="text-amber-900/90 leading-relaxed">
-                        Thao tác này chỉ xếp hàng gửi lại tin nhắn Telegram cho đơn{' '}
-                        <span className="font-mono font-bold">{resolution.publicCode}</span> và
-                        không gọi mua lại hàng từ nhà cung cấp SumiStore.
+                        {(resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE' ? (
+                          <>
+                            Thao tác này chỉ xếp hàng cấp lại quyền nhận hàng trên Website cho đơn{' '}
+                            <span className="font-mono font-bold">{resolution.publicCode}</span> và
+                            không gọi mua lại hàng từ nhà cung cấp SumiStore.
+                          </>
+                        ) : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM' ? (
+                          <>
+                            Thao tác này chỉ xếp hàng gửi lại tin nhắn Telegram cho đơn{' '}
+                            <span className="font-mono font-bold">{resolution.publicCode}</span> và
+                            không gọi mua lại hàng từ nhà cung cấp SumiStore.
+                          </>
+                        ) : (
+                          <>
+                            Thao tác này chỉ xếp hàng thử giao lại cho đơn{' '}
+                            <span className="font-mono font-bold">{resolution.publicCode}</span> và
+                            không gọi mua lại hàng từ nhà cung cấp SumiStore.
+                          </>
+                        )}
                       </p>
                     </div>
 

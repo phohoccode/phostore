@@ -36,6 +36,7 @@ export async function isolatedLivePaidFixture(
   quantity: number,
   paid = true,
   metadata: { description?: string; usageInstructions?: string; warrantyPolicy?: string } = {},
+  salesChannel: 'TELEGRAM_QR' | 'WEBSITE' = 'TELEGRAM_QR',
 ) {
   if (process.env.NODE_ENV !== 'test') throw new Error('ISOLATED_TEST_REQUIRED');
   await assertIsolatedTestPool(pool);
@@ -121,7 +122,7 @@ export async function isolatedLivePaidFixture(
     {
       enabled: true,
       mode: 'LIVE',
-      channel: 'TELEGRAM_QR',
+      channel: salesChannel,
       testMode: false,
       botTestMode: false,
       testUserIds: [],
@@ -130,7 +131,12 @@ export async function isolatedLivePaidFixture(
       cancelUrl: 'https://shop.example/cancel',
     },
   );
-  const view = await payment.checkout(product.id, '101', id, quantity);
+  const webCustomerId = salesChannel === 'WEBSITE'
+    ? String((await pool.query('INSERT INTO customers DEFAULT VALUES RETURNING id')).rows[0]!.id)
+    : null;
+  const view = webCustomerId
+    ? await payment.websiteCheckout(webCustomerId, shop, id, quantity)
+    : await payment.checkout(product.id, '101', id, quantity);
   const data = {
     orderCode: request!.orderCode,
     amount: view.amountVnd,

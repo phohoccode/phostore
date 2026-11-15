@@ -609,7 +609,7 @@ export function CartView() {
 
               <Link
                 href="/products"
-                className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+                className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
               >
                 <span>Tiếp tục mua sắm</span>
               </Link>

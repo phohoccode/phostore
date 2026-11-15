@@ -17,6 +17,7 @@ import {
 import { Portal } from './Portal';
 import { OrderStatusBadge, ChannelBadge } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
+import { useScrollLock } from '@/lib/scroll-lock';
 import { AdminCustomer } from '@/types/dashboard-view';
 import type { AdminCustomerDetail, AdminOrderDto } from '@sumistore/contracts';
 import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
@@ -41,17 +42,17 @@ export function CustomerDetailDrawer({
   const [copiedOrderCode, setCopiedOrderCode] = useState<string | null>(null);
   const copy = useAdminClipboard();
 
+  useScrollLock(isOpen);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
     }
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
     };
   }, [isOpen, onClose]);
 

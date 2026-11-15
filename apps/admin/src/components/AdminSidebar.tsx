@@ -15,6 +15,7 @@ import {
   X,
   Bot,
 } from 'lucide-react';
+import { lockBodyScroll } from '@/lib/scroll-lock';
 
 interface AdminSidebarProps {
   isOpen: boolean;
@@ -39,15 +40,16 @@ export function AdminSidebar({
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && isOpen) onClose();
     }
+    let unlock: (() => void) | null = null;
     if (isOpen) {
       window.addEventListener('keydown', handleKeyDown);
       if (window.innerWidth < 1024) {
-        document.body.style.overflow = 'hidden';
+        unlock = lockBodyScroll();
       }
     }
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      if (unlock) unlock();
     };
   }, [isOpen, onClose]);
 

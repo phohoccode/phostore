@@ -161,7 +161,7 @@ export function AccountOverviewSkeleton() {
         </div>
       </div>
 
-      {/* 4. Flat Quick Navigation Skeleton */}
+      {/* 4. Quick Navigation Cards Skeleton */}
       <div className="pt-2 space-y-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
           Khu vực quản lý
@@ -169,60 +169,60 @@ export function AccountOverviewSkeleton() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Link
             href="/account/orders"
-            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-brand-500 pl-3"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-brand-600 transition">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
                 Đơn hàng & Bản quyền
               </span>
-              <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
+              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-1 transition-all shrink-0" />
             </div>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+            <p className="mt-2 text-xs text-slate-500 leading-relaxed group-hover:text-slate-600 transition-colors">
               Tra cứu đơn hàng, tải gói dữ liệu bàn giao (.ZIP) và quản lý giao dịch.
             </p>
           </Link>
 
           <Link
             href="/account/settings"
-            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-emerald-500 pl-3"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-emerald-600 transition">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-emerald-600 transition-colors">
                 Cài đặt hồ sơ
               </span>
-              <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition" />
+              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition-all shrink-0" />
             </div>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+            <p className="mt-2 text-xs text-slate-500 leading-relaxed group-hover:text-slate-600 transition-colors">
               Quản lý thông tin cá nhân, định danh và các tùy chọn tài khoản.
             </p>
           </Link>
 
           <Link
             href="/account/connections"
-            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-[#2AABEE] pl-3"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-[#0088cc] transition">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">
                 Liên kết tài khoản
               </span>
-              <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-[#2AABEE] group-hover:translate-x-0.5 transition" />
+              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#2AABEE] group-hover:translate-x-1 transition-all shrink-0" />
             </div>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+            <p className="mt-2 text-xs text-slate-500 leading-relaxed group-hover:text-slate-600 transition-colors">
               Quản lý liên kết Google, Email và kết nối an toàn với Telegram Bot.
             </p>
           </Link>
 
           <Link
             href="/account/security"
-            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-brand-500 pl-3"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-brand-600 transition">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
                 Bảo mật & Đăng nhập
               </span>
-              <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
+              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-1 transition-all shrink-0" />
             </div>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+            <p className="mt-2 text-xs text-slate-500 leading-relaxed group-hover:text-slate-600 transition-colors">
               Đổi mật khẩu tài khoản và kiểm tra thông tin phiên bảo mật.
             </p>
           </Link>
@@ -527,6 +527,7 @@ export function AccountSettingsSkeleton() {
       </div>
 
       {/* Navigation shortcuts to other sections - Flat with border-l accents */}
+      {/* Navigation shortcuts to other sections - Card-based navigation skeleton */}
       <div className="pt-2 space-y-4">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
           Khu vực quản lý liên quan
@@ -534,30 +535,30 @@ export function AccountSettingsSkeleton() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Link
             href="/account/security"
-            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-brand-500 pl-3"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-brand-600 transition">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
                 Bảo mật & Đăng nhập
               </span>
-              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
+              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-1 transition-all shrink-0" />
             </div>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+            <p className="mt-2 text-xs text-slate-500 leading-relaxed group-hover:text-slate-600 transition-colors">
               Thay đổi mật khẩu, kiểm tra phiên đăng nhập và đăng xuất khỏi mọi thiết bị.
             </p>
           </Link>
 
           <Link
             href="/account/connections"
-            className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-[#2AABEE] pl-3"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-[#2AABEE] transition">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">
                 Liên kết tài khoản
               </span>
-              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#2AABEE] group-hover:translate-x-0.5 transition" />
+              <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#2AABEE] group-hover:translate-x-1 transition-all shrink-0" />
             </div>
-            <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+            <p className="mt-2 text-xs text-slate-500 leading-relaxed group-hover:text-slate-600 transition-colors">
               Xem tình trạng liên kết Google, Email và kết nối định danh với Telegram Bot.
             </p>
           </Link>

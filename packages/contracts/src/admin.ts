@@ -1,6 +1,7 @@
 import type { CatalogWalletDto } from './catalog.js';
 import type { FulfillmentAllowedActions } from './fulfillment.js';
 import type { PaymentStatus } from './payment.js';
+import type { DeliveryChannelFields, DeliveryEventFields } from './channels.js';
 
 export type AdminOrderPaymentStatus = PaymentStatus | 'UNKNOWN';
 export type AdminOrderMode = 'TEST' | 'LIVE' | 'UNKNOWN';
@@ -40,7 +41,7 @@ export type AdminOrderPurchaseStatus =
 export type AdminOrderDeliveryState =
   'NOT_STARTED' | 'DELIVERING' | 'DELIVERED' | 'DELIVERY_FAILED' | 'DELIVERY_UNCERTAIN' | 'UNKNOWN';
 
-export type AdminOrderDto = {
+export type AdminOrderDto = DeliveryChannelFields & {
   id: string;
   publicCode: string;
   productTitle: string | null;
@@ -64,7 +65,7 @@ export type AdminOrderDto = {
   customerDisplay?: string;
 };
 
-export type AdminOrderTimelineEvent = {
+export type AdminOrderTimelineEvent = DeliveryEventFields & {
   id: string;
   kind: string;
   previousState: string | null;
@@ -90,11 +91,24 @@ export type AdminOrderDetail = AdminOrderDto & {
 };
 
 export type OrderResolutionState =
-  | 'NONE' | 'NEEDS_REVIEW' | 'RECONCILING' | 'SUPPLIER_UNKNOWN'
-  | 'REFUND_REQUESTED' | 'REFUND_REVIEW' | 'REFUND_PENDING_CONFIRMATION'
-  | 'REFUNDED' | 'RESOLVED_DELIVERED';
-export type RefundRequestStatus = 'REQUESTED' | 'REVIEW' | 'PENDING_CONFIRMATION' | 'REFUNDED' | 'REJECTED';
-export type RefundAdminAction = 'REVIEW' | 'RECONCILE' | 'PENDING_CONFIRMATION' | 'RECORD_MANUAL_REFUND' | 'REFUNDED' | 'REJECTED';
+  | 'NONE'
+  | 'NEEDS_REVIEW'
+  | 'RECONCILING'
+  | 'SUPPLIER_UNKNOWN'
+  | 'REFUND_REQUESTED'
+  | 'REFUND_REVIEW'
+  | 'REFUND_PENDING_CONFIRMATION'
+  | 'REFUNDED'
+  | 'RESOLVED_DELIVERED';
+export type RefundRequestStatus =
+  'REQUESTED' | 'REVIEW' | 'PENDING_CONFIRMATION' | 'REFUNDED' | 'REJECTED';
+export type RefundAdminAction =
+  | 'REVIEW'
+  | 'RECONCILE'
+  | 'PENDING_CONFIRMATION'
+  | 'RECORD_MANUAL_REFUND'
+  | 'REFUNDED'
+  | 'REJECTED';
 export type RefundAdminActionInput = {
   revision: number;
   reference?: string | undefined;
@@ -126,16 +140,33 @@ export type AdminOrderResolutionDto = {
   fulfillmentState: string;
   refundState: 'NONE' | 'REFUND_PENDING' | 'REFUNDED';
   resolutionState: OrderResolutionState;
-  refundRequest: { id: string; status: RefundRequestStatus; amountVnd: number; rejectionReason?: string | null; createdAt: string; updatedAt: string } | null;
+  refundRequest: {
+    id: string;
+    status: RefundRequestStatus;
+    amountVnd: number;
+    rejectionReason?: string | null;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
   canRequestRefund: boolean;
   canReview: boolean;
   canRecordRefund: boolean;
   canVerifyRefund: boolean;
   refundActions?: Record<RefundAdminAction, RefundActionCapability>;
   nextStep?: string | null;
-  refundEvidence?: { manualTransferRecorded: boolean; providerVerificationAvailable: boolean; supplierLookupSupported: false };
+  refundEvidence?: {
+    manualTransferRecorded: boolean;
+    providerVerificationAvailable: boolean;
+    supplierLookupSupported: false;
+  };
   needsAttention: boolean;
-  timeline: Array<{ action: string; actor: string | null; createdAt: string; note?: string | null; referenceHash?: string | null }>;
+  timeline: Array<{
+    action: string;
+    actor: string | null;
+    createdAt: string;
+    note?: string | null;
+    referenceHash?: string | null;
+  }>;
   revision: number | null;
   lastUpdatedAt: string;
   recoveryNotice: { event: string; state: string; updatedAt: string } | null;

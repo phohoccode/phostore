@@ -2,9 +2,7 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Portal } from './Portal';
-
-let openDialogs = 0;
-let previousOverflow = '';
+import { lockBodyScroll } from '@/lib/scroll-lock';
 
 type ModalDialogProps = {
   label: string;
@@ -20,16 +18,14 @@ function DialogSurface({ label, onClose, onEscape, children }: ModalDialogProps)
     const dialog = ref.current;
     if (!dialog) return;
     const opener = document.activeElement;
-    if (openDialogs++ === 0) {
-      previousOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-    }
+    const unlockScroll = lockBodyScroll();
+
     // Native modality makes the background inert, including for stacked dialogs.
     dialog.showModal();
     (dialog.querySelector<HTMLElement>('[data-dialog-initial-focus]') ?? dialog).focus({ preventScroll: true });
     return () => {
       dialog.close();
-      if (--openDialogs === 0) document.body.style.overflow = previousOverflow;
+      unlockScroll();
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);

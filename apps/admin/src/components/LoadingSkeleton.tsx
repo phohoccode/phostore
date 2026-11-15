@@ -772,7 +772,7 @@ export function FulfillmentTableSkeleton({ rows = 8 }: { rows?: number }) {
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
               <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">SL</th>
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mua SumiStore</th>
-              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giao Telegram</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giao hàng</th>
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời gian</th>
               <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Chi tiết</th>
             </tr>

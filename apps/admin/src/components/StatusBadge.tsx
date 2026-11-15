@@ -256,23 +256,112 @@ export function PurchaseStatusBadge({
   );
 }
 
-interface DeliveryStatusBadgeProps {
+export interface DeliveryStatusBadgeProps {
   status: DeliveryUiState;
   showIcon?: boolean;
   className?: string;
+  channel?: 'WEBSITE' | 'TELEGRAM' | 'UNKNOWN' | string | null;
+  readyToDownload?: boolean;
+}
+
+export function getContextualDeliveryMeta(
+  status: DeliveryUiState,
+  channel?: 'WEBSITE' | 'TELEGRAM' | 'UNKNOWN' | string | null,
+  readyToDownload?: boolean,
+): { label: string; description: string; badgeClass: string } {
+  const baseMeta = DELIVERY_STATE_META[status] || {
+    label: 'Chưa xác định',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+    dotClass: 'bg-slate-400',
+    description: 'Chưa xác định trạng thái giao hàng',
+  };
+
+  if (channel === 'WEBSITE') {
+    switch (status) {
+      case 'DELIVERED':
+        return {
+          label: readyToDownload ? 'Sẵn sàng tải' : 'Đã giao',
+          description: 'Sản phẩm đã sẵn sàng nhận và kích hoạt trên Website',
+          badgeClass: baseMeta.badgeClass,
+        };
+      case 'DELIVERING':
+        return {
+          label: 'Đang cấp quyền',
+          description: 'Đang xử lý cấp quyền nhận hàng trên Website',
+          badgeClass: baseMeta.badgeClass,
+        };
+      case 'READY':
+        return {
+          label: 'Sẵn sàng cấp quyền',
+          description: 'Key đã chuẩn bị xong, sẵn sàng kích hoạt tải Website',
+          badgeClass: baseMeta.badgeClass,
+        };
+      case 'DELIVERY_FAILED':
+        return {
+          label: 'Cấp quyền lỗi',
+          description: 'Cấp quyền nhận hàng trên Website thất bại. Cần kiểm tra lại!',
+          badgeClass: baseMeta.badgeClass,
+        };
+      case 'DELIVERY_UNCERTAIN':
+        return {
+          label: 'Giao bất định',
+          description: 'Chưa xác nhận được kết quả cấp quyền Website',
+          badgeClass: baseMeta.badgeClass,
+        };
+      default:
+        return baseMeta;
+    }
+  }
+
+  if (channel === 'TELEGRAM') {
+    switch (status) {
+      case 'DELIVERED':
+        return {
+          label: 'Đã giao',
+          description: 'Khách hàng đã nhận được sản phẩm trong bot Telegram',
+          badgeClass: baseMeta.badgeClass,
+        };
+      case 'DELIVERING':
+        return {
+          label: 'Đang gửi bot',
+          description: 'Bot Telegram đang thực hiện gửi tin nhắn chứa mã cho khách',
+          badgeClass: baseMeta.badgeClass,
+        };
+      case 'READY':
+        return {
+          label: 'Sẵn sàng gửi',
+          description: 'Key đã mã hóa xong, đang xếp hàng gửi qua Telegram bot',
+          badgeClass: baseMeta.badgeClass,
+        };
+      case 'DELIVERY_FAILED':
+        return {
+          label: 'Gửi bot lỗi',
+          description: 'Bot không gửi được tin nhắn (khách đã chặn bot hoặc lỗi chat)',
+          badgeClass: baseMeta.badgeClass,
+        };
+      case 'DELIVERY_UNCERTAIN':
+        return {
+          label: 'Gửi bất định',
+          description: 'Mất kết nối với Telegram API, chưa rõ kết quả gửi',
+          badgeClass: baseMeta.badgeClass,
+        };
+      default:
+        return baseMeta;
+    }
+  }
+
+  // Unknown or neutral channel
+  return baseMeta;
 }
 
 export function DeliveryStatusBadge({
   status,
   showIcon = true,
   className = '',
+  channel,
+  readyToDownload,
 }: DeliveryStatusBadgeProps) {
-  const meta = DELIVERY_STATE_META[status] || {
-    label: 'Chưa xác định',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400',
-    description: '',
-  };
+  const meta = getContextualDeliveryMeta(status, channel, readyToDownload);
 
   const renderIcon = () => {
     switch (status) {
