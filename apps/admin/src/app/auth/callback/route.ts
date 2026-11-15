@@ -9,6 +9,7 @@ import {
   GOOGLE_PKCE_COOKIE,
   TELEGRAM_PKCE_COOKIE,
 } from '@/lib/server/customer-auth';
+import { customerRedirectUrl } from '@/lib/server/customer-web-url';
 export const dynamic = 'force-dynamic';
 
 function clearPkceCookies(response: NextResponse): void {
@@ -25,7 +26,7 @@ function clearPkceCookies(response: NextResponse): void {
 
 export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(
-    new URL('/login?error=AUTH_CALLBACK_INVALID', request.url),
+    customerRedirectUrl('/login?error=AUTH_CALLBACK_INVALID', request.url),
   );
   try {
     if (request.nextUrl.searchParams.get('error')) throw new Error('AUTH_STATE_INVALID');
@@ -69,12 +70,12 @@ export async function GET(request: NextRequest) {
     } else {
       throw new Error('AUTH_STATE_INVALID');
     }
-    return NextResponse.redirect(new URL(next, request.url), { headers: response.headers });
+    return NextResponse.redirect(customerRedirectUrl(next, request.url), { headers: response.headers });
   } catch (error) {
     const mapped = authErrorResponse(error);
     clearPkceCookies(response);
     return NextResponse.redirect(
-      new URL(`/login?error=${encodeURIComponent(mapped.code)}`, request.url),
+      customerRedirectUrl(`/login?error=${encodeURIComponent(mapped.code)}`, request.url),
       { headers: response.headers },
     );
   }
