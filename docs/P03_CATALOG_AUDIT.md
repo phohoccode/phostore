@@ -22,3 +22,5 @@ Admin routes remain under `/admin/catalog/*` with their existing DTO and authori
 - Fresh preflight availability takes precedence over an older supplier stock snapshot.
 - API/BFF/SSR success responses use `public, max-age=30, stale-while-revalidate=60`; errors remain `no-store` and SSR surfaces provider/database failures through the error boundary.
 - Storefront query cache TTL matches the 30-second public cache; cached navigation clears stale fetching state, synchronizes page state from the URL, aborts on unmount, and revalidates on focus.
+- Expired preflight observations now resolve to `UNKNOWN` instead of falling back to an older stock snapshot; `/catalog/home` reads categories and products in one repeatable-read snapshot.
+- Public request counters and the 16-slot concurrency lease are shared in PostgreSQL migration `0044_public_catalog_rate_limits.sql`; category-load failures expose an accessible retry action in the storefront.

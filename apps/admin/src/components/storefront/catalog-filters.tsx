@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useTransition } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Search, X, Filter, ArrowUpDown } from 'lucide-react';
 import {
   type PublicCatalogCategory,
@@ -18,6 +18,8 @@ interface CatalogFiltersProps {
   onSelectSort: (sort: CatalogSortOption) => void;
   searchQuery?: string;
   onSearchChange: (query: string) => void;
+  categoryError?: string | null;
+  onRetryCategories?: () => void;
 }
 
 export function CatalogFilters({
@@ -30,6 +32,8 @@ export function CatalogFilters({
   onSelectSort,
   searchQuery = '',
   onSearchChange,
+  categoryError,
+  onRetryCategories,
 }: CatalogFiltersProps) {
   const [localSearch, setLocalSearch] = useState(searchQuery);
 
@@ -55,6 +59,24 @@ export function CatalogFilters({
 
   return (
     <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle">
+      {categoryError && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
+          role="alert"
+          aria-live="polite"
+        >
+          <span>{categoryError}</span>
+          {onRetryCategories && (
+            <button
+              type="button"
+              onClick={onRetryCategories}
+              className="min-h-11 rounded-lg border border-amber-300 bg-white px-3 py-2 font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              Thử tải lại danh mục
+            </button>
+          )}
+        </div>
+      )}
       {/* Top row: Search & Controls */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         {/* Search Input */}
@@ -86,9 +108,7 @@ export function CatalogFilters({
             <select
               value={selectedAvailability || ''}
               onChange={(e) =>
-                onSelectAvailability(
-                  (e.target.value as PublicCatalogAvailability) || undefined,
-                )
+                onSelectAvailability((e.target.value as PublicCatalogAvailability) || undefined)
               }
               className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-semibold text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               aria-label="Lọc theo trạng thái còn hàng"

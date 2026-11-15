@@ -192,6 +192,28 @@
   will-change: transform, opacity;
 }
 
+/* Typewriter cursor blink animation */
+@keyframes typewriterCursorBlink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+}
+
+.animate-typewriter-cursor {
+  animation: typewriterCursorBlink 0.75s ease-in-out infinite;
+}
+
+/* Fallback for JS-disabled environments */
+noscript .hero-typewriter-ghost {
+  visibility: visible !important;
+}
+noscript .hero-typewriter-animated {
+  display: none !important;
+}
+
 /* Reduced motion preference support */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
@@ -199,6 +221,14 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .hero-typewriter-ghost {
+    visibility: visible !important;
+  }
+  .hero-typewriter-animated,
+  .animate-typewriter-cursor {
+    animation: none !important;
+    display: none !important;
   }
   .animate-dialog-backdrop,
   .animate-drawer-slide-right,

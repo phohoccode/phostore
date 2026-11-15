@@ -43,6 +43,8 @@ export default function CatalogProductsPage() {
   const cachedInitial = catalogProductsQueryCache.get(initialKey);
 
   const [categories, setCategories] = useState<PublicCatalogCategory[]>([]);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+  const [categoryRetryKey, setCategoryRetryKey] = useState(0);
   const [products, setProducts] = useState<PublicCatalogProduct[]>(() => cachedInitial?.data ?? []);
   const [limit] = useState<number>(24);
   const [total, setTotal] = useState<number>(() => cachedInitial?.total ?? 0);
@@ -82,17 +84,23 @@ export default function CatalogProductsPage() {
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
+    setCategoryError(null);
     fetchCatalogCategories(controller.signal)
       .then((cats) => {
         if (active) setCategories(cats);
       })
       .catch(() => {
-        // Categories load failure does not block products
+        if (active)
+          setCategoryError('Không thể tải danh mục. Bạn vẫn có thể xem toàn bộ sản phẩm.');
       });
     return () => {
       active = false;
       controller.abort();
     };
+  }, [categoryRetryKey]);
+
+  const retryCategories = useCallback(() => {
+    setCategoryRetryKey((value) => value + 1);
   }, []);
 
   // Fetch products with abort handling and query caching
@@ -258,6 +266,8 @@ export default function CatalogProductsPage() {
             onSelectSort={handleSelectSort}
             searchQuery={qParam}
             onSearchChange={handleSearchChange}
+            categoryError={categoryError}
+            onRetryCategories={retryCategories}
           />
 
           {/* Results Summary & Product Grid */}

@@ -1,4 +1,4 @@
-import type { Pool, QueryResultRow } from 'pg';
+import type { Pool, PoolClient, QueryResultRow } from 'pg';
 import {
   catalogPublishReasonCodes,
   type PublicCatalogCategory,
@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 import { CatalogError } from './sync.js';
 import { productImagePublicUrl } from './website-image-storage.js';
+import { randomUUID } from 'node:crypto';
 
 export const productPatchSchema = z
   .object({
@@ -104,6 +105,7 @@ export class CatalogPublishValidationError extends CatalogError {
   }
 }
 export class CatalogRepository {
+  private rateCleanupAfter = 0;
   constructor(
     private readonly pool: Pool,
     private readonly policy: {
@@ -113,6 +115,44 @@ export class CatalogRepository {
       costIncreaseHaltBps?: number;
     },
   ) {}
+
+  /** Shared anonymous traffic bucket; keeps rate limiting effective across API instances. */
+  async claimPublicCatalogRequest(ip: string): Promise<string | null> {
+    const now = Date.now();
+    const result = await this.pool.query(
+      `INSERT INTO public_catalog_rate_limits(bucket_start,client_ip,request_count)
+       VALUES(date_trunc('minute',clock_timestamp()),$1,1)
+       ON CONFLICT(bucket_start,client_ip)
+       DO UPDATE SET request_count=public_catalog_rate_limits.request_count+1
+       WHERE public_catalog_rate_limits.request_count < 600
+       RETURNING request_count`,
+      [ip],
+    );
+    // Opportunistic cleanup keeps the shared table bounded without a background job.
+    if (now >= this.rateCleanupAfter) {
+      this.rateCleanupAfter = now + 60_000;
+      await this.pool.query(
+        `DELETE FROM public_catalog_rate_limits WHERE bucket_start < clock_timestamp()-interval '2 minutes'`,
+      );
+    }
+    if (!result.rows[0]) return null;
+    const token = randomUUID();
+    const lease = await this.pool.query(
+      `UPDATE public_catalog_request_slots SET lease_token=$1,leased_until=clock_timestamp()+interval '30 seconds'
+       WHERE slot_id=(SELECT slot_id FROM public_catalog_request_slots
+         WHERE leased_until IS NULL OR leased_until <= clock_timestamp()
+         ORDER BY slot_id FOR UPDATE SKIP LOCKED LIMIT 1)
+       RETURNING slot_id`,
+      [token],
+    );
+    return lease.rowCount ? token : null;
+  }
+  async releasePublicCatalogRequest(token: string): Promise<void> {
+    await this.pool.query(
+      `UPDATE public_catalog_request_slots SET lease_token=NULL,leased_until=NULL WHERE lease_token=$1`,
+      [token],
+    );
+  }
   private dto(r: Row, evaluatedAt = Date.now()): CatalogProductDto {
     const price = safeMoney(r.sale_price_vnd),
       cost = safeMoney(r.cost_price_vnd);
@@ -240,23 +280,41 @@ export class CatalogRepository {
     };
   }
   private publicRow(r: Row): PublicCatalogProduct {
+    const now = new Date(r.evaluated_at).getTime();
     const syncedAt = new Date(r.synced_at).getTime();
-    const fresh = Date.now() - syncedAt <= this.policy.maxAgeSeconds * 1000;
-    const preflightCurrent =
-      r.availability_checked_at &&
-      new Date(r.availability_checked_at).getTime() >= syncedAt &&
-      (r.availability_status === 'AVAILABLE' ||
-        r.availability_status === 'OUT_OF_STOCK' ||
-        r.availability_status === 'UNKNOWN');
-    const observedStatus = preflightCurrent ? r.availability_status : r.stock_status;
-    const freshness = !fresh ? 'STALE' : observedStatus === 'UNKNOWN' ? 'UNKNOWN' : 'FRESH';
-    const availability = !fresh
-      ? 'UNKNOWN'
-      : observedStatus === 'IN_STOCK' || observedStatus === 'AVAILABLE'
-        ? 'AVAILABLE'
-        : observedStatus === 'OUT_OF_STOCK'
-          ? 'OUT_OF_STOCK'
-          : 'UNKNOWN';
+    const supplierFresh = now >= syncedAt && now - syncedAt <= this.policy.maxAgeSeconds * 1000;
+    const checkedAt = r.availability_checked_at
+      ? new Date(r.availability_checked_at).getTime()
+      : null;
+    const preflightCurrent = checkedAt !== null && checkedAt >= syncedAt;
+    const preflightFresh = preflightCurrent && checkedAt <= now && now - checkedAt <= 45_000;
+    const preflightStatus =
+      r.availability_status === 'AVAILABLE' ||
+      r.availability_status === 'OUT_OF_STOCK' ||
+      r.availability_status === 'UNKNOWN'
+        ? r.availability_status
+        : 'UNKNOWN';
+    let availability: PublicCatalogProduct['availability'];
+    let freshness: PublicCatalogProduct['stockFreshness'];
+    if (preflightCurrent) {
+      // A newer but expired preflight must become UNKNOWN; never fall back to an older
+      // supplier snapshot that could incorrectly advertise stock.
+      availability = preflightFresh
+        ? preflightStatus === 'AVAILABLE' || preflightStatus === 'OUT_OF_STOCK'
+          ? preflightStatus
+          : 'UNKNOWN'
+        : 'UNKNOWN';
+      freshness = preflightFresh ? (preflightStatus === 'UNKNOWN' ? 'UNKNOWN' : 'FRESH') : 'STALE';
+    } else {
+      availability = !supplierFresh
+        ? 'UNKNOWN'
+        : r.stock_status === 'IN_STOCK'
+          ? 'AVAILABLE'
+          : r.stock_status === 'OUT_OF_STOCK'
+            ? 'OUT_OF_STOCK'
+            : 'UNKNOWN';
+      freshness = !supplierFresh ? 'STALE' : r.stock_status === 'UNKNOWN' ? 'UNKNOWN' : 'FRESH';
+    }
     const category = r.category_id
       ? {
           id: r.category_id,
@@ -291,8 +349,10 @@ export class CatalogRepository {
       params: [escapeLike(search), categoryId],
     };
   }
-  async publicCategories(): Promise<PublicCatalogCategory[]> {
-    const r = await this.pool.query(
+  async publicCategories(
+    executor: Pick<Pool, 'query'> = this.pool,
+  ): Promise<PublicCatalogCategory[]> {
+    const r = await executor.query(
       `SELECT c.id,c.name,COUNT(s.id)::integer AS product_count
        FROM categories c
        JOIN supplier_products p ON p.category_id=c.id
@@ -308,7 +368,10 @@ export class CatalogRepository {
       productCount: Number(row.product_count),
     }));
   }
-  async publicList(input: unknown): Promise<PublicCatalogProductPage> {
+  async publicList(
+    input: unknown,
+    executor: Pick<Pool, 'query'> = this.pool,
+  ): Promise<PublicCatalogProductPage> {
     const parsed = publicCatalogListQuerySchema.safeParse(input);
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
     const q = parsed.data;
@@ -322,8 +385,12 @@ export class CatalogRepository {
           ? 'sale_price_vnd DESC,id ASC'
           : 'updated_at DESC,id ASC';
     const availabilitySql = q.availability
-      ? ` AND CASE WHEN now()-p.synced_at > ($3::integer * interval '1 second') THEN 'UNKNOWN'
-          WHEN p.availability_checked_at >= p.synced_at AND p.availability_status IN ('AVAILABLE','OUT_OF_STOCK','UNKNOWN') THEN p.availability_status
+      ? ` AND CASE
+          WHEN p.availability_checked_at >= p.synced_at THEN
+            CASE WHEN p.availability_checked_at > now() OR now() - p.availability_checked_at > interval '45 seconds' THEN 'UNKNOWN'
+              WHEN p.availability_status IN ('AVAILABLE','OUT_OF_STOCK','UNKNOWN') THEN p.availability_status
+              ELSE 'UNKNOWN' END
+          WHEN p.synced_at > now() OR now()-p.synced_at > ($3::integer * interval '1 second') THEN 'UNKNOWN'
           WHEN p.stock_status='IN_STOCK' THEN 'AVAILABLE'
           WHEN p.stock_status='OUT_OF_STOCK' THEN 'OUT_OF_STOCK'
           ELSE 'UNKNOWN' END=$4`
@@ -331,9 +398,9 @@ export class CatalogRepository {
     const params = q.availability
       ? [...where.params, this.policy.maxAgeSeconds, q.availability]
       : [...where.params];
-    const result = await this.pool.query(
+    const result = await executor.query(
       `WITH filtered AS NOT MATERIALIZED (
-         SELECT s.id,s.website_image_path,s.display_name,
+         SELECT now() AS evaluated_at,s.id,s.website_image_path,s.display_name,
                 CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,
                 s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,
                 p.synced_at,p.stock_status,p.availability_checked_at,p.availability_status,
@@ -365,7 +432,7 @@ export class CatalogRepository {
     const id = publicIdFromSlug(slug, 'product');
     if (!id) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
     const result = await this.pool.query(
-      `SELECT s.id,s.website_image_path,s.display_name,
+      `SELECT now() AS evaluated_at,s.id,s.website_image_path,s.display_name,
               CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,
               s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,
               p.synced_at,p.stock_status,p.availability_checked_at,p.availability_status,
@@ -379,11 +446,19 @@ export class CatalogRepository {
     return this.publicRow(result.rows[0]);
   }
   async publicHome(): Promise<PublicCatalogHome> {
-    const [categories, products] = await Promise.all([
-      this.publicCategories(),
-      this.publicList({ page: 1, limit: 12, sort: 'newest', q: '' }),
-    ]);
-    return { categories, products };
+    const client: PoolClient = await this.pool.connect();
+    try {
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const categories = await this.publicCategories(client);
+      const products = await this.publicList({ page: 1, limit: 12, sort: 'newest', q: '' }, client);
+      await client.query('COMMIT');
+      return { categories, products };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
   }
   async stats() {
     const rows = await this.pool.query(`${select} ORDER BY s.id LIMIT 10001`);

@@ -78,6 +78,7 @@ async function requestCatalog<T>(
 function getFriendlyCatalogErrorMessage(code: string, status: number): string {
   switch (code) {
     case 'CATALOG_PRODUCT_NOT_FOUND':
+    case 'PRODUCT_NOT_FOUND':
       return 'Không tìm thấy sản phẩm yêu cầu hoặc sản phẩm đã ngừng kinh doanh.';
     case 'INVALID_QUERY':
       return 'Tham số tìm kiếm hoặc lọc sản phẩm không hợp lệ.';
@@ -85,6 +86,7 @@ function getFriendlyCatalogErrorMessage(code: string, status: number): string {
       return 'Có quá nhiều yêu cầu tải danh mục. Vui lòng thử lại sau.';
     case 'CATALOG_API_UNAVAILABLE':
     case 'CATALOG_INTERNAL_ERROR':
+    case 'CATALOG_RATE_LIMIT_UNAVAILABLE':
       return 'Hệ thống danh mục sản phẩm đang bảo trì. Vui lòng thử lại sau giây lát.';
     default:
       if (status === 404) return 'Sản phẩm không tồn tại hoặc đã được ẩn.';

@@ -16,6 +16,7 @@ import {
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { ProductCard } from '@/components/storefront/product-card';
+import { HeroTypewriter } from '@/components/storefront/hero-typewriter';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
 import type { PublicCatalogHome } from '@/lib/catalog-client';
 
@@ -56,7 +57,21 @@ export default async function CustomerHomePage() {
             </div>
 
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
-              Tài khoản AI, Phần mềm & Công cụ số
+              {/* Screen reader & SEO announcement: full text in HTML SSR */}
+              <span className="sr-only">Tài khoản AI, Phần mềm & Công cụ số</span>
+
+              {/* Visual typography with balanced natural wrapping and full-heading looping typewriter effect */}
+              <span aria-hidden="true">
+                <HeroTypewriter
+                  speed={45}
+                  deleteSpeed={20}
+                  pauseDelay={1800}
+                  startDelay={350}
+                  loop={true}
+                  highlightClassName="text-brand-600"
+                  cursorClassName="bg-brand-500"
+                />
+              </span>
             </h1>
 
             <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">

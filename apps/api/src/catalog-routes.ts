@@ -235,6 +235,7 @@ export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogAp
   // Use the socket peer supplied by Fastify, never arbitrary forwarded headers.
   const windows = new Map<string, { at: number; count: number }>();
   const active = new WeakSet<object>();
+  const leases = new WeakMap<object, string>();
   let inFlight = 0;
   app.addHook('onRequest', async (request, reply) => {
     const now = Date.now();
@@ -253,11 +254,46 @@ export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogAp
     }
     window.count++;
     windows.set(ip, window);
+    // Reserve locally before the first await so simultaneous requests cannot race this guard.
     inFlight++;
     active.add(request);
+    let lease: string | null;
+    try {
+      lease = await api.repository.claimPublicCatalogRequest(ip);
+    } catch {
+      return reply
+        .code(503)
+        .header('cache-control', 'no-store')
+        .send({
+          error: { code: 'CATALOG_RATE_LIMIT_UNAVAILABLE' },
+          requestId: request.id,
+        });
+    }
+    if (!lease) {
+      return reply
+        .code(429)
+        .header('cache-control', 'no-store')
+        .header('retry-after', '60')
+        .send({
+          error: { code: 'CATALOG_RATE_LIMITED' },
+          requestId: request.id,
+        });
+    }
+    leases.set(request, lease);
   });
   app.addHook('onResponse', async (request) => {
-    if (active.delete(request)) inFlight--;
+    try {
+      const lease = leases.get(request);
+      if (lease) {
+        leases.delete(request);
+        await api.repository.releasePublicCatalogRequest(lease);
+      }
+    } catch {
+      // A failed release expires automatically; do not change a response already sent.
+      request.log.warn({ event: 'catalog_lease_release_failed' });
+    } finally {
+      if (active.delete(request)) inFlight--;
+    }
   });
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     const code = error instanceof CatalogError ? error.code : 'CATALOG_INTERNAL_ERROR';

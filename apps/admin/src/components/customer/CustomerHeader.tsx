@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Send, Store } from 'lucide-react';
 
 interface CustomerHeaderProps {
@@ -14,9 +15,13 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
       <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
         {/* Brand Identity */}
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-brand-500 text-white flex items-center justify-center font-bold text-sm shadow-sm shadow-brand-500/20">
-            S
-          </div>
+          <Image
+            src="/icons/icon-192x192.png"
+            alt="PhoStore Logo"
+            width={32}
+            height={32}
+            className="w-8 h-8 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+          />
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-slate-900 text-sm tracking-tight">

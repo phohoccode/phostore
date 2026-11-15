@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   House,
@@ -130,14 +131,16 @@ export function CustomerHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Brand Logo & Name */}
         <Link href="/" className="flex items-center gap-2.5 transition hover:opacity-90">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 font-bold text-white shadow-sm shadow-brand-500/20">
-            P
-          </div>
+          <Image
+            src="/icons/icon-192x192.png"
+            alt="PhoStore Logo"
+            width={36}
+            height={36}
+            priority
+            className="h-9 w-9 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+          />
           <div>
             <span className="font-extrabold tracking-tight text-slate-900 text-base">PhoStore</span>
-            <span className="hidden text-[10px] text-slate-400 font-normal sm:block -mt-1">
-              Bản quyền & Công cụ Dev
-            </span>
           </div>
         </Link>
 
@@ -372,7 +375,7 @@ export function CustomerHeader() {
         onClick={() => setMobileMenuOpen(false)}
         aria-hidden="true"
         className={cn(
-          'fixed inset-x-0 bottom-0 top-16 bg-slate-900/25 backdrop-blur-xs z-30 sm:hidden transition-opacity duration-300 ease-out',
+          'absolute top-full inset-x-0 h-[calc(100dvh-4rem)] bg-slate-900/25 backdrop-blur-xs z-30 sm:hidden transition-opacity duration-300 ease-out',
           mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
         )}
       />
@@ -383,7 +386,7 @@ export function CustomerHeader() {
         role="region"
         aria-label="Menu điều hướng di động"
         className={cn(
-          'relative z-40 border-b bg-white sm:hidden shadow-lg grid transition-[grid-template-rows,opacity,transform,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          'absolute top-full inset-x-0 z-40 border-b bg-white sm:hidden shadow-xl grid transition-[grid-template-rows,opacity,transform,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
           mobileMenuOpen
             ? 'grid-rows-[1fr] opacity-100 translate-y-0 border-slate-200 pointer-events-auto'
             : 'grid-rows-[0fr] opacity-0 -translate-y-2 border-transparent pointer-events-none',

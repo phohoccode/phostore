@@ -62,6 +62,18 @@ test('public list/detail/home and Admin pages expose image URLs or null with bou
       queries++;
       return db.pool.query(sql, values);
     },
+    async connect() {
+      const client = await db.pool.connect();
+      return {
+        async query(sql: string, values?: unknown[]) {
+          queries++;
+          return client.query(sql, values);
+        },
+        release() {
+          client.release();
+        },
+      };
+    },
   } as unknown as Pool;
   const repo = new CatalogRepository(countedPool, {
     minMarginBps: 100,
@@ -70,7 +82,7 @@ test('public list/detail/home and Admin pages expose image URLs or null with bou
   });
   const expected = `https://catalog-image-test.supabase.co/storage/v1/object/public/product-images/${path}`;
   const list = await repo.publicList({});
-  assert.equal(queries, 2, 'one list query plus count regardless of product count');
+  assert.equal(queries, 1, 'list and count share one statement regardless of product count');
   assert.equal(list.items.find((p) => p.id === ids[0])?.imageUrl, expected);
   assert.equal(list.items.find((p) => p.id === ids[1])?.imageUrl, null);
   queries = 0;
@@ -78,7 +90,7 @@ test('public list/detail/home and Admin pages expose image URLs or null with bou
   assert.equal(queries, 2);
   queries = 0;
   const home = await repo.publicHome();
-  assert.equal(queries, 3, 'home uses categories plus the same batched catalog query');
+  assert.equal(queries, 4, 'home uses a read-only repeatable snapshot, categories and list/count');
   assert.equal(home.products.items.find((p) => p.id === ids[0])?.imageUrl, expected);
   const admin = await repo.list({});
   assert.equal(admin.items.find((p) => p.id === ids[0])?.websiteImageUrl, expected);
