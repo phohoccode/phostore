@@ -10,17 +10,18 @@ import {
   ChevronRight,
   RotateCcw,
   AlertCircle,
-  ExternalLink,
   Package,
   Calendar,
   Layers,
   ArrowRight,
   Download,
   Loader2,
+  Link2,
 } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
 import {
   fetchCustomerOrders,
+  fetchCustomerConnections,
   downloadCustomerOrderZip,
   triggerBlobDownload,
   formatVnd,
@@ -29,19 +30,20 @@ import {
   getChannelMeta,
   type CustomerOrderItem,
   type CustomerOrderFilters,
+  type CustomerConnectionsData,
 } from '@/lib/customer-dashboard-client';
 import { customerOrdersQueryCache, createQueryKey } from '@/lib/query-cache';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Tất cả trạng thái' },
-  { value: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
+  { value: 'DELIVERED', label: 'Sẵn sàng tải (Đã giao)' },
   { value: 'PAID', label: 'Đã thanh toán' },
-  { value: 'PROCESSING', label: 'Đang xử lý' },
-  { value: 'DELIVERED', label: 'Đã giao hàng' },
+  { value: 'PROCESSING', label: 'Đang xử lý / Đang cấp' },
+  { value: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
+  { value: 'ATTENTION', label: 'Cần hỗ trợ / Đối soát' },
   { value: 'CANCELING', label: 'Đang hủy' },
   { value: 'CANCELED', label: 'Đã hủy' },
   { value: 'EXPIRED', label: 'Hết hạn' },
-  { value: 'ATTENTION', label: 'Cần hỗ trợ' },
 ];
 
 export default function CustomerOrdersPage() {
@@ -64,9 +66,41 @@ export default function CustomerOrdersPage() {
   const [error, setError] = useState<string | null>(null);
   const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<{ code: string; message: string } | null>(null);
+  const [connections, setConnections] = useState<CustomerConnectionsData | null>(null);
+
   const orderRequestIdRef = React.useRef(0);
   const itemsRef = useRef(items);
   itemsRef.current = items;
+
+  // Check Telegram link status
+  useEffect(() => {
+    let active = true;
+    fetchCustomerConnections()
+      .then((data) => {
+        if (active) setConnections(data);
+      })
+      .catch(() => {
+        // Silently ignore if connections endpoint is unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Handle URL query parameters on initial client mount
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const statusParam = params.get('status');
+      if (statusParam) {
+        setSelectedStatus(statusParam);
+      }
+      const channelParam = params.get('channel');
+      if (channelParam && (channelParam === 'WEBSITE' || channelParam === 'TELEGRAM_QR')) {
+        setSelectedChannel(channelParam);
+      }
+    }
+  }, []);
 
   const handleDownload = async (publicCode: string) => {
     if (downloadingCode) return;
@@ -78,7 +112,7 @@ export default function CustomerOrdersPage() {
     } catch (err) {
       setDownloadError({
         code: publicCode,
-        message: err instanceof Error ? err.message : 'Tải xuống thất bại.',
+        message: err instanceof Error ? err.message : 'Tải xuống thất bại. Vui lòng kiểm tra lại đơn hàng.',
       });
     } finally {
       setDownloadingCode(null);
@@ -187,69 +221,104 @@ export default function CustomerOrdersPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const isTelegramLinked = connections?.items.some(
+    (c) => (c.provider === 'TELEGRAM_BOT' || c.provider === 'TELEGRAM_OIDC') && c.linked,
+  );
+
   return (
     <AccountShell
-      title="Lịch sử đơn hàng"
-      description="Quản lý và tra cứu toàn bộ đơn hàng hợp nhất giữa Website PhoStore và Telegram Bot."
+      title="Đơn hàng & Bản quyền"
+      description="Quản lý, tra cứu toàn bộ đơn hàng hợp nhất và tải tệp bản quyền số đã cấp phát."
     >
       <div className="space-y-6">
-        {/* Shortcut to Purchases */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-1 text-xs">
-          <span className="text-slate-500">
-            Bạn muốn tìm nhanh và tải lại các gói bản quyền đã được bàn giao thành công?
-          </span>
-          <Link
-            href="/account/purchases"
-            className="inline-flex items-center gap-1.5 font-semibold text-brand-600 hover:text-brand-700 hover:underline shrink-0"
-          >
-            <span>Xem sản phẩm đã mua</span>
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
+        {/* Telegram Integration Notice if not linked */}
+        {!isTelegramLinked && (
+          <div className="border-l-2 border-[#2AABEE] bg-sky-50/40 pl-4 py-3 pr-3 text-xs text-sky-900 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <Link2 className="h-4 w-4 text-[#2AABEE] shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold text-sky-950">Đồng bộ đơn hàng qua Telegram Bot</p>
+                <p className="text-sky-800 text-[11px] mt-0.5 leading-relaxed">
+                  Nếu bạn đã từng đặt mua qua Telegram Bot @phohaccodeshop_bot, hãy liên kết tài khoản để toàn bộ đơn hàng và tài nguyên được đồng bộ tại đây.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/account/connections"
+              className="inline-flex items-center justify-center gap-1.5 shrink-0 rounded-xl bg-[#2AABEE] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition self-start sm:self-center"
+            >
+              <span>Liên kết ngay</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
 
-        {/* Flat Toolbar: Channel Filter & Search */}
+        {/* Flat Toolbar: Channel Filter, Quick Filter Tabs & Search */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* Channel Tabs */}
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-xl bg-slate-100 p-1 self-start sm:self-auto">
+          {/* Quick Filter: Channels & Ready to download view */}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Channel Tabs */}
+            <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => switchChannel('ALL')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  selectedChannel === 'ALL'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Tất cả kênh
+              </button>
+              <button
+                type="button"
+                onClick={() => switchChannel('WEBSITE')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  selectedChannel === 'WEBSITE'
+                    ? 'bg-white text-emerald-800 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Website PhoStore
+              </button>
+              <button
+                type="button"
+                onClick={() => switchChannel('TELEGRAM_QR')}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  selectedChannel === 'TELEGRAM_QR'
+                    ? 'bg-white text-[#0088cc] shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Telegram Bot
+              </button>
+            </div>
+
+            {/* Quick Filter Pill: Sẵn sàng tải ZIP */}
             <button
               type="button"
-              onClick={() => switchChannel('ALL')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                selectedChannel === 'ALL'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+              onClick={() => {
+                if (selectedStatus === 'DELIVERED') {
+                  setSelectedStatus('');
+                } else {
+                  setSelectedStatus('DELIVERED');
+                }
+                setPage(1);
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                selectedStatus === 'DELIVERED'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-2xs'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              Tất cả kênh
-            </button>
-            <button
-              type="button"
-              onClick={() => switchChannel('WEBSITE')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                selectedChannel === 'WEBSITE'
-                  ? 'bg-white text-emerald-800 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Website PhoStore
-            </button>
-            <button
-              type="button"
-              onClick={() => switchChannel('TELEGRAM_QR')}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                selectedChannel === 'TELEGRAM_QR'
-                  ? 'bg-white text-[#0088cc] shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Telegram Bot
+              <Download className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Sẵn sàng tải ZIP</span>
             </button>
           </div>
 
           {/* Status Select & Search */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            {/* Status Select */}
-            <div className="relative min-w-[170px]">
+            <div className="relative min-w-[180px]">
               <select
                 value={selectedStatus}
                 onChange={(e) => {
@@ -268,13 +337,12 @@ export default function CustomerOrdersPage() {
               <Filter className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             </div>
 
-            {/* Search input */}
-            <div className="relative min-w-[200px]">
+            <div className="relative min-w-[220px]">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm mã đơn hoặc sản phẩm..."
+                placeholder="Tìm mã đơn hoặc tên sản phẩm..."
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 pl-8 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
@@ -282,23 +350,25 @@ export default function CustomerOrdersPage() {
           </div>
         </div>
 
-        {/* Orders List Container: STRICT FLAT UI */}
+        {/* Order Items List */}
         <div className="space-y-4">
-          <div className="flex gap-4 items-center justify-between border-b border-slate-200/80 pb-3">
-            <h3 className="text-sm font-bold text-slate-900">
-              Danh sách đơn hàng{' '}
-              {!isLoading && (
-                <span className="ml-1 text-xs font-normal text-slate-500">
-                  ({total} đơn hàng ghi nhận)
-                </span>
-              )}
-            </h3>
+          <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">
+                Danh sách đơn hàng
+                {!isLoading && (
+                  <span className="ml-1 text-xs font-normal text-slate-500">
+                    ({total} đơn hàng ghi nhận)
+                  </span>
+                )}
+              </h3>
+            </div>
             <button
               type="button"
               onClick={() => void loadOrders(page, { forceRefresh: true })}
               disabled={isLoading || isFetching}
               className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
-              title="Tải lại danh sách"
+              title="Làm mới danh sách"
             >
               <RotateCcw className={`h-3 w-3 ${isFetching ? 'animate-spin' : ''}`} />
               <span>Làm mới</span>
@@ -307,16 +377,16 @@ export default function CustomerOrdersPage() {
 
           {isLoading && items.length === 0 ? (
             <div className="divide-y divide-slate-200/70 animate-pulse">
-              {[1, 2, 3, 4, 5].map((i) => (
+              {[1, 2, 3, 4].map((i) => (
                 <div
                   key={i}
-                  className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between px-1"
+                  className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between px-1"
                 >
                   <div className="flex items-start gap-3.5">
                     <div className="h-11 w-11 shrink-0 rounded-xl bg-slate-200" />
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
-                        <div className="h-4.5 w-48 rounded bg-slate-200" />
+                        <div className="h-4 w-48 rounded bg-slate-200" />
                         <div className="h-5 w-24 rounded-full bg-slate-200" />
                       </div>
                       <div className="flex items-center gap-2">
@@ -380,6 +450,9 @@ export default function CustomerOrdersPage() {
               {displayedItems.map((order) => {
                 const statusMeta = getOrderStatusBadgeStyle(order.state);
                 const channelMeta = getChannelMeta(order.salesChannel);
+                const isDownloadingThis = downloadingCode === order.publicCode;
+                const hasErrorThis = downloadError?.code === order.publicCode;
+
                 return (
                   <div
                     key={order.publicCode}
@@ -418,6 +491,12 @@ export default function CustomerOrdersPage() {
                           <span className="text-slate-300">•</span>
                           <span>{formatDateTime(order.createdAt)}</span>
                         </div>
+
+                        {hasErrorThis && (
+                          <p className="mt-1.5 text-xs text-rose-600 font-medium">
+                            {downloadError.message}
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -433,16 +512,21 @@ export default function CustomerOrdersPage() {
                         <button
                           type="button"
                           onClick={() => handleDownload(order.publicCode)}
-                          disabled={downloadingCode === order.publicCode}
-                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 transition"
-                          title="Tải gói dữ liệu bản quyền"
+                          disabled={isDownloadingThis}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 transition active:scale-95"
+                          title="Tải gói dữ liệu bản quyền (.ZIP)"
                         >
-                          {downloadingCode === order.publicCode ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          {isDownloadingThis ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <span className="hidden sm:inline">Đang tải...</span>
+                            </>
                           ) : (
-                            <Download className="h-3.5 w-3.5" />
+                            <>
+                              <Download className="h-3.5 w-3.5" />
+                              <span>Tải ZIP</span>
+                            </>
                           )}
-                          <span className="hidden sm:inline">Tải ZIP</span>
                         </button>
                       )}
 
@@ -480,10 +564,10 @@ export default function CustomerOrdersPage() {
                 <button
                   type="button"
                   onClick={() => handlePageChange(page + 1)}
-                  disabled={(!hasNext && page >= totalPages) || isFetching}
+                  disabled={page >= totalPages || isFetching || !hasNext}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
-                  <span>Trang sau</span>
+                  <span>Trang tiếp</span>
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>

@@ -25,11 +25,7 @@ import {
 } from 'lucide-react';
 import { usePaymentStatus } from '@/lib/use-payment-status';
 import { useCart } from '@/lib/cart-context';
-import {
-  formatVnd,
-  formatDateTime,
-  getPaymentStatusMeta,
-} from '@/lib/checkout-client';
+import { formatVnd, formatDateTime, getPaymentStatusMeta } from '@/lib/checkout-client';
 
 interface CheckoutPaymentViewProps {
   token: string;
@@ -100,16 +96,18 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
   // Reconcile only after the server reports a verified PAID state. The payment
   // token makes this idempotent across polling, refreshes and duplicate tabs.
   useEffect(() => {
-    if (
-      payment?.status === 'PAID' &&
-      !hasReconciledCart &&
-      payment.token &&
-      payment.productId
-    ) {
+    if (payment?.status === 'PAID' && !hasReconciledCart && payment.token && payment.productId) {
       reconcilePaidCheckout(payment.token, payment.productId, payment.quantity);
       setHasReconciledCart(true);
     }
-  }, [payment?.status, payment?.token, payment?.productId, payment?.quantity, hasReconciledCart, reconcilePaidCheckout]);
+  }, [
+    payment?.status,
+    payment?.token,
+    payment?.productId,
+    payment?.quantity,
+    hasReconciledCart,
+    reconcilePaidCheckout,
+  ]);
 
   // Copy helpers
   const handleCopyCode = async () => {
@@ -178,23 +176,23 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 {isAuthRequired
                   ? 'Yêu cầu đăng nhập tài khoản'
                   : isPermissionDenied
-                  ? 'Từ chối quyền truy cập'
-                  : isNotFound
-                  ? 'Không tìm thấy thông tin thanh toán'
-                  : isNetworkOrUnavailable
-                  ? 'Không thể kết nối đến máy chủ thanh toán'
-                  : 'Lỗi tải phiên thanh toán'}
+                    ? 'Từ chối quyền truy cập'
+                    : isNotFound
+                      ? 'Không tìm thấy thông tin thanh toán'
+                      : isNetworkOrUnavailable
+                        ? 'Không thể kết nối đến máy chủ thanh toán'
+                        : 'Lỗi tải phiên thanh toán'}
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
                 {isAuthRequired
                   ? 'Vui lòng đăng nhập tài khoản để xem thông tin thanh toán và nhận bản quyền đơn hàng.'
                   : isPermissionDenied
-                  ? 'Phiên thanh toán này thuộc về tài khoản khác. Vui lòng đăng nhập đúng tài khoản đã đặt mua.'
-                  : isNotFound
-                  ? 'Mã giao dịch không tồn tại, đã hết hạn hoặc bạn không có quyền truy cập vào phiên thanh toán này.'
-                  : isNetworkOrUnavailable
-                  ? 'Hệ thống thanh toán đang bận hoặc gián đoạn kết nối. Vui lòng thử tải lại hoặc liên hệ hỗ trợ.'
-                  : error}
+                    ? 'Phiên thanh toán này thuộc về tài khoản khác. Vui lòng đăng nhập đúng tài khoản đã đặt mua.'
+                    : isNotFound
+                      ? 'Mã giao dịch không tồn tại, đã hết hạn hoặc bạn không có quyền truy cập vào phiên thanh toán này.'
+                      : isNetworkOrUnavailable
+                        ? 'Hệ thống thanh toán đang bận hoặc gián đoạn kết nối. Vui lòng thử tải lại hoặc liên hệ hỗ trợ.'
+                        : error}
               </p>
             </div>
 
@@ -305,7 +303,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               Chi tiết thanh toán đơn hàng
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Mã giao dịch hệ thống: <strong className="font-mono text-slate-800">{payment.publicCode}</strong>
+              Mã giao dịch hệ thống:{' '}
+              <strong className="font-mono text-slate-800">{payment.publicCode}</strong>
             </p>
           </div>
 
@@ -334,7 +333,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               Thanh toán thành công!
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Cổng thanh toán payOS đã xác thực giao dịch chuyển khoản. Cảm ơn quý khách đã mua sắm tại PhoStore!
+              Cổng thanh toán payOS đã xác thực giao dịch chuyển khoản. Cảm ơn quý khách đã mua sắm
+              tại PhoStore!
             </p>
           </div>
 
@@ -346,7 +346,9 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Sản phẩm:</span>
-              <span className="font-bold text-slate-900 truncate max-w-[240px]">{payment.title}</span>
+              <span className="font-bold text-slate-900 truncate max-w-[240px]">
+                {payment.title}
+              </span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Số lượng:</span>
@@ -368,7 +370,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
               Mã kích hoạt hoặc thông tin bàn giao đã được cập nhật trực tiếp tại mục{' '}
-              <strong className="text-slate-800">Lịch sử đơn hàng</strong> trong tài khoản của quý khách.
+              <strong className="text-slate-800">Lịch sử đơn hàng</strong> trong tài khoản của quý
+              khách.
             </p>
           </div>
 
@@ -382,10 +385,10 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               <span>Xem đơn hàng & nhận bản quyền</span>
             </Link>
             <Link
-              href="/account/purchases"
+              href="/account/orders"
               className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
-              <span>Sản phẩm đã mua</span>
+              <span>Lịch sử đơn hàng</span>
             </Link>
           </div>
         </div>
@@ -440,7 +443,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 Quét mã hoặc chuyển khoản thủ công
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Hệ thống tự động phát hiện và xác thực giao dịch trong 3-15 giây ngay khi tiền về tài khoản.
+                Hệ thống tự động phát hiện và xác thực giao dịch trong 3-15 giây ngay khi tiền về
+                tài khoản.
               </p>
             </div>
 
@@ -520,7 +524,9 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 <span>Lưu ý quan trọng khi chuyển khoản</span>
               </div>
               <p className="leading-relaxed text-amber-800 text-[11px]">
-                Vui lòng chuyển <strong>đúng số tiền</strong> và điền <strong>chính xác nội dung chuyển khoản</strong> ({payment.publicCode}). Không sửa đổi nội dung để hệ thống tự động hoàn tất đơn hàng.
+                Vui lòng chuyển <strong>đúng số tiền</strong> và điền{' '}
+                <strong>chính xác nội dung chuyển khoản</strong> ({payment.publicCode}). Không sửa
+                đổi nội dung để hệ thống tự động hoàn tất đơn hàng.
               </p>
             </div>
 
@@ -537,13 +543,13 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 className="inline-flex items-center gap-1.5 font-semibold text-slate-500 hover:text-slate-800 transition"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Quay lại giỏ hàng (giữ nguyên đơn)</span>
+                <span>Quay lại giỏ hàng</span>
               </Link>
               <Link
                 href="/account/orders"
                 className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline"
               >
-                <span>Xem trong Lịch sử đơn hàng</span>
+                <span>Xem lịch sử đơn hàng</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
@@ -562,7 +568,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               Đang đối soát giao dịch
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Hệ thống đã nhận được yêu cầu và đang đối soát dữ liệu với ngân hàng. Quý khách vui lòng không thực hiện thanh toán mới để tránh trùng lặp.
+              Hệ thống đã nhận được yêu cầu và đang đối soát dữ liệu với ngân hàng. Quý khách vui
+              lòng không thực hiện thanh toán mới để tránh trùng lặp.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 pt-2">

@@ -8,7 +8,6 @@ import {
   Store,
   ShoppingCart,
   ClipboardList,
-  PackageCheck,
   LayoutDashboard,
   Settings,
   LogOut,
@@ -235,27 +234,6 @@ export function CustomerHeader() {
 
                   {/* Secondary Account Navigation Links */}
                   <div className="py-1 space-y-0.5">
-                    {/* Đã mua (Purchases) - Moved into Account Dropdown */}
-                    <Link
-                      href="/account/purchases"
-                      onClick={() => setUserMenuOpen(false)}
-                      role="menuitem"
-                      className={cn(
-                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
-                        pathname.startsWith('/account/purchases')
-                          ? 'bg-brand-50 text-brand-800 font-semibold'
-                          : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
-                      )}
-                    >
-                      <PackageCheck
-                        className="h-4 w-4 text-brand-600 shrink-0"
-                        strokeWidth={1.75}
-                      />
-                      <div className="flex-1 truncate">
-                        <span>Sản phẩm đã mua</span>
-                      </div>
-                    </Link>
-
                     {/* Tổng quan tài khoản */}
                     <Link
                       href="/account"
@@ -428,20 +406,6 @@ export function CustomerHeader() {
                     </span>
                   </div>
                 </div>
-
-                <Link
-                  href="/account/purchases"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
-                    pathname.startsWith('/account/purchases')
-                      ? 'bg-brand-50 text-brand-800 font-semibold'
-                      : 'text-slate-700 hover:bg-slate-50',
-                  )}
-                >
-                  <PackageCheck className="h-4 w-4 text-brand-600 shrink-0" strokeWidth={1.75} />
-                  <span>Sản phẩm đã mua</span>
-                </Link>
 
                 <Link
                   href="/account"

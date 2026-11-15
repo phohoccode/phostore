@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { FileText, BookOpen, Shield, ChevronDown, ChevronUp } from 'lucide-react';
 import { CustomerOrderWebView } from '@sumistore/contracts';
+import { ProductDescription } from '@/components/storefront/product-description';
 
 interface ProductInfoAccordionProps {
   order: CustomerOrderWebView;
@@ -17,14 +18,12 @@ interface SectionProps {
 
 function ExpandableSection({ title, icon, content, defaultExpanded = true }: SectionProps) {
   const [isOpen, setIsOpen] = useState(defaultExpanded);
-  const [isFullText, setIsFullText] = useState(false);
 
   if (!content || !content.trim()) {
     return null;
   }
 
   const trimmed = content.trim();
-  const isLong = trimmed.length > 220;
 
   return (
     <div className="border-b border-slate-100 last:border-b-0 transition-all">
@@ -48,20 +47,8 @@ function ExpandableSection({ title, icon, content, defaultExpanded = true }: Sec
       </button>
 
       {isOpen && (
-        <div className="pb-3 pt-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
-          <div className={`whitespace-pre-line break-words ${!isFullText && isLong ? 'line-clamp-4' : ''}`}>
-            {trimmed}
-          </div>
-
-          {isLong && (
-            <button
-              type="button"
-              onClick={() => setIsFullText(!isFullText)}
-              className="mt-2 text-xs font-semibold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 focus:outline-none"
-            >
-              {isFullText ? 'Thu gọn' : 'Xem thêm...'}
-            </button>
-          )}
+        <div className="pb-3 pt-1 text-xs sm:text-sm text-slate-600 leading-relaxed font-sans">
+          <ProductDescription content={trimmed} />
         </div>
       )}
     </div>

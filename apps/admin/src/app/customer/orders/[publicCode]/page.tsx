@@ -15,7 +15,7 @@ import { CustomerOrderSkeleton } from '@/components/customer/CustomerOrderSkelet
 import {
   CustomerApiError,
   customerRetryDelay,
-  fetchCustomerOrderDetail,
+  fetchCustomerLinkOrderDetail,
   fetchCustomerSession,
   isCustomerRetryable,
 } from '@/lib/customer/client';
@@ -63,7 +63,7 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
         // Concurrently fetch session CSRF token and order details
         const [tokenResult, orderResult] = await Promise.all([
           fetchCustomerSession().catch(() => ''),
-          fetchCustomerOrderDetail(publicCode),
+          fetchCustomerLinkOrderDetail(publicCode),
         ]);
 
         if (loadingRequestRef.current !== request) return;
@@ -111,75 +111,77 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
     <div className="relative z-10 min-h-screen flex flex-col antialiased text-slate-800">
       <CustomerHeader />
 
-      <main className="flex-1 max-w-2xl w-full mx-auto p-4 sm:p-6 space-y-4 sm:space-y-5">
-        {loading ? (
-          <CustomerOrderSkeleton />
-        ) : errorCode ? (
-          <CustomerErrorState
-            code={errorCode}
-            onRetry={isCustomerRetryable(errorCode) ? () => loadData(false) : undefined}
-          />
-        ) : !order ? (
-          <CustomerErrorState code="NOT_FOUND" />
-        ) : (
-          <>
-            {/* Top refresh bar for ongoing orders */}
-            {isOngoingStatus && (
-              <div className="flex items-center justify-between px-1 text-xs text-slate-500">
-                <span>Đơn hàng đang trong tiến trình xử lý</span>
-                <button
-                  type="button"
-                  onClick={handleRefresh}
-                  disabled={refreshing}
-                  className="inline-flex items-center gap-1.5 text-brand-600 hover:text-brand-700 font-medium active:scale-95 disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                  <span>{refreshing ? 'Đang cập nhật...' : 'Cập nhật trạng thái'}</span>
-                </button>
-              </div>
-            )}
-
-            {/* 1. Status Banner with 3-Step Progress */}
-            <OrderStatusBanner order={order} />
-            <CustomerPaymentCard order={order} />
-            {order.canCancel && (
-              <p className="border-l-4 border-slate-300 bg-slate-50 p-3 text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
-                <span>Muốn hủy đơn chưa thanh toán? Quay lại Telegram Bot, mở</span>
-                <span className="font-semibold text-slate-800">Đơn hàng</span>
-                <ChevronRight className="h-3 w-3 text-slate-400 inline shrink-0" />
-                <span className="font-semibold text-slate-800">Mở đơn</span>
-                <ChevronRight className="h-3 w-3 text-slate-400 inline shrink-0" />
-                <span className="font-semibold text-slate-800">Hủy đơn</span>
-                <span>để xác nhận.</span>
-              </p>
-            )}
-
-            {/* 2. Authenticated Delivery ZIP Card (if DELIVERED and available) */}
-            <DeliveryZipCard
-              order={order}
-              csrfToken={csrfToken}
-              onRefreshSession={fetchCustomerSession}
-            />
-
-            {/* 3. Order Summary & Price Breakdown */}
-            <OrderSummaryCard order={order} />
-
-            {/* 4. Product Snapshot Details (Description, Usage Guide, Warranty) */}
-            <ProductInfoAccordion order={order} />
-
-            {/* 5. Support Section */}
-            <footer className="pt-4 border-t border-slate-200/80 text-center space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
-                <span>Hỗ trợ đơn hàng</span>
-              </div>
-              <p className="text-xs text-slate-500 leading-relaxed max-w-md mx-auto">
-                {order.supportText ||
-                  'Nếu bạn cần giải đáp hoặc hỗ trợ về đơn hàng, vui lòng quay lại Telegram Bot để nhắn tin trực tiếp.'}
-              </p>
-            </footer>
-          </>
+      <main className="flex-1 max-w-2xl w-full mx-auto p-4 sm:py-8 sm:px-6 space-y-4">
+        {/* Top refresh bar for ongoing orders */}
+        {!loading && order && isOngoingStatus && (
+          <div className="flex items-center justify-between px-1 text-xs text-slate-500">
+            <span>Đơn hàng đang trong tiến trình xử lý</span>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 text-brand-600 hover:text-brand-700 font-medium active:scale-95 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Đang cập nhật...' : 'Cập nhật trạng thái'}</span>
+            </button>
+          </div>
         )}
+
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-subtle space-y-6">
+          {loading ? (
+            <CustomerOrderSkeleton />
+          ) : errorCode ? (
+            <CustomerErrorState
+              code={errorCode}
+              onRetry={isCustomerRetryable(errorCode) ? () => loadData(false) : undefined}
+            />
+          ) : !order ? (
+            <CustomerErrorState code="NOT_FOUND" />
+          ) : (
+            <>
+              {/* 1. Status Banner with 3-Step Progress */}
+              <OrderStatusBanner order={order} />
+              <CustomerPaymentCard order={order} />
+              {order.canCancel && (
+                <p className="border-l-4 border-slate-300 bg-slate-50 p-3 text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
+                  <span>Muốn hủy đơn chưa thanh toán? Quay lại Telegram Bot, mở</span>
+                  <span className="font-semibold text-slate-800">Đơn hàng</span>
+                  <ChevronRight className="h-3 w-3 text-slate-400 inline shrink-0" />
+                  <span className="font-semibold text-slate-800">Mở đơn</span>
+                  <ChevronRight className="h-3 w-3 text-slate-400 inline shrink-0" />
+                  <span className="font-semibold text-slate-800">Hủy đơn</span>
+                  <span>để xác nhận.</span>
+                </p>
+              )}
+
+              {/* 2. Authenticated Delivery ZIP Card (if DELIVERED and available) */}
+              <DeliveryZipCard
+                order={order}
+                csrfToken={csrfToken}
+                onRefreshSession={fetchCustomerSession}
+              />
+
+              {/* 3. Order Summary & Price Breakdown */}
+              <OrderSummaryCard order={order} />
+
+              {/* 4. Product Snapshot Details (Description, Usage Guide, Warranty) */}
+              <ProductInfoAccordion order={order} />
+
+              {/* 5. Support Section */}
+              <footer className="pt-2 text-center space-y-1.5">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Hỗ trợ đơn hàng</span>
+                </div>
+                <p className="text-xs text-slate-500 leading-relaxed max-w-md mx-auto">
+                  {order.supportText ||
+                    'Nếu bạn cần giải đáp hoặc hỗ trợ về đơn hàng, vui lòng quay lại Telegram Bot để nhắn tin trực tiếp.'}
+                </p>
+              </footer>
+            </>
+          )}
+        </div>
       </main>
     </div>
   );

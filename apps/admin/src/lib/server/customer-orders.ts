@@ -243,8 +243,17 @@ async function hasNoBody(request: NextRequest): Promise<boolean> {
 }
 
 export function customerDownload(request: NextRequest, code: string) {
+  return download(request, code, 'customer');
+}
+
+/** Bot links use their own session/grant and CSRF, even when web auth coexists. */
+export function customerLinkDownload(request: NextRequest, code: string) {
+  return download(request, code, 'telegram-link');
+}
+
+function download(request: NextRequest, code: string, source: 'customer' | 'telegram-link') {
   return safe(request, 'download', async () => {
-    const customerSession = await getCustomerSession(request);
+    const customerSession = source === 'customer' ? await getCustomerSession(request) : null;
     if (customerSession) assertCustomerCsrf(request);
     else csrf(request);
     if (!(await hasNoBody(request))) throw new CustomerAccessError('FORBIDDEN');

@@ -200,3 +200,21 @@ test('downloadCustomerOrderZip throws CustomerDashboardError on HTTP failure', a
     global.fetch = originalFetch;
   }
 });
+
+test('Customer order consolidated status options cover all fulfillment states', () => {
+  const allStates = [
+    'DELIVERED',
+    'PAID',
+    'PROCESSING',
+    'PENDING_PAYMENT',
+    'ATTENTION',
+    'CANCELING',
+    'CANCELED',
+    'EXPIRED',
+  ];
+  for (const state of allStates) {
+    const style = getOrderStatusBadgeStyle(state);
+    assert.ok(style.badgeClass, `Missing badgeClass for ${state}`);
+    assert.ok(style.dotClass, `Missing dotClass for ${state}`);
+  }
+});

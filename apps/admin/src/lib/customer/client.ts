@@ -115,10 +115,10 @@ export async function redeemCustomerLink(
 }
 
 /**
- * Fetch customer order detail with HttpOnly session cookie
+ * Fetch Telegram-link order detail with its HttpOnly grant session cookie.
  */
-export async function fetchCustomerOrderDetail(publicCode: string): Promise<CustomerOrderWebView> {
-  const res = await fetchOrNetworkError(`/api/customer/orders/${encodeURIComponent(publicCode)}`, {
+export async function fetchCustomerLinkOrderDetail(publicCode: string): Promise<CustomerOrderWebView> {
+  const res = await fetchOrNetworkError(`/api/customer/link-orders/${encodeURIComponent(publicCode)}`, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
@@ -140,12 +140,12 @@ export async function fetchCustomerOrderDetail(publicCode: string): Promise<Cust
 /**
  * Download authenticated ZIP file directly into browser blob without persistence
  */
-export async function downloadCustomerZip(
+export async function downloadCustomerLinkZip(
   publicCode: string,
   csrfToken: string,
 ): Promise<{ blob: Blob; filename: string }> {
   const res = await fetchOrNetworkError(
-    `/api/customer/orders/${encodeURIComponent(publicCode)}/download`,
+    `/api/customer/link-orders/${encodeURIComponent(publicCode)}/download`,
     {
       method: 'POST',
       headers: {

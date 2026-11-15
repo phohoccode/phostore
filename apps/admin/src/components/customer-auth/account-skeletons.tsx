@@ -173,27 +173,27 @@ export function AccountOverviewSkeleton() {
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-brand-600 transition">
-                Lịch sử đơn hàng
+                Đơn hàng & Bản quyền
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition" />
             </div>
             <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-              Tra cứu toàn bộ đơn hàng hợp nhất giữa Website và Telegram Bot.
+              Tra cứu đơn hàng, tải gói dữ liệu bàn giao (.ZIP) và quản lý giao dịch.
             </p>
           </Link>
 
           <Link
-            href="/account/purchases"
+            href="/account/settings"
             className="group flex flex-col justify-between py-3 px-2 hover:bg-slate-50/70 transition border-l-2 border-transparent hover:border-emerald-500 pl-3"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-700 group-hover:text-emerald-600 transition">
-                Sản phẩm đã mua
+                Cài đặt hồ sơ
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition" />
             </div>
             <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-              Xem và tải lại gói dữ liệu bàn giao (.ZIP) cho các đơn hàng hoàn tất.
+              Quản lý thông tin cá nhân, định danh và các tùy chọn tài khoản.
             </p>
           </Link>
 

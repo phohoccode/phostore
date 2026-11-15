@@ -11,6 +11,7 @@ import {
   normalizeProductDescription,
 } from './product-description';
 import { ProductDescription } from '@/components/storefront/product-description';
+import { ProductInfoAccordion } from '@/components/customer/ProductInfoAccordion';
 
 test('isStandardMarkdown correctly detects Markdown vs plain text', () => {
   // Positive Markdown cases
@@ -271,4 +272,23 @@ https://drive.google.com/drive/folders/1p3o7vA7DkX9EeXmDEuSpPXwZupUGzoua
   // No heavy card wrappers created around paragraphs
   assert.equal(html.includes('bg-card'), false);
   assert.equal(html.includes('shadow-lg'), false);
+});
+
+test('ProductInfoAccordion renders description, usageGuide, and warranty using ProductDescription', () => {
+  const sampleOrder: any = {
+    description: '# 📝 CHATGPT PLUS\n\n- **Loại:** ChatGPT Plus\n- **Định dạng:** JSON',
+    usageGuide: '## ⚙️ Hướng dẫn\n\n1. Bước 1\n2. Bước 2',
+    warranty: '> Bảo hành 2h',
+  };
+
+  const html = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(ProductInfoAccordion, { order: sampleOrder }),
+  );
+
+  // Verifies that Markdown is parsed into actual HTML tags instead of raw Markdown text
+  assert.match(html, /<h1[^>]*>[\s\S]*?CHATGPT PLUS[\s\S]*?<\/h1>/);
+  assert.match(html, /<strong>Loại:<\/strong> ChatGPT Plus/);
+  assert.match(html, /<h2[^>]*>[\s\S]*?Hướng dẫn[\s\S]*?<\/h2>/);
+  assert.match(html, /<ol[^>]*>[\s\S]*?Bước 1[\s\S]*?<\/ol>/);
+  assert.match(html, /Chính sách bảo hành/);
 });

@@ -1,0 +1,68 @@
+CODEX — PHOSTORE P01–P06: FULL LOGIC AUDIT, CLEAN CODE & SAFE FIX
+Vai trò và mục tiêu
+Bạn là Principal Full-Stack Engineer, Security Reviewer và QA Lead. Audit repository thực tế từ P01–P06; tìm lỗi logic, bảo mật, performance, kiến trúc và clean code; trực tiếp sửa những lỗi có thể kiểm chứng, bổ sung tests và báo cáo bằng chứng. Không giả định mọi P01–P06 đã hoàn tất: kiểm tra code, docs, migrations, tests và browser.
+Bối cảnh
+PhoStore dùng Fastify TypeScript API V1, một Next.js app cho Customer (/, /products, /cart, /checkout, /account/*) và Admin (/admin/*), Telegram Bot, Worker, PostgreSQL/Supabase, Supabase Auth, payOS và SumiStore. Telegram + Website dùng chung orders, payment, fulfillment, customer identity. Không chuyển NestJS, không tạo storefront app mới.
+RÀNG BUỘC CỨNG: GIỮ NGUYÊN UI GEMINI
+- Giữ nguyên layout, màu, typography, spacing, cards, tables, icon, navigation, animations, responsive và nội dung giao diện đã được Gemini hoàn thiện.
+- Không redesign, không tự ý sửa CSS/Tailwind/design tokens, không thay component library. Có thể refactor logic trong hooks, services, API clients, state management và component internals nhưng output visual phải tương đương.
+- Nếu buộc phải sửa markup/style để khắc phục bug có bằng chứng, giữ visual tương đương, ghi lý do và ảnh before/after; các đề xuất redesign chuyển lại Gemini.
+- Không thêm banner debug, trạng thái demo, fake loading, runtime mock, fake statistics hoặc fallback dữ liệu giả. Fixtures chỉ trong automated tests.
+QUY TRÌNH BẮT BUỘC
+0. Baseline & inventory
+1. Đọc README, docs P01–P06, package scripts, routes, shared packages, migrations, CI, tests; kiểm tra branch và working tree. Không ghi đè thay đổi chưa commit.
+2. Vẽ dependency map giữa Next.js, Fastify API, Bot, Worker, database, payOS, suppliers.
+3. Chạy baseline typecheck/lint/unit tests/build theo workspace nếu môi trường cho phép; ghi kết quả nguyên bản.
+4. Lập docs/qa/P01_P06_AUDIT_MATRIX.md với feature, service, file, expected/actual, evidence, severity, status.
+1. Audit nghiệp vụ P01–P06
+P01 — Foundation & routing: /admin/* và customer routes, Supabase SSR sessions, HttpOnly cookies, BFF allowlist, CSRF/CORS, role checks, shared package boundaries.
+
+P02 — Customer auth/dashboard: Email, Google, Telegram Custom OIDC, callback/session refresh/logout; phân biệt Supabase UUID, Telegram OIDC subject, Telegram numeric ID và internal customer_id; liên kết danh tính có xác minh; order ownership, pagination, IDOR, không merge theo username/unverified email.
+
+P03 — Catalog: public product/category endpoints, published visibility, stock, sale price, search/filter/sort/pagination, server validation; không lộ giá nhập, supplier secrets; query keys, debounce, caching, stale responses.
+
+P04 — Cart/Checkout/payOS: server-side authoritative pricing/availability, cart persistence, concurrent requests, idempotency, unique order/payment codes, signature verification, webhook replay/out-of-order, expiry, reconciliation; không double-charge, double-order, mark-paid sai.
+
+P05 — Website fulfillment: Worker leases/state transitions, supplier purchase idempotency, unknown POST outcome, retries, encrypted delivery, authenticated entitlement/download, safe ZIP/file handling, multiple supplier formats (text, JSON, account, key, URL, base64, file). Không mua lại khi chỉ lỗi giao hàng; không retry mua mù khi timeout. Regression Telegram delivery.
+
+P06 — Admin đa kênh: orders/customer/revenue/payment/refunds/fulfillment theo Telegram và Website; chống double-count, server-side permissions, audit logs, filter/search/pagination, INVALID_QUERY, auth refresh loop, request storms, counts mismatch.
+2. Frontend logic & UI flicker
+- Audit React rendering, hooks/effects dependencies, unstable keys, remounts, Suspense/loading.tsx, client navigation, caching.
+- Phân biệt initial loading, background fetching, success, empty, error. Không flash Empty → Loading → Data.
+- Cache theo tab/filter/query key; không hiển thị dữ liệu sai tab; chống race condition, duplicate requests, stale closures, stale responses; AbortController hoặc cơ chế hiện có.
+- Giảm re-render/layout shift; giữ nguyên animations và phong cách Gemini. Không dùng setTimeout để che bug.
+- Kiểm tra tất cả customer/admin pages trên desktop/mobile và slow network nếu có browser.
+3. Clean code theo service — refactor có kiểm soát
+- Next.js: tách page/component presentation khỏi API client, custom hooks, state/query logic, validation; tránh component khổng lồ và prop drilling không cần thiết.
+- Fastify API: route/schema → handler → domain service/use case → repository/provider; tập trung validation/auth, consistent errors; tránh duplicate logic.
+- Worker: tách orchestration, state machine, supplier adapter, delivery strategy; bảo toàn idempotency/transaction semantics.
+- Telegram Bot: handler mỏng, callback validation, dùng shared business services thay vì copy logic.
+- Shared packages: loại duplicate code, unused exports, circular dependencies, unsafe any, swallowed errors, magic strings, unnecessary abstraction.
+- Không refactor chỉ vì số dòng; ưu tiên tính đúng, testability, readability, minimal diff và backward compatibility.
+4. Security & performance
+- IDOR, RBAC, session/cookie, CSRF, XSS, SQL injection, rate limits, webhook authenticity, secrets/log redaction, signed downloads, file path traversal.
+- Query/index/pagination, N+1, connection pool, duplicate network calls, caching invalidation, memory leaks.
+- Chỉ dùng DATABASE_URL chuẩn theo environment; không thay env production. Kiểm tra migration drift read-only, không reset/apply migration production.
+5. Thực thi sửa lỗi
+- Ưu tiên P0 security/payment/duplicate supplier purchase → P1 functional correctness → P2 request storms/flicker/performance → P3 maintainability.
+- Với mỗi lỗi: ghi reproduction + root cause → viết test tái hiện nếu khả thi → fix nhỏ → chạy regression → ghi file thay đổi.
+- Sửa trực tiếp lỗi an toàn trong local workspace; không chỉ viết báo cáo. Nếu cần schema/API breaking change hoặc rủi ro dữ liệu, dừng hạng mục đó và xin phê duyệt.
+- Không commit, push, merge, deploy, reset DB, chạy migration production, rotate secrets, gọi payOS live hay mua hàng live.
+6. QA có bằng chứng
+- Chạy typecheck, lint, unit/integration tests, builds; thêm test cho identity linking, IDOR, duplicate webhook, checkout idempotency, unknown supplier purchase, delivery-only retry, downloads.
+- Browser-driven E2E nếu có môi trường: /, /products, product detail, /cart, /checkout, /account/*, /admin/*; Network/Console, chuyển tab nhanh, slow network, responsive, auth boundaries.
+- Không dùng runtime mock; test fixtures chỉ trong môi trường isolated.
+- Phân biệt PASS, FAIL, BLOCKED, NOT TESTED; không tuyên bố E2E/production GO nếu chưa chạy.
+- Kiểm tra Bot, Worker, Admin, Customer sau mỗi batch thay đổi.
+OUTPUT BẮT BUỘC
+1. docs/qa/P01_P06_AUDIT_MATRIX.md — từng feature, evidence, severity, trạng thái.
+2. docs/qa/P01_P06_FINDINGS.md — nguyên nhân, cách tái hiện, file/line, mức ưu tiên.
+3. docs/qa/P01_P06_FIX_CHANGELOG.md — những gì đã sửa, tại sao, regression.
+4. docs/qa/P01_P06_TEST_REPORT.md — commands, PASS/FAIL/BLOCKED/NOT TESTED, browser evidence.
+5. docs/qa/P01_P06_UI_PRESERVATION.md — xác nhận giữ nguyên UI Gemini, mọi ngoại lệ visual và before/after.
+6. docs/qa/P01_P06_REMAINING_RISKS.md — vấn đề còn lại, blockers, kế hoạch tiếp theo.
+7. Kết luận GO / CONDITIONAL GO / NO-GO theo bằng chứng, không suy đoán.
+DEFINITION OF DONE
+Logic và security critical được sửa hoặc đánh dấu NO-GO; không còn request loop/flicker đã tái hiện; typecheck/lint/build/tests có kết quả thật; không làm thay đổi phong cách Gemini; không phá Bot, Admin, Website; không runtime mock; không tác động production ngoài phạm vi được duyệt.
+
+BẮT ĐẦU NGAY: Audit repository và baseline trước, sau đó sửa theo mức ưu tiên. Không mở rộng phạm vi thành redesign UI hay rewrite toàn bộ hệ thống.

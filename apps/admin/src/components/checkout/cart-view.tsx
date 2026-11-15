@@ -419,9 +419,6 @@ export function CartView() {
                     </div>
                   ) : (
                     <div className="flex items-center justify-between sm:justify-end gap-3 pt-2.5 border-t border-dashed border-slate-100">
-                      <span className="text-[11px] text-slate-400 sm:hidden">
-                        {isMultiItem ? 'Thanh toán sản phẩm này:' : 'Thanh toán:'}
-                      </span>
                       <button
                         type="button"
                         onClick={() => handleCheckoutSingle(item.productId)}

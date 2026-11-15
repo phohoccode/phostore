@@ -258,13 +258,6 @@ export function CheckoutView() {
               <span className="text-slate-300">/</span>
               <span className="text-brand-600 font-semibold">Chọn sản phẩm thanh toán</span>
             </nav>
-            <Link
-              href="/cart"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition shadow-2xs"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Quay lại giỏ hàng</span>
-            </Link>
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
@@ -363,13 +356,6 @@ export function CheckoutView() {
             <span className="text-slate-300">/</span>
             <span className="text-brand-600 font-semibold">Xác nhận đơn hàng</span>
           </nav>
-          <Link
-            href="/cart"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition shadow-2xs"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Quay lại giỏ hàng</span>
-          </Link>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
@@ -543,11 +529,11 @@ export function CheckoutView() {
                 <QrCode className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-4">
                   <h4 className="text-sm font-bold text-slate-900">
                     Chuyển khoản VietQR tự động qua payOS
                   </h4>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                  <span className="rounded-full whitespace-nowrap bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                     Miễn phí
                   </span>
                 </div>

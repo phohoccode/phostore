@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Archive, Download, Loader2, AlertCircle, ShieldCheck, Clock } from 'lucide-react';
 import { CustomerOrderWebView } from '@sumistore/contracts';
-import { downloadCustomerZip, fetchCustomerSession, triggerFileDownload, CustomerApiError } from '@/lib/customer/client';
+import { downloadCustomerLinkZip, fetchCustomerSession, triggerFileDownload, CustomerApiError } from '@/lib/customer/client';
 import { CUSTOMER_ERROR_MESSAGES } from '@/lib/customer/formatters';
 
 interface DeliveryZipCardProps {
@@ -30,7 +30,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
         token = onRefreshSession ? await onRefreshSession() : await fetchCustomerSession();
       }
 
-      const { blob, filename } = await downloadCustomerZip(order.publicCode, token);
+      const { blob, filename } = await downloadCustomerLinkZip(order.publicCode, token);
       triggerFileDownload(blob, filename);
     } catch (err: unknown) {
       if (err instanceof CustomerApiError) {

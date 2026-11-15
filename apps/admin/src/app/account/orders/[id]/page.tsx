@@ -284,10 +284,10 @@ export default function OrderDetailPage() {
             </div>
 
             <Link
-              href="/account/purchases"
+              href="/account/orders"
               className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline"
             >
-              <span>Đến Sản phẩm đã mua</span>
+              <span>Xem tất cả đơn hàng</span>
               <ChevronRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -527,10 +527,10 @@ export default function OrderDetailPage() {
                       <span>Dữ liệu được bảo mật bằng tiêu chuẩn mã hóa AES-256-GCM.</span>
                     </span>
                     <Link
-                      href="/account/purchases"
+                      href="/account/orders"
                       className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
                     >
-                      <span>Xem trong mục Đã mua</span>
+                      <span>Xem tất cả đơn hàng</span>
                       <ArrowRight className="h-3 w-3" />
                     </Link>
                   </div>
@@ -614,8 +614,8 @@ export default function OrderDetailPage() {
                         Hướng dẫn kích hoạt & sử dụng
                       </h3>
                     </div>
-                    <div className="border-l-2 border-brand-500 pl-3.5 py-1 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans">
-                      {order.usageGuide}
+                    <div className="border-l-2 border-brand-500 pl-3.5 py-1 text-xs text-slate-700 leading-relaxed font-sans">
+                      <ProductDescription content={order.usageGuide} />
                     </div>
                   </div>
                 )}
@@ -628,8 +628,8 @@ export default function OrderDetailPage() {
                         Chính sách bảo hành
                       </h3>
                     </div>
-                    <div className="border-l-2 border-emerald-500 pl-3.5 py-1 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans">
-                      {order.warranty}
+                    <div className="border-l-2 border-emerald-500 pl-3.5 py-1 text-xs text-slate-700 leading-relaxed font-sans">
+                      <ProductDescription content={order.warranty} />
                     </div>
                   </div>
                 )}

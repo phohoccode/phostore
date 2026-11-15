@@ -82,7 +82,7 @@ export function CustomerOrderSkeleton() {
       </div>
 
       {/* 5. Support Section - 100% Static Real UI */}
-      <footer className="pt-4 border-t border-slate-200/80 text-center space-y-1.5">
+      <footer className="pt-2 text-center space-y-1.5">
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
           <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
           <span>Hỗ trợ đơn hàng</span>
