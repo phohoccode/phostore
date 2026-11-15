@@ -226,6 +226,10 @@ test('production Compose publishes API/Admin only on loopback with immutable tar
     ADMIN_SESSION_ENCRYPTION_KEY_BASE64: randomBytes(32).toString('base64'),
     CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64: randomBytes(32).toString('base64'),
     CUSTOMER_BOT_LINK_CONFIRM_SECRET: 'synthetic-internal-link-secret',
+    FULFILLMENT_ENCRYPTION_KEY_BASE64: randomBytes(32).toString('base64'),
+    FULFILLMENT_ENCRYPTION_KEY_VERSION: 'fixture_v2',
+    FULFILLMENT_KEYRING_FILE: '',
+    FULFILLMENT_KEYRING_HOST_FILE: join(fixtureDir, 'keys.json'),
     NEXT_PUBLIC_TELEGRAM_BOT_USERNAME: 'synthetic_test_bot',
     ...publicWebsite,
   };
@@ -284,6 +288,14 @@ test('production Compose publishes API/Admin only on loopback with immutable tar
   assert.equal(c.services.bot.environment.BOT_POLLING_ENABLED, 'false');
   assert.equal(c.services.worker.environment.PURCHASE_RUNTIME_MODE, 'disabled');
   assert.equal(c.services.api.environment.PAYMENT_RUNTIME_MODE, 'disabled');
+  for (const service of ['api', 'admin', 'worker'])
+    for (const name of [
+      'FULFILLMENT_ENCRYPTION_KEY_BASE64',
+      'FULFILLMENT_ENCRYPTION_KEY_VERSION',
+      'FULFILLMENT_KEYRING_FILE',
+    ])
+      assert.equal(c.services[service].environment[name], fixture[name]);
+  assert.ok(!Object.hasOwn(c.services.api.environment, 'ADMIN_SESSION_ENCRYPTION_KEY_BASE64'));
   assert.equal(c.services.admin.environment.ADMIN_API_ORIGIN, 'http://api:3001');
   for (const [name, value] of Object.entries(publicWebsite)) {
     assert.equal(c.services.admin.build.args[name], value);
@@ -296,5 +308,62 @@ test('production Compose publishes API/Admin only on loopback with immutable tar
     !Object.keys(c.services.admin.build.args).some((name) =>
       /SECRET|PASSWORD|SERVICE_ROLE/.test(name),
     ),
+  );
+  await writeFile(
+    fixture.FULFILLMENT_KEYRING_HOST_FILE,
+    JSON.stringify({
+      fixture_v2: fixture.FULFILLMENT_ENCRYPTION_KEY_BASE64,
+    }),
+  );
+  const mounted = spawnSync(
+    'docker',
+    [
+      'compose',
+      '--env-file',
+      fixturePath,
+      '-f',
+      'compose.production.yml',
+      '-f',
+      'deploy/compose.keyring.yml',
+      '--profile',
+      'bot',
+      'config',
+      '--format',
+      'json',
+    ],
+    {
+      encoding: 'utf8',
+      windowsHide: true,
+      env: {
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(([name]) =>
+            /^(path|systemroot|windir|temp|tmp|userprofile|home|appdata|localappdata|programfiles|comspec|docker_host|docker_context|docker_config)$/i.test(
+              name,
+            ),
+          ),
+        ),
+        SUMISTORE_API_PORT_HOST: '3301',
+        SUMISTORE_ADMIN_PORT_HOST: '3300',
+        CUSTOMER_WEB_BASE_URL: 'https://shop.example.invalid',
+      },
+    },
+  );
+  assert.equal(mounted.status, 0, mounted.stderr);
+  const withKeyring = JSON.parse(mounted.stdout);
+  for (const service of ['api', 'admin', 'worker']) {
+    assert.equal(
+      withKeyring.services[service].environment.FULFILLMENT_KEYRING_FILE,
+      '/run/secrets/fulfillment-keyring.json',
+    );
+    assert.ok(
+      withKeyring.services[service].secrets.some(
+        (secret) =>
+          secret.source === 'fulfillment-keyring' && secret.target === 'fulfillment-keyring.json',
+      ),
+    );
+  }
+  assert.equal(
+    withKeyring.secrets['fulfillment-keyring'].file.replaceAll('\\', '/'),
+    fixture.FULFILLMENT_KEYRING_HOST_FILE.replaceAll('\\', '/'),
   );
 });

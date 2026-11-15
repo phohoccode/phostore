@@ -1,6 +1,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { encryptUtf8 } from '@sumistore/security';
 import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { createApi } from './server.js';
@@ -292,5 +293,80 @@ test('customer V1 download is an authenticated, bodyless binary response with sa
     );
   } finally {
     await app.close();
+  }
+});
+
+test('delivered Website ZIP needs the original runtime key; restoring it enables repeat download', async () => {
+  const names = [
+    'FULFILLMENT_ENCRYPTION_KEY_BASE64',
+    'FULFILLMENT_ENCRYPTION_KEY_VERSION',
+    'FULFILLMENT_KEYRING_FILE',
+    'ADMIN_SESSION_ENCRYPTION_KEY_BASE64',
+  ];
+  const previous = names.map((name) => process.env[name]);
+  const customerId = randomUUID();
+  const orderId = randomUUID();
+  const publicCode = `SS${randomUUID().replaceAll('-', '').toUpperCase()}`;
+  const key = randomBytes(32).toString('base64');
+  const payload = 'isolated-download@example.invalid|ISOLATED_PASSWORD';
+  const sealed = encryptUtf8(JSON.stringify([payload]), key, 'fixture_v1', `${orderId}:101`);
+  try {
+    for (const name of names) delete process.env[name];
+    await db.pool.query('INSERT INTO customers(id) VALUES($1)', [customerId]);
+    await db.pool.query(
+      `INSERT INTO orders(id,public_code,customer_id,quantity,sale_price_snapshot_vnd,
+        total_snapshot_vnd,product_title_snapshot,payment_state,purchase_state,
+        fulfillment_state,sales_channel,owner_telegram_snapshot)
+       VALUES($1,$2,$3,1,5000,5000,'Isolated product','PAID','PURCHASED','DELIVERED','WEBSITE','101')`,
+      [orderId, publicCode, customerId],
+    );
+    const fulfillmentId = (
+      await db.pool.query(
+        `INSERT INTO fulfillments(order_id,ciphertext,nonce,auth_tag,key_version,state,
+          owner_telegram_snapshot,supplier_order_code_private)
+         VALUES($1,$2,$3,$4,$5,'DELIVERED','101','ISOLATED_SUPPLIER') RETURNING id`,
+        [
+          orderId,
+          Buffer.from(sealed.ciphertext, 'base64'),
+          Buffer.from(sealed.nonce, 'base64'),
+          Buffer.from(sealed.authTag, 'base64'),
+          sealed.keyVersion,
+        ],
+      )
+    ).rows[0]!.id;
+    await db.pool.query(
+      `INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no,state,message_id,part_kind)
+       VALUES($1,1,'SENT',$2,'PRODUCT_INFO_MESSAGE'),($1,2,'SENT',$3,'CREDENTIAL_ZIP_DOCUMENT')`,
+      [fulfillmentId, `WEB:${fulfillmentId}:1`, `WEB:${fulfillmentId}:2`],
+    );
+    const dashboard = createCustomerDashboard(db.pool);
+    // Availability is a DB eligibility projection; it does not validate API key custody.
+    assert.equal((await dashboard.delivery(customerId, publicCode))?.access, 'AVAILABLE');
+    const unavailable = (error: unknown) =>
+      error instanceof CustomerDashboardError && error.code === 'CUSTOMER_ARTIFACT_UNAVAILABLE';
+    await assert.rejects(dashboard.download!(customerId, publicCode), unavailable);
+    process.env.FULFILLMENT_ENCRYPTION_KEY_VERSION = 'fixture_v1';
+    process.env.FULFILLMENT_ENCRYPTION_KEY_BASE64 = randomBytes(32).toString('base64');
+    await assert.rejects(dashboard.download!(customerId, publicCode), unavailable);
+    process.env.FULFILLMENT_ENCRYPTION_KEY_BASE64 = key;
+    const file = await dashboard.download!(customerId, publicCode);
+    assert.equal(file?.filename, `SumiStore_${publicCode}.zip`);
+    assert.equal(file?.contentType, 'application/zip');
+    assert.equal(Buffer.from(file!.content).subarray(0, 2).toString(), 'PK');
+    assert.ok(Buffer.from(file!.content).includes(Buffer.from(payload)));
+    const repeated = await dashboard.download!(customerId, publicCode);
+    assert.deepEqual(repeated?.content, file?.content);
+    assert.equal(await dashboard.download!(randomUUID(), publicCode), null);
+    const audit = await db.pool.query(
+      "SELECT metadata FROM audit_logs WHERE action='CUSTOMER_ZIP_GENERATED' AND aggregate_id=$1",
+      [orderId],
+    );
+    assert.equal(audit.rows.length, 2);
+    assert.ok(audit.rows.every((row) => JSON.stringify(row.metadata) === '{}'));
+  } finally {
+    names.forEach((name, index) => {
+      if (previous[index] === undefined) delete process.env[name];
+      else process.env[name] = previous[index];
+    });
   }
 });

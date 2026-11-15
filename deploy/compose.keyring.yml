@@ -1,14 +1,24 @@
 # Optional override. Provision this file outside Git with permissions readable by container app UID.
 # docker compose -f compose.production.yml -f deploy/compose.keyring.yml ...
 services:
+  api:
+    environment:
+      FULFILLMENT_KEYRING_FILE: /run/secrets/fulfillment-keyring.json
+    secrets:
+      - source: fulfillment-keyring
+        target: fulfillment-keyring.json
   admin:
     environment:
       FULFILLMENT_KEYRING_FILE: /run/secrets/fulfillment-keyring.json
-    secrets: [fulfillment-keyring]
+    secrets:
+      - source: fulfillment-keyring
+        target: fulfillment-keyring.json
   worker:
     environment:
       FULFILLMENT_KEYRING_FILE: /run/secrets/fulfillment-keyring.json
-    secrets: [fulfillment-keyring]
+    secrets:
+      - source: fulfillment-keyring
+        target: fulfillment-keyring.json
 secrets:
   fulfillment-keyring:
     file: ${FULFILLMENT_KEYRING_HOST_FILE:?set host path outside repository}

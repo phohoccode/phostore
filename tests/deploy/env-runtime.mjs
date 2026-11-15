@@ -34,6 +34,7 @@ Object.assign(values, {
   DATABASE_URL:
     'postgresql://fixture:fixture@db.fixture.invalid:5432/fixture?sslmode=verify-full&sslrootcert=%2Frun%2Fsecrets%2Fsupabase-root.crt',
   SUPABASE_URL: 'https://fixture.supabase.co',
+  NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.supabase.co',
   SUPABASE_SERVICE_ROLE_KEY: 'fixture-key',
   ADMIN_ALLOWED_ORIGINS: 'https://admin.example.invalid',
   ADMIN_SESSION_ENCRYPTION_KEY_BASE64: Buffer.alloc(32, 1).toString('base64'),

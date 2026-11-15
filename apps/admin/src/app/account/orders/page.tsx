@@ -65,7 +65,9 @@ export default function CustomerOrdersPage() {
   const [isFetching, setIsFetching] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
-  const [downloadError, setDownloadError] = useState<{ code: string; message: string } | null>(null);
+  const [downloadError, setDownloadError] = useState<{ code: string; message: string } | null>(
+    null,
+  );
   const [connections, setConnections] = useState<CustomerConnectionsData | null>(null);
 
   const orderRequestIdRef = React.useRef(0);
@@ -112,7 +114,10 @@ export default function CustomerOrdersPage() {
     } catch (err) {
       setDownloadError({
         code: publicCode,
-        message: err instanceof Error ? err.message : 'Tải xuống thất bại. Vui lòng kiểm tra lại đơn hàng.',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Tải xuống thất bại. Vui lòng kiểm tra lại đơn hàng.',
       });
     } finally {
       setDownloadingCode(null);
@@ -186,7 +191,9 @@ export default function CustomerOrdersPage() {
       } catch (err) {
         if (currentRequestId !== orderRequestIdRef.current) return;
         setError(
-          err instanceof Error ? err.message : 'Không thể tải danh sách đơn hàng. Vui lòng thử lại.',
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải danh sách đơn hàng. Vui lòng thử lại.',
         );
         setIsLoading(false);
       } finally {
@@ -239,7 +246,8 @@ export default function CustomerOrdersPage() {
               <div>
                 <p className="font-bold text-sky-950">Đồng bộ đơn hàng qua Telegram Bot</p>
                 <p className="text-sky-800 text-[11px] mt-0.5 leading-relaxed">
-                  Nếu bạn đã từng đặt mua qua Telegram Bot @phohaccodeshop_bot, hãy liên kết tài khoản để toàn bộ đơn hàng và tài nguyên được đồng bộ tại đây.
+                  Nếu bạn đã từng đặt mua qua Telegram Bot @phohaccodeshop_bot, hãy liên kết tài
+                  khoản để toàn bộ đơn hàng và tài nguyên được đồng bộ tại đây.
                 </p>
               </div>
             </div>
@@ -293,27 +301,6 @@ export default function CustomerOrdersPage() {
                 Telegram Bot
               </button>
             </div>
-
-            {/* Quick Filter Pill: Sẵn sàng tải ZIP */}
-            <button
-              type="button"
-              onClick={() => {
-                if (selectedStatus === 'DELIVERED') {
-                  setSelectedStatus('');
-                } else {
-                  setSelectedStatus('DELIVERED');
-                }
-                setPage(1);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                selectedStatus === 'DELIVERED'
-                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-2xs'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-              }`}
-            >
-              <Download className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Sẵn sàng tải ZIP</span>
-            </button>
           </div>
 
           {/* Status Select & Search */}

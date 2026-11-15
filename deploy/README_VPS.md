@@ -53,7 +53,7 @@ Initially keep payment/purchase **disabled**, polling/consent/bootstrap **false*
 
 Provision the versioned fulfillment JSON outside Git using approved secret management. Preserve all versions referenced by DB/backups; never generate replacement historical keys during deployment. Current ENV and file keys must agree. Session and fulfillment keys must differ. See [ENV matrix](../docs/deploy-audit/01_FILES_AND_CONFIG.md).
 
-Compose file secrets are read-only bind mounts, not encrypted secret storage. Local Compose does not automatically repair host UID/mode permissions. Give image app UID **100** read access using dedicated ownership or a reviewed ACL; restrict the parent directory and other users. Verify readability without printing keys. Do not make secrets world-readable or put them in a build context.
+Compose file secrets are read-only bind mounts, not encrypted secret storage. The fulfillment keyring must be mounted into **API and Worker**: API decrypts/rebuilds the authenticated Website ZIP download, while Worker creates and delivers it. Local Compose does not automatically repair host UID/mode permissions. Give image app UID **100** read access using dedicated ownership or a reviewed ACL; restrict the parent directory and other users. Verify readability without printing keys. Do not make secrets world-readable or put them in a build context.
 
 ```bash
 # Set FULFILLMENT_KEYRING_HOST_FILE in the private env file.
