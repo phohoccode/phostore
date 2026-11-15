@@ -18,6 +18,7 @@ import {
   Send,
   Copy,
   ExternalLink,
+  Filter,
 } from 'lucide-react';
 
 /**
@@ -256,7 +257,7 @@ export function OrdersListSkeleton() {
           <div className="relative min-w-[170px]">
             <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs">
               <span>Tất cả trạng thái</span>
-              <span className="text-slate-400">▾</span>
+              <Filter className="h-3.5 w-3.5 text-slate-400" />
             </div>
           </div>
 

@@ -34,6 +34,10 @@ export type CustomerSession = {
   csrfToken: string;
   linkedProviders: string[];
 };
+export type CustomerSessionWithBearer = {
+  session: CustomerSession;
+  bearerToken: string;
+};
 const PROD_COOKIE = '__Host-customer_auth';
 const LOCAL_COOKIE = 'customer_auth_session';
 const CSRF_COOKIE = 'customer_auth_csrf';
@@ -364,9 +368,9 @@ export async function createCustomerSession(
     linkedProviders,
   };
 }
-export async function getCustomerSession(
+async function readCustomerSession(
   request: NextRequest | Request,
-): Promise<CustomerSession | null> {
+): Promise<CustomerSessionWithBearer | null> {
   const cookieHeader = request.headers.get('cookie') || '';
   const raw =
     request instanceof NextRequest
@@ -392,6 +396,7 @@ export async function getCustomerSession(
         encrypt(next.access_token),
         encrypt(next.refresh_token),
       );
+      access = next.access_token;
     } catch {
       await getRepo().revokeSession(digest(raw));
       return null;
@@ -402,38 +407,50 @@ export async function getCustomerSession(
       ? request.cookies.get(CSRF_COOKIE)?.value
       : readCookie(cookieHeader, CSRF_COOKIE);
   if (!csrf || digest(csrf) !== record.csrfTokenHash) return null;
-  void access;
   const identity = await getRepo().getSupabaseIdentity(record.authSubject);
   if (!identity || identity.customerId !== record.customerId) return null;
   const linkedProviders = await getRepo().getProvidersForCustomer(record.customerId);
   return {
-    customerId: record.customerId,
-    authSubject: record.authSubject,
-    email: identity.email,
-    csrfToken: csrf,
-    linkedProviders,
+    session: {
+      customerId: record.customerId,
+      authSubject: record.authSubject,
+      email: identity.email,
+      csrfToken: csrf,
+      linkedProviders,
+    },
+    bearerToken: access,
   };
+}
+
+export async function getCustomerSession(
+  request: NextRequest | Request,
+): Promise<CustomerSession | null> {
+  return (await readCustomerSession(request))?.session ?? null;
+}
+
+/** Read the authenticated session and its decrypted bearer in one repository pass. */
+export async function getCustomerSessionWithBearerToken(
+  request: NextRequest | Request,
+): Promise<CustomerSessionWithBearer | null> {
+  return readCustomerSession(request);
+}
+
+/** Validate the CSRF header for an authenticated customer BFF mutation. */
+export function isCustomerSessionCsrfValid(
+  session: Pick<CustomerSession, 'csrfToken'> | null,
+  supplied: string | null | undefined,
+): boolean {
+  if (!session?.csrfToken || !supplied) return false;
+  const expected = Buffer.from(session.csrfToken);
+  const actual = Buffer.from(supplied);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 /** Server-only bridge for the Customer BFF. The bearer token is decrypted and
  * forwarded only to the internal Fastify API; it is never returned to a browser. */
 export async function getCustomerBearerToken(
   request: NextRequest | Request,
 ): Promise<string | null> {
-  const session = await getCustomerSession(request);
-  if (!session) return null;
-  const cookieHeader = request.headers.get('cookie') || '';
-  const raw =
-    request instanceof NextRequest
-      ? request.cookies.get(cookieName())?.value
-      : readCookie(cookieHeader, cookieName());
-  if (!raw) return null;
-  const record = await getRepo().getSession(digest(raw));
-  if (!record || record.revokedAt || record.expiresAt.getTime() <= Date.now()) return null;
-  try {
-    return decrypt(record.accessTokenCiphertext);
-  } catch {
-    return null;
-  }
+  return (await readCustomerSession(request))?.bearerToken ?? null;
 }
 function readCookie(header: string, name: string): string | null {
   for (const part of header.split(';')) {

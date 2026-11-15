@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCustomerBearerToken } from './customer-auth';
+import {
+  getCustomerBearerToken,
+  getCustomerSessionWithBearerToken,
+  isCustomerSessionCsrfValid,
+} from './customer-auth';
 import './workspace-env';
 
 const API_ORIGIN =
@@ -50,13 +54,18 @@ export async function proxyCustomerDownload(
   publicCode: string,
 ): Promise<NextResponse> {
   try {
-    const token = await getCustomerBearerToken(request);
-    if (!token) {
+    const authenticated = await getCustomerSessionWithBearerToken(request);
+    if (!authenticated)
       return NextResponse.json(
         { error: { code: 'CUSTOMER_AUTH_REQUIRED' } },
         { status: 401, headers },
       );
-    }
+    const { session, bearerToken: token } = authenticated;
+    if (!isCustomerSessionCsrfValid(session, request.headers.get('x-csrf-token')))
+      return NextResponse.json(
+        { error: { code: 'CUSTOMER_CSRF_INVALID' } },
+        { status: 403, headers },
+      );
     const target = new URL(`/customer/orders/${encodeURIComponent(publicCode)}/download`, API_ORIGIN);
     const response = await fetch(target, {
       method: 'POST',

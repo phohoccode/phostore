@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   Download,
@@ -72,6 +72,8 @@ export default function PurchasesPage() {
 
   const [connections, setConnections] = useState<CustomerConnectionsData | null>(null);
   const purchaseRequestIdRef = React.useRef(0);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   // Check Telegram link status
   useEffect(() => {
@@ -126,7 +128,7 @@ export default function PurchasesPage() {
         return;
       }
 
-      if (items.length === 0) {
+      if (itemsRef.current.length === 0) {
         setIsLoading(true);
       }
       setIsFetching(true);
@@ -167,12 +169,12 @@ export default function PurchasesPage() {
         }
       }
     },
-    [limit, selectedChannel, selectedStatus, items.length],
+    [limit, selectedChannel, selectedStatus],
   );
 
   useEffect(() => {
-    void loadPurchases(1);
-  }, [loadPurchases]);
+    void loadPurchases(page);
+  }, [page, loadPurchases]);
 
   // Client-side quick search filter
   const displayedItems = useMemo(() => {
@@ -184,6 +186,14 @@ export default function PurchasesPage() {
         item.productTitle.toLowerCase().includes(query),
     );
   }, [items, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 1 || (newPage > totalPages && !hasNext)) return;
+    setPage(newPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const handleDownload = async (publicCode: string) => {
     if (downloadingCode) return;
@@ -281,7 +291,10 @@ export default function PurchasesPage() {
             <div className="relative min-w-[180px]">
               <select
                 value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
+                onChange={(e) => {
+                  setSelectedStatus(e.target.value);
+                  setPage(1);
+                }}
                 className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-medium text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 aria-label="Lọc theo trạng thái bàn giao"
               >
@@ -528,7 +541,7 @@ export default function PurchasesPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void loadPurchases(page - 1)}
+                  onClick={() => handlePageChange(page - 1)}
                   disabled={page <= 1 || isFetching}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
@@ -537,8 +550,8 @@ export default function PurchasesPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void loadPurchases(page + 1)}
-                  disabled={!hasNext || isFetching}
+                  onClick={() => handlePageChange(page + 1)}
+                  disabled={(!hasNext && page >= totalPages) || isFetching}
                   className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <span>Trang sau</span>

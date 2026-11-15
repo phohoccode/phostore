@@ -141,10 +141,12 @@ test('createCheckout posts single SKU payload to /api/checkout', async () => {
   const originalFetch = global.fetch;
   let requestedUrl = '';
   let requestBody = '';
+  let requestedCsrf = '';
 
   global.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     requestedUrl = String(input);
     requestBody = String(init?.body || '');
+    requestedCsrf = new Headers(init?.headers).get('x-csrf-token') || '';
     return new Response(
       JSON.stringify({
         data: {
@@ -171,13 +173,14 @@ test('createCheckout posts single SKU payload to /api/checkout', async () => {
       productId: 'prod-002',
       quantity: 1,
       idempotencyKey: 'idemp-xyz-123',
-    });
+    }, undefined, 'csrf-checkout-token');
 
     assert.equal(requestedUrl, '/api/checkout');
     const parsedBody = JSON.parse(requestBody);
     assert.equal(parsedBody.productId, 'prod-002');
     assert.equal(parsedBody.quantity, 1);
     assert.equal(parsedBody.idempotencyKey, 'idemp-xyz-123');
+    assert.equal(requestedCsrf, 'csrf-checkout-token');
 
     assert.equal(payment.token, 'pay_token_123');
     assert.equal(payment.publicCode, 'ORD-9876');

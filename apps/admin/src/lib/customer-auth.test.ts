@@ -1,7 +1,15 @@
 import { createHash, createHmac } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assertBotLinkProof, assertCustomerRateLimit, assertTelegramNonce, authErrorResponse, beginGoogleLogin, beginTelegramLogin, safeCustomerRedirect, validateCredentials } from './server/customer-auth';
+import { assertBotLinkProof, assertCustomerRateLimit, assertTelegramNonce, authErrorResponse, beginGoogleLogin, beginTelegramLogin, isCustomerSessionCsrfValid, safeCustomerRedirect, validateCredentials } from './server/customer-auth';
+
+test('authenticated customer mutations require the exact session CSRF token', () => {
+  const session = { csrfToken: 'csrf-token-123' };
+  assert.equal(isCustomerSessionCsrfValid(session, 'csrf-token-123'), true);
+  assert.equal(isCustomerSessionCsrfValid(session, 'csrf-token-124'), false);
+  assert.equal(isCustomerSessionCsrfValid(session, null), false);
+  assert.equal(isCustomerSessionCsrfValid(null, 'csrf-token-123'), false);
+});
 
 test('customer redirects are local and never enter Admin', () => {
   assert.equal(safeCustomerRedirect('/account?tab=security'), '/account?tab=security');

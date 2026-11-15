@@ -172,9 +172,10 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           </div>
           <Link
             href="/cart"
-            className="font-bold underline hover:text-emerald-950 transition ml-2 shrink-0"
+            className="font-bold underline hover:text-emerald-950 transition ml-2 shrink-0 inline-flex items-center gap-1"
           >
-            Xem giỏ hàng →
+            <span>Xem giỏ hàng</span>
+            <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
       )}

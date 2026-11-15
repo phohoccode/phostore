@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { HelpCircle, RefreshCw } from 'lucide-react';
+import { HelpCircle, RefreshCw, ChevronRight } from 'lucide-react';
 import { CustomerOrderWebView } from '@sumistore/contracts';
 import { CustomerHeader } from '@/components/customer/CustomerHeader';
 import { OrderStatusBanner } from '@/components/customer/OrderStatusBanner';
@@ -143,8 +143,14 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
             <OrderStatusBanner order={order} />
             <CustomerPaymentCard order={order} />
             {order.canCancel && (
-              <p className="border-l-4 border-slate-300 bg-slate-50 p-3 text-xs text-slate-600">
-                Muốn hủy đơn chưa thanh toán? Quay lại Telegram Bot, mở Đơn hàng → Mở đơn → Hủy đơn để xác nhận.
+              <p className="border-l-4 border-slate-300 bg-slate-50 p-3 text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
+                <span>Muốn hủy đơn chưa thanh toán? Quay lại Telegram Bot, mở</span>
+                <span className="font-semibold text-slate-800">Đơn hàng</span>
+                <ChevronRight className="h-3 w-3 text-slate-400 inline shrink-0" />
+                <span className="font-semibold text-slate-800">Mở đơn</span>
+                <ChevronRight className="h-3 w-3 text-slate-400 inline shrink-0" />
+                <span className="font-semibold text-slate-800">Hủy đơn</span>
+                <span>để xác nhận.</span>
               </p>
             )}
 

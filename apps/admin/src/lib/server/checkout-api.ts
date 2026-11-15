@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCustomerBearerToken } from './customer-auth';
+import {
+  getCustomerBearerToken,
+  getCustomerSessionWithBearerToken,
+  isCustomerSessionCsrfValid,
+} from './customer-auth';
 import './workspace-env';
 
 const API_ORIGIN =
@@ -16,13 +20,18 @@ const headers = {
  */
 export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResponse> {
   try {
-    const bearerToken = await getCustomerBearerToken(request);
-    if (!bearerToken) {
+    const authenticated = await getCustomerSessionWithBearerToken(request);
+    if (!authenticated)
       return NextResponse.json(
         { error: { code: 'CUSTOMER_AUTH_REQUIRED' } },
         { status: 401, headers },
       );
-    }
+    const { session, bearerToken } = authenticated;
+    if (!isCustomerSessionCsrfValid(session, request.headers.get('x-csrf-token')))
+      return NextResponse.json(
+        { error: { code: 'CUSTOMER_CSRF_INVALID' } },
+        { status: 403, headers },
+      );
 
     const payload = await request.text();
     const target = new URL('/checkout/quote', API_ORIGIN);
@@ -63,13 +72,18 @@ export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResp
  */
 export async function proxyCreateCheckout(request: NextRequest): Promise<NextResponse> {
   try {
-    const bearerToken = await getCustomerBearerToken(request);
-    if (!bearerToken) {
+    const authenticated = await getCustomerSessionWithBearerToken(request);
+    if (!authenticated)
       return NextResponse.json(
         { error: { code: 'CUSTOMER_AUTH_REQUIRED' } },
         { status: 401, headers },
       );
-    }
+    const { session, bearerToken } = authenticated;
+    if (!isCustomerSessionCsrfValid(session, request.headers.get('x-csrf-token')))
+      return NextResponse.json(
+        { error: { code: 'CUSTOMER_CSRF_INVALID' } },
+        { status: 403, headers },
+      );
 
     const payload = await request.text();
     const target = new URL('/checkout', API_ORIGIN);

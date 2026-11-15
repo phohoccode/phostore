@@ -9,6 +9,7 @@ import {
   Zap,
   Lock,
   ArrowRight,
+  ArrowLeft,
   AlertCircle,
   RefreshCw,
   LogIn,
@@ -47,7 +48,7 @@ export function CheckoutView() {
   const [submitErrorCode, setSubmitErrorCode] = useState<string | null>(null);
 
   // Fetch quote for the checkout item
-  const loadCheckoutQuote = useCallback(async (currentItems: CartItem[]) => {
+  const loadCheckoutQuote = useCallback(async (currentItems: CartItem[], csrfToken?: string | null) => {
     if (currentItems.length === 0) {
       setQuote(null);
       return;
@@ -62,7 +63,7 @@ export function CheckoutView() {
         quantity: item.quantity,
       }));
 
-      const quoteData = await fetchCartQuote(quotePayload);
+      const quoteData = await fetchCartQuote(quotePayload, undefined, csrfToken);
       setQuote(quoteData);
     } catch (err: unknown) {
       const formatted = formatCheckoutError(err);
@@ -77,9 +78,9 @@ export function CheckoutView() {
     if (!isLoaded || isSessionLoading) return;
 
     if (session?.authenticated && items.length === 1) {
-      loadCheckoutQuote(items);
+      loadCheckoutQuote(items, session?.csrfToken);
     }
-  }, [items, isLoaded, session?.authenticated, isSessionLoading, loadCheckoutQuote]);
+  }, [items, isLoaded, session?.authenticated, session?.csrfToken, isSessionLoading, loadCheckoutQuote]);
 
   // Handle single item selection if multi-SKU is present
   const handleSelectSingleSKU = (productId: string) => {
@@ -104,7 +105,7 @@ export function CheckoutView() {
         productId: targetItem.productId,
         quantity: targetItem.quantity,
         idempotencyKey,
-      });
+      }, undefined, session?.csrfToken);
 
       // Seed in-memory cache to guarantee instant render without empty/loading flash
       checkoutPaymentCache.set(paymentView.token, paymentView);
@@ -266,9 +267,10 @@ export function CheckoutView() {
         <div className="pt-2 text-center">
           <Link
             href="/cart"
-            className="text-xs font-semibold text-slate-500 hover:text-slate-800 transition"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 transition"
           >
-            ← Quay lại chỉnh sửa giỏ hàng
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Quay lại chỉnh sửa giỏ hàng</span>
           </Link>
         </div>
       </div>

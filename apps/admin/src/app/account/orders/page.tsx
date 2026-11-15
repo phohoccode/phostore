@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   ShoppingBag,
@@ -65,6 +65,8 @@ export default function CustomerOrdersPage() {
   const [downloadingCode, setDownloadingCode] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<{ code: string; message: string } | null>(null);
   const orderRequestIdRef = React.useRef(0);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   const handleDownload = async (publicCode: string) => {
     if (downloadingCode) return;
@@ -121,7 +123,7 @@ export default function CustomerOrdersPage() {
         return;
       }
 
-      if (items.length === 0) {
+      if (itemsRef.current.length === 0) {
         setIsLoading(true);
       }
       setIsFetching(true);
@@ -159,12 +161,12 @@ export default function CustomerOrdersPage() {
         }
       }
     },
-    [limit, selectedChannel, selectedStatus, items.length],
+    [limit, selectedChannel, selectedStatus],
   );
 
   useEffect(() => {
-    void loadOrders(1);
-  }, [loadOrders]);
+    void loadOrders(page);
+  }, [page, loadOrders]);
 
   // Client-side quick filter for public code or product title if user types in search
   const displayedItems = useMemo(() => {
@@ -182,7 +184,6 @@ export default function CustomerOrdersPage() {
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || (newPage > totalPages && !hasNext)) return;
     setPage(newPage);
-    void loadOrders(newPage);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -199,10 +200,10 @@ export default function CustomerOrdersPage() {
           </span>
           <Link
             href="/account/purchases"
-            className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline shrink-0"
+            className="inline-flex items-center gap-1.5 font-semibold text-brand-600 hover:text-brand-700 hover:underline shrink-0"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>Đến mục Sản phẩm đã mua →</span>
+            <span>Xem sản phẩm đã mua</span>
+            <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
 
@@ -251,7 +252,10 @@ export default function CustomerOrdersPage() {
             <div className="relative min-w-[170px]">
               <select
                 value={selectedStatus}
-                onChange={(e) => setSelectedStatus(e.target.value)}
+                onChange={(e) => {
+                  setSelectedStatus(e.target.value);
+                  setPage(1);
+                }}
                 className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-medium text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 aria-label="Lọc theo trạng thái đơn hàng"
               >

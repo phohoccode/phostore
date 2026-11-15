@@ -18,8 +18,9 @@ export interface CartItem {
   categoryName?: string;
 }
 
-interface CartContextValue {
+export interface CartContextValue {
   items: CartItem[];
+  distinctItemCount: number;
   totalQuantity: number;
   estimatedTotalVnd: number;
   isLoaded: boolean;
@@ -192,6 +193,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const distinctItemCount = useMemo(() => items.length, [items]);
+
   const totalQuantity = useMemo(
     () => items.reduce((sum, item) => sum + item.quantity, 0),
     [items],
@@ -205,6 +208,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(
     () => ({
       items,
+      distinctItemCount,
       totalQuantity,
       estimatedTotalVnd,
       isLoaded,
@@ -216,6 +220,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       items,
+      distinctItemCount,
       totalQuantity,
       estimatedTotalVnd,
       isLoaded,

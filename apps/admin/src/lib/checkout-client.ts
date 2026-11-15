@@ -104,13 +104,17 @@ async function requestCheckout<T>(
 export async function fetchCartQuote(
   payload: CartQuoteItem[] | { items: CartQuoteItem[] },
   signal?: AbortSignal,
+  csrfToken?: string | null,
 ): Promise<CartQuoteData> {
   const items = Array.isArray(payload) ? payload : payload.items;
   return requestCheckout<CartQuoteData>(
     '/api/checkout/quote',
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
+      },
       body: JSON.stringify({ items }),
     },
     signal,
@@ -123,12 +127,16 @@ export async function fetchCartQuote(
 export async function createCheckout(
   payload: CreateCheckoutPayload,
   signal?: AbortSignal,
+  csrfToken?: string | null,
 ): Promise<PaymentView> {
   return requestCheckout<PaymentView>(
     '/api/checkout',
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
+      },
       body: JSON.stringify(payload),
     },
     signal,

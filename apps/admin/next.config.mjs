@@ -26,7 +26,9 @@ const nextConfig = {
   output: 'standalone',
   experimental: {
     outputFileTracingRoot: path.resolve(__dirname, '../..'),
-    outputFileTracingIgnores: ['**/.next-*/**', '**/.qa-artifacts/**'],
+    outputFileTracingExcludes: {
+      '**/*': ['**/.next-*/**', '**/.qa-artifacts/**'],
+    },
   },
   images: {
     remotePatterns: [

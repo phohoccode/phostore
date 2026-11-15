@@ -10,6 +10,8 @@ import {
   RefreshCw,
   MonitorSmartphone,
   Info,
+  MoreVertical,
+  ChevronRight,
 } from 'lucide-react';
 import { usePwa } from '@/lib/pwa-context';
 
@@ -141,7 +143,9 @@ export function PwaInstallSection() {
               </div>
               <p>
                 Mở trang này bằng <strong className="text-slate-800">Safari</strong>, sau đó chọn{' '}
-                <strong className="text-slate-800">Chia sẻ → Thêm vào Màn hình chính</strong>.
+                <strong className="text-slate-800 inline-flex items-center gap-1">
+                  Chia sẻ <ChevronRight className="w-3 h-3 text-slate-400 inline shrink-0" /> Thêm vào Màn hình chính
+                </strong>.
               </p>
             </div>
           )}
@@ -150,7 +154,9 @@ export function PwaInstallSection() {
             <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
               <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
               <p>
-                Trên Android Chrome/Edge: mở menu trình duyệt (<strong className="text-slate-800">⋮</strong>) và chọn{' '}
+                Trên Android Chrome/Edge: mở menu trình duyệt (
+                <MoreVertical className="w-3.5 h-3.5 inline text-slate-800 align-middle shrink-0" aria-label="Menu" />
+                ) và chọn{' '}
                 <strong className="text-slate-800">Cài đặt ứng dụng</strong> hoặc{' '}
                 <strong className="text-slate-800">Thêm vào màn hình chính</strong> (nếu đã cài sẵn, hãy mở trực tiếp từ biểu tượng ứng dụng).
               </p>
@@ -161,7 +167,8 @@ export function PwaInstallSection() {
             <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
               <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
               <p>
-                Trên Chrome/Edge máy tính: nhấn biểu tượng <strong className="text-slate-800">Cài đặt</strong> trên thanh địa chỉ hoặc mở menu trình duyệt →{' '}
+                Trên Chrome/Edge máy tính: nhấn biểu tượng <strong className="text-slate-800">Cài đặt</strong> trên thanh địa chỉ hoặc mở menu trình duyệt{' '}
+                <ChevronRight className="w-3 h-3 text-slate-400 inline shrink-0" />{' '}
                 <strong className="text-slate-800">Cài đặt SumiStore Admin</strong> (nếu đã cài sẵn, bạn có thể mở trực tiếp từ ứng dụng trên máy).
               </p>
             </div>

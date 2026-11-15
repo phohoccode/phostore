@@ -19,6 +19,7 @@ import {
   FileText,
   RotateCcw,
   ChevronRight,
+  ArrowRight,
   ExternalLink,
 } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
@@ -121,10 +122,11 @@ export default function OrderDetailPage() {
 
   // Polling for pending/processing states every 3 seconds (silent background check without skeleton flicker)
   useEffect(() => {
+    const paymentStatus = order?.payment?.status;
     const isPendingPayment =
-      order?.payment &&
+      paymentStatus &&
       ['PENDING', 'CREATE_PENDING', 'CREATE_UNKNOWN', 'PAYMENT_REVIEW'].includes(
-        order.payment.status,
+        paymentStatus,
       );
     const isProcessing =
       order?.state === 'PROCESSING' ||
@@ -500,9 +502,10 @@ export default function OrderDetailPage() {
                     </span>
                     <Link
                       href="/account/purchases"
-                      className="font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
+                      className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-900 hover:underline"
                     >
-                      Xem trong mục Đã mua →
+                      <span>Xem trong mục Đã mua</span>
+                      <ArrowRight className="h-3 w-3" />
                     </Link>
                   </div>
                 </div>
