@@ -143,7 +143,8 @@ export function AccountOverview() {
               Bảo mật phiên
             </span>
             <span className="text-sm font-semibold text-slate-800 mt-0.5 block">
-              Cookie HttpOnly chuẩn SameSite
+              Phiên đăng nhập được bảo vệ bằng cơ chế cookie an toàn, giúp hạn chế truy cập trái
+              phép.
             </span>
           </div>
           <div className="sm:col-span-2 lg:col-span-1">

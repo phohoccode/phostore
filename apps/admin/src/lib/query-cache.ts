@@ -87,6 +87,6 @@ export const paymentsQueryCache = new MemoryQueryCache<any>(120_000, 30);
 export const customersQueryCache = new MemoryQueryCache<any>(120_000, 30);
 export const customerOrdersQueryCache = new MemoryQueryCache<any>(120_000, 30);
 export const customerPurchasesQueryCache = new MemoryQueryCache<any>(120_000, 30);
-export const catalogProductsQueryCache = new MemoryQueryCache<any>(120_000, 30);
+export const catalogProductsQueryCache = new MemoryQueryCache<any>(30_000, 30);
 export const checkoutPaymentCache = new MemoryQueryCache<any>(120_000, 20);
 

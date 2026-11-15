@@ -13,3 +13,12 @@ Audit date: 2026-11-14. Scope is the existing Fastify API, shared catalog reposi
 Source of truth mapping: SKU is supplier identity retained internally; public identity is the stable store product UUID slug. Title/description/price/sellable come from `store_products`; category and stock from the joined category/supplier rows; currency is fixed `VND`; image data is currently absent and therefore omitted.
 
 Admin routes remain under `/admin/catalog/*` with their existing DTO and authorization. Public routes do not reuse the Admin BFF or service-role credentials.
+
+## Remediation applied after this audit
+
+- Public title/description output and search are restricted to explicitly approved storefront fields; supplier names/descriptions are never exposed through search.
+- Active-category visibility is enforced, while deliberately unclassified products remain in All Products.
+- Public page and count now run in one SQL statement/snapshot, with an effective 10,000-row offset cap and trigram/sort indexes from migration `0043_public_catalog_query_indexes.sql`.
+- Fresh preflight availability takes precedence over an older supplier stock snapshot.
+- API/BFF/SSR success responses use `public, max-age=30, stale-while-revalidate=60`; errors remain `no-store` and SSR surfaces provider/database failures through the error boundary.
+- Storefront query cache TTL matches the 30-second public cache; cached navigation clears stale fetching state, synchronizes page state from the URL, aborts on unmount, and revalidates on focus.

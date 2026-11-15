@@ -39,7 +39,13 @@ test('admin catalog read and write endpoints deny anonymous/spoofed access; publ
     }
     const response = await app.inject({ url: '/catalog/products' });
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.json().data, { items: [], page: 1, limit: 24, total: 0, hasNext: false });
+    assert.deepEqual(response.json().data, {
+      items: [],
+      page: 1,
+      limit: 24,
+      total: 0,
+      hasNext: false,
+    });
     assert.doesNotMatch(response.body, /supplierCostVnd|supplierBalanceVnd/);
   } finally {
     await app.close();
@@ -213,26 +219,59 @@ test('missing supplier consent keeps manual sync disabled even for authenticated
   }
 });
 test('publish rejection logs the locked-row gates with a hash and never returns diagnostics or secrets', async () => {
-  const supplier = (await db.pool.query(
-    "INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active,synced_at) VALUES($1,'PRIVATE_SUPPLIER_TITLE',30000,13,'IN_STOCK',true,now()-interval '2 hours') RETURNING id", [randomUUID()],
-  )).rows[0].id;
-  const shop = (await db.pool.query(
-    "INSERT INTO store_products(supplier_product_id,display_name) VALUES($1,'PRIVATE_SHOP_TITLE') RETURNING id", [supplier],
-  )).rows[0].id as string;
+  const supplier = (
+    await db.pool.query(
+      "INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active,synced_at) VALUES($1,'PRIVATE_SUPPLIER_TITLE',30000,13,'IN_STOCK',true,now()-interval '2 hours') RETURNING id",
+      [randomUUID()],
+    )
+  ).rows[0].id;
+  const shop = (
+    await db.pool.query(
+      "INSERT INTO store_products(supplier_product_id,display_name) VALUES($1,'PRIVATE_SHOP_TITLE') RETURNING id",
+      [supplier],
+    )
+  ).rows[0].id as string;
   let output = '';
-  const logger = pino({ level: 'info', redact: LOG_REDACT_PATHS }, new Writable({
-    write(chunk, _encoding, callback) { output += String(chunk); callback(); },
-  }));
-  const app = createApi({ logger, verifyAdmin: async () => identity, catalog: { repository: repository() } });
+  const logger = pino(
+    { level: 'info', redact: LOG_REDACT_PATHS },
+    new Writable({
+      write(chunk, _encoding, callback) {
+        output += String(chunk);
+        callback();
+      },
+    }),
+  );
+  const app = createApi({
+    logger,
+    verifyAdmin: async () => identity,
+    catalog: { repository: repository() },
+  });
   try {
     const response = await app.inject({
-      method: 'PATCH', url: `/admin/catalog/products/${shop}`,
-      headers: { 'x-request-id': 'publish-gates-request-id', authorization: 'Bearer PRIVATE_ACCESS_TOKEN' },
-      payload: { version: 1, title: 'PRIVATE_EDIT', description: '', salePriceVnd: 38000, isPublished: true },
+      method: 'PATCH',
+      url: `/admin/catalog/products/${shop}`,
+      headers: {
+        'x-request-id': 'publish-gates-request-id',
+        authorization: 'Bearer PRIVATE_ACCESS_TOKEN',
+      },
+      payload: {
+        version: 1,
+        title: 'PRIVATE_EDIT',
+        description: '',
+        salePriceVnd: 38000,
+        isPublished: true,
+      },
     });
     assert.equal(response.statusCode, 422);
-    assert.deepEqual(response.json(), { error: { code: 'PUBLISH_VALIDATION_FAILED', reasonCodes: ['SUPPLIER_DATA_STALE'] }, requestId: 'publish-gates-request-id' });
-    const entry = output.trim().split('\n').map((line) => JSON.parse(line)).find((value) => value.event === 'catalog_publish_rejected');
+    assert.deepEqual(response.json(), {
+      error: { code: 'PUBLISH_VALIDATION_FAILED', reasonCodes: ['SUPPLIER_DATA_STALE'] },
+      requestId: 'publish-gates-request-id',
+    });
+    const entry = output
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .find((value) => value.event === 'catalog_publish_rejected');
     assert.ok(entry);
     assert.equal(entry.requestId, response.json().requestId);
     assert.match(entry.productRef, /^[a-f0-9]{16}$/);
@@ -246,7 +285,9 @@ test('publish rejection logs the locked-row gates with a hash and never returns 
     assert.equal(entry.supplierCostVnd, 30000);
     assert.equal(entry.marginBps, 2105);
     assert.equal(entry.minimumMarginBps, 1000);
-    assert.ok(Date.parse(entry.evaluatedAt) - Date.parse(entry.lastSyncedAt) > entry.maxAgeSeconds * 1000);
+    assert.ok(
+      Date.parse(entry.evaluatedAt) - Date.parse(entry.lastSyncedAt) > entry.maxAgeSeconds * 1000,
+    );
     assert.doesNotMatch(output, /PRIVATE|authorization|supplier_product_id/);
     assert.equal(output.includes(shop), false);
     assert.equal((await repository().detail(shop)).version, 1);
@@ -301,7 +342,10 @@ test('Supabase verifier requires a verified token AND active admin DB role, neve
 
 test('public catalog exposes only approved sellable products and a customer-safe DTO', async () => {
   const category = randomUUID();
-  await db.pool.query("INSERT INTO categories(id,supplier_category_id,name) VALUES($1,$2,'Games')", [category, `cat-${randomUUID()}`]);
+  await db.pool.query(
+    "INSERT INTO categories(id,supplier_category_id,name) VALUES($1,$2,'Games')",
+    [category, `cat-${randomUUID()}`],
+  );
   const visibleSupplier = randomUUID();
   const hiddenSupplier = randomUUID();
   await db.pool.query(
@@ -322,6 +366,10 @@ test('public catalog exposes only approved sellable products and a customer-safe
   try {
     let response = await app.inject({ url: '/catalog/products?sort=price_asc&limit=10' });
     assert.equal(response.statusCode, 200);
+    assert.equal(
+      response.headers['cache-control'],
+      'public, max-age=30, stale-while-revalidate=60',
+    );
     const body = response.json().data;
     assert.equal(body.total, 1);
     assert.equal(body.items[0].slug, `product-${visible}`);
@@ -355,6 +403,89 @@ test('public catalog exposes only approved sellable products and a customer-safe
     response = await app.inject({ url: `/catalog/products/product-${visible}?includeHidden=true` });
     assert.equal(response.statusCode, 200);
     assert.doesNotMatch(response.body, /cost_price|supplierCost|raw_metadata|PRIVATE/);
+  } finally {
+    await app.close();
+  }
+});
+
+test('public catalog never searches or returns unapproved supplier text and follows fresh preflight stock', async () => {
+  const category = randomUUID();
+  const supplier = randomUUID();
+  const product = randomUUID();
+  await db.pool.query('INSERT INTO categories(id,supplier_category_id,name) VALUES($1,$2,$3)', [
+    category,
+    `p03-${randomUUID()}`,
+    'P03 audit',
+  ]);
+  await db.pool.query(
+    `INSERT INTO supplier_products(id,supplier_product_id,category_id,name,description,cost_price_vnd,stock_qty,stock_status,supplier_active,synced_at)
+     VALUES($1,$2,$3,$4,$5,1000,5,'IN_STOCK',true,now())`,
+    [
+      supplier,
+      `p03-${randomUUID()}`,
+      category,
+      'PRIVATE_SUPPLIER_NAME',
+      'PRIVATE_SUPPLIER_DESCRIPTION',
+    ],
+  );
+  await db.pool.query(
+    `INSERT INTO store_products(id,supplier_product_id,display_name,display_description,sale_price_vnd,sellable,overrides_updated_at)
+     VALUES($1,$2,'Public P03 title','PRIVATE_SUPPLIER_DESCRIPTION',2000,true,now())`,
+    [product, supplier],
+  );
+  await db.pool.query(
+    "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('STORE_PRODUCT_UPDATED','store_product',$1,$2)",
+    [product, JSON.stringify({ fields: ['title'] })],
+  );
+  const app = createApi({ catalog: { repository: repository() } });
+  try {
+    let response = await app.inject({ url: `/catalog/products/product-${product}` });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.description, null);
+    response = await app.inject({ url: '/catalog/products?q=PRIVATE_SUPPLIER_DESCRIPTION' });
+    assert.equal(response.json().data.total, 0);
+    response = await app.inject({ url: '/catalog/products?q=PRIVATE_SUPPLIER_NAME' });
+    assert.equal(response.json().data.total, 0);
+    response = await app.inject({ url: '/catalog/products?q=Public%20P03%20title' });
+    assert.equal(response.json().data.items[0].id, product);
+    assert.equal(response.json().data.items[0].description, null);
+    await db.pool.query(
+      "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('STORE_PRODUCT_UPDATED','store_product',$1,$2)",
+      [product, JSON.stringify({ fields: ['description'] })],
+    );
+    response = await app.inject({ url: `/catalog/products/product-${product}` });
+    assert.equal(response.json().data.description, 'PRIVATE_SUPPLIER_DESCRIPTION');
+    response = await app.inject({ url: '/catalog/products?q=PRIVATE_SUPPLIER_DESCRIPTION' });
+    assert.equal(response.json().data.items[0].id, product);
+    await db.pool.query(
+      "UPDATE supplier_products SET availability_checked_at=clock_timestamp(),availability_status='OUT_OF_STOCK',availability_stock_qty=0 WHERE id=$1",
+      [supplier],
+    );
+    response = await app.inject({ url: `/catalog/products/product-${product}` });
+    assert.equal(response.json().data.availability, 'OUT_OF_STOCK');
+    response = await app.inject({
+      url: `/catalog/products?category=category-${category}&availability=OUT_OF_STOCK`,
+    });
+    assert.equal(response.json().data.total, 1);
+    assert.equal(response.json().data.items[0].availability, 'OUT_OF_STOCK');
+    response = await app.inject({
+      url: `/catalog/products?category=category-${category}&availability=AVAILABLE`,
+    });
+    assert.equal(response.json().data.total, 0);
+    await db.pool.query('UPDATE categories SET active=false WHERE id=$1', [category]);
+    response = await app.inject({ url: `/catalog/products/product-${product}` });
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    response = await app.inject({ url: `/catalog/products?category=category-${category}` });
+    assert.equal(response.json().data.total, 0);
+    // Intentionally uncategorized products remain visible in the complete catalog.
+    await db.pool.query('UPDATE supplier_products SET category_id=NULL WHERE id=$1', [supplier]);
+    response = await app.inject({ url: `/catalog/products/product-${product}` });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.category, null);
+    response = await app.inject({ url: '/catalog/products?page=102&limit=100' });
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.headers['cache-control'], 'no-store');
   } finally {
     await app.close();
   }

@@ -8,7 +8,33 @@ import {
   fetchCatalogProducts,
   fetchCatalogProductDetail,
   CatalogClientError,
+  catalogQueryKey,
 } from './catalog-client';
+
+test('catalog keys distinguish literal searches and normalize equivalent requests', () => {
+  assert.notEqual(catalogQueryKey(), catalogQueryKey({ q: 'ALL' }));
+  assert.notEqual(catalogQueryKey({ q: 'a|b' }), catalogQueryKey({ q: 'a', category: 'b' }));
+  assert.equal(catalogQueryKey(), catalogQueryKey({ q: ' ', sort: 'newest', page: 1, limit: 24 }));
+  assert.equal(catalogQueryKey({ q: ' title ' }), catalogQueryKey({ q: 'title' }));
+  assert.notEqual(catalogQueryKey({ page: 1 }), catalogQueryKey({ page: 2 }));
+});
+
+test('forced catalog refresh bypasses HTTP cache and propagates cancellation', async () => {
+  const originalFetch = global.fetch;
+  const controller = new AbortController();
+  let requestOptions: RequestInit | undefined;
+  global.fetch = async (_input, init) => {
+    requestOptions = init;
+    return new Response(JSON.stringify({ data: { items: [], total: 0 } }), { status: 200 });
+  };
+  try {
+    await fetchCatalogProducts({}, controller.signal, true);
+    assert.equal(requestOptions?.cache, 'no-store');
+    assert.equal(requestOptions?.signal, controller.signal);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
 
 test('formatVnd formats integer VND amounts accurately without decimals', () => {
   const zero = formatVnd(0);

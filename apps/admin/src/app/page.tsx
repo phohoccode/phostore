@@ -35,8 +35,9 @@ export const metadata: Metadata = {
 
 export default async function CustomerHomePage() {
   const homeData = await serverFetchPublicCatalog<PublicCatalogHome>('home');
-  const categories = homeData?.categories || [];
-  const products = homeData?.products?.items || [];
+  if (!homeData) throw new Error('CATALOG_API_UNAVAILABLE');
+  const categories = homeData.categories;
+  const products = homeData.products.items;
 
   return (
     <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans">
@@ -51,16 +52,16 @@ export default async function CustomerHomePage() {
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1 text-xs font-semibold text-brand-700 shadow-2xs">
               <Sparkles className="h-3.5 w-3.5 text-brand-600" />
-              <span>Nền tảng sản phẩm số chính hãng cho Developer</span>
+              <span>Khám phá thế giới công nghệ số</span>
             </div>
 
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
-              Công cụ lập trình & Tài nguyên bản quyền cho nhà phát triển
+              Tài khoản AI, Phần mềm & Công cụ số
             </h1>
 
             <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
-              Phân phối bản quyền phần mềm, tài khoản dịch vụ AI và công cụ dev chính hãng. Quản lý
-              đơn hàng hợp nhất và bàn giao tức thì qua Website & Telegram Bot.
+              Khám phá các tài khoản AI, phần mềm và công cụ hỗ trợ học tập, làm việc, lập trình.
+              Đặt hàng nhanh chóng, thanh toán tiện lợi và nhận sản phẩm tự động.
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">

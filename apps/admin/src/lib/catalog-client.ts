@@ -37,13 +37,18 @@ export class CatalogClientError extends Error {
   }
 }
 
-async function requestCatalog<T>(endpoint: string, signal?: AbortSignal): Promise<T> {
+async function requestCatalog<T>(
+  endpoint: string,
+  signal?: AbortSignal,
+  forceRefresh = false,
+): Promise<T> {
   const res = await fetch(endpoint, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
     },
     signal,
+    ...(forceRefresh ? { cache: 'no-store' as const } : {}),
   });
 
   let payload: Record<string, unknown> = {};
@@ -76,6 +81,8 @@ function getFriendlyCatalogErrorMessage(code: string, status: number): string {
       return 'Không tìm thấy sản phẩm yêu cầu hoặc sản phẩm đã ngừng kinh doanh.';
     case 'INVALID_QUERY':
       return 'Tham số tìm kiếm hoặc lọc sản phẩm không hợp lệ.';
+    case 'CATALOG_RATE_LIMITED':
+      return 'Có quá nhiều yêu cầu tải danh mục. Vui lòng thử lại sau.';
     case 'CATALOG_API_UNAVAILABLE':
     case 'CATALOG_INTERNAL_ERROR':
       return 'Hệ thống danh mục sản phẩm đang bảo trì. Vui lòng thử lại sau giây lát.';
@@ -108,6 +115,7 @@ export async function fetchCatalogCategories(
 export async function fetchCatalogProducts(
   filters: CatalogProductFilters = {},
   signal?: AbortSignal,
+  forceRefresh = false,
 ): Promise<PublicCatalogProductPage> {
   const params = new URLSearchParams();
   if (filters.q?.trim()) params.set('q', filters.q.trim());
@@ -119,7 +127,20 @@ export async function fetchCatalogProducts(
 
   const qs = params.toString();
   const endpoint = `/api/catalog/products${qs ? `?${qs}` : ''}`;
-  return requestCatalog<PublicCatalogProductPage>(endpoint, signal);
+  return requestCatalog<PublicCatalogProductPage>(endpoint, signal, forceRefresh);
+}
+
+/** Preserve literal searches such as ALL, and encode delimiters unambiguously. */
+export function catalogQueryKey(filters: CatalogProductFilters = {}): string {
+  return JSON.stringify([
+    'public-catalog',
+    filters.q?.trim() || '',
+    filters.category || '',
+    filters.availability || '',
+    filters.sort || 'newest',
+    filters.page || 1,
+    filters.limit || 24,
+  ]);
 }
 
 /**

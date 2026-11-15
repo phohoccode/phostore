@@ -6,8 +6,16 @@ const API_ORIGIN =
 
 const defaultHeaders = {
   'X-Content-Type-Options': 'nosniff',
-  'Cache-Control': 'no-store',
 };
+
+const PUBLIC_CACHE = 'public, max-age=30, stale-while-revalidate=60';
+
+export class CatalogServerError extends Error {
+  constructor() {
+    super('CATALOG_API_UNAVAILABLE');
+    this.name = 'CatalogServerError';
+  }
+}
 
 export async function proxyPublicCatalog(
   request: NextRequest,
@@ -32,9 +40,13 @@ export async function proxyPublicCatalog(
       status: res.status,
       headers: {
         ...defaultHeaders,
+        'Cache-Control': res.ok ? PUBLIC_CACHE : 'no-store',
         'Content-Type': res.headers.get('content-type') || 'application/json',
         ...(res.headers.get('x-request-id')
           ? { 'x-request-id': res.headers.get('x-request-id')! }
+          : {}),
+        ...(res.headers.get('retry-after')
+          ? { 'Retry-After': res.headers.get('retry-after')! }
           : {}),
       },
     });
@@ -49,7 +61,10 @@ export async function proxyPublicCatalog(
 /**
  * Server-side Direct Fetcher cho Server Components / SSR
  */
-export async function serverFetchPublicCatalog<T>(path: string, searchParams?: Record<string, string>): Promise<T | null> {
+export async function serverFetchPublicCatalog<T>(
+  path: string,
+  searchParams?: Record<string, string>,
+): Promise<T | null> {
   try {
     const cleanPath = path.replace(/^\//, '');
     const target = new URL(`/catalog/${cleanPath}`, API_ORIGIN);
@@ -66,17 +81,17 @@ export async function serverFetchPublicCatalog<T>(path: string, searchParams?: R
       headers: {
         Accept: 'application/json',
       },
-      cache: 'no-store',
+      next: { revalidate: 30, tags: ['public-catalog'] },
       signal: AbortSignal.timeout(5000),
     });
 
-    if (!res.ok) {
-      return null;
-    }
+    if (res.status === 404) return null;
+    if (!res.ok) throw new CatalogServerError();
 
     const json = (await res.json()) as { data?: T };
-    return json.data ?? null;
+    if (json.data === undefined || json.data === null) throw new CatalogServerError();
+    return json.data;
   } catch {
-    return null;
+    throw new CatalogServerError();
   }
 }

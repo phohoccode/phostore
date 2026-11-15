@@ -10,13 +10,14 @@ import { ProductGrid } from '@/components/storefront/product-grid';
 import {
   fetchCatalogCategories,
   fetchCatalogProducts,
+  catalogQueryKey,
   type PublicCatalogCategory,
   type PublicCatalogProduct,
   type PublicCatalogAvailability,
   type CatalogSortOption,
 } from '@/lib/catalog-client';
 import { ChevronLeft, ChevronRight, Layers, ArrowLeft } from 'lucide-react';
-import { catalogProductsQueryCache, createQueryKey } from '@/lib/query-cache';
+import { catalogProductsQueryCache } from '@/lib/query-cache';
 
 export default function CatalogProductsPage() {
   const router = useRouter();
@@ -28,30 +29,37 @@ export default function CatalogProductsPage() {
   const categoryParam = searchParams.get('category') || '';
   const availabilityParam = (searchParams.get('availability') as PublicCatalogAvailability) || '';
   const sortParam = (searchParams.get('sort') as CatalogSortOption) || 'newest';
-  const pageParam = parseInt(searchParams.get('page') || '1', 10);
+  const pageParam = Number(searchParams.get('page') || '1');
+  const page = Number.isInteger(pageParam) && pageParam > 0 ? pageParam : 1;
 
-  const initialKey = createQueryKey('catalog', {
+  const initialKey = catalogQueryKey({
     q: qParam || undefined,
     category: categoryParam || undefined,
     availability: availabilityParam || undefined,
     sort: sortParam,
-    page: pageParam > 0 ? pageParam : 1,
+    page,
     limit: 24,
   });
   const cachedInitial = catalogProductsQueryCache.get(initialKey);
 
   const [categories, setCategories] = useState<PublicCatalogCategory[]>([]);
   const [products, setProducts] = useState<PublicCatalogProduct[]>(() => cachedInitial?.data ?? []);
-  const [page, setPage] = useState<number>(pageParam > 0 ? pageParam : 1);
   const [limit] = useState<number>(24);
   const [total, setTotal] = useState<number>(() => cachedInitial?.total ?? 0);
-  const [hasNext, setHasNext] = useState<boolean>(() => (cachedInitial?.total ?? 0) > 24);
+  const [hasNext, setHasNext] = useState<boolean>(() => (cachedInitial?.total ?? 0) > page * 24);
   const [isLoading, setIsLoading] = useState<boolean>(() => !cachedInitial);
   const [isFetching, setIsFetching] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const catalogRequestIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      catalogRequestIdRef.current += 1;
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   // Update URL search parameters without triggering a full page reload
   const updateUrlParams = useCallback(
@@ -73,7 +81,8 @@ export default function CatalogProductsPage() {
   // Load categories once
   useEffect(() => {
     let active = true;
-    fetchCatalogCategories()
+    const controller = new AbortController();
+    fetchCatalogCategories(controller.signal)
       .then((cats) => {
         if (active) setCategories(cats);
       })
@@ -82,6 +91,7 @@ export default function CatalogProductsPage() {
       });
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
 
@@ -95,7 +105,7 @@ export default function CatalogProductsPage() {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
-      const queryKey = createQueryKey('catalog', {
+      const queryKey = catalogQueryKey({
         q: qParam || undefined,
         category: categoryParam || undefined,
         availability: availabilityParam || undefined,
@@ -109,13 +119,13 @@ export default function CatalogProductsPage() {
         setProducts(cached.data);
         setTotal(cached.total ?? cached.data.length);
         setHasNext((cached.total ?? cached.data.length) > page * limit);
+        setError(null);
         setIsLoading(false);
+        setIsFetching(false);
         return;
       }
 
-      if (products.length === 0) {
-        setIsLoading(true);
-      }
+      setIsLoading(true);
       setIsFetching(true);
       setError(null);
 
@@ -130,6 +140,7 @@ export default function CatalogProductsPage() {
             limit,
           },
           controller.signal,
+          options?.forceRefresh,
         );
 
         if (currentRequestId !== catalogRequestIdRef.current) return;
@@ -144,6 +155,9 @@ export default function CatalogProductsPage() {
           return; // aborted by new request
         }
         if (currentRequestId !== catalogRequestIdRef.current) return;
+        setProducts([]);
+        setTotal(0);
+        setHasNext(false);
         setError(
           err instanceof Error
             ? err.message
@@ -156,39 +170,55 @@ export default function CatalogProductsPage() {
         }
       }
     },
-    [qParam, categoryParam, availabilityParam, sortParam, page, limit, products.length],
+    [qParam, categoryParam, availabilityParam, sortParam, page, limit],
   );
 
   useEffect(() => {
     void loadProducts();
+    return () => {
+      catalogRequestIdRef.current += 1;
+      abortControllerRef.current?.abort();
+    };
+  }, [loadProducts]);
+
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') void loadProducts({ forceRefresh: true });
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, [loadProducts]);
 
   // Handlers for filter controls
-  const handleSearchChange = (newQ: string) => {
-    setPage(1);
-    updateUrlParams({ q: newQ || null, page: 1 });
-  };
+  const handleSearchChange = useCallback(
+    (newQ: string) => updateUrlParams({ q: newQ || null, page: 1 }),
+    [updateUrlParams],
+  );
 
-  const handleSelectCategory = (newCat?: string) => {
-    setPage(1);
-    updateUrlParams({ category: newCat || null, page: 1 });
-  };
+  const handleSelectCategory = useCallback(
+    (newCat?: string) => updateUrlParams({ category: newCat || null, page: 1 }),
+    [updateUrlParams],
+  );
 
-  const handleSelectAvailability = (newAvail?: PublicCatalogAvailability) => {
-    setPage(1);
-    updateUrlParams({ availability: newAvail || null, page: 1 });
-  };
+  const handleSelectAvailability = useCallback(
+    (newAvail?: PublicCatalogAvailability) =>
+      updateUrlParams({ availability: newAvail || null, page: 1 }),
+    [updateUrlParams],
+  );
 
-  const handleSelectSort = (newSort: CatalogSortOption) => {
-    setPage(1);
-    updateUrlParams({ sort: newSort, page: 1 });
-  };
+  const handleSelectSort = useCallback(
+    (newSort: CatalogSortOption) => updateUrlParams({ sort: newSort, page: 1 }),
+    [updateUrlParams],
+  );
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || (newPage > totalPages && !hasNext)) return;
-    setPage(newPage);
     updateUrlParams({ page: newPage });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -212,7 +242,8 @@ export default function CatalogProductsPage() {
               Danh mục sản phẩm số & Công cụ
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Khám phá toàn bộ phần mềm bản quyền, tài khoản developer và công cụ lập trình chính hãng.
+              Khám phá toàn bộ phần mềm bản quyền, tài khoản developer và công cụ lập trình chính
+              hãng.
             </p>
           </div>
 

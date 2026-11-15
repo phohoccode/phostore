@@ -72,7 +72,8 @@ export function AccountOverviewSkeleton() {
               Bảo mật phiên
             </span>
             <span className="text-sm font-medium text-slate-900 mt-0.5 block">
-              Cookie HttpOnly chuẩn SameSite
+              Phiên đăng nhập được bảo vệ bằng cơ chế cookie an toàn, giúp hạn chế truy cập trái
+              phép.
             </span>
           </div>
           <div className="sm:col-span-2 lg:col-span-1">
@@ -101,7 +102,10 @@ export function AccountOverviewSkeleton() {
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div
+              key={i}
+              className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-subtle"
+            >
               <div className="flex items-center justify-between text-slate-400">
                 <div className="h-3.5 w-20 rounded bg-slate-200 animate-pulse" />
                 <div className="h-4 w-4 rounded-full bg-slate-100 animate-pulse" />
@@ -480,9 +484,7 @@ export function AccountSettingsSkeleton() {
     <div className="space-y-8 font-sans">
       <div className="space-y-4">
         <div className="border-b border-slate-200/80 pb-3">
-          <h3 className="text-sm font-bold text-slate-900">
-            Thông tin định danh khách hàng
-          </h3>
+          <h3 className="text-sm font-bold text-slate-900">Thông tin định danh khách hàng</h3>
         </div>
 
         <div className="divide-y divide-slate-200/80 text-xs">
@@ -577,9 +579,7 @@ export function AccountConnectionsSkeleton() {
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Phương thức định danh & Xác thực
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">Phương thức định danh & Xác thực</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Các cổng đăng nhập đã được liên kết với mã khách hàng của bạn.
             </p>
@@ -657,7 +657,8 @@ export function AccountConnectionsSkeleton() {
           </div>
         </div>
         <p className="text-xs text-slate-600 leading-relaxed">
-          Tạo mã thử thách liên kết an toàn để kết nối danh tính của bạn với Telegram Bot @phohoccode.
+          Tạo mã thử thách liên kết an toàn để kết nối danh tính của bạn với Telegram Bot
+          @phohoccode.
         </p>
         <div className="h-10 w-48 rounded-xl bg-slate-100 animate-pulse" />
       </div>
@@ -675,9 +676,7 @@ export function AccountSecuritySkeleton() {
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Đổi mật khẩu tài khoản
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">Đổi mật khẩu tài khoản</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Thiết lập mật khẩu mới có độ dài tối thiểu 8 ký tự để bảo vệ tài khoản.
             </p>
@@ -705,9 +704,7 @@ export function AccountSecuritySkeleton() {
       <div className="space-y-4 border-t border-slate-200/80 pt-6 md:border-t-0 md:pt-0">
         <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">
-              Phiên làm việc & Đăng xuất
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">Phiên làm việc & Đăng xuất</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Quản lý kết nối tài khoản trên thiết bị này.
             </p>

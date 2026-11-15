@@ -1,6 +1,6 @@
 # P03 public catalog API contract
 
-All endpoints are anonymous `GET` requests on the existing Fastify API. Responses use `{ data, requestId }`; errors use `{ error: { code }, requestId }`. Public responses have a short shared cache policy (`public, max-age=30, stale-while-revalidate=60`). Database failures are 5xx and are never converted to an empty list.
+All endpoints are anonymous `GET` requests on the existing Fastify API. Responses use `{ data, requestId }`; errors use `{ error: { code }, requestId }`. Successful public responses use a short shared cache policy (`public, max-age=30, stale-while-revalidate=60`); error responses are `no-store`. Database failures are 5xx and are never converted to an empty list.
 
 ## Endpoints
 
@@ -11,7 +11,7 @@ All endpoints are anonymous `GET` requests on the existing Fastify API. Response
 | GET | `/catalog/products` | none | 30s + SWR 60s | Search, filter, sort and page public products |
 | GET | `/catalog/products/:slug` | none | 30s + SWR 60s | Public detail; hidden/invalid is 404 |
 
-`/catalog/products` accepts `q` (or compatibility alias `search`), `category` (`category-{uuid}` or UUID), `availability` (`AVAILABLE|OUT_OF_STOCK|UNKNOWN`), `page` (default 1, max 100000), `limit` (default 24, max 100), and `sort` (`newest|price_asc|price_desc`, default `newest`). Unknown parameters, overlong search and invalid values return 400 `INVALID_QUERY`. Search is trimmed, escaped for LIKE wildcards and bounded. Ordering has an ID tie-breaker.
+`/catalog/products` accepts `q` (or compatibility alias `search`), `category` (`category-{uuid}` or UUID), `availability` (`AVAILABLE|OUT_OF_STOCK|UNKNOWN`), `page` (default 1, max 100000), `limit` (default 24, max 100), and `sort` (`newest|price_asc|price_desc`, default `newest`). The effective offset is capped at 10,000 rows; deeper requests return 400 `INVALID_QUERY`. Unknown parameters, overlong search and invalid values return 400 `INVALID_QUERY`. Search is trimmed, escaped for LIKE wildcards and bounded to approved storefront title/description; supplier names/descriptions are never searched. Count and page are calculated in one SQL statement from the same snapshot. Ordering has an ID tie-breaker.
 
 Example (docs-only; never copy to runtime fixtures):
 
@@ -39,6 +39,6 @@ Example (docs-only; never copy to runtime fixtures):
 
 The public DTO intentionally excludes supplier IDs/names/descriptions, supplier cost, margin, internal warnings, sellable flags, versions, raw metadata, API credentials, customer/order data and fulfillment payloads. `priceVnd` is an integer configured sale price; zero, null and negative values are excluded. `availability=UNKNOWN` means stock is unknown or the supplier snapshot is stale. No image URL is emitted because the current schema has no approved public image field. UI should use its neutral fallback.
 
-Visibility requires `store_products.sellable=true`, a positive sale price, active supplier, approved title audit and a public category when present. Checkout, cart, reservation, reviews, ratings, voucher, supplier selection and payment are out of scope for P03.
+Visibility requires `store_products.sellable=true`, a positive sale price, active supplier, approved title audit and an active public category when a category is assigned. Unclassified products remain available in All Products. Description is emitted/searchable only after an explicit description audit. Availability prefers a newer verified preflight observation, then falls back to the supplier snapshot; stale snapshots are `UNKNOWN`. Checkout, cart, reservation, reviews, ratings, voucher, supplier selection and payment are out of scope for P03.
 
 Slug policy is deterministic and ID-compatible: `product-{store product UUID}` and `category-{category UUID}`. It avoids collisions and remains stable across title edits. A future human-readable slug needs an additive migration and redirect decision.
