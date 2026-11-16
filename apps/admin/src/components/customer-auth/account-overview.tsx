@@ -463,7 +463,7 @@ export function AccountOverview() {
           {/* Order History & Digital Assets */}
           <Link
             href="/account/orders"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -479,7 +479,7 @@ export function AccountOverview() {
           {/* Settings */}
           <Link
             href="/account/settings"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-emerald-600 transition-colors">
@@ -495,7 +495,7 @@ export function AccountOverview() {
           {/* Connections */}
           <Link
             href="/account/connections"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">
@@ -511,7 +511,7 @@ export function AccountOverview() {
           {/* Security */}
           <Link
             href="/account/security"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
