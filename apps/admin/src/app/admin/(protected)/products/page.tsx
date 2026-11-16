@@ -566,6 +566,20 @@ export default function ProductsPage() {
     );
   };
 
+  const openEditDrawer = (product: AdminProduct) => {
+    setSelectedProduct(product);
+    setConflictError(null);
+    setDrawerOpen(true);
+  };
+
+  const handleRowClick = (e: React.MouseEvent, product: AdminProduct) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea, [data-interactive="true"]')) {
+      return;
+    }
+    openEditDrawer(product);
+  };
+
   // Filtered & Sorted products list
   const filteredProducts = React.useMemo(() => {
     if (supplierFilter === 'ALL') return products;
@@ -930,7 +944,8 @@ export default function ProductsPage() {
                           return (
                             <tr
                               key={product.id}
-                              className={`hover:bg-slate-50/80 transition-colors ${
+                              onClick={(e) => handleRowClick(e, product)}
+                              className={`cursor-pointer hover:bg-slate-50/80 transition-colors ${
                                 isUnpriced ? 'bg-amber-50/20' : ''
                               }`}
                             >
@@ -1074,7 +1089,10 @@ export default function ProductsPage() {
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => handleCheckStock(product.id)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleCheckStock(product.id);
+                                    }}
                                     disabled={checkingStockId === product.id || mutatingId === product.id}
                                     title="Kiểm tra lại tồn kho nguồn"
                                     className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-brand-600 hover:bg-brand-50 transition-colors disabled:opacity-50"
@@ -1088,7 +1106,10 @@ export default function ProductsPage() {
 
                                   <button
                                     type="button"
-                                    onClick={() => handleToggleStatus(product.id)}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleToggleStatus(product.id);
+                                    }}
                                     disabled={mutatingId === product.id || checkingStockId === product.id}
                                     title={
                                       product.isPublished
@@ -1106,10 +1127,9 @@ export default function ProductsPage() {
 
                                   <button
                                     type="button"
-                                    onClick={() => {
-                                      setSelectedProduct(product);
-                                      setConflictError(null);
-                                      setDrawerOpen(true);
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openEditDrawer(product);
                                     }}
                                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors shadow-xs"
                                   >
@@ -1149,7 +1169,8 @@ export default function ProductsPage() {
                     return (
                       <div
                         key={product.id}
-                        className={`p-4 rounded-2xl border bg-white shadow-subtle space-y-3 ${
+                        onClick={(e) => handleRowClick(e, product)}
+                        className={`p-4 rounded-2xl border bg-white shadow-subtle space-y-3 cursor-pointer hover:border-slate-300 transition-colors ${
                           isUnpriced ? 'border-amber-200 bg-amber-50/10' : 'border-slate-200'
                         }`}
                       >
@@ -1243,10 +1264,9 @@ export default function ProductsPage() {
                         <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              setSelectedProduct(product);
-                              setConflictError(null);
-                              setDrawerOpen(true);
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEditDrawer(product);
                             }}
                             className="flex-1 py-2 px-3 rounded-xl bg-slate-900 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs"
                           >
@@ -1255,7 +1275,10 @@ export default function ProductsPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleCheckStock(product.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCheckStock(product.id);
+                            }}
                             disabled={checkingStockId === product.id || mutatingId === product.id}
                             title="Kiểm tra lại tồn kho nguồn"
                             className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
@@ -1268,7 +1291,10 @@ export default function ProductsPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleToggleStatus(product.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleToggleStatus(product.id);
+                            }}
                             disabled={mutatingId === product.id || checkingStockId === product.id}
                             className={`py-2 px-3 rounded-xl border text-xs font-semibold ${
                               product.isPublished
