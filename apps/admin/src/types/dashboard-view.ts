@@ -72,6 +72,8 @@ export interface AdminProduct {
   supplierId?: string;
   productType?: string;
   purchaseRequirements?: any;
+  usageInstructions?: string | null;
+  warrantyPolicy?: string | null;
 }
 
 export interface AdminOrder {

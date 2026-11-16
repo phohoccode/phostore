@@ -88,3 +88,75 @@ test('BFF reads preserve catalog scope and reject unknown, duplicate or invalid 
     assert.equal((await read(path)).status, 400);
   assert.equal(requests.length, before);
 });
+
+test('productView correctly preserves multi-supplier attributes, instructions, and stock differentiation', async () => {
+  const { productView } = await import('./product-view');
+
+  // CanBoSo product with usageInstructions, warrantyPolicy, and stock 0
+  const canbosoZeroStock = productView({
+    id: 'prod-cb-123',
+    title: 'CanBoSo Chat Service',
+    description: 'Auto-synced from CanBoSo',
+    categoryId: null,
+    categoryName: 'Dịch vụ AI',
+    salePriceVnd: 50000,
+    supplierCostVnd: 35000,
+    availableStock: 0,
+    stockStatus: 'UNKNOWN', // should be detected as OUT_OF_STOCK because availableStock === 0
+    status: 'ACTIVE',
+    isPublished: true,
+    effectiveSellable: false,
+    lastSyncedAt: '2026-11-16T12:00:00Z',
+    updatedAt: '2026-11-16T12:00:00Z',
+    version: 3,
+    sortOrder: 0,
+    marginVnd: 15000,
+    marginBps: 3000,
+    minimumMarginBps: 1500,
+    warnings: [],
+    supplier: { externalId: 'cb-offer-1', title: 'CanBoSo API', description: null, active: true },
+    supplierId: 'canboso',
+    productType: 'slot',
+    usageInstructions: 'Đăng nhập tại canboso.vn bằng email đã mua.',
+    warrantyPolicy: 'Bảo hành 1 đổi 1 trong 30 ngày.',
+  });
+
+  assert.equal(canbosoZeroStock.id, 'prod-cb-123');
+  assert.equal(canbosoZeroStock.supplierId, 'canboso');
+  assert.equal(canbosoZeroStock.productType, 'slot');
+  assert.equal(canbosoZeroStock.usageInstructions, 'Đăng nhập tại canboso.vn bằng email đã mua.');
+  assert.equal(canbosoZeroStock.warrantyPolicy, 'Bảo hành 1 đổi 1 trong 30 ngày.');
+  assert.equal(canbosoZeroStock.availableStock, 0);
+
+  // CanBoSo product newly synced (unpriced, unpublished, null stock)
+  const canbosoNew = productView({
+    id: 'prod-cb-new',
+    title: 'CanBoSo New Item',
+    description: null,
+    categoryId: null,
+    categoryName: 'Chưa phân loại',
+    salePriceVnd: null,
+    supplierCostVnd: 12000,
+    availableStock: null,
+    stockStatus: 'UNKNOWN',
+    status: 'DISABLED',
+    isPublished: false,
+    effectiveSellable: false,
+    lastSyncedAt: '2026-11-16T14:00:00Z',
+    updatedAt: '2026-11-16T14:00:00Z',
+    version: 1,
+    sortOrder: 0,
+    marginVnd: null,
+    marginBps: null,
+    minimumMarginBps: 1500,
+    warnings: [],
+    supplier: { externalId: 'cb-offer-99', title: 'CanBoSo API', description: null, active: true },
+    supplierId: 'canboso',
+  });
+
+  assert.equal(canbosoNew.isPublished, false);
+  assert.equal(canbosoNew.salePriceVnd, null);
+  assert.equal(canbosoNew.isPriceConfigured, false);
+  assert.equal(canbosoNew.availableStock, null);
+  assert.equal(canbosoNew.supplierCostVnd, 12000);
+});

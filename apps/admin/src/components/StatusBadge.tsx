@@ -448,7 +448,7 @@ export function SupplierStockBadge({
     );
   }
 
-  if (status === 'OUT_OF_STOCK' || (status !== 'UNKNOWN' && availableStock === 0)) {
+  if (status === 'OUT_OF_STOCK' || availableStock === 0) {
     const label = `Nguồn tạm hết hàng${availableStock === 0 ? ' (0)' : ''}`;
     const tooltip = reason
       ? `Nguồn tạm hết hàng. ${domainReasonLabel(reason)}`

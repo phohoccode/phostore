@@ -574,6 +574,36 @@ export function ProductPriceDrawer({
                     </p>
                   </div>
 
+                  {/* Usage Instructions & Warranty Policy (if provided by supplier contract) */}
+                  {(product.usageInstructions || product.warrantyPolicy) && (
+                    <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200 space-y-2.5 text-xs">
+                      <span className="font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 text-[11px]">
+                        <FileText className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        Chính sách & Hướng dẫn từ nguồn
+                      </span>
+                      {product.usageInstructions && (
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-semibold text-slate-600 block">
+                            Hướng dẫn sử dụng:
+                          </span>
+                          <p className="text-[11px] text-slate-700 whitespace-pre-wrap bg-white p-2.5 rounded-xl border border-slate-200 leading-relaxed font-sans">
+                            {product.usageInstructions}
+                          </p>
+                        </div>
+                      )}
+                      {product.warrantyPolicy && (
+                        <div className="space-y-1">
+                          <span className="text-[11px] font-semibold text-slate-600 block">
+                            Chính sách bảo hành:
+                          </span>
+                          <p className="text-[11px] text-slate-700 whitespace-pre-wrap bg-white p-2.5 rounded-xl border border-slate-200 leading-relaxed font-sans">
+                            {product.warrantyPolicy}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {/* Price Input with thousand separators */}
                   <div className="space-y-1.5">
                     <label

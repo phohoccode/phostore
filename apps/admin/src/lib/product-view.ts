@@ -35,8 +35,10 @@ export function productView(item: CatalogProductDto): AdminProduct {
     version: item.version,
     websiteImageUrl: item.websiteImageUrl ?? null,
     supplier: item.supplier,
-    supplierId: (item as any).supplierId || 'sumistore',
+    supplierId: (item as any).supplierId || (item.supplier?.externalId?.startsWith('cb-') || item.supplier?.title?.toLowerCase().includes('canboso') ? 'canboso' : 'sumistore'),
     productType: (item as any).productType || 'normal',
     purchaseRequirements: (item as any).purchaseRequirements || null,
+    usageInstructions: item.usageInstructions ?? null,
+    warrantyPolicy: item.warrantyPolicy ?? null,
   };
 }

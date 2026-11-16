@@ -63,6 +63,7 @@ import {
 import { useNotifications } from '@/lib/notifications';
 import { friendlyError } from '@/lib/admin-feedback';
 import { pollCatalogSyncRun } from '@/lib/catalog-sync-poll';
+import type { CatalogSupplierHealth, CatalogSupplierId } from '@sumistore/contracts';
 
 type ViewMode = 'NORMAL' | 'LOADING' | 'EMPTY' | 'ERROR';
 type FilterTab =
@@ -127,36 +128,264 @@ export default function ProductsPage() {
   const [supplierFilter, setSupplierFilter] = useState<'ALL' | 'sumistore' | 'canboso'>('ALL');
   const [sortField, setSortField] = useState<SortField>('default');
 
-  useEffect(() => {
+  // Unified supplier health tracking
+  const [supplierHealthMap, setSupplierHealthMap] = useState<{
+    sumistore?: CatalogSupplierHealth | null;
+    canboso?: CatalogSupplierHealth | null;
+  }>({});
+
+  const syncAbortRef = useRef<AbortController | null>(null);
+  const syncStartingRef = useRef(false);
+  const hasLoadedProductsRef = useRef(false);
+  const isInitializedRef = useRef(false);
+  const activeRequestSeqRef = useRef(0);
+  const fetchProductsAbortRef = useRef<AbortController | null>(null);
+
+  // Sync state from current URL
+  const readStateFromUrl = useCallback(() => {
+    if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
+    const supplier = params.get('supplier')?.toLowerCase();
+    if (supplier === 'sumistore' || supplier === 'canboso') {
+      setSupplierFilter(supplier);
+    } else {
+      setSupplierFilter('ALL');
+    }
+
+    const s = params.get('search') ?? '';
+    setSearch(s);
+
+    const cat = params.get('category');
+    setSelectedCategory(cat && cat !== 'ALL' ? cat : 'ALL');
+
     const status = params.get('status');
     if (
       status &&
       ['ACTIVE', 'DISABLED', 'IN_STOCK', 'OUT_OF_STOCK', 'UNPRICED', 'ATTENTION'].includes(status)
-    )
+    ) {
       setStatusFilter(status as FilterTab);
-    const supplier = params.get('supplier');
-    if (supplier && ['sumistore', 'canboso'].includes(supplier.toLowerCase())) {
-      setSupplierFilter(supplier.toLowerCase() as 'sumistore' | 'canboso');
+    } else {
+      setStatusFilter('ALL');
     }
-    setSearch(params.get('search') ?? '');
+
+    const sort = params.get('sort');
+    if (
+      sort &&
+      ['default', 'price_desc', 'price_asc', 'profit_desc', 'stock_desc'].includes(sort)
+    ) {
+      setSortField(sort as SortField);
+    } else {
+      setSortField('default');
+    }
+
+    const p = parseInt(params.get('page') || '1', 10);
+    setPage(Number.isSafeInteger(p) && p > 0 ? p : 1);
   }, []);
 
-  const syncAbortRef = useRef<AbortController | null>(null);
-  const syncStartingRef = useRef(false);
-  const syncToastRef = useRef<string | null>(null);
-  const hasLoadedProductsRef = useRef(false);
-  const queryKey = JSON.stringify([debouncedSearch, selectedCategory, statusFilter, supplierFilter, sortField]);
-  const previousQueryRef = useRef(queryKey);
+  // Listen to popstate (browser back/forward)
+  useEffect(() => {
+    const handlePopState = () => {
+      readStateFromUrl();
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [readStateFromUrl]);
+
+  // Read URL once on mount
+  useEffect(() => {
+    readStateFromUrl();
+    isInitializedRef.current = true;
+  }, [readStateFromUrl]);
+
+  // Synchronize state changes to URL
+  useEffect(() => {
+    if (!isInitializedRef.current || typeof window === 'undefined') return;
+
+    const params = new URLSearchParams();
+    if (supplierFilter !== 'ALL') params.set('supplier', supplierFilter);
+    if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
+    if (selectedCategory !== 'ALL') params.set('category', selectedCategory);
+    if (statusFilter !== 'ALL') params.set('status', statusFilter);
+    if (sortField !== 'default') params.set('sort', sortField);
+    if (page > 1) params.set('page', String(page));
+
+    const newQuery = params.toString();
+    const newUrl = window.location.pathname + (newQuery ? `?${newQuery}` : '');
+    const currentUrl = window.location.pathname + window.location.search;
+
+    if (currentUrl !== newUrl) {
+      window.history.pushState(null, '', newUrl);
+    }
+  }, [supplierFilter, debouncedSearch, selectedCategory, statusFilter, sortField, page]);
+
+  // Load categories only when supplierFilter changes
+  useEffect(() => {
+    const controller = new AbortController();
+    const supplierParam = supplierFilter === 'ALL' ? undefined : supplierFilter;
+    dataProvider
+      .getCatalogCategories(supplierParam ? { supplierId: supplierParam } : undefined, {
+        signal: controller.signal,
+      })
+      .then((cats) => {
+        if (controller.signal.aborted) return;
+        setCategoriesList(cats);
+        // If current selected category is not in the new category list, reset to ALL
+        if (selectedCategory !== 'ALL' && !cats.some((c) => c.id === selectedCategory)) {
+          setSelectedCategory('ALL');
+        }
+      })
+      .catch((err) => {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        handleAuthError(err);
+        setMetadataError('Không thể tải danh mục phân loại. Tải lại trang để thử lại.');
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [dataProvider, supplierFilter, handleAuthError, selectedCategory]);
+
+  // Refresh supplier health
+  const refreshHealth = useCallback(
+    async (targetSupplier?: 'ALL' | 'sumistore' | 'canboso', signal?: AbortSignal) => {
+      const scope = targetSupplier || supplierFilter;
+      try {
+        if (scope === 'sumistore') {
+          const h = await dataProvider.getCatalogSupplierHealth('sumistore', { signal });
+          if (signal?.aborted) return;
+          setSupplierHealthMap((prev) => ({ ...prev, sumistore: h }));
+          setSyncInfo((prev) => ({
+            ...prev,
+            lastSyncedAt: h.fetchedAt,
+            status: h.errorCode
+              ? 'failed'
+              : h.freshness === 'STALE'
+              ? 'stale'
+              : h.freshness === 'FRESH'
+              ? 'success'
+              : 'idle',
+            message: h.errorCode
+              ? `Lỗi: ${h.errorCode}`
+              : h.fetchedAt
+              ? `Đồng bộ lúc: ${formatDateTimeVi(h.fetchedAt)}`
+              : 'Chưa có bản ghi đồng bộ.',
+          }));
+        } else if (scope === 'canboso') {
+          const h = await dataProvider.getCatalogSupplierHealth('canboso', { signal });
+          if (signal?.aborted) return;
+          setSupplierHealthMap((prev) => ({ ...prev, canboso: h }));
+          setSyncInfo((prev) => ({
+            ...prev,
+            lastSyncedAt: h.fetchedAt,
+            status: h.errorCode
+              ? 'failed'
+              : h.freshness === 'STALE'
+              ? 'stale'
+              : h.freshness === 'FRESH'
+              ? 'success'
+              : 'idle',
+            message: h.errorCode
+              ? `Lỗi: ${h.errorCode}`
+              : h.fetchedAt
+              ? `Đồng bộ lúc: ${formatDateTimeVi(h.fetchedAt)}`
+              : 'Chưa có bản ghi đồng bộ.',
+          }));
+        } else {
+          // ALL
+          const [sRes, cRes] = await Promise.allSettled([
+            dataProvider.getCatalogSupplierHealth('sumistore', { signal }),
+            dataProvider.getCatalogSupplierHealth('canboso', { signal }),
+          ]);
+          if (signal?.aborted) return;
+          const sHealth = sRes.status === 'fulfilled' ? sRes.value : null;
+          const cHealth = cRes.status === 'fulfilled' ? cRes.value : null;
+          setSupplierHealthMap({ sumistore: sHealth, canboso: cHealth });
+
+          const latestDate = [sHealth?.fetchedAt, cHealth?.fetchedAt]
+            .filter((d): d is string => Boolean(d))
+            .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+
+          const hasError = sHealth?.errorCode || cHealth?.errorCode;
+          const isStale = sHealth?.freshness === 'STALE' || cHealth?.freshness === 'STALE';
+          const isFresh = sHealth?.freshness === 'FRESH' && cHealth?.freshness === 'FRESH';
+
+          setSyncInfo((prev) => ({
+            ...prev,
+            lastSyncedAt: latestDate,
+            status: hasError ? 'failed' : isStale ? 'stale' : isFresh ? 'success' : 'idle',
+            message: latestDate
+              ? `Đồng bộ gần nhất: ${formatDateTimeVi(latestDate)}`
+              : 'Chưa có bản ghi đồng bộ.',
+          }));
+        }
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        handleAuthError(err);
+      }
+    },
+    [dataProvider, supplierFilter, handleAuthError],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    refreshHealth(supplierFilter, controller.signal);
+    return () => {
+      controller.abort();
+    };
+  }, [refreshHealth, supplierFilter]);
+
+  // Product stats depend only on scope: supplierFilter, debouncedSearch, selectedCategory (NO status)
+  const refreshProductStats = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const stats = await dataProvider.getCatalogProductStats(
+          {
+            supplierId: supplierFilter === 'ALL' ? undefined : supplierFilter,
+            search: debouncedSearch.trim() || undefined,
+            categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
+          },
+          { signal },
+        );
+        if (signal?.aborted) return stats;
+        setProductStats(stats);
+        return stats;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return null;
+        if (handleAuthError(err)) return null;
+        throw err;
+      }
+    },
+    [dataProvider, supplierFilter, debouncedSearch, selectedCategory, handleAuthError],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    refreshProductStats(controller.signal).catch(() => {});
+    return () => {
+      controller.abort();
+    };
+  }, [refreshProductStats]);
 
   // Load products from data provider
   const fetchProducts = useCallback(
     async (signal?: AbortSignal) => {
+      const currentSeq = ++activeRequestSeqRef.current;
+      fetchProductsAbortRef.current?.abort();
+      const controller = new AbortController();
+      fetchProductsAbortRef.current = controller;
+
+      if (signal) {
+        signal.addEventListener('abort', () => controller.abort());
+      }
+
       if (!hasLoadedProductsRef.current) {
         setViewMode('LOADING');
       } else {
         setIsTableLoading(true);
       }
+
       try {
         const res = await dataProvider.getCatalogProducts(
           {
@@ -166,11 +395,12 @@ export default function ProductsPage() {
             categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
             status: statusFilter === 'ALL' ? undefined : statusFilter,
             sort: sortField,
+            supplierId: supplierFilter === 'ALL' ? undefined : supplierFilter,
           },
-          { signal },
+          { signal: controller.signal },
         );
 
-        if (signal?.aborted) return;
+        if (controller.signal.aborted || currentSeq !== activeRequestSeqRef.current) return;
 
         // Transform CatalogProductDto to AdminProduct
         const mapped = res.items.map(productView);
@@ -185,7 +415,8 @@ export default function ProductsPage() {
           res.total === 0 &&
           !debouncedSearch &&
           selectedCategory === 'ALL' &&
-          statusFilter === 'ALL'
+          statusFilter === 'ALL' &&
+          supplierFilter === 'ALL'
         ) {
           setViewMode('EMPTY');
         } else {
@@ -194,6 +425,7 @@ export default function ProductsPage() {
         return true;
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') return;
+        if (currentSeq !== activeRequestSeqRef.current) return;
         if (handleAuthError(err)) return;
         setIsTableLoading(false);
         setProductsError(friendlyError(err));
@@ -209,110 +441,64 @@ export default function ProductsPage() {
       selectedCategory,
       statusFilter,
       sortField,
+      supplierFilter,
       handleAuthError,
     ],
   );
 
-  const currentFetchProducts = useRef(fetchProducts);
-  currentFetchProducts.current = fetchProducts;
-
-  const refreshProductStats = useCallback(
-    async (signal?: AbortSignal) => {
-      const stats = await dataProvider.getCatalogProductStats({ signal });
-      if (signal?.aborted) return stats;
-      setProductStats(stats);
-      setSyncInfo((prev) => ({
-        ...prev,
-        totalItems: stats.total,
-        activeItems: stats.active,
-        outOfStockItems: stats.outOfStock,
-        attentionItems: stats.attention,
-      }));
-      return stats;
-    },
-    [dataProvider],
-  );
+  // Trigger fetchProducts when query key changes
+  const queryKey = JSON.stringify([
+    page,
+    limit,
+    debouncedSearch.trim(),
+    selectedCategory,
+    statusFilter,
+    sortField,
+    supplierFilter,
+  ]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    Promise.all([
-      refreshProductStats(controller.signal),
-      dataProvider.getCatalogHealth({ signal: controller.signal }),
-    ])
-      .then(([, health]) => {
-        if (controller.signal.aborted) return;
-        setSyncInfo((prev) => ({
-          ...prev,
-          lastSyncedAt: health.lastSuccessfulSyncAt,
-          status:
-            health.latestRun?.status === 'FAILED'
-              ? 'failed'
-              : health.supplierHealth === 'DEGRADED'
-                ? 'stale'
-                : health.lastSuccessfulSyncAt
-                  ? 'success'
-                  : 'idle',
-        }));
-      })
-      .catch((err) => {
-        if (err instanceof Error && err.name === 'AbortError') return;
-        handleAuthError(err);
-        setMetadataError(
-          'Không thể tải thống kê hoặc trạng thái đồng bộ. Tải lại trang để thử lại.',
-        );
-      });
-    return () => controller.abort();
-  }, [refreshProductStats, handleAuthError, dataProvider]);
-
-  // Load categories once with cleanup
-  useEffect(() => {
-    const controller = new AbortController();
-    dataProvider
-      .getCatalogCategories({ signal: controller.signal })
-      .then((cats) => {
-        if (controller.signal.aborted) return;
-        setCategoriesList(cats);
-      })
-      .catch((err) => {
-        if (err instanceof Error && err.name === 'AbortError') return;
-        handleAuthError(err);
-        setMetadataError('Không thể tải danh mục phân loại. Tải lại trang để thử lại.');
-      });
-
-    return () => {
-      controller.abort();
-    };
-  }, [dataProvider, handleAuthError]);
-
-  // Reload products whenever query parameters change
-  useEffect(() => {
-    if (previousQueryRef.current !== queryKey) {
-      previousQueryRef.current = queryKey;
-      if (page !== 1) {
-        setPage(1);
-        return;
-      }
-    }
     const controller = new AbortController();
     fetchProducts(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [fetchProducts, queryKey, page]);
+  }, [fetchProducts, queryKey]);
 
-  // Cleanup polling timer on unmount
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       syncAbortRef.current?.abort();
-      if (syncToastRef.current) {
-        notifications.dismiss(syncToastRef.current);
-        notifications.warning(
-          'Đã dừng theo dõi đồng bộ',
-          'Tiến trình trên máy chủ có thể vẫn đang chạy. Hãy kiểm tra trạng thái khi quay lại.',
-        );
-      }
+      fetchProductsAbortRef.current?.abort();
     };
-  }, [notifications]);
+  }, []);
+
+  // Filter change handlers that reset page
+  const handleSupplierChange = (val: 'ALL' | 'sumistore' | 'canboso') => {
+    setSupplierFilter(val);
+    setSelectedCategory('ALL');
+    setPage(1);
+  };
+
+  const handleSearchChange = (val: string) => {
+    setSearch(val);
+    setPage(1);
+  };
+
+  const handleCategoryChange = (val: string) => {
+    setSelectedCategory(val);
+    setPage(1);
+  };
+
+  const handleStatusChange = (val: FilterTab) => {
+    setStatusFilter(val);
+    setPage(1);
+  };
+
+  const handleSortChange = (val: SortField) => {
+    setSortField(val);
+    setPage(1);
+  };
 
   // Derived KPI calculations
   const totalProducts = productStats?.total ?? null;
@@ -324,138 +510,254 @@ export default function ProductsPage() {
   // Categories list names
   const categoryNames = ['ALL', ...categoriesList.map((c) => c.name)];
 
-  // POST starts a job; only its terminal status confirms completion.
-  const handleTriggerSync = async (productId?: string) => {
-    if (syncStartingRef.current) return;
+  // POST /api/admin/catalog/suppliers/:supplierId/sync
+  const handleTriggerSync = async () => {
+    if (syncStartingRef.current || syncInfo.status === 'running') return;
     syncStartingRef.current = true;
-    if (productId) setCheckingStockId(productId);
+    setSyncInfo((prev) => ({ ...prev, status: 'running', message: 'Đang bắt đầu đồng bộ...' }));
+
     const controller = new AbortController();
     syncAbortRef.current = controller;
-    const toastId = notifications.pending('catalogSync', 'Đang bắt đầu đồng bộ danh mục.');
-    syncToastRef.current = toastId;
+
     const finish = () => {
       syncStartingRef.current = false;
-      setCheckingStockId(null);
-      syncToastRef.current = null;
+      syncAbortRef.current = null;
     };
-    const fail = (error: unknown, failedToastId = toastId) => {
-      finish();
-      if (controller.signal.aborted) {
-        notifications.dismiss(failedToastId);
-        return;
-      }
-      if (handleAuthError(error)) {
-        notifications.dismiss(failedToastId);
-        return;
-      }
-      setSyncInfo((prev) => ({
-        ...prev,
-        status: 'stale',
-        message: friendlyError(error, 'catalogSync'),
-      }));
-      notifications.error(error, 'catalogSync', failedToastId);
-    };
-    const beginPolling = (runId: string, activeToastId: string) => {
-      const poll = async () => {
-        try {
-          const run = await pollCatalogSyncRun({
-            signal: controller.signal,
-            read: (signal) => dataProvider.getCatalogSyncRun(runId, { signal }),
-            onProgress: (progress) => setSyncInfo((prev) => ({
-              ...prev,
-              status: 'running',
-              message: `Đã bắt đầu đồng bộ. Đang đọc trang ${progress.pages}, đã thấy ${progress.productsSeen} sản phẩm.`,
-            })),
-          });
-          if (controller.signal.aborted) return;
-          if (run.status !== 'SUCCEEDED') {
-            fail(new AdminApiError('', 422, 'SYNC_FAILED'), activeToastId);
-            return;
-          }
-          if (
-            !Number.isSafeInteger(run.productsWritten) ||
-            run.productsWritten < 0 ||
-            !run.completedAt
-          )
-            throw new AdminApiError('', 502, 'MALFORMED_RESPONSE');
-          const [loaded, stats] = await Promise.all([
-            currentFetchProducts.current(controller.signal),
-            refreshProductStats(controller.signal)
-              .then(() => true)
-              .catch(() => false),
-          ]);
-          if (controller.signal.aborted) return;
+
+    try {
+      if (supplierFilter === 'canboso') {
+        // CanBoSo only
+        const health = supplierHealthMap.canboso;
+        if (health?.refreshAvailableAt && Date.parse(health.refreshAvailableAt) > Date.now()) {
+          const waitSec = Math.ceil((Date.parse(health.refreshAvailableAt) - Date.now()) / 1000);
+          notifications.info('CanBoSo đang trong thời gian chờ', `Vui lòng thử lại sau ${waitSec} giây.`);
           finish();
-          void refreshBadges({ force: true });
+          setSyncInfo((prev) => ({ ...prev, status: 'idle' }));
+          return;
+        }
+
+        const toastId = notifications.pending('catalogSync', 'Đang đồng bộ danh mục CanBoSo...');
+        try {
+          await dataProvider.syncCatalogSupplier('canboso', { signal: controller.signal });
+          notifications.success('catalogSync', 'Đã cập nhật danh mục CanBoSo từ nguồn hàng.', toastId);
           setSyncInfo((prev) => ({
             ...prev,
             status: 'success',
-            lastSyncedAt: run.completedAt,
-            message: `Đồng bộ hoàn tất: ${run.productsWritten} sản phẩm đã cập nhật.`,
+            lastSyncedAt: new Date().toISOString(),
+            message: 'Đồng bộ CanBoSo hoàn tất.',
           }));
-          if (loaded && stats)
-            notifications.success(
-              'catalogSync',
-              `${run.productsWritten} sản phẩm đã được cập nhật.`,
-              activeToastId,
-            );
-          else {
-            notifications.dismiss(activeToastId);
-            notifications.warning(
-              'Đồng bộ đã hoàn tất',
-              'Chưa tải lại được đầy đủ dữ liệu màn hình. Hãy tải lại trang để kiểm tra.',
-            );
-            setMetadataError('Đã đồng bộ nhưng chưa tải lại được đầy đủ dữ liệu.');
-          }
-        } catch (error) {
-          fail(error, activeToastId);
+          await Promise.allSettled([
+            fetchProducts(controller.signal),
+            refreshProductStats(controller.signal),
+            refreshHealth('canboso', controller.signal),
+          ]);
+          void refreshBadges({ force: true });
+        } catch (err: unknown) {
+          notifications.error(err, 'catalogSync', toastId);
+          setSyncInfo((prev) => ({
+            ...prev,
+            status: 'failed',
+            message: friendlyError(err, 'catalogSync'),
+          }));
+        } finally {
+          finish();
         }
-      };
-      void poll();
-    };
-    setSyncInfo((prev) => ({ ...prev, status: 'running' }));
-    try {
-      const target = productId ? await dataProvider.getCatalogProduct(productId, { signal: controller.signal }) : null;
-      const started = await dataProvider.triggerCatalogSync(
-        target ? { kind: 'PRODUCT', productId: target.supplier.externalId } : { kind: 'FULL' },
-        { signal: controller.signal },
-      );
-      if (!started.id || started.status !== 'RUNNING')
-        throw new AdminApiError('', 502, 'MALFORMED_RESPONSE');
-      beginPolling(started.id, toastId);
-    } catch (error) {
-      // A scheduled sync can win the database lock in the small window between
-      // the click and the POST. Adopt that run instead of showing a terminal error.
-      if (error instanceof AdminConflictError && error.code === 'SYNC_ALREADY_RUNNING') {
+      } else if (supplierFilter === 'sumistore') {
+        // SumiStore only
+        const health = supplierHealthMap.sumistore;
+        if (health?.refreshAvailableAt && Date.parse(health.refreshAvailableAt) > Date.now()) {
+          const waitSec = Math.ceil((Date.parse(health.refreshAvailableAt) - Date.now()) / 1000);
+          notifications.info('SumiStore đang trong thời gian chờ', `Vui lòng thử lại sau ${waitSec} giây.`);
+          finish();
+          setSyncInfo((prev) => ({ ...prev, status: 'idle' }));
+          return;
+        }
+
+        const toastId = notifications.pending('catalogSync', 'Đang bắt đầu đồng bộ danh mục SumiStore...');
         try {
-          const activeRun = (await dataProvider.getCatalogSyncRuns({ signal: controller.signal }))
-            .find((run) => run.status === 'RUNNING');
-          if (activeRun) {
-            notifications.dismiss(toastId);
-            const followToastId = notifications.pending(
-              'catalogSync',
-              'Đang theo dõi tiến trình đồng bộ hiện có.',
-            );
-            syncToastRef.current = followToastId;
+          const res = await dataProvider.syncCatalogSupplier('sumistore', { signal: controller.signal });
+          if (res.mode === 'RUN') {
             setSyncInfo((prev) => ({
               ...prev,
               status: 'running',
-              message: 'Đang theo dõi tiến trình đồng bộ hiện có.',
+              message: 'Đang đồng bộ dữ liệu SumiStore...',
             }));
-            beginPolling(activeRun.id, followToastId);
-            return;
+            const run = await pollCatalogSyncRun({
+              signal: controller.signal,
+              read: (signal) => dataProvider.getCatalogSyncRun(res.id, { signal }),
+              onProgress: (p) =>
+                setSyncInfo((prev) => ({
+                  ...prev,
+                  status: 'running',
+                  message: `Đang đồng bộ SumiStore... Trang ${p.pages}, ${p.productsSeen} sản phẩm.`,
+                })),
+            });
+            if (run.status === 'SUCCEEDED') {
+              notifications.success(
+                'catalogSync',
+                `${run.productsWritten} sản phẩm SumiStore đã được cập nhật.`,
+                toastId,
+              );
+              setSyncInfo((prev) => ({
+                ...prev,
+                status: 'success',
+                lastSyncedAt: run.completedAt,
+                message: `Đồng bộ SumiStore hoàn tất: ${run.productsWritten} sản phẩm đã cập nhật.`,
+              }));
+              await Promise.allSettled([
+                fetchProducts(controller.signal),
+                refreshProductStats(controller.signal),
+                refreshHealth('sumistore', controller.signal),
+              ]);
+              void refreshBadges({ force: true });
+            } else {
+              throw new AdminApiError('', 422, 'SYNC_FAILED');
+            }
           }
-        } catch (adoptError) {
-          fail(adoptError);
-          return;
+        } catch (err: unknown) {
+          notifications.error(err, 'catalogSync', toastId);
+          setSyncInfo((prev) => ({
+            ...prev,
+            status: 'failed',
+            message: friendlyError(err, 'catalogSync'),
+          }));
+        } finally {
+          finish();
         }
+      } else {
+        // ALL suppliers: trigger both independently
+        const toastId = notifications.pending('catalogSync', 'Đang đồng bộ tất cả nguồn hàng (SumiStore & CanBoSo)...');
+        let canbosoOk = false;
+        let sumistoreOk = false;
+        const errors: string[] = [];
+
+        // 1. CanBoSo
+        try {
+          await dataProvider.syncCatalogSupplier('canboso', { signal: controller.signal });
+          canbosoOk = true;
+        } catch (cErr) {
+          errors.push(`CanBoSo: ${friendlyError(cErr, 'catalogSync')}`);
+        }
+
+        // 2. SumiStore
+        try {
+          const res = await dataProvider.syncCatalogSupplier('sumistore', { signal: controller.signal });
+          if (res.mode === 'RUN') {
+            const run = await pollCatalogSyncRun({
+              signal: controller.signal,
+              read: (signal) => dataProvider.getCatalogSyncRun(res.id, { signal }),
+              onProgress: (p) =>
+                setSyncInfo((prev) => ({
+                  ...prev,
+                  status: 'running',
+                  message: `Đang đồng bộ SumiStore... Trang ${p.pages}, ${p.productsSeen} sản phẩm.`,
+                })),
+            });
+            if (run.status === 'SUCCEEDED') {
+              sumistoreOk = true;
+            } else {
+              errors.push('SumiStore: Tiến trình đồng bộ thất bại');
+            }
+          }
+        } catch (sErr) {
+          errors.push(`SumiStore: ${friendlyError(sErr, 'catalogSync')}`);
+        }
+
+        finish();
+
+        if (canbosoOk && sumistoreOk) {
+          notifications.success('catalogSync', 'Đã đồng bộ thành công cả SumiStore và CanBoSo.', toastId);
+          setSyncInfo((prev) => ({
+            ...prev,
+            status: 'success',
+            lastSyncedAt: new Date().toISOString(),
+            message: 'Đồng bộ toàn bộ nguồn hàng thành công.',
+          }));
+        } else if (canbosoOk || sumistoreOk) {
+          notifications.warning(
+            'Đồng bộ hoàn tất một phần',
+            `Thành công: ${canbosoOk ? 'CanBoSo' : 'SumiStore'}. Lỗi: ${errors.join('; ')}`,
+          );
+          setSyncInfo((prev) => ({
+            ...prev,
+            status: 'stale',
+            lastSyncedAt: new Date().toISOString(),
+            message: `Một số nguồn gặp lỗi: ${errors.join('; ')}`,
+          }));
+        } else {
+          notifications.error(new Error(errors.join('; ')), 'catalogSync', toastId);
+          setSyncInfo((prev) => ({
+            ...prev,
+            status: 'failed',
+            message: errors.join('; '),
+          }));
+        }
+
+        await Promise.allSettled([
+          fetchProducts(controller.signal),
+          refreshProductStats(controller.signal),
+          refreshHealth('ALL', controller.signal),
+        ]);
+        void refreshBadges({ force: true });
       }
-      fail(error);
+    } finally {
+      finish();
     }
   };
 
-  // Check supplier stock for a single product (P15)
-  const handleCheckStock = (productId: string) => handleTriggerSync(productId);
+  // Check supplier stock for a single product without routing CanBoSo to SumiStore legacy sync
+  const handleCheckStock = async (productId: string) => {
+    const product = products.find((p) => p.id === productId);
+    if (!product || checkingStockId === productId) return;
+
+    const supplierId = (product.supplierId || product.supplier?.id || 'sumistore').toLowerCase();
+    setCheckingStockId(productId);
+    const controller = new AbortController();
+
+    try {
+      if (supplierId === 'canboso') {
+        // CanBoSo is snapshot-based
+        await dataProvider.syncCatalogSupplier('canboso', { signal: controller.signal });
+        notifications.info('Đã kiểm tra tồn kho CanBoSo', 'Dữ liệu tồn kho CanBoSo đã được làm mới.');
+        await Promise.allSettled([
+          fetchProducts(controller.signal),
+          refreshProductStats(controller.signal),
+          refreshHealth('canboso', controller.signal),
+        ]);
+      } else {
+        // SumiStore
+        if (!product.supplier?.externalId) {
+          notifications.info('Chưa có mã nguồn', 'Sản phẩm chưa có mã định danh từ nguồn hàng.');
+          return;
+        }
+        const started = await dataProvider.triggerCatalogSync(
+          { kind: 'PRODUCT', productId: product.supplier.externalId },
+          { signal: controller.signal },
+        );
+        if (started.id && started.status === 'RUNNING') {
+          const run = await pollCatalogSyncRun({
+            signal: controller.signal,
+            read: (signal) => dataProvider.getCatalogSyncRun(started.id, { signal }),
+            onProgress: () => {},
+          });
+          if (run.status === 'SUCCEEDED') {
+            notifications.info('Đã kiểm tra tồn kho SumiStore', 'Dữ liệu tồn kho sản phẩm đã được cập nhật.');
+            await Promise.allSettled([
+              fetchProducts(controller.signal),
+              refreshProductStats(controller.signal),
+              refreshHealth('sumistore', controller.signal),
+            ]);
+          }
+        }
+      }
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        notifications.error(err, 'stockCheck');
+      }
+    } finally {
+      setCheckingStockId(null);
+    }
+  };
 
   // Toggle status
   const handleToggleStatus = async (productId: string) => {
@@ -580,15 +882,7 @@ export default function ProductsPage() {
     openEditDrawer(product);
   };
 
-  // Filtered & Sorted products list
-  const filteredProducts = React.useMemo(() => {
-    if (supplierFilter === 'ALL') return products;
-    return products.filter((p) => {
-      const sId = (p.supplierId || p.supplier?.id || 'sumistore').toLowerCase();
-      return sId === supplierFilter;
-    });
-  }, [products, supplierFilter]);
-  const sortedProducts = filteredProducts;
+  const sortedProducts = products;
 
   const syncMeta = SYNC_STATE_META[syncInfo.status];
   const totalPages = Math.ceil(totalCount / limit) || 1;
@@ -612,16 +906,34 @@ export default function ProductsPage() {
           }
           badge={
             <StatusBadge
-              tone={inferBadgeToneFromClasses(syncMeta.badgeClass)}
+              tone={
+                syncInfo.status === 'running'
+                  ? 'info'
+                  : syncInfo.status === 'failed'
+                  ? 'danger'
+                  : syncInfo.status === 'stale'
+                  ? 'warning'
+                  : syncInfo.status === 'success'
+                  ? 'success'
+                  : 'neutral'
+              }
               dot={syncInfo.status !== 'running'}
               icon={
                 syncInfo.status === 'running' ? (
                   <RefreshCw className="w-3 h-3 animate-spin" />
                 ) : undefined
               }
-              title={syncMeta.description}
+              title={syncInfo.message || syncMeta.description}
             >
-              {syncMeta.label}
+              {syncInfo.status === 'running'
+                ? 'Đang đồng bộ...'
+                : syncInfo.status === 'failed'
+                ? 'Lỗi đồng bộ'
+                : syncInfo.status === 'stale'
+                ? 'Dữ liệu cũ'
+                : syncInfo.status === 'success'
+                ? 'Đã đồng bộ'
+                : 'Chờ đồng bộ'}
             </StatusBadge>
           }
           actions={
@@ -631,6 +943,7 @@ export default function ProductsPage() {
                 onClick={() => {
                   fetchProducts();
                   refreshProductStats();
+                  refreshHealth();
                   void refreshBadges({ force: true });
                 }}
                 disabled={isTableLoading}
@@ -718,14 +1031,14 @@ export default function ProductsPage() {
                   <input
                     type="text"
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => handleSearchChange(e.target.value)}
                     placeholder="Tìm theo tên sản phẩm, gói dịch vụ..."
                     className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-brand-500 transition-colors"
                   />
                   {search && (
                     <button
                       type="button"
-                      onClick={() => setSearch('')}
+                      onClick={() => handleSearchChange('')}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
                     >
                       Xóa
@@ -740,10 +1053,13 @@ export default function ProductsPage() {
                   </span>
                   <select
                     value={selectedCategory}
-                    onChange={(e) => setSelectedCategory(e.target.value)}
-                    className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
+                    disabled={categoriesList.length === 0}
+                    onChange={(e) => handleCategoryChange(e.target.value)}
+                    className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <option value="ALL">Tất cả danh mục ({categoryNames.length - 1})</option>
+                    <option value="ALL">
+                      {categoriesList.length === 0 ? 'Tất cả danh mục' : `Tất cả danh mục (${categoriesList.length})`}
+                    </option>
                     {categoriesList.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} ({c.productCount})
@@ -759,7 +1075,7 @@ export default function ProductsPage() {
                   </span>
                   <select
                     value={supplierFilter}
-                    onChange={(e) => setSupplierFilter(e.target.value as 'ALL' | 'sumistore' | 'canboso')}
+                    onChange={(e) => handleSupplierChange(e.target.value as 'ALL' | 'sumistore' | 'canboso')}
                     className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
                   >
                     <option value="ALL">Tất cả nguồn hàng</option>
@@ -775,7 +1091,7 @@ export default function ProductsPage() {
                   </span>
                   <select
                     value={sortField}
-                    onChange={(e) => setSortField(e.target.value as SortField)}
+                    onChange={(e) => handleSortChange(e.target.value as SortField)}
                     className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
                   >
                     <option value="default">Mặc định kho gốc</option>
@@ -845,7 +1161,7 @@ export default function ProductsPage() {
                     count={tab.count}
                     countTone={tab.countTone}
                     selected={statusFilter === tab.id}
-                    onClick={() => setStatusFilter(tab.id)}
+                    onClick={() => handleStatusChange(tab.id)}
                   />
                 ))}
               </div>
@@ -866,6 +1182,7 @@ export default function ProductsPage() {
                     setStatusFilter('ALL');
                     setSupplierFilter('ALL');
                     setSortField('default');
+                    setPage(1);
                   }}
                   className="text-brand-600 hover:underline text-xs font-medium"
                 >
