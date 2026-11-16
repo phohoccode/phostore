@@ -6,11 +6,13 @@ import {
 import {
   SupplierRegistry,
   SumistoreSupplierAdapter,
+  createCanbosoSupplierAdapter,
   type SumistoreClient,
 } from '@sumistore/sumistore';
 import type { AppEnv } from '@sumistore/config';
 import type { Pool, ClaimedJob } from '@sumistore/database';
 import { loadFulfillmentKeyring, fulfillmentKey, decryptUtf8 } from '@sumistore/security';
+import { CanbosoDatabaseQuota } from '@sumistore/catalog';
 
 /** Construction checks capabilities only. Never calls an external API at startup. */
 export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?: SumistoreClient) {
@@ -68,6 +70,15 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
   const supplierRegistry = new SupplierRegistry();
   const supplier = new SumistoreSupplierAdapter(client);
   supplierRegistry.register(supplier);
+  // CanBoSo is opt-in and remains disabled unless a separate go-live flag and
+  // a rotated server-side buyer key are supplied. No request is made here.
+  const canboso = createCanbosoSupplierAdapter({
+    buyerKey: env.CANBOSO_BUYER_API_KEY,
+    readOnlyEnabled: env.CANBOSO_READ_ONLY_ENABLED,
+    purchaseEnabled: env.CANBOSO_PURCHASE_ENABLED,
+    quotaStore: new CanbosoDatabaseQuota(pool),
+  });
+  supplierRegistry.register(canboso);
   const telegram = new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN);
   const engine = new FulfillmentEngine(pool, supplierRegistry, telegram, {
     enabled: true,

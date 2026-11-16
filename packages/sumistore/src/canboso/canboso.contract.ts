@@ -115,6 +115,8 @@ export function buildCanbosoPurchaseContract(
   if (product?.productType === 'upgrade_account' || product?.requirements?.customerAccounts) {
     if (!payload.customer_accounts && !(quantity === 1 && payload.customer_email))
       throw new CanbosoError('INVALID_INPUT');
+    if (quantity > 1 && !payload.customer_accounts)
+      throw new CanbosoError('INVALID_INPUT', 'canboso_customer_accounts_required');
   }
   if (product?.requirements?.customerEmail && !payload.customer_email)
     throw new CanbosoError('INVALID_INPUT');

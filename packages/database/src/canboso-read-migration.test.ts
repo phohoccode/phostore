@@ -2,7 +2,33 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { isolatedTestDatabase } from './testing.js';
 
-test('0049 creates disabled CanBoSo read namespace and blocks publication/binding', async () => {
+test('0050 rejects missing stock and products needing UI inputs before a payment-mode order can exist', async () => {
+  const db = await isolatedTestDatabase();
+  try {
+    await db.pool.query("UPDATE suppliers SET status='ENABLED' WHERE id='canboso'");
+    await db.pool.query('UPDATE canboso_purchase_control SET enabled=true');
+    const customer = (await db.pool.query('INSERT INTO customers DEFAULT VALUES RETURNING id')).rows[0]!.id;
+    for (const [externalId, type, stock, requirements, reason] of [
+      ['missing-stock', 'account', null, {}, 'CANBOSO_OFFER_NOT_PURCHASABLE'],
+      ['input-slot', 'slot', 10, {}, 'CANBOSO_PURCHASE_INPUT_UI_REQUIRED'],
+      ['input-upgrade', 'upgrade_account', 10, {}, 'CANBOSO_PURCHASE_INPUT_UI_REQUIRED'],
+      ['input-email', 'account', 10, { customerEmail: true }, 'CANBOSO_PURCHASE_INPUT_UI_REQUIRED'],
+      ['slot_chatgpt_business', 'account', 10, {}, 'CANBOSO_PURCHASE_INPUT_UI_REQUIRED'],
+    ] as const) {
+      const offer = (await db.pool.query(`INSERT INTO supplier_offers(supplier_id,external_product_id,enabled,product_type,
+        price_amount,price_currency,stock_count,stock_status,last_synced_at,metadata)
+        VALUES('canboso',$1,true,$2,1000,'VND',$3,'IN_STOCK',now(),$4) RETURNING id`,
+      [externalId, type, stock, JSON.stringify({ purchaseRequirements: requirements })])).rows[0]!.id;
+      await assert.rejects(db.pool.query(`INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd,
+        cost_price_snapshot_vnd,supplier_product_snapshot,supplier_id,supplier_offer_id,payment_mode)
+        VALUES('SSINPUTTEST',$1,1,2000,1000,$2,'canboso',$3,'TEST')`, [customer, externalId, offer]), new RegExp(reason));
+    }
+    assert.equal((await db.pool.query('SELECT count(*)::int n FROM orders')).rows[0]!.n, 0);
+    assert.equal((await db.pool.query('SELECT count(*)::int n FROM payment_intents')).rows[0]!.n, 0);
+  } finally { await db.close(); }
+});
+
+test('0049/0050 creates disabled CanBoSo namespace and blocks publication/binding', async () => {
   const db = await isolatedTestDatabase();
   try {
     assert.deepEqual(
@@ -67,7 +93,7 @@ test('0049 creates disabled CanBoSo read namespace and blocks publication/bindin
   }
 });
 
-test('0049 durably binds a purchase intent to one immutable key and payload fingerprint without dispatching purchases', async () => {
+test('0049/0050 durably binds a purchase intent and seals immutable input without dispatching purchases', async () => {
   const db = await isolatedTestDatabase();
   try {
     const customer = (await db.pool.query('INSERT INTO customers DEFAULT VALUES RETURNING id'))
@@ -155,6 +181,12 @@ test('0049 durably binds a purchase intent to one immutable key and payload fing
     );
     assert.equal((await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n, 0);
     assert.equal((await db.pool.query('SELECT count(*)::int n FROM fulfillments')).rows[0]!.n, 0);
+    assert.equal((await db.pool.query('SELECT enabled FROM canboso_purchase_control')).rows[0]!.enabled, false);
+    await db.pool.query(`UPDATE supplier_purchases SET input_ciphertext=$2,input_nonce=$3,input_auth_tag=$4,input_key_version='test_v1' WHERE id=$1`,
+      [persisted.id, Buffer.from('sealed-input'), Buffer.alloc(12), Buffer.alloc(16)]);
+    await assert.rejects(db.pool.query('UPDATE supplier_purchases SET input_ciphertext=$2 WHERE id=$1',
+      [persisted.id, Buffer.from('changed')]), /PURCHASE_INPUT_IMMUTABLE/);
+    await assert.rejects(db.pool.query("UPDATE orders SET supplier_purchase_snapshot='{}'::jsonb || jsonb_build_object('approved',true) WHERE id=$1", [persisted.order_id]), /SUPPLIER_TERMS_IMMUTABLE/);
   } finally {
     await db.close();
   }

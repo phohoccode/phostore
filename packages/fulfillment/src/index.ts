@@ -14,6 +14,7 @@ import {
   LEGACY_SUPPLIER_ID,
   SupplierError,
   supplierErrorCode,
+  canbosoPurchaseInputFingerprint,
 } from '@sumistore/sumistore';
 import {
   InterceptedTelegramTransport,
@@ -209,7 +210,7 @@ export class FulfillmentEngine {
         : '';
     const r = (
       await c.query(
-        `SELECT o.*,i.product_token,i.status intent_status,i.order_code,i.mode intent_mode,p.id payment_id,p.amount_vnd,p.status provider_status,p.currency,p.provider_transaction_id,p.provider_event_id,p.payos_payment_link_id,c.telegram_user_id FROM orders o JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL JOIN payments p ON p.id=i.payment_id AND p.order_id=o.id JOIN customers c ON c.id=o.customer_id ${authJoin} WHERE o.id=$1 FOR UPDATE OF o,i,p`,
+        `SELECT o.*,so.product_type AS supplier_product_type,so.metadata AS supplier_product_metadata,i.product_token,i.status intent_status,i.order_code,i.mode intent_mode,p.id payment_id,p.amount_vnd,p.status provider_status,p.currency,p.provider_transaction_id,p.provider_event_id,p.payos_payment_link_id,c.telegram_user_id FROM orders o LEFT JOIN supplier_offers so ON so.id=o.supplier_offer_id JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL JOIN payments p ON p.id=i.payment_id AND p.order_id=o.id JOIN customers c ON c.id=o.customer_id ${authJoin} WHERE o.id=$1 FOR UPDATE OF o,i,p`,
         [orderId],
       )
     ).rows[0];
@@ -299,6 +300,20 @@ export class FulfillmentEngine {
     this.providerFor(r.supplier_id);
     const supplier = (await c.query('SELECT status FROM suppliers WHERE id=$1', [r.supplier_id])).rows[0];
     if (supplier?.status !== 'ENABLED') throw new FulfillmentError('SUPPLIER_DISABLED');
+    if (r.supplier_id === 'canboso') {
+      const control = (await c.query('SELECT enabled FROM canboso_purchase_control WHERE singleton')).rows[0];
+      const terms = r.supplier_purchase_snapshot;
+      if (!control?.enabled || terms?.approved !== true || terms?.currency !== 'VND' ||
+          terms?.productType !== 'account' ||
+          Object.entries(terms?.purchaseRequirements ?? {}).some(([name, value]) =>
+            ['customerEmail', 'customerAccounts', 'slotMonths'].includes(name) && value === true))
+        throw new FulfillmentError('CANBOSO_INPUT_UI_NOT_READY');
+      const offer = (await c.query(
+        "SELECT enabled FROM supplier_offers WHERE id=$1 AND supplier_id='canboso' AND external_product_id=$2",
+        [r.supplier_offer_id, r.supplier_product_snapshot],
+      )).rows[0];
+      if (!offer?.enabled) throw new FulfillmentError('SUPPLIER_OFFER_DISABLED');
+    }
     return r;
   }
   async claimPurchase(job?: ClaimedJob): Promise<Claim | null> {
@@ -329,10 +344,38 @@ export class FulfillmentEngine {
         return null;
       }
       const ref = `${this.options.mode === 'LIVE' ? 'SS' : 'P05'}_${String(o.id).replaceAll('-', '')}`,
-        token = job?.leaseToken ?? randomUUID();
+        token = job?.leaseToken ?? randomUUID(),
+        // CanBoSo idempotency is generated once before the first POST and is
+        // persisted with the supplier intent. It is never regenerated on an
+        // ambiguous outcome; legacy SumiStore keeps its existing identity.
+        idempotencyKey = o.supplier_id === 'canboso' ? `cb_${randomUUID().replaceAll('-', '')}` : null;
+      const requirements = o.supplier_id === 'canboso'
+        ? o.supplier_purchase_snapshot?.purchaseRequirements
+        : undefined;
+      const input: PurchaseInput = {
+        productId: o.supplier_product_snapshot,
+        quantity: o.quantity,
+        partnerRef: ref,
+        unitCostVnd: Number(o.cost_price_snapshot_vnd),
+        ...(o.supplier_id === 'canboso' && o.supplier_purchase_snapshot?.productType
+          ? { productType: String(o.supplier_purchase_snapshot.productType) }
+          : {}),
+        ...(requirements && typeof requirements === 'object' ? { purchaseRequirements: requirements } : {}),
+        ...(idempotencyKey ? { idempotencyKey } : {}),
+      };
+      const requestFingerprint =
+        o.supplier_id === 'canboso'
+          ? canbosoPurchaseInputFingerprint(input)
+          : digest(JSON.stringify({
+              supplierId: o.supplier_id,
+              productId: o.supplier_product_snapshot,
+              quantity: o.quantity,
+              partnerRef: ref,
+              unitCostVnd: Number(o.cost_price_snapshot_vnd),
+            }));
       const p = (
         await c.query(
-          `INSERT INTO supplier_purchases(order_id,supplier_product_id,partner_ref,state,quantity,mode,product_title_snapshot,unit_price_snapshot_vnd,total_estimate_vnd,customer_owner_snapshot,attempt_count,lease_generation,lease_token,lease_expires_at,started_at,supplier_id,request_fingerprint) VALUES($1,$2,$3,'QUEUED',$4,$5,$6,$7,$8,$9,1,1,$10,now()+make_interval(secs=>$11),now(),$12,$13) RETURNING id`,
+          `INSERT INTO supplier_purchases(order_id,supplier_product_id,partner_ref,state,quantity,mode,product_title_snapshot,unit_price_snapshot_vnd,total_estimate_vnd,customer_owner_snapshot,attempt_count,lease_generation,lease_token,lease_expires_at,started_at,supplier_id,operation_key,idempotency_key,request_fingerprint) VALUES($1,$2,$3,'QUEUED',$4,$5,$6,$7,$8,$9,1,1,$10,now()+make_interval(secs=>$11),now(),$12,$13,$14,$15) RETURNING id`,
           [
             o.id,
             o.supplier_product_snapshot,
@@ -346,19 +389,40 @@ export class FulfillmentEngine {
             token,
             this.options.leaseSeconds ?? 60,
             o.supplier_id,
-            digest(JSON.stringify({supplierId: o.supplier_id, productId: o.supplier_product_snapshot, quantity: o.quantity, partnerRef: ref, unitCostVnd: Number(o.cost_price_snapshot_vnd)})),
+            `purchase:${o.id}`,
+            idempotencyKey,
+            requestFingerprint,
           ],
         )
       ).rows[0]!;
+      if (o.supplier_id === 'canboso') {
+        const sealed = encryptUtf8(
+          JSON.stringify({
+            productId: input.productId,
+            quantity: input.quantity,
+            ...(input.productType ? { productType: input.productType } : {}),
+            ...(input.customerEmail ? { customerEmail: input.customerEmail } : {}),
+            ...(input.customerAccounts ? { customerAccounts: input.customerAccounts } : {}),
+            ...(input.slotMonths ? { slotMonths: input.slotMonths } : {}),
+          }),
+          this.options.keyring[this.options.currentKeyVersion]!,
+          this.options.currentKeyVersion,
+          `${o.id}:${o.owner_telegram_snapshot}`,
+        );
+        await c.query(
+          'UPDATE supplier_purchases SET input_ciphertext=$2,input_nonce=$3,input_auth_tag=$4,input_key_version=$5 WHERE id=$1',
+          [
+            p.id,
+            Buffer.from(sealed.ciphertext, 'base64'),
+            Buffer.from(sealed.nonce, 'base64'),
+            Buffer.from(sealed.authTag, 'base64'),
+            sealed.keyVersion,
+          ],
+        );
+      }
       await c.query("UPDATE orders SET purchase_state='QUEUED' WHERE id=$1", [o.id]);
       await c.query("UPDATE orders SET purchase_state='PURCHASING' WHERE id=$1", [o.id]);
       await c.query("UPDATE supplier_purchases SET state='PURCHASING' WHERE id=$1", [p.id]);
-      const input: PurchaseInput = {
-        productId: o.supplier_product_snapshot,
-        quantity: o.quantity,
-        partnerRef: ref,
-        unitCostVnd: Number(o.cost_price_snapshot_vnd),
-      };
       const attempt = (
         await c.query(
           "INSERT INTO purchase_attempts(supplier_purchase_id,attempt_no,outcome,request_fingerprint) VALUES($1,1,'STARTED',$2) RETURNING id",
@@ -422,6 +486,10 @@ export class FulfillmentEngine {
     )
       throw new FulfillmentError('CLAIM_BINDING_MISMATCH');
     if (j.kind === 'PURCHASE') {
+      if (claim.supplierId === 'canboso' && (
+        identity.idempotency_key !== claim.input.idempotencyKey ||
+        identity.request_fingerprint !== canbosoPurchaseInputFingerprint(claim.input)
+      )) throw new FulfillmentError('SUPPLIER_PAYLOAD_CONFLICT');
       if (
         !(
           await c.query('SELECT 1 FROM purchase_attempts WHERE id=$1 AND supplier_purchase_id=$2', [

@@ -299,7 +299,7 @@ async function drain() {
 test('P01 source binding is immutable and a forged claim cannot dispatch to another supplier', async () => {
   const fixture = await isolatedLivePaidFixture(db.pool, 1);
   const r = await runtime();
-  assert.deepEqual(r.supplierRegistry.ids(), ['sumistore']);
+  assert.deepEqual(r.supplierRegistry.ids(), ['sumistore', 'canboso']);
   const claim = await r.engine.claimPurchase();
   assert.ok(claim);
   assert.equal(claim.supplierId, 'sumistore');

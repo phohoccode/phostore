@@ -123,6 +123,32 @@ export class CanbosoReadClient {
       !/^(replace_me|placeholder|<)/i.test(this.options.buyerKey)
     );
   }
+  /** Internal adapter bridge; never logs or serializes the returned secret. */
+  get buyerKey(): string {
+    return this.options.buyerKey ?? '';
+  }
+  get purchaseConfigured(): boolean {
+    return !!this.options.buyerKey && !/^(replace_me|placeholder|<)/i.test(this.options.buyerKey);
+  }
+  get fetchImpl(): CanbosoFetch | undefined {
+    return this.options.fetchImpl;
+  }
+  get requestTimeoutMs(): number {
+    return this.timeoutMs;
+  }
+  get requestMaxBodyBytes(): number {
+    return this.maxBodyBytes;
+  }
+  runQuota<T>(call: () => Promise<T>, signal: AbortSignal): Promise<T> {
+    if (this.authBlocked) return Promise.reject(this.authBlocked);
+    return (this.options.governor ?? processGovernor).run(async () => {
+      await this.options.quotaStore?.reserve(signal);
+      return call();
+    }, signal);
+  }
+  async penalizeQuota(milliseconds: number): Promise<void> {
+    await this.options.quotaStore?.penalize(milliseconds);
+  }
   private async body(response: Response): Promise<unknown> {
     if (
       !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') ?? '') ||

@@ -65,7 +65,23 @@ export type SupplierOrderMetadata = Readonly<{
   deliveredAt: string | null;
 }>;
 export type SupplierPurchaseRequest = { productId: string; quantity: number; partnerRef: string };
-export type PurchaseInput = SupplierPurchaseRequest & { unitCostVnd: number };
+/** Supplier-specific fields are optional so legacy SumiStore callers keep the same payload. */
+export type PurchaseInput = SupplierPurchaseRequest & {
+  unitCostVnd: number;
+  productType?: string;
+  customerEmail?: string;
+  customerAccounts?: readonly string[];
+  slotMonths?: number;
+  purchaseRequirements?: Readonly<{
+    customerEmail?: boolean;
+    customerAccounts?: boolean;
+    slotMonths?: boolean;
+    quantityFixed?: number;
+    allowedMonths?: readonly number[];
+  }>;
+  /** Durable CanBoSo identity; never logged or generated again after dispatch. */
+  idempotencyKey?: string;
+};
 export type PurchaseResult =
   | { kind: 'CONFIRMED'; httpStatus: 200 | 201; supplierOrderCode: string; items: string[] }
   | {

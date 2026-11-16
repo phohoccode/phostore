@@ -13,6 +13,7 @@ import {
 } from '../core/supplier.types.js';
 import { CanbosoReadClient } from './canboso.client.js';
 import { CanbosoError } from './canboso.errors.js';
+import { CanbosoPurchaseProvider } from './canboso.purchase.js';
 
 export const CANBOSO_CAPABILITIES = {
   pagination: false,
@@ -29,10 +30,22 @@ export class CanbosoSupplierAdapter implements RegisteredSupplierAdapter {
   readonly contractVersion = SUPPLIER_CONTRACT_VERSION;
   readonly id = 'canboso' as const;
   get status() {
-    return this.client.configured ? ('enabled' as const) : ('disabled' as const);
+    return this.client.configured || this.purchaseProvider ? ('enabled' as const) : ('disabled' as const);
   }
   readonly capabilities = CANBOSO_CAPABILITIES;
-  constructor(readonly client: CanbosoReadClient) {}
+  readonly purchaseProvider?: CanbosoPurchaseProvider;
+  constructor(readonly client: CanbosoReadClient, purchaseEnabled = false) {
+    if (purchaseEnabled && client.purchaseConfigured)
+      this.purchaseProvider = new CanbosoPurchaseProvider({
+        buyerKey: client.buyerKey,
+        enabled: true,
+        timeoutMs: client.requestTimeoutMs,
+        maxBodyBytes: client.requestMaxBodyBytes,
+        run: (call, signal) => client.runQuota(call, signal),
+        penalize: milliseconds => client.penalizeQuota(milliseconds),
+        ...(client.fetchImpl ? { fetchImpl: client.fetchImpl } : {}),
+      });
+  }
   private mapProduct(product: SupplierOfferSnapshot): CatalogProduct {
     const v =
       product.price.currency === 'VND' && !product.price.amount.includes('.')
@@ -100,7 +113,8 @@ export class CanbosoSupplierAdapter implements RegisteredSupplierAdapter {
 }
 
 export function createCanbosoSupplierAdapter(
-  options: ConstructorParameters<typeof CanbosoReadClient>[0] = {},
+  options: ConstructorParameters<typeof CanbosoReadClient>[0] & { purchaseEnabled?: boolean } = {},
 ): CanbosoSupplierAdapter {
-  return new CanbosoSupplierAdapter(new CanbosoReadClient(options));
+  const { purchaseEnabled, ...clientOptions } = options;
+  return new CanbosoSupplierAdapter(new CanbosoReadClient(clientOptions), purchaseEnabled === true);
 }
