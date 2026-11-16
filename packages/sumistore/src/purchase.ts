@@ -1,34 +1,23 @@
 import { z } from 'zod';
 import { isIP } from 'node:net';
-import {
-  SumistoreClient,
-  SUPPLIER_ORIGIN,
-  SUPPLIER_PATHS,
-  SupplierHttpError,
-  type SupplierPurchaseRequest,
-} from './index.js';
+import { SumistoreClient, SUPPLIER_ORIGIN, SUPPLIER_PATHS, SupplierHttpError } from './index.js';
 
-export type PurchaseInput = SupplierPurchaseRequest & { unitCostVnd: number };
+import type {
+  PurchaseInput,
+  PurchaseResult,
+  HistoricalPurchaseResult,
+  PartnerPurchaseProvider,
+} from './core/supplier.contracts.js';
+export type {
+  PurchaseInput,
+  PurchaseResult,
+  HistoricalPurchaseResult,
+  PartnerPurchaseProvider,
+} from './core/supplier.contracts.js';
 export const MAX_ENTITLEMENT_BYTES = 512 * 1024;
 const MAX_BASE64_CHARS = Math.ceil(MAX_ENTITLEMENT_BYTES / 3) * 4;
 const MAX_SERIALIZED_ENTITLEMENT_BYTES = MAX_BASE64_CHARS + 1024;
 const ENTITLEMENT_TAG = '__delivery_entitlement_v1';
-export type PurchaseResult =
-  | { kind: 'CONFIRMED'; httpStatus: 200 | 201; supplierOrderCode: string; items: string[] }
-  | {
-      kind: 'DEFINITIVE_FAILURE' | 'AMBIGUOUS';
-      httpStatus: number | null;
-      reason: string;
-      evidence?: unknown;
-    };
-export type HistoricalPurchaseResult =
-  | PurchaseResult
-  | { kind: 'NOT_FOUND' | 'NOT_SUPPORTED' };
-export interface PartnerPurchaseProvider {
-  readonly mode: 'TEST' | 'LIVE';
-  purchase(input: PurchaseInput): Promise<PurchaseResult>;
-  findHistoricalPurchase(value: string | PurchaseInput): Promise<HistoricalPurchaseResult>;
-}
 const money = z.number().int().safe().nonnegative();
 const request = z
   .object({
@@ -39,30 +28,32 @@ const request = z
   })
   .strict();
 const entitlement = z.string().min(1).max(MAX_SERIALIZED_ENTITLEMENT_BYTES);
-const productItem = z.object({
-  raw: z.string().max(MAX_SERIALIZED_ENTITLEMENT_BYTES).nullish(),
-  key: z.string().max(MAX_SERIALIZED_ENTITLEMENT_BYTES).nullish(),
-  email: z.string().max(1500).nullish(),
-  password: z.string().max(1500).nullish(),
-  two_factor: z.string().max(1500).nullish(),
-  url: z.string().max(4096).nullish(),
-  base64: z.string().max(MAX_BASE64_CHARS).nullish(),
-  filename: z.string().max(160).nullish(),
-  mime_type: z.string().max(120).nullish(),
-  mimeType: z.string().max(120).nullish(),
-  file: z
-    .object({
-      filename: z.string().max(160).nullish(),
-      name: z.string().max(160).nullish(),
-      mime_type: z.string().max(120).nullish(),
-      mimeType: z.string().max(120).nullish(),
-      base64: z.string().max(MAX_BASE64_CHARS).nullish(),
-      content_base64: z.string().max(MAX_BASE64_CHARS).nullish(),
-      data: z.string().max(MAX_BASE64_CHARS).nullish(),
-    })
-    .passthrough()
-    .nullish(),
-}).passthrough();
+const productItem = z
+  .object({
+    raw: z.string().max(MAX_SERIALIZED_ENTITLEMENT_BYTES).nullish(),
+    key: z.string().max(MAX_SERIALIZED_ENTITLEMENT_BYTES).nullish(),
+    email: z.string().max(1500).nullish(),
+    password: z.string().max(1500).nullish(),
+    two_factor: z.string().max(1500).nullish(),
+    url: z.string().max(4096).nullish(),
+    base64: z.string().max(MAX_BASE64_CHARS).nullish(),
+    filename: z.string().max(160).nullish(),
+    mime_type: z.string().max(120).nullish(),
+    mimeType: z.string().max(120).nullish(),
+    file: z
+      .object({
+        filename: z.string().max(160).nullish(),
+        name: z.string().max(160).nullish(),
+        mime_type: z.string().max(120).nullish(),
+        mimeType: z.string().max(120).nullish(),
+        base64: z.string().max(MAX_BASE64_CHARS).nullish(),
+        content_base64: z.string().max(MAX_BASE64_CHARS).nullish(),
+        data: z.string().max(MAX_BASE64_CHARS).nullish(),
+      })
+      .passthrough()
+      .nullish(),
+  })
+  .passthrough();
 const completed = z.object({
   success: z.literal(true),
   code: z.literal('ORDER_COMPLETED'),
@@ -175,10 +166,18 @@ function safeEntitlementUrl(value: string): string {
 
 function decodeBase64(value: string): Uint8Array {
   const normalized = value.trim();
-  if (!normalized || normalized.length > MAX_BASE64_CHARS || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized))
+  if (
+    !normalized ||
+    normalized.length > MAX_BASE64_CHARS ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized)
+  )
     throw new Error('UNSAFE_ENTITLEMENT_FILE');
   const bytes = Buffer.from(normalized, 'base64');
-  if (!bytes.length || bytes.length > MAX_ENTITLEMENT_BYTES || bytes.toString('base64') !== normalized)
+  if (
+    !bytes.length ||
+    bytes.length > MAX_ENTITLEMENT_BYTES ||
+    bytes.toString('base64') !== normalized
+  )
     throw new Error('UNSAFE_ENTITLEMENT_FILE');
   return new Uint8Array(bytes);
 }
@@ -203,7 +202,11 @@ export function parseEntitlement(value: string): ParsedEntitlement {
     return { kind: 'url', value: safeEntitlementUrl(tag.url) };
   }
   if (tag?.[ENTITLEMENT_TAG] === 'file') {
-    if (typeof tag.filename !== 'string' || typeof tag.mimeType !== 'string' || typeof tag.base64 !== 'string')
+    if (
+      typeof tag.filename !== 'string' ||
+      typeof tag.mimeType !== 'string' ||
+      typeof tag.base64 !== 'string'
+    )
       throw new Error('UNSAFE_ENTITLEMENT_FILE');
     return {
       kind: 'file',
@@ -526,6 +529,7 @@ export function partnerPurchaseRequest(
 }
 export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
   readonly mode = 'LIVE' as const;
+  normalizeEvidence = normalizePurchase;
   constructor(
     private readonly config: {
       apiKey: string;

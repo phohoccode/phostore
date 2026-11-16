@@ -1,4 +1,5 @@
 import { SupplierHttpError } from './index.js';
+import { SupplierError } from './core/supplier.errors.js';
 import type { CatalogSource } from './schema.js';
 
 export type AvailabilityStatus =
@@ -84,6 +85,8 @@ export class SupplierAvailabilityService {
       const reason =
         error instanceof SupplierHttpError
           ? `SUPPLIER_${error.code.toUpperCase()}`
+          : error instanceof SupplierError
+            ? `SUPPLIER_${(error.legacyCode ?? error.code).toUpperCase()}`
           : 'SUPPLIER_UNREACHABLE';
       return this.store(
         productId,

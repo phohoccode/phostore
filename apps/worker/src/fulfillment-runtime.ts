@@ -3,7 +3,11 @@ import {
   RecoveryNotificationConsumer,
   TelegramPrivateTransport,
 } from '@sumistore/fulfillment';
-import { LivePartnerPurchaseProvider, type SumistoreClient } from '@sumistore/sumistore';
+import {
+  SupplierRegistry,
+  SumistoreSupplierAdapter,
+  type SumistoreClient,
+} from '@sumistore/sumistore';
 import type { AppEnv } from '@sumistore/config';
 import type { Pool, ClaimedJob } from '@sumistore/database';
 import { loadFulfillmentKeyring, fulfillmentKey, decryptUtf8 } from '@sumistore/security';
@@ -22,7 +26,7 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
     throw new Error('FULFILLMENT_LIVE_CONFIG_INVALID');
   const schema = (
     await pool.query(
-      "SELECT to_regclass('fulfillment_delivery_parts') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('purchase_events') AND attname='delivery_attempt_id' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('fulfillment_runtime_control') AND attname='worker_ready_until' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('orders') AND attname='delivery_format' AND NOT attisdropped) AS ready",
+      "SELECT to_regclass('fulfillment_delivery_parts') IS NOT NULL AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('purchase_events') AND attname='delivery_attempt_id' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('fulfillment_runtime_control') AND attname='worker_ready_until' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('orders') AND attname='delivery_format' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('orders') AND attname='supplier_id' AND NOT attisdropped) AND EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('supplier_purchases') AND attname='supplier_id' AND NOT attisdropped) AND to_regclass('supplier_offers') IS NOT NULL AS ready",
     )
   ).rows[0];
   if (!schema?.ready) throw new Error('FULFILLMENT_SCHEMA_OUTDATED');
@@ -61,31 +65,30 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
   } catch {
     throw new Error('FULFILLMENT_KEY_VALIDATION_FAILED');
   }
+  const supplierRegistry = new SupplierRegistry();
+  const supplier = new SumistoreSupplierAdapter(client);
+  supplierRegistry.register(supplier);
   const telegram = new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN);
-  const engine = new FulfillmentEngine(
-    pool,
-    new LivePartnerPurchaseProvider({ apiKey: env.SUMISTORE_PARTNER_API_KEY, client }),
-    telegram,
-    {
-      enabled: true,
-      mode: 'LIVE',
-      fixtureTag: 'P08_LIVE',
-      testOwnerIds: [],
-      currentKeyVersion: keyVersion,
-      keyring,
-      customer: {
-        callbackSecret: '',
-        maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
-        minMarginBps: env.MIN_GROSS_MARGIN_BPS,
-      },
-      leaseSeconds: env.WORKER_LEASE_SECONDS,
+  const engine = new FulfillmentEngine(pool, supplierRegistry, telegram, {
+    enabled: true,
+    mode: 'LIVE',
+    fixtureTag: 'P08_LIVE',
+    testOwnerIds: [],
+    currentKeyVersion: keyVersion,
+    keyring,
+    customer: {
+      callbackSecret: '',
+      maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+      minMarginBps: env.MIN_GROSS_MARGIN_BPS,
     },
-  );
+    leaseSeconds: env.WORKER_LEASE_SECONDS,
+  });
   const recoveryNotifications = new RecoveryNotificationConsumer(pool, telegram, {
     leaseSeconds: Math.max(90, env.WORKER_LEASE_SECONDS),
   });
   return {
     engine,
+    supplierRegistry,
     recoveryNotifications,
     async beforeTick() {
       await pool.query(

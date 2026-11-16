@@ -1,0 +1,16 @@
+# P01 — Test evidence
+
+| Command                                                                                                                                          | Result  | Evidence                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | -------------------------------------------------------------------------- |
+| `pnpm --filter @sumistore/sumistore typecheck`                                                                                                   | PASS    | TypeScript build completed                                                 |
+| `pnpm --filter @sumistore/catalog typecheck`                                                                                                     | PASS    | TypeScript build completed                                                 |
+| `pnpm --filter @sumistore/worker typecheck`                                                                                                      | PASS    | TypeScript build completed                                                 |
+| `pnpm exec eslint packages/sumistore/src packages/catalog/src/runtime.ts apps/worker/src/fulfillment-runtime.ts --no-error-on-unmatched-pattern` | PASS    | No diagnostics                                                             |
+| `pnpm --filter @sumistore/sumistore test`                                                                                                          | PASS    | 7 files, 44 tests; adapter/registry/error mapping and legacy parser compatibility |
+| `pnpm --filter @sumistore/database test`                                                                                                           | PASS    | 34 tests; migration 0048 namespace/backfill/binding tests included          |
+| `$env:NODE_ENV='test'; $env:PURCHASE_RUNTIME_MODE='disabled'; pnpm --filter @sumistore/fulfillment test`                                            | PASS    | 47 tests; lease, pending/reconciliation, delivery and encryption regressions |
+| `$env:NODE_ENV='test'; $env:PURCHASE_RUNTIME_MODE='disabled'; pnpm test`                                                                          | PASS    | Workspace suite exited 0; affected API/worker/fulfillment regressions passed |
+| `pnpm build`                                                                                                                                       | PASS    | All workspace packages and Next.js Admin build completed                  |
+| Migration `0048_supplier_abstraction.sql`                                                                                                        | LOCAL TESTED | Applied by isolated PostgreSQL tests; never run on Supabase remote |
+
+`pnpm lint` remains FAIL on 27 pre-existing diagnostics in `packages/fulfillment/src/delivery.ts` and browser test `.mjs` files; focused ESLint over all P01 files passes. A direct fulfillment run without the two test flags is intentionally rejected by the repository's production-fixture guards; the flagged command above is the valid isolated-test invocation.

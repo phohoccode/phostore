@@ -36,7 +36,9 @@ import {
 } from '@sumistore/payos';
 import {
   createSupplierAdapter,
-  LiveCatalogSource,
+  SupplierRegistry,
+  SumistoreSupplierAdapter,
+  LEGACY_SUPPLIER_ID,
   SupplierAvailabilityService,
   type SupplierAdapterEnv,
   type AvailabilityResult,
@@ -2193,7 +2195,8 @@ export class PaymentEngine {
         (r.sales_channel ?? r.order_sales_channel) === 'TELEGRAM_QR' ||
         (r.sales_channel ?? r.order_sales_channel) === 'TELEGRAM_STARS' ||
         (r.sales_channel ?? r.order_sales_channel) === 'WEBSITE'
-          ? ((r.sales_channel ?? r.order_sales_channel) as 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE')
+          ? ((r.sales_channel ?? r.order_sales_channel) as
+              'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE')
           : ('UNKNOWN' as const),
       customerRef: String(r.customer_id),
       customerDisplay: customer.customerDisplay,
@@ -2253,8 +2256,10 @@ export class PaymentEngine {
       `(NOT $2::boolean OR ${PAYMENT_REVIEW_SQL})`,
       `($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,'') ILIKE $3 OR i.order_code::text ILIKE $3)`,
     ];
-    if (query.channel === 'UNKNOWN') where.push('COALESCE(i.sales_channel,o.sales_channel) IS NULL');
-    else if (query.channel) where.push(`COALESCE(i.sales_channel,o.sales_channel)=${param(query.channel)}::text`);
+    if (query.channel === 'UNKNOWN')
+      where.push('COALESCE(i.sales_channel,o.sales_channel) IS NULL');
+    else if (query.channel)
+      where.push(`COALESCE(i.sales_channel,o.sales_channel)=${param(query.channel)}::text`);
     if (query.from) where.push(`${dateColumn}>=${param(query.from)}::timestamptz`);
     if (query.to) where.push(`${dateColumn}<${param(query.to)}::timestamptz`);
     const whereSql = `WHERE ${where.join(' AND ')}`;
@@ -2364,9 +2369,9 @@ export function createStockPreflight(
 ) {
   let service: SupplierAvailabilityService | undefined;
   try {
-    service = new SupplierAvailabilityService(
-      new LiveCatalogSource(createSupplierAdapter(supplierEnv)),
-    );
+    const registry = new SupplierRegistry();
+    registry.register(new SumistoreSupplierAdapter(createSupplierAdapter(supplierEnv)));
+    service = new SupplierAvailabilityService(registry.catalog(LEGACY_SUPPLIER_ID));
   } catch {
     /* Missing read consent fails closed at checkout. */
   }

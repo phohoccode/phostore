@@ -1,6 +1,11 @@
 import { createRuntimePool } from '@sumistore/database';
 import { parseEnv } from '@sumistore/config';
-import { createSupplierAdapter, LiveCatalogSource } from '@sumistore/sumistore';
+import {
+  createSupplierAdapter,
+  SupplierRegistry,
+  SumistoreSupplierAdapter,
+  LEGACY_SUPPLIER_ID,
+} from '@sumistore/sumistore';
 import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
 import { ProductWebsiteImages } from './website-image.js';
@@ -24,10 +29,12 @@ export function createCatalogRuntime(
   });
   let sync: CatalogSync | undefined;
   let supplierClient: ReturnType<typeof createSupplierAdapter> | undefined;
+  const supplierRegistry = new SupplierRegistry();
   let syncDisabledReason: string | null = null;
   try {
     supplierClient = createSupplierAdapter(input);
-    const source = new LiveCatalogSource(supplierClient);
+    supplierRegistry.register(new SumistoreSupplierAdapter(supplierClient));
+    const source = supplierRegistry.catalog(LEGACY_SUPPLIER_ID);
     sync = new CatalogSync(
       pool,
       source,
@@ -49,6 +56,7 @@ export function createCatalogRuntime(
     images: new ProductWebsiteImages(pool, new SupabaseProductImageStorage(input), input),
     sync,
     supplierClient,
+    supplierRegistry,
     syncDisabledReason,
     async close() {
       await sync?.close();

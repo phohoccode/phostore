@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Pool, PoolClient, QueryConfig, QueryResult, QueryResultRow } from 'pg';
 import {
   SupplierHttpError,
+  SupplierError,
   type CatalogSource,
   type CatalogProduct,
   type CatalogCategory,
@@ -453,8 +454,8 @@ export class CatalogSync {
         return;
       }
       const code =
-        error instanceof SupplierHttpError
-          ? `SUPPLIER_${error.code.toUpperCase()}`
+        error instanceof SupplierHttpError || error instanceof SupplierError
+          ? `SUPPLIER_${(error instanceof SupplierError ? error.legacyCode ?? error.code : error.code).toUpperCase()}`
           : error instanceof CatalogError
             ? error.code
             : (error as { code?: unknown }).code === '57014'

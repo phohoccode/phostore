@@ -8,9 +8,12 @@ import { encryptUtf8, decryptUtf8 } from '@sumistore/security';
 import {
   FakePartnerPurchaseProvider,
   normalizeCanonicalPurchase,
-  normalizePurchase,
   type PartnerPurchaseProvider,
   type PurchaseInput,
+  SupplierRegistry,
+  LEGACY_SUPPLIER_ID,
+  SupplierError,
+  supplierErrorCode,
 } from '@sumistore/sumistore';
 import {
   InterceptedTelegramTransport,
@@ -46,6 +49,7 @@ export type TestFulfillmentOptions = FulfillmentOptions & {
   fixtureTag: 'P05_SYNTHETIC_V1';
 };
 type Claim = {
+  supplierId: string;
   jobId: string;
   token: string;
   orderId: string;
@@ -62,7 +66,7 @@ type Claim = {
 export class FulfillmentEngine {
   constructor(
     private readonly pool: Pool,
-    private readonly provider: PartnerPurchaseProvider,
+    private readonly provider: PartnerPurchaseProvider | SupplierRegistry,
     private readonly telegram: PrivateDeliveryTransport,
     private readonly options: FulfillmentOptions,
   ) {
@@ -107,12 +111,22 @@ export class FulfillmentEngine {
           process.env.PURCHASE_RUNTIME_MODE === 'live')) ||
       (this.options.mode === 'LIVE' &&
         (this.options.fixtureTag !== 'P08_LIVE' || process.env.PURCHASE_RUNTIME_MODE !== 'live')) ||
-      this.provider.mode !== this.options.mode ||
+      (!(this.provider instanceof SupplierRegistry) && this.provider.mode !== this.options.mode) ||
       (this.options.mode === 'TEST'
         ? this.telegram.mode !== 'INTERCEPTED_TEST'
         : this.telegram.mode !== 'LIVE')
     )
       throw new FulfillmentError('P05_LIVE_NO_GO_PLATFORM_COMPLIANCE_BLOCKED', 503);
+  }
+  private providerFor(supplierId: string): PartnerPurchaseProvider {
+    if (this.provider instanceof SupplierRegistry) {
+      const provider = this.provider.purchaseProvider(supplierId);
+      if (provider.mode !== this.options.mode) throw new FulfillmentError('SUPPLIER_MODE_MISMATCH');
+      return provider;
+    }
+    // Compatibility for existing test/direct callers is explicitly SumiStore-only.
+    if (supplierId !== LEGACY_SUPPLIER_ID) throw new FulfillmentError('SUPPLIER_NOT_REGISTERED');
+    return this.provider;
   }
   private async context(c: Pick<Pool, 'query'> = this.pool) {
     this.runtimeGate();
@@ -282,6 +296,9 @@ export class FulfillmentEngine {
         snapshot.costVnd <= 0)
     )
       throw new FulfillmentError('PRODUCT_GUARD_CHANGED');
+    this.providerFor(r.supplier_id);
+    const supplier = (await c.query('SELECT status FROM suppliers WHERE id=$1', [r.supplier_id])).rows[0];
+    if (supplier?.status !== 'ENABLED') throw new FulfillmentError('SUPPLIER_DISABLED');
     return r;
   }
   async claimPurchase(job?: ClaimedJob): Promise<Claim | null> {
@@ -301,7 +318,8 @@ export class FulfillmentEngine {
       try {
         o = await this.canStartPurchase(c, j.aggregate_id);
       } catch (e) {
-        const reason = e instanceof FulfillmentError ? e.code : 'ELIGIBILITY_ERROR';
+        const reason = e instanceof FulfillmentError ? e.code : e instanceof SupplierError
+          ? `SUPPLIER_${e.code.toUpperCase()}` : 'ELIGIBILITY_ERROR';
         await c.query(
           "UPDATE worker_jobs SET state='FAILED',last_error_code=$2,locked_by=NULL,lease_token=NULL,lease_expires_at=NULL WHERE id=$1",
           [j.id, reason],
@@ -314,7 +332,7 @@ export class FulfillmentEngine {
         token = job?.leaseToken ?? randomUUID();
       const p = (
         await c.query(
-          `INSERT INTO supplier_purchases(order_id,supplier_product_id,partner_ref,state,quantity,mode,product_title_snapshot,unit_price_snapshot_vnd,total_estimate_vnd,customer_owner_snapshot,attempt_count,lease_generation,lease_token,lease_expires_at,started_at) VALUES($1,$2,$3,'QUEUED',$4,$5,$6,$7,$8,$9,1,1,$10,now()+make_interval(secs=>$11),now()) RETURNING id`,
+          `INSERT INTO supplier_purchases(order_id,supplier_product_id,partner_ref,state,quantity,mode,product_title_snapshot,unit_price_snapshot_vnd,total_estimate_vnd,customer_owner_snapshot,attempt_count,lease_generation,lease_token,lease_expires_at,started_at,supplier_id,request_fingerprint) VALUES($1,$2,$3,'QUEUED',$4,$5,$6,$7,$8,$9,1,1,$10,now()+make_interval(secs=>$11),now(),$12,$13) RETURNING id`,
           [
             o.id,
             o.supplier_product_snapshot,
@@ -327,6 +345,8 @@ export class FulfillmentEngine {
             o.owner_telegram_snapshot,
             token,
             this.options.leaseSeconds ?? 60,
+            o.supplier_id,
+            digest(JSON.stringify({supplierId: o.supplier_id, productId: o.supplier_product_snapshot, quantity: o.quantity, partnerRef: ref, unitCostVnd: Number(o.cost_price_snapshot_vnd)})),
           ],
         )
       ).rows[0]!;
@@ -357,6 +377,7 @@ export class FulfillmentEngine {
         );
       await this.audit(c, o.id, p.id, 'PURCHASE_STARTED', 'QUEUED', 'PURCHASING');
       return {
+        supplierId: o.supplier_id,
         jobId: j.id,
         token,
         orderId: o.id,
@@ -381,12 +402,14 @@ export class FulfillmentEngine {
     if (j.aggregate_id !== claim.orderId) throw new FulfillmentError('CLAIM_BINDING_MISMATCH');
     const identity = (
       await c.query(
-        `SELECT s.*,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.sales_channel FROM supplier_purchases s JOIN orders o ON o.id=s.order_id WHERE s.id=$1 AND s.order_id=$2`,
+        `SELECT s.*,o.supplier_id AS order_supplier_id,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.sales_channel FROM supplier_purchases s JOIN orders o ON o.id=s.order_id WHERE s.id=$1 AND s.order_id=$2`,
         [claim.purchaseId, claim.orderId],
       )
     ).rows[0];
     if (
       !identity ||
+      identity.supplier_id !== claim.supplierId ||
+      identity.order_supplier_id !== claim.supplierId ||
       plannedDeliveryChannel(identity.sales_channel) !== claim.channel ||
       identity.customer_owner_snapshot !== claim.ownerId ||
       identity.owner_telegram_snapshot !== claim.ownerId ||
@@ -459,6 +482,9 @@ export class FulfillmentEngine {
     // Check lease before the external boundary; durable STARTED means any crash is ambiguous.
     await this.tx(async (c) => {
       await this.locked(c, claim);
+      this.providerFor(claim.supplierId);
+      const supplier = (await c.query('SELECT status FROM suppliers WHERE id=$1', [claim.supplierId])).rows[0];
+      if (supplier?.status !== 'ENABLED') throw new FulfillmentError('SUPPLIER_DISABLED');
       if (
         (
           await c.query(
@@ -471,11 +497,17 @@ export class FulfillmentEngine {
     });
     let response;
     try {
-      response = await this.provider.purchase(claim.input);
+      response = await this.providerFor(claim.supplierId).purchase(claim.input);
     } catch {
       response = { kind: 'AMBIGUOUS' as const, httpStatus: null, reason: 'TRANSPORT_UNKNOWN' };
     }
-    let result = response;
+    // A supplier payment/pending order is never a customer delivery confirmation.
+    let result = response.kind === 'PENDING'
+      ? { ...response, kind: 'AMBIGUOUS' as const, reason: 'SUPPLIER_PENDING' }
+      : response;
+    console.info(JSON.stringify({service: 'fulfillment', event: 'supplier.purchase.result',
+      supplier_id: claim.supplierId, order_id: claim.orderId, purchase_intent_id: claim.purchaseId,
+      correlation_id: claim.attemptId, outcome: response.kind}));
     // Persist evidence before presentation/dedupe can fail. This is not PURCHASED.
     // A database outage at this point remains uncertain and is never re-POSTed.
     if (this.options.mode === 'LIVE') {
@@ -590,7 +622,7 @@ export class FulfillmentEngine {
       }
       await c.query(
         'UPDATE supplier_purchases SET state=$2,supplier_order_code=$3,last_error_code=$4,finished_at=now(),lease_token=NULL,lease_expires_at=NULL WHERE id=$1',
-        [claim.purchaseId, next, confirmed ? result.supplierOrderCode : null, reason],
+        [claim.purchaseId, next, confirmed ? result.supplierOrderCode : response.kind === 'PENDING' ? response.supplierOrderCode ?? null : null, reason],
       );
       await c.query('UPDATE orders SET purchase_state=$2 WHERE id=$1', [
         claim.orderId,
@@ -601,10 +633,10 @@ export class FulfillmentEngine {
         [
           claim.attemptId,
           confirmed ? 'COMPLETED' : next === 'FAILED' ? 'FAILED' : 'UNKNOWN',
-          result.kind,
+          response.kind === 'PENDING' ? 'PENDING' : result.kind,
           result.httpStatus,
           confirmed ? result.supplierOrderCode : null,
-          JSON.stringify({ kind: result.kind, reason }),
+      JSON.stringify({ kind: response.kind, reason, ...(!confirmed ? {errorCode: supplierErrorCode(result.httpStatus ?? 0, reason!)} : {}), ...(response.kind === 'PENDING' ? {supplierPayment: response.supplierPayment} : {}) }),
         ],
       );
       if (!confirmed) await this.review(c, claim.orderId, claim.purchaseId, reason!);
@@ -718,6 +750,7 @@ export class FulfillmentEngine {
         attempt.id,
       );
       return {
+        supplierId: r.supplier_id,
         jobId: j.id,
         token,
         orderId: r.id,
@@ -955,7 +988,7 @@ export class FulfillmentEngine {
       throw new FulfillmentError('HISTORY_RECOVERY_INVALID');
     const row = (
       await this.pool.query(
-        `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,a.id AS attempt_id,a.dispatch_started_at,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
+        `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,a.id AS attempt_id,a.dispatch_started_at,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
          FROM worker_jobs j
          JOIN supplier_purchases s ON s.order_id=j.aggregate_id
          JOIN purchase_attempts a ON a.supplier_purchase_id=s.id AND a.outcome='UNKNOWN'
@@ -971,7 +1004,7 @@ export class FulfillmentEngine {
            AND NOT EXISTS(SELECT 1 FROM synthetic_purchase_authorizations x WHERE x.order_id=o.id)
            AND o.purchase_state='RECONCILING' AND o.fulfillment_state='NOT_READY'
            AND o.payment_currency='VND' AND o.owner_telegram_snapshot=s.customer_owner_snapshot
-           AND s.supplier_product_id=o.supplier_product_snapshot
+           AND s.supplier_id=o.supplier_id AND s.supplier_product_id=o.supplier_product_snapshot
            AND s.quantity=o.quantity AND s.unit_price_snapshot_vnd=o.cost_price_snapshot_vnd
            AND s.product_title_snapshot=o.product_title_snapshot
            AND EXISTS(
@@ -1004,7 +1037,7 @@ export class FulfillmentEngine {
       partnerRef: row.partner_ref,
       unitCostVnd: Number(row.unit_price_snapshot_vnd),
     };
-    const historical = await this.provider.findHistoricalPurchase(input);
+    const historical = await this.providerFor(row.supplier_id).findHistoricalPurchase(input);
     if (historical.kind === 'NOT_SUPPORTED')
       throw new FulfillmentError('HISTORY_LOOKUP_UNSUPPORTED', 409);
     if (historical.kind === 'NOT_FOUND') throw new FulfillmentError('HISTORY_NOT_FOUND', 409);
@@ -1075,7 +1108,7 @@ export class FulfillmentEngine {
     return this.tx(async (c) => {
       const rows = (
         await c.query(
-          `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,s.mode,a.id AS attempt_id,a.http_status,a.response_metadata,a.evidence_ciphertext,a.evidence_nonce,a.evidence_auth_tag,a.evidence_key_version,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
+          `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,s.mode,a.id AS attempt_id,a.http_status,a.response_metadata,a.evidence_ciphertext,a.evidence_nonce,a.evidence_auth_tag,a.evidence_key_version,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
            FROM worker_jobs j
            JOIN supplier_purchases s ON s.order_id=j.aggregate_id
            JOIN purchase_attempts a ON a.supplier_purchase_id=s.id AND a.outcome='UNKNOWN'
@@ -1091,7 +1124,7 @@ export class FulfillmentEngine {
              AND NOT EXISTS(SELECT 1 FROM synthetic_purchase_authorizations x WHERE x.order_id=o.id)
              AND o.purchase_state='RECONCILING'
              AND o.fulfillment_state='NOT_READY' AND o.payment_currency='VND'
-             AND s.supplier_product_id=o.supplier_product_snapshot AND s.quantity=o.quantity
+             AND s.supplier_id=o.supplier_id AND s.supplier_product_id=o.supplier_product_snapshot AND s.quantity=o.quantity
              AND s.unit_price_snapshot_vnd=o.cost_price_snapshot_vnd
              AND s.product_title_snapshot=o.product_title_snapshot
              AND EXISTS(
@@ -1156,7 +1189,8 @@ export class FulfillmentEngine {
             body !== null &&
             (body as { kind?: unknown }).kind === 'CONFIRMED')
             ? normalizeCanonicalPurchase(input, body)
-            : normalizePurchase(input, Number(row.http_status), body);
+            : this.providerFor(row.supplier_id).normalizeEvidence?.(input, Number(row.http_status), body)
+              ?? {kind: 'AMBIGUOUS' as const, httpStatus: null, reason: 'EVIDENCE_PARSER_UNSUPPORTED'};
         if (result.kind !== 'CONFIRMED' || result.httpStatus !== Number(row.http_status))
           throw new FulfillmentError('EVIDENCE_NOT_CONFIRMED');
         const parts = this.liveParts(

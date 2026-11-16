@@ -1,0 +1,35 @@
+import type {
+  CatalogPage,
+  CatalogProduct,
+  CatalogCategory,
+  ProductQuery,
+  PartnerPurchaseProvider,
+} from './supplier.contracts.js';
+
+export type SupplierId = 'sumistore' | 'canboso' | (string & {});
+export type SupplierStatus = 'enabled' | 'disabled';
+export type SupplierCapabilities = Readonly<{
+  pagination: boolean;
+  stockSemantics: 'quantity' | 'boolean' | 'unknown';
+  productTypes: readonly string[];
+  fulfillment: 'immediate' | 'async' | 'mixed' | 'unknown';
+  orderLookup: 'supported' | 'unsupported' | 'unknown';
+  idempotency: 'verified' | 'unverified' | 'unsupported';
+  currency: string;
+  retryAfter: boolean;
+}>;
+
+export const LEGACY_SUPPLIER_ID = 'sumistore';
+export const SUPPLIER_CONTRACT_VERSION = 1;
+export type RegisteredSupplierAdapter = Readonly<{
+  contractVersion: typeof SUPPLIER_CONTRACT_VERSION;
+  id: SupplierId;
+  status: SupplierStatus;
+  capabilities: SupplierCapabilities;
+  getProducts(query?: ProductQuery, signal?: AbortSignal): Promise<CatalogPage>;
+  getProduct?(id: string, signal?: AbortSignal): Promise<CatalogProduct>;
+  getCategories?(signal?: AbortSignal): Promise<CatalogCategory[]>;
+  getBalance(signal?: AbortSignal): Promise<number>;
+  getOrderHistory?(): Promise<readonly unknown[]>;
+  purchaseProvider?: PartnerPurchaseProvider;
+}>;

@@ -17,7 +17,8 @@ export type SupplierReadAdapter = {
   balance(): Promise<unknown>;
   orders(): Promise<unknown>;
 };
-export type SupplierPurchaseRequest = { productId: string; quantity: number; partnerRef: string };
+import type { SupplierPurchaseRequest, ProductQuery } from './core/supplier.contracts.js';
+export type { SupplierPurchaseRequest, ProductQuery } from './core/supplier.contracts.js';
 export type SupplierAdapter = SupplierReadAdapter & {
   purchase(request: SupplierPurchaseRequest): Promise<never>;
 };
@@ -29,13 +30,6 @@ export type SupplierClientOptions = {
   maxBodyBytes?: number;
   maxRetries?: number;
   minIntervalMs?: number;
-};
-export type ProductQuery = {
-  page?: number;
-  limit?: number;
-  search?: string;
-  categoryId?: string;
-  inStockOnly?: boolean;
 };
 export type ReadOnlySummary = {
   endpoint: SupplierEndpoint;
@@ -363,6 +357,10 @@ export function createSupplierAdapter(
 export * from './schema.js';
 export * from './purchase.js';
 export * from './availability.js';
+export * from './core/supplier.types.js';
+export * from './core/supplier.errors.js';
+export * from './core/supplier.registry.js';
+export * from './sumistore.adapter.js';
 export async function purchaseDisabled(_request: SupplierPurchaseRequest): Promise<never> {
   throw new Error('SUPPLIER_PURCHASE_NOT_CONFIGURED');
 }

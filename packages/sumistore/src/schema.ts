@@ -24,30 +24,18 @@ const page = envelope.extend({
   total: z.number().int().nonnegative().safe(),
   count: z.number().int().nonnegative(),
 });
-export type CatalogProduct = {
-  externalId: string;
-  title: string;
-  description: string | null;
-  categoryId: string | null;
-  categoryName: string | null;
-  costVnd: number;
-  stockCount: number | null;
-  stockStatus: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNKNOWN';
-  active: boolean;
-};
-export type CatalogCategory = { externalId: string; name: string };
-export type CatalogPage = {
-  products: CatalogProduct[];
-  page: number;
-  limit: number;
-  total: number;
-};
-export interface CatalogSource {
-  products(query: ProductQuery, signal?: AbortSignal): Promise<CatalogPage>;
-  product(id: string, signal?: AbortSignal): Promise<CatalogProduct>;
-  categories(signal?: AbortSignal): Promise<CatalogCategory[]>;
-  balance(signal?: AbortSignal): Promise<number>;
-}
+import type {
+  CatalogProduct,
+  CatalogCategory,
+  CatalogPage,
+  CatalogSource,
+} from './core/supplier.contracts.js';
+export type {
+  CatalogProduct,
+  CatalogCategory,
+  CatalogPage,
+  CatalogSource,
+} from './core/supplier.contracts.js';
 function parse<T extends z.ZodTypeAny>(schema: T, value: unknown): z.infer<T> {
   const result = schema.safeParse(value);
   if (!result.success) throw new SupplierHttpError(0, 'invalid_schema');

@@ -9,6 +9,7 @@ import { isolatedLivePaidFixture } from '@sumistore/fulfillment/testing';
 import { FulfillmentReadRepository, TelegramPrivateTransport } from '@sumistore/fulfillment';
 import { FulfillmentEngine } from '@sumistore/fulfillment';
 import { LivePartnerPurchaseProvider } from '@sumistore/sumistore';
+import { SupplierRegistry } from '@sumistore/sumistore';
 import { encryptUtf8 } from '@sumistore/security';
 import { createFulfillmentRuntime } from './fulfillment-runtime.js';
 import { createWorkerRunner } from './runner.js';
@@ -294,6 +295,68 @@ async function drain() {
   }
   return r;
 }
+
+test('P01 source binding is immutable and a forged claim cannot dispatch to another supplier', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1);
+  const r = await runtime();
+  assert.deepEqual(r.supplierRegistry.ids(), ['sumistore']);
+  const claim = await r.engine.claimPurchase();
+  assert.ok(claim);
+  assert.equal(claim.supplierId, 'sumistore');
+  await assert.rejects(r.engine.processPurchase({...claim, supplierId:'canboso'}), /CLAIM_BINDING_MISMATCH/);
+  assert.equal(posts, 0);
+  await assert.rejects(db.pool.query("UPDATE supplier_purchases SET supplier_id='canboso' WHERE id=$1",[claim.purchaseId]), /SUPPLIER_BINDING_IMMUTABLE/);
+  await assert.rejects(db.pool.query("UPDATE orders SET supplier_id='canboso' WHERE id=$1",[fixture.orderId]), /ORDER_SUPPLIER_IMMUTABLE/);
+  await r.engine.processPurchase(claim);
+  assert.equal(posts,1);
+  const binding=(await db.pool.query('SELECT operation_key,request_fingerprint FROM supplier_purchases WHERE id=$1',[claim.purchaseId])).rows[0]!;
+  assert.equal(binding.operation_key,`purchase:${fixture.orderId}`);
+  assert.match(binding.request_fingerprint,/^[a-f0-9]{64}$/);
+});
+
+test('P01 disabling a source blocks a new dispatch without selecting a fallback source', async () => {
+  await isolatedLivePaidFixture(db.pool,1);
+  const r=await runtime();
+  try {
+    await db.pool.query("UPDATE suppliers SET status='DISABLED' WHERE id='sumistore'");
+    assert.equal(await r.engine.claimPurchase(),null);
+    assert.equal(posts,0);
+    assert.equal((await db.pool.query("SELECT last_error_code FROM worker_jobs WHERE kind='PURCHASE'")).rows[0]!.last_error_code,'SUPPLIER_DISABLED');
+  } finally { await db.pool.query("UPDATE suppliers SET status='ENABLED' WHERE id='sumistore'"); }
+});
+
+test('P01 canonical paid/pending supplier order is reconciled with no delivery or purchase retry', async () => {
+  const fixture=await isolatedLivePaidFixture(db.pool,1);
+  const r=await runtime();
+  let calls=0;
+  const adapter=r.supplierRegistry.require('sumistore');
+  const registry=new SupplierRegistry().register({
+    ...adapter,
+    getProducts:adapter.getProducts.bind(adapter),getBalance:adapter.getBalance.bind(adapter),
+    purchaseProvider:{mode:'LIVE',
+      purchase:async()=>{calls++;return {kind:'PENDING',supplierPayment:'paid',supplierOrderCode:'PENDING_ONLY',httpStatus:201,reason:'SUPPLIER_PENDING'};},
+      findHistoricalPurchase:async()=>({kind:'NOT_SUPPORTED'}),
+    },
+  });
+  const engine=new FulfillmentEngine(db.pool,registry,new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN!),{
+    enabled:true,mode:'LIVE',fixtureTag:'P08_LIVE',testOwnerIds:[],
+    currentKeyVersion:env.FULFILLMENT_ENCRYPTION_KEY_VERSION,
+    keyring:{[env.FULFILLMENT_ENCRYPTION_KEY_VERSION]:key},
+    customer:{callbackSecret:'',maxAgeSeconds:60,minMarginBps:0},
+  });
+  const claim=await engine.claimPurchase();assert.ok(claim);
+  await engine.processPurchase(claim);
+  assert.equal(calls,1);assert.equal(posts,0);assert.equal(sends,0);
+  const outcome=(await db.pool.query(`SELECT o.purchase_state,o.fulfillment_state,a.normalized_outcome,a.response_metadata,s.supplier_order_code
+    FROM orders o JOIN supplier_purchases s ON s.order_id=o.id JOIN purchase_attempts a ON a.supplier_purchase_id=s.id WHERE o.id=$1`,[fixture.orderId])).rows[0]!;
+  assert.equal(outcome.purchase_state,'RECONCILING');assert.equal(outcome.fulfillment_state,'NOT_READY');
+  assert.equal(outcome.normalized_outcome,'PENDING');assert.equal(outcome.response_metadata.supplierPayment,'paid');
+  assert.equal(outcome.supplier_order_code,'PENDING_ONLY');
+  await engine.recover();assert.equal(await engine.claimPurchase(),null);
+  await assert.rejects(engine.processPurchase(claim), /STALE_LEASE/);
+  assert.equal(calls,1);
+  assert.equal((await db.pool.query("SELECT 1 FROM worker_jobs WHERE kind='DELIVERY'")).rowCount,0);
+});
 
 test('P16B production runner hook consumes recovery outbox after ambiguous purchase, then restart does not resend', async () => {
   const fixture = await isolatedLivePaidFixture(db.pool, 1);
