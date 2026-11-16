@@ -13,6 +13,7 @@ export function RevenueTimeline() {
   const provider = useAdminDataProvider();
   const { handleAuthError } = useAdminAuth();
   const [range, setRange] = useState<OverviewTimelineRange>('today');
+  const [channel, setChannel] = useState<'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'>('ALL');
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<ChartDataPoint[] | null>(null);
   const [error, setError] = useState(false);
@@ -21,7 +22,11 @@ export function RevenueTimeline() {
     setData(null);
     setError(false);
     provider
-      .getRevenueTimeline(range, { signal: controller.signal })
+      .getRevenueTimeline(
+        range,
+        channel === 'ALL' ? { signal: controller.signal } : { channel },
+        channel === 'ALL' ? undefined : { signal: controller.signal },
+      )
       .then((dto) => {
         if (!controller.signal.aborted) setData(revenueTimelineView(dto));
       })
@@ -29,7 +34,7 @@ export function RevenueTimeline() {
         if (!controller.signal.aborted && !handleAuthError(err)) setError(true);
       });
     return () => controller.abort();
-  }, [provider, handleAuthError, range, retry]);
+  }, [provider, handleAuthError, range, channel, retry]);
   return (
     <section className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100">
@@ -39,16 +44,30 @@ export function RevenueTimeline() {
             Doanh thu tính trên đơn thanh toán thành công, lãi gộp ước tính.
           </p>
         </div>
-        <select
-          aria-label="Khoảng thời gian doanh thu"
-          value={range}
-          onChange={(event) => setRange(event.target.value as OverviewTimelineRange)}
-          className="h-8 rounded-xl border border-slate-200 px-3 text-xs text-slate-700 bg-white font-medium focus:border-brand-500 focus:outline-hidden shadow-xs cursor-pointer"
-        >
-          <option value="today">Hôm nay</option>
-          <option value="last7days">7 ngày qua</option>
-          <option value="last30days">30 ngày qua</option>
-        </select>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Kênh doanh thu"
+            value={channel}
+            onChange={(event) => setChannel(event.target.value as typeof channel)}
+            className="h-8 rounded-xl border border-slate-200 px-3 text-xs text-slate-700 bg-white font-medium focus:border-brand-500 focus:outline-hidden shadow-xs cursor-pointer"
+          >
+            <option value="ALL">Tất cả kênh</option>
+            <option value="TELEGRAM_QR">Telegram QR</option>
+            <option value="TELEGRAM_STARS">Telegram Stars</option>
+            <option value="WEBSITE">Website</option>
+            <option value="UNKNOWN">Kênh chưa xác định</option>
+          </select>
+          <select
+            aria-label="Khoảng thời gian doanh thu"
+            value={range}
+            onChange={(event) => setRange(event.target.value as OverviewTimelineRange)}
+            className="h-8 rounded-xl border border-slate-200 px-3 text-xs text-slate-700 bg-white font-medium focus:border-brand-500 focus:outline-hidden shadow-xs cursor-pointer"
+          >
+            <option value="today">Hôm nay</option>
+            <option value="last7days">7 ngày qua</option>
+            <option value="last30days">30 ngày qua</option>
+          </select>
+        </div>
       </div>
       {error ? (
         <ErrorState

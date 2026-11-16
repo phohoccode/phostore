@@ -504,12 +504,18 @@ export function createCustomerDashboard(
           const part = planZipDelivery(row as unknown as DeliverySnapshot, payload).find(
             (candidate) => candidate.kind === 'CREDENTIAL_ZIP_DOCUMENT',
           );
-          if (
-            part?.kind === 'CREDENTIAL_ZIP_DOCUMENT' &&
-            part.document?.mimeType === 'application/zip' &&
-            part.document.content instanceof Uint8Array
-          )
-            document = part.document;
+          if (part?.kind === 'CREDENTIAL_ZIP_DOCUMENT' && part.document?.mimeType === 'application/zip') {
+            const content = part.document.content;
+            // The delivery contract also permits text payloads. The ZIP branch is
+            // binary-only, so narrow it explicitly before exposing the download.
+            if (content instanceof Uint8Array) {
+              document = {
+                filename: part.document.filename,
+                content: content as Uint8Array,
+                mimeType: part.document.mimeType,
+              };
+            }
+          }
         } catch {
           throw new CustomerDashboardError('CUSTOMER_ARTIFACT_UNAVAILABLE');
         }

@@ -52,7 +52,7 @@ export type AdminPaymentListItem = Omit<
   payosPaymentLinkId: string | null;
   safeTransactionRef: string | null;
   paidAt: string | null;
-  salesChannel: 'TELEGRAM_QR' | 'WEBSITE' | 'UNKNOWN';
+  salesChannel: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
   customerRef: string;
   customerDisplay: string | null;
   customerIdMasked: string | null;
@@ -130,6 +130,7 @@ export interface PaymentDataProvider {
     limit?: number;
     status?: PaymentStatus;
     search?: string;
+    channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
   }): Promise<PaymentPage>;
   getPayment(id: string): Promise<AdminPaymentDetail>;
   getPaymentHealth(): Promise<PaymentHealth>;
@@ -138,5 +139,6 @@ export interface PaymentDataProvider {
     page?: number;
     limit?: number;
     search?: string;
+    channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
   }): Promise<PaymentPage>;
 }

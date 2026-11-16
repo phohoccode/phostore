@@ -98,14 +98,27 @@ export type PaymentQuery = {
   limit?: number;
   status?: PaymentStatus;
   search?: string;
+  channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+  from?: string;
+  to?: string;
+  dateField?: 'createdAt' | 'paidAt';
 };
 export type FulfillmentQuery = {
   page?: number;
   limit?: number;
   status?: FulfillmentStatus;
   search?: string;
+  channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
 };
-export type ReconciliationQuery = { page?: number; limit?: number; search?: string };
+export type ReconciliationQuery = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+  from?: string;
+  to?: string;
+  dateField?: 'createdAt' | 'paidAt';
+};
 export type AdminOrderListQuery = {
   publicCode?: string | undefined;
   page?: number;
@@ -125,6 +138,7 @@ export type AdminCustomerListQuery = {
   search?: string;
   from?: string;
   to?: string;
+  channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
 };
 export type AdminOverviewQuery = { from?: string; to?: string };
 
@@ -515,7 +529,7 @@ export class AdminServerClient {
     return this.get(`/admin/orders/${safePathSegment(id, 'ORDER_ID')}`);
   }
   async listOrderResolutions(
-    input: { status?: string; page?: number; limit?: number; overdue?: boolean } = {},
+    input: { status?: string; page?: number; limit?: number; overdue?: boolean; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' } = {},
   ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }> {
     return this.get(`/admin/order-resolutions${queryString(input)}`);
   }
@@ -545,8 +559,9 @@ export class AdminServerClient {
   }
   async getRevenueTimeline(
     range: string = 'today',
+    channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN',
   ): Promise<import('@sumistore/contracts').OverviewTimeline> {
-    return this.get(`/admin/overview/revenue-timeline${queryString({ range })}`);
+    return this.get(`/admin/overview/revenue-timeline${queryString({ range, ...(channel ? { channel } : {}) })}`);
   }
   async getSettings(): Promise<AdminSettingsDto> {
     return this.get('/admin/settings');

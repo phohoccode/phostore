@@ -89,8 +89,12 @@ export async function dispatchAdminReadRoute(input: {
     const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
     const status = searchParams.get('status') as any;
     const search = searchParams.get('search') || undefined;
+    const channel = searchParams.get('channel') as any;
+    const from = searchParams.get('from') || undefined;
+    const to = searchParams.get('to') || undefined;
+    const dateField = searchParams.get('dateField') as any;
 
-    const data = await client.listPayments({ page, limit, status, search });
+    const data = await client.listPayments({ page, limit, status, search, channel, from, to, dateField });
     return successResponse(data, requestId);
   }
 
@@ -108,8 +112,12 @@ export async function dispatchAdminReadRoute(input: {
     const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
     const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
     const search = searchParams.get('search') || undefined;
+    const channel = searchParams.get('channel') as any;
+    const from = searchParams.get('from') || undefined;
+    const to = searchParams.get('to') || undefined;
+    const dateField = searchParams.get('dateField') as any;
 
-    const data = await client.getPaymentReconciliation({ page, limit, search });
+    const data = await client.getPaymentReconciliation({ page, limit, search, channel, from, to, dateField });
     return successResponse(data, requestId);
   }
 
@@ -132,8 +140,9 @@ export async function dispatchAdminReadRoute(input: {
     const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
     const status = searchParams.get('status') as any;
     const search = searchParams.get('search') || undefined;
+    const channel = searchParams.get('channel') as any;
 
-    const data = await client.listFulfillments({ page, limit, status, search });
+    const data = await client.listFulfillments({ page, limit, status, search, channel });
     return successResponse(data, requestId);
   }
 
@@ -151,8 +160,9 @@ export async function dispatchAdminReadRoute(input: {
     const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
     const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
     const search = searchParams.get('search') || undefined;
+    const channel = searchParams.get('channel') as any;
 
-    const data = await client.getFulfillmentReconciliation({ page, limit, search });
+    const data = await client.getFulfillmentReconciliation({ page, limit, search, channel });
     return successResponse(data, requestId);
   }
 
@@ -215,8 +225,9 @@ export async function dispatchAdminReadRoute(input: {
     if (overdueValue !== null && overdueValue !== 'true' && overdueValue !== 'false')
       return errorResponse(400, 'INVALID_QUERY', requestId);
     const overdue = overdueValue === 'true' ? true : undefined;
+    const channel = searchParams.get('channel') as any;
     return successResponse(
-      await client.listOrderResolutions({ status, page, limit, overdue }),
+      await client.listOrderResolutions({ status, page, limit, overdue, channel }),
       requestId,
     );
   }
@@ -232,8 +243,9 @@ export async function dispatchAdminReadRoute(input: {
     const search = searchParams.get('search') || undefined;
     const from = searchParams.get('from') || undefined;
     const to = searchParams.get('to') || undefined;
+    const channel = searchParams.get('channel') as any;
 
-    const data = await client.listCustomers({ page, limit, search, from, to });
+    const data = await client.listCustomers({ page, limit, search, from, to, channel });
     return successResponse(data, requestId);
   }
 
@@ -283,9 +295,15 @@ export async function dispatchAdminReadRoute(input: {
 
   // --- OVERVIEW ROUTE (P07) ---
   if (key === 'overview/revenue-timeline') {
-    if (Array.from(searchParams.keys()).some((key) => key !== 'range'))
+    if (Array.from(searchParams.keys()).some((key) => key !== 'range' && key !== 'channel'))
       return errorResponse(400, 'INVALID_QUERY', requestId);
-    const data = await client.getRevenueTimeline(searchParams.get('range') ?? 'today');
+    const channel = searchParams.get('channel') || undefined;
+    if (channel && !['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN'].includes(channel))
+      return errorResponse(400, 'INVALID_QUERY', requestId);
+    const data = await client.getRevenueTimeline(
+      searchParams.get('range') ?? 'today',
+      channel as 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' | undefined,
+    );
     return successResponse(data, requestId);
   }
   if (key === 'overview') {

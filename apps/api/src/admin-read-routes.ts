@@ -28,7 +28,9 @@ const orderQuery = pageQuery
     direction: z.enum(['asc', 'desc']).optional(),
   })
   .strict();
-const customerQuery = pageQuery.strict();
+const customerQuery = pageQuery.extend({
+  channel: z.enum(['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']).optional(),
+}).strict();
 const overviewQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
 const idQuery = z.object({ id: z.string().uuid() });
 
@@ -93,7 +95,10 @@ function logAdminReadFailure(request: FastifyRequest, error: unknown) {
 export function registerAdminReadRoutes(app: FastifyInstance, options: AdminReadRouteOptions) {
   app.get('/overview/revenue-timeline', async (request, reply) => {
     const parsed = z
-      .object({ range: z.enum(['today', 'last7days', 'last30days']).default('today') })
+      .object({
+        range: z.enum(['today', 'last7days', 'last30days']).default('today'),
+        channel: z.enum(['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']).optional(),
+      })
       .strict()
       .safeParse(request.query);
     if (!parsed.success)
@@ -101,7 +106,7 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
     if (!options.repository) return unavailable(reply, request.id);
     try {
       return {
-        data: await options.repository.revenueTimeline(parsed.data.range),
+        data: await options.repository.revenueTimeline(parsed.data.range, parsed.data.channel),
         requestId: request.id,
       };
     } catch (error) {

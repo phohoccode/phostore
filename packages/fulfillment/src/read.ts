@@ -59,6 +59,7 @@ export function canManualReviewSql(orderAlias = 'o', caseAlias = 'r'): string {
 }
 
 const source = `FROM orders o LEFT JOIN store_products sp ON sp.id=o.store_product_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN supplier_purchases s ON s.order_id=o.id LEFT JOIN reconciliation_cases r ON r.order_id=o.id LEFT JOIN LATERAL (SELECT da.error_code FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome IN ('FAILED','UNCERTAIN') AND da.error_code IS NOT NULL ORDER BY da.attempted_at DESC, da.attempt_no DESC LIMIT 1) last_delivery ON true WHERE o.payment_mode IN ('TEST','LIVE')`;
+const salesChannelSql = `(COALESCE(o.sales_channel,(SELECT i.sales_channel FROM payment_intents i WHERE i.order_id=o.id AND i.superseded_by IS NULL)))`;
 const select = `SELECT o.id,o.public_code,o.customer_id,COALESCE(o.product_title_snapshot,sp.display_name) AS product_title,o.quantity,COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) AS amount_vnd,o.payment_state,o.payment_mode,o.sales_channel,o.purchase_state,o.fulfillment_state,o.delivery_format,o.refund_state,o.created_at,GREATEST(o.updated_at,s.updated_at) updated_at,(${deliveryChannelSql()}) AS delivery_channel,(${verifiedDeliverySql()}) AS delivery_verified,s.supplier_order_code,s.attempt_count,COALESCE((SELECT max(d.attempt_no) FROM delivery_attempts d JOIN fulfillments f ON f.id=d.fulfillment_id WHERE f.order_id=o.id),0)::int delivery_count,(CASE WHEN o.fulfillment_state='DELIVERED' AND (${verifiedDeliverySql()}) THEN (SELECT max(da.attempted_at) FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome='SENT') END) AS delivered_at,COALESCE(r.reason_code,s.last_error_code,last_delivery.error_code) AS reason_code,r.status AS case_status,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,${canRetryDeliverySql()} AS can_retry_delivery,${canManualReviewSql()} AS can_manual_review,(${FULFILLMENT_ATTENTION_SQL}) AS attention_flag,${stateSql} status ${source}`;
 const channelSelect = select.replace('SELECT o.id', `SELECT
   (SELECT i.sales_channel FROM payment_intents i WHERE i.order_id=o.id AND i.superseded_by IS NULL) AS intent_channel,o.id`);
@@ -244,6 +245,7 @@ export class FulfillmentReadRepository {
       status?: FulfillmentStatus;
       attentionOnly?: boolean;
       search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
     } = {},
     role: 'admin' | 'owner' = 'admin',
   ): Promise<FulfillmentPage> {
@@ -264,11 +266,15 @@ export class FulfillmentReadRepository {
       query.status ?? null,
       query.attentionOnly ?? false,
       search ? `%${search}%` : null,
+      query.channel === 'UNKNOWN' ? null : query.channel ?? null,
     ];
-    const where = ` AND ($1::text IS NULL OR ${stateSql}=$1) AND (NOT $2::boolean OR ${FULFILLMENT_ATTENTION_SQL}) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,sp.display_name,'') ILIKE $3 OR COALESCE(s.supplier_order_code,'') ILIKE $3)`;
+    const channelWhere = query.channel === 'UNKNOWN'
+      ? `${salesChannelSql} IS NULL`
+      : `($4::text IS NULL OR ${salesChannelSql}=$4)`;
+    const where = ` AND ($1::text IS NULL OR ${stateSql}=$1) AND (NOT $2::boolean OR ${FULFILLMENT_ATTENTION_SQL}) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,sp.display_name,'') ILIKE $3 OR COALESCE(s.supplier_order_code,'') ILIKE $3) AND ${channelWhere}`;
     const rows = (
       await this.pool.query(
-        `${listSelect}${where} ORDER BY o.created_at DESC,o.id LIMIT $4 OFFSET $5`,
+        `${listSelect}${where} ORDER BY o.created_at DESC,o.id LIMIT $5 OFFSET $6`,
         [...values, limit, (page - 1) * limit],
       )
     ).rows;
@@ -327,7 +333,7 @@ export class FulfillmentReadRepository {
           `SELECT COALESCE(extract(epoch FROM now()-min(created_at) FILTER(WHERE state IN ('QUEUED','RUNNING'))),0)::int oldest,COALESCE(sum(GREATEST(attempts-1,0)),0)::int retries,count(*) FILTER(WHERE state='FAILED')::int dead FROM worker_jobs WHERE kind IN ('PURCHASE','DELIVERY')`,
         ),
         this.pool.query(
-          "SELECT count(*) FILTER(WHERE purchase_state='PURCHASED' AND fulfillment_state<>'DELIVERED')::int undelivered,count(*) FILTER(WHERE payment_state='PAID' AND fulfillment_state<>'DELIVERED')::int paid_undelivered,count(*) FILTER(WHERE purchase_state IN ('PURCHASE_FAILED','RECONCILING'))::int failures FROM orders",
+          "SELECT count(*) FILTER(WHERE purchase_state='PURCHASED' AND fulfillment_state<>'DELIVERED')::int undelivered,count(*) FILTER(WHERE payment_state='PAID' AND fulfillment_state<>'DELIVERED')::int paid_undelivered,count(*) FILTER(WHERE purchase_state IN ('PURCHASE_FAILED','RECONCILING'))::int failures FROM orders WHERE payment_mode IN ('TEST','LIVE')",
         ),
         this.pool.query(
           'SELECT worker_ready_until>now() ready FROM fulfillment_runtime_control WHERE singleton',

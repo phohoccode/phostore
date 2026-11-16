@@ -46,6 +46,8 @@ const VALID_PAYMENT_FILTERS = new Set<string>([
   'PAYMENT_REVIEW',
   'FAILED',
 ]);
+const VALID_CHANNELS = new Set(['ALL', 'TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']);
+type PaymentChannel = 'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
 
 function parsePositiveInt(raw: string | null, fallback = 1): number {
   if (!raw) return fallback;
@@ -68,12 +70,15 @@ function PaymentsContent() {
   const searchParam = searchParams.get('search') ?? '';
   const pageParam = parsePositiveInt(searchParams.get('page'), 1);
   const orderParam = searchParams.get('order')?.trim() || '';
+  const rawChannel = searchParams.get('channel') ?? 'ALL';
+  const channelParam = (VALID_CHANNELS.has(rawChannel) ? rawChannel : 'ALL') as PaymentChannel;
 
   const initialKey = createQueryKey('payments', {
     tab: tabParam,
     status: tabParam === 'all' && statusParam !== 'ALL' ? statusParam : undefined,
     search: (searchParam || orderParam).trim() || undefined,
     page: pageParam,
+    channel: channelParam === 'ALL' ? undefined : channelParam,
   });
   const cachedInitial = paymentsQueryCache.get(initialKey);
 
@@ -89,6 +94,7 @@ function PaymentsContent() {
 
   const [activeTab, setActiveTab] = useState<'all' | 'reconciliation'>(tabParam);
   const [statusFilter, setStatusFilter] = useState<PaymentState | 'ALL'>(statusParam);
+  const [channelFilter, setChannelFilter] = useState<PaymentChannel>(channelParam);
   const [searchQuery, setSearchQuery] = useState(searchParam || orderParam);
   const debouncedSearchQuery = useDebouncedValue(searchQuery);
   const [selectedPayment, setSelectedPayment] = useState<AdminPayment | null>(null);
@@ -107,16 +113,18 @@ function PaymentsContent() {
   useEffect(() => {
     setActiveTab(tabParam);
     setStatusFilter(statusParam);
+    setChannelFilter(channelParam);
     setCurrentPage(pageParam);
     const targetSearch = searchParam || orderParam;
     setSearchQuery((prev) => (prev === targetSearch ? prev : targetSearch));
-  }, [tabParam, statusParam, pageParam, searchParam, orderParam]);
+  }, [tabParam, statusParam, channelParam, pageParam, searchParam, orderParam]);
 
   // Synchronize filter/tab/page/search state back to URL
   useEffect(() => {
     const next = new URLSearchParams();
     if (activeTab === 'reconciliation') next.set('tab', 'reconciliation');
     if (activeTab === 'all' && statusFilter !== 'ALL') next.set('status', statusFilter);
+    if (channelFilter !== 'ALL') next.set('channel', channelFilter);
     if (debouncedSearchQuery.trim()) next.set('search', debouncedSearchQuery.trim());
     if (currentPage > 1) next.set('page', String(currentPage));
     if (orderParam && debouncedSearchQuery.trim() === orderParam) next.set('order', orderParam);
@@ -126,7 +134,7 @@ function PaymentsContent() {
     if (nextStr !== currStr) {
       router.replace(nextStr ? `/admin/payments?${nextStr}` : '/admin/payments', { scroll: false });
     }
-  }, [activeTab, statusFilter, debouncedSearchQuery, currentPage, orderParam, router, searchParams]);
+  }, [activeTab, statusFilter, channelFilter, debouncedSearchQuery, currentPage, orderParam, router, searchParams]);
 
   const fetchPayments = useCallback(
     async (signal?: AbortSignal, options?: { forceRefresh?: boolean }) => {
@@ -141,6 +149,7 @@ function PaymentsContent() {
       const queryKey = createQueryKey('payments', {
         tab: activeTab,
         status: activeTab === 'all' && statusFilter !== 'ALL' ? statusFilter : undefined,
+        channel: channelFilter === 'ALL' ? undefined : channelFilter,
         search: debouncedSearchQuery.trim() || undefined,
         page: currentPage,
       });
@@ -167,6 +176,7 @@ function PaymentsContent() {
                   page: currentPage,
                   limit: pageSize,
                   search: debouncedSearchQuery.trim() || undefined,
+                  channel: channelFilter === 'ALL' ? undefined : channelFilter,
                 },
                 { signal: requestSignal },
               )
@@ -176,6 +186,7 @@ function PaymentsContent() {
                   limit: pageSize,
                   status: statusFilter === 'ALL' ? undefined : statusFilter,
                   search: debouncedSearchQuery.trim() || undefined,
+                  channel: channelFilter === 'ALL' ? undefined : channelFilter,
                 },
                 { signal: requestSignal },
               ),
@@ -212,6 +223,7 @@ function PaymentsContent() {
       currentPage,
       pageSize,
       statusFilter,
+      channelFilter,
       activeTab,
       debouncedSearchQuery,
       payments.length,
@@ -476,8 +488,7 @@ function PaymentsContent() {
                   />
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4 text-slate-400" />
+                <div className="flex items-center gap-2 justify-between">
                   <select
                     value={activeTab === 'reconciliation' ? 'ALL' : statusFilter}
                     disabled={activeTab === 'reconciliation'}
@@ -503,6 +514,21 @@ function PaymentsContent() {
                     <option value="PAYMENT_REVIEW">Cần đối soát</option>
                     <option value="FAILED">Thất bại</option>
                   </select>
+                  <select
+                    value={channelFilter}
+                    aria-label="Lọc kênh bán hàng"
+                    onChange={(e) => {
+                      setChannelFilter(e.target.value as PaymentChannel);
+                      setCurrentPage(1);
+                    }}
+                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
+                  >
+                    <option value="ALL">Tất cả kênh</option>
+                    <option value="TELEGRAM_QR">Telegram QR</option>
+                    <option value="TELEGRAM_STARS">Telegram Stars</option>
+                    <option value="WEBSITE">Website</option>
+                    <option value="UNKNOWN">Kênh chưa xác định</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -523,11 +549,12 @@ function PaymentsContent() {
                     : 'Chưa có giao dịch phù hợp.'
                 }
                 actionText={
-                  searchQuery.trim() || statusFilter !== 'ALL' ? 'Xóa bộ lọc' : undefined
+                  searchQuery.trim() || statusFilter !== 'ALL' || channelFilter !== 'ALL' ? 'Xóa bộ lọc' : undefined
                 }
                 onAction={() => {
                   setSearchQuery('');
                   setStatusFilter('ALL');
+                  setChannelFilter('ALL');
                   setCurrentPage(1);
                 }}
               />

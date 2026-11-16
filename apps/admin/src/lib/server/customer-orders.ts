@@ -280,8 +280,17 @@ function download(request: NextRequest, code: string, source: 'customer' | 'tele
         ),
       );
       const document = planZipDelivery(order as DeliverySnapshot, items).at(-1)?.document;
-      if (!document || document.mimeType !== 'application/zip') throw new Error('ZIP_UNAVAILABLE');
-      return document;
+      if (
+        !document ||
+        document.mimeType !== 'application/zip' ||
+        !(document.content instanceof Uint8Array)
+      )
+        throw new Error('ZIP_UNAVAILABLE');
+      return {
+        filename: document.filename,
+        content: document.content as Uint8Array,
+        mimeType: 'application/zip' as const,
+      };
     };
     const doc = customerSession
       ? await access().downloadForCustomer(customerSession.customerId, code, build)

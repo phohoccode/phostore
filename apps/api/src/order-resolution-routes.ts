@@ -15,6 +15,7 @@ const query = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   overdue: z.enum(['true', 'false']).transform((value) => value === 'true').default('false'),
+  channel: z.enum(['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']).optional(),
 }).strict();
 const params = z.object({id: z.string().uuid()}).strict();
 
@@ -25,7 +26,7 @@ export function registerOrderResolutionRoutes(app: FastifyInstance, service: Ord
   app.get('/order-resolutions', async (request, reply) => {
     const parsed = query.safeParse(request.query);
     if (!parsed.success) return reply.code(400).send({error:{code:'INVALID_QUERY'},requestId:request.id});
-    const data = await service.list(parsed.data.status, parsed.data.page, parsed.data.limit, parsed.data.overdue);
+    const data = await service.list(parsed.data.status, parsed.data.page, parsed.data.limit, parsed.data.overdue, parsed.data.channel);
     return {data: { ...data, items: data.items.map((item) => forRole(item, request.adminIdentity?.role === 'owner')) },requestId:request.id};
   });
   app.get('/order-resolutions/:id', async (request, reply) => {

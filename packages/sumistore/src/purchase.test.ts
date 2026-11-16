@@ -3,6 +3,7 @@ import {
   FakePartnerPurchaseProvider,
   BlockedLivePartnerPurchaseProvider,
   normalizePurchase,
+  parseEntitlement,
   syntheticPurchaseBody,
   partnerPurchaseRequest,
 } from './purchase.js';
@@ -178,6 +179,47 @@ describe('P05 Partner purchase contract without network', () => {
       body.accounts[0] = 'CONTRADICTORY_LIST';
       expect(
         normalizePurchase(input, 201, { success: true, code: 'ORDER_COMPLETED', order: body }).kind,
+      ).toBe('AMBIGUOUS');
+    }
+  });
+  it('normalizes explicit URL, base64 and file supplier formats without fetching or path traversal', () => {
+    const base64 = Buffer.from('PDF_OR_BINARY_FIXTURE', 'utf8').toString('base64');
+    const cases = [
+      { item: { url: 'https://accounts.example.test/redeem/abc' }, kind: 'url' },
+      {
+        item: { base64, filename: 'credential.pdf', mime_type: 'application/pdf' },
+        kind: 'file',
+      },
+      {
+        item: { file: { name: 'credential.txt', mimeType: 'text/plain', data: base64 } },
+        kind: 'file',
+      },
+    ] as const;
+    for (const value of cases) {
+      const result = normalizePurchase(input, 200, {
+        success: true,
+        code: 'ORDER_COMPLETED',
+        data: {
+          ...observed().data,
+          plain_accounts: null,
+          items: [{ index: 1, ...value.item }],
+        },
+      });
+      expect(result.kind).toBe('CONFIRMED');
+      if (result.kind === 'CONFIRMED') expect(parseEntitlement(result.items[0]!).kind).toBe(value.kind);
+    }
+    for (const item of [
+      { url: 'http://127.0.0.1/private' },
+      { url: 'https://sumistore.me/private' },
+      { base64, filename: '../escape.txt', mime_type: 'text/plain' },
+      { base64: '%%%not-base64%%%', filename: 'credential.txt', mime_type: 'text/plain' },
+    ]) {
+      expect(
+        normalizePurchase(input, 200, {
+          success: true,
+          code: 'ORDER_COMPLETED',
+          data: { ...observed().data, plain_accounts: null, items: [{ index: 1, ...item }] },
+        }).kind,
       ).toBe('AMBIGUOUS');
     }
   });
@@ -361,6 +403,33 @@ describe('P05 Partner purchase contract without network', () => {
     expect((await lost.purchase(input)).kind).toBe('AMBIGUOUS');
     expect(lost.commits).toBe(1);
     expect(await lost.findHistoricalPurchase('TEST_REF')).toEqual({ kind: 'NOT_SUPPORTED' });
+  });
+  it('performs read-only historical lookup only when the caller supplies the full purchase binding', async () => {
+    const history = {
+      data: [
+        {
+          order_code: 'HISTORICAL_ORDER',
+          partner_ref: input.partnerRef,
+          product_id: input.productId,
+          quantity: input.quantity,
+          currency: 'VND',
+          total_amount: input.unitCostVnd,
+          items: [{ raw: 'HISTORICAL_ENTITLEMENT' }],
+        },
+      ],
+    };
+    const orders = vi.fn(async () => history);
+    const provider = new BlockedLivePartnerPurchaseProvider({
+      apiKey: 'ISOLATED_KEY',
+      client: { orders } as unknown as SumistoreClient,
+    });
+    expect(await provider.findHistoricalPurchase('TEST_REF')).toEqual({ kind: 'NOT_SUPPORTED' });
+    await expect(provider.findHistoricalPurchase(input)).resolves.toMatchObject({
+      kind: 'CONFIRMED',
+      supplierOrderCode: 'HISTORICAL_ORDER',
+      items: ['HISTORICAL_ENTITLEMENT'],
+    });
+    expect(orders).toHaveBeenCalledTimes(1);
   });
   it('rejects contradictory or partial structured credentials even when raw/accounts agree', () => {
     for (const change of [

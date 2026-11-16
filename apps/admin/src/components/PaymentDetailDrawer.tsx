@@ -71,6 +71,8 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
   const channelLabel =
     payment.salesChannel === 'TELEGRAM_QR'
       ? 'payOS VietQR (Bot Telegram)'
+      : payment.salesChannel === 'TELEGRAM_STARS'
+        ? 'Telegram Stars'
       : payment.salesChannel === 'WEBSITE'
         ? 'payOS VietQR (Website)'
         : '—';

@@ -1,6 +1,8 @@
 import type { Pool } from 'pg';
 import type { OverviewTimeline, OverviewTimelineRange } from '@sumistore/contracts';
 
+export type RevenueChannel = 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+
 export const revenueTimelineSql = `
 WITH paid AS (
   SELECT p.received_at, p.amount_vnd,
@@ -9,6 +11,7 @@ WITH paid AS (
   JOIN payment_intents i ON i.payment_id=p.id AND i.order_id=p.order_id
   JOIN orders o ON o.id=i.order_id
   WHERE p.received_at >= $1::timestamptz AND p.received_at < $2::timestamptz
+    AND i.superseded_by IS NULL
     AND p.status='PAID' AND i.status='PAID' AND o.payment_state='PAID'
     AND i.mode='LIVE' AND o.payment_mode='LIVE'
     AND p.currency='VND' AND i.currency='VND' AND o.payment_currency='VND'
@@ -39,6 +42,7 @@ export async function readRevenueTimeline(
   pool: Pool,
   range: OverviewTimelineRange,
   now = new Date(),
+  channel?: RevenueChannel,
 ): Promise<OverviewTimeline> {
   const days = { today: 1, last7days: 7, last30days: 30 }[range];
   if (!days) throw new Error('INVALID_DATE_RANGE');
@@ -48,7 +52,16 @@ export async function readRevenueTimeline(
   const from = new Date(midnight - (days - 1) * 86400000).toISOString();
   const to = now.toISOString();
   const granularity = range === 'today' ? 'hour' : 'day';
-  const result = await pool.query({ text: revenueTimelineSql, values: [from, to, granularity] });
+  const channelPredicate = channel === 'UNKNOWN'
+    ? 'AND COALESCE(o.sales_channel,i.sales_channel) IS NULL'
+    : channel
+      ? 'AND COALESCE(o.sales_channel,i.sales_channel) = $4::text'
+      : '';
+  const text = channelPredicate
+    ? revenueTimelineSql.replace('    AND i.superseded_by IS NULL', `    AND i.superseded_by IS NULL\n    ${channelPredicate}`)
+    : revenueTimelineSql;
+  const values = channel ? [from, to, granularity, channel] : [from, to, granularity];
+  const result = await pool.query({ text, values });
   return {
     range: { from, to, granularity, timeZone: 'Asia/Ho_Chi_Minh' },
     timeline: result.rows.map((row) => ({

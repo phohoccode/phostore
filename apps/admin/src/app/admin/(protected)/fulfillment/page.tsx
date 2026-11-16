@@ -49,6 +49,8 @@ const VALID_FULFILLMENT_STATUSES = new Set<string>([
   'DELIVERY_FAILED',
   'DELIVERY_UNCERTAIN',
 ]);
+const VALID_CHANNELS = new Set(['ALL', 'TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']);
+type FulfillmentChannel = 'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -72,12 +74,15 @@ function FulfillmentContent() {
   const orderIdParam = searchParams.get('orderId')?.trim() || '';
   const searchParam = searchParams.get('search') ?? '';
   const pageParam = parsePositiveInt(searchParams.get('page'), 1);
+  const rawChannel = searchParams.get('channel') ?? 'ALL';
+  const channelParam = (VALID_CHANNELS.has(rawChannel) ? rawChannel : 'ALL') as FulfillmentChannel;
 
   const initialKey = createQueryKey('fulfillment', {
     tab: tabParam,
     status: tabParam === 'all' && statusParam !== 'ALL' ? statusParam : undefined,
     search: (searchParam || orderParam).trim() || undefined,
     page: pageParam,
+    channel: channelParam === 'ALL' ? undefined : channelParam,
   });
   const cachedInitial = fulfillmentQueryCache.get(initialKey);
 
@@ -93,6 +98,7 @@ function FulfillmentContent() {
 
   const [activeTab, setActiveTab] = useState<'all' | 'reconciliation'>(tabParam);
   const [statusFilter, setStatusFilter] = useState<string>(statusParam);
+  const [channelFilter, setChannelFilter] = useState<FulfillmentChannel>(channelParam);
   const [searchQuery, setSearchQuery] = useState(searchParam || orderParam);
   const debouncedSearchQuery = useDebouncedValue(searchQuery);
   const [selectedRow, setSelectedRow] = useState<FulfillmentUiRow | null>(null);
@@ -111,16 +117,18 @@ function FulfillmentContent() {
   useEffect(() => {
     setActiveTab(tabParam);
     setStatusFilter(statusParam);
+    setChannelFilter(channelParam);
     setCurrentPage(pageParam);
     const targetSearch = searchParam || orderParam;
     setSearchQuery((prev) => (prev === targetSearch ? prev : targetSearch));
-  }, [tabParam, statusParam, pageParam, searchParam, orderParam]);
+  }, [tabParam, statusParam, channelParam, pageParam, searchParam, orderParam]);
 
   // Synchronize filter/tab/page/search state back to URL
   useEffect(() => {
     const next = new URLSearchParams();
     if (activeTab === 'reconciliation') next.set('tab', 'reconciliation');
     if (activeTab === 'all' && statusFilter !== 'ALL') next.set('status', statusFilter);
+    if (channelFilter !== 'ALL') next.set('channel', channelFilter);
     if (debouncedSearchQuery.trim()) next.set('search', debouncedSearchQuery.trim());
     if (currentPage > 1) next.set('page', String(currentPage));
     if (orderParam && debouncedSearchQuery.trim() === orderParam) next.set('order', orderParam);
@@ -134,6 +142,7 @@ function FulfillmentContent() {
   }, [
     activeTab,
     statusFilter,
+    channelFilter,
     debouncedSearchQuery,
     currentPage,
     orderParam,
@@ -155,6 +164,7 @@ function FulfillmentContent() {
       const queryKey = createQueryKey('fulfillment', {
         tab: activeTab,
         status: activeTab === 'all' && statusFilter !== 'ALL' ? statusFilter : undefined,
+        channel: channelFilter === 'ALL' ? undefined : channelFilter,
         search: debouncedSearchQuery.trim() || undefined,
         page: currentPage,
       });
@@ -190,6 +200,7 @@ function FulfillmentContent() {
                   limit: pageSize,
                   status: statusFilter === 'ALL' ? undefined : statusFilter,
                   search: debouncedSearchQuery.trim() || undefined,
+                  channel: channelFilter === 'ALL' ? undefined : channelFilter,
                 },
                 { signal: requestSignal },
               ),
@@ -226,6 +237,7 @@ function FulfillmentContent() {
       currentPage,
       pageSize,
       statusFilter,
+      channelFilter,
       debouncedSearchQuery,
       rows.length,
       handleAuthError,
@@ -534,7 +546,6 @@ function FulfillmentContent() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Filter className="w-4 h-4 text-slate-400" />
                   <select
                     value={activeTab === 'reconciliation' ? 'ALL' : statusFilter}
                     disabled={activeTab === 'reconciliation'}
@@ -561,6 +572,21 @@ function FulfillmentContent() {
                     <option value="DELIVERY_FAILED">Giao thất bại</option>
                     <option value="DELIVERY_UNCERTAIN">Giao bất định</option>
                   </select>
+                  <select
+                    value={channelFilter}
+                    aria-label="Lọc kênh bán hàng"
+                    onChange={(e) => {
+                      setChannelFilter(e.target.value as FulfillmentChannel);
+                      setCurrentPage(1);
+                    }}
+                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
+                  >
+                    <option value="ALL">Tất cả kênh</option>
+                    <option value="TELEGRAM_QR">Telegram QR</option>
+                    <option value="TELEGRAM_STARS">Telegram Stars</option>
+                    <option value="WEBSITE">Website</option>
+                    <option value="UNKNOWN">Kênh chưa xác định</option>
+                  </select>
                 </div>
               </div>
             </div>
@@ -580,10 +606,11 @@ function FulfillmentContent() {
                     ? 'Không có đơn vận hành nào cần can thiệp.'
                     : 'Chưa có đơn phù hợp.'
                 }
-                actionText={searchQuery.trim() || statusFilter !== 'ALL' ? 'Xóa bộ lọc' : undefined}
+                actionText={searchQuery.trim() || statusFilter !== 'ALL' || channelFilter !== 'ALL' ? 'Xóa bộ lọc' : undefined}
                 onAction={() => {
                   setSearchQuery('');
                   setStatusFilter('ALL');
+                  setChannelFilter('ALL');
                   setCurrentPage(1);
                 }}
               />

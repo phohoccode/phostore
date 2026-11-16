@@ -15,8 +15,19 @@ import {
 } from 'lucide-react';
 import { AdminOrder, OrderStatus } from '@/types/dashboard-view';
 import { ADMIN_ORDER_STATES } from '@sumistore/contracts';
-import { formatCurrencyVnd, formatShortDateTimeVi, ORDER_STATUS_META, PAYMENT_STATE_META } from '@/lib/formatters';
-import { FilterChip, OrderStatusBadge, PaidUndeliveredBadge, ChannelBadge, type AdminChannel } from './StatusBadge';
+import {
+  formatCurrencyVnd,
+  formatShortDateTimeVi,
+  ORDER_STATUS_META,
+  PAYMENT_STATE_META,
+} from '@/lib/formatters';
+import {
+  FilterChip,
+  OrderStatusBadge,
+  PaidUndeliveredBadge,
+  ChannelBadge,
+  type AdminChannel,
+} from './StatusBadge';
 import { getPaidUndeliveredReason } from '@/lib/order-view';
 import { EmptyState } from './EmptyState';
 import { OrdersTableSkeleton } from './LoadingSkeleton';
@@ -71,7 +82,9 @@ export function OrdersTable({
   const statusFilter = onStatusChange ? initialFilter : localStatusFilter;
   const [localChannelFilter, setLocalChannelFilter] = useState<ChannelFilterOption>(channelFilter);
   const activeChannelFilter = onChannelChange ? channelFilter : localChannelFilter;
-  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>(externalSortField ?? 'createdAt');
+  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>(
+    externalSortField ?? 'createdAt',
+  );
   const [sortAsc, setSortAsc] = useState(externalSortAsc ?? false);
   const activeSortField = externalSortField ?? sortField;
   const activeSortAsc = externalSortAsc ?? sortAsc;
@@ -101,7 +114,10 @@ export function OrdersTable({
     { value: 'ATTENTION', label: 'Cần chú ý (tổng hợp)' },
     ...ADMIN_ORDER_STATES.map((value) => ({
       value,
-      label: ORDER_STATUS_META[value]?.label ?? PAYMENT_STATE_META[value as keyof typeof PAYMENT_STATE_META]?.label ?? 'Chưa xác định',
+      label:
+        ORDER_STATUS_META[value]?.label ??
+        PAYMENT_STATE_META[value as keyof typeof PAYMENT_STATE_META]?.label ??
+        'Chưa xác định',
     })),
   ];
 
@@ -131,23 +147,33 @@ export function OrdersTable({
     if (statusFilter === 'PAID') {
       return order.paymentStatus === 'PAID' || order.status === 'PAID';
     }
-    if (statusFilter === 'PENDING_PAYMENT') return order.paymentStatus === 'PENDING' || order.status === 'PENDING_PAYMENT';
-    if (statusFilter in PAYMENT_STATE_META) return order.paymentStatus === statusFilter || order.status === statusFilter;
+    if (statusFilter === 'PENDING_PAYMENT')
+      return order.paymentStatus === 'PENDING' || order.status === 'PENDING_PAYMENT';
+    if (statusFilter in PAYMENT_STATE_META)
+      return order.paymentStatus === statusFilter || order.status === statusFilter;
     return order.status === statusFilter;
   });
 
   // Sort
-  const sortedOrders = onSortChange ? filteredOrders : [...filteredOrders].sort((a, b) => {
-    if (activeSortField === 'amountVnd') {
-      const amtA = a.amountVnd ?? 0;
-      const amtB = b.amountVnd ?? 0;
-      return activeSortAsc ? amtA - amtB : amtB - amtA;
-    }
-    // Default by date (respecting dateField if paidAt selected)
-    const timeA = dateField === 'paidAt' && a.paidAt ? new Date(a.paidAt).getTime() : new Date(a.createdAt).getTime();
-    const timeB = dateField === 'paidAt' && b.paidAt ? new Date(b.paidAt).getTime() : new Date(b.createdAt).getTime();
-    return activeSortAsc ? timeA - timeB : timeB - timeA;
-  });
+  const sortedOrders = onSortChange
+    ? filteredOrders
+    : [...filteredOrders].sort((a, b) => {
+        if (activeSortField === 'amountVnd') {
+          const amtA = a.amountVnd ?? 0;
+          const amtB = b.amountVnd ?? 0;
+          return activeSortAsc ? amtA - amtB : amtB - amtA;
+        }
+        // Default by date (respecting dateField if paidAt selected)
+        const timeA =
+          dateField === 'paidAt' && a.paidAt
+            ? new Date(a.paidAt).getTime()
+            : new Date(a.createdAt).getTime();
+        const timeB =
+          dateField === 'paidAt' && b.paidAt
+            ? new Date(b.paidAt).getTime()
+            : new Date(b.createdAt).getTime();
+        return activeSortAsc ? timeA - timeB : timeB - timeA;
+      });
 
   return (
     <div className="space-y-4">
@@ -184,7 +210,7 @@ export function OrdersTable({
           </div>
 
           {/* Controls: Date Field Toggle & Full Status Select Dropdown */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 justify-between flex-wrap">
             {onDateFieldChange && (
               <div
                 role="radiogroup"
@@ -222,8 +248,7 @@ export function OrdersTable({
               </div>
             )}
 
-            <div className="flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" />
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
               <select
                 aria-label="Lọc trạng thái đơn hàng"
                 value={statusFilter}
@@ -240,37 +265,24 @@ export function OrdersTable({
                   </option>
                 ))}
               </select>
+              <select
+                aria-label="Lọc theo kênh bán"
+                value={activeChannelFilter}
+                onChange={(e) => {
+                  const value = e.target.value as ChannelFilterOption;
+                  setLocalChannelFilter(value);
+                  onChannelChange?.(value);
+                }}
+                className="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 focus:bg-white focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-subtle cursor-pointer"
+              >
+                <option value="ALL">Tất cả kênh</option>
+                <option value="WEBSITE">Website PhoStore</option>
+                <option value="TELEGRAM_QR">Telegram Bot</option>
+                <option value="TELEGRAM_STARS">Telegram Stars</option>
+                <option value="UNKNOWN">Chưa xác định</option>
+              </select>
             </div>
           </div>
-        </div>
-
-        {/* Channel Selection Tabs */}
-        <div
-          role="group"
-          aria-label="Lọc theo kênh bán"
-          className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none"
-        >
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 mr-1 hidden sm:inline">
-            Kênh:
-          </span>
-          {[
-            { key: 'ALL', label: 'Tất cả kênh' },
-            { key: 'WEBSITE', label: 'Website PhoStore' },
-            { key: 'TELEGRAM_QR', label: 'Telegram Bot' },
-            { key: 'TELEGRAM_STARS', label: 'Telegram Stars' },
-            { key: 'UNKNOWN', label: 'Chưa xác định' },
-          ].map((tab) => (
-            <FilterChip
-              key={tab.key}
-              size="sm"
-              label={tab.label}
-              selected={activeChannelFilter === tab.key}
-              onClick={() => {
-                setLocalChannelFilter(tab.key as ChannelFilterOption);
-                onChannelChange?.(tab.key as ChannelFilterOption);
-              }}
-            />
-          ))}
         </div>
 
         {/* Quick Status Tab Pills */}
@@ -314,7 +326,11 @@ export function OrdersTable({
               ? 'Thử đổi từ khóa hoặc xóa bộ lọc.'
               : undefined
           }
-          actionText={debouncedSearch || statusFilter !== 'ALL' || activeChannelFilter !== 'ALL' ? 'Xoá bộ lọc' : undefined}
+          actionText={
+            debouncedSearch || statusFilter !== 'ALL' || activeChannelFilter !== 'ALL'
+              ? 'Xoá bộ lọc'
+              : undefined
+          }
           onAction={() => {
             if (onSearchChange) onSearchChange('');
             else setLocalSearch('');
@@ -326,46 +342,86 @@ export function OrdersTable({
           }}
         />
       ) : (
-        <div className={`space-y-4 transition-opacity duration-200 ${isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}>
+        <div
+          className={`space-y-4 transition-opacity duration-200 ${isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}
+        >
           {/* Desktop Table View */}
           <div className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-subtle overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
                   <tr>
-                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
-                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Kênh</th>
-                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
-                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
-                    <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">SL</th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                      Mã đơn
+                    </th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                      Kênh
+                    </th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                      Khách hàng
+                    </th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                      Sản phẩm
+                    </th>
+                    <th scope="col" className="py-2.5 px-3.5 text-center whitespace-nowrap">
+                      SL
+                    </th>
                     <th
                       scope="col"
-                      aria-sort={activeSortField === 'amountVnd' ? (activeSortAsc ? 'ascending' : 'descending') : 'none'}
+                      aria-sort={
+                        activeSortField === 'amountVnd'
+                          ? activeSortAsc
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
                       className="py-2.5 px-3.5 cursor-pointer hover:text-slate-800 whitespace-nowrap"
                     >
-                      <button type="button" className="flex items-center gap-1 uppercase" onClick={() => {
-                        const nextAsc = activeSortField === 'amountVnd' ? !activeSortAsc : false;
-                        setSortField('amountVnd'); setSortAsc(nextAsc); onSortChange?.('amountVnd', nextAsc);
-                      }}>
+                      <button
+                        type="button"
+                        className="flex items-center gap-1 uppercase"
+                        onClick={() => {
+                          const nextAsc = activeSortField === 'amountVnd' ? !activeSortAsc : false;
+                          setSortField('amountVnd');
+                          setSortAsc(nextAsc);
+                          onSortChange?.('amountVnd', nextAsc);
+                        }}
+                      >
                         <span>Số tiền</span>
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái</th>
+                    <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
+                      Trạng thái
+                    </th>
                     <th
                       scope="col"
-                      aria-sort={activeSortField === 'createdAt' ? (activeSortAsc ? 'ascending' : 'descending') : 'none'}
+                      aria-sort={
+                        activeSortField === 'createdAt'
+                          ? activeSortAsc
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
                       className="py-2.5 px-3.5 cursor-pointer hover:text-slate-800 whitespace-nowrap"
                     >
-                      <button type="button" className="flex items-center gap-1 uppercase" onClick={() => {
-                        const nextAsc = activeSortField === 'createdAt' ? !activeSortAsc : false;
-                        setSortField('createdAt'); setSortAsc(nextAsc); onSortChange?.('createdAt', nextAsc);
-                      }}>
+                      <button
+                        type="button"
+                        className="flex items-center gap-1 uppercase"
+                        onClick={() => {
+                          const nextAsc = activeSortField === 'createdAt' ? !activeSortAsc : false;
+                          setSortField('createdAt');
+                          setSortAsc(nextAsc);
+                          onSortChange?.('createdAt', nextAsc);
+                        }}
+                      >
                         <span>{dateField === 'paidAt' ? 'Thanh toán' : 'Thời gian'}</span>
                         <ArrowUpDown className="w-3 h-3" />
                       </button>
                     </th>
-                    <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Chi tiết</th>
+                    <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                      Chi tiết
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -409,7 +465,10 @@ export function OrdersTable({
                         </td>
 
                         {/* Product */}
-                        <td className="py-2.5 px-3.5 text-slate-700 max-w-xs truncate" title={order.productTitle}>
+                        <td
+                          className="py-2.5 px-3.5 text-slate-700 max-w-xs truncate"
+                          title={order.productTitle}
+                        >
                           {order.productTitle}
                         </td>
 
@@ -437,13 +496,19 @@ export function OrdersTable({
                           {dateField === 'paidAt' ? (
                             order.paidAt ? (
                               <div>
-                                <span className="font-medium text-slate-800">{formatShortDateTimeVi(order.paidAt)}</span>
-                                <div className="text-[10px] text-slate-400">Tạo: {formatShortDateTimeVi(order.createdAt)}</div>
+                                <span className="font-medium text-slate-800">
+                                  {formatShortDateTimeVi(order.paidAt)}
+                                </span>
+                                <div className="text-[10px] text-slate-400">
+                                  Tạo: {formatShortDateTimeVi(order.createdAt)}
+                                </div>
                               </div>
                             ) : (
                               <div>
                                 <span className="text-slate-400 italic">Chưa có xác nhận</span>
-                                <div className="text-[10px] text-slate-400">Tạo: {formatShortDateTimeVi(order.createdAt)}</div>
+                                <div className="text-[10px] text-slate-400">
+                                  Tạo: {formatShortDateTimeVi(order.createdAt)}
+                                </div>
                               </div>
                             )
                           ) : (
@@ -518,7 +583,8 @@ export function OrdersTable({
                     {order.productTitle}
                   </h4>
                   <p className="text-xs text-slate-500">
-                    Khách: <span className="font-medium text-slate-700">{order.customerLabel}</span> • SL: {order.quantity}
+                    Khách: <span className="font-medium text-slate-700">{order.customerLabel}</span>{' '}
+                    • SL: {order.quantity}
                   </p>
                 </div>
 
@@ -539,7 +605,9 @@ export function OrdersTable({
                     <span className="text-slate-400 text-[11px] flex items-center gap-1 justify-end">
                       <Clock className="w-3 h-3" />
                       {dateField === 'paidAt'
-                        ? (order.paidAt ? formatShortDateTimeVi(order.paidAt) : 'Chưa có xác nhận')
+                        ? order.paidAt
+                          ? formatShortDateTimeVi(order.paidAt)
+                          : 'Chưa có xác nhận'
                         : formatShortDateTimeVi(order.createdAt)}
                     </span>
                     {dateField === 'paidAt' && (
@@ -559,4 +627,3 @@ export function OrdersTable({
     </div>
   );
 }
-

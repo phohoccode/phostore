@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { ZIP_MAX_BYTES } from './zip-delivery.js';
-import { isJsonEntitlement, safeCredential, safeEntitlement } from '@sumistore/sumistore';
+import {
+  isJsonEntitlement,
+  parseEntitlement,
+  safeCredential,
+  safeEntitlement,
+} from '@sumistore/sumistore';
 import {
   botButton,
   decorationRejected,
@@ -16,6 +21,15 @@ export type DeliveryResult =
       retryAfterSeconds?: number;
     }
   | { kind: 'UNCERTAIN'; reason: 'TRANSPORT_UNKNOWN' };
+export type DeliveryMimeType =
+  | 'application/json'
+  | 'text/plain'
+  | 'application/octet-stream'
+  | 'application/pdf'
+  | 'application/zip'
+  | 'image/jpeg'
+  | 'image/png'
+  | 'image/webp';
 export type PrivateDelivery = {
   ownerId: string;
   text: string;
@@ -25,8 +39,11 @@ export type PrivateDelivery = {
   entities?: DeliveryEntity[];
   replyMarkup?: { inline_keyboard: Array<Array<BotButton>> };
   document?:
-    | { filename: string; content: string; mimeType: 'application/json' | 'text/plain' }
-    | { filename: string; content: Uint8Array; mimeType: 'application/zip' };
+    | {
+        filename: string;
+        content: string | Uint8Array;
+        mimeType: DeliveryMimeType;
+      };
 };
 
 /** Message entities emitted by the worker. Offsets use Telegram's UTF-16 convention. */
@@ -141,16 +158,38 @@ export function planDeliveryParts(
   payload: unknown,
 ): DeliveryPart[] {
   const items = z.array(z.string()).min(1).max(100).parse(payload).map(safeEntitlement);
-  const needsFile = (item: string) =>
-    isJsonEntitlement(item) || item.length > 1500 || /[\r\n\t]/.test(item);
-  if (!items.some(needsFile))
+  const parsedItems = items.map((item) => ({ item, parsed: parseEntitlement(item) }));
+  const needsFile = ({ item, parsed }: (typeof parsedItems)[number]) =>
+    parsed.kind === 'file' ||
+    parsed.kind === 'url' ||
+    isJsonEntitlement(item) ||
+    item.length > 1500 ||
+    /[\r\n\t]/.test(item);
+  if (!parsedItems.some(needsFile))
     return formatDeliveryParts(publicCode, title, items).map((text) => ({ text }));
   if (!/^SS[A-Z0-9]{1,32}$/.test(publicCode)) throw new Error('INVALID_ORDER_CODE');
   const heading = safeCredential(title).slice(0, 180);
-  return items.map((item, index) => {
+  return parsedItems.map(({ item, parsed }, index) => {
     const text = `Đơn: ${publicCode}\n${heading}\nSản phẩm: ${index + 1}/${items.length}\n`;
+    if (parsed.kind === 'url')
+      return {
+        text: `${text}${parsed.value}\nGiữ riêng thông tin này. Liên hệ /support nếu cần hỗ trợ.`,
+      };
+    if (parsed.kind === 'file') {
+      const extension = parsed.filename.includes('.')
+        ? parsed.filename.slice(parsed.filename.lastIndexOf('.') + 1).toLowerCase()
+        : 'bin';
+      return {
+        text: `${text}Sản phẩm nằm trong file đính kèm. Giữ riêng file này.`,
+        document: {
+          filename: `${publicCode}-${index + 1}.${extension}`,
+          content: parsed.bytes,
+          mimeType: parsed.mimeType as DeliveryMimeType,
+        },
+      };
+    }
     const json = isJsonEntitlement(item);
-    return needsFile(item)
+    return needsFile({ item, parsed })
       ? {
           text: `${text}Sản phẩm nằm trong file ${json ? 'JSON' : 'TXT'} đính kèm. Giữ riêng file này.`,
           document: {
@@ -190,17 +229,21 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
         } else {
           const json = value.document.mimeType === 'application/json';
           if (
-            !/^SS[A-Z0-9]{1,32}-[1-9][0-9]{0,2}\.(json|txt)$/.test(value.document.filename) ||
-            !value.document.filename.endsWith(json ? '.json' : '.txt') ||
-            !['application/json', 'text/plain'].includes(value.document.mimeType) ||
-            json !== isJsonEntitlement(value.document.content)
+            !/^SS[A-Z0-9]{1,32}-[1-9][0-9]{0,2}\.[a-z0-9]{1,12}$/.test(value.document.filename) ||
+            !['application/json', 'text/plain', 'application/octet-stream', 'application/pdf', 'application/zip', 'image/jpeg', 'image/png', 'image/webp'].includes(value.document.mimeType) ||
+            !(typeof value.document.content === 'string' || value.document.content instanceof Uint8Array)
           )
             return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
-          try {
-            safeEntitlement(value.document.content);
-          } catch {
+          if (typeof value.document.content === 'string') {
+            if (value.document.mimeType !== 'application/json' && value.document.mimeType !== 'text/plain')
+              return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+            try {
+              safeEntitlement(value.document.content);
+            } catch {
+              return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+            }
+          } else if (value.document.content.byteLength > 512 * 1024)
             return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
-          }
         }
         body = new FormData();
         body.set('chat_id', value.ownerId);

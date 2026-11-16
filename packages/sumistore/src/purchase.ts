@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isIP } from 'node:net';
 import {
   SumistoreClient,
   SUPPLIER_ORIGIN,
@@ -8,6 +9,10 @@ import {
 } from './index.js';
 
 export type PurchaseInput = SupplierPurchaseRequest & { unitCostVnd: number };
+export const MAX_ENTITLEMENT_BYTES = 512 * 1024;
+const MAX_BASE64_CHARS = Math.ceil(MAX_ENTITLEMENT_BYTES / 3) * 4;
+const MAX_SERIALIZED_ENTITLEMENT_BYTES = MAX_BASE64_CHARS + 1024;
+const ENTITLEMENT_TAG = '__delivery_entitlement_v1';
 export type PurchaseResult =
   | { kind: 'CONFIRMED'; httpStatus: 200 | 201; supplierOrderCode: string; items: string[] }
   | {
@@ -16,10 +21,13 @@ export type PurchaseResult =
       reason: string;
       evidence?: unknown;
     };
+export type HistoricalPurchaseResult =
+  | PurchaseResult
+  | { kind: 'NOT_FOUND' | 'NOT_SUPPORTED' };
 export interface PartnerPurchaseProvider {
   readonly mode: 'TEST' | 'LIVE';
   purchase(input: PurchaseInput): Promise<PurchaseResult>;
-  findHistoricalPurchase(partnerRef: string): Promise<{ kind: 'NOT_SUPPORTED' }>;
+  findHistoricalPurchase(value: string | PurchaseInput): Promise<HistoricalPurchaseResult>;
 }
 const money = z.number().int().safe().nonnegative();
 const request = z
@@ -30,14 +38,31 @@ const request = z
     unitCostVnd: money.positive(),
   })
   .strict();
-const entitlement = z.string().min(1).max(65536);
+const entitlement = z.string().min(1).max(MAX_SERIALIZED_ENTITLEMENT_BYTES);
 const productItem = z.object({
-  raw: z.string().max(65536).nullish(),
-  key: z.string().max(65536).nullish(),
+  raw: z.string().max(MAX_SERIALIZED_ENTITLEMENT_BYTES).nullish(),
+  key: z.string().max(MAX_SERIALIZED_ENTITLEMENT_BYTES).nullish(),
   email: z.string().max(1500).nullish(),
   password: z.string().max(1500).nullish(),
   two_factor: z.string().max(1500).nullish(),
-});
+  url: z.string().max(4096).nullish(),
+  base64: z.string().max(MAX_BASE64_CHARS).nullish(),
+  filename: z.string().max(160).nullish(),
+  mime_type: z.string().max(120).nullish(),
+  mimeType: z.string().max(120).nullish(),
+  file: z
+    .object({
+      filename: z.string().max(160).nullish(),
+      name: z.string().max(160).nullish(),
+      mime_type: z.string().max(120).nullish(),
+      mimeType: z.string().max(120).nullish(),
+      base64: z.string().max(MAX_BASE64_CHARS).nullish(),
+      content_base64: z.string().max(MAX_BASE64_CHARS).nullish(),
+      data: z.string().max(MAX_BASE64_CHARS).nullish(),
+    })
+    .passthrough()
+    .nullish(),
+}).passthrough();
 const completed = z.object({
   success: z.literal(true),
   code: z.literal('ORDER_COMPLETED'),
@@ -86,9 +111,134 @@ export function isJsonEntitlement(value: string): boolean {
   }
 }
 
+export type ParsedEntitlement =
+  | { kind: 'text'; value: string }
+  | { kind: 'url'; value: string }
+  | { kind: 'file'; filename: string; mimeType: string; bytes: Uint8Array };
+
+function safeFilename(value: string): string {
+  const filename = value.trim();
+  if (
+    !filename ||
+    filename.length > 120 ||
+    filename === '.' ||
+    filename === '..' ||
+    /[\\/\0\r\n]/.test(filename) ||
+    filename.split('.').length > 8
+  )
+    throw new Error('UNSAFE_ENTITLEMENT_FILE');
+  return filename;
+}
+
+function safeMimeType(value: string): string {
+  const mimeType = value.trim().toLowerCase();
+  if (
+    !/^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/.test(mimeType) ||
+    ![
+      'application/json',
+      'application/octet-stream',
+      'application/pdf',
+      'application/zip',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'text/plain',
+    ].includes(mimeType)
+  )
+    throw new Error('UNSAFE_ENTITLEMENT_FILE');
+  return mimeType;
+}
+
+function safeEntitlementUrl(value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('UNSAFE_ENTITLEMENT_URL');
+  }
+  const host = url.hostname.toLowerCase();
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    isIP(host.replace(/^\[|\]$/g, '')) ||
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.invalid') ||
+    host === 'sumistore.me' ||
+    host.endsWith('.sumistore.me')
+  )
+    throw new Error('UNSAFE_ENTITLEMENT_URL');
+  return url.toString();
+}
+
+function decodeBase64(value: string): Uint8Array {
+  const normalized = value.trim();
+  if (!normalized || normalized.length > MAX_BASE64_CHARS || !/^[A-Za-z0-9+/]*={0,2}$/.test(normalized))
+    throw new Error('UNSAFE_ENTITLEMENT_FILE');
+  const bytes = Buffer.from(normalized, 'base64');
+  if (!bytes.length || bytes.length > MAX_ENTITLEMENT_BYTES || bytes.toString('base64') !== normalized)
+    throw new Error('UNSAFE_ENTITLEMENT_FILE');
+  return new Uint8Array(bytes);
+}
+
+function tagged(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  return record[ENTITLEMENT_TAG] === 'url' || record[ENTITLEMENT_TAG] === 'file' ? record : null;
+}
+
+export function parseEntitlement(value: string): ParsedEntitlement {
+  const parsed = (() => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      return null;
+    }
+  })();
+  const tag = tagged(parsed);
+  if (tag?.[ENTITLEMENT_TAG] === 'url') {
+    if (typeof tag.url !== 'string') throw new Error('UNSAFE_ENTITLEMENT_URL');
+    return { kind: 'url', value: safeEntitlementUrl(tag.url) };
+  }
+  if (tag?.[ENTITLEMENT_TAG] === 'file') {
+    if (typeof tag.filename !== 'string' || typeof tag.mimeType !== 'string' || typeof tag.base64 !== 'string')
+      throw new Error('UNSAFE_ENTITLEMENT_FILE');
+    return {
+      kind: 'file',
+      filename: safeFilename(tag.filename),
+      mimeType: safeMimeType(tag.mimeType),
+      bytes: decodeBase64(tag.base64),
+    };
+  }
+  return { kind: 'text', value };
+}
+
+function encodeUrl(value: string): string {
+  return JSON.stringify({ [ENTITLEMENT_TAG]: 'url', url: safeEntitlementUrl(value) });
+}
+
+function encodeFile(filename: string, mimeType: string, base64: string): string {
+  const bytes = decodeBase64(base64);
+  return JSON.stringify({
+    [ENTITLEMENT_TAG]: 'file',
+    filename: safeFilename(filename),
+    mimeType: safeMimeType(mimeType),
+    base64: Buffer.from(bytes).toString('base64'),
+  });
+}
+
 /** Preserve bounded product text/JSON; presentation chooses a message or file. */
 export function safeEntitlement(value: string): string {
   const json = isJsonEntitlement(value);
+  const taggedValue = (() => {
+    try {
+      return tagged(JSON.parse(value));
+    } catch {
+      return null;
+    }
+  })();
   const unsafe = [...value].some((char) => {
     const code = char.codePointAt(0)!;
     return (
@@ -103,12 +253,14 @@ export function safeEntitlement(value: string): string {
   });
   if (
     !value.trim() ||
-    Buffer.byteLength(value, 'utf8') > 65536 ||
+    Buffer.byteLength(value, 'utf8') >
+      (taggedValue?.[ENTITLEMENT_TAG] === 'file' ? MAX_SERIALIZED_ENTITLEMENT_BYTES : 65536) ||
     unsafe ||
     /sumistore|supplier_source|source_sentinel/i.test(value) ||
     (!json && /https?:|www\./i.test(value))
   )
     throw new Error('UNSAFE_ENTITLEMENT');
+  parseEntitlement(value);
   return value;
 }
 /** Reject unsafe material rather than silently altering account/password bytes. */
@@ -137,13 +289,55 @@ export function safeCredential(value: string): string {
 }
 
 type EntitlementItem = Partial<
-  Record<'raw' | 'key' | 'email' | 'password' | 'two_factor', string | null | undefined>
->;
+  Record<
+    | 'raw'
+    | 'key'
+    | 'email'
+    | 'password'
+    | 'two_factor'
+    | 'url'
+    | 'base64'
+    | 'filename'
+    | 'mime_type'
+    | 'mimeType',
+    string | null | undefined
+  >
+> & { file?: Record<string, unknown> | null | undefined };
 
 /** Prefer exact supplier bytes, validating any redundant nonempty representation. */
 function normalizeEntitlementItem(item: EntitlementItem): string {
   if (item.raw && item.key && item.raw !== item.key) throw new Error('INCONSISTENT_ENTITLEMENT');
   const raw = item.raw || item.key || undefined;
+  const file = item.file;
+  const fileBase64 =
+    typeof file?.base64 === 'string'
+      ? file.base64
+      : typeof file?.content_base64 === 'string'
+        ? file.content_base64
+        : typeof file?.data === 'string'
+          ? file.data
+          : item.base64;
+  if (item.url) {
+    if (raw || fileBase64 || item.email || item.password || item.two_factor)
+      throw new Error('INCONSISTENT_ENTITLEMENT');
+    return safeEntitlement(encodeUrl(item.url));
+  }
+  if (fileBase64) {
+    if (raw || item.email || item.password || item.two_factor)
+      throw new Error('INCONSISTENT_ENTITLEMENT');
+    const filename =
+      (typeof file?.filename === 'string' ? file.filename : undefined) ||
+      (typeof file?.name === 'string' ? file.name : undefined) ||
+      item.filename ||
+      'attachment.bin';
+    const mimeType =
+      (typeof file?.mimeType === 'string' ? file.mimeType : undefined) ||
+      (typeof file?.mime_type === 'string' ? file.mime_type : undefined) ||
+      item.mimeType ||
+      item.mime_type ||
+      'application/octet-stream';
+    return safeEntitlement(encodeFile(filename, mimeType, fileBase64));
+  }
   if (!item.email && !item.password && !item.two_factor) return safeEntitlement(raw ?? '');
   if (!item.email || !item.password) throw new Error('INCONSISTENT_ENTITLEMENT');
   const fields = [item.email, item.password, ...(item.two_factor ? [item.two_factor] : [])].map(
@@ -258,6 +452,51 @@ export function normalizePurchase(
   }
 }
 
+function historicalCandidates(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  if (typeof value !== 'object' || value === null) return [];
+  const record = value as Record<string, unknown>;
+  for (const key of ['data', 'orders', 'results', 'items']) {
+    const nested = record[key];
+    if (Array.isArray(nested)) return nested;
+    if (nested && typeof nested === 'object') {
+      const found = historicalCandidates(nested);
+      if (found.length) return found;
+    }
+  }
+  return [value];
+}
+
+function historicalPartnerRef(value: unknown): string | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as Record<string, unknown>;
+  for (const candidate of [record, record.order, record.data]) {
+    if (typeof candidate === 'object' && candidate !== null) {
+      const ref = (candidate as Record<string, unknown>).partner_ref;
+      if (typeof ref === 'string') return ref;
+    }
+  }
+  return null;
+}
+
+function normalizeHistoricalPurchase(input: PurchaseInput, candidate: unknown): PurchaseResult {
+  const options = [
+    candidate,
+    { success: true, code: 'ORDER_COMPLETED', order: candidate },
+    { success: true, code: 'ORDER_COMPLETED', data: candidate },
+  ];
+  for (const body of options) {
+    const result = normalizePurchase(input, 200, body);
+    if (result.kind === 'CONFIRMED') return result;
+  }
+  return {
+    kind: 'AMBIGUOUS',
+    httpStatus: 200,
+    reason: 'HISTORICAL_PURCHASE_NOT_CONFIRMED',
+    evidence: candidate,
+  };
+}
+
 /** Compile-ready Partner request specification. This does not perform I/O. */
 export function partnerPurchaseRequest(
   input: PurchaseInput,
@@ -330,7 +569,7 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
       this.config.origin ?? SUPPLIER_ORIGIN,
     );
     const timeout = this.config.timeoutMs ?? 10000,
-      max = this.config.maxBodyBytes ?? 262144;
+      max = this.config.maxBodyBytes ?? 1_000_000;
     if (
       !Number.isInteger(timeout) ||
       timeout < 1 ||
@@ -375,8 +614,22 @@ export class LivePartnerPurchaseProvider implements PartnerPurchaseProvider {
       return { kind: 'AMBIGUOUS', httpStatus: null, reason: 'TRANSPORT_OR_SCHEMA_UNKNOWN' };
     }
   }
-  async findHistoricalPurchase(_ref: string) {
-    return { kind: 'NOT_SUPPORTED' as const };
+  async findHistoricalPurchase(value: string | PurchaseInput): Promise<HistoricalPurchaseResult> {
+    if (typeof value === 'string' || !this.config.client) return { kind: 'NOT_SUPPORTED' };
+    request.parse(value);
+    let body: unknown;
+    try {
+      body = await this.config.client.orders();
+    } catch {
+      return { kind: 'AMBIGUOUS', httpStatus: null, reason: 'SUPPLIER_HISTORY_UNAVAILABLE' };
+    }
+    const matches = historicalCandidates(body).filter(
+      (candidate) => historicalPartnerRef(candidate) === value.partnerRef,
+    );
+    if (!matches.length) return { kind: 'NOT_FOUND' };
+    if (matches.length !== 1)
+      return { kind: 'AMBIGUOUS', httpStatus: 200, reason: 'SUPPLIER_HISTORY_DUPLICATE' };
+    return normalizeHistoricalPurchase(value, matches[0]);
   }
 }
 
@@ -515,7 +768,7 @@ export class FakePartnerPurchaseProvider implements PartnerPurchaseProvider {
           : body,
     );
   }
-  async findHistoricalPurchase(_ref: string) {
+  async findHistoricalPurchase(_value: string | PurchaseInput) {
     return { kind: 'NOT_SUPPORTED' as const };
   }
 }

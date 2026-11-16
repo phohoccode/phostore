@@ -203,6 +203,7 @@ export type AdminCustomerDto = {
   testSpendVnd: number;
   liveSpendVnd: number;
   unknownSpendVnd: number | null;
+  salesChannels: Array<'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE'>;
 };
 
 export type AdminCustomerDetail = AdminCustomerDto & {

@@ -106,6 +106,7 @@ export interface FulfillmentDataProvider {
     limit?: number;
     status?: FulfillmentStatus;
     search?: string;
+    channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
   }): Promise<FulfillmentPage>;
   getFulfillment(id: string): Promise<FulfillmentDetail>;
   getFulfillmentHealth(): Promise<FulfillmentHealth>;
@@ -114,5 +115,6 @@ export interface FulfillmentDataProvider {
     page?: number;
     limit?: number;
     search?: string;
+    channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
   }): Promise<FulfillmentPage>;
 }

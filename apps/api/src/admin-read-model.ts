@@ -45,6 +45,7 @@ export type AdminCustomerQuery = Page & {
   search?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
+  channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' | undefined;
 };
 export type AdminCustomerRole = 'admin' | 'owner';
 export type AdminOverviewQuery = { from: string; to: string };
@@ -279,8 +280,8 @@ const orderSelect = `
   LEFT JOIN LATERAL (SELECT da.error_code FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome IN ('FAILED','UNCERTAIN') AND da.error_code IS NOT NULL ORDER BY da.attempted_at DESC, da.attempt_no DESC LIMIT 1) last_delivery ON true`;
 
 export class AdminReadRepository {
-  revenueTimeline(range: OverviewTimelineRange) {
-    return readRevenueTimeline(this.pool, range);
+  revenueTimeline(range: OverviewTimelineRange, channel?: import('./revenue-timeline.js').RevenueChannel) {
+    return readRevenueTimeline(this.pool, range, new Date(), channel);
   }
   constructor(
     private readonly pool: Pool,
@@ -381,6 +382,12 @@ export class AdminReadRepository {
     if (query.customerRef) where.push(`c.id = ${addParam(values, query.customerRef)}::uuid`);
     if (query.from) where.push(`c.created_at >= ${addParam(values, query.from)}::timestamptz`);
     if (query.to) where.push(`c.created_at < ${addParam(values, query.to)}::timestamptz`);
+    if (query.channel === 'UNKNOWN') {
+      where.push(`EXISTS (SELECT 1 FROM orders channel_orders LEFT JOIN payment_intents channel_intents ON channel_intents.order_id=channel_orders.id AND channel_intents.superseded_by IS NULL WHERE channel_orders.customer_id=c.id AND COALESCE(channel_orders.sales_channel,channel_intents.sales_channel) IS NULL)`);
+    } else if (query.channel) {
+      const channelParam = addParam(values, query.channel);
+      where.push(`EXISTS (SELECT 1 FROM orders channel_orders LEFT JOIN payment_intents channel_intents ON channel_intents.order_id=channel_orders.id AND channel_intents.superseded_by IS NULL WHERE channel_orders.customer_id=c.id AND COALESCE(channel_orders.sales_channel,channel_intents.sales_channel)=${channelParam})`);
+    }
     if (query.search?.trim()) {
       const q = `%${query.search.trim()}%`;
       const p = addParam(values, q);
@@ -395,6 +402,7 @@ export class AdminReadRepository {
       text: `
         SELECT count(*) OVER()::int AS total_count,
           c.id,c.created_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,
+          array_agg(DISTINCT COALESCE(o.sales_channel,i.sales_channel)) FILTER (WHERE COALESCE(o.sales_channel,i.sales_channel) IS NOT NULL) AS sales_channels,
           count(o.id)::int AS order_count,
           count(o.id) FILTER (WHERE o.payment_state='PAID')::int AS paid_order_count,
           count(o.id) FILTER (WHERE o.fulfillment_state='DELIVERED')::int AS delivered_order_count,
@@ -573,5 +581,8 @@ function mapCustomer(row: Row, role: AdminCustomerRole = 'admin'): AdminCustomer
     testSpendVnd: requiredInteger(row.test_spend_vnd),
     liveSpendVnd: requiredInteger(row.live_spend_vnd),
     unknownSpendVnd: nullableVnd(row.unknown_spend_vnd),
+    salesChannels: Array.isArray(row.sales_channels)
+      ? row.sales_channels.filter((value): value is 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' => value === 'TELEGRAM_QR' || value === 'TELEGRAM_STARS' || value === 'WEBSITE')
+      : [],
   };
 }

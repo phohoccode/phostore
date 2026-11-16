@@ -1,14 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  Users,
-  Search,
-  RefreshCw,
-  ShieldCheck,
-  ShoppingBag,
-  Clock,
-} from 'lucide-react';
+import { Users, Search, RefreshCw, ShieldCheck, ShoppingBag, Clock } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Badge';
@@ -24,6 +17,8 @@ import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import { customersQueryCache, createQueryKey } from '@/lib/query-cache';
+
+type CustomerChannel = 'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
 
 export default function CustomersPage() {
   const { handleAuthError } = useAdminAuth();
@@ -41,6 +36,7 @@ export default function CustomersPage() {
   const [page, setPage] = useState(1);
   const limit = 25;
   const [search, setSearch] = useState('');
+  const [channel, setChannel] = useState<CustomerChannel>('ALL');
   const debouncedSearch = useDebouncedValue(search);
 
   const [isLoading, setIsLoading] = useState(() => !cachedInitial);
@@ -71,6 +67,7 @@ export default function CustomersPage() {
         page,
         limit,
         search: debouncedSearch.trim() || undefined,
+        channel: channel === 'ALL' ? undefined : channel,
       });
 
       const cached = customersQueryCache.get(queryKey);
@@ -93,6 +90,7 @@ export default function CustomersPage() {
             page,
             limit,
             search: debouncedSearch.trim() || undefined,
+            channel: channel === 'ALL' ? undefined : channel,
           },
           { signal: requestSignal },
         );
@@ -120,18 +118,26 @@ export default function CustomersPage() {
         hasLoadedCustomersRef.current = true;
         setIsLoading(false);
       } catch (err: unknown) {
-        if (requestSignal.aborted || currentRequestId !== customerRequestIdRef.current || (err instanceof Error && err.name === 'AbortError')) return;
+        if (
+          requestSignal.aborted ||
+          currentRequestId !== customerRequestIdRef.current ||
+          (err instanceof Error && err.name === 'AbortError')
+        )
+          return;
         if (handleAuthError(err)) return;
         const message = friendlyError(err);
         setError(message);
         setIsLoading(false);
       } finally {
-        if (listRequestRef.current === controller && currentRequestId === customerRequestIdRef.current) {
+        if (
+          listRequestRef.current === controller &&
+          currentRequestId === customerRequestIdRef.current
+        ) {
           setIsFetching(false);
         }
       }
     },
-    [dataProvider, page, limit, debouncedSearch, customers.length, handleAuthError],
+    [dataProvider, page, limit, debouncedSearch, channel, customers.length, handleAuthError],
   );
 
   useEffect(() => {
@@ -211,13 +217,29 @@ export default function CustomersPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 justify-between w-full sm:w-auto">
+            <select
+              value={channel}
+              aria-label="Lọc kênh mua hàng"
+              onChange={(e) => {
+                setChannel(e.target.value as CustomerChannel);
+                setPage(1);
+              }}
+              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
+            >
+              <option value="ALL">Tất cả kênh</option>
+              <option value="TELEGRAM_QR">Telegram QR</option>
+              <option value="TELEGRAM_STARS">Telegram Stars</option>
+              <option value="WEBSITE">Website</option>
+              <option value="UNKNOWN">Kênh chưa xác định</option>
+            </select>
             <span className="text-xs text-slate-500 font-medium">
               {isLoading ? (
                 <span className="inline-block w-16 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
               ) : (
                 <>
-                  Tìm thấy <strong className="text-slate-800 tabular-nums">{totalCount}</strong> hồ sơ
+                  Tìm thấy <strong className="text-slate-800 tabular-nums">{totalCount}</strong> hồ
+                  sơ
                 </>
               )}
             </span>
@@ -249,7 +271,9 @@ export default function CustomersPage() {
               <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
                 <div>
                   <p className="text-xs text-slate-500 font-medium">Tổng số khách hàng</p>
-                  <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{totalCount}</p>
+                  <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
+                    {totalCount}
+                  </p>
                 </div>
                 <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
                   <Users className="w-5 h-5" />
@@ -277,66 +301,66 @@ export default function CustomersPage() {
             >
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap">
-                    <th className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
-                    <th className="py-2.5 px-3.5 whitespace-nowrap">Bảo mật</th>
-                    <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Số đơn</th>
-                    <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Tổng chi tiêu</th>
-                    <th className="py-2.5 px-3.5 whitespace-nowrap">Ngày tạo hồ sơ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {customers.map((c) => (
-                    <tr
-                      key={c.id}
-                      onClick={() => void openCustomer(c)}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault();
-                          void openCustomer(c);
-                        }
-                      }}
-                      tabIndex={0}
-                      className="hover:bg-slate-50/70 focus-visible:bg-slate-50/80 focus-visible:outline-hidden transition-colors cursor-pointer"
-                    >
-                      <td className="py-2.5 px-3.5 font-medium text-slate-900 whitespace-nowrap">
-                        {c.customerLabel}
-                        {c.username && (
-                          <div className="text-[11px] font-normal text-slate-500 mt-0.5">
-                            @{c.username.replace(/^@/, '')}
-                          </div>
-                        )}
-                        {c.identityState === 'NOT_COLLECTED' && (
-                          <div className="text-[11px] font-normal text-slate-400 mt-0.5">
-                            Chưa có tên Telegram
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-3.5 align-middle whitespace-nowrap">
-                        <StatusBadge
-                          tone="neutral"
-                          icon={<ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                        >
-                          {c.identityState === 'REDACTED' ? 'PII đã ẩn' : 'ID che một phần'}
-                        </StatusBadge>
-                      </td>
-                      <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 tabular-nums whitespace-nowrap">
-                        {c.totalOrders}
-                      </td>
-                      <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 tabular-nums whitespace-nowrap">
-                        {formatCurrencyVnd(c.totalSpentVnd, 'Chưa xác định')}
-                      </td>
-                      <td className="py-2.5 px-3.5 text-slate-500 text-[11px] tabular-nums whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                          <Clock className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span>{formatShortDateTimeVi(c.lastOrderAt)}</span>
-                        </span>
-                      </td>
+                  <thead>
+                    <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap">
+                      <th className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
+                      <th className="py-2.5 px-3.5 whitespace-nowrap">Bảo mật</th>
+                      <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Số đơn</th>
+                      <th className="py-2.5 px-3.5 text-right whitespace-nowrap">Tổng chi tiêu</th>
+                      <th className="py-2.5 px-3.5 whitespace-nowrap">Ngày tạo hồ sơ</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {customers.map((c) => (
+                      <tr
+                        key={c.id}
+                        onClick={() => void openCustomer(c)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            void openCustomer(c);
+                          }
+                        }}
+                        tabIndex={0}
+                        className="hover:bg-slate-50/70 focus-visible:bg-slate-50/80 focus-visible:outline-hidden transition-colors cursor-pointer"
+                      >
+                        <td className="py-2.5 px-3.5 font-medium text-slate-900 whitespace-nowrap">
+                          {c.customerLabel}
+                          {c.username && (
+                            <div className="text-[11px] font-normal text-slate-500 mt-0.5">
+                              @{c.username.replace(/^@/, '')}
+                            </div>
+                          )}
+                          {c.identityState === 'NOT_COLLECTED' && (
+                            <div className="text-[11px] font-normal text-slate-400 mt-0.5">
+                              Chưa có tên Telegram
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3.5 align-middle whitespace-nowrap">
+                          <StatusBadge
+                            tone="neutral"
+                            icon={<ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                          >
+                            {c.identityState === 'REDACTED' ? 'PII đã ẩn' : 'ID che một phần'}
+                          </StatusBadge>
+                        </td>
+                        <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 tabular-nums whitespace-nowrap">
+                          {c.totalOrders}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 tabular-nums whitespace-nowrap">
+                          {formatCurrencyVnd(c.totalSpentVnd, 'Chưa xác định')}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-slate-500 text-[11px] tabular-nums whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                            <Clock className="w-3 h-3 text-slate-400 shrink-0" />
+                            <span>{formatShortDateTimeVi(c.lastOrderAt)}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
 
               <TablePagination

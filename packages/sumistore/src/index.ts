@@ -271,7 +271,9 @@ export class SumistoreClient {
         throw new SupplierHttpError(0, 'purchase_unknown');
       }
       this.recordStatus(response.status);
-      const raw = await readBounded(response, Math.min(this.maxBodyBytes, 262144));
+      // Purchase responses may carry one bounded binary entitlement. Keep a
+      // hard cap while allowing the normalized 512 KiB file payload through.
+      const raw = await readBounded(response, Math.min(this.maxBodyBytes, 1_000_000));
       let body: unknown;
       try {
         body = JSON.parse(raw);

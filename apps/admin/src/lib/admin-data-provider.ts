@@ -93,7 +93,11 @@ export type CatalogSyncInput =
 /* -------------------------------------------------------------------------- */
 
 export interface AdminDataProvider {
-  getRevenueTimeline(range: import('@sumistore/contracts').OverviewTimelineRange, options?: RequestOptions): Promise<import('@sumistore/contracts').OverviewTimeline>;
+  getRevenueTimeline(
+    range: import('@sumistore/contracts').OverviewTimelineRange,
+    queryOrOptions?: { channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' } | RequestOptions,
+    options?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').OverviewTimeline>;
   // Catalog
   getCatalogCategories(options?: RequestOptions): Promise<CatalogCategory[]>;
   getCatalogProducts(
@@ -135,27 +139,27 @@ export interface AdminDataProvider {
 
   // Payments
   getPayments(
-    query?: { page?: number; limit?: number; status?: string; search?: string },
+    query?: { page?: number; limit?: number; status?: string; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'; from?: string; to?: string; dateField?: 'createdAt' | 'paidAt' },
     options?: RequestOptions,
   ): Promise<PaymentPage>;
   getPayment(id: string, options?: RequestOptions): Promise<AdminPaymentDetail>;
   getPaymentSummary(options?: RequestOptions): Promise<PaymentMetrics>;
   getPaymentHealth(options?: RequestOptions): Promise<PaymentHealth>;
   getPaymentReconciliation(
-    query?: { page?: number; limit?: number; search?: string },
+    query?: { page?: number; limit?: number; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'; from?: string; to?: string; dateField?: 'createdAt' | 'paidAt' },
     options?: RequestOptions,
   ): Promise<PaymentPage>;
 
   // Fulfillment
   getFulfillments(
-    query?: { page?: number; limit?: number; status?: string; search?: string },
+    query?: { page?: number; limit?: number; status?: string; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
   getFulfillment(id: string, options?: RequestOptions): Promise<FulfillmentDetail>;
   getFulfillmentHealth(options?: RequestOptions): Promise<FulfillmentHealth>;
   getFulfillmentMetrics(options?: RequestOptions): Promise<FulfillmentMetrics>;
   getFulfillmentReconciliation(
-    query?: { page?: number; limit?: number; search?: string },
+    query?: { page?: number; limit?: number; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
   manualReviewFulfillment(id: string, options?: RequestOptions): Promise<{ review: boolean }>;
@@ -182,7 +186,7 @@ export interface AdminDataProvider {
 
   // Order Resolutions (P17)
   getOrderResolutions(
-    query?: { status?: string; page?: number; limit?: number; overdue?: boolean },
+    query?: { status?: string; page?: number; limit?: number; overdue?: boolean; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
     options?: RequestOptions,
   ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>;
   getOrderResolution(id: string, options?: RequestOptions): Promise<AdminOrderResolutionDto>;
@@ -201,6 +205,7 @@ export interface AdminDataProvider {
       search?: string;
       from?: string;
       to?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
     },
     options?: RequestOptions,
   ): Promise<AdminCustomerPage>;
@@ -419,7 +424,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   // Payments
   async getPayments(
-    query?: { page?: number; limit?: number; status?: string; search?: string },
+    query?: { page?: number; limit?: number; status?: string; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'; from?: string; to?: string; dateField?: 'createdAt' | 'paidAt' },
     options?: RequestOptions,
   ): Promise<PaymentPage> {
     const sp = new URLSearchParams();
@@ -427,6 +432,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.limit) sp.set('limit', String(query.limit));
     if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
     if (query?.search) sp.set('search', query.search);
+    if (query?.channel) sp.set('channel', query.channel);
+    if (query?.from) sp.set('from', query.from);
+    if (query?.to) sp.set('to', query.to);
+    if (query?.dateField) sp.set('dateField', query.dateField);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<PaymentPage>(`payments${q}`, { signal: options?.signal });
@@ -445,20 +454,24 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getPaymentReconciliation(
-    query?: { page?: number; limit?: number; search?: string },
+    query?: { page?: number; limit?: number; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'; from?: string; to?: string; dateField?: 'createdAt' | 'paidAt' },
     options?: RequestOptions,
   ): Promise<PaymentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
     if (query?.search) sp.set('search', query.search);
+    if (query?.channel) sp.set('channel', query.channel);
+    if (query?.from) sp.set('from', query.from);
+    if (query?.to) sp.set('to', query.to);
+    if (query?.dateField) sp.set('dateField', query.dateField);
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<PaymentPage>(`payments/reconciliation${q}`, { signal: options?.signal });
   }
 
   // Fulfillment
   async getFulfillments(
-    query?: { page?: number; limit?: number; status?: string; search?: string },
+    query?: { page?: number; limit?: number; status?: string; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
     options?: RequestOptions,
   ): Promise<FulfillmentPage> {
     const sp = new URLSearchParams();
@@ -466,6 +479,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.limit) sp.set('limit', String(query.limit));
     if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
     if (query?.search?.trim()) sp.set('search', query.search.trim());
+    if (query?.channel) sp.set('channel', query.channel);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<FulfillmentPage>(`fulfillment${q}`, { signal: options?.signal });
@@ -484,13 +498,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getFulfillmentReconciliation(
-    query?: { page?: number; limit?: number; search?: string },
+    query?: { page?: number; limit?: number; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
     options?: RequestOptions,
   ): Promise<FulfillmentPage> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
     if (query?.search?.trim()) sp.set('search', query.search.trim());
+    if (query?.channel) sp.set('channel', query.channel);
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<FulfillmentPage>(`fulfillment/reconciliation${q}`, {
       signal: options?.signal,
@@ -543,7 +558,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.search) sp.set('search', query.search);
     if (query?.from) sp.set('from', query.from);
     if (query?.to) sp.set('to', query.to);
-    if (query?.channel && (query.channel as string) !== 'ALL') sp.set('channel', query.channel);
+    if (query?.channel) sp.set('channel', query.channel);
     if (query?.dateField) sp.set('dateField', query.dateField);
     if (query?.sort) sp.set('sort', query.sort);
     if (query?.direction) sp.set('direction', query.direction);
@@ -559,7 +574,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   // Order Resolutions (P17)
   async getOrderResolutions(
-    query?: { status?: string; page?: number; limit?: number; overdue?: boolean },
+    query?: { status?: string; page?: number; limit?: number; overdue?: boolean; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
     options?: RequestOptions,
   ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }> {
     const sp = new URLSearchParams();
@@ -567,6 +582,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.limit) sp.set('limit', String(query.limit));
     if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
     if (query?.overdue) sp.set('overdue', 'true');
+    if (query?.channel) sp.set('channel', query.channel);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>(
@@ -605,6 +621,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       search?: string;
       from?: string;
       to?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
     },
     options?: RequestOptions,
   ): Promise<AdminCustomerPage> {
@@ -614,6 +631,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.search) sp.set('search', query.search);
     if (query?.from) sp.set('from', query.from);
     if (query?.to) sp.set('to', query.to);
+    if (query?.channel) sp.set('channel', query.channel);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<AdminCustomerPage>(`customers${q}`, { signal: options?.signal });
@@ -635,8 +653,18 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     }
     return dto;
   }
-  async getRevenueTimeline(range: import('@sumistore/contracts').OverviewTimelineRange, options?: RequestOptions): Promise<import('@sumistore/contracts').OverviewTimeline> {
-    return this.fetchApi(`overview/revenue-timeline?range=${encodeURIComponent(range)}`, { signal: options?.signal });
+  async getRevenueTimeline(
+    range: import('@sumistore/contracts').OverviewTimelineRange,
+    queryOrOptions?: { channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' } | RequestOptions,
+    maybeOptions?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').OverviewTimeline> {
+    const query = queryOrOptions && 'channel' in queryOrOptions ? queryOrOptions : undefined;
+    const options: RequestOptions | undefined = query
+      ? maybeOptions
+      : (queryOrOptions as RequestOptions | undefined);
+    const sp = new URLSearchParams({ range });
+    if (query?.channel) sp.set('channel', query.channel);
+    return this.fetchApi(`overview/revenue-timeline?${sp.toString()}`, { signal: options?.signal });
   }
   async getOverview(
     query?: { from?: string; to?: string },

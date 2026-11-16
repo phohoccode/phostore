@@ -49,8 +49,9 @@ function OrdersContent() {
   const searchParam = searchParams.get('search') || '';
   const statusParam = searchParams.get('status') || 'ALL';
   const channelParamRaw = searchParams.get('channel') || 'ALL';
-  const channelParam: ChannelFilterType =
-    VALID_CHANNELS.includes(channelParamRaw as any) ? (channelParamRaw as any) : 'ALL';
+  const channelParam: ChannelFilterType = VALID_CHANNELS.includes(channelParamRaw as any)
+    ? (channelParamRaw as any)
+    : 'ALL';
   const dateFieldParam: 'createdAt' | 'paidAt' =
     searchParams.get('dateField') === 'paidAt' ? 'paidAt' : 'createdAt';
   const sortParam = searchParams.get('sort') === 'amountVnd' ? 'amountVnd' : 'createdAt';
@@ -123,12 +124,19 @@ function OrdersContent() {
   });
   const cachedInitialRes = resolutionsQueryCache.get(initialResKey);
 
-  const [resolutions, setResolutions] = useState<AdminOrderResolutionDto[]>(() => cachedInitialRes?.data ?? []);
-  const [resolutionTotalCount, setResolutionTotalCount] = useState<number>(() => cachedInitialRes?.total ?? 0);
+  const [resolutions, setResolutions] = useState<AdminOrderResolutionDto[]>(
+    () => cachedInitialRes?.data ?? [],
+  );
+  const [resolutionTotalCount, setResolutionTotalCount] = useState<number>(
+    () => cachedInitialRes?.total ?? 0,
+  );
   const [resolutionPage, setResolutionPage] = useState(resolutionPageParam);
-  const [selectedResolutionStatus, setSelectedResolutionStatus] = useState<string>(resolutionStatusParam);
+  const [selectedResolutionStatus, setSelectedResolutionStatus] =
+    useState<string>(resolutionStatusParam);
   const [isOverdueOnly, setIsOverdueOnly] = useState<boolean>(overdueParam);
-  const [isResolutionLoading, setIsResolutionLoading] = useState(() => tabParam === 'resolutions' && !cachedInitialRes);
+  const [isResolutionLoading, setIsResolutionLoading] = useState(
+    () => tabParam === 'resolutions' && !cachedInitialRes,
+  );
   const [resolutionError, setResolutionError] = useState<string | null>(null);
   const [isResolutionRefreshing, setIsResolutionRefreshing] = useState(false);
 
@@ -220,6 +228,7 @@ function OrdersContent() {
         limit,
         status: selectedResolutionStatus === 'ALL' ? undefined : selectedResolutionStatus,
         overdue: isOverdueOnly ? true : undefined,
+        channel: selectedChannel === 'ALL' ? undefined : selectedChannel,
       });
       const cached = resolutionsQueryCache.get(resKey);
       if (cached) {
@@ -308,12 +317,21 @@ function OrdersContent() {
 
         setOrders(mapped);
         setTotalCount(res.total);
-        if (selectedStatus === 'ATTENTION' && !debouncedSearch.trim() && selectedChannel === 'ALL') {
+        if (
+          selectedStatus === 'ATTENTION' &&
+          !debouncedSearch.trim() &&
+          selectedChannel === 'ALL'
+        ) {
           updateBadges({ attentionCount: res.total });
         }
         setIsLoading(false);
       } catch (err: unknown) {
-        if (requestSignal.aborted || currentRequestId !== orderRequestIdRef.current || (err instanceof Error && err.name === 'AbortError')) return;
+        if (
+          requestSignal.aborted ||
+          currentRequestId !== orderRequestIdRef.current ||
+          (err instanceof Error && err.name === 'AbortError')
+        )
+          return;
         if (handleAuthError(err)) return;
         const message = friendlyError(err);
         setError(message);
@@ -379,6 +397,7 @@ function OrdersContent() {
             limit,
             status: selectedResolutionStatus === 'ALL' ? undefined : selectedResolutionStatus,
             overdue: isOverdueOnly ? true : undefined,
+            channel: selectedChannel === 'ALL' ? undefined : selectedChannel,
           },
           { signal: requestSignal },
         );
@@ -391,18 +410,35 @@ function OrdersContent() {
         setResolutionTotalCount(res.total);
         setIsResolutionLoading(false);
       } catch (err: unknown) {
-        if (requestSignal.aborted || currentRequestId !== resolutionRequestIdRef.current || (err instanceof Error && err.name === 'AbortError')) return;
+        if (
+          requestSignal.aborted ||
+          currentRequestId !== resolutionRequestIdRef.current ||
+          (err instanceof Error && err.name === 'AbortError')
+        )
+          return;
         if (handleAuthError(err)) return;
         const message = friendlyError(err);
         setResolutionError(message);
         setIsResolutionLoading(false);
       } finally {
-        if (resolutionRequestRef.current === controller && currentRequestId === resolutionRequestIdRef.current) {
+        if (
+          resolutionRequestRef.current === controller &&
+          currentRequestId === resolutionRequestIdRef.current
+        ) {
           setIsResolutionRefreshing(false);
         }
       }
     },
-    [dataProvider, resolutionPage, limit, selectedResolutionStatus, isOverdueOnly, resolutions.length, handleAuthError],
+    [
+      dataProvider,
+      resolutionPage,
+      limit,
+      selectedResolutionStatus,
+      isOverdueOnly,
+      selectedChannel,
+      resolutions.length,
+      handleAuthError,
+    ],
   );
 
   // Trigger fetch for tab 1
@@ -427,7 +463,10 @@ function OrdersContent() {
     async (signal?: AbortSignal) => {
       if (activeTab === 'resolutions') return;
       try {
-        const res = await dataProvider.getOrderResolutions({ limit: 1 }, { signal });
+        const res = await dataProvider.getOrderResolutions(
+          { limit: 1, channel: selectedChannel === 'ALL' ? undefined : selectedChannel },
+          { signal },
+        );
         if (!signal?.aborted) {
           setResolutionTotalCount(res.total);
         }
@@ -435,7 +474,7 @@ function OrdersContent() {
         // Non-fatal badge count fallback
       }
     },
-    [dataProvider, activeTab],
+    [dataProvider, activeTab, selectedChannel],
   );
 
   // Load resolution tab badge count when on orders tab
@@ -539,9 +578,12 @@ function OrdersContent() {
           { signal: controller.signal },
         );
         if (controller.signal.aborted) return;
-        const exactMatch = found.items.length === 1 ? found.items.find(
-          (o) => o.id === lookupKey || o.publicCode.toLowerCase() === lookupKey.toLowerCase(),
-        ) : undefined;
+        const exactMatch =
+          found.items.length === 1
+            ? found.items.find(
+                (o) => o.id === lookupKey || o.publicCode.toLowerCase() === lookupKey.toLowerCase(),
+              )
+            : undefined;
 
         if (!exactMatch) {
           setDeepLinkNotice(
@@ -551,7 +593,8 @@ function OrdersContent() {
         }
         await fetchOrderDetailById(exactMatch.id, orderView(exactMatch));
       } catch (err: unknown) {
-        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError'))
+          return;
         if (handleAuthError(err)) return;
         setDeepLinkNotice(
           `Không thể mở chi tiết đơn từ liên kết "${orderParam || orderIdParam}": ${friendlyError(err)}`,
@@ -645,9 +688,7 @@ function OrdersContent() {
             {!isLoading && (
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
-                  activeTab === 'orders'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-slate-100 text-slate-600'
+                  activeTab === 'orders' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                 }`}
               >
                 {totalCount}
@@ -765,7 +806,6 @@ function OrdersContent() {
             <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-200 shadow-subtle">
               <div className="flex flex-wrap items-center gap-2.5 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <Filter className="w-4 h-4 text-slate-400" />
                   <select
                     value={selectedResolutionStatus}
                     onChange={(e) => {
@@ -810,7 +850,11 @@ function OrdersContent() {
                     <span className="inline-block w-14 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
                   ) : (
                     <>
-                      Tổng: <strong className="text-slate-800 tabular-nums">{resolutionTotalCount}</strong> đơn
+                      Tổng:{' '}
+                      <strong className="text-slate-800 tabular-nums">
+                        {resolutionTotalCount}
+                      </strong>{' '}
+                      đơn
                     </>
                   )}
                 </span>
@@ -864,7 +908,6 @@ function OrdersContent() {
                 />
               </div>
             )}
-
           </div>
         )}
 

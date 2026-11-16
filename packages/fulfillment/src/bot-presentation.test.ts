@@ -10,6 +10,7 @@ import {
   TelegramPrivateTransport,
   type PrivateDelivery,
 } from './delivery.js';
+import { normalizePurchase } from '@sumistore/sumistore';
 import { planZipDelivery } from './zip-delivery.js';
 import {
   recoveryNotificationText,
@@ -57,6 +58,39 @@ test('worker text/file/ZIP/recovery presentations preserve data, independent sta
       assert.equal(part.document?.content, item);
       add(`36_file_${kind}_${i}`, part.text);
     });
+  const encoded = normalizePurchase(
+    { productId: 'p_TEST', quantity: 2, partnerRef: 'REF', unitCostVnd: 1 },
+    200,
+    {
+      success: true,
+      code: 'ORDER_COMPLETED',
+      data: {
+        order_code: 'ORDER_REF',
+        partner_ref: 'REF',
+        product_id: 'p_TEST',
+        quantity: 2,
+        currency: 'VND',
+        total_amount: 2,
+        plain_accounts: null,
+        items: [
+          { url: 'https://accounts.example.test/redeem/abc' },
+          {
+            base64: Buffer.from('FILE_BYTES', 'utf8').toString('base64'),
+            filename: 'credential.pdf',
+            mime_type: 'application/pdf',
+          },
+        ],
+      },
+    },
+  );
+  assert.equal(encoded.kind, 'CONFIRMED');
+  if (encoded.kind === 'CONFIRMED') {
+    const urlPart = planDeliveryParts(code, title, [encoded.items[0]!])[0]!;
+    assert.match(urlPart.text, /^Đơn: SSUIQA01[\s\S]*https:\/\/accounts\.example\.test/);
+    const filePart = planDeliveryParts(code, title, [encoded.items[1]!])[0]!;
+    assert.equal(filePart.document?.mimeType, 'application/pdf');
+    assert.deepEqual(filePart.document?.content, new Uint8Array(Buffer.from('FILE_BYTES')));
+  }
   planZipDelivery(
     {
       public_code: code,

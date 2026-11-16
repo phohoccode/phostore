@@ -238,7 +238,7 @@ export interface AdminPayment {
   payosOrderCode: number | string | null;
   payosPaymentLinkId: string | null;
   safeTransactionRef: string | null;
-  salesChannel?: 'TELEGRAM_QR' | 'WEBSITE' | 'UNKNOWN';
+  salesChannel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
   webhookReceivedAt?: string | null;
   signatureVerified: boolean | null;
   idempotentProcessed: boolean | null;

@@ -939,6 +939,129 @@ export class FulfillmentEngine {
     return true;
   }
 
+  /**
+   * Read-only supplier-history reconciliation for an ambiguous POST. The
+   * provider is queried with GET only; a confirmed matching record is escrowed
+   * and then passed through the existing encrypted-evidence recovery path.
+   */
+  async reconcilePurchaseHistory(orderId: string, actor: string, dryRun = true) {
+    await this.context();
+    if (
+      this.options.mode !== 'LIVE' ||
+      !/^[a-f0-9-]{36}$/i.test(orderId) ||
+      !actor ||
+      actor.length > 200
+    )
+      throw new FulfillmentError('HISTORY_RECOVERY_INVALID');
+    const row = (
+      await this.pool.query(
+        `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,a.id AS attempt_id,a.dispatch_started_at,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
+         FROM worker_jobs j
+         JOIN supplier_purchases s ON s.order_id=j.aggregate_id
+         JOIN purchase_attempts a ON a.supplier_purchase_id=s.id AND a.outcome='UNKNOWN'
+         JOIN orders o ON o.id=s.order_id
+         JOIN customers c ON c.id=o.customer_id
+         WHERE j.kind='PURCHASE' AND j.state='RECONCILING' AND j.payload->>'phase'=$1
+           AND s.state='RECONCILING' AND s.mode='LIVE' AND o.payment_mode='LIVE'
+           AND o.id=$2 AND j.attempts=1 AND s.attempt_count=1 AND a.attempt_no=1
+           AND a.dispatch_started_at IS NOT NULL
+           AND NOT EXISTS(SELECT 1 FROM purchase_attempts other WHERE other.supplier_purchase_id=s.id AND other.id<>a.id)
+           AND NOT EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id)
+           AND NOT EXISTS(SELECT 1 FROM worker_jobs d WHERE d.aggregate_id=o.id AND d.kind='DELIVERY')
+           AND NOT EXISTS(SELECT 1 FROM synthetic_purchase_authorizations x WHERE x.order_id=o.id)
+           AND o.purchase_state='RECONCILING' AND o.fulfillment_state='NOT_READY'
+           AND o.payment_currency='VND' AND o.owner_telegram_snapshot=s.customer_owner_snapshot
+           AND s.supplier_product_id=o.supplier_product_snapshot
+           AND s.quantity=o.quantity AND s.unit_price_snapshot_vnd=o.cost_price_snapshot_vnd
+           AND s.product_title_snapshot=o.product_title_snapshot
+           AND EXISTS(
+             SELECT 1 FROM payment_intents i JOIN payments p ON p.id=i.payment_id AND p.order_id=i.order_id
+             JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
+             JOIN payment_events audit ON audit.intent_id=i.id AND audit.event_key=e.event_key AND audit.kind='WEBHOOK_PAID'
+               AND audit.reference_hash=encode(sha256(convert_to(p.provider_transaction_id,'UTF8')),'hex')
+             WHERE i.order_id=o.id AND i.mode='LIVE' AND i.status='PAID' AND p.status='PAID'
+               AND p.currency='VND' AND p.amount_vnd=o.total_snapshot_vnd
+               AND e.source='WEBHOOK' AND e.signature_verified AND e.remote_status='PAID'
+               AND e.result='PAID' AND e.processed_at IS NOT NULL AND e.mode='LIVE'
+               AND e.currency='VND' AND e.amount=o.total_snapshot_vnd AND e.order_code=i.order_code
+               AND e.link_id=p.payos_payment_link_id AND e.reference=p.provider_transaction_id
+           )
+         LIMIT 1`,
+        [this.phase, orderId],
+      )
+    ).rows[0];
+    if (!row) throw new FulfillmentError('HISTORY_RECOVERY_UNAVAILABLE');
+    if (
+      row.payment_state !== 'PAID' ||
+      row.refund_state !== 'NONE' ||
+      row.owner_telegram_snapshot !== row.customer_owner_snapshot ||
+      row.owner_telegram_snapshot !== row.telegram_user_id
+    )
+      throw new FulfillmentError('HISTORY_RECOVERY_INELIGIBLE');
+    const input: PurchaseInput = {
+      productId: row.supplier_product_id,
+      quantity: Number(row.quantity),
+      partnerRef: row.partner_ref,
+      unitCostVnd: Number(row.unit_price_snapshot_vnd),
+    };
+    const historical = await this.provider.findHistoricalPurchase(input);
+    if (historical.kind === 'NOT_SUPPORTED')
+      throw new FulfillmentError('HISTORY_LOOKUP_UNSUPPORTED', 409);
+    if (historical.kind === 'NOT_FOUND') throw new FulfillmentError('HISTORY_NOT_FOUND', 409);
+    if (historical.kind !== 'CONFIRMED')
+      throw new FulfillmentError('HISTORY_NOT_CONFIRMED', 409);
+    const parts = this.liveParts(row, historical.items, false);
+    const summary = {
+      ready: true,
+      publicCode: row.public_code as string,
+      quantity: historical.items.length,
+      parts: parts.length,
+      attachments: parts.filter((p) => p.document).length,
+      supplierPosts: 0,
+      reconciled: false,
+      source: 'SUPPLIER_HISTORY' as const,
+    };
+    if (dryRun) return summary;
+    await this.tx(async (c) => {
+      const locked = (
+        await c.query(
+          `SELECT s.id purchase_id,a.id attempt_id,o.owner_telegram_snapshot
+           FROM supplier_purchases s JOIN purchase_attempts a ON a.supplier_purchase_id=s.id AND a.outcome='UNKNOWN'
+           JOIN orders o ON o.id=s.order_id
+           WHERE s.order_id=$1 AND s.state='RECONCILING' AND o.purchase_state='RECONCILING'
+           FOR UPDATE OF s,a,o`,
+          [orderId],
+        )
+      ).rows[0];
+      if (!locked || locked.owner_telegram_snapshot !== row.owner_telegram_snapshot)
+        throw new FulfillmentError('HISTORY_RECOVERY_UNAVAILABLE');
+      const sealed = encryptUtf8(
+        JSON.stringify({
+          kind: 'CONFIRMED',
+          httpStatus: historical.httpStatus,
+          supplierOrderCode: historical.supplierOrderCode,
+          items: historical.items,
+        }),
+        this.options.keyring[this.options.currentKeyVersion]!,
+        this.options.currentKeyVersion,
+        `${orderId}:${row.owner_telegram_snapshot}`,
+      );
+      await c.query(
+        `UPDATE purchase_attempts SET evidence_ciphertext=$2,evidence_nonce=$3,evidence_auth_tag=$4,evidence_key_version=$5,http_status=$6,response_metadata=jsonb_build_object('evidenceFormat','CANONICAL_V1','source','SUPPLIER_HISTORY') WHERE id=$1 AND evidence_ciphertext IS NULL`,
+        [
+          locked.attempt_id,
+          Buffer.from(sealed.ciphertext, 'base64'),
+          Buffer.from(sealed.nonce, 'base64'),
+          Buffer.from(sealed.authTag, 'base64'),
+          sealed.keyVersion,
+          historical.httpStatus,
+        ],
+      );
+    });
+    const recovered = await this.reconcilePurchaseEvidence(orderId, actor, false);
+    return { ...recovered, source: 'SUPPLIER_HISTORY' as const };
+  }
+
   /** Reconcile a bounded, encrypted supplier response without issuing another POST. */
   async reconcilePurchaseEvidence(orderId: string, actor: string, dryRun = true) {
     await this.context();

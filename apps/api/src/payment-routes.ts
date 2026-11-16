@@ -19,6 +19,10 @@ const query = z
     limit: z.coerce.number().int().min(1).max(100).default(25),
     status: z.enum(statuses).optional(),
     search: z.string().trim().max(200).optional(),
+    channel: z.enum(['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']).optional(),
+    from: z.string().datetime().optional(),
+    to: z.string().datetime().optional(),
+    dateField: z.enum(['createdAt', 'paidAt']).default('createdAt'),
   })
   .strict();
 
@@ -58,6 +62,10 @@ export function registerPaymentRoutes(app: FastifyInstance, engine: PaymentEngin
           limit: parsed.data.limit,
           ...(parsed.data.status ? { status: parsed.data.status } : {}),
           ...(parsed.data.search ? { search: parsed.data.search } : {}),
+          ...(parsed.data.channel ? { channel: parsed.data.channel } : {}),
+          ...(parsed.data.from ? { from: parsed.data.from } : {}),
+          ...(parsed.data.to ? { to: parsed.data.to } : {}),
+          dateField: parsed.data.dateField,
         },
         role,
       ),

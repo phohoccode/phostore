@@ -75,7 +75,7 @@ export const websiteCheckoutOwner = (checkoutKey: string) =>
   `web:${hash(checkoutKey).slice(0, 48)}`;
 const select = `SELECT i.*,p.payos_payment_link_id,p.provider_transaction_id,o.public_code,o.store_product_id,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
 const PAYMENT_REVIEW_SQL = `(i.status='PAYMENT_REVIEW' OR EXISTS(SELECT 1 FROM payment_receipt_reviews pr WHERE pr.intent_id=i.id AND pr.resolved_at IS NULL) OR (i.status='FAILED' AND o.refund_state<>'REFUNDED' AND NOT EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='RESOLVED')))`;
-const adminSelect = `SELECT i.*,o.public_code,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.customer_id,o.refund_state,p.payos_order_code,p.payos_payment_link_id,p.provider_transaction_id,p.provider_event_id,p.received_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,inbox.inbox_exists,inbox.signature_verified,inbox.processed_at AS inbox_processed_at,review_ev.kind AS review_event_kind,(${PAYMENT_REVIEW_SQL}) AS needs_review FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN LATERAL (SELECT true AS inbox_exists,e.signature_verified,e.processed_at FROM payment_event_inbox e WHERE (p.provider_event_id IS NOT NULL AND e.event_key=p.provider_event_id) OR e.intent_id=i.id ORDER BY e.signature_verified DESC,e.processed_at DESC NULLS LAST,e.received_at DESC LIMIT 1) inbox ON true LEFT JOIN LATERAL (SELECT pe.kind FROM payment_events pe WHERE pe.intent_id=i.id AND (pe.next_status='PAYMENT_REVIEW' OR pe.kind IN ('ADDITIONAL_PAYMENT','REFERENCE_REUSED','AMOUNT_MISMATCH','ASSOCIATION_MISMATCH')) ORDER BY pe.created_at DESC,pe.id DESC LIMIT 1) review_ev ON true`;
+const adminSelect = `SELECT i.*,o.public_code,o.sales_channel AS order_sales_channel,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.customer_id,o.refund_state,p.payos_order_code,p.payos_payment_link_id,p.provider_transaction_id,p.provider_event_id,p.received_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,inbox.inbox_exists,inbox.signature_verified,inbox.processed_at AS inbox_processed_at,review_ev.kind AS review_event_kind,(${PAYMENT_REVIEW_SQL}) AS needs_review FROM payment_intents i JOIN orders o ON o.id=i.order_id AND i.superseded_by IS NULL JOIN payments p ON p.id=i.payment_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN LATERAL (SELECT true AS inbox_exists,e.signature_verified,e.processed_at FROM payment_event_inbox e WHERE (p.provider_event_id IS NOT NULL AND e.event_key=p.provider_event_id) OR e.intent_id=i.id ORDER BY e.signature_verified DESC,e.processed_at DESC NULLS LAST,e.received_at DESC LIMIT 1) inbox ON true LEFT JOIN LATERAL (SELECT pe.kind FROM payment_events pe WHERE pe.intent_id=i.id AND (pe.next_status='PAYMENT_REVIEW' OR pe.kind IN ('ADDITIONAL_PAYMENT','REFERENCE_REUSED','AMOUNT_MISMATCH','ASSOCIATION_MISMATCH')) ORDER BY pe.created_at DESC,pe.id DESC LIMIT 1) review_ev ON true`;
 function maskTelegramId(value: string | null): string | null {
   if (!value) return null;
   if (value.length <= 4) return '*'.repeat(value.length);
@@ -2190,8 +2190,10 @@ export class PaymentEngine {
         : null,
       paidAt: r.received_at ? new Date(r.received_at).toISOString() : null,
       salesChannel:
-        r.sales_channel === 'TELEGRAM_QR' || r.sales_channel === 'WEBSITE'
-          ? (r.sales_channel as 'TELEGRAM_QR' | 'WEBSITE')
+        (r.sales_channel ?? r.order_sales_channel) === 'TELEGRAM_QR' ||
+        (r.sales_channel ?? r.order_sales_channel) === 'TELEGRAM_STARS' ||
+        (r.sales_channel ?? r.order_sales_channel) === 'WEBSITE'
+          ? ((r.sales_channel ?? r.order_sales_channel) as 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE')
           : ('UNKNOWN' as const),
       customerRef: String(r.customer_id),
       customerDisplay: customer.customerDisplay,
@@ -2219,6 +2221,10 @@ export class PaymentEngine {
       status?: PaymentStatus;
       attentionOnly?: boolean;
       search?: string | undefined;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' | undefined;
+      from?: string | undefined;
+      to?: string | undefined;
+      dateField?: 'createdAt' | 'paidAt' | undefined;
     } = {},
     role: 'admin' | 'owner' = 'admin',
   ): Promise<PaymentPage> {
@@ -2236,11 +2242,28 @@ export class PaymentEngine {
     const search = query.search?.trim() || null;
     const pattern = search ? `%${search}%` : null;
     const attentionOnly = Boolean(query.attentionOnly);
-    const whereSql = `WHERE ($1::text IS NULL OR ${paymentIntentStatusSql}=$1) AND (NOT $2::boolean OR ${PAYMENT_REVIEW_SQL}) AND ($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,'') ILIKE $3 OR i.order_code::text ILIKE $3)`;
+    const dateColumn = query.dateField === 'paidAt' ? 'p.received_at' : 'i.created_at';
+    const values: unknown[] = [query.status ?? null, attentionOnly, pattern];
+    const param = (value: unknown) => {
+      values.push(value);
+      return `$${values.length}`;
+    };
+    const where: string[] = [
+      `(${paymentIntentStatusSql}=$1 OR $1::text IS NULL)`,
+      `(NOT $2::boolean OR ${PAYMENT_REVIEW_SQL})`,
+      `($3::text IS NULL OR o.public_code ILIKE $3 OR COALESCE(o.product_title_snapshot,'') ILIKE $3 OR i.order_code::text ILIKE $3)`,
+    ];
+    if (query.channel === 'UNKNOWN') where.push('COALESCE(i.sales_channel,o.sales_channel) IS NULL');
+    else if (query.channel) where.push(`COALESCE(i.sales_channel,o.sales_channel)=${param(query.channel)}::text`);
+    if (query.from) where.push(`${dateColumn}>=${param(query.from)}::timestamptz`);
+    if (query.to) where.push(`${dateColumn}<${param(query.to)}::timestamptz`);
+    const whereSql = `WHERE ${where.join(' AND ')}`;
+    const limitParam = param(limit);
+    const offsetParam = param((page - 1) * limit);
     const rows = (
       await this.pool.query(
-        `${adminSelect.replace('SELECT i.*', 'SELECT count(*) OVER()::int total_count,i.*')} ${whereSql} ORDER BY i.created_at DESC,i.id LIMIT $4 OFFSET $5`,
-        [query.status ?? null, attentionOnly, pattern, limit, (page - 1) * limit],
+        `${adminSelect.replace('SELECT i.*', 'SELECT count(*) OVER()::int total_count,i.*')} ${whereSql} ORDER BY i.created_at DESC,i.id LIMIT ${limitParam} OFFSET ${offsetParam}`,
+        values,
       )
     ).rows;
     const total = rows[0]
@@ -2248,8 +2271,8 @@ export class PaymentEngine {
       : Number(
           (
             await this.pool.query(
-              `SELECT count(*) FROM payment_intents i JOIN orders o ON o.id=i.order_id ${whereSql}`,
-              [query.status ?? null, attentionOnly, pattern],
+              `SELECT count(*) FROM payment_intents i JOIN orders o ON o.id=i.order_id AND i.superseded_by IS NULL JOIN payments p ON p.id=i.payment_id ${whereSql}`,
+              values.slice(0, -2),
             )
           ).rows[0]?.count ?? 0,
         );
@@ -2310,7 +2333,8 @@ export class PaymentEngine {
           count(*) FILTER(WHERE i.status='CANCELED')::int AS canceled,
           count(*) FILTER(WHERE i.status='FAILED')::int AS failed,
           count(*) FILTER(WHERE ${PAYMENT_REVIEW_SQL})::int AS review
-        FROM payment_intents i JOIN orders o ON o.id=i.order_id`,
+        FROM payment_intents i JOIN orders o ON o.id=i.order_id AND i.superseded_by IS NULL
+        JOIN payments p ON p.id=i.payment_id`,
       )
     ).rows[0]!;
     const amount = Number(r.amount);

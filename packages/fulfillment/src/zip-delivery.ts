@@ -1,5 +1,5 @@
 import { zipSync } from 'fflate';
-import { isJsonEntitlement, safeEntitlement } from '@sumistore/sumistore';
+import { isJsonEntitlement, parseEntitlement, safeEntitlement } from '@sumistore/sumistore';
 import type { DeliveryEntity, DeliveryPart } from './delivery.js';
 import { formatBotTime, formatBotVnd } from '@sumistore/contracts';
 
@@ -88,9 +88,17 @@ export function planZipDelivery(
     ),
   };
   items.forEach((item, i) => {
-    entries[
-      `account_${String(i + 1).padStart(2, '0')}.${isJsonEntitlement(item) ? 'json' : 'txt'}`
-    ] = Buffer.from(item, 'utf8');
+    const parsed = parseEntitlement(item);
+    if (parsed.kind === 'file') {
+      const extension = parsed.filename.includes('.')
+        ? parsed.filename.slice(parsed.filename.lastIndexOf('.') + 1).toLowerCase()
+        : 'bin';
+      entries[`file_${String(i + 1).padStart(2, '0')}.${extension}`] = Buffer.from(parsed.bytes);
+    } else {
+      entries[
+        `account_${String(i + 1).padStart(2, '0')}.${isJsonEntitlement(item) ? 'json' : 'txt'}`
+      ] = Buffer.from(parsed.kind === 'url' ? parsed.value : item, 'utf8');
+    }
   });
   if (Object.values(entries).reduce((n, b) => n + b.length, 0) > ZIP_MAX_BYTES)
     throw new Error('ZIP_TOO_LARGE');
