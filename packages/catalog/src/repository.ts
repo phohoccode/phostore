@@ -627,12 +627,14 @@ export class CatalogRepository {
     const [snapshotResult, failureResult] = await Promise.all([
       this.pool.query('SELECT * FROM supplier_balance_snapshots ORDER BY checked_at DESC LIMIT 1'),
       this.pool.query(
-        "SELECT status,error_code FROM catalog_sync_runs WHERE kind='BALANCE' ORDER BY started_at DESC LIMIT 1",
+        "SELECT status,error_code,started_at FROM catalog_sync_runs WHERE kind='BALANCE' ORDER BY started_at DESC LIMIT 1",
       ),
     ]);
     const row = snapshotResult.rows[0];
     const failure = failureResult.rows[0];
     return {
+      lastAttemptAt: failure?.started_at ? iso(failure.started_at) : null,
+      refreshAvailableAt: failure?.started_at ? new Date(new Date(failure.started_at).getTime() + 10000).toISOString() : null,
       supplierBalanceVnd: row ? safeMoney(row.amount_vnd) : null,
       supplierBalanceCheckedAt: row ? iso(row.checked_at) : null,
       lowBalanceThresholdVnd: this.policy.lowBalanceVnd,

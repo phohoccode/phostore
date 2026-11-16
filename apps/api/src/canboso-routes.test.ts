@@ -43,7 +43,7 @@ test('CanBoSo read routes remain admin-scoped and never expose credentials', asy
       headers: { authorization: 'Bearer test-owner' },
     });
     assert.equal(products.statusCode, 200);
-    assert.equal(products.json().supplier_id, 'canboso');
+    assert.equal(products.json().data.snapshot.supplier_id, 'canboso');
     assert.equal(products.headers['cache-control'], 'no-store');
     const origin = await app.inject({
       method: 'POST',
@@ -134,6 +134,32 @@ test('CanBoSo routes reject non-admin identities, invalid pagination and browser
       (await app.inject({ method: 'GET', url: '/suppliers/canboso/balance' })).statusCode,
       404,
     );
+  } finally {
+    await app.close();
+  }
+});
+
+test('CanBoSo cooldown exposes bounded retry metadata without leaking supplier details', async () => {
+  const app = createApi({
+    canbosoRead: {
+      snapshot: async () => {
+        throw new SupplierReadError('CANBOSO_REFRESH_COOLDOWN', 429, 4123);
+      },
+      refresh: async () => {
+        throw new SupplierReadError('CANBOSO_REFRESH_COOLDOWN', 429, 4123);
+      },
+    } as never,
+    verifyAdmin: async () => ({ subject: 'admin', role: 'admin' }),
+  });
+  try {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/admin/suppliers/canboso/balance',
+      headers: { authorization: 'Bearer admin' },
+    });
+    assert.equal(response.statusCode, 429);
+    assert.equal(response.headers['retry-after'], '5');
+    assert.equal(response.json().error.retryAfterSeconds, 5);
   } finally {
     await app.close();
   }

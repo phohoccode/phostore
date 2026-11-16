@@ -247,6 +247,50 @@ test('CanBoSo wallet snapshots stay isolated and become explicitly NOT_CONFIGURE
   await assert.rejects(disabled.refresh('balance'), /CANBOSO_NOT_CONFIGURED/);
 });
 
+test('wallet no-data state preserves first failure and remaining cooldown without live requests', async () => {
+  await clearCanboso();
+  const registry = new SupplierRegistry();
+  registry.wallet = async () => { throw new CanbosoError('AUTH_FAILED', undefined, 401); };
+  const service = new CanbosoReadService(db.pool, registry, true);
+  const empty = await service.snapshot('balance');
+  assert.equal(empty.data, null);
+  assert.equal(empty.is_stale, true);
+  assert.equal(empty.error_code, 'CANBOSO_SNAPSHOT_NOT_AVAILABLE');
+  await assert.rejects(service.refresh('balance'), { code: 'CANBOSO_AUTH_FAILED', httpStatus: 503 });
+  const failed = await service.snapshot('balance');
+  assert.equal(failed.data, null);
+  assert.equal(failed.fetched_at, null);
+  assert.equal(failed.error_code, 'CANBOSO_AUTH_FAILED');
+  assert.ok(failed.last_attempt_at);
+  assert.ok(failed.refresh_available_at);
+  await db.pool.query("UPDATE supplier_read_state SET last_attempt_at=clock_timestamp()-interval '30 seconds' WHERE supplier_id='canboso' AND endpoint='balance'");
+  await assert.rejects(service.refresh('balance'), (error: unknown) => {
+    assert.ok(error instanceof SupplierReadError);
+    assert.equal(error.code, 'CANBOSO_REFRESH_COOLDOWN');
+    assert.ok(error.retryAfterMs > 25000 && error.retryAfterMs <= 30000);
+    return true;
+  });
+});
+
+test('failed wallet refresh retains exact last good values and reports shared quota deadline', async () => {
+  await clearCanboso();
+  const wallet = { supplierId: 'canboso', money: { amount: '0', currency: 'USD' }, balanceVnd: '9007199254740993', usdtBalance: '0.000000000000000001', updatedAt: null };
+  await db.pool.query("INSERT INTO supplier_read_state(supplier_id,endpoint,data,fetched_at) VALUES('canboso','balance',$1,clock_timestamp()-interval '2 minutes')", [JSON.stringify(wallet)]);
+  const registry = new SupplierRegistry();
+  registry.wallet = async () => { throw new CanbosoError('RATE_LIMITED', undefined, 429, 120000); };
+  const service = new CanbosoReadService(db.pool, registry, true);
+  const before = await service.snapshot('balance');
+  await new CanbosoDatabaseQuota(db.pool).penalize(120000);
+  await assert.rejects(service.refresh('balance'), { code: 'CANBOSO_RATE_LIMITED', httpStatus: 429, retryAfterMs: 120000 });
+  const after = await service.snapshot('balance');
+  assert.deepEqual(after.data, wallet);
+  assert.equal(after.fetched_at, before.fetched_at);
+  assert.equal(after.error_code, 'CANBOSO_RATE_LIMITED');
+  assert.equal(after.is_stale, true);
+  assert.ok(Date.parse(after.refresh_available_at!) - Date.now() > 110000);
+  await db.pool.query("UPDATE supplier_read_quota SET blocked_until='-infinity' WHERE supplier_id='canboso'");
+});
+
 test('CanBoSo database quota persists 429 penalties and serializes concurrent reservations', async () => {
   const a = new CanbosoDatabaseQuota(db.pool),
     b = new CanbosoDatabaseQuota(db.pool);

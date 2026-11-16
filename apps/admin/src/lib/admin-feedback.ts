@@ -38,6 +38,7 @@ export interface NormalizedAdminError {
   message: string;
   retryable: boolean;
   uncertain: boolean;
+  retryAfterSeconds?: number;
 }
 
 const reasonText: Record<string, string> = {
@@ -66,6 +67,7 @@ export function normalizeApiError(
       message: '',
       retryable: error.statusCode === 0 || error.statusCode >= 500 || error.statusCode === 429,
       uncertain: error.statusCode === 0 || error.statusCode >= 500,
+      retryAfterSeconds: error.retryAfterSeconds,
     };
   }
   const object = error && typeof error === 'object' ? (error as Record<string, unknown>) : {};
@@ -100,6 +102,9 @@ export function normalizeApiError(
     message: '',
     retryable: network || status >= 500 || status === 429,
     uncertain: network || status >= 500,
+    retryAfterSeconds:
+      typeof domain.retryAfterSeconds === 'number' && Number.isFinite(domain.retryAfterSeconds)
+        ? Math.max(0, Math.min(86400, Math.ceil(domain.retryAfterSeconds))) : undefined,
   };
 }
 
@@ -141,6 +146,7 @@ export function errorFromResponse(
   error.sourceCode = code;
   error.statusCode = statusCode >= 200 && statusCode < 300 ? 422 : statusCode;
   error.reasonCodes = reasonCodes;
+  error.retryAfterSeconds = normalized.retryAfterSeconds;
   error.requestId = normalized.requestId;
   return error;
 }
@@ -177,6 +183,16 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
     return 'Đang có một tiến trình đồng bộ khác. Hãy chờ tiến trình hoàn tất.';
   if (e.code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING')
     return 'Chưa thiết lập kết nối với nhà cung cấp.';
+  if (e.code === 'CANBOSO_NOT_CONFIGURED')
+    return 'Chưa cấu hình API Key CanBoSo trên máy chủ.';
+  if (e.code === 'CANBOSO_SNAPSHOT_NOT_AVAILABLE')
+    return 'CanBoSo chưa có snapshot số dư. Hãy thực hiện kiểm tra thủ công.';
+  if (e.code === 'CANBOSO_REFRESH_COOLDOWN' || e.code === 'CANBOSO_RATE_LIMITED')
+    return 'CanBoSo đang giới hạn tần suất. Hãy chờ cooldown rồi thử lại.';
+  if (e.code === 'CANBOSO_AUTH_FAILED' || e.code === 'CANBOSO_FORBIDDEN')
+    return 'CanBoSo từ chối xác thực. Kiểm tra API Key và quyền truy cập trên máy chủ.';
+  if (e.code === 'CANBOSO_SNAPSHOT_INVALID')
+    return 'Snapshot CanBoSo không đúng hợp đồng dữ liệu.';
   if (e.code === 'SUPPLIER_UNAUTHORIZED' || e.code === 'SUPPLIER_HTTP_403')
     return 'Nhà cung cấp từ chối truy cập. Hãy kiểm tra cấu hình kết nối và thử lại.';
   if (e.code === 'WALLET_REFRESH_RATE_LIMITED')

@@ -18,6 +18,7 @@ import {
   Lock,
   Truck,
   RefreshCw,
+  Check,
 } from 'lucide-react';
 import { AdminOrder, AdminProduct, PurchaseUiState, DeliveryUiState } from '@/types/dashboard-view';
 import {
@@ -282,13 +283,13 @@ export function OrderDetailDrawer({
                     title="Sao chép mã đơn"
                     className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
                   >
-                    <Copy className="w-3.5 h-3.5" />
+                    {copied ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
                   </button>
-                  {copied && (
-                    <span className="text-[10px] text-emerald-600 font-medium animate-fade-in">
-                      Đã chép!
-                    </span>
-                  )}
+
                   {copyError && <span role="status">Không thể sao chép</span>}
                   <span>•</span>
                   <span className="flex items-center gap-1 text-slate-400">

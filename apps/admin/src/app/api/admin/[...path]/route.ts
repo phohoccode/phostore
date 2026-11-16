@@ -45,17 +45,25 @@ function errorResponse(
   status: number,
   code: string,
   requestId: string,
-  extra?: { reasonCodes?: string[] },
+  extra?: { reasonCodes?: string[]; retryAfterSeconds?: number },
 ): NextResponse {
   console.log('[BFF errorResponse]', status, code);
   const headers = new Headers();
   headers.set('cache-control', 'no-store');
   headers.set('content-type', 'application/json');
   headers.set('x-request-id', requestId);
+  if (extra?.retryAfterSeconds && extra.retryAfterSeconds > 0)
+    headers.set('retry-after', String(Math.ceil(extra.retryAfterSeconds)));
 
   return NextResponse.json(
     {
-      error: { code, ...(extra?.reasonCodes?.length ? { reasonCodes: extra.reasonCodes } : {}) },
+      error: {
+        code,
+        ...(extra?.reasonCodes?.length ? { reasonCodes: extra.reasonCodes } : {}),
+        ...(extra?.retryAfterSeconds && extra.retryAfterSeconds > 0
+          ? { retryAfterSeconds: Math.ceil(extra.retryAfterSeconds) }
+          : {}),
+      },
       requestId,
     },
     { status, headers },
@@ -141,7 +149,7 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       return errorResponse(403, err.code, requestId);
     }
     if (err instanceof AdminServerApiError) {
-      return errorResponse(err.statusCode, err.code, requestId);
+      return errorResponse(err.statusCode, err.code, requestId, { retryAfterSeconds: err.retryAfterSeconds });
     }
     return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
   }
@@ -415,7 +423,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       return errorResponse(403, err.code, requestId);
     }
     if (err instanceof AdminServerApiError) {
-      return errorResponse(err.statusCode, err.code, requestId);
+      return errorResponse(err.statusCode, err.code, requestId, { retryAfterSeconds: err.retryAfterSeconds });
     }
     return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
   }
@@ -462,7 +470,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
         return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
       if (err instanceof AdminSessionSecurityError) return errorResponse(403, err.code, requestId);
       if (err instanceof AdminServerApiError)
-        return errorResponse(err.statusCode, err.code, requestId);
+        return errorResponse(err.statusCode, err.code, requestId, { retryAfterSeconds: err.retryAfterSeconds });
       return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
     }
   }
@@ -540,6 +548,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
       if (err instanceof AdminServerApiError) {
         return errorResponse(err.statusCode, err.code, requestId, {
           reasonCodes: err.code === 'PUBLISH_VALIDATION_FAILED' ? err.reasonCodes : undefined,
+          retryAfterSeconds: err.retryAfterSeconds,
         });
       }
       return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
@@ -594,7 +603,8 @@ async function websiteImageMutation(
       return errorResponse(method === 'PUT' ? 413 : 400, method === 'PUT' ? 'PRODUCT_IMAGE_TOO_LARGE' : 'PRODUCT_IMAGE_BODY_PROHIBITED', requestId);
     if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
     if (err instanceof AdminSessionSecurityError) return errorResponse(403, err.code, requestId);
-    if (err instanceof AdminServerApiError) return errorResponse(err.statusCode, err.code, requestId);
+    if (err instanceof AdminServerApiError)
+      return errorResponse(err.statusCode, err.code, requestId, { retryAfterSeconds: err.retryAfterSeconds });
     return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
   }
 }

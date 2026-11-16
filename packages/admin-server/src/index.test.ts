@@ -149,6 +149,40 @@ test('wallet refresh uses a single authenticated server POST and never retries u
   await assert.rejects(client.refreshWallet(), { code: 'SUPPLIER_HTTP_500', statusCode: 502 });
   assert.equal(calls, 1);
 });
+test('server client preserves bounded supplier retry metadata', async () => {
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001',
+    session,
+    fetchImpl: async () =>
+      response({ error: { code: 'CANBOSO_REFRESH_COOLDOWN', retryAfterSeconds: 7 }, requestId: 'retry-id' }, 429, {
+        'retry-after': '7',
+      }),
+  });
+  await assert.rejects(client.getCanbosoBalance(), (error: unknown) => {
+    assert.ok(error instanceof AdminServerApiError);
+    assert.equal(error.code, 'CANBOSO_REFRESH_COOLDOWN');
+    assert.equal(error.retryAfterSeconds, 7);
+    return true;
+  });
+});
+test('CanBoSo GET and refresh unwrap only the generic envelope and preserve domain snapshot', async () => {
+  const snapshot = {
+    supplier_id: 'canboso', fetched_at: '2026-11-16T00:00:00.000Z',
+    last_attempt_at: '2026-11-16T00:00:00.000Z', is_stale: false, error_code: null,
+    data: { supplierId: 'canboso', money: { amount: '18.259259123456789123', currency: 'USD' }, updatedAt: null },
+  };
+  const methods: string[] = [];
+  const client = createAdminServerClient({
+    apiOrigin: 'http://127.0.0.1:3001', session,
+    fetchImpl: async (_input, init) => {
+      methods.push(init!.method!);
+      return response({ data: { snapshot }, requestId: 'contract-test' });
+    },
+  });
+  assert.deepEqual(await client.getCanbosoBalance(), { snapshot });
+  assert.deepEqual(await client.refreshCanboso('balance'), { snapshot });
+  assert.deepEqual(methods, ['GET', 'POST']);
+});
 function response(body: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,

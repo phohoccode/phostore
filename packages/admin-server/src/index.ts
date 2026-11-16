@@ -16,6 +16,7 @@ import type {
   CatalogProductStatsDto,
   CatalogSyncRunDto,
   CatalogWalletDto,
+  CanbosoWalletResponse,
   FulfillmentDetail,
   FulfillmentHealth,
   FulfillmentMetrics,
@@ -66,6 +67,7 @@ export class AdminServerApiError extends Error {
     readonly statusCode: number,
     readonly requestId: string | null,
     readonly reasonCodes: string[] = [],
+    readonly retryAfterSeconds = 0,
   ) {
     super(code);
   }
@@ -149,7 +151,16 @@ const safePathSegment = (value: string, label: string) => {
   return value;
 };
 const safeResolutionAction = (value: string) => {
-  if (!['REVIEW', 'RECONCILE', 'PENDING_CONFIRMATION', 'REFUNDED', 'REJECTED', 'RECORD_MANUAL_REFUND'].includes(value))
+  if (
+    ![
+      'REVIEW',
+      'RECONCILE',
+      'PENDING_CONFIRMATION',
+      'REFUNDED',
+      'REJECTED',
+      'RECORD_MANUAL_REFUND',
+    ].includes(value)
+  )
     throw new AdminServerApiError('INVALID_RESOLUTION_ACTION', 400, null);
   return value;
 };
@@ -183,7 +194,7 @@ export type AdminServerClientOptions = {
 };
 type Envelope<T> = { data: T; requestId?: string };
 type ErrorBody = {
-  error?: { code?: unknown; reasonCodes?: unknown } | string;
+  error?: { code?: unknown; reasonCodes?: unknown; retryAfterSeconds?: unknown } | string;
   requestId?: unknown;
 };
 const publishReasonCodes = new Set([
@@ -387,6 +398,13 @@ export class AdminServerClient {
         parsed.error !== null
           ? safePublishReasonCodes(parsed.error.reasonCodes)
           : [];
+      const retryAfterSeconds =
+        typeof parsed.error === 'object' &&
+        parsed.error !== null &&
+        typeof parsed.error.retryAfterSeconds === 'number' &&
+        Number.isFinite(parsed.error.retryAfterSeconds)
+          ? Math.max(0, Math.min(86400, Math.ceil(parsed.error.retryAfterSeconds)))
+          : 0;
       if (response.status === 401)
         throw new AdminServerAuthError(
           typeof parsed.requestId === 'string' ? parsed.requestId : null,
@@ -398,6 +416,7 @@ export class AdminServerClient {
         response.status,
         typeof parsed.requestId === 'string' ? parsed.requestId : null,
         reasonCodes,
+        retryAfterSeconds,
       );
     }
     throw new AdminServerApiError('ADMIN_REQUEST_FAILED', 503, null);
@@ -476,13 +495,19 @@ export class AdminServerClient {
   async getCanbosoProducts(input: { page?: number; limit?: number } = {}): Promise<any> {
     return this.get(`/admin/suppliers/canboso/products${queryString(input)}`);
   }
-  async getCanbosoBalance(): Promise<any> {
+  async getCanbosoBalance(): Promise<CanbosoWalletResponse> {
     return this.get('/admin/suppliers/canboso/balance');
   }
   async getCanbosoOrders(input: { page?: number; limit?: number } = {}): Promise<any> {
     return this.get(`/admin/suppliers/canboso/orders${queryString(input)}`);
   }
-  async refreshCanboso(endpoint: 'products' | 'balance' | 'orders'): Promise<any> {
+  async refreshCanboso(endpoint: 'balance'): Promise<CanbosoWalletResponse>;
+  async refreshCanboso(
+    endpoint: 'products' | 'balance' | 'orders',
+  ): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
+  async refreshCanboso(
+    endpoint: 'products' | 'balance' | 'orders',
+  ): Promise<import('@sumistore/contracts').CanbosoReadResponse> {
     return this.request('POST', '/admin/suppliers/canboso/refresh', undefined, { endpoint }, 30000);
   }
   async getCatalogHealth(session?: AdminSession): Promise<CatalogHealthDto> {
@@ -541,7 +566,13 @@ export class AdminServerClient {
     return this.get(`/admin/orders/${safePathSegment(id, 'ORDER_ID')}`);
   }
   async listOrderResolutions(
-    input: { status?: string; page?: number; limit?: number; overdue?: boolean; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' } = {},
+    input: {
+      status?: string;
+      page?: number;
+      limit?: number;
+      overdue?: boolean;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+    } = {},
   ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }> {
     return this.get(`/admin/order-resolutions${queryString(input)}`);
   }
@@ -573,7 +604,9 @@ export class AdminServerClient {
     range: string = 'today',
     channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN',
   ): Promise<import('@sumistore/contracts').OverviewTimeline> {
-    return this.get(`/admin/overview/revenue-timeline${queryString({ range, ...(channel ? { channel } : {}) })}`);
+    return this.get(
+      `/admin/overview/revenue-timeline${queryString({ range, ...(channel ? { channel } : {}) })}`,
+    );
   }
   async getSettings(): Promise<AdminSettingsDto> {
     return this.get('/admin/settings');

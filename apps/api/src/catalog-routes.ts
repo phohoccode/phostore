@@ -55,9 +55,14 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
         'catalog publish validation rejected',
       );
     }
+    if (error instanceof CatalogError && error.retryAfterMs > 0)
+      reply.header('retry-after', String(Math.ceil(error.retryAfterMs / 1000)));
     return reply.code(status).send({
       error: {
         code,
+        ...(error instanceof CatalogError && error.retryAfterMs > 0
+          ? { retryAfterSeconds: Math.ceil(error.retryAfterMs / 1000) }
+          : {}),
         ...(error instanceof CatalogPublishValidationError
           ? { reasonCodes: error.reasonCodes }
           : {}),
@@ -198,14 +203,17 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     );
   });
   app.get('/supplier/wallet', async (request) => ({
-    data: await api.repository.wallet(),
+    data: { ...(await api.repository.wallet()), configured: !!api.sync },
     requestId: request.id,
   }));
   app.post('/supplier/wallet/refresh', async (request, reply) => {
     if (!api.sync) throw new CatalogError('SUPPLIER_CONFIG_OR_CONSENT_MISSING', 503);
     await api.sync.refreshBalance(request.adminIdentity!.subject);
     reply.header('cache-control', 'no-store');
-    return { data: await api.repository.wallet(), requestId: request.id };
+    return {
+      data: { ...(await api.repository.wallet()), configured: !!api.sync },
+      requestId: request.id,
+    };
   });
   app.get('/catalog/sync-runs', async (request) => ({
     data: await api.repository.runs(),

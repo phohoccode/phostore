@@ -56,6 +56,9 @@ export type CatalogProductDto = {
   purchaseRequirements?: PurchaseRequirements | null;
 };
 export type CatalogWalletDto = {
+  configured?: boolean;
+  lastAttemptAt?: string | null;
+  refreshAvailableAt?: string | null;
   supplierBalanceVnd: number | null;
   supplierBalanceCheckedAt: string | null;
   lowBalanceThresholdVnd: number;

@@ -9,11 +9,13 @@ import {
   type SupplierWallet,
   type SupplierOrderMetadata,
 } from '@sumistore/sumistore';
+import { isCanbosoWalletResponse } from '@sumistore/contracts';
 
 export class SupplierReadError extends Error {
   constructor(
     readonly code: string,
     readonly httpStatus = 503,
+    readonly retryAfterMs = 0,
   ) {
     super(code);
   }
@@ -71,9 +73,12 @@ export type SupplierReadPage = {
 export type SupplierReadSnapshot = {
   supplier_id: 'canboso';
   fetched_at: string | null;
+  last_attempt_at: string | null;
   is_stale: boolean;
   error_code: string | null;
-  data: SupplierWallet | SupplierReadPage;
+  configured?: boolean;
+  refresh_available_at?: string | null;
+  data: SupplierWallet | SupplierReadPage | null;
 };
 export class CanbosoReadService {
   private readonly pending = new Map<CanbosoEndpoint, Promise<SupplierReadSnapshot>>();
@@ -85,10 +90,38 @@ export class CanbosoReadService {
   async snapshot(endpoint: CanbosoEndpoint, page = 1, limit = 50): Promise<SupplierReadSnapshot> {
     const row = (
       await this.pool.query(
-        "SELECT data,fetched_at,error_code FROM supplier_read_state WHERE supplier_id='canboso' AND endpoint=$1",
+        "SELECT data,fetched_at,last_attempt_at,error_code FROM supplier_read_state WHERE supplier_id='canboso' AND endpoint=$1",
         [endpoint],
       )
     ).rows[0];
+    const quota =
+      endpoint === 'balance'
+        ? (
+            await this.pool.query(
+              "SELECT CASE WHEN isfinite(blocked_until) THEN blocked_until ELSE NULL END AS blocked_until FROM supplier_read_quota WHERE supplier_id='canboso'",
+            )
+          ).rows[0]
+        : null;
+    const nextAttempt = Math.max(
+      row?.last_attempt_at ? new Date(row.last_attempt_at).getTime() + 60000 : 0,
+      quota?.blocked_until ? new Date(quota.blocked_until).getTime() : 0,
+    );
+    const metadata = {
+      configured: this.configured,
+      refresh_available_at: nextAttempt > 0 ? new Date(nextAttempt).toISOString() : null,
+    };
+    if (!row?.fetched_at && endpoint === 'balance')
+      return {
+        supplier_id: 'canboso',
+        fetched_at: null,
+        last_attempt_at: row?.last_attempt_at ? new Date(row.last_attempt_at).toISOString() : null,
+        is_stale: true,
+        error_code: !this.configured
+          ? 'CANBOSO_NOT_CONFIGURED'
+          : row?.error_code ?? 'CANBOSO_SNAPSHOT_NOT_AVAILABLE',
+        data: null,
+        ...metadata,
+      };
     if (!row?.fetched_at)
       throw new SupplierReadError(
         this.configured ? 'CANBOSO_SNAPSHOT_NOT_AVAILABLE' : 'CANBOSO_NOT_CONFIGURED',
@@ -112,13 +145,18 @@ export class CanbosoReadService {
             limit,
           }
         : (row.data as SupplierWallet);
-    return {
+    const result: SupplierReadSnapshot = {
       supplier_id: 'canboso',
       fetched_at: fetchedAt,
+      last_attempt_at: row.last_attempt_at ? new Date(row.last_attempt_at).toISOString() : null,
       is_stale: stale,
-      error_code: row.error_code ?? (this.configured ? null : 'CANBOSO_NOT_CONFIGURED'),
+      error_code: !this.configured ? 'CANBOSO_NOT_CONFIGURED' : row.error_code ?? null,
       data,
+      ...metadata,
     };
+    if (endpoint === 'balance' && !isCanbosoWalletResponse({ snapshot: result }))
+      throw new SupplierReadError('CANBOSO_SNAPSHOT_INVALID');
+    return result;
   }
   refresh(endpoint: CanbosoEndpoint): Promise<SupplierReadSnapshot> {
     const task = this.pending.get(endpoint);
@@ -156,7 +194,11 @@ export class CanbosoReadService {
         previous?.last_attempt_at &&
         Date.now() - new Date(previous.last_attempt_at).getTime() < 60000
       )
-        throw new SupplierReadError('CANBOSO_REFRESH_COOLDOWN', 429);
+        throw new SupplierReadError(
+          'CANBOSO_REFRESH_COOLDOWN',
+          429,
+          Math.max(1, 60000 - (Date.now() - new Date(previous.last_attempt_at).getTime())),
+        );
       await c.query(
         `INSERT INTO supplier_read_state(supplier_id,endpoint,last_attempt_at) VALUES('canboso',$1,clock_timestamp())
         ON CONFLICT(supplier_id,endpoint) DO UPDATE SET last_attempt_at=clock_timestamp()`,
@@ -202,6 +244,7 @@ export class CanbosoReadService {
         throw new SupplierReadError(
           code,
           e instanceof CanbosoError && e.canbosoCode === 'RATE_LIMITED' ? 429 : 503,
+          e instanceof CanbosoError ? e.retryAfterMs : 0,
         );
       }
       return this.snapshot(endpoint);

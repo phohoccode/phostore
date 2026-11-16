@@ -61,6 +61,7 @@ test('zero and positive provider balances survive HTTP → validation → atomic
     const initial = await app.inject({ method: 'GET', url: '/admin/supplier/wallet', headers: { authorization: 'Bearer test-owner' } });
     assert.equal(initial.json().data.supplierBalanceVnd, null);
     assert.equal(initial.json().data.isLowBalance, null);
+    assert.equal(initial.json().data.configured, true);
     assert.equal(calls, 0);
     for (amount of [0, 150000]) {
       await expireCooldown();
@@ -73,6 +74,8 @@ test('zero and positive provider balances survive HTTP → validation → atomic
       assert.equal(dto.isLowBalance, amount < 100000);
       assert.equal(dto.freshness, 'FRESH');
       assert.equal(dto.lastErrorCode, null);
+      assert.ok(dto.lastAttemptAt);
+      assert.ok(Date.parse(dto.refreshAvailableAt) > Date.parse(dto.lastAttemptAt));
       assert.deepEqual(dto.recentTransactions, []);
       assert.doesNotMatch(response.body, /PRIVATE_|apiKey|telegram_id|username/);
       const read = await app.inject({ method: 'GET', url: '/admin/supplier/wallet', headers: { authorization: 'Bearer test-owner' } });

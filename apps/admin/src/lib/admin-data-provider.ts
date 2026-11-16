@@ -1,9 +1,11 @@
 'use client';
 
+import { isCanbosoWalletResponse } from '@sumistore/contracts';
 import type {
   CatalogProductDto,
   CatalogProductImageDto,
   CatalogWalletDto,
+  CanbosoWalletResponse,
   CatalogSyncRunDto,
   CatalogProductStatsDto,
   PaymentPage,
@@ -123,9 +125,10 @@ export interface AdminDataProvider {
   getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   getCanbosoProducts(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any>;
-  getCanbosoBalance(options?: RequestOptions): Promise<any>;
+  getCanbosoBalance(options?: RequestOptions): Promise<CanbosoWalletResponse>;
   getCanbosoOrders(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any>;
-  refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<any>;
+  refreshCanboso(endpoint: 'balance', options?: RequestOptions): Promise<CanbosoWalletResponse>;
+  refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
   getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]>;
   triggerCatalogSync(
@@ -400,8 +403,13 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi(`suppliers/canboso/products${qs}`, { signal: options?.signal });
   }
 
-  async getCanbosoBalance(options?: RequestOptions): Promise<any> {
-    return this.fetchApi('suppliers/canboso/balance', { signal: options?.signal });
+  async getCanbosoBalance(options?: RequestOptions): Promise<CanbosoWalletResponse> {
+    const response = await this.fetchApi<CanbosoWalletResponse>('suppliers/canboso/balance', {
+      signal: options?.signal,
+    });
+    if (!isCanbosoWalletResponse(response))
+      throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
+    return response;
   }
 
   async getCanbosoOrders(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any> {
@@ -412,12 +420,17 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi(`suppliers/canboso/orders${qs}`, { signal: options?.signal });
   }
 
-  async refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<any> {
-    return this.fetchApi('suppliers/canboso/refresh', {
+  async refreshCanboso(endpoint: 'balance', options?: RequestOptions): Promise<CanbosoWalletResponse>;
+  async refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
+  async refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<import('@sumistore/contracts').CanbosoReadResponse> {
+    const response = await this.fetchApi<import('@sumistore/contracts').CanbosoReadResponse>('suppliers/canboso/refresh', {
       method: 'POST',
       body: JSON.stringify({ endpoint }),
       signal: options?.signal,
     });
+    if (endpoint === 'balance' && !isCanbosoWalletResponse(response))
+      throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
+    return response;
   }
 
   async getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto> {

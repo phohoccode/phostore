@@ -15,11 +15,21 @@ export function registerCanbosoReadRoutes(app: FastifyInstance, service: Canboso
   app.setErrorHandler((error, request, reply) => {
     const code = error instanceof SupplierReadError ? error.code : 'CANBOSO_READ_FAILED';
     const status = error instanceof SupplierReadError ? error.httpStatus : 503;
+    if (error instanceof SupplierReadError && error.retryAfterMs > 0)
+      reply.header('retry-after', String(Math.ceil(error.retryAfterMs / 1000)));
     request.log.warn(
       { requestId: request.id, supplier_id: 'canboso', code },
       'supplier read request failed',
     );
-    return reply.code(status).send({ error: { code }, requestId: request.id });
+    return reply.code(status).send({
+      error: {
+        code,
+        ...(error instanceof SupplierReadError && error.retryAfterMs > 0
+          ? { retryAfterSeconds: Math.ceil(error.retryAfterMs / 1000) }
+          : {}),
+      },
+      requestId: request.id,
+    });
   });
   for (const endpoint of ['products', 'balance', 'orders'] as const) {
     app.get(`/suppliers/canboso/${endpoint}`, async (request) => {
@@ -30,7 +40,10 @@ export function registerCanbosoReadRoutes(app: FastifyInstance, service: Canboso
       if (!parsed.success) throw new SupplierReadError('INVALID_QUERY', 400);
       const page = 'page' in parsed.data ? Number(parsed.data.page) : 1;
       const limit = 'limit' in parsed.data ? Number(parsed.data.limit) : 50;
-      return { ...(await service.snapshot(endpoint, page, limit)), requestId: request.id };
+      return {
+        data: { snapshot: await service.snapshot(endpoint, page, limit) },
+        requestId: request.id,
+      };
     });
   }
   // Server-to-server bearer auth, inherited from /admin. No browser/cookie mutation path.
@@ -40,6 +53,9 @@ export function registerCanbosoReadRoutes(app: FastifyInstance, service: Canboso
     const parsed = refresh.safeParse(request.body);
     if (!parsed.success || Object.keys(request.query as object).length)
       throw new SupplierReadError('INVALID_INPUT', 400);
-    return { ...(await service.refresh(parsed.data.endpoint)), requestId: request.id };
+    return {
+      data: { snapshot: await service.refresh(parsed.data.endpoint) },
+      requestId: request.id,
+    };
   });
 }

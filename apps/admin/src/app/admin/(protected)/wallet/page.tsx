@@ -124,7 +124,7 @@ export default function WalletPage() {
       try {
         const res = await dataProvider.getCanbosoBalance({ signal });
         if (signal?.aborted) return;
-        const snapshot: CanbosoSnapshot = res?.data || res;
+        const snapshot: CanbosoSnapshot = res.snapshot;
         setCanbosoSnapshot(snapshot);
         setCanbosoError(null);
       } catch (err: unknown) {
@@ -146,7 +146,7 @@ export default function WalletPage() {
     setIsCanbosoRefreshing(true);
     try {
       const res = await dataProvider.refreshCanboso('balance');
-      const snapshot: CanbosoSnapshot = res?.data || res;
+      const snapshot: CanbosoSnapshot = res.snapshot;
       setCanbosoSnapshot(snapshot);
       setCanbosoError(null);
     } catch (err: unknown) {

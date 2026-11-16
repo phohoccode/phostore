@@ -13,6 +13,7 @@ export class CatalogError extends Error {
   constructor(
     readonly code: string,
     readonly httpStatus = 409,
+    readonly retryAfterMs = 0,
   ) {
     super(code);
   }
@@ -223,14 +224,13 @@ export class CatalogSync {
       )
         throw new CatalogError('SYNC_ALREADY_RUNNING');
       // Shared DB cooldown also covers another API process and failed requests.
-      if (
-        (
-          await client.query(
-            "SELECT 1 FROM catalog_sync_runs WHERE kind='BALANCE' AND started_at > clock_timestamp()-interval '10 seconds' LIMIT 1",
-          )
-        ).rowCount
-      )
-        throw new CatalogError('WALLET_REFRESH_RATE_LIMITED', 429);
+      const cooldown = (await client.query(
+        `SELECT extract(epoch FROM (started_at+interval '10 seconds'-clock_timestamp()))*1000 AS remaining
+         FROM catalog_sync_runs WHERE kind='BALANCE' AND started_at > clock_timestamp()-interval '10 seconds'
+         ORDER BY started_at DESC LIMIT 1`,
+      )).rows[0];
+      if (cooldown)
+        throw new CatalogError('WALLET_REFRESH_RATE_LIMITED', 429, Math.max(1, Math.ceil(Number(cooldown.remaining))));
       // Holding the same lock as the worker proves any unqueued RUNNING row is orphaned.
       await client.query(
         "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",

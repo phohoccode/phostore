@@ -4,6 +4,7 @@ export class AdminApiError extends Error {
   public requestId?: string;
   public reasonCodes: string[];
   public sourceCode?: string;
+  public retryAfterSeconds?: number;
 
   constructor(
     message: string,
@@ -11,6 +12,7 @@ export class AdminApiError extends Error {
     code = 'INTERNAL_ERROR',
     requestId?: string,
     reasonCodes: string[] = [],
+    retryAfterSeconds = 0,
   ) {
     super(message);
     this.name = 'AdminApiError';
@@ -18,6 +20,7 @@ export class AdminApiError extends Error {
     this.code = code;
     this.requestId = requestId;
     this.reasonCodes = reasonCodes;
+    this.retryAfterSeconds = retryAfterSeconds || undefined;
   }
 }
 
