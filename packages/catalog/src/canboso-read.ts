@@ -259,6 +259,17 @@ export class CanbosoReadService {
               [JSON.stringify(offers.slice(offset, offset + 100))],
             );
           }
+          // Match SumiStore: every observed source product enters the shop catalog
+          // automatically, unpublished and unpriced. Existing admin overrides are immutable here.
+          await c.query(
+            `INSERT INTO store_products(supplier_offer_id,display_name,display_description,sellable)
+            SELECT id,COALESCE(title,external_product_id),description,false
+            FROM supplier_offers WHERE supplier_id='canboso'
+              AND external_product_id=ANY($1::text[])
+              AND last_synced_at IS NOT NULL AND store_product_id IS NULL
+            ORDER BY id ON CONFLICT(supplier_offer_id) DO NOTHING`,
+            [offers.map((offer) => offer.externalId)],
+          );
         }
         await c.query(
           "UPDATE supplier_read_state SET data=$2::jsonb,fetched_at=clock_timestamp(),error_code=NULL WHERE supplier_id='canboso' AND endpoint=$1",

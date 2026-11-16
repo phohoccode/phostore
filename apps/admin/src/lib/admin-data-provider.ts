@@ -10,7 +10,6 @@ import type {
   CatalogProductStatsDto,
   CatalogSourceOfferPage,
   CatalogOfferQuery,
-  CatalogImportResult,
   CatalogScopeQuery,
   CatalogSupplierId,
   CatalogSupplierHealth,
@@ -126,7 +125,6 @@ export interface AdminDataProvider {
   ): Promise<CatalogProductPage>;
   getCatalogProductStats(queryOrOptions?: CatalogScopeQuery | RequestOptions, options?: RequestOptions): Promise<CatalogProductStatsDto>;
   getCatalogOffers(query?: CatalogOfferQuery, options?: RequestOptions): Promise<CatalogSourceOfferPage>;
-  importCatalogOffer(id: string, options?: RequestOptions): Promise<CatalogImportResult>;
   getCatalogSupplierHealth(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierHealth>;
   syncCatalogSupplier(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierSyncResult>;
   getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto>;
@@ -376,9 +374,6 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     for (const key of ['supplierId', 'search', 'imported', 'page', 'limit'] as const) if (query?.[key] !== undefined) sp.set(key, String(query[key]));
     const suffix = sp.toString() ? `?${sp}` : '';
     return this.fetchApi<CatalogSourceOfferPage>(`catalog/offers${suffix}`, { signal: options?.signal });
-  }
-  async importCatalogOffer(id: string, options?: RequestOptions): Promise<CatalogImportResult> {
-    return this.fetchApi<CatalogImportResult>(`catalog/offers/${encodeURIComponent(id)}/import`, { method: 'POST', body: '{}', signal: options?.signal });
   }
   async getCatalogSupplierHealth(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierHealth> {
     return this.fetchApi(`catalog/suppliers/${encodeURIComponent(supplierId)}/health`, { signal: options?.signal });

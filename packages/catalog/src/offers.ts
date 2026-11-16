@@ -77,46 +77,4 @@ export class CatalogOffers {
         })),
     };
   }
-
-  async importDraft(
-    offerId: string,
-    actor: string,
-  ): Promise<{ storeProductId: string; created: boolean }> {
-    const c = await this.pool.connect();
-    try {
-      await c.query('BEGIN');
-      const offer = (
-        await c.query('SELECT * FROM supplier_offers WHERE id=$1 FOR UPDATE', [offerId])
-      ).rows[0];
-      if (!offer) throw new CatalogError('OFFER_NOT_FOUND', 404);
-      if (offer.store_product_id) {
-        await c.query('COMMIT');
-        return { storeProductId: offer.store_product_id, created: false };
-      }
-      if (offer.supplier_id !== 'canboso')
-        throw new CatalogError('OFFER_IMPORT_NOT_SUPPORTED', 422);
-      if (!offer.last_synced_at) throw new CatalogError('OFFER_SNAPSHOT_REQUIRED', 422);
-      const row = (
-        await c.query(
-          `INSERT INTO store_products(supplier_offer_id,display_name,display_description,sellable)
-        VALUES($1,$2,$3,false) RETURNING id`,
-          [offer.id, offer.title ?? offer.external_product_id, offer.description],
-        )
-      ).rows[0];
-      await c.query(
-        `INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata)
-        VALUES('STORE_PRODUCT_IMPORTED','store_product',$1,$2,$3)`,
-        [row.id, actor, JSON.stringify({ supplierId: offer.supplier_id, offerId: offer.id })],
-      );
-      await c.query('COMMIT');
-      return { storeProductId: row.id, created: true };
-    } catch (error) {
-      await c.query('ROLLBACK').catch(() => undefined);
-      if (error instanceof Error && error.message === 'CANBOSO_READ_ONLY_OFFER')
-        throw new CatalogError('CATALOG_DRAFT_MIGRATION_REQUIRED', 503);
-      throw error;
-    } finally {
-      c.release();
-    }
-  }
 }

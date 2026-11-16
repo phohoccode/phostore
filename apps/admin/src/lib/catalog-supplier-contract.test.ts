@@ -27,7 +27,6 @@ test('provider forwards supplier scope, abort options, source ids and CSRF-prote
     await provider.getCatalogCategories({ supplierId: 'canboso' }, options);
     await provider.getCatalogSupplierHealth('canboso', options);
     await provider.syncCatalogSupplier('canboso', options);
-    await provider.importCatalogOffer('00000000-0000-4000-8000-000000000001', options);
     const urls = calls.map((c) => c.url);
     assert.match(urls[0]!, /page=2&supplierId=canboso/);
     assert.equal(urls[1], '/api/admin/catalog/products/stats?supplierId=canboso&search=sample');

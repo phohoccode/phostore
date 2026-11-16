@@ -337,15 +337,6 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       invalidatePublicCatalogCache();
       return successResponse(data, requestId);
     }
-    if (path[0] === 'catalog' && path[1] === 'offers' && path.length === 4 && path[3] === 'import') {
-      if (!uuidPattern.test(path[2])) return errorResponse(400, 'INVALID_OFFER_ID', requestId);
-      const contentType = request.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
-      const body = await request.json().catch(() => null);
-      if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length || request.nextUrl.searchParams.size) return errorResponse(400, 'INVALID_BODY', requestId);
-      return successResponse(await client.importCatalogOffer(path[2]), requestId);
-    }
-
     // POST /fulfillment/:id/manual-review or /fulfillment/:id/retry-delivery (P15)
     if (
       path.length === 3 &&

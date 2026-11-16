@@ -90,20 +90,6 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     data: await api.repository.offers.list(request.query),
     requestId: request.id,
   }));
-  app.post('/catalog/offers/:id/import', async (request) => {
-    if (request.headers.origin || request.headers['sec-fetch-site'] === 'cross-site')
-      throw new CatalogError('ORIGIN_FORBIDDEN', 403);
-    const offerId = id(request.params);
-    if (
-      !z.object({}).strict().safeParse(request.body).success ||
-      Object.keys(request.query as object).length
-    )
-      throw new CatalogError('INVALID_INPUT', 400);
-    return {
-      data: await api.repository.offers.importDraft(offerId, request.adminIdentity!.subject),
-      requestId: request.id,
-    };
-  });
   const supplier = (params: unknown) => {
     const parsed = z
       .object({ supplierId: z.enum(['sumistore', 'canboso']) })

@@ -91,7 +91,6 @@ export type CatalogOfferQuery = {
   page?: number;
   limit?: number;
 };
-export type CatalogImportResult = { storeProductId: string; created: boolean };
 export type CatalogSupplierHealth = {
   supplierId: CatalogSupplierId;
   configured: boolean;

@@ -70,16 +70,6 @@ test('catalog source routes enforce auth, validate requests and dispatch the sel
       (
         await app.inject({
           method: 'POST',
-          url: `/admin/catalog/offers/${randomUUID()}/import`,
-          payload: {},
-        })
-      ).statusCode,
-      401,
-    );
-    assert.equal(
-      (
-        await app.inject({
-          method: 'POST',
           url: '/admin/catalog/suppliers/canboso/sync',
           payload: {},
         })
@@ -165,54 +155,84 @@ test('catalog source routes enforce auth, validate requests and dispatch the sel
     assert.equal(sumi.json().data.mode, 'RUN');
     assert.equal(sumi.json().data.supplierId, 'sumistore');
     assert.equal(refreshCalls, 2);
-    const offerId = (
-      await db.pool
-        .query(`INSERT INTO supplier_offers(supplier_id,external_product_id,title,last_synced_at)
-      VALUES('canboso','api-import','Source',now()) RETURNING id`)
-    ).rows[0].id;
-    const importUrl = `/admin/catalog/offers/${offerId}/import`;
+    assert.equal((await db.pool.query('SELECT count(*)::int n FROM payment_intents')).rows[0].n, 0);
+  } finally {
+    await app.close();
+    await db.close();
+  }
+});
+
+test('supplier sync makes editable CanBoSo products available without an import request', async () => {
+  const db = await isolatedTestDatabase();
+  const registry = new SupplierRegistry();
+  let vendorCalls = 0;
+  registry.offers = async () => {
+    vendorCalls++;
+    return [
+      {
+        supplierId: 'canboso',
+        externalId: 'api-auto',
+        title: 'Source',
+        description: null,
+        productType: 'account',
+        price: { amount: '1000', currency: 'VND' },
+        stockCount: 10,
+        stockStatus: 'IN_STOCK',
+        metadata: {},
+      },
+    ];
+  };
+  const repository = new CatalogRepository(db.pool, {
+    minMarginBps: 1000,
+    maxAgeSeconds: 3600,
+    lowBalanceVnd: 10000,
+  });
+  const service = new CanbosoReadService(db.pool, registry, true);
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    catalog: { repository },
+    canbosoRead: service,
+    verifyAdmin: async () => ({ subject: randomUUID(), role: 'admin' }),
+  });
+  try {
+    const sync = await app.inject({
+      method: 'POST',
+      url: '/admin/catalog/suppliers/canboso/sync',
+      payload: {},
+    });
+    assert.equal(sync.statusCode, 200);
+    const products = (
+      await app.inject({ url: '/admin/catalog/products?supplierId=canboso' })
+    ).json().data;
+    assert.equal(products.total, 1);
+    const product = products.items[0];
+    assert.equal(product.title, 'Source');
+    assert.equal(product.isPublished, false);
+    assert.equal(product.salePriceVnd, null);
+    assert.equal(product.supplierCostVnd, 1000);
+    const edit = await app.inject({
+      method: 'PATCH',
+      url: `/admin/catalog/products/${product.id}`,
+      payload: { version: product.version, title: 'My product', salePriceVnd: 2000 },
+    });
+    assert.equal(edit.statusCode, 200);
+    assert.equal(edit.json().data.title, 'My product');
+    assert.equal(edit.json().data.salePriceVnd, 2000);
+    assert.equal(edit.json().data.isPublished, false);
+    await app.inject({ method: 'POST', url: '/admin/catalog/suppliers/canboso/sync', payload: {} });
+    assert.equal(vendorCalls, 1);
+    assert.equal((await repository.list({ supplierId: 'canboso' })).total, 1);
+    assert.equal((await repository.stats({ supplierId: 'canboso' })).total, 1);
     assert.equal(
       (
         await app.inject({
           method: 'POST',
-          url: importUrl,
-          headers,
-          payload: { salePriceVnd: 1000 },
-        })
-      ).statusCode,
-      400,
-    );
-    assert.equal(
-      (
-        await app.inject({
-          method: 'POST',
-          url: importUrl,
-          headers: { ...headers, origin: 'https://browser.test' },
+          url: `/admin/catalog/offers/${randomUUID()}/import`,
           payload: {},
         })
       ).statusCode,
-      403,
+      404,
     );
-    const imported = await app.inject({ method: 'POST', url: importUrl, headers, payload: {} });
-    assert.equal(imported.statusCode, 200);
-    assert.equal(imported.json().data.created, true);
-    const again = await app.inject({ method: 'POST', url: importUrl, headers, payload: {} });
-    assert.deepEqual(again.json().data, {
-      storeProductId: imported.json().data.storeProductId,
-      created: false,
-    });
-    assert.equal(
-      (await app.inject({ url: '/admin/catalog/products?supplierId=canboso', headers })).json().data
-        .total,
-      1,
-    );
-    assert.equal(
-      (
-        await app.inject({ url: '/admin/catalog/products/stats?supplierId=canboso', headers })
-      ).json().data.total,
-      1,
-    );
-    assert.equal((await db.pool.query('SELECT count(*)::int n FROM payment_intents')).rows[0].n, 0);
   } finally {
     await app.close();
     await db.close();

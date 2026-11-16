@@ -18,7 +18,6 @@ import type {
   CatalogWalletDto,
   CatalogSourceOfferPage,
   CatalogOfferQuery,
-  CatalogImportResult,
   CatalogScopeQuery,
   CatalogSupplierId,
   CatalogSupplierHealth,
@@ -439,14 +438,6 @@ export class AdminServerClient {
   }
   async getCatalogOffers(input: CatalogOfferQuery = {}): Promise<CatalogSourceOfferPage> {
     return this.get(`/admin/catalog/offers${queryString(input)}`);
-  }
-  async importCatalogOffer(id: string): Promise<CatalogImportResult> {
-    return this.request(
-      'POST',
-      `/admin/catalog/offers/${safePathSegment(id, 'OFFER_ID')}/import`,
-      undefined,
-      {},
-    );
   }
   async getCatalogSupplierHealth(supplierId: CatalogSupplierId): Promise<CatalogSupplierHealth> {
     if (supplierId !== 'sumistore' && supplierId !== 'canboso')

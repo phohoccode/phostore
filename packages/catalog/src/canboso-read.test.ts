@@ -65,6 +65,9 @@ async function ageProducts() {
 }
 
 async function clearCanboso() {
+  await db.pool.query(
+    "DELETE FROM store_products WHERE supplier_offer_id IN (SELECT id FROM supplier_offers WHERE supplier_id='canboso')",
+  );
   await db.pool.query("DELETE FROM supplier_offers WHERE supplier_id='canboso'");
   await db.pool.query("DELETE FROM supplier_read_state WHERE supplier_id='canboso'");
 }
@@ -98,6 +101,7 @@ test('CanBoSo product refresh commits atomically and retains the previous snapsh
   assert.equal(snapshot.is_stale, true);
   assert.equal(snapshot.error_code, 'CANBOSO_READ_FAILED');
   assert.deepEqual(snapshot.data, { items: [offer('stable')], total: 1, page: 1, limit: 50 });
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM store_products')).rows[0].n, 1);
 });
 
 test('CanBoSo timeout keeps offers and marks the durable read snapshot stale', async () => {
@@ -124,6 +128,52 @@ test('CanBoSo timeout keeps offers and marks the durable read snapshot stale', a
   const snapshot = await service.snapshot('products');
   assert.equal(snapshot.is_stale, true);
   assert.equal(snapshot.error_code, 'CANBOSO_TIMEOUT_UNKNOWN');
+});
+
+test('a store-product write failure rolls back new offers and retains the prior catalog snapshot', async () => {
+  await clearCanboso();
+  let current = [offer('prior')];
+  const service = harness({ offers: () => current });
+  await service.refresh('products');
+  const before = (
+    await db.pool.query(
+      "SELECT s.* FROM store_products s JOIN supplier_offers o ON o.id=s.supplier_offer_id WHERE o.supplier_id='canboso'",
+    )
+  ).rows;
+  await ageProducts();
+  await db.pool.query(`CREATE FUNCTION reject_auto_catalog() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN IF NEW.supplier_offer_id IS NOT NULL THEN RAISE EXCEPTION 'TEST_STORE_FAILURE'; END IF; RETURN NEW; END $$;
+    CREATE TRIGGER reject_auto_catalog BEFORE INSERT ON store_products FOR EACH ROW EXECUTE FUNCTION reject_auto_catalog()`);
+  try {
+    current = [offer('new-after-failure')];
+    await assert.rejects(service.refresh('products'), /CANBOSO_READ_FAILED/);
+    assert.equal(
+      (
+        await db.pool.query(
+          "SELECT count(*)::int n FROM supplier_offers WHERE external_product_id='new-after-failure'",
+        )
+      ).rows[0].n,
+      0,
+    );
+    assert.deepEqual(
+      (
+        await db.pool.query(
+          "SELECT s.* FROM store_products s JOIN supplier_offers o ON o.id=s.supplier_offer_id WHERE o.supplier_id='canboso'",
+        )
+      ).rows,
+      before,
+    );
+    assert.deepEqual((await service.snapshot('products')).data, {
+      items: [offer('prior')],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+  } finally {
+    await db.pool.query(
+      'DROP TRIGGER reject_auto_catalog ON store_products; DROP FUNCTION reject_auto_catalog()',
+    );
+  }
 });
 
 test('CanBoSo offer upsert remains idempotent across service instances', async () => {
@@ -208,15 +258,18 @@ test('CanBoSo never publishes a colliding source ID or overwrites SumiStore cata
         'SELECT (SELECT count(*) FROM store_products) store_count,(SELECT count(*) FROM orders) order_count,(SELECT count(*) FROM fulfillments) fulfillment_count',
       )
     ).rows[0],
-    counts,
+    { ...counts, store_count: String(Number(counts.store_count) + 1) },
   );
   const rows = (
     await db.pool.query(
       "SELECT supplier_id,enabled,store_product_id FROM supplier_offers WHERE external_product_id='collision' ORDER BY supplier_id",
     )
   ).rows;
+  const canbosoStore = rows[0]!.store_product_id;
+  assert.ok(canbosoStore);
+  assert.notEqual(canbosoStore, store);
   assert.deepEqual(rows, [
-    { supplier_id: 'canboso', enabled: false, store_product_id: null },
+    { supplier_id: 'canboso', enabled: false, store_product_id: canbosoStore },
     { supplier_id: 'sumistore', enabled: true, store_product_id: store },
   ]);
 });
@@ -250,20 +303,27 @@ test('CanBoSo wallet snapshots stay isolated and become explicitly NOT_CONFIGURE
 test('wallet no-data state preserves first failure and remaining cooldown without live requests', async () => {
   await clearCanboso();
   const registry = new SupplierRegistry();
-  registry.wallet = async () => { throw new CanbosoError('AUTH_FAILED', undefined, 401); };
+  registry.wallet = async () => {
+    throw new CanbosoError('AUTH_FAILED', undefined, 401);
+  };
   const service = new CanbosoReadService(db.pool, registry, true);
   const empty = await service.snapshot('balance');
   assert.equal(empty.data, null);
   assert.equal(empty.is_stale, true);
   assert.equal(empty.error_code, 'CANBOSO_SNAPSHOT_NOT_AVAILABLE');
-  await assert.rejects(service.refresh('balance'), { code: 'CANBOSO_AUTH_FAILED', httpStatus: 503 });
+  await assert.rejects(service.refresh('balance'), {
+    code: 'CANBOSO_AUTH_FAILED',
+    httpStatus: 503,
+  });
   const failed = await service.snapshot('balance');
   assert.equal(failed.data, null);
   assert.equal(failed.fetched_at, null);
   assert.equal(failed.error_code, 'CANBOSO_AUTH_FAILED');
   assert.ok(failed.last_attempt_at);
   assert.ok(failed.refresh_available_at);
-  await db.pool.query("UPDATE supplier_read_state SET last_attempt_at=clock_timestamp()-interval '30 seconds' WHERE supplier_id='canboso' AND endpoint='balance'");
+  await db.pool.query(
+    "UPDATE supplier_read_state SET last_attempt_at=clock_timestamp()-interval '30 seconds' WHERE supplier_id='canboso' AND endpoint='balance'",
+  );
   await assert.rejects(service.refresh('balance'), (error: unknown) => {
     assert.ok(error instanceof SupplierReadError);
     assert.equal(error.code, 'CANBOSO_REFRESH_COOLDOWN');
@@ -274,21 +334,38 @@ test('wallet no-data state preserves first failure and remaining cooldown withou
 
 test('failed wallet refresh retains exact last good values and reports shared quota deadline', async () => {
   await clearCanboso();
-  const wallet = { supplierId: 'canboso', money: { amount: '0', currency: 'USD' }, balanceVnd: '9007199254740993', usdtBalance: '0.000000000000000001', updatedAt: null };
-  await db.pool.query("INSERT INTO supplier_read_state(supplier_id,endpoint,data,fetched_at) VALUES('canboso','balance',$1,clock_timestamp()-interval '2 minutes')", [JSON.stringify(wallet)]);
+  const wallet = {
+    supplierId: 'canboso',
+    money: { amount: '0', currency: 'USD' },
+    balanceVnd: '9007199254740993',
+    usdtBalance: '0.000000000000000001',
+    updatedAt: null,
+  };
+  await db.pool.query(
+    "INSERT INTO supplier_read_state(supplier_id,endpoint,data,fetched_at) VALUES('canboso','balance',$1,clock_timestamp()-interval '2 minutes')",
+    [JSON.stringify(wallet)],
+  );
   const registry = new SupplierRegistry();
-  registry.wallet = async () => { throw new CanbosoError('RATE_LIMITED', undefined, 429, 120000); };
+  registry.wallet = async () => {
+    throw new CanbosoError('RATE_LIMITED', undefined, 429, 120000);
+  };
   const service = new CanbosoReadService(db.pool, registry, true);
   const before = await service.snapshot('balance');
   await new CanbosoDatabaseQuota(db.pool).penalize(120000);
-  await assert.rejects(service.refresh('balance'), { code: 'CANBOSO_RATE_LIMITED', httpStatus: 429, retryAfterMs: 120000 });
+  await assert.rejects(service.refresh('balance'), {
+    code: 'CANBOSO_RATE_LIMITED',
+    httpStatus: 429,
+    retryAfterMs: 120000,
+  });
   const after = await service.snapshot('balance');
   assert.deepEqual(after.data, wallet);
   assert.equal(after.fetched_at, before.fetched_at);
   assert.equal(after.error_code, 'CANBOSO_RATE_LIMITED');
   assert.equal(after.is_stale, true);
   assert.ok(Date.parse(after.refresh_available_at!) - Date.now() > 110000);
-  await db.pool.query("UPDATE supplier_read_quota SET blocked_until='-infinity' WHERE supplier_id='canboso'");
+  await db.pool.query(
+    "UPDATE supplier_read_quota SET blocked_until='-infinity' WHERE supplier_id='canboso'",
+  );
 });
 
 test('CanBoSo database quota persists 429 penalties and serializes concurrent reservations', async () => {
