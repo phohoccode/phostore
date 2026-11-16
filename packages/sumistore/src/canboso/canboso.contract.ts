@@ -5,11 +5,16 @@ import type {
   CanbosoPurchaseContract,
   CanbosoPurchaseOutcome,
   CanbosoPurchaseRequest,
-  CanbosoPurchaseStatus,
   CanbosoProductType,
   CanbosoPurchaseRequirements,
 } from './canboso.types.js';
-import { decimalAmount } from './canboso.schema.js';
+import {
+  canbosoDecimalSchema,
+  canbosoCurrencySchema,
+  canbosoStatus,
+  parseCanboso,
+} from './canboso.schema.js';
+import { CANBOSO_KNOWN_PRODUCT_TYPES } from './canboso.types.js';
 
 const key = z
   .string()
@@ -26,31 +31,33 @@ const purchaseRequest = z
     slot_months: z.number().int().min(1).max(120).optional(),
   })
   .strict();
-const purchaseResponse = z.object({
+export const canbosoPurchaseResponseSchema = z.object({
   success: z.literal(true),
   lang: z.string().max(16),
   order: z.object({
-    orderCode: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
+    orderCode: z.string().max(200),
     status: z.string().max(100),
     productId: z.string().max(200).optional(),
     productName: z.string().max(1000),
-    productType: z.enum(['account', 'slot', 'upgrade_account']),
+    productType: z.string().min(1).max(100),
     quantity: z.number().int().positive().safe(),
     bonusQuantity: z.number().int().nonnegative().safe(),
     finalQuantity: z.number().int().positive().safe(),
+    slotMonths: z.number().int().positive().optional(),
+    customerEmail: z.string().email().max(320).optional(),
     fulfillmentStatus: z.string().max(100).optional(),
     autoCompleted: z.boolean().optional(),
   }),
   payment: z.object({
-    amount: z.union([z.string(), z.number()]).transform(decimalAmount),
-    currency: z.enum(['VND', 'USD']),
+    amount: canbosoDecimalSchema,
+    currency: canbosoCurrencySchema,
     amountText: z.string().max(200),
-    originalAmount: z.number().finite().nonnegative(),
+    originalAmount: canbosoDecimalSchema,
     originalAmountText: z.string().max(200),
     discountPercent: z.number().min(0).max(100),
-    discountAmount: z.number().nonnegative(),
+    discountAmount: canbosoDecimalSchema,
     discountAmountText: z.string().max(200),
-    balance: z.union([z.number(), z.string()]).transform(decimalAmount),
+    balance: canbosoDecimalSchema,
     balanceText: z.string().max(200),
   }),
   delivery: z
@@ -70,6 +77,7 @@ const purchaseResponse = z.object({
     })
     .optional(),
 });
+export type CanBoSoRawPurchaseResponse = z.infer<typeof canbosoPurchaseResponseSchema>;
 
 export function buildCanbosoPurchaseContract(
   idempotencyKey: string,
@@ -81,6 +89,8 @@ export function buildCanbosoPurchaseContract(
     throw new CanbosoError('INVALID_INPUT', 'canboso_idempotency_key_invalid');
   const parsed = purchaseRequest.safeParse(payload);
   if (!parsed.success) throw new CanbosoError('INVALID_INPUT', 'canboso_purchase_payload_invalid');
+  if (product && !CANBOSO_KNOWN_PRODUCT_TYPES.some((type) => type === product.productType))
+    throw new CanbosoError('NOT_SUPPORTED', 'canboso_product_type_unsupported');
   if (
     parsed.data.customer_accounts &&
     (parsed.data.quantity ?? 1) !== parsed.data.customer_accounts.length
@@ -136,31 +146,45 @@ export function purchaseRequestFingerprint(contract: CanbosoPurchaseContract): s
   return createHash('sha256').update(JSON.stringify(operation)).digest('hex');
 }
 
-function purchaseStatus(value: string | undefined): CanbosoPurchaseStatus {
-  if (value === 'completed' || value === 'paid' || value === 'processing' || value === 'failed')
-    return value;
-  return 'unknown';
-}
-
 /** Parses a mocked/documented response while intentionally discarding delivery secrets. */
 export function normalizeCanbosoPurchaseResponse(value: unknown): CanbosoPurchaseOutcome {
-  const parsed = purchaseResponse.safeParse(value);
-  if (
-    !parsed.success ||
-    parsed.data.order.finalQuantity !== parsed.data.order.quantity + parsed.data.order.bonusQuantity
-  )
+  const data = parseCanboso(canbosoPurchaseResponseSchema, value);
+  if (data.order.finalQuantity !== data.order.quantity + data.order.bonusQuantity)
     throw new CanbosoError('INVALID_RESPONSE', 'canboso_purchase_response_invalid');
+  const knownType = CANBOSO_KNOWN_PRODUCT_TYPES.find((type) => type === data.order.productType);
   return {
-    supplierOrderId: parsed.data.order.orderCode ?? null,
-    status: purchaseStatus(parsed.data.order.status),
-    productId: parsed.data.order.productId ?? null,
-    productType: parsed.data.order.productType ?? null,
-    quantity: parsed.data.order.quantity ?? null,
-    paymentCurrency: parsed.data.payment?.currency ?? null,
-    paymentAmount: parsed.data.payment.amount,
-    fulfillmentStatus: parsed.data.order.fulfillmentStatus ?? null,
-    autoCompleted: parsed.data.order.autoCompleted ?? null,
-    deliveryPresent: Boolean(parsed.data.delivery?.accounts?.length),
+    supplierOrderId: data.order.orderCode,
+    status: canbosoStatus(data.order.status),
+    productId: data.order.productId ?? null,
+    productType: knownType ?? null,
+    rawProductType: data.order.productType,
+    purchaseSupported: !!knownType,
+    supplierPurchaseAccepted: true,
+    quantity: data.order.quantity,
+    bonusQuantity: data.order.bonusQuantity,
+    finalQuantity: data.order.finalQuantity,
+    paymentCurrency: data.payment.currency,
+    paymentAmount: data.payment.amount,
+    payment: {
+      amount: data.payment.amount,
+      currency: data.payment.currency,
+      originalAmount: data.payment.originalAmount,
+      discountAmount: data.payment.discountAmount,
+      discountPercent: data.payment.discountPercent,
+      balance: data.payment.balance,
+    },
+    ...(data.order.slotMonths === undefined ? {} : { slotMonths: data.order.slotMonths }),
+    fulfillmentStatus: data.order.fulfillmentStatus ?? null,
+    autoCompleted: data.order.autoCompleted ?? null,
+    deliveryPresent: Boolean(data.delivery?.accounts?.length),
+    deliverableHandoff:
+      data.order.status === 'completed' && !!data.delivery?.accounts?.length
+        ? {
+            source: 'purchase_response',
+            credentialCount: data.delivery.accounts.length,
+            requiresEncryption: true,
+          }
+        : null,
     delivery: null,
     customerDeliveryCompleted: false,
   };

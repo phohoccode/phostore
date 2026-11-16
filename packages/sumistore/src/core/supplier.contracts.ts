@@ -46,6 +46,10 @@ export type SupplierOfferSnapshot = Readonly<{
 export type SupplierWallet = Readonly<{
   supplierId: string;
   money: SupplierMoney;
+  balanceVnd?: string | null;
+  balanceUsd?: string | null;
+  usdtBalance?: string | null;
+  usdRate?: string | null;
   updatedAt: string | null;
 }>;
 export type SupplierOrderMetadata = Readonly<{

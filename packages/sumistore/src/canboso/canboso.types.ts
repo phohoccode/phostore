@@ -1,4 +1,6 @@
 export type CanbosoProductType = 'account' | 'slot' | 'upgrade_account';
+export const CANBOSO_KNOWN_PRODUCT_TYPES = ['account', 'slot', 'upgrade_account'] as const;
+export type CanbosoRawProductType = string;
 export type CanbosoPurchaseStatus = 'completed' | 'paid' | 'processing' | 'failed' | 'unknown';
 export type CanbosoPurchaseRequirements = Readonly<{
   customerEmail?: boolean | undefined;
@@ -24,12 +26,31 @@ export type CanbosoPurchaseOutcome = Readonly<{
   status: CanbosoPurchaseStatus;
   productId: string | null;
   productType: CanbosoProductType | null;
+  rawProductType: string;
+  purchaseSupported: boolean;
+  supplierPurchaseAccepted: true;
   quantity: number | null;
+  bonusQuantity: number;
+  finalQuantity: number;
+  slotMonths?: number;
   paymentCurrency: string | null;
   paymentAmount: string | null;
+  payment: Readonly<{
+    amount: string;
+    currency: string;
+    originalAmount: string;
+    discountAmount: string;
+    discountPercent: number;
+    balance: string;
+  }>;
   fulfillmentStatus: string | null;
   autoCompleted: boolean | null;
   deliveryPresent: boolean;
+  deliverableHandoff: Readonly<{
+    source: 'purchase_response';
+    credentialCount: number;
+    requiresEncryption: true;
+  }> | null;
   delivery: null;
   customerDeliveryCompleted: false;
 }>;

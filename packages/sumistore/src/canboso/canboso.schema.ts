@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CanbosoError } from './canboso.errors.js';
+import { CANBOSO_KNOWN_PRODUCT_TYPES } from './canboso.types.js';
 import type {
   SupplierOfferSnapshot,
   SupplierWallet,
@@ -33,66 +34,80 @@ export function decimalAmount(input: string | number): string {
     throw new CanbosoError('INVALID_RESPONSE');
   return normalizedTail ? `${normalizedWhole}.${normalizedTail}` : normalizedWhole;
 }
-const decimal = z.union([z.number(), z.string()]).transform(decimalAmount);
-const currency = z.enum(['VND', 'USD']);
+export const canbosoDecimalSchema = z.union([z.number(), z.string()]).transform(decimalAmount);
+const decimal = canbosoDecimalSchema;
+// OpenAPI gives currency a string type, not a closed enum. Never convert currencies.
+export const canbosoCurrencySchema = z.string().min(1).max(16);
+const currency = canbosoCurrencySchema;
 const integer = z.number().int().nonnegative().safe();
+const scalar = z.number().finite().nonnegative().safe();
 const date = z.string().datetime({ offset: true }).nullable();
-const requirements = z.object({
+export const canbosoRequirementsSchema = z.object({
   customerEmail: z.boolean().optional(),
   customerAccounts: z.boolean().optional(),
   slotMonths: z.boolean().optional(),
   quantityFixed: integer.positive().optional(),
   allowedMonths: z.array(integer.positive()).max(32).optional(),
 });
+const requirements = canbosoRequirementsSchema;
 export const canbosoProductsSchema = z.object({
-  success: z.literal(true),
+  success: z.literal(true).optional(),
+  lang: z.string().max(16).optional(),
   walletCurrency: currency.optional(),
   products: z
     .array(
       z.object({
-        productId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
+        productId: z.string().min(1).max(200),
         name: z.string().min(1).max(1000),
         description: z.string().max(100000).optional(),
         image: z.string().max(4096).optional(),
         emoji: z.string().max(100).optional(),
-        productType: z.enum(['account', 'slot', 'upgrade_account']),
+        productType: z.string().min(1).max(100),
         price: z.object({ amount: decimal, currency, text: z.string().max(200) }),
         availability: z
-          .object({ available: integer.max(2147483647).nullish(), sold: integer.optional() })
+          .object({ available: scalar.max(2147483647).nullish(), sold: scalar.optional() })
           .optional(),
         promotions: z
           .array(
             z.object({
               type: z.string().max(100).optional(),
-              minQty: integer.optional(),
+              minQty: scalar.optional(),
               percent: z.number().min(0).max(100).optional(),
-              bonusQty: integer.optional(),
+              bonusQty: scalar.optional(),
             }),
           )
           .max(100),
         purchaseRequirements: requirements.optional(),
       }),
     )
-    .max(2000),
+    .max(2000)
+    .optional(),
 });
-const walletSchema = z.object({
-  success: z.literal(true),
-  walletCurrency: currency,
-  balance: decimal,
+export const canbosoBalanceSchema = z.object({
+  success: z.literal(true).optional(),
+  walletCurrency: currency.optional(),
+  balance: decimal.optional(),
+  balanceVnd: decimal.nullable().optional(),
+  balanceUsd: decimal.nullable().optional(),
+  usdtBalance: decimal.optional(),
+  usdRate: decimal.nullable().optional(),
+  lang: z.string().max(16).optional(),
+  botSource: z.string().max(100).optional(),
+  balanceText: z.string().max(200).optional(),
+  requester: z
+    .object({ chatId: z.number().int().safe().optional(), name: z.string().max(1000).optional() })
+    .optional(),
   updatedAt: date.optional(),
 });
-const historySchema = z.object({
+export const canbosoOrdersSchema = z.object({
   success: z.literal(true),
   orders: z
     .array(
       z.object({
-        orderCode: z
-          .string()
-          .regex(/^[A-Za-z0-9_-]{1,200}$/)
-          .nullable(),
+        orderCode: z.string().max(200).nullable(),
         productName: z.string().max(1000).nullable(),
         status: z.string().max(100).nullable(),
-        quantity: integer.nullable(),
+        quantity: scalar.nullable(),
         payment: z.object({ amountVnd: decimal.nullable(), amountUsd: decimal.nullable() }),
         createdAt: date,
         paidAt: date,
@@ -101,6 +116,49 @@ const historySchema = z.object({
     )
     .max(10),
 });
+
+export type CanBoSoRawProductsResponse = z.infer<typeof canbosoProductsSchema>;
+export type CanBoSoRawBalanceResponse = z.infer<typeof canbosoBalanceSchema>;
+export type CanBoSoRawOrdersResponse = z.infer<typeof canbosoOrdersSchema>;
+
+/** URLs remain supplier metadata. This never fetches or replaces an Admin image. */
+export function safeCanbosoImage(value: string | undefined): string | null {
+  const unsafe = (input: string) =>
+    [...input].some(
+      (char) =>
+        char === '\\' || /\s/.test(char) || char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
+    );
+  if (!value || unsafe(value) || value.startsWith('//')) return null;
+  try {
+    const decoded = decodeURIComponent(value);
+    if (decoded.split(/[/?#]/).some((part) => part === '..' || part === '.') || unsafe(decoded))
+      return null;
+    const url = new URL(value, 'https://canboso.com');
+    if (
+      url.origin !== 'https://canboso.com' ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+export function canbosoStatus(value: string | null | undefined): SupplierOrderMetadata['status'] {
+  switch (value) {
+    case 'completed':
+    case 'paid':
+    case 'processing':
+    case 'failed':
+      return value;
+    default:
+      return 'unknown';
+  }
+}
 export function parseCanboso<T extends z.ZodTypeAny>(schema: T, value: unknown): z.infer<T> {
   const result = schema.safeParse(value);
   if (!result.success) throw new CanbosoError('INVALID_RESPONSE');
@@ -108,49 +166,59 @@ export function parseCanboso<T extends z.ZodTypeAny>(schema: T, value: unknown):
 }
 export function normalizeCanbosoProducts(value: unknown): SupplierOfferSnapshot[] {
   const p = parseCanboso(canbosoProductsSchema, value);
+  if (!p.products) throw new CanbosoError('INVALID_RESPONSE', 'canboso_products_missing');
+  if (p.products.some((x) => !/^[A-Za-z0-9_-]{1,200}$/.test(x.productId)))
+    throw new CanbosoError('INVALID_RESPONSE', 'canboso_external_product_id_unsupported');
+  if (p.products.some((x) => !['VND', 'USD'].includes(x.price.currency)))
+    throw new CanbosoError('NOT_SUPPORTED', 'canboso_offer_currency_storage_unsupported');
   if (new Set(p.products.map((x) => x.productId)).size !== p.products.length)
     throw new CanbosoError('INVALID_RESPONSE', 'canboso_duplicate_product_id');
-  return p.products.map((x) => ({
-    supplierId: 'canboso',
-    externalId: x.productId,
-    title: x.name,
-    description: x.description ?? null,
-    productType: x.productType,
-    price: { amount: x.price.amount, currency: x.price.currency },
-    stockCount: x.availability?.available ?? null,
-    stockStatus:
-      x.availability?.available == null
+  return p.products.map((x) => {
+    const available = x.availability?.available;
+    return {
+      supplierId: 'canboso',
+      externalId: x.productId,
+      title: x.name,
+      description: x.description ?? null,
+      productType: x.productType,
+      price: { amount: x.price.amount, currency: x.price.currency },
+      stockCount: Number.isInteger(available) ? Number(available) : null,
+      stockStatus: !Number.isInteger(available)
         ? 'UNKNOWN'
-        : x.availability.available === 0
+        : available === 0
           ? 'OUT_OF_STOCK'
           : 'IN_STOCK',
-    metadata: {
-      ...(x.image ? { image: x.image } : {}),
-      ...(x.emoji ? { emoji: x.emoji } : {}),
-      ...(x.availability?.sold !== undefined ? { sold: x.availability.sold } : {}),
-      promotions: x.promotions,
-      ...(x.purchaseRequirements ? { purchaseRequirements: x.purchaseRequirements } : {}),
-    },
-  }));
+      metadata: {
+        ...(safeCanbosoImage(x.image) ? { image: safeCanbosoImage(x.image) } : {}),
+        purchaseSupported: CANBOSO_KNOWN_PRODUCT_TYPES.some((type) => type === x.productType),
+        ...(x.emoji ? { emoji: x.emoji } : {}),
+        ...(x.availability?.sold !== undefined ? { sold: x.availability.sold } : {}),
+        promotions: x.promotions,
+        ...(x.purchaseRequirements ? { purchaseRequirements: x.purchaseRequirements } : {}),
+      },
+    };
+  });
 }
 export function normalizeCanbosoWallet(value: unknown): SupplierWallet {
-  const p = parseCanboso(walletSchema, value);
-  if (p.walletCurrency === 'VND' && p.balance.includes('.'))
-    throw new CanbosoError('INVALID_RESPONSE');
+  const p = parseCanboso(canbosoBalanceSchema, value);
+  if (!p.walletCurrency || p.balance === undefined)
+    throw new CanbosoError('INVALID_RESPONSE', 'canboso_balance_fields_missing');
   return {
     supplierId: 'canboso',
     money: { currency: p.walletCurrency, amount: p.balance },
+    ...(p.balanceVnd === undefined ? {} : { balanceVnd: p.balanceVnd }),
+    ...(p.balanceUsd === undefined ? {} : { balanceUsd: p.balanceUsd }),
+    ...(p.usdtBalance === undefined ? {} : { usdtBalance: p.usdtBalance }),
+    ...(p.usdRate === undefined ? {} : { usdRate: p.usdRate }),
     updatedAt: p.updatedAt ?? null,
   };
 }
 export function normalizeCanbosoHistory(value: unknown): SupplierOrderMetadata[] {
-  return parseCanboso(historySchema, value).orders.map((x) => ({
+  return parseCanboso(canbosoOrdersSchema, value).orders.map((x) => ({
     supplierId: 'canboso',
     supplierOrderId: x.orderCode,
     productName: x.productName,
-    status: ['completed', 'paid', 'processing', 'failed'].includes(x.status ?? '')
-      ? (x.status as SupplierOrderMetadata['status'])
-      : 'unknown',
+    status: canbosoStatus(x.status),
     quantity: x.quantity,
     amountVnd: x.payment.amountVnd,
     amountUsd: x.payment.amountUsd,
@@ -169,6 +237,10 @@ export function parseCanbosoJson(text: string): unknown {
     'amountUsd',
     'balanceVnd',
     'balanceUsd',
+    'usdtBalance',
+    'usdRate',
+    'originalAmount',
+    'discountAmount',
   ]);
   return JSON.parse(text, ((key: string, value: unknown, context?: { source?: string }) => {
     if (typeof value === 'number' && moneyFields.has(key)) {

@@ -1,7 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { beginPerformancePhase } from '@sumistore/config';
-import { CanbosoError } from './canboso.errors.js';
+import { CanbosoError, safeCanbosoErrorCode } from './canboso.errors.js';
 import {
   normalizeCanbosoProducts,
   normalizeCanbosoWallet,
@@ -98,7 +98,7 @@ export class CanbosoReadClient {
   private readonly maxBodyBytes: number;
   private readonly maxRetries: number;
   private readonly pending = new Map<string, Promise<unknown>>();
-  private authBlocked = false;
+  private authBlocked: CanbosoError | undefined;
   constructor(private readonly options: CanbosoClientOptions = {}) {
     this.timeoutMs = options.timeoutMs ?? 10000;
     this.maxBodyBytes = options.maxBodyBytes ?? 2_000_000;
@@ -151,25 +151,29 @@ export class CanbosoReadClient {
       reader.releaseLock();
     }
   }
-  private request(
+  private request<T>(
     endpoint: CanbosoEndpoint,
     orderCode: string | undefined,
+    normalize: (value: unknown) => T,
     signal?: AbortSignal,
-  ): Promise<unknown> {
+  ): Promise<T> {
     if (!this.configured) return Promise.reject(new CanbosoError('NOT_CONFIGURED'));
-    if (this.authBlocked) return Promise.reject(new CanbosoError('AUTH_FAILED'));
+    if (this.authBlocked) return Promise.reject(this.authBlocked);
     const identity = `${endpoint}:${orderCode ?? ''}`;
     const current = this.pending.get(identity);
-    if (current) return current;
-    const task = this.get(endpoint, orderCode, signal).finally(() => this.pending.delete(identity));
+    if (current) return current as Promise<T>;
+    const task = this.get(endpoint, orderCode, normalize, signal).finally(() =>
+      this.pending.delete(identity),
+    );
     this.pending.set(identity, task);
     return task;
   }
-  private async get(
+  private async get<T>(
     endpoint: CanbosoEndpoint,
     orderCode: string | undefined,
+    normalize: (value: unknown) => T,
     callerSignal?: AbortSignal,
-  ): Promise<unknown> {
+  ): Promise<T> {
     const deadline = AbortSignal.timeout(30000);
     const budget = callerSignal ? AbortSignal.any([callerSignal, deadline]) : deadline;
     for (let attempt = 0; ; attempt++) {
@@ -198,7 +202,9 @@ export class CanbosoReadClient {
               },
             });
             if (!response.ok) {
-              await response.body?.cancel().catch(() => {});
+              const documentedCode = safeCanbosoErrorCode(
+                await this.body(response).catch(() => null),
+              );
               if (response.status === 429) {
                 const raw = response.headers.get('retry-after'),
                   n = raw !== null && /^\d+(?:\.\d+)?$/.test(raw) ? Number(raw) : NaN;
@@ -208,15 +214,31 @@ export class CanbosoReadClient {
                     ? Math.min(Math.ceil(n * 1000), Number.MAX_SAFE_INTEGER - Date.now())
                     : 60000;
                 await this.options.quotaStore?.penalize(retryAfter);
-                throw new CanbosoError('RATE_LIMITED', undefined, 429, retryAfter);
+                throw new CanbosoError('RATE_LIMITED', undefined, 429, retryAfter, documentedCode);
               }
-              if (response.status === 401 || response.status === 403) {
-                this.authBlocked = true;
-                throw new CanbosoError('AUTH_FAILED', undefined, response.status);
+              if (response.status === 401) {
+                this.authBlocked = new CanbosoError('AUTH_FAILED', undefined, response.status);
+                throw this.authBlocked;
               }
-              throw new CanbosoError('UNAVAILABLE', undefined, response.status);
+              if (response.status === 403) {
+                this.authBlocked = new CanbosoError('FORBIDDEN', undefined, response.status);
+                throw this.authBlocked;
+              }
+              if (response.status === 404)
+                throw new CanbosoError('NOT_FOUND', undefined, response.status, 0, documentedCode);
+              if (response.status === 409)
+                throw new CanbosoError('CONFLICT', undefined, response.status);
+              if (response.status === 400)
+                throw new CanbosoError(
+                  'INVALID_INPUT',
+                  undefined,
+                  response.status,
+                  0,
+                  documentedCode,
+                );
+              throw new CanbosoError('UNAVAILABLE', undefined, response.status, 0, documentedCode);
             }
-            const data = await this.body(response);
+            const data = normalize(await this.body(response));
             outcome = 'ok';
             finish(true);
             return data;
@@ -266,19 +288,25 @@ export class CanbosoReadClient {
     }
   }
   async products(signal?: AbortSignal) {
-    return normalizeCanbosoProducts(await this.request('products', undefined, signal));
+    return this.request('products', undefined, normalizeCanbosoProducts, signal);
   }
   async balance(signal?: AbortSignal) {
-    return normalizeCanbosoWallet(await this.request('balance', undefined, signal));
+    return this.request('balance', undefined, normalizeCanbosoWallet, signal);
   }
   async orders(orderCode?: string, signal?: AbortSignal) {
-    if (orderCode !== undefined && !/^[A-Za-z0-9_-]{1,100}$/.test(orderCode))
-      throw new CanbosoError('INVALID_INPUT');
-    const rows = normalizeCanbosoHistory(await this.request('orders', orderCode, signal));
+    const normalizedOrderCode = orderCode?.trim();
     if (
-      orderCode &&
+      orderCode !== undefined &&
+      (!normalizedOrderCode || !/^[A-Za-z0-9_-]{1,100}$/.test(normalizedOrderCode))
+    )
+      throw new CanbosoError('INVALID_INPUT');
+    const rows = await this.request('orders', normalizedOrderCode, normalizeCanbosoHistory, signal);
+    if (normalizedOrderCode && rows.length === 0)
+      throw new CanbosoError('NOT_FOUND', undefined, 404);
+    if (
+      normalizedOrderCode &&
       (rows.length > 1 ||
-        rows.some((x) => x.supplierOrderId?.toLowerCase() !== orderCode.toLowerCase()))
+        rows.some((x) => x.supplierOrderId?.toLowerCase() !== normalizedOrderCode.toLowerCase()))
     )
       throw new CanbosoError('INVALID_RESPONSE');
     return rows;

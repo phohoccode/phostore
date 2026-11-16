@@ -130,6 +130,59 @@ describe('CanBoSo read-only client and adapter', () => {
     });
     expect(new URL(String(fetch.mock.calls[0]?.[0])).searchParams.get('key')).toBe(key);
   });
+  it('keeps optional requirements, unknown product types and safe image metadata fail-closed', async () => {
+    const body = {
+      products: [
+        {
+          productId: 'future-1',
+          name: 'Future product',
+          productType: 'future_type',
+          price: { amount: 10, currency: 'USD', text: '$10' },
+          availability: { available: null },
+          promotions: [],
+          image: '/uploads/product.png',
+          purchaseRequirements: { customerEmail: true },
+        },
+        {
+          productId: 'safe-2',
+          name: 'Unsafe image',
+          productType: 'account',
+          price: { amount: 20, currency: 'VND', text: '20' },
+          availability: { available: 0 },
+          promotions: [],
+          image: '//evil.invalid/x',
+        },
+        {
+          productId: 'safe-3',
+          name: 'Traversal image',
+          productType: 'account',
+          price: { amount: 20, currency: 'VND', text: '20' },
+          availability: { available: 1 },
+          promotions: [],
+          image: '/uploads/%2e%2e/secret.png',
+        },
+      ],
+    };
+    const rows = await new CanbosoReadClient({
+      buyerKey: key,
+      readOnlyEnabled: true,
+      fetchImpl: transport(body),
+      governor: new CanbosoQuotaGovernor(0),
+      maxRetries: 0,
+    }).products();
+    expect(rows[0]).toMatchObject({
+      productType: 'future_type',
+      stockStatus: 'UNKNOWN',
+      metadata: {
+        purchaseSupported: false,
+        image: 'https://canboso.com/uploads/product.png',
+        purchaseRequirements: { customerEmail: true },
+      },
+    });
+    expect(rows[1]).toMatchObject({ stockStatus: 'OUT_OF_STOCK' });
+    expect(rows[1]!.metadata).not.toHaveProperty('image');
+    expect(rows[2]!.metadata).not.toHaveProperty('image');
+  });
   it('normalizes balance and supplier order history without creating PhoStore orders', async () => {
     const fetch = vi.fn(async (input: string | URL) => {
       const path = new URL(input).pathname;
@@ -142,6 +195,7 @@ describe('CanBoSo read-only client and adapter', () => {
             balanceVnd: 277000,
             usdtBalance: 8,
             usdRate: 27000,
+            requester: { chatId: 123, name: 'buyer' },
             updatedAt: '2026-03-25T09:15:00.000Z',
           }
         : {
@@ -166,6 +220,9 @@ describe('CanBoSo read-only client and adapter', () => {
     const adapter = new CanbosoSupplierAdapter(client(fetch));
     await expect(adapter.getWallet()).resolves.toMatchObject({
       money: { currency: 'USD', amount: '18.259259' },
+      balanceVnd: '277000',
+      balanceUsd: '18.259259',
+      usdtBalance: '8',
     });
     await expect(adapter.getSupplierOrders('ORDER1')).resolves.toEqual([
       expect.objectContaining({ supplierOrderId: 'ORDER1', status: 'paid' }),
@@ -185,6 +242,43 @@ describe('CanBoSo read-only client and adapter', () => {
       retryAfterMs: 30000,
     });
   });
+  it('maps documented HTTP errors distinctly and trims exact order lookup input', async () => {
+    for (const [status, code] of [
+      [400, 'INVALID_INPUT'],
+      [403, 'FORBIDDEN'],
+      [404, 'NOT_FOUND'],
+      [409, 'CONFLICT'],
+      [503, 'UNAVAILABLE'],
+    ] as const)
+      await expect(
+        client(transport({ success: false, message: key }, status)).products(),
+      ).rejects.toMatchObject({ canbosoCode: code, status });
+    const fetch = vi.fn(async (input: string | URL) => {
+      expect(new URL(input).searchParams.get('orderCode')).toBe('ORDER1');
+      return new Response(
+        JSON.stringify({
+          success: true,
+          orders: [
+            {
+              orderCode: 'order1',
+              productName: null,
+              status: 'paid',
+              quantity: null,
+              payment: { amountVnd: null, amountUsd: null },
+              createdAt: null,
+              paidAt: null,
+              deliveredAt: null,
+            },
+          ],
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      );
+    });
+    await expect(client(fetch).orders(' ORDER1 ')).resolves.toHaveLength(1);
+    await expect(
+      client(transport({ success: true, orders: [] })).orders('ORDER1'),
+    ).rejects.toMatchObject({ canbosoCode: 'NOT_FOUND', status: 404 });
+  });
   it('rejects malformed/schema/PII unsafe responses and redacts operational logs', async () => {
     const log = vi.fn(),
       fetch = transport({ success: true, products: [{ productId: 'x' }] });
@@ -201,7 +295,7 @@ describe('CanBoSo read-only client and adapter', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain(key);
     await expect(
       client(transport({ success: true, walletCurrency: 'VND', balance: 1.25 })).balance(),
-    ).rejects.toMatchObject({ canbosoCode: 'INVALID_RESPONSE' });
+    ).resolves.toMatchObject({ money: { amount: '1.25', currency: 'VND' } });
   });
   it('preserves JSON money lexemes beyond IEEE precision and rejects duplicate/truncated catalogs', async () => {
     const raw = parseCanbosoJson(
@@ -239,9 +333,26 @@ describe('CanBoSo read-only client and adapter', () => {
       if (url.pathname.endsWith('/orders')) {
         expect(url.searchParams.toString()).toBe('orderCode=ORDER1');
         expect(new Headers(init?.headers).get('x-buyer-key')).toBe(key);
-        return new Response(JSON.stringify({ success: true, orders: [] }), {
-          headers: { 'content-type': 'application/json' },
-        });
+        return new Response(
+          JSON.stringify({
+            success: true,
+            orders: [
+              {
+                orderCode: 'ORDER1',
+                productName: null,
+                status: 'paid',
+                quantity: null,
+                payment: { amountVnd: null, amountUsd: null },
+                createdAt: null,
+                paidAt: null,
+                deliveredAt: null,
+              },
+            ],
+          }),
+          {
+            headers: { 'content-type': 'application/json' },
+          },
+        );
       }
       expect([...url.searchParams.keys()]).toEqual(['key']);
       expect(url.searchParams.get('key')).toBe(key);
@@ -260,13 +371,16 @@ describe('CanBoSo read-only client and adapter', () => {
     });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
-  it.each([401, 403])(
+  it.each([
+    [401, 'AUTH_FAILED'],
+    [403, 'FORBIDDEN'],
+  ] as const)(
     'blocks subsequent calls after HTTP %i without leaking vendor messages',
-    async (status) => {
+    async (status, code) => {
       const fetch = transport({ message: key, delivery: { password: 'secret' } }, status),
         c = client(fetch, { maxRetries: 1 });
-      await expect(c.products()).rejects.toMatchObject({ canbosoCode: 'AUTH_FAILED' });
-      await expect(c.balance()).rejects.toMatchObject({ canbosoCode: 'AUTH_FAILED' });
+      await expect(c.products()).rejects.toMatchObject({ canbosoCode: code });
+      await expect(c.balance()).rejects.toMatchObject({ canbosoCode: code });
       expect(fetch).toHaveBeenCalledTimes(1);
     },
   );
