@@ -3,11 +3,17 @@ import type { AdminProduct } from '@/types/dashboard-view';
 
 export function productView(item: CatalogProductDto): AdminProduct {
   const observation = item.supplierAvailability;
-  const newer = observation?.checkedAt && (!item.lastSyncedAt || Date.parse(observation.checkedAt) >= Date.parse(item.lastSyncedAt));
+  const newer =
+    observation?.checkedAt &&
+    (!item.lastSyncedAt || Date.parse(observation.checkedAt) >= Date.parse(item.lastSyncedAt));
   const stockStatus: AdminProduct['stockStatus'] = newer
-    ? observation.status === 'AVAILABLE' ? 'IN_STOCK'
-      : observation.status === 'OUT_OF_STOCK' ? 'OUT_OF_STOCK'
-      : observation.status === 'INSUFFICIENT_QTY' ? 'INSUFFICIENT_QTY' : 'UNKNOWN'
+    ? observation.status === 'AVAILABLE'
+      ? 'IN_STOCK'
+      : observation.status === 'OUT_OF_STOCK'
+        ? 'OUT_OF_STOCK'
+        : observation.status === 'INSUFFICIENT_QTY'
+          ? 'INSUFFICIENT_QTY'
+          : 'UNKNOWN'
     : item.stockStatus;
   return {
     id: item.id,
@@ -35,9 +41,9 @@ export function productView(item: CatalogProductDto): AdminProduct {
     version: item.version,
     websiteImageUrl: item.websiteImageUrl ?? null,
     supplier: item.supplier,
-    supplierId: (item as any).supplierId || (item.supplier?.externalId?.startsWith('cb-') || item.supplier?.title?.toLowerCase().includes('canboso') ? 'canboso' : 'sumistore'),
-    productType: (item as any).productType || 'normal',
-    purchaseRequirements: (item as any).purchaseRequirements || null,
+    supplierId: item.supplierId ?? 'sumistore',
+    productType: item.productType ?? 'normal',
+    purchaseRequirements: item.purchaseRequirements ?? null,
     usageInstructions: item.usageInstructions ?? null,
     warrantyPolicy: item.warrantyPolicy ?? null,
   };

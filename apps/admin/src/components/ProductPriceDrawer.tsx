@@ -18,6 +18,9 @@ import {
   UploadCloud,
   Trash2,
   Layers,
+  Mail,
+  Timer,
+  Users,
 } from 'lucide-react';
 import { AdminProduct, ProductStatus } from '@/types/dashboard-view';
 import { friendlyError } from '@/lib/admin-feedback';
@@ -545,18 +548,18 @@ export function ProductPriceDrawer({
                       <div className="flex flex-wrap gap-1.5">
                         {product.purchaseRequirements?.customerEmail && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 text-sky-700 border border-sky-200">
-                            ✉ Email nhận hàng
+                            <Mail aria-hidden="true" className="w-3 h-3" /> Email nhận hàng
                           </span>
                         )}
                         {product.purchaseRequirements?.slotMonths && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
-                            ⏱ Số tháng (
+                            <Timer aria-hidden="true" className="w-3 h-3" /> Số tháng (
                             {product.purchaseRequirements.allowedMonths?.join(', ') || '1'}m)
                           </span>
                         )}
                         {product.purchaseRequirements?.customerAccounts && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-purple-50 text-purple-700 border border-purple-200">
-                            👥 Danh sách tài khoản
+                            <Users aria-hidden="true" className="w-3 h-3" /> Danh sách tài khoản
                           </span>
                         )}
                         {!product.purchaseRequirements?.customerEmail &&

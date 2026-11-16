@@ -2,12 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SupplierBadge, ProductTypeBadge } from '../components/StatusBadge';
-import {
-  ORDER_PURCHASE_STAGE_META,
-  PURCHASE_STATE_META,
-  formatCurrencyVnd,
-} from './formatters';
+import { SupplierBadge, ProductTypeBadge, SupplierStockBadge } from '../components/StatusBadge';
+import { ORDER_PURCHASE_STAGE_META, PURCHASE_STATE_META, formatCurrencyVnd } from './formatters';
 
 test('SupplierBadge renders correct tone and labels for SumiStore and CanBoSo', () => {
   const sumiHtml = renderToStaticMarkup(
@@ -18,16 +14,31 @@ test('SupplierBadge renders correct tone and labels for SumiStore and CanBoSo', 
   assert.match(sumiHtml, /bg-blue-50/);
 
   const canbosoHtml = renderToStaticMarkup(
-    React.createElement(SupplierBadge, { supplierId: 'canboso', supplierTitle: 'CanBoSo Provider' }),
+    React.createElement(SupplierBadge, {
+      supplierId: 'canboso',
+      supplierTitle: 'CanBoSo Provider',
+    }),
   );
   assert.match(canbosoHtml, /CanBoSo Provider/);
   // tone 'purple' uses purple styles
   assert.match(canbosoHtml, /bg-purple-50/);
 
-  const defaultHtml = renderToStaticMarkup(
-    React.createElement(SupplierBadge, {}),
-  );
+  const defaultHtml = renderToStaticMarkup(React.createElement(SupplierBadge, {}));
   assert.match(defaultHtml, /SumiStore/);
+});
+
+test('stock zero is out of stock and null remains unknown', () => {
+  for (const status of ['UNKNOWN', 'IN_STOCK']) {
+    const html = renderToStaticMarkup(
+      React.createElement(SupplierStockBadge, { status, availableStock: 0 }),
+    );
+    assert.match(html, /Nguồn tạm hết hàng/);
+    assert.doesNotMatch(html, /Còn hàng/);
+  }
+  const html = renderToStaticMarkup(
+    React.createElement(SupplierStockBadge, { status: 'UNKNOWN', availableStock: null }),
+  );
+  assert.match(html, /Chưa xác minh/);
 });
 
 test('ProductTypeBadge renders specialized labels and tones', () => {

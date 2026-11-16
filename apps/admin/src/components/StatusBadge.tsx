@@ -435,7 +435,7 @@ export function SupplierStockBadge({
     );
   }
 
-  if (status === 'IN_STOCK') {
+  if (status === 'IN_STOCK' && availableStock !== 0) {
     const qtyText =
       availableStock !== null && availableStock !== undefined ? ` (${availableStock})` : '';
     const tooltip = checkedAt
