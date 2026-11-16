@@ -97,7 +97,7 @@ export function AdminSidebar({
       active: pathname.startsWith('/admin/customers'),
     },
     {
-      name: 'Ví SumiStore',
+      name: 'Ví nhà cung cấp',
       href: '/admin/wallet',
       icon: Wallet,
       active: pathname.startsWith('/admin/wallet'),

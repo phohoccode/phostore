@@ -276,6 +276,21 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
     if (key === 'supplier/wallet/refresh') {
       return successResponse(await client.refreshWallet(), requestId);
     }
+    if (key === 'suppliers/canboso/refresh') {
+      const contentType = request.headers.get('content-type') || '';
+      if (!contentType.includes('application/json'))
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object' || !('endpoint' in body)) {
+        return errorResponse(400, 'INVALID_BODY', requestId);
+      }
+      const endpoint = (body as { endpoint: string }).endpoint;
+      if (!['products', 'balance', 'orders'].includes(endpoint)) {
+        return errorResponse(400, 'INVALID_ENDPOINT', requestId);
+      }
+      const data = await client.refreshCanboso(endpoint as 'products' | 'balance' | 'orders');
+      return successResponse(data, requestId);
+    }
     if (['bot-content/reset', 'bot-content/preview', 'bot-commands/sync'].includes(key)) {
       if (!(request.headers.get('content-type') || '').includes('application/json'))
         return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);

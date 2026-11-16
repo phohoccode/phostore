@@ -30,6 +30,8 @@ import {
   ProductStatusBadge,
   StatusBadge,
   SupplierStockBadge,
+  SupplierBadge,
+  ProductTypeBadge,
   inferBadgeToneFromClasses,
   type BadgeTone,
 } from '@/components/StatusBadge';
@@ -122,6 +124,7 @@ export default function ProductsPage() {
   const debouncedSearch = useDebouncedValue(search);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<FilterTab>('ALL');
+  const [supplierFilter, setSupplierFilter] = useState<'ALL' | 'sumistore' | 'canboso'>('ALL');
   const [sortField, setSortField] = useState<SortField>('default');
 
   useEffect(() => {
@@ -132,6 +135,10 @@ export default function ProductsPage() {
       ['ACTIVE', 'DISABLED', 'IN_STOCK', 'OUT_OF_STOCK', 'UNPRICED', 'ATTENTION'].includes(status)
     )
       setStatusFilter(status as FilterTab);
+    const supplier = params.get('supplier');
+    if (supplier && ['sumistore', 'canboso'].includes(supplier.toLowerCase())) {
+      setSupplierFilter(supplier.toLowerCase() as 'sumistore' | 'canboso');
+    }
     setSearch(params.get('search') ?? '');
   }, []);
 
@@ -139,7 +146,7 @@ export default function ProductsPage() {
   const syncStartingRef = useRef(false);
   const syncToastRef = useRef<string | null>(null);
   const hasLoadedProductsRef = useRef(false);
-  const queryKey = JSON.stringify([debouncedSearch, selectedCategory, statusFilter, sortField]);
+  const queryKey = JSON.stringify([debouncedSearch, selectedCategory, statusFilter, supplierFilter, sortField]);
   const previousQueryRef = useRef(queryKey);
 
   // Load products from data provider
@@ -560,7 +567,14 @@ export default function ProductsPage() {
   };
 
   // Filtered & Sorted products list
-  const sortedProducts = products;
+  const filteredProducts = React.useMemo(() => {
+    if (supplierFilter === 'ALL') return products;
+    return products.filter((p) => {
+      const sId = (p.supplierId || p.supplier?.id || 'sumistore').toLowerCase();
+      return sId === supplierFilter;
+    });
+  }, [products, supplierFilter]);
+  const sortedProducts = filteredProducts;
 
   const syncMeta = SYNC_STATE_META[syncInfo.status];
   const totalPages = Math.ceil(totalCount / limit) || 1;
@@ -650,7 +664,7 @@ export default function ProductsPage() {
               <KpiCard
                 title="Tổng sản phẩm từ kho"
                 value={totalProducts === null ? '—' : `${totalProducts} gói`}
-                subValue="Danh mục đối tác SumiStore"
+                subValue="Danh mục đối tác cung ứng"
                 icon={Layers}
                 variant="default"
               />
@@ -721,6 +735,22 @@ export default function ProductsPage() {
                         {c.name} ({c.productCount})
                       </option>
                     ))}
+                  </select>
+                </div>
+
+                {/* Supplier Selector */}
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs text-slate-400 font-medium whitespace-nowrap shrink-0">
+                    Nguồn hàng:
+                  </span>
+                  <select
+                    value={supplierFilter}
+                    onChange={(e) => setSupplierFilter(e.target.value as 'ALL' | 'sumistore' | 'canboso')}
+                    className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
+                  >
+                    <option value="ALL">Tất cả nguồn hàng</option>
+                    <option value="sumistore">SumiStore</option>
+                    <option value="canboso">CanBoSo</option>
                   </select>
                 </div>
 
@@ -813,13 +843,14 @@ export default function ProductsPage() {
                 Hiển thị <strong>{sortedProducts.length}</strong> / {totalCount} sản phẩm (Trang{' '}
                 {page} / {totalPages})
               </span>
-              {(search || selectedCategory !== 'ALL' || statusFilter !== 'ALL') && (
+              {(search || selectedCategory !== 'ALL' || statusFilter !== 'ALL' || supplierFilter !== 'ALL') && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearch('');
                     setSelectedCategory('ALL');
                     setStatusFilter('ALL');
+                    setSupplierFilter('ALL');
                     setSortField('default');
                   }}
                   className="text-brand-600 hover:underline text-xs font-medium"
@@ -841,6 +872,7 @@ export default function ProductsPage() {
                   setSearch('');
                   setSelectedCategory('ALL');
                   setStatusFilter('ALL');
+                  setSupplierFilter('ALL');
                   setSortField('default');
                 }}
               />
@@ -904,8 +936,17 @@ export default function ProductsPage() {
                             >
                               {/* Product Title */}
                               <td className="py-2.5 px-3.5 font-semibold text-slate-900 max-w-xs">
-                                <div className="space-y-0.5">
+                                <div className="space-y-1">
                                   <div className="leading-snug">{product.title}</div>
+                                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                    <SupplierBadge
+                                      supplierId={product.supplierId || product.supplier?.id || 'sumistore'}
+                                      supplierTitle={product.supplier?.title}
+                                    />
+                                    {product.productType && (
+                                      <ProductTypeBadge productType={product.productType} />
+                                    )}
+                                  </div>
                                   {product.customTitle && product.customTitle !== product.title && (
                                     <div className="text-[11px] text-brand-700 font-medium flex items-center gap-1">
                                       <Tag className="w-3 h-3 text-brand-500" />
@@ -1114,7 +1155,16 @@ export default function ProductsPage() {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <CategoryBadge label={product.categoryName} className="mb-1.5" />
+                            <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+                              <CategoryBadge label={product.categoryName} />
+                              <SupplierBadge
+                                supplierId={product.supplierId || product.supplier?.id || 'sumistore'}
+                                supplierTitle={product.supplier?.title}
+                              />
+                              {product.productType && (
+                                <ProductTypeBadge productType={product.productType} />
+                              )}
+                            </div>
                             <h4 className="text-sm font-bold text-slate-900 leading-snug break-all">
                               {product.title}
                             </h4>

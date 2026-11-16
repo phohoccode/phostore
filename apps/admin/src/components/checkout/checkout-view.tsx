@@ -91,6 +91,7 @@ export function CheckoutView() {
         const quotePayload = currentItems.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
+          ...(item.purchaseInputs ? { purchaseInputs: item.purchaseInputs } : {}),
         }));
 
         const quoteData = await fetchCartQuote(quotePayload, controller.signal, csrfToken);
@@ -178,6 +179,7 @@ export function CheckoutView() {
           quantity: targetItem.quantity,
           idempotencyKey,
           ...(quote?.quoteToken ? { quoteToken: quote.quoteToken } : {}),
+          ...(targetItem.purchaseInputs ? { purchaseInputs: targetItem.purchaseInputs } : {}),
         },
         undefined,
         session?.csrfToken,
@@ -484,6 +486,41 @@ export function CheckoutView() {
                 </div>
               </div>
             </div>
+
+            {/* Purchase Requirements Review (Strict Flat UI) */}
+            {singleItem.purchaseInputs && (
+              <div className="pt-3 border-t border-slate-100 space-y-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                  Thông tin kích hoạt đã cung cấp
+                </span>
+                <div className="space-y-1.5 text-xs">
+                  {singleItem.purchaseInputs.customerEmail && (
+                    <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">
+                      <span className="text-slate-500">Email kích hoạt:</span>
+                      <span className="font-mono font-medium">{singleItem.purchaseInputs.customerEmail}</span>
+                    </div>
+                  )}
+                  {singleItem.purchaseInputs.slotMonths && (
+                    <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">
+                      <span className="text-slate-500">Thời hạn gói:</span>
+                      <span className="font-medium">{singleItem.purchaseInputs.slotMonths} tháng</span>
+                    </div>
+                  )}
+                  {singleItem.purchaseInputs.customerAccounts && singleItem.purchaseInputs.customerAccounts.length > 0 && (
+                    <div className="space-y-1 bg-slate-50 p-3 rounded-lg">
+                      <span className="text-slate-500 block mb-1">
+                        Tài khoản nâng cấp ({singleItem.purchaseInputs.customerAccounts.length}):
+                      </span>
+                      {singleItem.purchaseInputs.customerAccounts.map((acc, i) => (
+                        <div key={i} className="font-mono text-[11px] text-slate-800 pl-2 border-l border-brand-300">
+                          #{i + 1}: {acc}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Price change notice if applicable */}
             {isPriceChanged && serverLine && (

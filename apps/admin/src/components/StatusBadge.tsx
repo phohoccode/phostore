@@ -703,3 +703,71 @@ export function ChannelBadge({
     </StatusBadge>
   );
 }
+
+export interface SupplierBadgeProps {
+  supplierId?: string | null;
+  supplierName?: string | null;
+  supplierTitle?: string | null;
+  className?: string;
+  showDot?: boolean;
+}
+
+export function SupplierBadge({
+  supplierId,
+  supplierName,
+  supplierTitle,
+  className = '',
+  showDot = true,
+}: SupplierBadgeProps) {
+  const normalizedId = (supplierId || '').toLowerCase().trim();
+  const isCanboso = normalizedId === 'canboso';
+  const isSumistore = normalizedId === 'sumistore' || !normalizedId;
+
+  const label = supplierTitle || supplierName || (isCanboso ? 'CanBoSo' : isSumistore ? 'SumiStore' : supplierId || 'Đối tác');
+  const tone: BadgeTone = isCanboso ? 'purple' : isSumistore ? 'info' : 'neutral';
+  const title = `Nguồn hàng: ${label}`;
+
+  return (
+    <StatusBadge
+      tone={tone}
+      dot={showDot}
+      title={title}
+      className={className}
+    >
+      {label}
+    </StatusBadge>
+  );
+}
+
+export interface ProductTypeBadgeProps {
+  type?: string | null;
+  productType?: string | null;
+  className?: string;
+}
+
+export function ProductTypeBadge({
+  type,
+  productType,
+  className = '',
+}: ProductTypeBadgeProps) {
+  const targetType = productType || type;
+  const normalized = (targetType || '').toLowerCase().trim();
+  const meta: { label: string; tone: BadgeTone; title: string } =
+    normalized === 'slot' || normalized === 'slot_chatgpt_business'
+      ? { label: 'Slot dùng chung', tone: 'info', title: 'Sản phẩm dạng slot, cần email kích hoạt' }
+      : normalized === 'upgrade_account'
+        ? { label: 'Nâng cấp chính chủ', tone: 'brand', title: 'Nâng cấp tài khoản, cần danh sách tài khoản khách' }
+        : normalized === 'account'
+          ? { label: 'Tài khoản', tone: 'neutral', title: 'Tài khoản cấp sẵn' }
+          : { label: type ? `Loại: ${type}` : 'Tiêu chuẩn', tone: 'neutral', title: 'Sản phẩm tiêu chuẩn' };
+
+  return (
+    <StatusBadge
+      tone={meta.tone}
+      title={meta.title}
+      className={className}
+    >
+      {meta.label}
+    </StatusBadge>
+  );
+}

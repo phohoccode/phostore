@@ -22,7 +22,7 @@ import {
 } from './catalog-routes.js';
 import { registerPaymentRoutes } from './payment-routes.js';
 import { websiteCheckoutOwner, type PaymentEngine } from '@sumistore/payments';
-import { PaymentError, PaymentWebhookVerificationError } from '@sumistore/payments';
+import { PaymentError, PaymentWebhookVerificationError, parsePurchaseInputs, purchaseInputsSchema } from '@sumistore/payments';
 import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { registerFulfillmentRoutes } from './fulfillment-routes.js';
 import { registerAdminReadRoutes } from './admin-read-routes.js';
@@ -111,6 +111,7 @@ const publicCheckoutBody = z
       .optional(),
     quantity: z.number().int().min(1).max(100).default(1),
     quoteToken: z.string().min(1).max(2048).optional(),
+    purchaseInputs: purchaseInputsSchema.optional(),
   })
   .strict()
   .refine((value) => Boolean(value.productToken) !== Boolean(value.productId), {
@@ -133,6 +134,7 @@ const websiteCartQuoteBody = z
           .object({
             productId: z.string().regex(/^(?:product-)?[0-9a-f-]{36}$/i),
             quantity: z.number().int().min(1).max(100),
+            purchaseInputs: purchaseInputsSchema.optional(),
           })
           .strict(),
       )
@@ -673,10 +675,12 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         requestId: request.id,
       });
     try {
-      const items = parsed.data.items.map((item) => ({
-        productId: item.productId.replace(/^product-/, ''),
-        quantity: item.quantity,
-      }));
+      const items = parsed.data.items.map((item) => {
+        const purchaseInputs = parsePurchaseInputs(item.purchaseInputs);
+        return purchaseInputs
+          ? { productId: item.productId.replace(/^product-/, ''), quantity: item.quantity, purchaseInputs }
+          : { productId: item.productId.replace(/^product-/, ''), quantity: item.quantity };
+      });
       return {
         data: await options.payments.websiteQuote(identity.customerId, items),
         requestId: request.id,
@@ -708,6 +712,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
             key,
             parsed.data.quantity,
             parsed.data.quoteToken,
+            parsePurchaseInputs(parsed.data.purchaseInputs),
           )
         : await options.payments.checkout(
             parsed.data.productToken!,
@@ -716,6 +721,8 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
             parsed.data.quantity,
             undefined,
             identity.customerId,
+            undefined,
+            parsePurchaseInputs(parsed.data.purchaseInputs),
           );
       return {
         data,

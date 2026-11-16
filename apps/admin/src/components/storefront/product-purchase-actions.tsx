@@ -16,6 +16,11 @@ import {
 } from 'lucide-react';
 import { useCart } from '@/lib/cart-context';
 import type { PublicCatalogProduct } from '@/lib/catalog-client';
+import {
+  ProductPurchaseRequirements,
+  validatePurchaseInputs,
+  type PurchaseInputs,
+} from './product-purchase-requirements';
 
 interface ProductPurchaseActionsProps {
   product: PublicCatalogProduct;
@@ -27,7 +32,16 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   const [quantity, setQuantity] = useState<number>(1);
   const [addedToast, setAddedToast] = useState<boolean>(false);
 
+  // Dynamic input state for multi-supplier product requirements (Strict Flat UI)
+  const [purchaseInputs, setPurchaseInputs] = useState<PurchaseInputs>(() => ({
+    customerEmail: '',
+    slotMonths: product.purchaseRequirements?.allowedMonths?.[0] || 1,
+    customerAccounts: [],
+  }));
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
   const isAvailable = product.availability === 'AVAILABLE';
+  const isUnknown = (product.productType || '').toLowerCase().trim() === 'unknown';
   const stockQuantity = product.stockQuantity ?? null;
   const maxQuantity = stockQuantity !== null ? Math.max(1, Math.min(10, stockQuantity)) : 10;
   const isLowStock = stockQuantity !== null && stockQuantity <= 3;
@@ -45,8 +59,20 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
     setQuantity((prev) => Math.max(1, prev - 1));
   };
 
+  const validate = (): boolean => {
+    const res = validatePurchaseInputs(
+      product.productType,
+      product.purchaseRequirements,
+      quantity,
+      purchaseInputs,
+    );
+    setValidationErrors(res.errors);
+    return res.isValid;
+  };
+
   const handleAddToCart = () => {
-    if (!isAvailable) return;
+    if (!isAvailable || isUnknown) return;
+    if (!validate()) return;
     addItem(
       {
         productId: product.id,
@@ -54,6 +80,9 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         title: product.title,
         priceVnd: product.priceVnd,
         categoryName,
+        productType: product.productType,
+        purchaseRequirements: product.purchaseRequirements,
+        purchaseInputs,
       },
       quantity,
     );
@@ -62,7 +91,8 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   };
 
   const handleBuyNow = () => {
-    if (!isAvailable) return;
+    if (!isAvailable || isUnknown) return;
+    if (!validate()) return;
     addItem(
       {
         productId: product.id,
@@ -70,6 +100,9 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         title: product.title,
         priceVnd: product.priceVnd,
         categoryName,
+        productType: product.productType,
+        purchaseRequirements: product.purchaseRequirements,
+        purchaseInputs,
       },
       quantity,
     );
@@ -81,6 +114,9 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
       priceVnd: product.priceVnd,
       quantity,
       categoryName,
+      productType: product.productType,
+      purchaseRequirements: product.purchaseRequirements,
+      purchaseInputs,
     });
     router.push('/checkout');
   };
@@ -127,7 +163,17 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {/* Dynamic Requirements Form (Strict Flat UI, rendered only when needed) */}
+      <ProductPurchaseRequirements
+        productType={product.productType}
+        purchaseRequirements={product.purchaseRequirements}
+        quantity={quantity}
+        inputs={purchaseInputs}
+        onChange={setPurchaseInputs}
+        errors={validationErrors}
+      />
+
       {/* Mobile: 2 compact rows | Desktop (sm): 1 unified horizontal row */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 sm:gap-3">
         {/* Row 1 on mobile: Stepper + Add to Cart */}
@@ -147,7 +193,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
               <button
                 type="button"
                 onClick={handleDecrement}
-                disabled={quantity <= 1}
+                disabled={quantity <= 1 || isUnknown}
                 className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-l-xl text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 aria-label="Giảm số lượng"
               >
@@ -159,7 +205,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
               <button
                 type="button"
                 onClick={handleIncrement}
-                disabled={quantity >= maxQuantity}
+                disabled={quantity >= maxQuantity || isUnknown}
                 className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-r-xl text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 aria-label={quantity >= maxQuantity ? `Đã chọn tối đa ${maxQuantity} sản phẩm` : 'Tăng số lượng'}
               >
@@ -172,7 +218,9 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           <button
             type="button"
             onClick={handleAddToCart}
-            className="flex-1 sm:flex-initial inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-white px-4 sm:px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            disabled={isUnknown}
+            title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
+            className="flex-1 sm:flex-initial inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-white px-4 sm:px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             {addedToast ? (
               <>
@@ -192,7 +240,9 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         <button
           type="button"
           onClick={handleBuyNow}
-          className="w-full sm:flex-1 inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-bold text-white shadow-sm hover:bg-brand-600 active:bg-brand-700 transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+          disabled={isUnknown}
+          title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
+          className="w-full sm:flex-1 inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 text-sm font-bold text-white shadow-sm hover:bg-brand-600 active:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
         >
           <Zap className="h-4 w-4 shrink-0 fill-current" />
           <span>Mua ngay</span>

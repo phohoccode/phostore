@@ -474,6 +474,9 @@ importers:
       '@sumistore/payos':
         specifier: workspace:*
         version: link:../payos
+      '@sumistore/security':
+        specifier: workspace:*
+        version: link:../security
       '@sumistore/sumistore':
         specifier: workspace:*
         version: link:../sumistore

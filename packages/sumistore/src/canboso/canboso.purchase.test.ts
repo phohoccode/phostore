@@ -45,6 +45,19 @@ const completed = (status = 'completed') => ({
 });
 
 describe('CanBoSo P03 purchase provider (fake transport only)', () => {
+  it('maps Business Slot email and month exactly at the adapter boundary using only an injected fixture', async () => {
+    const fetchImpl = vi.fn(async (_url: string | URL, init?: RequestInit) => {
+      expect(JSON.parse(String(init?.body))).toEqual({ key: 'fixture-key', product_id: 'slot_chatgpt_business',
+        quantity: 1, customer_email: 'fixture@example.invalid', slot_months: 3 });
+      return response({}, 503);
+    });
+    const provider = new CanbosoPurchaseProvider({ buyerKey: 'fixture-key', enabled: true, fetchImpl });
+    expect((await provider.purchase({ ...input, productId: 'slot_chatgpt_business', productType: 'slot',
+      customerEmail: 'fixture@example.invalid', slotMonths: 3,
+      purchaseRequirements: { customerEmail: true, slotMonths: true, allowedMonths: [1, 3], quantityFixed: 1 },
+    })).kind).toBe('AMBIGUOUS');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
   it('fails closed without making a request when the feature is disabled', async () => {
     const fetchImpl = vi.fn();
     const provider = new CanbosoPurchaseProvider({ buyerKey: 'fixture-key', enabled: false, fetchImpl });

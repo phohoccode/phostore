@@ -229,7 +229,7 @@ export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
     label: 'Đang mua hàng',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     dotClass: 'bg-amber-500',
-    description: 'Đang gọi API nhà cung cấp SumiStore để lấy mã',
+    description: 'Đang gọi API nhà cung cấp để lấy mã',
   },
   RECONCILING: {
     label: 'Cần đối soát',
@@ -302,7 +302,7 @@ export const PRODUCT_STATUS_META: Record<ProductStatus, StatusMeta> = {
     label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
-    description: 'Chưa đồng bộ trạng thái từ SumiStore',
+    description: 'Chưa đồng bộ trạng thái từ nhà cung cấp',
   },
 };
 
@@ -393,7 +393,7 @@ export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
     label: 'Lỗi kiểm tra ví',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
     dotClass: 'bg-rose-500',
-    description: 'Không thể kết nối đến máy chủ ví SumiStore',
+    description: 'Không thể kết nối đến máy chủ ví nhà cung cấp',
     isAttention: true,
   },
   unknown: {
@@ -684,7 +684,7 @@ export const RECONCILIATION_REASON_META: Record<string, ReconciliationMeta> = {
     label: 'Trạng thái bất định (Timeout/Network)',
     description: 'Mất kết nối hoặc phản hồi timeout khi kiểm tra trạng thái với máy chủ payOS.',
     actionGuidance:
-      'Tuyệt đối không gửi lại lệnh mua sang SumiStore khi chưa xác định trạng thái thanh toán.',
+      'Tuyệt đối không gửi lại lệnh mua sang nhà cung cấp khi chưa xác định trạng thái thanh toán.',
     priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
   },
   MANUAL_REVIEW_REQUIRED: {
@@ -737,7 +737,7 @@ export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
     label: 'Chưa mua',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     dotClass: 'bg-slate-400',
-    description: 'Chưa khởi tạo tác vụ mua hàng từ nhà cung cấp SumiStore',
+    description: 'Chưa khởi tạo tác vụ mua hàng từ nhà cung cấp',
   },
   QUEUED: {
     label: 'Chờ mua',
@@ -749,19 +749,19 @@ export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
     label: 'Đang mua',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     dotClass: 'bg-amber-500',
-    description: 'Worker đang giữ lease job và đang gọi API SumiStore',
+    description: 'Worker đang giữ lease job và đang gọi API nhà cung cấp',
   },
   CONFIRMED: {
     label: 'Đã mua',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dotClass: 'bg-emerald-500',
-    description: 'SumiStore đã xác nhận trừ tiền và xuất key bản quyền thành công',
+    description: 'Nhà cung cấp đã xác nhận trừ tiền và xuất key bản quyền thành công',
   },
   RECONCILING: {
     label: 'Cần đối soát',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
     dotClass: 'bg-amber-500',
-    description: 'Timeout mạng hoặc phản hồi không rõ ràng từ SumiStore. Không tự ý mua lại!',
+    description: 'Timeout mạng hoặc phản hồi chưa rõ từ nhà cung cấp (hoặc đơn hàng đang chờ xử lý thủ công). Không tự ý mua lại!',
     isAttention: true,
   },
   PURCHASE_FAILED: {
@@ -831,7 +831,7 @@ export const FULFILLMENT_DECISION_META: Record<
   WAIT_RECONCILING_NO_RETRY: {
     title: 'Chờ xác minh giao dịch',
     instruction:
-      'Kết nối SumiStore quá thời gian chờ. Giao dịch có thể đã được xử lý. Kiểm tra lịch sử mua hàng tại nhà cung cấp trước khi thử lại để tránh trừ tiền hai lần.',
+      'Kết nối nhà cung cấp quá thời gian chờ. Giao dịch có thể đã được xử lý hoặc đang chờ xử lý thủ công. Kiểm tra lịch sử mua hàng tại nhà cung cấp trước khi thử lại để tránh trừ tiền hai lần.',
     warningLevel: 'warning',
   },
 
@@ -874,27 +874,27 @@ export const ORDER_PURCHASE_STAGE_META: Record<string, StatusMeta> = {
   NOT_QUEUED: {
     ...PURCHASE_STATE_META.NOT_STARTED,
     label: 'Chưa mua nguồn',
-    description: 'Chưa đưa vào hàng đợi mua hàng từ kho SumiStore.',
+    description: 'Chưa đưa vào hàng đợi mua hàng từ kho nhà cung cấp.',
   },
   NOT_STARTED: {
     ...PURCHASE_STATE_META.NOT_STARTED,
     label: 'Chưa mua nguồn',
-    description: 'Chưa khởi tạo tác vụ mua hàng từ nhà cung cấp SumiStore.',
+    description: 'Chưa khởi tạo tác vụ mua hàng từ nhà cung cấp.',
   },
   QUEUED: {
     ...PURCHASE_STATE_META.QUEUED,
     label: 'Chờ mua nguồn',
-    description: 'Đã thanh toán, đang xếp hàng chờ worker gọi kho SumiStore.',
+    description: 'Đã thanh toán, đang xếp hàng chờ worker gọi kho nhà cung cấp.',
   },
   PURCHASING: {
     ...PURCHASE_STATE_META.PURCHASING,
     label: 'Đang mua nguồn',
-    description: 'Worker đang gọi đối tác SumiStore để xuất mã sản phẩm.',
+    description: 'Worker đang gọi đối tác cung ứng để xuất mã sản phẩm.',
   },
   RECONCILING: {
     ...PURCHASE_STATE_META.RECONCILING,
     label: 'Cần đối soát nguồn',
-    description: 'Mất kết nối hoặc phản hồi chưa rõ từ SumiStore. Tuyệt đối không mua lại.',
+    description: 'Mất kết nối hoặc phản hồi chưa rõ từ nhà cung cấp (hoặc chờ xử lý thủ công). Tuyệt đối không mua lại.',
   },
   PURCHASE_FAILED: {
     ...PURCHASE_STATE_META.PURCHASE_FAILED,
@@ -909,12 +909,12 @@ export const ORDER_PURCHASE_STAGE_META: Record<string, StatusMeta> = {
   PURCHASED: {
     ...PURCHASE_STATE_META.CONFIRMED,
     label: 'Đã mua nguồn',
-    description: 'SumiStore đã xác nhận xuất mã sản phẩm thành công.',
+    description: 'Nhà cung cấp đã xác nhận xuất mã sản phẩm thành công.',
   },
   CONFIRMED: {
     ...PURCHASE_STATE_META.CONFIRMED,
     label: 'Đã mua nguồn',
-    description: 'SumiStore đã xác nhận xuất mã sản phẩm thành công.',
+    description: 'Nhà cung cấp đã xác nhận xuất mã sản phẩm thành công.',
   },
 };
 

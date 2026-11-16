@@ -83,6 +83,26 @@ export async function dispatchAdminReadRoute(input: {
     return successResponse(data, requestId);
   }
 
+  // --- CANBOSO SUPPLIER READ ROUTES (P02/P04) ---
+  if (key === 'suppliers/canboso/products') {
+    const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+    const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+    const data = await client.getCanbosoProducts({ page, limit });
+    return successResponse(data, requestId);
+  }
+
+  if (key === 'suppliers/canboso/balance') {
+    const data = await client.getCanbosoBalance();
+    return successResponse(data, requestId);
+  }
+
+  if (key === 'suppliers/canboso/orders') {
+    const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;
+    const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
+    const data = await client.getCanbosoOrders({ page, limit });
+    return successResponse(data, requestId);
+  }
+
   // --- PAYMENTS ROUTES ---
   if (key === 'payments') {
     const page = searchParams.get('page') ? Number(searchParams.get('page')) : undefined;

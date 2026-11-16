@@ -1,4 +1,4 @@
-import type { PaymentStatus, PaymentView } from '@sumistore/contracts';
+import type { PaymentStatus, PaymentView, PurchaseInputs } from '@sumistore/contracts';
 
 export type { PaymentStatus, PaymentView };
 export { formatVnd, formatDateTime } from '@/lib/catalog-client';
@@ -6,6 +6,7 @@ export { formatVnd, formatDateTime } from '@/lib/catalog-client';
 export interface CartQuoteItem {
   productId: string;
   quantity: number;
+  purchaseInputs?: PurchaseInputs;
 }
 
 export interface CartQuoteLine {
@@ -39,6 +40,7 @@ export interface CreateCheckoutPayload {
   idempotencyKey: string;
   quantity: number;
   quoteToken?: string;
+  purchaseInputs?: PurchaseInputs;
 }
 
 export class CheckoutApiError extends Error {
@@ -199,6 +201,21 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
       return 'Số tiền giao dịch vượt quá giới hạn thanh toán cho phép.';
     case 'MULTI_ITEM_CHECKOUT_UNSUPPORTED':
       return 'Hệ thống hiện tại xử lý thanh toán từng sản phẩm cho mỗi đơn hàng để đảm bảo cấp phát tài nguyên tự động.';
+    case 'CANBOSO_PURCHASE_INPUT_UI_REQUIRED':
+      return 'Sản phẩm yêu cầu nhập thông tin kích hoạt (email nhận hàng, thời hạn hoặc danh sách tài khoản). Vui lòng điền đủ thông tin trước khi thanh toán.';
+    case 'CANBOSO_PURCHASE_DISABLED':
+      return 'Chức năng mua tự động từ nhà cung cấp CanBoSo hiện đang được tạm khóa để đảm bảo an toàn.';
+    case 'CANBOSO_RATE_LIMITED':
+      return 'Hệ thống kết nối nhà cung cấp đang tạm thời bị giới hạn tốc độ. Vui lòng thử lại sau giây lát.';
+    case 'CANBOSO_NOT_CONFIGURED':
+      return 'Nhà cung cấp chưa được thiết lập kết nối hoàn chỉnh trên máy chủ.';
+    case 'CANBOSO_VARIANT_PRICE_UNVERIFIED':
+      return 'Biến thể thời hạn này chưa có báo giá được máy chủ xác minh. Vui lòng liên hệ hỗ trợ.';
+    case 'PURCHASE_INPUT_REQUIRED':
+    case 'INVALID_PURCHASE_INPUT':
+    case 'INVALID_CUSTOMER_EMAIL':
+    case 'CUSTOMER_ACCOUNTS_QUANTITY_MISMATCH':
+      return 'Vui lòng kiểm tra và điền đủ thông tin kích hoạt hợp lệ.';
     case 'PAYMENT_NOT_FOUND':
       return 'Không tìm thấy phiên thanh toán hoặc phiên không thuộc tài khoản của bạn.';
     case 'WEBSITE_CHECKOUT_UNAVAILABLE':

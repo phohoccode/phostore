@@ -51,6 +51,9 @@ export type CatalogProductDto = {
   minimumMarginBps: number;
   warnings: string[];
   supplier: { externalId: string; title: string; description: string | null; active: boolean };
+  supplierId?: string;
+  productType?: string | null;
+  purchaseRequirements?: PurchaseRequirements | null;
 };
 export type CatalogWalletDto = {
   supplierBalanceVnd: number | null;
@@ -119,6 +122,18 @@ export type PublicCatalogCategory = {
   /** Present on `/catalog/categories`; omitted on an embedded product category. */
   productCount?: number;
 };
+export type PurchaseRequirements = {
+  customerEmail?: boolean;
+  customerAccounts?: boolean;
+  slotMonths?: boolean;
+  allowedMonths?: readonly number[];
+  quantityFixed?: number;
+};
+export type PurchaseInputs = {
+  customerEmail?: string;
+  slotMonths?: number;
+  customerAccounts?: string[];
+};
 export type PublicCatalogProduct = {
   id: string;
   slug: string;
@@ -136,6 +151,8 @@ export type PublicCatalogProduct = {
   imageUrl?: string | null;
   usageInstructions?: string | null;
   warrantyPolicy?: string | null;
+  productType?: string | null;
+  purchaseRequirements?: PurchaseRequirements | null;
 };
 export type PublicCatalogProductPage = {
   items: PublicCatalogProduct[];

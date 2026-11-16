@@ -34,5 +34,9 @@ export function productView(item: CatalogProductDto): AdminProduct {
       : null,
     version: item.version,
     websiteImageUrl: item.websiteImageUrl ?? null,
+    supplier: item.supplier,
+    supplierId: (item as any).supplierId || 'sumistore',
+    productType: (item as any).productType || 'normal',
+    purchaseRequirements: (item as any).purchaseRequirements || null,
   };
 }

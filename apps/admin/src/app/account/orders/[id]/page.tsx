@@ -234,23 +234,28 @@ export default function OrderDetailPage() {
   const paymentReview =
     order.paymentState !== 'PAID' &&
     ['PAYMENT_RECONCILING', 'PAYMENT_MISMATCH'].includes(order.paymentState);
+  const isSupplierProcessing =
+    order.paymentState === 'PAID' && order.purchaseState === 'RECONCILING';
   const purchaseReview =
-    order.paymentState === 'PAID' &&
-    ['RECONCILING', 'PURCHASE_FAILED'].includes(order.purchaseState);
+    order.paymentState === 'PAID' && order.purchaseState === 'PURCHASE_FAILED';
   const deliveryReview =
     order.paymentState === 'PAID' &&
     ['DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(order.fulfillmentState);
-  const isReview = paymentReview || purchaseReview || deliveryReview;
+  const isReview = paymentReview || isSupplierProcessing || purchaseReview || deliveryReview;
   const reviewTitle = paymentReview
     ? 'Thanh toán đang được đối soát'
-    : purchaseReview
-      ? 'Đơn hàng đang cần đối soát nguồn bản quyền'
-      : 'Đã thanh toán — cần hỗ trợ giao sản phẩm';
+    : isSupplierProcessing
+      ? 'Nhà cung cấp đang xử lý đơn hàng'
+      : purchaseReview
+        ? 'Đơn hàng đang cần đối soát nguồn bản quyền'
+        : 'Đã thanh toán — cần hỗ trợ giao sản phẩm';
   const reviewDescription = paymentReview
     ? 'Hệ thống đang kiểm tra trạng thái thanh toán với nhà cung cấp thanh toán. Vui lòng không tạo thêm thanh toán.'
-    : purchaseReview
-      ? 'Thanh toán đã được xác nhận nhưng kết quả mua nguồn chưa rõ. Vui lòng liên hệ hỗ trợ; hệ thống không tự mua lại.'
-      : 'Thanh toán đã được xác nhận nhưng quá trình giao sản phẩm gặp sự cố. Vui lòng liên hệ hỗ trợ để kiểm tra hoặc thử lại giao hàng.';
+    : isSupplierProcessing
+      ? 'Đơn hàng đã được ghi nhận. Nhà cung cấp đang xử lý kích hoạt/nâng cấp tài nguyên. Hệ thống sẽ tự động cập nhật ngay khi hoàn tất (thường trong vòng 5-30 phút).'
+      : purchaseReview
+        ? 'Thanh toán đã được xác nhận nhưng kết quả mua nguồn chưa rõ. Vui lòng liên hệ hỗ trợ; hệ thống không tự mua lại.'
+        : 'Thanh toán đã được xác nhận nhưng quá trình giao sản phẩm gặp sự cố. Vui lòng liên hệ hỗ trợ để kiểm tra hoặc thử lại giao hàng.';
 
   // Support link
   const supportTelegramUrl = `https://t.me/phohoccode?text=${encodeURIComponent(
@@ -418,7 +423,9 @@ export default function OrderDetailPage() {
                         ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
                         : order.purchaseState === 'PURCHASING' || order.purchaseState === 'QUEUED'
                           ? 'bg-amber-100 text-amber-700 border border-amber-300 animate-pulse'
-                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          : order.purchaseState === 'RECONCILING'
+                            ? 'bg-purple-100 text-purple-700 border border-purple-300 animate-pulse'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200'
                     }`}
                   >
                     2
@@ -428,9 +435,11 @@ export default function OrderDetailPage() {
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       {order.purchaseState === 'PURCHASED'
                         ? 'Đã hoàn tất nguồn'
-                        : order.purchaseState === 'PURCHASING'
-                          ? 'Đang mua từ đối tác'
-                          : 'Theo quy trình tự động'}
+                        : order.purchaseState === 'RECONCILING'
+                          ? 'Nhà cung cấp đang xử lý'
+                          : order.purchaseState === 'PURCHASING'
+                            ? 'Đang mua từ đối tác'
+                            : 'Theo quy trình tự động'}
                     </p>
                   </div>
                 </div>

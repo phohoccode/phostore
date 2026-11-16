@@ -227,7 +227,6 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
           )
             return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
         } else {
-          const json = value.document.mimeType === 'application/json';
           if (
             !/^SS[A-Z0-9]{1,32}-[1-9][0-9]{0,2}\.[a-z0-9]{1,12}$/.test(value.document.filename) ||
             !['application/json', 'text/plain', 'application/octet-stream', 'application/pdf', 'application/zip', 'image/jpeg', 'image/png', 'image/webp'].includes(value.document.mimeType) ||

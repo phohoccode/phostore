@@ -68,6 +68,10 @@ export interface AdminProduct {
   marginWarning?: string | null; // e.g., "Tỷ suất thấp < 15%"
   version?: number;
   websiteImageUrl?: string | null;
+  supplier?: { externalId: string; title: string; description: string | null; active: boolean; id?: string };
+  supplierId?: string;
+  productType?: string;
+  purchaseRequirements?: any;
 }
 
 export interface AdminOrder {

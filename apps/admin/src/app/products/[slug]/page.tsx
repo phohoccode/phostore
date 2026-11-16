@@ -135,9 +135,20 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             <div className="lg:col-span-7 flex flex-col space-y-4 sm:space-y-5">
               {/* Category & Real Inventory Status Badge */}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">
-                  {categoryName}
-                </span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">
+                    {categoryName}
+                  </span>
+                  {product.productType && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border border-slate-200 text-slate-600">
+                      {product.productType === 'slot' || product.productType === 'slot_chatgpt_business'
+                        ? 'Slot dùng chung'
+                        : product.productType === 'upgrade_account'
+                          ? 'Nâng cấp tài khoản'
+                          : product.productType}
+                    </span>
+                  )}
+                </div>
 
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold shadow-2xs backdrop-blur-sm ${availability.badgeClass}`}
@@ -174,7 +185,9 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-amber-500 shrink-0" />
                   <span className="text-[11px] font-medium leading-tight">
-                    Bàn giao tự động tức thì
+                    {product.productType === 'upgrade_account'
+                      ? 'Nâng cấp theo danh sách'
+                      : 'Bàn giao tự động tức thì'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">

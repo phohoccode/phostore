@@ -1,17 +1,17 @@
-export const STATIC_CACHE_PREFIX = 'sumistore-admin-static-';
+export const STATIC_CACHE_PREFIX = 'phostore-admin-static-';
+export const LEGACY_STATIC_CACHE_PREFIX = 'sumistore-admin-static-';
 
 export const PRECACHE_STATIC_URLS = [
   '/offline.html',
-  '/icons/icon-192x192.png',
-  '/icons/icon-512x512.png',
-  '/icons/apple-touch-icon.png',
-  '/icon.svg',
+  '/icons/admin-icon-192x192.png',
+  '/icons/admin-icon-512x512.png',
+  '/icons/admin-apple-touch-icon.png',
 ] as const;
 
-const FALLBACK_OFFLINE_HTML = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mất kết nối mạng — SumiStore Admin</title></head><body style="font-family:sans-serif;background:#F9FAF9;color:#0F172A;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px"><div style="max-width:400px;background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:24px;text-align:center"><h1 style="font-size:18px;margin:0 0 8px">Không có kết nối mạng</h1><p style="font-size:13px;color:#475569;margin:0 0 16px">Vui lòng kiểm tra kết nối Internet và thử lại.</p><button type="button" onclick="location.reload()" style="background:#35977D;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer">Thử lại</button></div></body></html>`;
+const FALLBACK_OFFLINE_HTML = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mất kết nối mạng — PhoStore Admin</title></head><body style="font-family:sans-serif;background:#F9FAF9;color:#0F172A;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px"><div style="max-width:400px;background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:24px;text-align:center"><h1 style="font-size:18px;margin:0 0 8px">Không có kết nối mạng</h1><p style="font-size:13px;color:#475569;margin:0 0 16px">Vui lòng kiểm tra kết nối Internet và thử lại.</p><button type="button" onclick="location.reload()" style="background:#245B4F;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer">Thử lại</button></div></body></html>`;
 
 /**
- * Generates the SumiStore Admin Service Worker script bound to a build-specific cache version.
+ * Generates the PhoStore Admin Service Worker script bound to a build-specific cache version.
  * Security policy:
  * - Never caches API responses, auth routes, cookies/sessions, customer links, or SSR HTML.
  * - Only caches safe immutable Next.js static bundles and public icon/offline shell assets.
@@ -20,15 +20,20 @@ export function buildServiceWorkerScript(buildVersion: string): string {
   const safeVersion = buildVersion.replace(/[^a-zA-Z0-9._-]/g, '') || 'v1';
   const cacheName = `${STATIC_CACHE_PREFIX}${safeVersion}`;
 
-  return `/* SumiStore Admin Service Worker (${safeVersion}) */
+  return `/* PhoStore Admin Service Worker (${safeVersion}) */
 'use strict';
 
 const CACHE_PREFIX = ${JSON.stringify(STATIC_CACHE_PREFIX)};
+const LEGACY_CACHE_PREFIX = ${JSON.stringify(LEGACY_STATIC_CACHE_PREFIX)};
 const STATIC_CACHE = ${JSON.stringify(cacheName)};
 const OFFLINE_URL = '/offline.html';
 const MAX_RUNTIME_STATIC_ENTRIES = 120;
 const PRECACHE_URLS = ${JSON.stringify(PRECACHE_STATIC_URLS)};
 const FALLBACK_OFFLINE_HTML = ${JSON.stringify(FALLBACK_OFFLINE_HTML)};
+
+function isOwnedCache(name) {
+  return name.startsWith(CACHE_PREFIX) || name.startsWith(LEGACY_CACHE_PREFIX);
+}
 
 function isBypassPath(pathname) {
   if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
@@ -47,6 +52,8 @@ function isBypassPath(pathname) {
     pathname === '/ready' ||
     pathname === '/sw.js' ||
     pathname === '/manifest.webmanifest' ||
+    pathname === '/admin/sw.js' ||
+    pathname === '/admin/manifest.webmanifest' ||
     pathname.startsWith('/_next/webpack-hmr') ||
     pathname.startsWith('/_next/image')
   );
@@ -101,7 +108,7 @@ self.addEventListener('activate', (event) => {
       const cacheNames = await caches.keys();
       await Promise.all(
         cacheNames
-          .filter((name) => isLocalhost || name !== STATIC_CACHE)
+          .filter((name) => isOwnedCache(name) && (isLocalhost || name !== STATIC_CACHE))
           .map((name) => caches.delete(name)),
       );
       await self.clients.claim();
@@ -123,7 +130,7 @@ self.addEventListener('message', (event) => {
       caches.keys().then((names) =>
         Promise.all(
           names
-            .filter((name) => name !== STATIC_CACHE)
+            .filter((name) => isOwnedCache(name) && name !== STATIC_CACHE)
             .map((name) => caches.delete(name)),
         ),
       ),

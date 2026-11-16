@@ -62,7 +62,8 @@ export const publicCatalogListQuerySchema = z
 type Row = QueryResultRow;
 const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
 const descriptionApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description'))`;
-const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+const sourceJoin = `LEFT JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN LATERAL (SELECT o.*,sp.status AS supplier_status,pc.enabled AS purchase_control_enabled FROM supplier_offers o JOIN suppliers sp ON sp.id=o.supplier_id LEFT JOIN canboso_purchase_control pc ON pc.singleton WHERE o.store_product_id=s.id ORDER BY (o.supplier_id='canboso') DESC,o.id LIMIT 1) so ON true`;
+const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,COALESCE(p.supplier_product_id,so.external_product_id) AS supplier_product_id,COALESCE(p.name,so.title) AS supplier_name,COALESCE(p.description,so.description) AS supplier_description,COALESCE(p.cost_price_vnd,CASE WHEN so.price_currency='VND' AND so.price_amount=trunc(so.price_amount) AND so.price_amount BETWEEN 0 AND 9007199254740991 THEN so.price_amount::bigint END) AS cost_price_vnd,COALESCE(p.stock_qty,so.stock_count) AS stock_qty,COALESCE(p.stock_status,so.stock_status,'UNKNOWN') AS stock_status,COALESCE(p.supplier_active,(so.enabled AND so.supplier_status='ENABLED' AND COALESCE(so.purchase_control_enabled,false))) AS supplier_active,COALESCE(p.synced_at,so.last_synced_at) AS synced_at, p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name,COALESCE(so.supplier_id,'sumistore') AS supplier_id,so.product_type,so.metadata->'purchaseRequirements' AS purchase_requirements FROM store_products s ${sourceJoin} LEFT JOIN categories c ON c.id=p.category_id`;
 function safeStockQuantity(value: unknown): number | null {
   if (value == null) return null;
   const quantity = Number(value);
@@ -241,6 +242,9 @@ export class CatalogRepository {
         description: r.supplier_description,
         active: r.supplier_active,
       },
+      supplierId: String(r.supplier_id || 'sumistore'),
+      productType: r.product_type == null ? null : String(r.product_type),
+      purchaseRequirements: r.purchase_requirements ?? null,
     };
   }
   async list(input: unknown) {
@@ -361,6 +365,8 @@ export class CatalogRepository {
       availability,
       stockFreshness: freshness,
       stockQuantity,
+      productType: r.product_type || 'account',
+      purchaseRequirements: r.purchase_requirements || null,
       lastSyncedAt: iso(r.synced_at),
       ...(r.usage_instructions ? { usageInstructions: r.usage_instructions } : {}),
       ...(r.warranty_policy ? { warrantyPolicy: r.warranty_policy } : {}),
@@ -431,10 +437,10 @@ export class CatalogRepository {
          SELECT now() AS evaluated_at,s.id,s.website_image_path,s.display_name,
                 CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,
                 s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,
-                p.synced_at,p.stock_status,p.stock_qty,p.availability_checked_at,p.availability_status,p.availability_stock_qty,
+                p.synced_at,p.stock_status,p.stock_qty,p.availability_checked_at,p.availability_status,p.availability_stock_qty,p.supplier_id,p.product_type,p.purchase_requirements,
                 c.id AS category_id,c.name AS category_name
          FROM store_products s
-         JOIN supplier_products p ON p.id=s.supplier_product_id
+         JOIN catalog_supplier_projection p ON p.id=COALESCE(s.supplier_product_id,s.supplier_offer_id)
          LEFT JOIN categories c ON c.id=p.category_id AND c.active=true
          ${where.sql}${availabilitySql}
        ), page AS (
@@ -463,9 +469,9 @@ export class CatalogRepository {
       `SELECT now() AS evaluated_at,s.id,s.website_image_path,s.display_name,
               CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,
               s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,
-              p.synced_at,p.stock_status,p.stock_qty,p.availability_checked_at,p.availability_status,p.availability_stock_qty,
+              p.synced_at,p.stock_status,p.stock_qty,p.availability_checked_at,p.availability_status,p.availability_stock_qty,p.supplier_id,p.product_type,p.purchase_requirements,
               c.id AS category_id,c.name AS category_name
-       FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id AND c.active=true
+       FROM store_products s JOIN catalog_supplier_projection p ON p.id=COALESCE(s.supplier_product_id,s.supplier_offer_id) LEFT JOIN categories c ON c.id=p.category_id AND c.active=true
        WHERE s.id=$1 AND s.sellable=true AND s.sale_price_vnd IS NOT NULL AND s.sale_price_vnd>0 AND p.supplier_active=true AND ${titleApproved}
          AND (p.category_id IS NULL OR c.id IS NOT NULL)`,
       [id],
@@ -532,8 +538,10 @@ export class CatalogRepository {
       client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const r = (await client.query(`${select} WHERE s.id=$1 FOR UPDATE OF s,p`, [id])).rows[0];
+      const r = (await client.query(`${select} WHERE s.id=$1 FOR UPDATE OF s`, [id])).rows[0];
       if (!r) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
+      await client.query('SELECT id FROM supplier_products WHERE id=(SELECT supplier_product_id FROM store_products WHERE id=$1) FOR UPDATE', [id]);
+      await client.query('SELECT id FROM supplier_offers WHERE id=(SELECT supplier_offer_id FROM store_products WHERE id=$1) FOR UPDATE', [id]);
       if (r.version !== p.version) throw new CatalogError('STALE_PRODUCT_VERSION');
       const next = {
         ...r,

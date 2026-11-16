@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { mutateStoredCart, readStoredCart } from './cart-storage';
+import type { PurchaseInputs, PurchaseRequirements } from '@sumistore/contracts';
 
 export interface CartItem {
   productId: string;
@@ -10,6 +11,9 @@ export interface CartItem {
   priceVnd: number;
   quantity: number;
   categoryName?: string;
+  productType?: string | null;
+  purchaseRequirements?: PurchaseRequirements | null;
+  purchaseInputs?: PurchaseInputs | null;
 }
 
 export interface CheckoutDraft extends CartItem {
@@ -29,13 +33,7 @@ export interface CartContextValue {
   estimatedTotalVnd: number;
   isLoaded: boolean;
   addItem: (
-    item: {
-      productId: string;
-      slug: string;
-      title: string;
-      priceVnd: number;
-      categoryName?: string;
-    },
+    item: Omit<CartItem, 'quantity'>,
     quantity?: number,
   ) => void;
   updateQuantity: (productId: string, quantity: number) => void;
@@ -164,9 +162,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           item === existing
             ? {
                 ...item,
+                ...newItem,
                 quantity: Math.min(10, item.quantity + addCount),
                 priceVnd: newItem.priceVnd,
                 title: newItem.title,
+                purchaseInputs: newItem.purchaseInputs ?? item.purchaseInputs,
               }
             : item,
         );

@@ -122,6 +122,10 @@ export interface AdminDataProvider {
   removeCatalogProductImage(id: string, version: number, options?: RequestOptions): Promise<CatalogProductImageDto>;
   getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
+  getCanbosoProducts(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any>;
+  getCanbosoBalance(options?: RequestOptions): Promise<any>;
+  getCanbosoOrders(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any>;
+  refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<any>;
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
   getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]>;
   triggerCatalogSync(
@@ -384,6 +388,34 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.fetchApi<CatalogWalletDto>('supplier/wallet/refresh', {
       method: 'POST',
       body: '{}',
+      signal: options?.signal,
+    });
+  }
+
+  async getCanbosoProducts(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any> {
+    const sp = new URLSearchParams();
+    if (query?.page) sp.set('page', String(query.page));
+    if (query?.limit) sp.set('limit', String(query.limit));
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.fetchApi(`suppliers/canboso/products${qs}`, { signal: options?.signal });
+  }
+
+  async getCanbosoBalance(options?: RequestOptions): Promise<any> {
+    return this.fetchApi('suppliers/canboso/balance', { signal: options?.signal });
+  }
+
+  async getCanbosoOrders(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any> {
+    const sp = new URLSearchParams();
+    if (query?.page) sp.set('page', String(query.page));
+    if (query?.limit) sp.set('limit', String(query.limit));
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.fetchApi(`suppliers/canboso/orders${qs}`, { signal: options?.signal });
+  }
+
+  async refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<any> {
+    return this.fetchApi('suppliers/canboso/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint }),
       signal: options?.signal,
     });
   }

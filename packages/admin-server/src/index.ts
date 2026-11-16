@@ -473,6 +473,18 @@ export class AdminServerClient {
   async refreshWallet(): Promise<CatalogWalletDto> {
     return this.request('POST', '/admin/supplier/wallet/refresh', undefined, {}, 30000);
   }
+  async getCanbosoProducts(input: { page?: number; limit?: number } = {}): Promise<any> {
+    return this.get(`/admin/suppliers/canboso/products${queryString(input)}`);
+  }
+  async getCanbosoBalance(): Promise<any> {
+    return this.get('/admin/suppliers/canboso/balance');
+  }
+  async getCanbosoOrders(input: { page?: number; limit?: number } = {}): Promise<any> {
+    return this.get(`/admin/suppliers/canboso/orders${queryString(input)}`);
+  }
+  async refreshCanboso(endpoint: 'products' | 'balance' | 'orders'): Promise<any> {
+    return this.request('POST', '/admin/suppliers/canboso/refresh', undefined, { endpoint }, 30000);
+  }
   async getCatalogHealth(session?: AdminSession): Promise<CatalogHealthDto> {
     return this.request('GET', '/admin/catalog/health', session);
   }

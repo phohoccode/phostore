@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { plannedDeliveryChannel } from '@sumistore/contracts';
+import { plannedDeliveryChannel, validatePurchaseInputs, type PurchaseInputs } from '@sumistore/contracts';
 import { createHmac } from 'node:crypto';
 import type { ClaimedJob } from '@sumistore/database';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
@@ -128,6 +128,34 @@ export class FulfillmentEngine {
     // Compatibility for existing test/direct callers is explicitly SumiStore-only.
     if (supplierId !== LEGACY_SUPPLIER_ID) throw new FulfillmentError('SUPPLIER_NOT_REGISTERED');
     return this.provider;
+  }
+  private snapshotInputs(order: Row): PurchaseInputs {
+    const terms = order.supplier_purchase_snapshot;
+    if (terms?.version !== 2) return {};
+    try {
+      const envelope = terms.inputs;
+      const key = this.options.keyring[envelope.keyVersion];
+      if (!key) throw new Error();
+      const value = JSON.parse(decryptUtf8(envelope, key, `checkout-inputs:${order.id}:${order.owner_telegram_snapshot}`));
+      if (!value || typeof value !== 'object' || Array.isArray(value) ||
+          Object.keys(value).some((field) => !['customerEmail','slotMonths','customerAccounts'].includes(field)) ||
+          (value.customerEmail !== undefined && typeof value.customerEmail !== 'string') ||
+          (value.customerAccounts !== undefined && (!Array.isArray(value.customerAccounts) || value.customerAccounts.some((x: unknown) => typeof x !== 'string'))))
+        throw new Error();
+      const validated = validatePurchaseInputs({
+        supplierId: order.supplier_id, externalProductId: order.supplier_product_snapshot,
+        productType: terms.productType, purchaseRequirements: terms.purchaseRequirements, quantity: order.quantity,
+      }, value);
+      if (!validated.ok) throw new Error();
+      return validated.inputs || {};
+    } catch {
+      throw new FulfillmentError('PURCHASE_INPUT_SNAPSHOT_INVALID');
+    }
+  }
+  private inputFingerprint(input: PurchaseInput, terms: Row | undefined) {
+    const key = terms?.version === 2 ? this.options.keyring[terms.inputs?.keyVersion] : undefined;
+    if (terms?.version === 2 && !key) throw new FulfillmentError('ENCRYPTION_KEY_UNAVAILABLE');
+    return canbosoPurchaseInputFingerprint(input, key);
   }
   private async context(c: Pick<Pool, 'query'> = this.pool) {
     this.runtimeGate();
@@ -304,10 +332,15 @@ export class FulfillmentEngine {
       const control = (await c.query('SELECT enabled FROM canboso_purchase_control WHERE singleton')).rows[0];
       const terms = r.supplier_purchase_snapshot;
       if (!control?.enabled || terms?.approved !== true || terms?.currency !== 'VND' ||
-          terms?.productType !== 'account' ||
-          Object.entries(terms?.purchaseRequirements ?? {}).some(([name, value]) =>
-            ['customerEmail', 'customerAccounts', 'slotMonths'].includes(name) && value === true))
+          (terms?.version !== 2 && (terms?.productType !== 'account' ||
+            Object.entries(terms?.purchaseRequirements ?? {}).some(([name, value]) =>
+              ['customerEmail', 'customerAccounts', 'slotMonths'].includes(name) && value === true))))
         throw new FulfillmentError('CANBOSO_INPUT_UI_NOT_READY');
+      if (terms?.version === 2) {
+        if (r.supplier_product_snapshot === 'slot_chatgpt_business' || terms.purchaseRequirements?.slotMonths)
+          throw new FulfillmentError('CANBOSO_VARIANT_PRICE_UNVERIFIED');
+        this.snapshotInputs(r);
+      }
       const offer = (await c.query(
         "SELECT enabled FROM supplier_offers WHERE id=$1 AND supplier_id='canboso' AND external_product_id=$2",
         [r.supplier_offer_id, r.supplier_product_snapshot],
@@ -362,10 +395,11 @@ export class FulfillmentEngine {
           : {}),
         ...(requirements && typeof requirements === 'object' ? { purchaseRequirements: requirements } : {}),
         ...(idempotencyKey ? { idempotencyKey } : {}),
+        ...(o.supplier_id === 'canboso' ? this.snapshotInputs(o) : {}),
       };
       const requestFingerprint =
         o.supplier_id === 'canboso'
-          ? canbosoPurchaseInputFingerprint(input)
+          ? this.inputFingerprint(input, o.supplier_purchase_snapshot)
           : digest(JSON.stringify({
               supplierId: o.supplier_id,
               productId: o.supplier_product_snapshot,
@@ -426,7 +460,7 @@ export class FulfillmentEngine {
       const attempt = (
         await c.query(
           "INSERT INTO purchase_attempts(supplier_purchase_id,attempt_no,outcome,request_fingerprint) VALUES($1,1,'STARTED',$2) RETURNING id",
-          [p.id, digest(JSON.stringify(input))],
+          [p.id, requestFingerprint],
         )
       ).rows[0]!;
       if (!job)
@@ -466,7 +500,7 @@ export class FulfillmentEngine {
     if (j.aggregate_id !== claim.orderId) throw new FulfillmentError('CLAIM_BINDING_MISMATCH');
     const identity = (
       await c.query(
-        `SELECT s.*,o.supplier_id AS order_supplier_id,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.sales_channel FROM supplier_purchases s JOIN orders o ON o.id=s.order_id WHERE s.id=$1 AND s.order_id=$2`,
+        `SELECT s.*,o.supplier_id AS order_supplier_id,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.sales_channel,o.supplier_purchase_snapshot FROM supplier_purchases s JOIN orders o ON o.id=s.order_id WHERE s.id=$1 AND s.order_id=$2`,
         [claim.purchaseId, claim.orderId],
       )
     ).rows[0];
@@ -488,7 +522,7 @@ export class FulfillmentEngine {
     if (j.kind === 'PURCHASE') {
       if (claim.supplierId === 'canboso' && (
         identity.idempotency_key !== claim.input.idempotencyKey ||
-        identity.request_fingerprint !== canbosoPurchaseInputFingerprint(claim.input)
+        identity.request_fingerprint !== this.inputFingerprint(claim.input, identity.supplier_purchase_snapshot)
       )) throw new FulfillmentError('SUPPLIER_PAYLOAD_CONFLICT');
       if (
         !(

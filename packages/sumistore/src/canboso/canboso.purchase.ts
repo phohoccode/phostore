@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import {
   buildCanbosoPurchaseContract,
   normalizeCanbosoPurchaseResponse,
@@ -228,7 +228,7 @@ export function newCanbosoIdempotencyKey(): string {
 }
 
 /** Fingerprint the immutable supplier payload, excluding the buyer credential and header key. */
-export function canbosoPurchaseInputFingerprint(input: PurchaseInput): string {
+export function canbosoPurchaseInputFingerprint(input: PurchaseInput, key?: string): string {
   const payload = {
     product_id: input.productId,
     quantity: input.quantity,
@@ -236,5 +236,7 @@ export function canbosoPurchaseInputFingerprint(input: PurchaseInput): string {
     ...(input.customerAccounts === undefined ? {} : { customer_accounts: [...input.customerAccounts] }),
     ...(input.slotMonths === undefined ? {} : { slot_months: input.slotMonths }),
   };
-  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  // The unkeyed path is retained only for old P03 account intents without PII.
+  return (key ? createHmac('sha256', Buffer.from(key, 'base64')) : createHash('sha256'))
+    .update(JSON.stringify(payload)).digest('hex');
 }

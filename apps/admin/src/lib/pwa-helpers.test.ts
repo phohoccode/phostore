@@ -6,7 +6,11 @@ import {
   isStandaloneDisplayMode,
   resolvePwaInstallMode,
 } from './pwa-helpers';
-import { buildServiceWorkerScript, STATIC_CACHE_PREFIX } from './pwa-sw-template';
+import {
+  buildServiceWorkerScript,
+  LEGACY_STATIC_CACHE_PREFIX,
+  STATIC_CACHE_PREFIX,
+} from './pwa-sw-template';
 
 test('detectPwaPlatform accurately classifies Android, iOS, iPadOS, and Desktop', () => {
   assert.equal(
@@ -109,5 +113,8 @@ test('buildServiceWorkerScript versions caches and preserves offline fallback fo
   assert.ok(script.includes("request.mode === 'navigate'"));
   assert.ok(script.includes("request.method !== 'GET'"));
   assert.ok(script.includes('SKIP_WAITING'));
+  assert.ok(script.includes(LEGACY_STATIC_CACHE_PREFIX));
+  assert.match(script, /isOwnedCache\(name\)/);
+  assert.doesNotMatch(script, /filter\(\(name\) => isLocalhost \|\| name !== STATIC_CACHE\)/);
 });
 

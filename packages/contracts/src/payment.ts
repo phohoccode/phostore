@@ -104,6 +104,7 @@ export type PaymentReconciliationCase = AdminPaymentListItem;
 export type WebsiteCartLineInput = {
   productId: string;
   quantity: number;
+  purchaseInputs?: import('./catalog.js').PurchaseInputs;
 };
 export type WebsiteCartQuoteLine = {
   productId: string;

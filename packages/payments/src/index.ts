@@ -18,7 +18,19 @@ import type {
   WebsiteCartLineInput,
   WebsiteCartQuote,
 } from '@sumistore/contracts';
-import { BOT_SUPPORT_TEXT, customerCancellationPolicy } from '@sumistore/contracts';
+import {
+  BOT_SUPPORT_TEXT,
+  customerCancellationPolicy,
+  validatePurchaseInputs,
+  type PurchaseInputs,
+} from '@sumistore/contracts';
+import { encryptUtf8, loadFulfillmentKeyring } from '@sumistore/security';
+import {
+  purchaseInputsSchema,
+  checkoutInputFingerprint,
+  parsePurchaseInputs,
+} from './purchase-inputs.js';
+export { purchaseInputsSchema, parsePurchaseInputs } from './purchase-inputs.js';
 import {
   DisabledQrPayosPort,
   LiveQrPayosAdapter,
@@ -75,7 +87,7 @@ const paymentIntentStatus = (r: Row): PaymentStatus =>
     : (r.status as PaymentStatus);
 export const websiteCheckoutOwner = (checkoutKey: string) =>
   `web:${hash(checkoutKey).slice(0, 48)}`;
-const select = `SELECT i.*,p.payos_payment_link_id,p.provider_transaction_id,o.public_code,o.store_product_id,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
+const select = `SELECT i.*,p.payos_payment_link_id,p.provider_transaction_id,o.public_code,o.store_product_id,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.supplier_purchase_snapshot,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
 const PAYMENT_REVIEW_SQL = `(i.status='PAYMENT_REVIEW' OR EXISTS(SELECT 1 FROM payment_receipt_reviews pr WHERE pr.intent_id=i.id AND pr.resolved_at IS NULL) OR (i.status='FAILED' AND o.refund_state<>'REFUNDED' AND NOT EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='RESOLVED')))`;
 const adminSelect = `SELECT i.*,o.public_code,o.sales_channel AS order_sales_channel,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_expires_at,o.customer_id,o.refund_state,p.payos_order_code,p.payos_payment_link_id,p.provider_transaction_id,p.provider_event_id,p.received_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,inbox.inbox_exists,inbox.signature_verified,inbox.processed_at AS inbox_processed_at,review_ev.kind AS review_event_kind,(${PAYMENT_REVIEW_SQL}) AS needs_review FROM payment_intents i JOIN orders o ON o.id=i.order_id AND i.superseded_by IS NULL JOIN payments p ON p.id=i.payment_id LEFT JOIN customers c ON c.id=o.customer_id LEFT JOIN LATERAL (SELECT true AS inbox_exists,e.signature_verified,e.processed_at FROM payment_event_inbox e WHERE (p.provider_event_id IS NOT NULL AND e.event_key=p.provider_event_id) OR e.intent_id=i.id ORDER BY e.signature_verified DESC,e.processed_at DESC NULLS LAST,e.received_at DESC LIMIT 1) inbox ON true LEFT JOIN LATERAL (SELECT pe.kind FROM payment_events pe WHERE pe.intent_id=i.id AND (pe.next_status='PAYMENT_REVIEW' OR pe.kind IN ('ADDITIONAL_PAYMENT','REFERENCE_REUSED','AMOUNT_MISMATCH','ASSOCIATION_MISMATCH')) ORDER BY pe.created_at DESC,pe.id DESC LIMIT 1) review_ev ON true`;
 function maskTelegramId(value: string | null): string | null {
@@ -117,6 +129,8 @@ export type PaymentOptions = {
   customer: CustomerRepositoryOptions;
   ttlSeconds?: number;
   supplierPreflight?: (productToken: string, quantity: number) => Promise<AvailabilityResult>;
+  canbosoPurchaseEnabled?: boolean;
+  purchaseInputKeys?: ReturnType<typeof loadFulfillmentKeyring>;
   logger?: PaymentLogger;
 };
 export type PaymentLogger = {
@@ -413,9 +427,27 @@ export class PaymentEngine {
     quantity = 1,
     expected?: { token: string; revision: number; chat: string },
     customerId?: string,
-    quoted?: { unitPriceVnd: number; version: number; expiresAt: number },
+    quoted?: {
+      unitPriceVnd: number;
+      version: number;
+      expiresAt: number;
+      inputFingerprint?: string;
+      sourceFingerprint?: string;
+    },
+    rawPurchaseInputs?: PurchaseInputs,
   ): Promise<PaymentView> {
     this.allow(user);
+    const parsedInputs = purchaseInputsSchema.optional().safeParse(rawPurchaseInputs);
+    if (!parsedInputs.success) throw new PaymentError('INVALID_PURCHASE_INPUT', 400);
+    const canonicalInputs = parsePurchaseInputs(parsedInputs.data);
+    const inputFingerprint = checkoutInputFingerprint(
+      canonicalInputs,
+      this.options.customer.callbackSecret,
+    );
+    const sameInput = (row: Row) =>
+      row.supplier_purchase_snapshot?.version === 2
+        ? row.supplier_purchase_snapshot.inputFingerprint === inputFingerprint
+        : !canonicalInputs || Object.keys(canonicalInputs).length === 0;
     const originalReference = productToken;
     const originalUser = user;
     const resolvedId = await new CustomerRepository(
@@ -455,7 +487,11 @@ export class PaymentEngine {
     const requestValues = [requestHash, legacyKeys, user, customerId ?? null];
     const prior = (await this.pool.query(requestSelect, requestValues)).rows[0];
     if (prior) {
-      if (prior.quantity !== quantity || String(prior.store_product_id) !== productToken)
+      if (
+        prior.quantity !== quantity ||
+        String(prior.store_product_id) !== productToken ||
+        !sameInput(prior)
+      )
         throw new PaymentError('CHECKOUT_CONFLICT', 409);
       const result = await this.status(
         String(prior.callback_token),
@@ -463,7 +499,14 @@ export class PaymentEngine {
       );
       return this.checkoutResult(result, false);
     }
-    const availability = await this.options.supplierPreflight?.(productToken, quantity);
+    const source = (
+      await this.pool.query('SELECT supplier_offer_id FROM store_products WHERE id=$1', [
+        productToken,
+      ])
+    ).rows[0];
+    const availability = source?.supplier_offer_id
+      ? undefined
+      : await this.options.supplierPreflight?.(productToken, quantity);
     if (availability && availability.status !== 'AVAILABLE') {
       const code =
         availability.status === 'OUT_OF_STOCK'
@@ -481,7 +524,11 @@ export class PaymentEngine {
       ]);
       const existing = (await c.query(requestSelect, requestValues)).rows[0];
       if (existing) {
-        if (existing.quantity !== quantity || String(existing.store_product_id) !== productToken)
+        if (
+          existing.quantity !== quantity ||
+          String(existing.store_product_id) !== productToken ||
+          !sameInput(existing)
+        )
           throw new PaymentError('CHECKOUT_CONFLICT', 409);
         return { r: existing, create: false };
       }
@@ -511,7 +558,11 @@ export class PaymentEngine {
           )
         ).rows[0];
         if (unresolved) {
-          if (unresolved.quantity !== quantity || unresolved.cancellation_state !== 'NONE')
+          if (
+            unresolved.quantity !== quantity ||
+            unresolved.cancellation_state !== 'NONE' ||
+            !sameInput(unresolved)
+          )
             throw new PaymentError('PAYMENT_RECONCILIATION_REQUIRED', 409);
           await c.query(
             'INSERT INTO checkout_request_keys(request_hash,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING',
@@ -530,6 +581,7 @@ export class PaymentEngine {
         if (active) {
           if (active.quantity !== quantity)
             throw new PaymentError('ACTIVE_ORDER_DIFFERENT_QUANTITY');
+          if (!sameInput(active)) throw new PaymentError('CHECKOUT_CONFLICT', 409);
           await c.query(
             'INSERT INTO checkout_request_keys(request_hash,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING',
             [requestHash, active.order_id],
@@ -560,6 +612,15 @@ export class PaymentEngine {
         productToken,
       );
       if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE');
+      const validatedInputs = this.validatedInputs(snapshot, quantity, canonicalInputs);
+      const sourceFingerprint = this.sourceFingerprint(snapshot);
+      if (
+        snapshot.supplierId === 'canboso' &&
+        (!quoted ||
+          quoted.inputFingerprint !== inputFingerprint ||
+          quoted.sourceFingerprint !== sourceFingerprint)
+      )
+        throw new PaymentError('INVALID_QUOTE', 400);
       if (
         quoted &&
         (quoted.expiresAt <= this.now().getTime() ||
@@ -590,6 +651,8 @@ export class PaymentEngine {
             c,
             snapshot.supplierProductId,
             availability?.stockQty ?? snapshot.stockQty,
+            null,
+            snapshot.supplierOfferId,
           ))
       )
         throw new PaymentError('QUANTITY_UNAVAILABLE');
@@ -611,7 +674,7 @@ export class PaymentEngine {
         publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
         expires = new Date(this.now().getTime() + (this.options.ttlSeconds ?? 900) * 1000);
       await c.query(
-        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11,$12,$13,$14,'PAYOS','VND',$15)`,
+        `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot,supplier_id,supplier_offer_id,supplier_purchase_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11,$12,$13,$14,'PAYOS','VND',$15,$16,$17,$18)`,
         [
           oid,
           publicCode,
@@ -628,6 +691,27 @@ export class PaymentEngine {
           this.mode(),
           this.channel(),
           snapshot.supplierProductId,
+          snapshot.supplierId || 'sumistore',
+          snapshot.supplierOfferId || null,
+          JSON.stringify(snapshot.supplierId === 'canboso'
+            ? {
+                version: 2,
+                productType: snapshot.productType,
+                purchaseRequirements: snapshot.purchaseRequirements || {},
+                currency: 'VND',
+                amount: String(snapshot.costVnd),
+                approved: true,
+                inputFingerprint,
+                inputs: encryptUtf8(
+                  JSON.stringify(validatedInputs || {}),
+                  this.options.purchaseInputKeys!.keyring[
+                    this.options.purchaseInputKeys!.currentKeyVersion
+                  ]!,
+                  this.options.purchaseInputKeys!.currentKeyVersion,
+                  `checkout-inputs:${oid}:${user}`,
+                ),
+              }
+            : {}),
         ],
       );
       const merchantFingerprint = this.merchantFingerprint();
@@ -674,9 +758,11 @@ export class PaymentEngine {
       ]);
       if (this.mode() === 'LIVE')
         await c.query(
-          `INSERT INTO checkout_stock_reservations(order_id,supplier_product_id,quantity)
-          SELECT $1,id,$3 FROM supplier_products WHERE supplier_product_id=$2`,
-          [oid, snapshot.supplierProductId, quantity],
+          snapshot.supplierOfferId
+            ? 'INSERT INTO checkout_stock_reservations(order_id,supplier_offer_id,quantity) VALUES($1,$2,$3)'
+            : `INSERT INTO checkout_stock_reservations(order_id,supplier_product_id,quantity)
+               SELECT $1,id,$3 FROM supplier_products WHERE supplier_product_id=$2`,
+          [oid, snapshot.supplierOfferId || snapshot.supplierProductId, quantity],
         );
       return { r: (await c.query(`${select} WHERE i.id=$1`, [intent.id])).rows[0]!, create: true };
     });
@@ -694,7 +780,20 @@ export class PaymentEngine {
     supplierProductId: string,
     remoteStock: number,
     ownOrderId: string | null = null,
+    supplierOfferId?: string,
   ) {
+    if (supplierOfferId) {
+      const row = (
+        await c.query(
+          `SELECT GREATEST(0,$2::integer-COALESCE(sum(r.quantity)
+        FILTER(WHERE r.state='HELD' OR (r.state='CONSUMED' AND r.consumed_at>=o.last_synced_at)),0))::integer AS available
+        FROM supplier_offers o LEFT JOIN checkout_stock_reservations r ON r.supplier_offer_id=o.id AND r.order_id IS DISTINCT FROM $3::uuid
+        WHERE o.id=$1 GROUP BY o.id`,
+          [supplierOfferId, remoteStock, ownOrderId],
+        )
+      ).rows[0];
+      return Number(row?.available || 0);
+    }
     const row = (
       await c.query(
         `SELECT GREATEST(0,LEAST(p.stock_qty,$2::integer)-COALESCE(sum(r.quantity)
@@ -711,6 +810,8 @@ export class PaymentEngine {
     if (!Array.isArray(lines) || lines.length < 1 || lines.length > 20)
       throw new PaymentError('INVALID_CART', 400);
     const deduped = new Map<string, number>();
+    const lineInputs = new Map<string, PurchaseInputs | undefined>();
+    const sourceTerms = new Map<string, string>();
     for (const line of lines) {
       if (
         !/^[0-9a-f-]{36}$/i.test(line.productId) ||
@@ -720,6 +821,18 @@ export class PaymentEngine {
       )
         throw new PaymentError('INVALID_QUANTITY', 400);
       const productId = canonicalProductReference(line.productId);
+      const parsed = purchaseInputsSchema.optional().safeParse(line.purchaseInputs);
+      if (!parsed.success) throw new PaymentError('INVALID_PURCHASE_INPUT', 400);
+      const canonical = parsePurchaseInputs(parsed.data);
+      if (
+        deduped.has(productId) &&
+        checkoutInputFingerprint(
+          lineInputs.get(productId),
+          this.options.customer.callbackSecret,
+        ) !== checkoutInputFingerprint(canonical, this.options.customer.callbackSecret)
+      )
+        throw new PaymentError('CHECKOUT_CONFLICT', 409);
+      lineInputs.set(productId, canonical);
       deduped.set(productId, (deduped.get(productId) ?? 0) + line.quantity);
     }
     if (
@@ -738,6 +851,8 @@ export class PaymentEngine {
       )) {
         const snapshot = await repository.checkoutSnapshot(productId, false);
         if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE', 422);
+        this.validatedInputs(snapshot, quantity, lineInputs.get(productId));
+        sourceTerms.set(productId, this.sourceFingerprint(snapshot));
         // A retry may need a fresh quote after the original response was lost.
         // Its own pending hold must not make the same checkout appear sold out.
         const ownOrder =
@@ -760,6 +875,7 @@ export class PaymentEngine {
                 snapshot.supplierProductId,
                 snapshot.stockQty,
                 ownOrder ?? null,
+                snapshot.supplierOfferId,
               )
             : snapshot.stockQty;
         if (quantity > stock) throw new PaymentError('QUANTITY_UNAVAILABLE', 422);
@@ -792,6 +908,11 @@ export class PaymentEngine {
             unitPriceVnd: singleLine.unitPriceVnd,
             version: singleLine.version,
             expiresAt,
+            inputFingerprint: checkoutInputFingerprint(
+              lineInputs.get(singleLine.productId),
+              this.options.customer.callbackSecret,
+            ),
+            sourceFingerprint: sourceTerms.get(singleLine.productId),
           }),
         ).toString('base64url')
       : undefined;
@@ -814,12 +935,13 @@ export class PaymentEngine {
     idempotencyKey: string,
     quantity: number,
     quoteToken?: string,
+    purchaseInputs?: PurchaseInputs,
   ) {
     if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey))
       throw new PaymentError('INVALID_IDEMPOTENCY_KEY', 400);
     const quoted = quoteToken
-      ? this.verifyQuote(quoteToken, customerId, productId, quantity)
+      ? this.verifyQuote(quoteToken, customerId, productId, quantity, purchaseInputs)
       : undefined;
     return this.checkout(
       canonicalProductReference(productId),
@@ -829,6 +951,7 @@ export class PaymentEngine {
       undefined,
       customerId,
       quoted,
+      purchaseInputs,
     );
   }
   private quoteSignature(payload: string) {
@@ -836,7 +959,61 @@ export class PaymentEngine {
       .update(`website-quote:v1:${payload}`)
       .digest('base64url');
   }
-  private verifyQuote(token: string, customerId: string, productId: string, quantity: number) {
+  private sourceFingerprint(
+    snapshot: NonNullable<Awaited<ReturnType<CustomerRepository['checkoutSnapshot']>>>,
+  ) {
+    return createHmac('sha256', this.options.customer.callbackSecret)
+      .update(
+        JSON.stringify({
+          supplier: snapshot.supplierId || 'sumistore',
+          offer: snapshot.supplierOfferId || null,
+          product: snapshot.supplierProductId,
+          productType: snapshot.productType || 'account',
+          requirements: snapshot.purchaseRequirements || {},
+          costVnd: snapshot.costVnd,
+        }),
+      )
+      .digest('hex');
+  }
+  private validatedInputs(
+    snapshot: NonNullable<Awaited<ReturnType<CustomerRepository['checkoutSnapshot']>>>,
+    quantity: number,
+    inputs: PurchaseInputs | undefined,
+  ) {
+    const result = validatePurchaseInputs(
+      {
+        supplierId: snapshot.supplierId || 'sumistore',
+        externalProductId: snapshot.supplierProductId,
+        productType: snapshot.productType,
+        purchaseRequirements: snapshot.purchaseRequirements,
+        quantity,
+      },
+      inputs,
+    );
+    if (!result.ok) throw new PaymentError(result.code, 422);
+    if (snapshot.supplierId === 'canboso') {
+      // A source price is not evidence for a selectable month's total. Keep
+      // this blocked until a separately verified pricing contract exists.
+      if (
+        snapshot.supplierProductId === 'slot_chatgpt_business' ||
+        snapshot.purchaseRequirements?.slotMonths ||
+        inputs?.slotMonths !== undefined
+      )
+        throw new PaymentError('CANBOSO_VARIANT_PRICE_UNVERIFIED', 422);
+      if (!this.options.canbosoPurchaseEnabled)
+        throw new PaymentError('CANBOSO_PURCHASE_DISABLED', 503);
+      if (!this.options.purchaseInputKeys)
+        throw new PaymentError('PURCHASE_INPUT_ENCRYPTION_UNAVAILABLE', 503);
+    }
+    return result.inputs;
+  }
+  private verifyQuote(
+    token: string,
+    customerId: string,
+    productId: string,
+    quantity: number,
+    inputs?: PurchaseInputs,
+  ) {
     try {
       if (token.length > 2048) throw new Error();
       const [payload, signature, extra] = token.split('.');
@@ -850,13 +1027,22 @@ export class PaymentEngine {
         quote.customerId !== customerId.toLowerCase() ||
         quote.productId !== canonicalProductReference(productId) ||
         quote.quantity !== quantity ||
+        (quote.inputFingerprint !== undefined &&
+          quote.inputFingerprint !==
+            checkoutInputFingerprint(inputs, this.options.customer.callbackSecret)) ||
         !Number.isSafeInteger(quote.unitPriceVnd) ||
         quote.unitPriceVnd <= 0 ||
         !Number.isSafeInteger(quote.version) ||
         !Number.isSafeInteger(quote.expiresAt)
       )
         throw new Error();
-      return quote as { unitPriceVnd: number; version: number; expiresAt: number };
+      return quote as {
+        unitPriceVnd: number;
+        version: number;
+        expiresAt: number;
+        inputFingerprint?: string;
+        sourceFingerprint?: string;
+      };
     } catch {
       throw new PaymentError('INVALID_QUOTE', 400);
     }
@@ -2423,6 +2609,11 @@ type PaymentRuntimeEnv = {
   SUMISTORE_REQUEST_TIMEOUT_MS?: number | undefined;
   SUMISTORE_MAX_RETRIES?: number | undefined;
   SUMISTORE_MIN_INTERVAL_MS?: number | undefined;
+  CANBOSO_PURCHASE_ENABLED?: boolean | undefined;
+  FULFILLMENT_ENCRYPTION_KEY_VERSION?: string | undefined;
+  FULFILLMENT_ENCRYPTION_KEY_BASE64?: string | undefined;
+  FULFILLMENT_KEYRING_FILE?: string | undefined;
+  ADMIN_SESSION_ENCRYPTION_KEY_BASE64?: string | undefined;
 };
 
 /** Safe names only; values and provider responses are never included. */
@@ -2478,12 +2669,21 @@ export function createPaymentRuntime(
   env: PaymentRuntimeEnv,
   options: { channel: 'TELEGRAM_QR' | 'WEBSITE'; customer: CustomerRepositoryOptions },
 ) {
+  let purchaseInputKeys: ReturnType<typeof loadFulfillmentKeyring> | undefined;
+  try {
+    if (env.FULFILLMENT_ENCRYPTION_KEY_BASE64 || env.FULFILLMENT_KEYRING_FILE)
+      purchaseInputKeys = loadFulfillmentKeyring(env);
+  } catch {
+    // Only CanBoSo variants requiring inputs fail closed at checkout.
+  }
   const commonBase = {
     ...options,
     botTestMode: env.BOT_TEST_MODE,
     testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
     ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
     salesMaintenance: env.SALES_MAINTENANCE,
+    canbosoPurchaseEnabled: env.CANBOSO_PURCHASE_ENABLED === true,
+    ...(purchaseInputKeys ? { purchaseInputKeys } : {}),
   };
   if (env.PAYMENT_RUNTIME_MODE === 'test' && options.channel === 'WEBSITE')
     return {

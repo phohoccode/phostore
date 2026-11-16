@@ -19,7 +19,7 @@ import {
   PwaPlatform,
   resolvePwaInstallMode,
 } from './pwa-helpers';
-import { STATIC_CACHE_PREFIX } from './pwa-sw-template';
+import { LEGACY_STATIC_CACHE_PREFIX, STATIC_CACHE_PREFIX } from './pwa-sw-template';
 
 export type SwStatus = 'idle' | 'registered' | 'unsupported' | 'error';
 
@@ -146,7 +146,8 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Register Service Worker strictly in production builds; clean up any stale SW in development.
+  // Register the Admin Service Worker only for the /admin scope. Customer
+  // pages keep their own metadata and are never controlled by Admin caching.
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in window.navigator)) {
       setSwStatus('unsupported');
@@ -169,7 +170,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
               .filter((reg) => {
                 const scriptUrl =
                   reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
-                return scriptUrl.endsWith('/sw.js');
+                return scriptUrl.endsWith('/sw.js') || scriptUrl.endsWith('/admin/sw.js');
               })
               .map((reg) => reg.unregister()),
           );
@@ -177,7 +178,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
             const keys = await window.caches.keys();
             await Promise.all(
               keys
-                .filter((key) => key.startsWith(STATIC_CACHE_PREFIX))
+                .filter(
+                  (key) =>
+                    key.startsWith(STATIC_CACHE_PREFIX) || key.startsWith(LEGACY_STATIC_CACHE_PREFIX),
+                )
                 .map((key) => window.caches.delete(key)),
             );
           }
@@ -196,8 +200,21 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
     const registerSw = async () => {
       try {
-        const registration = await window.navigator.serviceWorker.register('/sw.js', {
-          scope: '/',
+        const oldRegistrations = await window.navigator.serviceWorker.getRegistrations();
+        await Promise.all(
+          oldRegistrations
+            .filter((registration) => {
+              const scriptUrl =
+                registration.active?.scriptURL ||
+                registration.waiting?.scriptURL ||
+                registration.installing?.scriptURL ||
+                '';
+              return scriptUrl.endsWith('/sw.js') && !scriptUrl.endsWith('/admin/sw.js');
+            })
+            .map((registration) => registration.unregister()),
+        );
+        const registration = await window.navigator.serviceWorker.register('/admin/sw.js', {
+          scope: '/admin',
           updateViaCache: 'none',
         });
         if (disposed) return;

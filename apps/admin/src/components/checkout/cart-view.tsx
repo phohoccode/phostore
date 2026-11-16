@@ -326,6 +326,25 @@ export function CartView() {
                         >
                           {item.title}
                         </Link>
+                        {item.purchaseInputs && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                            {item.purchaseInputs.customerEmail && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
+                                Email: {item.purchaseInputs.customerEmail}
+                              </span>
+                            )}
+                            {item.purchaseInputs.slotMonths && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
+                                {item.purchaseInputs.slotMonths} tháng
+                              </span>
+                            )}
+                            {item.purchaseInputs.customerAccounts && item.purchaseInputs.customerAccounts.length > 0 && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
+                                {item.purchaseInputs.customerAccounts.length} tài khoản
+                              </span>
+                            )}
+                          </div>
+                        )}
                         <div className="mt-1 flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-slate-500">
                           <span>
                             Đơn giá:{' '}

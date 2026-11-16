@@ -1,16 +1,14 @@
 import { NextResponse } from 'next/server';
-import '@/lib/server/workspace-env';
-import { buildServiceWorkerScript } from '@/lib/pwa-sw-template';
 
 export const dynamic = 'force-static';
 
-const SW_BUILD_VERSION =
-  process.env.SUMISTORE_RELEASE ||
-  new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
+// Kept only to retire the old root-scoped Admin worker shipped by P03. The
+// current Admin worker is isolated at /admin/sw.js with scope /admin.
+// No fetch handler or forced navigation: existing checkout/auth pages keep running.
+const RETIRE_ROOT_WORKER = `self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));self.addEventListener('activate',event=>event.waitUntil((async()=>{const names=await caches.keys();await Promise.all(names.filter(n=>n.startsWith('sumistore-admin-static-')).map(n=>caches.delete(n)));await self.registration.unregister();})()));`;
 
 export function GET() {
-  const script = buildServiceWorkerScript(SW_BUILD_VERSION);
-  return new NextResponse(script, {
+  return new NextResponse(RETIRE_ROOT_WORKER, {
     status: 200,
     headers: {
       'Content-Type': 'application/javascript; charset=utf-8',
