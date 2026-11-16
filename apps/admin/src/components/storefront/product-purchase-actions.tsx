@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -10,6 +10,7 @@ import {
   Send,
   ArrowRight,
   PackageX,
+  PackageCheck,
   Plus,
   Minus,
 } from 'lucide-react';
@@ -27,10 +28,17 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   const [addedToast, setAddedToast] = useState<boolean>(false);
 
   const isAvailable = product.availability === 'AVAILABLE';
+  const stockQuantity = product.stockQuantity ?? null;
+  const maxQuantity = stockQuantity !== null ? Math.max(1, Math.min(10, stockQuantity)) : 10;
+  const isLowStock = stockQuantity !== null && stockQuantity <= 3;
   const categoryName = product.category?.name || 'Sản phẩm số';
 
+  useEffect(() => {
+    setQuantity((current) => Math.min(current, maxQuantity));
+  }, [maxQuantity]);
+
   const handleIncrement = () => {
-    setQuantity((prev) => Math.min(10, prev + 1));
+    setQuantity((prev) => Math.min(maxQuantity, prev + 1));
   };
 
   const handleDecrement = () => {
@@ -86,11 +94,22 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
       <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
         <div className="flex items-center gap-2 text-slate-700">
           <PackageX className="h-4 w-4 text-slate-400" />
-          <span className="text-xs sm:text-sm font-bold">Sản phẩm hiện đang tạm hết hàng</span>
+          <span className="text-xs sm:text-sm font-bold">
+            {product.availability === 'OUT_OF_STOCK'
+              ? 'Sản phẩm hiện đang tạm hết hàng'
+              : 'Chưa xác nhận được tồn kho sản phẩm'}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+          <PackageCheck className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+          <span>
+            {stockQuantity !== null ? `Tồn kho hiện tại: ${stockQuantity} sản phẩm` : 'Tồn kho: đang cập nhật'}
+          </span>
         </div>
         <p className="text-xs text-slate-500 leading-relaxed">
-          Hiện tại kho hàng số đang trong thời gian bổ sung bản quyền. Quý khách có thể liên hệ
-          trực tiếp với kỹ thuật viên qua Telegram để nhận thông báo ngay khi có hàng.
+          {product.availability === 'OUT_OF_STOCK'
+            ? 'Hiện tại kho hàng số đang trong thời gian bổ sung bản quyền. Quý khách có thể liên hệ trực tiếp với kỹ thuật viên qua Telegram để nhận thông báo ngay khi có hàng.'
+            : 'Thông tin tồn kho đang chờ cập nhật. Quý khách vui lòng thử lại sau hoặc liên hệ qua Telegram để kiểm tra.'}
         </p>
         <div>
           <a
@@ -110,32 +129,43 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   return (
     <div className="space-y-3">
       {/* Mobile: 2 compact rows | Desktop (sm): 1 unified horizontal row */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5 sm:gap-3">
         {/* Row 1 on mobile: Stepper + Add to Cart */}
-        <div className="flex items-center gap-2.5 sm:contents">
-          {/* Quantity Stepper (>=44px touch targets) */}
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs h-11 shrink-0">
-            <button
-              type="button"
-              onClick={handleDecrement}
-              disabled={quantity <= 1}
-              className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-l-xl text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              aria-label="Giảm số lượng"
+        <div className="flex items-end gap-2.5 sm:contents">
+          <div className="flex flex-col gap-1.5 shrink-0">
+            <span
+              role="status"
+              aria-atomic="true"
+              className={`inline-flex items-center gap-1 text-xs font-semibold ${stockQuantity === null ? 'text-slate-500' : isLowStock ? 'text-amber-700' : 'text-emerald-700'}`}
             >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span className="w-8 text-center text-sm font-bold text-slate-900 tabular-nums select-none">
-              {quantity}
+              <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {stockQuantity !== null ? <>Còn <strong className="tabular-nums">{stockQuantity.toLocaleString('vi-VN')}</strong> sản phẩm</> : 'Tồn kho đang cập nhật'}
             </span>
-            <button
-              type="button"
-              onClick={handleIncrement}
-              disabled={quantity >= 10}
-              className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-r-xl text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              aria-label="Tăng số lượng"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
+
+            {/* Quantity Stepper (>=44px touch targets) */}
+            <div className="flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs h-11">
+              <button
+                type="button"
+                onClick={handleDecrement}
+                disabled={quantity <= 1}
+                className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-l-xl text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                aria-label="Giảm số lượng"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="w-8 text-center text-sm font-bold text-slate-900 tabular-nums select-none">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                onClick={handleIncrement}
+                disabled={quantity >= maxQuantity}
+                className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-r-xl text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                aria-label={quantity >= maxQuantity ? `Đã chọn tối đa ${maxQuantity} sản phẩm` : 'Tăng số lượng'}
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
           {/* Add To Cart (Secondary action) */}

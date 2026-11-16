@@ -14,6 +14,7 @@ import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { ProductPurchaseActions } from '@/components/storefront/product-purchase-actions';
 import { ProductDescription } from '@/components/storefront/product-description';
 import { ProductGallery } from '@/components/storefront/product-gallery';
+import { CatalogAutoRefresh } from '@/components/storefront/catalog-auto-refresh';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
 import {
   formatVnd,
@@ -85,6 +86,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
   return (
     <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans bg-white">
+      <CatalogAutoRefresh />
       <CustomerHeader />
 
       <main className="flex-1">

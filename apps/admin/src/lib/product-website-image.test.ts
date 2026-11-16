@@ -112,6 +112,7 @@ test('image BFF enforces session, CSRF, origin, bounded binary body, server bear
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.deepEqual(store.revalidatedTags, [
+      'public-catalog',
       '_N_T_/',
       '_N_T_/products',
       '_N_T_/products/[slug]/page',

@@ -130,6 +130,8 @@ export type PublicCatalogProduct = {
   currency: 'VND';
   availability: PublicCatalogAvailability;
   stockFreshness: 'FRESH' | 'STALE' | 'UNKNOWN';
+  /** Current sellable quantity when the inventory observation is fresh; hidden while stale/unknown. */
+  stockQuantity?: number | null;
   lastSyncedAt: string;
   imageUrl?: string | null;
   usageInstructions?: string | null;

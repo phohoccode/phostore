@@ -46,9 +46,10 @@ async function requestCatalog<T>(
     method: 'GET',
     headers: {
       Accept: 'application/json',
+      ...(forceRefresh ? { 'Cache-Control': 'no-cache' } : {}),
     },
     signal,
-    ...(forceRefresh ? { cache: 'no-store' as const } : {}),
+    cache: 'no-store',
   });
 
   let payload: Record<string, unknown> = {};

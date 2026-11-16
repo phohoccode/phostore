@@ -75,6 +75,70 @@ test('public stock uses the newest observation, expires after 45s and matches SQ
     const home = await repo.publicHome();
     assert.equal(home.products.items.find((p) => p.id === product)?.availability, availability);
   }
+  // A zero-stock snapshot may not be overridden by a positive preflight,
+  // even when that preflight is newer.
+  await db.pool.query(
+    `UPDATE supplier_products SET stock_qty=0,stock_status='OUT_OF_STOCK',
+      synced_at=now()-interval '2 seconds',availability_checked_at=now()-interval '1 second',
+      availability_status='AVAILABLE' WHERE id=$1`,
+    [supplier],
+  );
+  assert.equal((await repo.publicDetail(`product-${product}`)).availability, 'OUT_OF_STOCK');
+  const outOfStock = await repo.publicList({ category, availability: 'OUT_OF_STOCK' });
+  assert.equal(outOfStock.total, 1);
+  assert.equal(outOfStock.items[0]?.availability, 'OUT_OF_STOCK');
+  assert.equal((await repo.publicList({ category, availability: 'AVAILABLE' })).total, 0);
+  const home = await repo.publicHome();
+  assert.equal(home.products.items.find((p) => p.id === product)?.availability, 'OUT_OF_STOCK');
+});
+
+test('public quantities follow the same fresh inventory observation across detail, list and home', async () => {
+  const { category, supplier, product } = await fixture();
+  const repo = new CatalogRepository(db.pool, policy);
+  const assertQuantity = async (quantity: number | null) => {
+    assert.equal((await repo.publicDetail(`product-${product}`)).stockQuantity, quantity);
+    assert.equal((await repo.publicList({ category })).items[0]?.stockQuantity, quantity);
+    assert.equal(
+      (await repo.publicHome()).products.items.find((p) => p.id === product)?.stockQuantity,
+      quantity,
+    );
+  };
+  await assertQuantity(5);
+  await db.pool.query(
+    `UPDATE supplier_products SET synced_at=now()-interval '2 minutes',
+      availability_checked_at=now()-interval '1 second',availability_status='AVAILABLE',
+      availability_stock_qty=2 WHERE id=$1`,
+    [supplier],
+  );
+  await assertQuantity(2);
+  await db.pool.query(`UPDATE supplier_products SET availability_stock_qty=NULL WHERE id=$1`, [supplier]);
+  // A fresh availability check with no count must not fall back to an older count.
+  await assertQuantity(null);
+  await db.pool.query(
+    `UPDATE supplier_products SET availability_stock_qty=2,availability_status='UNKNOWN' WHERE id=$1`,
+    [supplier],
+  );
+  await assertQuantity(null);
+  await db.pool.query(
+    `UPDATE supplier_products SET availability_status='AVAILABLE',
+      availability_checked_at=now()-interval '60 seconds' WHERE id=$1`,
+    [supplier],
+  );
+  await assertQuantity(null);
+  await db.pool.query(
+    `UPDATE supplier_products SET availability_checked_at=now()-interval '1 second',
+      availability_status='OUT_OF_STOCK',availability_stock_qty=0 WHERE id=$1`,
+    [supplier],
+  );
+  await assertQuantity(0);
+  await db.pool.query(
+    `UPDATE supplier_products SET stock_qty=0,stock_status='OUT_OF_STOCK',synced_at=now()-interval '2 seconds',
+      availability_status='AVAILABLE',availability_stock_qty=2 WHERE id=$1`,
+    [supplier],
+  );
+  await assertQuantity(0);
+  await db.pool.query(`UPDATE supplier_products SET synced_at=now()-interval '2 hours' WHERE id=$1`, [supplier]);
+  await assertQuantity(null);
 });
 
 test('home categories and products share a repeatable snapshot during concurrent catalog changes', async () => {

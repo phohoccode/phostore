@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Package, ArrowRight, Tag } from 'lucide-react';
+import { Package, PackageCheck, ArrowRight, Tag } from 'lucide-react';
 import {
   type PublicCatalogProduct,
   formatVnd,
@@ -115,6 +115,24 @@ export function ProductCard({ product }: ProductCardProps) {
             </span>
             <span className="text-base sm:text-lg font-bold text-slate-900 tabular-nums tracking-tight group-hover:text-brand-700 transition-colors block truncate">
               {formatVnd(product.priceVnd)}
+            </span>
+            <span
+              className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${
+                product.stockQuantity !== null && product.stockQuantity !== undefined
+                  ? product.stockQuantity <= 3
+                    ? 'text-amber-700'
+                    : 'text-emerald-700'
+                  : 'text-slate-500'
+              }`}
+            >
+              <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              {product.stockQuantity !== null && product.stockQuantity !== undefined
+                ? `Còn ${product.stockQuantity} sản phẩm`
+                : product.availability === 'UNKNOWN'
+                  ? 'Tồn kho đang cập nhật'
+                  : product.availability === 'OUT_OF_STOCK'
+                    ? 'Đã hết hàng'
+                    : 'Tồn kho đang cập nhật'}
             </span>
           </div>
 

@@ -55,6 +55,7 @@ export default function CatalogProductsPage() {
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const catalogRequestIdRef = useRef<number>(0);
+  const inFlightKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     return () => {
@@ -105,14 +106,7 @@ export default function CatalogProductsPage() {
 
   // Fetch products with abort handling and query caching
   const loadProducts = useCallback(
-    async (options?: { forceRefresh?: boolean }) => {
-      const currentRequestId = ++catalogRequestIdRef.current;
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-
+    async (options?: { forceRefresh?: boolean; background?: boolean }) => {
       const queryKey = catalogQueryKey({
         q: qParam || undefined,
         category: categoryParam || undefined,
@@ -121,6 +115,12 @@ export default function CatalogProductsPage() {
         page,
         limit,
       });
+      if (options?.background && inFlightKeyRef.current === queryKey) return;
+      const currentRequestId = ++catalogRequestIdRef.current;
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      inFlightKeyRef.current = queryKey;
 
       const cached = catalogProductsQueryCache.get(queryKey);
       if (cached && !options?.forceRefresh) {
@@ -129,11 +129,9 @@ export default function CatalogProductsPage() {
         setHasNext((cached.total ?? cached.data.length) > page * limit);
         setError(null);
         setIsLoading(false);
-        setIsFetching(false);
-        return;
       }
 
-      setIsLoading(true);
+      if (!options?.background && (!cached || options?.forceRefresh)) setIsLoading(true);
       setIsFetching(true);
       setError(null);
 
@@ -174,6 +172,7 @@ export default function CatalogProductsPage() {
         setIsLoading(false);
       } finally {
         if (currentRequestId === catalogRequestIdRef.current) {
+          inFlightKeyRef.current = null;
           setIsFetching(false);
         }
       }
@@ -191,12 +190,17 @@ export default function CatalogProductsPage() {
 
   useEffect(() => {
     const refresh = () => {
-      if (document.visibilityState === 'visible') void loadProducts({ forceRefresh: true });
+      if (document.visibilityState === 'visible')
+        void loadProducts({ forceRefresh: true, background: true });
     };
+    const timer = window.setInterval(refresh, 30_000);
     window.addEventListener('focus', refresh);
+    window.addEventListener('pageshow', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
+      window.clearInterval(timer);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('pageshow', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [loadProducts]);

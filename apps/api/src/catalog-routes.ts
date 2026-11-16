@@ -310,7 +310,7 @@ export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogAp
     reply.header('cache-control', 'public, max-age=30, stale-while-revalidate=60');
   app.get('/catalog/home', async (request, reply) => {
     const data = await api.repository.publicHome();
-    cache(reply);
+    reply.header('cache-control', 'no-store');
     return { data, requestId: request.id };
   });
   app.get('/catalog/categories', async (request, reply) => {
@@ -320,13 +320,13 @@ export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogAp
   });
   app.get('/catalog/products', async (request, reply) => {
     const data = await api.repository.publicList(request.query);
-    cache(reply);
+    reply.header('cache-control', 'no-store');
     return { data, requestId: request.id };
   });
   app.get('/catalog/products/:slug', async (request, reply) => {
     const slug = (request.params as { slug?: string }).slug ?? '';
     const data = await api.repository.publicDetail(slug);
-    cache(reply);
+    reply.header('cache-control', 'no-store');
     return { data, requestId: request.id };
   });
 }

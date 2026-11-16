@@ -8,8 +8,6 @@ const defaultHeaders = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-const PUBLIC_CACHE = 'public, max-age=30, stale-while-revalidate=60';
-
 export class CatalogServerError extends Error {
   constructor() {
     super('CATALOG_API_UNAVAILABLE');
@@ -40,7 +38,10 @@ export async function proxyPublicCatalog(
       status: res.status,
       headers: {
         ...defaultHeaders,
-        'Cache-Control': res.ok ? PUBLIC_CACHE : 'no-store',
+        // Inventory and publication state are mutable operational data. Do
+        // not let a browser/CDN keep an old "available" snapshot after admin
+        // disables a product or a supplier sync reports zero stock.
+        'Cache-Control': 'no-store',
         'Content-Type': res.headers.get('content-type') || 'application/json',
         ...(res.headers.get('x-request-id')
           ? { 'x-request-id': res.headers.get('x-request-id')! }
@@ -81,7 +82,7 @@ export async function serverFetchPublicCatalog<T>(
       headers: {
         Accept: 'application/json',
       },
-      next: { revalidate: 30, tags: ['public-catalog'] },
+      cache: 'no-store',
       signal: AbortSignal.timeout(5000),
     });
 

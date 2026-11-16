@@ -368,7 +368,7 @@ test('public catalog exposes only approved sellable products and a customer-safe
     assert.equal(response.statusCode, 200);
     assert.equal(
       response.headers['cache-control'],
-      'public, max-age=30, stale-while-revalidate=60',
+      'no-store',
     );
     const body = response.json().data;
     assert.equal(body.total, 1);

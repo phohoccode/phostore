@@ -17,6 +17,7 @@ import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { ProductCard } from '@/components/storefront/product-card';
 import { HeroTypewriter } from '@/components/storefront/hero-typewriter';
+import { CatalogAutoRefresh } from '@/components/storefront/catalog-auto-refresh';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
 import type { PublicCatalogHome } from '@/lib/catalog-client';
 
@@ -43,6 +44,7 @@ export default async function CustomerHomePage() {
 
   return (
     <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans">
+      <CatalogAutoRefresh />
       <CustomerHeader />
 
       <main className="flex-1">

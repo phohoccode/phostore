@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import '@/lib/server/workspace-env';
 import { randomUUID } from 'node:crypto';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import {
   AdminServerApiError,
   AdminServerAuthError,
@@ -35,6 +35,12 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function invalidatePublicCatalogCache() {
+  revalidateTag('public-catalog');
+  revalidatePath('/');
+  revalidatePath('/products');
+  revalidatePath('/products/[slug]', 'page');
+}
 function errorResponse(
   status: number,
   code: string,
@@ -293,6 +299,10 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
         return errorResponse(400, 'INVALID_SYNC_INPUT', requestId);
       }
       const data = await client.startCatalogSync(body);
+      // The sync runs asynchronously, but invalidating now prevents an old
+      // Next data snapshot from surviving the admin action. Public reads are
+      // no-store as a second line of defence while the run is in progress.
+      invalidatePublicCatalogCache();
       return successResponse(data, requestId);
     }
 
@@ -500,6 +510,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
 
       const { client, session } = await getAuthenticatedServerClient(request, requestId);
       const data = await client.updateCatalogProduct(id, body);
+      invalidatePublicCatalogCache();
       return successResponse(data, requestId);
     } catch (err: unknown) {
       if (
@@ -561,9 +572,7 @@ async function websiteImageMutation(
       if (body.length) return errorResponse(400, 'PRODUCT_IMAGE_BODY_PROHIBITED', requestId);
       data = await client.removeCatalogProductImage(path[2]!, Number(version.slice(1, -1)));
     }
-    revalidatePath('/');
-    revalidatePath('/products');
-    revalidatePath('/products/[slug]', 'page');
+    invalidatePublicCatalogCache();
     return successResponse(data, requestId);
   } catch (err: unknown) {
     if (err instanceof Error && err.message === 'PRODUCT_IMAGE_TOO_LARGE')

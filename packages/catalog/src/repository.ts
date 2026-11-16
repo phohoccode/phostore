@@ -63,6 +63,11 @@ type Row = QueryResultRow;
 const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
 const descriptionApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description'))`;
 const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,p.supplier_product_id,p.name AS supplier_name,p.description AS supplier_description,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+function safeStockQuantity(value: unknown): number | null {
+  if (value == null) return null;
+  const quantity = Number(value);
+  return Number.isSafeInteger(quantity) && quantity >= 0 ? quantity : null;
+}
 function safeMoney(value: unknown): number | null {
   if (value == null) return null;
   const number = Number(value);
@@ -294,9 +299,20 @@ export class CatalogRepository {
       r.availability_status === 'UNKNOWN'
         ? r.availability_status
         : 'UNKNOWN';
+    // Never let a positive preflight result advertise stock after the latest
+    // catalog snapshot reports zero stock. The admin inventory view and the
+    // public storefront must share this conservative sellability decision.
+    const catalogOutOfStock =
+      r.stock_status === 'OUT_OF_STOCK' ||
+      (r.stock_qty !== null && r.stock_qty !== undefined && Number(r.stock_qty) <= 0);
+    const catalogStockQuantity = safeStockQuantity(r.stock_qty);
+    const preflightStockQuantity = safeStockQuantity(r.availability_stock_qty);
     let availability: PublicCatalogProduct['availability'];
     let freshness: PublicCatalogProduct['stockFreshness'];
-    if (preflightCurrent) {
+    if (catalogOutOfStock) {
+      availability = 'OUT_OF_STOCK';
+      freshness = !supplierFresh ? 'STALE' : 'FRESH';
+    } else if (preflightCurrent) {
       // A newer but expired preflight must become UNKNOWN; never fall back to an older
       // supplier snapshot that could incorrectly advertise stock.
       availability = preflightFresh
@@ -315,6 +331,16 @@ export class CatalogRepository {
             : 'UNKNOWN';
       freshness = !supplierFresh ? 'STALE' : r.stock_status === 'UNKNOWN' ? 'UNKNOWN' : 'FRESH';
     }
+    // Expose a quantity only when it belongs to the observation used for the
+    // availability decision. This prevents an old positive snapshot or a
+    // stale preflight from displaying a misleading count to customers.
+    const stockQuantity = freshness !== 'FRESH' || availability === 'UNKNOWN'
+      ? null
+      : availability === 'OUT_OF_STOCK'
+        ? 0
+        : preflightCurrent
+          ? preflightStockQuantity
+          : catalogStockQuantity;
     const category = r.category_id
       ? {
           id: r.category_id,
@@ -334,6 +360,7 @@ export class CatalogRepository {
       currency: 'VND',
       availability,
       stockFreshness: freshness,
+      stockQuantity,
       lastSyncedAt: iso(r.synced_at),
       ...(r.usage_instructions ? { usageInstructions: r.usage_instructions } : {}),
       ...(r.warranty_policy ? { warrantyPolicy: r.warranty_policy } : {}),
@@ -386,6 +413,7 @@ export class CatalogRepository {
           : 'updated_at DESC,id ASC';
     const availabilitySql = q.availability
       ? ` AND CASE
+          WHEN p.stock_status='OUT_OF_STOCK' OR (p.stock_qty IS NOT NULL AND p.stock_qty <= 0) THEN 'OUT_OF_STOCK'
           WHEN p.availability_checked_at >= p.synced_at THEN
             CASE WHEN p.availability_checked_at > now() OR now() - p.availability_checked_at > interval '45 seconds' THEN 'UNKNOWN'
               WHEN p.availability_status IN ('AVAILABLE','OUT_OF_STOCK','UNKNOWN') THEN p.availability_status
@@ -403,7 +431,7 @@ export class CatalogRepository {
          SELECT now() AS evaluated_at,s.id,s.website_image_path,s.display_name,
                 CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,
                 s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,
-                p.synced_at,p.stock_status,p.availability_checked_at,p.availability_status,
+                p.synced_at,p.stock_status,p.stock_qty,p.availability_checked_at,p.availability_status,p.availability_stock_qty,
                 c.id AS category_id,c.name AS category_name
          FROM store_products s
          JOIN supplier_products p ON p.id=s.supplier_product_id
@@ -435,7 +463,7 @@ export class CatalogRepository {
       `SELECT now() AS evaluated_at,s.id,s.website_image_path,s.display_name,
               CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,
               s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.updated_at,
-              p.synced_at,p.stock_status,p.availability_checked_at,p.availability_status,
+              p.synced_at,p.stock_status,p.stock_qty,p.availability_checked_at,p.availability_status,p.availability_stock_qty,
               c.id AS category_id,c.name AS category_name
        FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id AND c.active=true
        WHERE s.id=$1 AND s.sellable=true AND s.sale_price_vnd IS NOT NULL AND s.sale_price_vnd>0 AND p.supplier_active=true AND ${titleApproved}
