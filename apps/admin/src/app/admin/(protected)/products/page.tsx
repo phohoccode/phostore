@@ -148,7 +148,6 @@ export default function ProductsPage() {
   const scopeKey = JSON.stringify([supplierFilter, debouncedSearch.trim(), selectedCategory]);
   const currentStatsKeyRef = useRef(scopeKey);
   currentStatsKeyRef.current = scopeKey;
-  const [healthErrors, setHealthErrors] = useState<Partial<Record<CatalogSupplierId, string>>>({});
   const activeRequestSeqRef = useRef(0);
   const fetchProductsAbortRef = useRef<AbortController | null>(null);
 
@@ -198,7 +197,6 @@ export default function ProductsPage() {
           errors[id] = friendlyError(result.reason);
         }
       });
-      setHealthErrors(errors);
       if (syncStartingRef.current || targetSupplier !== currentScopeRef.current) return;
       const health = results.flatMap((result) =>
         result.status === 'fulfilled' ? [result.value] : [],
@@ -407,7 +405,9 @@ export default function ProductsPage() {
   const handleStatusChange = (status: FilterTab) => updateQuery({ status, page: 1 });
   const handleSortChange = (sort: SortField) => updateQuery({ sort, page: 1 });
   const scopedStats = loadedStatsKey === scopeKey ? productStats : null;
-  const tableLoading = isTableLoading || loadedQueryKey !== JSON.stringify(query);
+  // The fetched key uses the same tuple as the request. Comparing it with the
+  // query object would never match and kept the table skeleton visible forever.
+  const tableLoading = isTableLoading || loadedQueryKey !== queryKey;
 
   // Derived KPI calculations
   const totalProducts = scopedStats?.total ?? null;
@@ -753,59 +753,6 @@ export default function ProductsPage() {
             </>
           }
         />
-
-        <div
-          className="grid gap-2 sm:grid-cols-2"
-          aria-label="Trạng thái nguồn hàng"
-          aria-live="polite"
-        >
-          {(supplierFilter === 'ALL' ? (['sumistore', 'canboso'] as const) : [supplierFilter]).map(
-            (id) => {
-              const health = supplierHealthMap[id];
-              const name = id === 'canboso' ? 'CanBoSo' : 'SumiStore';
-              const cooldown =
-                health?.refreshAvailableAt && Date.parse(health.refreshAvailableAt) > Date.now();
-              return (
-                <div
-                  key={id}
-                  className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600"
-                >
-                  <strong className="text-slate-900">{name}: </strong>
-                  {healthErrors[id]
-                    ? `Không thể tải trạng thái. ${healthErrors[id]}`
-                    : !health
-                      ? 'Đang tải trạng thái...'
-                      : !health.configured
-                        ? 'Chưa cấu hình kết nối.'
-                        : !health.fetchedAt
-                          ? 'Chưa có dữ liệu đồng bộ.'
-                          : health.errorCode
-                            ? 'Lần đồng bộ gần nhất lỗi; đang giữ dữ liệu đã lưu.'
-                            : health.freshness === 'STALE'
-                              ? 'Dữ liệu cũ, cần đồng bộ lại.'
-                              : health.freshness === 'FRESH'
-                                ? 'Dữ liệu đã cập nhật.'
-                                : 'Chưa xác minh độ mới của dữ liệu.'}
-                  {health?.fetchedAt && (
-                    <span className="block mt-1">
-                      Dữ liệu lúc: {formatDateTimeVi(health.fetchedAt)}
-                    </span>
-                  )}
-                  {health?.lastAttemptAt && (
-                    <span className="block mt-1">
-                      Lần thử: {formatDateTimeVi(health.lastAttemptAt)}
-                    </span>
-                  )}
-                  {cooldown && (
-                    <span className="block mt-1">
-                      Có thể đồng bộ lại lúc: {formatDateTimeVi(health!.refreshAvailableAt!)}
-                    </span>
-                  )}
-                </div>
-              );
-            },
-          )}
-        </div>
 
         {viewMode === 'LOADING' ? (
           <ProductsLoadingSkeleton />
