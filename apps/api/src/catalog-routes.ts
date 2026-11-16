@@ -5,15 +5,19 @@ import {
   CatalogError,
   CatalogPublishValidationError,
   listQuerySchema,
+  catalogScopeSchema,
+  SupplierReadError,
   type CatalogRepository,
   type CatalogSync,
   PRODUCT_IMAGE_MAX_BYTES,
   type ProductWebsiteImages,
+  type CanbosoReadService,
 } from '@sumistore/catalog';
 export type CatalogApi = {
   repository: CatalogRepository;
   sync?: CatalogSync | undefined;
   images?: ProductWebsiteImages | undefined;
+  canbosoRead?: CanbosoReadService | undefined;
 };
 const uuid = z.object({ id: z.string().uuid() });
 const trigger = z.discriminatedUnion('kind', [
@@ -32,14 +36,17 @@ const trigger = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
+  app.addHook('onRequest', async (_request, reply) => {
+    reply.header('cache-control', 'no-store');
+  });
   app.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
-    const code = error instanceof CatalogError ? error.code : 'CATALOG_INTERNAL_ERROR';
-    const status =
-      error instanceof CatalogError
-        ? error.httpStatus
-        : error.statusCode && error.statusCode >= 400 && error.statusCode < 500
-          ? error.statusCode
-          : 500;
+    const operational = error instanceof CatalogError || error instanceof SupplierReadError;
+    const code = operational ? error.code : 'CATALOG_INTERNAL_ERROR';
+    const status = operational
+      ? error.httpStatus
+      : error.statusCode && error.statusCode >= 400 && error.statusCode < 500
+        ? error.statusCode
+        : 500;
     if (error instanceof CatalogPublishValidationError) {
       const productId = uuid.safeParse(request.params);
       request.log.warn(
@@ -55,12 +62,12 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
         'catalog publish validation rejected',
       );
     }
-    if (error instanceof CatalogError && error.retryAfterMs > 0)
+    if (operational && error.retryAfterMs > 0)
       reply.header('retry-after', String(Math.ceil(error.retryAfterMs / 1000)));
     return reply.code(status).send({
       error: {
         code,
-        ...(error instanceof CatalogError && error.retryAfterMs > 0
+        ...(operational && error.retryAfterMs > 0
           ? { retryAfterSeconds: Math.ceil(error.retryAfterMs / 1000) }
           : {}),
         ...(error instanceof CatalogPublishValidationError
@@ -76,9 +83,101 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     return parsed.data.id;
   };
   app.get('/catalog/categories', async (request) => ({
-    data: await api.repository.categories(),
+    data: await api.repository.categories(request.query),
     requestId: request.id,
   }));
+  app.get('/catalog/offers', async (request) => ({
+    data: await api.repository.offers.list(request.query),
+    requestId: request.id,
+  }));
+  app.post('/catalog/offers/:id/import', async (request) => {
+    if (request.headers.origin || request.headers['sec-fetch-site'] === 'cross-site')
+      throw new CatalogError('ORIGIN_FORBIDDEN', 403);
+    const offerId = id(request.params);
+    if (
+      !z.object({}).strict().safeParse(request.body).success ||
+      Object.keys(request.query as object).length
+    )
+      throw new CatalogError('INVALID_INPUT', 400);
+    return {
+      data: await api.repository.offers.importDraft(offerId, request.adminIdentity!.subject),
+      requestId: request.id,
+    };
+  });
+  const supplier = (params: unknown) => {
+    const parsed = z
+      .object({ supplierId: z.enum(['sumistore', 'canboso']) })
+      .strict()
+      .safeParse(params);
+    if (!parsed.success) throw new CatalogError('INVALID_SUPPLIER_ID', 400);
+    return parsed.data.supplierId;
+  };
+  app.get('/catalog/suppliers/:supplierId/health', async (request) => {
+    const supplierId = supplier(request.params);
+    if (Object.keys(request.query as object).length) throw new CatalogError('INVALID_QUERY', 400);
+    if (supplierId === 'canboso') {
+      return {
+        data: api.canbosoRead
+          ? await api.canbosoRead.catalogHealth()
+          : {
+              supplierId,
+              configured: false,
+              freshness: 'UNKNOWN',
+              fetchedAt: null,
+              lastAttemptAt: null,
+              refreshAvailableAt: null,
+              errorCode: 'CANBOSO_NOT_CONFIGURED',
+            },
+        requestId: request.id,
+      };
+    }
+    const health = await api.repository.health();
+    return {
+      data: {
+        supplierId,
+        configured: !!api.sync,
+        freshness:
+          api.sync && health.supplierHealth === 'ONLINE'
+            ? 'FRESH'
+            : health.lastSuccessfulSyncAt
+              ? 'STALE'
+              : 'UNKNOWN',
+        fetchedAt: health.lastSuccessfulSyncAt,
+        lastAttemptAt: health.latestRun?.startedAt ?? null,
+        refreshAvailableAt: null,
+        errorCode: !api.sync
+          ? 'SUPPLIER_CONFIG_OR_CONSENT_MISSING'
+          : (health.latestRun?.errorCode ?? null),
+      },
+      requestId: request.id,
+    };
+  });
+  app.post('/catalog/suppliers/:supplierId/sync', async (request, reply) => {
+    const supplierId = supplier(request.params);
+    if (request.headers.origin || request.headers['sec-fetch-site'] === 'cross-site')
+      throw new CatalogError('ORIGIN_FORBIDDEN', 403);
+    if (
+      !z.object({}).strict().safeParse(request.body).success ||
+      Object.keys(request.query as object).length
+    )
+      throw new CatalogError('INVALID_SYNC_REQUEST', 400);
+    reply.header('cache-control', 'no-store');
+    if (supplierId === 'canboso') {
+      if (!api.canbosoRead) throw new CatalogError('CANBOSO_NOT_CONFIGURED', 503);
+      return {
+        data: { supplierId, mode: 'SNAPSHOT', snapshot: await api.canbosoRead.refresh('products') },
+        requestId: request.id,
+      };
+    }
+    if (!api.sync) throw new CatalogError('SUPPLIER_CONFIG_OR_CONSENT_MISSING', 503);
+    const runId = await api.sync.start({ kind: 'FULL' }, request.adminIdentity!.subject);
+    return reply
+      .code(202)
+      .send({
+        data: { supplierId, mode: 'RUN', id: runId, status: 'RUNNING' },
+        requestId: request.id,
+      });
+  });
   app.get('/catalog/products', async (request) => ({
     data: await (async () => {
       const parsed = listQuerySchema.safeParse(request.query);
@@ -104,7 +203,11 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     requestId: request.id,
   }));
   app.get('/catalog/products/stats', async (request) => ({
-    data: await api.repository.stats(),
+    data: await (async () => {
+      const parsed = catalogScopeSchema.safeParse(request.query);
+      if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
+      return api.repository.stats(parsed.data);
+    })(),
     requestId: request.id,
   }));
   app.get('/catalog/products/:id', async (request) => ({

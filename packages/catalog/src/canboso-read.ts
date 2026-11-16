@@ -9,7 +9,7 @@ import {
   type SupplierWallet,
   type SupplierOrderMetadata,
 } from '@sumistore/sumistore';
-import { isCanbosoWalletResponse } from '@sumistore/contracts';
+import { isCanbosoWalletResponse, type CatalogSupplierHealth } from '@sumistore/contracts';
 
 export class SupplierReadError extends Error {
   constructor(
@@ -87,6 +87,37 @@ export class CanbosoReadService {
     private readonly registry: SupplierRegistry,
     private readonly configured: boolean,
   ) {}
+  async catalogHealth(): Promise<CatalogSupplierHealth> {
+    const row = (
+      await this.pool.query(`SELECT fetched_at,last_attempt_at,error_code FROM supplier_read_state
+      WHERE supplier_id='canboso' AND endpoint='products'`)
+    ).rows[0];
+    const quota = (
+      await this.pool
+        .query(`SELECT CASE WHEN isfinite(blocked_until) THEN blocked_until END AS blocked_until
+      FROM supplier_read_quota WHERE supplier_id='canboso'`)
+    ).rows[0];
+    const fetchedAt = row?.fetched_at ? new Date(row.fetched_at).toISOString() : null;
+    const next = Math.max(
+      row?.last_attempt_at ? new Date(row.last_attempt_at).getTime() + 60000 : 0,
+      quota?.blocked_until ? new Date(quota.blocked_until).getTime() : 0,
+    );
+    return {
+      supplierId: 'canboso',
+      configured: this.configured,
+      freshness: !fetchedAt
+        ? 'UNKNOWN'
+        : !this.configured || row.error_code || Date.now() - new Date(fetchedAt).getTime() > 60000
+          ? 'STALE'
+          : 'FRESH',
+      fetchedAt,
+      lastAttemptAt: row?.last_attempt_at ? new Date(row.last_attempt_at).toISOString() : null,
+      refreshAvailableAt: next ? new Date(next).toISOString() : null,
+      errorCode: !this.configured
+        ? 'CANBOSO_NOT_CONFIGURED'
+        : (row?.error_code ?? (!fetchedAt ? 'CANBOSO_SNAPSHOT_NOT_AVAILABLE' : null)),
+    };
+  }
   async snapshot(endpoint: CanbosoEndpoint, page = 1, limit = 50): Promise<SupplierReadSnapshot> {
     const row = (
       await this.pool.query(
@@ -118,7 +149,7 @@ export class CanbosoReadService {
         is_stale: true,
         error_code: !this.configured
           ? 'CANBOSO_NOT_CONFIGURED'
-          : row?.error_code ?? 'CANBOSO_SNAPSHOT_NOT_AVAILABLE',
+          : (row?.error_code ?? 'CANBOSO_SNAPSHOT_NOT_AVAILABLE'),
         data: null,
         ...metadata,
       };
@@ -150,7 +181,7 @@ export class CanbosoReadService {
       fetched_at: fetchedAt,
       last_attempt_at: row.last_attempt_at ? new Date(row.last_attempt_at).toISOString() : null,
       is_stale: stale,
-      error_code: !this.configured ? 'CANBOSO_NOT_CONFIGURED' : row.error_code ?? null,
+      error_code: !this.configured ? 'CANBOSO_NOT_CONFIGURED' : (row.error_code ?? null),
       data,
       ...metadata,
     };

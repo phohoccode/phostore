@@ -8,6 +8,13 @@ import type {
   CanbosoWalletResponse,
   CatalogSyncRunDto,
   CatalogProductStatsDto,
+  CatalogSourceOfferPage,
+  CatalogOfferQuery,
+  CatalogImportResult,
+  CatalogScopeQuery,
+  CatalogSupplierId,
+  CatalogSupplierHealth,
+  CatalogSupplierSyncResult,
   PaymentPage,
   PaymentMetrics,
   PaymentHealth,
@@ -101,7 +108,10 @@ export interface AdminDataProvider {
     options?: RequestOptions,
   ): Promise<import('@sumistore/contracts').OverviewTimeline>;
   // Catalog
-  getCatalogCategories(options?: RequestOptions): Promise<CatalogCategory[]>;
+  getCatalogCategories(
+    queryOrOptions?: { supplierId?: CatalogSupplierId } | RequestOptions,
+    options?: RequestOptions,
+  ): Promise<CatalogCategory[]>;
   getCatalogProducts(
     query?: {
       page?: number;
@@ -110,10 +120,15 @@ export interface AdminDataProvider {
       categoryId?: string;
       status?: string;
       sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
+      supplierId?: 'sumistore' | 'canboso';
     },
     options?: RequestOptions,
   ): Promise<CatalogProductPage>;
-  getCatalogProductStats(options?: RequestOptions): Promise<CatalogProductStatsDto>;
+  getCatalogProductStats(queryOrOptions?: CatalogScopeQuery | RequestOptions, options?: RequestOptions): Promise<CatalogProductStatsDto>;
+  getCatalogOffers(query?: CatalogOfferQuery, options?: RequestOptions): Promise<CatalogSourceOfferPage>;
+  importCatalogOffer(id: string, options?: RequestOptions): Promise<CatalogImportResult>;
+  getCatalogSupplierHealth(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierHealth>;
+  syncCatalogSupplier(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierSyncResult>;
   getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto>;
   updateCatalogProduct(
     id: string,
@@ -312,8 +327,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   // Catalog
-  async getCatalogCategories(options?: RequestOptions): Promise<CatalogCategory[]> {
-    return this.fetchApi<CatalogCategory[]>('catalog/categories', { signal: options?.signal });
+  async getCatalogCategories(
+    queryOrOptions?: { supplierId?: CatalogSupplierId } | RequestOptions,
+    options?: RequestOptions,
+  ): Promise<CatalogCategory[]> {
+    const query = queryOrOptions && 'supplierId' in queryOrOptions ? queryOrOptions : undefined;
+    const requestOptions = options ?? (queryOrOptions as RequestOptions | undefined);
+    const suffix = query?.supplierId ? `?supplierId=${encodeURIComponent(query.supplierId)}` : '';
+    return this.fetchApi<CatalogCategory[]>(`catalog/categories${suffix}`, { signal: requestOptions?.signal });
   }
 
   async getCatalogProducts(
@@ -324,6 +345,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       categoryId?: string;
       status?: string;
       sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
+      supplierId?: 'sumistore' | 'canboso';
     },
     options?: RequestOptions,
   ): Promise<CatalogProductPage> {
@@ -334,15 +356,35 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.categoryId) sp.set('categoryId', query.categoryId);
     if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
     if (query?.sort && query.sort !== 'default') sp.set('sort', query.sort);
+    if (query?.supplierId) sp.set('supplierId', query.supplierId);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
     return this.fetchApi<CatalogProductPage>(`catalog/products${q}`, { signal: options?.signal });
   }
 
-  async getCatalogProductStats(options?: RequestOptions): Promise<CatalogProductStatsDto> {
-    return this.fetchApi<CatalogProductStatsDto>('catalog/products/stats', {
-      signal: options?.signal,
-    });
+  async getCatalogProductStats(queryOrOptions?: CatalogScopeQuery | RequestOptions, options?: RequestOptions): Promise<CatalogProductStatsDto> {
+    const query = queryOrOptions as CatalogScopeQuery | undefined;
+    const requestOptions = options ?? queryOrOptions as RequestOptions | undefined;
+    const sp = new URLSearchParams();
+    for (const key of ['supplierId', 'search', 'categoryId'] as const) if (query?.[key] !== undefined) sp.set(key, String(query[key]));
+    const suffix = sp.toString() ? `?${sp}` : '';
+    return this.fetchApi<CatalogProductStatsDto>(`catalog/products/stats${suffix}`, { signal: requestOptions?.signal });
+  }
+
+  async getCatalogOffers(query?: CatalogOfferQuery, options?: RequestOptions): Promise<CatalogSourceOfferPage> {
+    const sp = new URLSearchParams();
+    for (const key of ['supplierId', 'search', 'imported', 'page', 'limit'] as const) if (query?.[key] !== undefined) sp.set(key, String(query[key]));
+    const suffix = sp.toString() ? `?${sp}` : '';
+    return this.fetchApi<CatalogSourceOfferPage>(`catalog/offers${suffix}`, { signal: options?.signal });
+  }
+  async importCatalogOffer(id: string, options?: RequestOptions): Promise<CatalogImportResult> {
+    return this.fetchApi<CatalogImportResult>(`catalog/offers/${encodeURIComponent(id)}/import`, { method: 'POST', body: '{}', signal: options?.signal });
+  }
+  async getCatalogSupplierHealth(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierHealth> {
+    return this.fetchApi(`catalog/suppliers/${encodeURIComponent(supplierId)}/health`, { signal: options?.signal });
+  }
+  async syncCatalogSupplier(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierSyncResult> {
+    return this.fetchApi(`catalog/suppliers/${encodeURIComponent(supplierId)}/sync`, { method: 'POST', body: '{}', signal: options?.signal });
   }
 
   async getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto> {

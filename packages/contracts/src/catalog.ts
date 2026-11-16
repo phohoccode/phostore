@@ -55,6 +55,59 @@ export type CatalogProductDto = {
   productType?: string | null;
   purchaseRequirements?: PurchaseRequirements | null;
 };
+export type CatalogSupplierId = 'sumistore' | 'canboso';
+export type CatalogSourceOfferDto = {
+  offerId: string;
+  supplierId: CatalogSupplierId;
+  externalProductId: string;
+  title: string;
+  description: string | null;
+  productType: string | null;
+  price: { amount: string; currency: string } | null;
+  stockCount: number | null;
+  stockStatus: CatalogStockStatus;
+  purchaseRequirements: PurchaseRequirements | null;
+  storeProductId: string | null;
+  imported: boolean;
+  fetchedAt: string | null;
+  updatedAt: string;
+  isStale: boolean;
+};
+export type CatalogSourceOfferPage = {
+  items: CatalogSourceOfferDto[];
+  page: number;
+  limit: number;
+  total: number;
+};
+export type CatalogScopeQuery = {
+  supplierId?: CatalogSupplierId;
+  search?: string;
+  categoryId?: string;
+};
+export type CatalogOfferQuery = {
+  supplierId?: CatalogSupplierId;
+  search?: string;
+  imported?: 'true' | 'false';
+  page?: number;
+  limit?: number;
+};
+export type CatalogImportResult = { storeProductId: string; created: boolean };
+export type CatalogSupplierHealth = {
+  supplierId: CatalogSupplierId;
+  configured: boolean;
+  freshness: 'FRESH' | 'STALE' | 'UNKNOWN';
+  fetchedAt: string | null;
+  lastAttemptAt: string | null;
+  refreshAvailableAt: string | null;
+  errorCode: string | null;
+};
+export type CatalogSupplierSyncResult =
+  | { supplierId: 'sumistore'; mode: 'RUN'; id: string; status: 'RUNNING' }
+  | {
+      supplierId: 'canboso';
+      mode: 'SNAPSHOT';
+      snapshot: import('./supplier-wallet.js').CanbosoReadSnapshot<unknown>;
+    };
 export type CatalogWalletDto = {
   configured?: boolean;
   lastAttemptAt?: string | null;

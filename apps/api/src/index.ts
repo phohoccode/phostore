@@ -70,7 +70,7 @@ const app = createApi({
   updateAdminSettings: settings.update,
   ...(payments ? { payments } : {}),
   catalog: catalog
-    ? { repository: catalog.repository, sync: catalog.sync, images: catalog.images }
+    ? { repository: catalog.repository, sync: catalog.sync, images: catalog.images, canbosoRead: catalog.canbosoRead }
     : undefined,
   ...(catalog?.canbosoRead ? { canbosoRead: catalog.canbosoRead } : {}),
   ...(catalog

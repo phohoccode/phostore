@@ -24,10 +24,37 @@ export async function dispatchAdminReadRoute(input: {
 }): Promise<NextResponse> {
   const { request, path, key, requestId, client, errorResponse, successResponse } = input;
   const searchParams = request.nextUrl.searchParams;
+  const catalogQueryKeys: Record<string, string[]> = {
+    'catalog/products': ['page', 'limit', 'search', 'categoryId', 'status', 'sort', 'supplierId'],
+    'catalog/products/stats': ['supplierId', 'search', 'categoryId'],
+    'catalog/categories': ['supplierId'],
+    'catalog/offers': ['supplierId', 'search', 'imported', 'page', 'limit'],
+  };
+  const allowed = catalogQueryKeys[key] ?? (key.startsWith('catalog/suppliers/') ? [] : undefined);
+  if (allowed && [...searchParams.keys()].some(name => !allowed.includes(name) || searchParams.getAll(name).length !== 1))
+    return errorResponse(400, 'INVALID_QUERY', requestId);
+  const supplierId = searchParams.get('supplierId');
+  if (allowed && supplierId !== null && !['sumistore', 'canboso'].includes(supplierId)) return errorResponse(400, 'INVALID_QUERY', requestId);
+  if (key === 'catalog/offers' && searchParams.has('imported') && !['true', 'false'].includes(searchParams.get('imported')!)) return errorResponse(400, 'INVALID_QUERY', requestId);
   // --- CATALOG ROUTES ---
   if (key === 'catalog/categories') {
-    const data = await client.getCatalogCategories();
+    const data = await client.getCatalogCategories({ supplierId: (searchParams.get('supplierId') || undefined) as 'sumistore' | 'canboso' | undefined });
     return successResponse(data, requestId);
+  }
+
+  if (key === 'catalog/offers') {
+    const data = await client.getCatalogOffers({
+      supplierId: (searchParams.get('supplierId') || undefined) as 'sumistore' | 'canboso' | undefined,
+      search: searchParams.get('search') || undefined,
+      imported: (searchParams.get('imported') || undefined) as 'true' | 'false' | undefined,
+      page: searchParams.get('page') ? Number(searchParams.get('page')) : undefined,
+      limit: searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined,
+    });
+    return successResponse(data, requestId);
+  }
+  if (path[0] === 'catalog' && path[1] === 'suppliers' && path.length === 4 && path[3] === 'health') {
+    if (path[2] !== 'sumistore' && path[2] !== 'canboso') return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
+    return successResponse(await client.getCatalogSupplierHealth(path[2]), requestId);
   }
 
   if (key === 'catalog/products') {
@@ -37,6 +64,7 @@ export async function dispatchAdminReadRoute(input: {
     const categoryId = searchParams.get('categoryId') || undefined;
     const status = searchParams.get('status') as any;
     const sort = searchParams.get('sort') as any;
+    const supplierId = (searchParams.get('supplierId') || undefined) as 'sumistore' | 'canboso' | undefined;
 
     const data = await client.getCatalogProducts({
       page,
@@ -45,12 +73,14 @@ export async function dispatchAdminReadRoute(input: {
       categoryId,
       status,
       sort,
+      supplierId,
     });
     return successResponse(data, requestId);
   }
 
   if (key === 'catalog/products/stats') {
-    const data = await client.getCatalogProductStats();
+    const supplierId = (searchParams.get('supplierId') || undefined) as 'sumistore' | 'canboso' | undefined;
+    const data = await client.getCatalogProductStats({ supplierId, search: searchParams.get('search') || undefined, categoryId: searchParams.get('categoryId') || undefined });
     return successResponse(data, requestId);
   }
 

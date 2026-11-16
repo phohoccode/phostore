@@ -361,7 +361,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         }
         request.adminIdentity = identity;
       });
-      if (options.catalog) registerCatalogRoutes(admin, options.catalog);
+      if (options.catalog) registerCatalogRoutes(admin, { ...options.catalog, canbosoRead: options.canbosoRead ?? options.catalog.canbosoRead });
       if (options.canbosoRead) admin.register(async scope => registerCanbosoReadRoutes(scope, options.canbosoRead!));
       if (options.payments)
         admin.register(async (scope) => registerPaymentRoutes(scope, options.payments!));

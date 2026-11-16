@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { CatalogError } from './sync.js';
 import { productImagePublicUrl } from './website-image-storage.js';
 import { randomUUID } from 'node:crypto';
+import { CatalogOffers } from './offers.js';
 
 export const productPatchSchema = z
   .object({
@@ -40,8 +41,16 @@ export const listQuerySchema = z
     sort: z
       .enum(['default', 'price_desc', 'price_asc', 'profit_desc', 'stock_desc'])
       .default('default'),
+    supplierId: z.enum(['sumistore', 'canboso']).optional(),
   })
   .strict();
+export const supplierFilterSchema = z
+  .object({ supplierId: z.enum(['sumistore', 'canboso']).optional() })
+  .strict();
+export const catalogScopeSchema = supplierFilterSchema.extend({
+  search: z.string().max(200).default(''),
+  categoryId: z.string().uuid().optional(),
+});
 export const publicCatalogListQuerySchema = z
   .object({
     q: z.string().trim().max(100).default(''),
@@ -62,7 +71,7 @@ export const publicCatalogListQuerySchema = z
 type Row = QueryResultRow;
 const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
 const descriptionApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description'))`;
-const sourceJoin = `LEFT JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN LATERAL (SELECT o.*,sp.status AS supplier_status,pc.enabled AS purchase_control_enabled FROM supplier_offers o JOIN suppliers sp ON sp.id=o.supplier_id LEFT JOIN canboso_purchase_control pc ON pc.singleton WHERE o.store_product_id=s.id ORDER BY (o.supplier_id='canboso') DESC,o.id LIMIT 1) so ON true`;
+const sourceJoin = `LEFT JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN LATERAL (SELECT o.*,sp.status AS supplier_status,pc.enabled AS purchase_control_enabled FROM supplier_offers o JOIN suppliers sp ON sp.id=o.supplier_id LEFT JOIN canboso_purchase_control pc ON pc.singleton WHERE o.id=s.supplier_offer_id AND o.supplier_id='canboso' LIMIT 1) so ON true`;
 const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,COALESCE(p.supplier_product_id,so.external_product_id) AS supplier_product_id,COALESCE(p.name,so.title) AS supplier_name,COALESCE(p.description,so.description) AS supplier_description,COALESCE(p.cost_price_vnd,CASE WHEN so.price_currency='VND' AND so.price_amount=trunc(so.price_amount) AND so.price_amount BETWEEN 0 AND 9007199254740991 THEN so.price_amount::bigint END) AS cost_price_vnd,COALESCE(p.stock_qty,so.stock_count) AS stock_qty,COALESCE(p.stock_status,so.stock_status,'UNKNOWN') AS stock_status,COALESCE(p.supplier_active,(so.enabled AND so.supplier_status='ENABLED' AND COALESCE(so.purchase_control_enabled,false))) AS supplier_active,COALESCE(p.synced_at,so.last_synced_at) AS synced_at, p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name,COALESCE(so.supplier_id,'sumistore') AS supplier_id,so.product_type,so.metadata->'purchaseRequirements' AS purchase_requirements FROM store_products s ${sourceJoin} LEFT JOIN categories c ON c.id=p.category_id`;
 function safeStockQuantity(value: unknown): number | null {
   if (value == null) return null;
@@ -112,6 +121,7 @@ export class CatalogPublishValidationError extends CatalogError {
 }
 export class CatalogRepository {
   private rateCleanupAfter = 0;
+  readonly offers: CatalogOffers;
   constructor(
     private readonly pool: Pool,
     private readonly policy: {
@@ -120,7 +130,9 @@ export class CatalogRepository {
       lowBalanceVnd: number;
       costIncreaseHaltBps?: number;
     },
-  ) {}
+  ) {
+    this.offers = new CatalogOffers(pool, policy.maxAgeSeconds);
+  }
 
   /** Shared anonymous traffic bucket; keeps rate limiting effective across API instances. */
   async claimPublicCatalogRequest(ip: string): Promise<string | null> {
@@ -165,7 +177,12 @@ export class CatalogRepository {
     const margin = price !== null && cost !== null ? price - cost : null;
     const bps = margin !== null && price ? Number((BigInt(margin) * 10000n) / BigInt(price)) : null;
     const floor = Math.max(this.policy.minMarginBps, Number(r.margin_floor_bps));
-    const fresh = evaluatedAt - new Date(r.synced_at).getTime() <= this.policy.maxAgeSeconds * 1000;
+    const age = evaluatedAt - new Date(r.synced_at).getTime();
+    const maxAgeSeconds =
+      r.supplier_id === 'canboso'
+        ? Math.min(60, this.policy.maxAgeSeconds)
+        : this.policy.maxAgeSeconds;
+    const fresh = r.synced_at != null && age >= -5000 && age <= maxAgeSeconds * 1000;
     const warnings: string[] = [];
     if (
       r.availability_checked_at &&
@@ -253,8 +270,8 @@ export class CatalogRepository {
     const q = parsed.data;
     // Fetch bounded catalog rows for exact derived-status filtering; SQL still restricts search/category.
     const rows = await this.pool.query(
-      `${select} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) ORDER BY s.sort_order,s.id LIMIT 10001`,
-      [q.search, q.categoryId ?? null],
+      `${select} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR so.title ILIKE '%'||$1||'%' OR COALESCE(p.supplier_product_id,so.external_product_id) ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR COALESCE(so.supplier_id,'sumistore')=$3) ORDER BY s.sort_order,s.id LIMIT 10001`,
+      [q.search, q.categoryId ?? null, q.supplierId ?? null],
     );
     if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
     const all = rows.rows
@@ -338,13 +355,14 @@ export class CatalogRepository {
     // Expose a quantity only when it belongs to the observation used for the
     // availability decision. This prevents an old positive snapshot or a
     // stale preflight from displaying a misleading count to customers.
-    const stockQuantity = freshness !== 'FRESH' || availability === 'UNKNOWN'
-      ? null
-      : availability === 'OUT_OF_STOCK'
-        ? 0
-        : preflightCurrent
-          ? preflightStockQuantity
-          : catalogStockQuantity;
+    const stockQuantity =
+      freshness !== 'FRESH' || availability === 'UNKNOWN'
+        ? null
+        : availability === 'OUT_OF_STOCK'
+          ? 0
+          : preflightCurrent
+            ? preflightStockQuantity
+            : catalogStockQuantity;
     const category = r.category_id
       ? {
           id: r.category_id,
@@ -494,8 +512,14 @@ export class CatalogRepository {
       client.release();
     }
   }
-  async stats() {
-    const rows = await this.pool.query(`${select} ORDER BY s.id LIMIT 10001`);
+  async stats(input: unknown = {}) {
+    const parsed = catalogScopeSchema.safeParse(input);
+    if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
+    const q = parsed.data;
+    const rows = await this.pool.query(
+      `${select} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR so.title ILIKE '%'||$1||'%' OR COALESCE(p.supplier_product_id,so.external_product_id) ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR COALESCE(so.supplier_id,'sumistore')=$3) ORDER BY s.id LIMIT 10001`,
+      [q.search, q.categoryId ?? null, q.supplierId ?? null],
+    );
     if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
     const all = rows.rows.map((r) => this.dto(r));
     return {
@@ -519,9 +543,12 @@ export class CatalogRepository {
     if (!r) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
     return this.dto(r);
   }
-  async categories() {
+  async categories(input: unknown = {}) {
+    const parsed = supplierFilterSchema.safeParse(input);
+    if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
+    if (parsed.data.supplierId === 'canboso') return [];
     const r = await this.pool.query(
-      'SELECT c.id,c.name,c.active,c.fetched_at,count(p.id)::integer AS product_count FROM categories c LEFT JOIN supplier_products p ON p.category_id=c.id GROUP BY c.id ORDER BY c.name,c.id',
+      'SELECT c.id,c.name,c.active,c.fetched_at,count(s.id)::integer AS product_count FROM categories c LEFT JOIN supplier_products p ON p.category_id=c.id LEFT JOIN store_products s ON s.supplier_product_id=p.id GROUP BY c.id ORDER BY c.name,c.id',
     );
     return r.rows.map((c) => ({
       id: c.id,
@@ -540,8 +567,14 @@ export class CatalogRepository {
       await client.query('BEGIN');
       const r = (await client.query(`${select} WHERE s.id=$1 FOR UPDATE OF s`, [id])).rows[0];
       if (!r) throw new CatalogError('PRODUCT_NOT_FOUND', 404);
-      await client.query('SELECT id FROM supplier_products WHERE id=(SELECT supplier_product_id FROM store_products WHERE id=$1) FOR UPDATE', [id]);
-      await client.query('SELECT id FROM supplier_offers WHERE id=(SELECT supplier_offer_id FROM store_products WHERE id=$1) FOR UPDATE', [id]);
+      await client.query(
+        'SELECT id FROM supplier_products WHERE id=(SELECT supplier_product_id FROM store_products WHERE id=$1) FOR UPDATE',
+        [id],
+      );
+      await client.query(
+        'SELECT id FROM supplier_offers WHERE id=(SELECT supplier_offer_id FROM store_products WHERE id=$1) FOR UPDATE',
+        [id],
+      );
       if (r.version !== p.version) throw new CatalogError('STALE_PRODUCT_VERSION');
       const next = {
         ...r,
@@ -634,7 +667,9 @@ export class CatalogRepository {
     const failure = failureResult.rows[0];
     return {
       lastAttemptAt: failure?.started_at ? iso(failure.started_at) : null,
-      refreshAvailableAt: failure?.started_at ? new Date(new Date(failure.started_at).getTime() + 10000).toISOString() : null,
+      refreshAvailableAt: failure?.started_at
+        ? new Date(new Date(failure.started_at).getTime() + 10000).toISOString()
+        : null,
       supplierBalanceVnd: row ? safeMoney(row.amount_vnd) : null,
       supplierBalanceCheckedAt: row ? iso(row.checked_at) : null,
       lowBalanceThresholdVnd: this.policy.lowBalanceVnd,
@@ -649,10 +684,10 @@ export class CatalogRepository {
       recentTransactions: [],
     };
   }
-  async runs(id?: string): Promise<CatalogSyncRunDto[]> {
+  async runs(id?: string, excludeBalance = false): Promise<CatalogSyncRunDto[]> {
     const rows = await this.pool.query(
-      'SELECT * FROM catalog_sync_runs WHERE ($1::uuid IS NULL OR id=$1) ORDER BY started_at DESC LIMIT 50',
-      [id ?? null],
+      "SELECT * FROM catalog_sync_runs WHERE ($1::uuid IS NULL OR id=$1) AND (NOT $2::boolean OR kind<>'BALANCE') ORDER BY started_at DESC LIMIT 50",
+      [id ?? null, excludeBalance],
     );
     return rows.rows.map((r) => ({
       id: r.id,
@@ -679,10 +714,10 @@ export class CatalogRepository {
       this.pool.query(
         "SELECT max(completed_at) AS last_success_at FROM catalog_sync_runs WHERE kind='FULL' AND status='SUCCEEDED'",
       ),
-      this.runs(),
+      this.runs(undefined, true),
     ]);
     const r = successResult.rows[0];
-    const latest = latestRuns[0] ?? null;
+    const latest = latestRuns.find((run) => run.kind !== 'BALANCE') ?? null;
     const last = r.last_success_at ? iso(r.last_success_at) : null;
     return {
       botHealth: 'UNKNOWN' as const,

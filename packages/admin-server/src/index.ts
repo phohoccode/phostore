@@ -16,6 +16,13 @@ import type {
   CatalogProductStatsDto,
   CatalogSyncRunDto,
   CatalogWalletDto,
+  CatalogSourceOfferPage,
+  CatalogOfferQuery,
+  CatalogImportResult,
+  CatalogScopeQuery,
+  CatalogSupplierId,
+  CatalogSupplierHealth,
+  CatalogSupplierSyncResult,
   CanbosoWalletResponse,
   FulfillmentDetail,
   FulfillmentHealth,
@@ -79,6 +86,7 @@ export type CatalogProductQuery = {
   categoryId?: string;
   status?: CatalogProductDto['status'] | 'IN_STOCK' | 'UNPRICED' | 'ATTENTION';
   sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
+  supplierId?: 'sumistore' | 'canboso';
 };
 export type CatalogProductPatch = {
   version: number;
@@ -424,14 +432,43 @@ export class AdminServerClient {
   private async get<T>(path: string): Promise<T> {
     return this.request('GET', path);
   }
-  async getCatalogCategories(): Promise<CatalogCategoryDto[]> {
-    return this.get('/admin/catalog/categories');
+  async getCatalogCategories(
+    input: { supplierId?: CatalogSupplierId } = {},
+  ): Promise<CatalogCategoryDto[]> {
+    return this.get(`/admin/catalog/categories${queryString(input)}`);
+  }
+  async getCatalogOffers(input: CatalogOfferQuery = {}): Promise<CatalogSourceOfferPage> {
+    return this.get(`/admin/catalog/offers${queryString(input)}`);
+  }
+  async importCatalogOffer(id: string): Promise<CatalogImportResult> {
+    return this.request(
+      'POST',
+      `/admin/catalog/offers/${safePathSegment(id, 'OFFER_ID')}/import`,
+      undefined,
+      {},
+    );
+  }
+  async getCatalogSupplierHealth(supplierId: CatalogSupplierId): Promise<CatalogSupplierHealth> {
+    if (supplierId !== 'sumistore' && supplierId !== 'canboso')
+      throw new AdminServerApiError('INVALID_SUPPLIER_ID', 400, null);
+    return this.get(`/admin/catalog/suppliers/${supplierId}/health`);
+  }
+  async syncCatalogSupplier(supplierId: CatalogSupplierId): Promise<CatalogSupplierSyncResult> {
+    if (supplierId !== 'sumistore' && supplierId !== 'canboso')
+      throw new AdminServerApiError('INVALID_SUPPLIER_ID', 400, null);
+    return this.request(
+      'POST',
+      `/admin/catalog/suppliers/${supplierId}/sync`,
+      undefined,
+      {},
+      30000,
+    );
   }
   async getCatalogProducts(input: CatalogProductQuery = {}): Promise<CatalogProductPage> {
     return this.get(`/admin/catalog/products${queryString(input)}`);
   }
-  async getCatalogProductStats(): Promise<CatalogProductStatsDto> {
-    return this.get('/admin/catalog/products/stats');
+  async getCatalogProductStats(input: CatalogScopeQuery = {}): Promise<CatalogProductStatsDto> {
+    return this.get(`/admin/catalog/products/stats${queryString(input)}`);
   }
   async getCatalogProduct(id: string): Promise<CatalogProductDto> {
     return this.get(`/admin/catalog/products/${safePathSegment(id, 'PRODUCT_ID')}`);
