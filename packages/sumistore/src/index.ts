@@ -358,9 +358,21 @@ export * from './schema.js';
 export * from './purchase.js';
 export * from './availability.js';
 export * from './core/supplier.types.js';
+export type {
+  SupplierMoney,
+  SupplierOfferSnapshot,
+  SupplierWallet,
+  SupplierOrderMetadata,
+} from './core/supplier.contracts.js';
 export * from './core/supplier.errors.js';
 export * from './core/supplier.registry.js';
 export * from './sumistore.adapter.js';
+export * from './canboso/canboso.types.js';
+export * from './canboso/canboso.errors.js';
+export * from './canboso/canboso.client.js';
+export * from './canboso/canboso.schema.js';
+export * from './canboso/canboso.contract.js';
+export * from './canboso/canboso.adapter.js';
 export async function purchaseDisabled(_request: SupplierPurchaseRequest): Promise<never> {
   throw new Error('SUPPLIER_PURCHASE_NOT_CONFIGURED');
 }

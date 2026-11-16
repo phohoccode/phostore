@@ -4,12 +4,14 @@ import {
   createSupplierAdapter,
   SupplierRegistry,
   SumistoreSupplierAdapter,
+  createCanbosoSupplierAdapter,
   LEGACY_SUPPLIER_ID,
 } from '@sumistore/sumistore';
 import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
 import { ProductWebsiteImages } from './website-image.js';
 import { SupabaseProductImageStorage } from './website-image-storage.js';
+import { CanbosoDatabaseQuota, CanbosoReadService } from './canboso-read.js';
 
 export function createCatalogRuntime(
   input: NodeJS.ProcessEnv = process.env,
@@ -30,6 +32,18 @@ export function createCatalogRuntime(
   let sync: CatalogSync | undefined;
   let supplierClient: ReturnType<typeof createSupplierAdapter> | undefined;
   const supplierRegistry = new SupplierRegistry();
+  const canbosoReadAdapter = createCanbosoSupplierAdapter({
+    buyerKey: env.CANBOSO_BUYER_API_KEY,
+    readOnlyEnabled: env.CANBOSO_READ_ONLY_ENABLED,
+    quotaStore: new CanbosoDatabaseQuota(pool),
+    log: entry => console.info(JSON.stringify({ service: 'supplier-read', ...entry })),
+  });
+  supplierRegistry.register(canbosoReadAdapter);
+  const canbosoRead = new CanbosoReadService(
+    pool,
+    supplierRegistry,
+    canbosoReadAdapter.client.configured,
+  );
   let syncDisabledReason: string | null = null;
   try {
     supplierClient = createSupplierAdapter(input);
@@ -57,6 +71,8 @@ export function createCatalogRuntime(
     sync,
     supplierClient,
     supplierRegistry,
+    canbosoReadAdapter,
+    canbosoRead,
     syncDisabledReason,
     async close() {
       await sync?.close();

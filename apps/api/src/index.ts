@@ -72,6 +72,7 @@ const app = createApi({
   catalog: catalog
     ? { repository: catalog.repository, sync: catalog.sync, images: catalog.images }
     : undefined,
+  ...(catalog?.canbosoRead ? { canbosoRead: catalog.canbosoRead } : {}),
   ...(catalog
     ? {
         verifyAdmin: createSupabaseAdminVerifier({

@@ -4,6 +4,9 @@ import type {
   CatalogCategory,
   ProductQuery,
   PartnerPurchaseProvider,
+  SupplierOfferSnapshot,
+  SupplierWallet,
+  SupplierOrderMetadata,
 } from './supplier.contracts.js';
 
 export type SupplierId = 'sumistore' | 'canboso' | (string & {});
@@ -32,4 +35,10 @@ export type RegisteredSupplierAdapter = Readonly<{
   getBalance(signal?: AbortSignal): Promise<number>;
   getOrderHistory?(): Promise<readonly unknown[]>;
   purchaseProvider?: PartnerPurchaseProvider;
+  getOffers?(signal?: AbortSignal): Promise<readonly SupplierOfferSnapshot[]>;
+  getWallet?(signal?: AbortSignal): Promise<SupplierWallet>;
+  getSupplierOrders?(
+    orderCode?: string,
+    signal?: AbortSignal,
+  ): Promise<readonly SupplierOrderMetadata[]>;
 }>;

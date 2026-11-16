@@ -1,0 +1,282 @@
+import test, { after, before } from 'node:test';
+import assert from 'node:assert/strict';
+import { isolatedTestDatabase } from '@sumistore/database';
+import {
+  CanbosoError,
+  SupplierRegistry,
+  SUPPLIER_CONTRACT_VERSION,
+  type RegisteredSupplierAdapter,
+  type SupplierOfferSnapshot,
+} from '@sumistore/sumistore';
+import { CanbosoDatabaseQuota, CanbosoReadService, SupplierReadError } from './canboso-read.js';
+
+let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
+before(async () => {
+  db = await isolatedTestDatabase();
+});
+after(async () => {
+  await db?.close();
+});
+
+const offer = (externalId: string): SupplierOfferSnapshot => ({
+  supplierId: 'canboso',
+  externalId,
+  title: `CanBoSo ${externalId}`,
+  description: 'read-only fixture',
+  productType: 'account',
+  price: { amount: '1.25', currency: 'USD' },
+  stockCount: null,
+  stockStatus: 'UNKNOWN',
+  metadata: {},
+});
+
+function harness(source: {
+  offers:
+    | readonly SupplierOfferSnapshot[]
+    | (() => readonly SupplierOfferSnapshot[])
+    | (() => Promise<readonly SupplierOfferSnapshot[]>);
+}) {
+  const adapter: RegisteredSupplierAdapter = {
+    contractVersion: SUPPLIER_CONTRACT_VERSION,
+    id: 'canboso',
+    status: 'enabled',
+    capabilities: {
+      pagination: false,
+      stockSemantics: 'unknown',
+      productTypes: ['account'],
+      fulfillment: 'unknown',
+      orderLookup: 'supported',
+      idempotency: 'unverified',
+      currency: 'multi',
+      retryAfter: true,
+    },
+    getProducts: async () => ({ products: [], page: 1, limit: 1, total: 0 }),
+    getBalance: async () => 0,
+    getOffers: async () =>
+      typeof source.offers === 'function' ? await source.offers() : source.offers,
+  };
+  return new CanbosoReadService(db.pool, new SupplierRegistry().register(adapter), true);
+}
+
+async function ageProducts() {
+  await db.pool.query(
+    "UPDATE supplier_read_state SET fetched_at=clock_timestamp()-interval '2 minutes', last_attempt_at=clock_timestamp()-interval '2 minutes', error_code=NULL WHERE supplier_id='canboso' AND endpoint='products'",
+  );
+}
+
+async function clearCanboso() {
+  await db.pool.query("DELETE FROM supplier_offers WHERE supplier_id='canboso'");
+  await db.pool.query("DELETE FROM supplier_read_state WHERE supplier_id='canboso'");
+}
+
+test('CanBoSo product refresh commits atomically and retains the previous snapshot on a batch failure', async () => {
+  await clearCanboso();
+  let current: readonly SupplierOfferSnapshot[] = [offer('stable')];
+  const service = harness({ offers: () => current });
+  await service.refresh('products');
+  await ageProducts();
+
+  const malformed = Array.from({ length: 100 }, (_, index) => offer(`batch-${index}`));
+  current = [
+    ...malformed,
+    { ...offer('ignored'), externalId: null } as unknown as SupplierOfferSnapshot,
+  ];
+  await assert.rejects(
+    service.refresh('products'),
+    (error: unknown) => error instanceof SupplierReadError && error.code === 'CANBOSO_READ_FAILED',
+  );
+
+  assert.deepEqual(
+    (
+      await db.pool.query(
+        "SELECT external_product_id FROM supplier_offers WHERE supplier_id='canboso' ORDER BY external_product_id",
+      )
+    ).rows.map((row) => row.external_product_id),
+    ['stable'],
+  );
+  const snapshot = await service.snapshot('products');
+  assert.equal(snapshot.is_stale, true);
+  assert.equal(snapshot.error_code, 'CANBOSO_READ_FAILED');
+  assert.deepEqual(snapshot.data, { items: [offer('stable')], total: 1, page: 1, limit: 50 });
+});
+
+test('CanBoSo timeout keeps offers and marks the durable read snapshot stale', async () => {
+  await clearCanboso();
+  let fail = false;
+  const service = harness({
+    offers: async () => {
+      if (fail) throw new CanbosoError('TIMEOUT_UNKNOWN');
+      return [offer('timeout-stable')];
+    },
+  });
+  await service.refresh('products');
+  await ageProducts();
+  fail = true;
+  await assert.rejects(service.refresh('products'), /CANBOSO_TIMEOUT_UNKNOWN/);
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT count(*)::int AS n FROM supplier_offers WHERE supplier_id='canboso' AND external_product_id='timeout-stable'",
+      )
+    ).rows[0]!.n,
+    1,
+  );
+  const snapshot = await service.snapshot('products');
+  assert.equal(snapshot.is_stale, true);
+  assert.equal(snapshot.error_code, 'CANBOSO_TIMEOUT_UNKNOWN');
+});
+
+test('CanBoSo offer upsert remains idempotent across service instances', async () => {
+  await clearCanboso();
+  const source = { offers: [offer('durable-id')] };
+  const first = harness(source);
+  const second = harness(source);
+  await first.refresh('products');
+  await ageProducts();
+  await second.refresh('products');
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT count(*)::int AS n FROM supplier_offers WHERE supplier_id='canboso' AND external_product_id='durable-id'",
+      )
+    ).rows[0]!.n,
+    1,
+  );
+});
+
+test('CanBoSo cooldown and advisory lease coalesce refreshes across service instances', async () => {
+  await clearCanboso();
+  let release!: () => void,
+    started!: () => void,
+    calls = 0;
+  const ready = new Promise<void>((resolve) => {
+    started = resolve;
+  });
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const source = {
+    offers: async () => {
+      calls++;
+      started();
+      await wait;
+      return [offer('coalesced')];
+    },
+  };
+  const a = harness(source),
+    b = harness(source);
+  const first = a.refresh('products'),
+    same = a.refresh('products');
+  await ready;
+  try {
+    await assert.rejects(b.refresh('products'), /CANBOSO_REFRESH_IN_PROGRESS/);
+  } finally {
+    release();
+  }
+  assert.deepEqual(await first, await same);
+  await b.refresh('products');
+  assert.equal(calls, 1, 'fresh DB snapshot must suppress a new vendor GET after restart');
+});
+
+test('CanBoSo never publishes a colliding source ID or overwrites SumiStore catalog overrides', async () => {
+  await clearCanboso();
+  const product = (
+    await db.pool.query(
+      "INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active) VALUES('collision','SumiStore',1000,4,'IN_STOCK',true) RETURNING id",
+    )
+  ).rows[0]!.id;
+  const store = (
+    await db.pool.query(
+      "INSERT INTO store_products(supplier_product_id,display_name,display_description,sale_price_vnd) VALUES($1,'Admin title','Admin text',2500) RETURNING id",
+      [product],
+    )
+  ).rows[0]!.id;
+  const before = (await db.pool.query('SELECT * FROM store_products WHERE id=$1', [store])).rows[0];
+  const counts = (
+    await db.pool.query(
+      'SELECT (SELECT count(*) FROM store_products) store_count,(SELECT count(*) FROM orders) order_count,(SELECT count(*) FROM fulfillments) fulfillment_count',
+    )
+  ).rows[0];
+  await harness({ offers: [offer('collision')] }).refresh('products');
+  assert.deepEqual(
+    (await db.pool.query('SELECT * FROM store_products WHERE id=$1', [store])).rows[0],
+    before,
+  );
+  assert.deepEqual(
+    (
+      await db.pool.query(
+        'SELECT (SELECT count(*) FROM store_products) store_count,(SELECT count(*) FROM orders) order_count,(SELECT count(*) FROM fulfillments) fulfillment_count',
+      )
+    ).rows[0],
+    counts,
+  );
+  const rows = (
+    await db.pool.query(
+      "SELECT supplier_id,enabled,store_product_id FROM supplier_offers WHERE external_product_id='collision' ORDER BY supplier_id",
+    )
+  ).rows;
+  assert.deepEqual(rows, [
+    { supplier_id: 'canboso', enabled: false, store_product_id: null },
+    { supplier_id: 'sumistore', enabled: true, store_product_id: store },
+  ]);
+});
+
+test('CanBoSo wallet snapshots stay isolated and become explicitly NOT_CONFIGURED after disable', async () => {
+  await clearCanboso();
+  const wallet = {
+    supplierId: 'canboso',
+    money: { amount: '18.259259123456789123', currency: 'USD' },
+    updatedAt: null,
+  };
+  await db.pool.query(
+    "INSERT INTO supplier_read_state(supplier_id,endpoint,data,fetched_at) VALUES('canboso','balance',$1,clock_timestamp()),('sumistore','balance',$2,clock_timestamp())",
+    [
+      JSON.stringify(wallet),
+      JSON.stringify({
+        supplierId: 'sumistore',
+        money: { amount: '99', currency: 'VND' },
+        updatedAt: null,
+      }),
+    ],
+  );
+  const disabled = new CanbosoReadService(db.pool, new SupplierRegistry(), false);
+  const result = await disabled.snapshot('balance');
+  assert.equal(result.is_stale, true);
+  assert.equal(result.error_code, 'CANBOSO_NOT_CONFIGURED');
+  assert.deepEqual(result.data, wallet);
+  await assert.rejects(disabled.refresh('balance'), /CANBOSO_NOT_CONFIGURED/);
+});
+
+test('CanBoSo database quota persists 429 penalties and serializes concurrent reservations', async () => {
+  const a = new CanbosoDatabaseQuota(db.pool),
+    b = new CanbosoDatabaseQuota(db.pool);
+  await db.pool.query(
+    "UPDATE supplier_read_quota SET next_request_at='-infinity',blocked_until='-infinity' WHERE supplier_id='canboso'",
+  );
+  const signal = AbortSignal.timeout(10000),
+    starts: number[] = [];
+  await Promise.all(
+    [a, b].map(async (quota) => {
+      await quota.reserve(signal);
+      starts.push(Date.now());
+    }),
+  );
+  starts.sort((x, y) => x - y);
+  assert.ok(
+    starts[1]! - starts[0]! >= 2100,
+    'the persisted reservation must pace separate runtime clients',
+  );
+  await a.penalize(300000);
+  await assert.rejects(
+    b.reserve(signal),
+    (e: unknown) =>
+      e instanceof CanbosoError &&
+      e.canbosoCode === 'RATE_LIMITED' &&
+      (e.retryAfterMs ?? 0) > 290000,
+  );
+  await a.penalize(1000);
+  await assert.rejects(
+    b.reserve(signal),
+    (e: unknown) => e instanceof CanbosoError && (e.retryAfterMs ?? 0) > 290000,
+  );
+});

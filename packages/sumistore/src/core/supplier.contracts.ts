@@ -12,7 +12,7 @@ export type CatalogProduct = {
   description: string | null;
   categoryId: string | null;
   categoryName: string | null;
-  costVnd: number;
+  costVnd: number | null;
   stockCount: number | null;
   stockStatus: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNKNOWN';
   active: boolean;
@@ -30,6 +30,36 @@ export interface CatalogSource {
   categories(signal?: AbortSignal): Promise<CatalogCategory[]>;
   balance(signal?: AbortSignal): Promise<number>;
 }
+/** Decimal amounts are canonical strings in the supplied currency, never converted implicitly. */
+export type SupplierMoney = Readonly<{ amount: string; currency: string }>;
+export type SupplierOfferSnapshot = Readonly<{
+  supplierId: string;
+  externalId: string;
+  title: string;
+  description: string | null;
+  productType: string;
+  price: SupplierMoney;
+  stockCount: number | null;
+  stockStatus: 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNKNOWN';
+  metadata: Readonly<Record<string, unknown>>;
+}>;
+export type SupplierWallet = Readonly<{
+  supplierId: string;
+  money: SupplierMoney;
+  updatedAt: string | null;
+}>;
+export type SupplierOrderMetadata = Readonly<{
+  supplierId: string;
+  supplierOrderId: string | null;
+  productName: string | null;
+  status: 'completed' | 'paid' | 'processing' | 'failed' | 'unknown';
+  quantity: number | null;
+  amountVnd: string | null;
+  amountUsd: string | null;
+  createdAt: string | null;
+  paidAt: string | null;
+  deliveredAt: string | null;
+}>;
 export type SupplierPurchaseRequest = { productId: string; quantity: number; partnerRef: string };
 export type PurchaseInput = SupplierPurchaseRequest & { unitCostVnd: number };
 export type PurchaseResult =

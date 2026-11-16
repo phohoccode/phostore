@@ -1,0 +1,226 @@
+import type { Pool } from 'pg';
+import { setTimeout as delay } from 'node:timers/promises';
+import {
+  CanbosoError,
+  type CanbosoEndpoint,
+  type CanbosoQuotaStore,
+  SupplierRegistry,
+  type SupplierOfferSnapshot,
+  type SupplierWallet,
+  type SupplierOrderMetadata,
+} from '@sumistore/sumistore';
+
+export class SupplierReadError extends Error {
+  constructor(
+    readonly code: string,
+    readonly httpStatus = 503,
+  ) {
+    super(code);
+  }
+}
+/** Shared source-IP/key budget across runtime replicas using the canonical runtime pool. */
+export class CanbosoDatabaseQuota implements CanbosoQuotaStore {
+  constructor(private readonly pool: Pool) {}
+  async reserve(signal: AbortSignal): Promise<void> {
+    for (let tries = 0; tries < 3; tries++) {
+      signal.throwIfAborted();
+      const c = await this.pool.connect();
+      let wait = 0;
+      try {
+        await c.query('BEGIN');
+        const result = await c.query(`SELECT CASE WHEN isfinite(blocked_until)
+            THEN extract(epoch FROM (blocked_until-clock_timestamp()))*1000 ELSE 0 END blocked,
+          CASE WHEN isfinite(next_request_at)
+            THEN extract(epoch FROM (next_request_at-clock_timestamp()))*1000 ELSE 0 END wait
+          FROM supplier_read_quota WHERE supplier_id='canboso' FOR UPDATE`);
+        const row = result.rows[0];
+        if (!row) throw new SupplierReadError('CANBOSO_SCHEMA_NOT_READY');
+        if (Number(row.blocked) > 0)
+          throw new CanbosoError('RATE_LIMITED', undefined, 429, Number(row.blocked));
+        wait = Math.max(0, Number(row.wait));
+        if (!wait)
+          await c.query(
+            "UPDATE supplier_read_quota SET next_request_at=clock_timestamp()+interval '2200 milliseconds' WHERE supplier_id='canboso'",
+          );
+        await c.query('COMMIT');
+      } catch (e) {
+        await c.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally {
+        c.release();
+      }
+      if (!wait) return;
+      if (wait > 10000) throw new CanbosoError('RATE_LIMITED', undefined, 429, wait);
+      await delay(Math.ceil(wait), undefined, { signal });
+    }
+    throw new CanbosoError('RATE_LIMITED', undefined, 429, 2200);
+  }
+  async penalize(retryAfterMs: number): Promise<void> {
+    await this.pool.query(
+      "UPDATE supplier_read_quota SET blocked_until=GREATEST(blocked_until,clock_timestamp()+make_interval(secs=>$1)) WHERE supplier_id='canboso'",
+      [Math.ceil(retryAfterMs / 1000)],
+    );
+  }
+}
+export type SupplierReadPage = {
+  items: readonly (SupplierOfferSnapshot | SupplierOrderMetadata)[];
+  total: number;
+  page: number;
+  limit: number;
+};
+export type SupplierReadSnapshot = {
+  supplier_id: 'canboso';
+  fetched_at: string | null;
+  is_stale: boolean;
+  error_code: string | null;
+  data: SupplierWallet | SupplierReadPage;
+};
+export class CanbosoReadService {
+  private readonly pending = new Map<CanbosoEndpoint, Promise<SupplierReadSnapshot>>();
+  constructor(
+    private readonly pool: Pool,
+    private readonly registry: SupplierRegistry,
+    private readonly configured: boolean,
+  ) {}
+  async snapshot(endpoint: CanbosoEndpoint, page = 1, limit = 50): Promise<SupplierReadSnapshot> {
+    const row = (
+      await this.pool.query(
+        "SELECT data,fetched_at,error_code FROM supplier_read_state WHERE supplier_id='canboso' AND endpoint=$1",
+        [endpoint],
+      )
+    ).rows[0];
+    if (!row?.fetched_at)
+      throw new SupplierReadError(
+        this.configured ? 'CANBOSO_SNAPSHOT_NOT_AVAILABLE' : 'CANBOSO_NOT_CONFIGURED',
+      );
+    const fetchedAt = new Date(row.fetched_at).toISOString();
+    const stale =
+      !!row.error_code || !this.configured || Date.now() - new Date(fetchedAt).getTime() > 60000;
+    if ((endpoint === 'products' || endpoint === 'orders') && !Array.isArray(row.data))
+      throw new SupplierReadError('CANBOSO_SNAPSHOT_INVALID');
+    if (
+      endpoint === 'balance' &&
+      (!row.data || typeof row.data !== 'object' || Array.isArray(row.data))
+    )
+      throw new SupplierReadError('CANBOSO_SNAPSHOT_INVALID');
+    const data: SupplierReadSnapshot['data'] =
+      endpoint === 'products' || endpoint === 'orders'
+        ? {
+            items: (row.data as SupplierReadPage['items']).slice((page - 1) * limit, page * limit),
+            total: (row.data as SupplierReadPage['items']).length,
+            page,
+            limit,
+          }
+        : (row.data as SupplierWallet);
+    return {
+      supplier_id: 'canboso',
+      fetched_at: fetchedAt,
+      is_stale: stale,
+      error_code: row.error_code ?? (this.configured ? null : 'CANBOSO_NOT_CONFIGURED'),
+      data,
+    };
+  }
+  refresh(endpoint: CanbosoEndpoint): Promise<SupplierReadSnapshot> {
+    const task = this.pending.get(endpoint);
+    if (task) return task;
+    const current = this.refreshOnce(endpoint).finally(() => this.pending.delete(endpoint));
+    this.pending.set(endpoint, current);
+    return current;
+  }
+  private async refreshOnce(endpoint: CanbosoEndpoint): Promise<SupplierReadSnapshot> {
+    if (!this.configured) throw new SupplierReadError('CANBOSO_NOT_CONFIGURED');
+    const c = await this.pool.connect();
+    let locked = false;
+    try {
+      locked =
+        (
+          await c.query(
+            'SELECT pg_try_advisory_lock(73100060,hashtext(current_schema()||$1)) locked',
+            [endpoint],
+          )
+        ).rows[0]?.locked === true;
+      if (!locked) throw new SupplierReadError('CANBOSO_REFRESH_IN_PROGRESS', 409);
+      const previous = (
+        await c.query(
+          "SELECT fetched_at,last_attempt_at,error_code FROM supplier_read_state WHERE supplier_id='canboso' AND endpoint=$1",
+          [endpoint],
+        )
+      ).rows[0];
+      if (
+        previous?.fetched_at &&
+        !previous.error_code &&
+        Date.now() - new Date(previous.fetched_at).getTime() < 60000
+      )
+        return this.snapshot(endpoint);
+      if (
+        previous?.last_attempt_at &&
+        Date.now() - new Date(previous.last_attempt_at).getTime() < 60000
+      )
+        throw new SupplierReadError('CANBOSO_REFRESH_COOLDOWN', 429);
+      await c.query(
+        `INSERT INTO supplier_read_state(supplier_id,endpoint,last_attempt_at) VALUES('canboso',$1,clock_timestamp())
+        ON CONFLICT(supplier_id,endpoint) DO UPDATE SET last_attempt_at=clock_timestamp()`,
+        [endpoint],
+      );
+      try {
+        const data =
+          endpoint === 'products'
+            ? await this.registry.offers('canboso')
+            : endpoint === 'balance'
+              ? await this.registry.wallet('canboso')
+              : await this.registry.supplierOrders('canboso');
+        await c.query('BEGIN');
+        if (endpoint === 'products') {
+          const offers = data as readonly SupplierOfferSnapshot[];
+          // Entire response is validated before BEGIN; batches commit together. Missing offers are retained.
+          for (let offset = 0; offset < offers.length; offset += 100) {
+            await c.query(
+              `INSERT INTO supplier_offers(supplier_id,external_product_id,enabled,title,description,product_type,
+              price_amount,price_currency,stock_count,stock_status,metadata,last_synced_at)
+              SELECT 'canboso',x->>'externalId',false,x->>'title',x->>'description',x->>'productType',
+                (x->'price'->>'amount')::numeric,x->'price'->>'currency',(x->>'stockCount')::int,x->>'stockStatus',x->'metadata',clock_timestamp()
+              FROM jsonb_array_elements($1::jsonb) x
+              ON CONFLICT(supplier_id,external_product_id) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,
+                product_type=EXCLUDED.product_type,price_amount=EXCLUDED.price_amount,price_currency=EXCLUDED.price_currency,
+                stock_count=EXCLUDED.stock_count,stock_status=EXCLUDED.stock_status,metadata=EXCLUDED.metadata,last_synced_at=EXCLUDED.last_synced_at`,
+              [JSON.stringify(offers.slice(offset, offset + 100))],
+            );
+          }
+        }
+        await c.query(
+          "UPDATE supplier_read_state SET data=$2::jsonb,fetched_at=clock_timestamp(),error_code=NULL WHERE supplier_id='canboso' AND endpoint=$1",
+          [endpoint, JSON.stringify(data)],
+        );
+        await c.query('COMMIT');
+      } catch (e) {
+        await c.query('ROLLBACK').catch(() => {});
+        const code = e instanceof CanbosoError ? `CANBOSO_${e.canbosoCode}` : 'CANBOSO_READ_FAILED';
+        await c.query(
+          "UPDATE supplier_read_state SET error_code=$2 WHERE supplier_id='canboso' AND endpoint=$1",
+          [endpoint, code],
+        );
+        throw new SupplierReadError(
+          code,
+          e instanceof CanbosoError && e.canbosoCode === 'RATE_LIMITED' ? 429 : 503,
+        );
+      }
+      return this.snapshot(endpoint);
+    } finally {
+      let discard = false;
+      if (locked) {
+        try {
+          discard =
+            (
+              await c.query(
+                'SELECT pg_advisory_unlock(73100060,hashtext(current_schema()||$1)) unlocked',
+                [endpoint],
+              )
+            ).rows[0]?.unlocked !== true;
+        } catch {
+          discard = true;
+        }
+      }
+      c.release(discard);
+    }
+  }
+}

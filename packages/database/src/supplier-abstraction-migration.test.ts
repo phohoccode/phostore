@@ -4,7 +4,7 @@ import { isolatedTestDatabase } from './testing.js';
 import { readFile } from 'node:fs/promises';
 
 test('0048 creates explicit supplier namespace and idempotent SumiStore backfill', async () => {
-  const db = await isolatedTestDatabase();
+  const db = await isolatedTestDatabase({ throughMigration: '0048_supplier_abstraction.sql' });
   try {
     const first = await db.pool.query("SELECT id,status FROM suppliers WHERE id='sumistore'");
     assert.deepEqual(first.rows[0], { id: 'sumistore', status: 'ENABLED' });

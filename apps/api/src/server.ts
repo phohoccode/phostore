@@ -30,6 +30,8 @@ import { registerBotContentRoutes, type BotContentService } from './bot-content-
 import type { AdminReadRepository } from './admin-read-model.js';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 import type { OrderResolutionService } from './order-resolution.js';
+import { registerCanbosoReadRoutes } from './canboso-routes.js';
+import type { CanbosoReadService } from '@sumistore/catalog';
 import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
 import {
   createCustomerDashboard,
@@ -67,6 +69,7 @@ export type ApiOptions = {
   /** Reuse the canonical runtime pool; the API must not silently create a second DB target. */
   databasePool?: Pick<Pool, 'query' | 'connect'>;
   customerDashboard?: CustomerDashboard;
+  canbosoRead?: CanbosoReadService;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -357,6 +360,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
         request.adminIdentity = identity;
       });
       if (options.catalog) registerCatalogRoutes(admin, options.catalog);
+      if (options.canbosoRead) admin.register(async scope => registerCanbosoReadRoutes(scope, options.canbosoRead!));
       if (options.payments)
         admin.register(async (scope) => registerPaymentRoutes(scope, options.payments!));
       if (options.fulfillment)

@@ -65,4 +65,19 @@ export class SupplierRegistry {
       throw new SupplierError(id, 'unsupported', `${id}_order_history_not_supported`);
     return adapter.getOrderHistory();
   }
+  offers(id: SupplierId, signal?: AbortSignal) {
+    const adapter = this.require(id);
+    if (!adapter.getOffers) throw new SupplierError(id, 'unsupported');
+    return adapter.getOffers(signal);
+  }
+  wallet(id: SupplierId, signal?: AbortSignal) {
+    const adapter = this.require(id);
+    if (!adapter.getWallet) throw new SupplierError(id, 'unsupported');
+    return adapter.getWallet(signal);
+  }
+  supplierOrders(id: SupplierId, orderCode?: string, signal?: AbortSignal) {
+    const adapter = this.require(id);
+    if (!adapter.getSupplierOrders) throw new SupplierError(id, 'unsupported');
+    return adapter.getSupplierOrders(orderCode, signal);
+  }
 }
