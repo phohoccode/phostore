@@ -791,16 +791,16 @@ export function ProductPriceDrawer({
                         </div>
 
                         {!showDeleteConfirm ? (
-                          <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <div className="flex items-center justify-between gap-2 pt-0.5 sm:flex-row flex-col">
                             <span className="text-[11px] text-slate-400">
                               JPG, PNG, WebP · Tối đa 5 MB
                             </span>
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 sm:w-auto w-full">
                               <button
                                 type="button"
                                 disabled={isUploadingImage || isDeletingImage}
                                 onClick={() => fileInputRef.current?.click()}
-                                className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                                className="px-2.5 flex-1 whitespace-nowrap justify-center py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors flex items-center gap-1.5"
                               >
                                 <UploadCloud className="w-3.5 h-3.5 text-slate-500" />
                                 Thay ảnh
@@ -809,7 +809,7 @@ export function ProductPriceDrawer({
                                 type="button"
                                 disabled={isUploadingImage || isDeletingImage}
                                 onClick={() => setShowDeleteConfirm(true)}
-                                className="px-2.5 py-1.5 rounded-xl border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                                className="px-2.5 flex-1 whitespace-nowrap justify-center py-1.5 rounded-xl border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 transition-colors flex items-center gap-1.5"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 Xóa ảnh
@@ -819,7 +819,7 @@ export function ProductPriceDrawer({
                         ) : (
                           <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs flex items-center justify-between gap-2">
                             <span className="text-rose-800 font-medium text-[11px]">
-                              Xác nhận gỡ ảnh này khỏi Website?
+                              Xác nhận gỡ ảnh này?
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
                               <button
