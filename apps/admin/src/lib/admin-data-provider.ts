@@ -54,8 +54,11 @@ export {
   AdminSupplierConsentMissingError,
   AdminBackendUnavailableError,
 } from './admin-errors';
-import { AdminApiError, AdminBackendUnavailableError } from './admin-errors';
+import { AdminApiError } from './admin-errors';
 import { errorFromResponse } from './admin-feedback';
+import { AdminQueryClient } from './admin-query-client';
+
+export { AdminQueryClient } from './admin-query-client';
 
 /* -------------------------------------------------------------------------- */
 /*                               SHARED SCHEMAS                               */
@@ -257,71 +260,10 @@ export interface AdminDataProvider {
 /* -------------------------------------------------------------------------- */
 
 export class LiveAdminDataProvider implements AdminDataProvider {
-  private basePath = '/api/admin';
-  private csrfToken: string | null = null;
+  private readonly client: AdminQueryClient;
 
   constructor(csrfToken?: string | null) {
-    this.csrfToken = csrfToken || null;
-  }
-
-  private async fetchApi<T>(subPath: string, options: RequestInit = {}): Promise<T> {
-    const headers = new Headers(options.headers || {});
-    if (!headers.has('content-type') && !(options.body instanceof Blob)) headers.set('content-type', 'application/json');
-    headers.set('accept', 'application/json');
-
-    // Attach CSRF token on mutation requests (POST / PATCH / PUT / DELETE)
-    if (
-      this.csrfToken &&
-      options.method &&
-      ['POST', 'PATCH', 'PUT', 'DELETE'].includes(options.method.toUpperCase())
-    ) {
-      headers.set('x-csrf-token', this.csrfToken);
-    }
-
-    const requestController = new AbortController();
-    let timedOut = false;
-    const timeoutHandle = setTimeout(() => {
-      timedOut = true;
-      requestController.abort();
-    }, 30_000);
-    const abortRequest = () => requestController.abort();
-    options.signal?.addEventListener('abort', abortRequest, { once: true });
-    if (options.signal?.aborted) abortRequest();
-    let res: Response;
-    let bodyText: string;
-    try {
-      res = await fetch(`${this.basePath}/${subPath}`, {
-        ...options,
-        signal: requestController.signal,
-        credentials: 'same-origin',
-        headers,
-        cache: 'no-store',
-      });
-      bodyText = await res.text();
-    } catch (err: unknown) {
-      if (timedOut) throw errorFromResponse(new DOMException('Request timed out', 'TimeoutError'), 0);
-      if (err instanceof Error && err.name === 'AbortError') {
-        throw err;
-      }
-      throw errorFromResponse(err, 0);
-    } finally {
-      clearTimeout(timeoutHandle);
-      options.signal?.removeEventListener('abort', abortRequest);
-    }
-
-    let json: any = null;
-    try {
-      json = bodyText ? JSON.parse(bodyText) : null;
-    } catch {
-      // Non-json response
-    }
-
-    if (!res.ok || json?.error)
-      throw errorFromResponse(json, res.status, res.headers.get('x-request-id') ?? undefined);
-    if (!json || typeof json !== 'object')
-      throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
-
-    return json?.data !== undefined ? (json.data as T) : (json as T);
+    this.client = new AdminQueryClient({ csrfToken });
   }
 
   // Catalog
@@ -332,7 +274,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     const query = queryOrOptions && 'supplierId' in queryOrOptions ? queryOrOptions : undefined;
     const requestOptions = options ?? (queryOrOptions as RequestOptions | undefined);
     const suffix = query?.supplierId ? `?supplierId=${encodeURIComponent(query.supplierId)}` : '';
-    return this.fetchApi<CatalogCategory[]>(`catalog/categories${suffix}`, { signal: requestOptions?.signal });
+    return this.client.request<CatalogCategory[]>(`catalog/categories${suffix}`, { signal: requestOptions?.signal });
   }
 
   async getCatalogProducts(
@@ -357,7 +299,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.supplierId) sp.set('supplierId', query.supplierId);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<CatalogProductPage>(`catalog/products${q}`, { signal: options?.signal });
+    return this.client.request<CatalogProductPage>(`catalog/products${q}`, { signal: options?.signal });
   }
 
   async getCatalogProductStats(queryOrOptions?: CatalogScopeQuery | RequestOptions, options?: RequestOptions): Promise<CatalogProductStatsDto> {
@@ -366,24 +308,24 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     const sp = new URLSearchParams();
     for (const key of ['supplierId', 'search', 'categoryId'] as const) if (query?.[key] !== undefined) sp.set(key, String(query[key]));
     const suffix = sp.toString() ? `?${sp}` : '';
-    return this.fetchApi<CatalogProductStatsDto>(`catalog/products/stats${suffix}`, { signal: requestOptions?.signal });
+    return this.client.request<CatalogProductStatsDto>(`catalog/products/stats${suffix}`, { signal: requestOptions?.signal });
   }
 
   async getCatalogOffers(query?: CatalogOfferQuery, options?: RequestOptions): Promise<CatalogSourceOfferPage> {
     const sp = new URLSearchParams();
     for (const key of ['supplierId', 'search', 'imported', 'page', 'limit'] as const) if (query?.[key] !== undefined) sp.set(key, String(query[key]));
     const suffix = sp.toString() ? `?${sp}` : '';
-    return this.fetchApi<CatalogSourceOfferPage>(`catalog/offers${suffix}`, { signal: options?.signal });
+    return this.client.request<CatalogSourceOfferPage>(`catalog/offers${suffix}`, { signal: options?.signal });
   }
   async getCatalogSupplierHealth(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierHealth> {
-    return this.fetchApi(`catalog/suppliers/${encodeURIComponent(supplierId)}/health`, { signal: options?.signal });
+    return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/health`, { signal: options?.signal });
   }
   async syncCatalogSupplier(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierSyncResult> {
-    return this.fetchApi(`catalog/suppliers/${encodeURIComponent(supplierId)}/sync`, { method: 'POST', body: '{}', signal: options?.signal });
+    return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/sync`, { method: 'POST', body: '{}', signal: options?.signal });
   }
 
   async getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto> {
-    return this.fetchApi<CatalogProductDto>(`catalog/products/${id}`, { signal: options?.signal });
+    return this.client.request<CatalogProductDto>(`catalog/products/${id}`, { signal: options?.signal });
   }
 
   async updateCatalogProduct(
@@ -391,7 +333,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     patch: CatalogProductPatch,
     options?: RequestOptions,
   ): Promise<CatalogProductDto> {
-    const product = await this.fetchApi<CatalogProductDto>(`catalog/products/${id}`, {
+    const product = await this.client.request<CatalogProductDto>(`catalog/products/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
       signal: options?.signal,
@@ -403,11 +345,11 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto> {
-    return this.fetchApi<CatalogWalletDto>('supplier/wallet', { signal: options?.signal });
+    return this.client.request<CatalogWalletDto>('supplier/wallet', { signal: options?.signal });
   }
 
   async uploadCatalogProductImage(id: string, version: number, file: Blob, options?: RequestOptions): Promise<CatalogProductImageDto> {
-    const data = await this.fetchApi<CatalogProductImageDto>(`catalog/products/${encodeURIComponent(id)}/website-image`, {
+    const data = await this.client.request<CatalogProductImageDto>(`catalog/products/${encodeURIComponent(id)}/website-image`, {
       method: 'PUT',
       headers: { 'content-type': file.type || 'application/octet-stream', 'if-match': `"${version}"` },
       body: file,
@@ -418,14 +360,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async removeCatalogProductImage(id: string, version: number, options?: RequestOptions): Promise<CatalogProductImageDto> {
-    const data = await this.fetchApi<CatalogProductImageDto>(`catalog/products/${encodeURIComponent(id)}/website-image`, {
+    const data = await this.client.request<CatalogProductImageDto>(`catalog/products/${encodeURIComponent(id)}/website-image`, {
       method: 'DELETE', headers: { 'if-match': `"${version}"` }, signal: options?.signal,
     });
     catalogProductsQueryCache.clear();
     return data;
   }
   async refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto> {
-    return this.fetchApi<CatalogWalletDto>('supplier/wallet/refresh', {
+    return this.client.request<CatalogWalletDto>('supplier/wallet/refresh', {
       method: 'POST',
       body: '{}',
       signal: options?.signal,
@@ -437,11 +379,11 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
     const qs = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi(`suppliers/canboso/products${qs}`, { signal: options?.signal });
+    return this.client.request(`suppliers/canboso/products${qs}`, { signal: options?.signal });
   }
 
   async getCanbosoBalance(options?: RequestOptions): Promise<CanbosoWalletResponse> {
-    const response = await this.fetchApi<CanbosoWalletResponse>('suppliers/canboso/balance', {
+    const response = await this.client.request<CanbosoWalletResponse>('suppliers/canboso/balance', {
       signal: options?.signal,
     });
     if (!isCanbosoWalletResponse(response))
@@ -454,13 +396,13 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
     const qs = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi(`suppliers/canboso/orders${qs}`, { signal: options?.signal });
+    return this.client.request(`suppliers/canboso/orders${qs}`, { signal: options?.signal });
   }
 
   async refreshCanboso(endpoint: 'balance', options?: RequestOptions): Promise<CanbosoWalletResponse>;
   async refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
   async refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<import('@sumistore/contracts').CanbosoReadResponse> {
-    const response = await this.fetchApi<import('@sumistore/contracts').CanbosoReadResponse>('suppliers/canboso/refresh', {
+    const response = await this.client.request<import('@sumistore/contracts').CanbosoReadResponse>('suppliers/canboso/refresh', {
       method: 'POST',
       body: JSON.stringify({ endpoint }),
       signal: options?.signal,
@@ -471,17 +413,17 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto> {
-    return this.fetchApi<CatalogSyncRunDto>(`catalog/sync-runs/${id}`, { signal: options?.signal });
+    return this.client.request<CatalogSyncRunDto>(`catalog/sync-runs/${id}`, { signal: options?.signal });
   }
   async getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]> {
-    return this.fetchApi<CatalogSyncRunDto[]>('catalog/sync-runs', { signal: options?.signal });
+    return this.client.request<CatalogSyncRunDto[]>('catalog/sync-runs', { signal: options?.signal });
   }
 
   async triggerCatalogSync(
     input: CatalogSyncInput,
     options?: RequestOptions,
   ): Promise<{ id: string; status: 'RUNNING' }> {
-    return this.fetchApi<{ id: string; status: 'RUNNING' }>('catalog/sync-runs', {
+    return this.client.request<{ id: string; status: 'RUNNING' }>('catalog/sync-runs', {
       method: 'POST',
       body: JSON.stringify(input),
       signal: options?.signal,
@@ -496,7 +438,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     lastSuccessfulSyncAt: string | null;
     latestRun?: CatalogSyncRunDto | null;
   }> {
-    return this.fetchApi<{
+    return this.client.request<{
       botHealth: string;
       supplierHealth: string;
       lastSuccessfulSyncAt: string | null;
@@ -520,19 +462,19 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.dateField) sp.set('dateField', query.dateField);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<PaymentPage>(`payments${q}`, { signal: options?.signal });
+    return this.client.request<PaymentPage>(`payments${q}`, { signal: options?.signal });
   }
 
   async getPayment(id: string, options?: RequestOptions): Promise<AdminPaymentDetail> {
-    return this.fetchApi<AdminPaymentDetail>(`payments/${id}`, { signal: options?.signal });
+    return this.client.request<AdminPaymentDetail>(`payments/${id}`, { signal: options?.signal });
   }
 
   async getPaymentSummary(options?: RequestOptions): Promise<PaymentMetrics> {
-    return this.fetchApi<PaymentMetrics>('payments/summary', { signal: options?.signal });
+    return this.client.request<PaymentMetrics>('payments/summary', { signal: options?.signal });
   }
 
   async getPaymentHealth(options?: RequestOptions): Promise<PaymentHealth> {
-    return this.fetchApi<PaymentHealth>('payments/health', { signal: options?.signal });
+    return this.client.request<PaymentHealth>('payments/health', { signal: options?.signal });
   }
 
   async getPaymentReconciliation(
@@ -548,7 +490,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.to) sp.set('to', query.to);
     if (query?.dateField) sp.set('dateField', query.dateField);
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<PaymentPage>(`payments/reconciliation${q}`, { signal: options?.signal });
+    return this.client.request<PaymentPage>(`payments/reconciliation${q}`, { signal: options?.signal });
   }
 
   // Fulfillment
@@ -564,19 +506,19 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.channel) sp.set('channel', query.channel);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<FulfillmentPage>(`fulfillment${q}`, { signal: options?.signal });
+    return this.client.request<FulfillmentPage>(`fulfillment${q}`, { signal: options?.signal });
   }
 
   async getFulfillment(id: string, options?: RequestOptions): Promise<FulfillmentDetail> {
-    return this.fetchApi<FulfillmentDetail>(`fulfillment/${id}`, { signal: options?.signal });
+    return this.client.request<FulfillmentDetail>(`fulfillment/${id}`, { signal: options?.signal });
   }
 
   async getFulfillmentHealth(options?: RequestOptions): Promise<FulfillmentHealth> {
-    return this.fetchApi<FulfillmentHealth>('fulfillment/health', { signal: options?.signal });
+    return this.client.request<FulfillmentHealth>('fulfillment/health', { signal: options?.signal });
   }
 
   async getFulfillmentMetrics(options?: RequestOptions): Promise<FulfillmentMetrics> {
-    return this.fetchApi<FulfillmentMetrics>('fulfillment/metrics', { signal: options?.signal });
+    return this.client.request<FulfillmentMetrics>('fulfillment/metrics', { signal: options?.signal });
   }
 
   async getFulfillmentReconciliation(
@@ -589,7 +531,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.search?.trim()) sp.set('search', query.search.trim());
     if (query?.channel) sp.set('channel', query.channel);
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<FulfillmentPage>(`fulfillment/reconciliation${q}`, {
+    return this.client.request<FulfillmentPage>(`fulfillment/reconciliation${q}`, {
       signal: options?.signal,
     });
   }
@@ -598,7 +540,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     id: string,
     options?: RequestOptions,
   ): Promise<{ review: boolean }> {
-    return this.fetchApi<{ review: boolean }>(`fulfillment/${encodeURIComponent(id)}/manual-review`, {
+    return this.client.request<{ review: boolean }>(`fulfillment/${encodeURIComponent(id)}/manual-review`, {
       method: 'POST',
       body: JSON.stringify({}),
       signal: options?.signal,
@@ -609,7 +551,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     id: string,
     options?: RequestOptions,
   ): Promise<{ queued: boolean }> {
-    return this.fetchApi<{ queued: boolean }>(`fulfillment/${encodeURIComponent(id)}/retry-delivery`, {
+    return this.client.request<{ queued: boolean }>(`fulfillment/${encodeURIComponent(id)}/retry-delivery`, {
       method: 'POST',
       body: JSON.stringify({}),
       signal: options?.signal,
@@ -647,11 +589,11 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
     const exactQuery = new URLSearchParams(sp);
     if (query?.publicCode) exactQuery.set('publicCode', query.publicCode);
-    return this.fetchApi<AdminOrderPage>(`orders${exactQuery.size ? `?${exactQuery}` : ''}`, { signal: options?.signal });
+    return this.client.request<AdminOrderPage>(`orders${exactQuery.size ? `?${exactQuery}` : ''}`, { signal: options?.signal });
   }
 
   async getOrder(id: string, options?: RequestOptions): Promise<AdminOrderDetail> {
-    return this.fetchApi<AdminOrderDetail>(`orders/${id}`, { signal: options?.signal });
+    return this.client.request<AdminOrderDetail>(`orders/${id}`, { signal: options?.signal });
   }
 
   // Order Resolutions (P17)
@@ -667,14 +609,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.channel) sp.set('channel', query.channel);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>(
+    return this.client.request<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>(
       `order-resolutions${q}`,
       { signal: options?.signal },
     );
   }
 
   async getOrderResolution(id: string, options?: RequestOptions): Promise<AdminOrderResolutionDto> {
-    return this.fetchApi<AdminOrderResolutionDto>(`order-resolutions/${encodeURIComponent(id)}`, {
+    return this.client.request<AdminOrderResolutionDto>(`order-resolutions/${encodeURIComponent(id)}`, {
       signal: options?.signal,
     });
   }
@@ -685,7 +627,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     input: RefundAdminActionInput & { revision: number },
     options?: RequestOptions,
   ): Promise<AdminOrderResolutionDto> {
-    return this.fetchApi<AdminOrderResolutionDto>(
+    return this.client.request<AdminOrderResolutionDto>(
       `order-resolutions/${encodeURIComponent(id)}/${encodeURIComponent(action)}`,
       {
         method: 'POST',
@@ -716,16 +658,16 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.channel) sp.set('channel', query.channel);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.fetchApi<AdminCustomerPage>(`customers${q}`, { signal: options?.signal });
+    return this.client.request<AdminCustomerPage>(`customers${q}`, { signal: options?.signal });
   }
 
   async getCustomer(id: string, options?: RequestOptions): Promise<AdminCustomerDetail> {
-    return this.fetchApi<AdminCustomerDetail>(`customers/${id}`, { signal: options?.signal });
+    return this.client.request<AdminCustomerDetail>(`customers/${id}`, { signal: options?.signal });
   }
 
   // Overview & Badges ()
   async getBadges(options?: RequestOptions): Promise<AdminBadgesDto> {
-    const dto = await this.fetchApi<unknown>('badges', { signal: options?.signal });
+    const dto = await this.client.request<unknown>('badges', { signal: options?.signal });
     if (!isValidAdminBadgesDto(dto)) {
       throw new AdminApiError(
         'Không thể đọc số liệu thông báo điều hướng.',
@@ -746,7 +688,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       : (queryOrOptions as RequestOptions | undefined);
     const sp = new URLSearchParams({ range });
     if (query?.channel) sp.set('channel', query.channel);
-    return this.fetchApi(`overview/revenue-timeline?${sp.toString()}`, { signal: options?.signal });
+    return this.client.request(`overview/revenue-timeline?${sp.toString()}`, { signal: options?.signal });
   }
   async getOverview(
     query?: { from?: string; to?: string },
@@ -757,7 +699,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.to) sp.set('to', query.to);
     const q = sp.toString() ? `?${sp.toString()}` : '';
 
-    const dto = await this.fetchApi<AdminOverviewDto>(`overview${q}`, { signal: options?.signal });
+    const dto = await this.client.request<AdminOverviewDto>(`overview${q}`, { signal: options?.signal });
     const counts = [
       dto.orders?.total,
       dto.orders?.paid,
@@ -802,13 +744,13 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   // Settings ()
   async getSettings(options?: RequestOptions): Promise<AdminSettingsDto> {
-    return this.fetchApi<AdminSettingsDto>('settings', { signal: options?.signal });
+    return this.client.request<AdminSettingsDto>('settings', { signal: options?.signal });
   }
   async updateSettings(
     patch: AdminSettingsPatch,
     options?: RequestOptions,
   ): Promise<AdminSettingsDto> {
-    const settings = await this.fetchApi<AdminSettingsDto>('settings', {
+    const settings = await this.client.request<AdminSettingsDto>('settings', {
       method: 'PATCH',
       body: JSON.stringify(patch),
       signal: options?.signal,
@@ -819,14 +761,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   // Bot Content & Commands (P12)
   async getBotContent(options?: RequestOptions): Promise<BotContentDto> {
-    return this.fetchApi<BotContentDto>('bot-content', { signal: options?.signal });
+    return this.client.request<BotContentDto>('bot-content', { signal: options?.signal });
   }
 
   async updateBotContent(
     patch: BotContentPatch,
     options?: RequestOptions,
   ): Promise<BotContentDto> {
-    return this.fetchApi<BotContentDto>('bot-content', {
+    return this.client.request<BotContentDto>('bot-content', {
       method: 'PATCH',
       body: JSON.stringify(patch),
       signal: options?.signal,
@@ -837,7 +779,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     reset: BotContentReset,
     options?: RequestOptions,
   ): Promise<BotContentDto> {
-    return this.fetchApi<BotContentDto>('bot-content/reset', {
+    return this.client.request<BotContentDto>('bot-content/reset', {
       method: 'POST',
       body: JSON.stringify(reset),
       signal: options?.signal,
@@ -848,7 +790,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     preview: BotContentPreview,
     options?: RequestOptions,
   ): Promise<{ example: true; label: string; parseMode: 'plain_text'; text: string }> {
-    return this.fetchApi<{ example: true; label: string; parseMode: 'plain_text'; text: string }>(
+    return this.client.request<{ example: true; label: string; parseMode: 'plain_text'; text: string }>(
       'bot-content/preview',
       {
         method: 'POST',
@@ -859,14 +801,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getBotCommands(options?: RequestOptions): Promise<BotCommandsDto> {
-    return this.fetchApi<BotCommandsDto>('bot-commands', { signal: options?.signal });
+    return this.client.request<BotCommandsDto>('bot-commands', { signal: options?.signal });
   }
 
   async syncBotCommands(
     input: { revision: number },
     options?: RequestOptions,
   ): Promise<BotCommandsDto> {
-    return this.fetchApi<BotCommandsDto>('bot-commands/sync', {
+    return this.client.request<BotCommandsDto>('bot-commands/sync', {
       method: 'POST',
       body: JSON.stringify(input),
       signal: options?.signal,
