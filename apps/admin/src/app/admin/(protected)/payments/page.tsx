@@ -28,7 +28,13 @@ import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminPayment, PaymentState } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
-import { useListQuery, useListUrlSync } from '@/lib/use-list-query';
+import {
+  parsePositiveInt,
+  useAdminListController,
+  serializeOperationsListUrl,
+  validAdminChannel,
+  ADMIN_CHANNELS,
+} from '@/lib/admin-list-controller';
 import { friendlyError } from '@/lib/admin-feedback';
 import { usePaymentsData, type PaymentChannel } from '@/lib/use-payments-data';
 import { useDetailRequest } from '@/lib/use-detail-request';
@@ -46,14 +52,6 @@ const VALID_PAYMENT_FILTERS = new Set<string>([
   'PAYMENT_REVIEW',
   'FAILED',
 ]);
-const VALID_CHANNELS = new Set(['ALL', 'TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']);
-
-function parsePositiveInt(raw: string | null, fallback = 1): number {
-  if (!raw) return fallback;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 ? n : fallback;
-}
-
 function PaymentsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -70,7 +68,7 @@ function PaymentsContent() {
   const pageParam = parsePositiveInt(searchParams.get('page'), 1);
   const orderParam = searchParams.get('order')?.trim() || '';
   const rawChannel = searchParams.get('channel') ?? 'ALL';
-  const channelParam = (VALID_CHANNELS.has(rawChannel) ? rawChannel : 'ALL') as PaymentChannel;
+  const channelParam = validAdminChannel(rawChannel, ADMIN_CHANNELS, 'ALL') as PaymentChannel;
 
   const {
     search: searchQuery,
@@ -80,15 +78,32 @@ function PaymentsContent() {
     setPage: setCurrentPage,
     filters,
     setFilter,
-    restore,
-  } = useListQuery<{
+  } = useAdminListController<{
     activeTab: 'all' | 'reconciliation';
     statusFilter: PaymentState | 'ALL';
     channelFilter: PaymentChannel;
-  }>(searchParam || orderParam, pageParam, {
-    activeTab: tabParam,
-    statusFilter: statusParam,
-    channelFilter: channelParam,
+  }>({
+    initial: {
+      search: searchParam || orderParam,
+      page: pageParam,
+      filters: {
+        activeTab: tabParam,
+        statusFilter: statusParam,
+        channelFilter: channelParam,
+      },
+    },
+    currentQuery: searchParams.toString(),
+    pathname: '/admin/payments',
+    replace: router.replace,
+    serialize: (state) =>
+      serializeOperationsListUrl({
+        activeTab: state.filters.activeTab,
+        statusFilter: state.filters.statusFilter,
+        channelFilter: state.filters.channelFilter,
+        search: state.debouncedSearch,
+        page: state.page,
+        order: orderParam,
+      }),
   });
   const { activeTab, statusFilter, channelFilter } = filters;
   const {
@@ -124,27 +139,6 @@ function PaymentsContent() {
     },
     [],
   );
-
-  const next = new URLSearchParams();
-  if (activeTab === 'reconciliation') next.set('tab', 'reconciliation');
-  if (activeTab === 'all' && statusFilter !== 'ALL') next.set('status', statusFilter);
-  if (channelFilter !== 'ALL') next.set('channel', channelFilter);
-  if (debouncedSearchQuery.trim()) next.set('search', debouncedSearchQuery.trim());
-  if (currentPage > 1) next.set('page', String(currentPage));
-  if (orderParam && debouncedSearchQuery.trim() === orderParam) next.set('order', orderParam);
-
-  useListUrlSync({
-    pathname: '/admin/payments',
-    currentQuery: searchParams.toString(),
-    nextQuery: next.toString(),
-    restore: () =>
-      restore(searchParam || orderParam, pageParam, {
-        activeTab: tabParam,
-        statusFilter: statusParam,
-        channelFilter: channelParam,
-      }),
-    replace: router.replace,
-  });
 
   const handleOpenDetail = useCallback(
     async (payment: AdminPayment) => {
@@ -338,7 +332,10 @@ function PaymentsContent() {
                 </div>
 
                 <span className="text-xs text-slate-500 font-medium dark:text-slate-400">
-                  Hiển thị: <strong className="text-slate-800 tabular-nums dark:text-slate-200">{totalCount}</strong>{' '}
+                  Hiển thị:{' '}
+                  <strong className="text-slate-800 tabular-nums dark:text-slate-200">
+                    {totalCount}
+                  </strong>{' '}
                   giao dịch
                 </span>
               </div>

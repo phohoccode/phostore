@@ -16,7 +16,13 @@ import { friendlyError } from '@/lib/admin-feedback';
 import { AdminOrder } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
-import { useListQuery, useListUrlSync } from '@/lib/use-list-query';
+import {
+  parsePositiveInt,
+  useAdminListController,
+  serializeOrdersListUrl,
+  validAdminChannel,
+  ADMIN_CHANNELS,
+} from '@/lib/admin-list-controller';
 import { useDetailRequest } from '@/lib/use-detail-request';
 import { orderView } from '@/lib/order-view';
 import { useOrderResolutionsData } from '@/lib/use-order-resolutions-data';
@@ -24,14 +30,7 @@ import { useOrdersData } from '@/lib/use-orders-data';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function parsePositiveInt(raw: string | null, fallback = 1): number {
-  if (!raw) return fallback;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 ? n : fallback;
-}
-
-const VALID_CHANNELS = ['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN'] as const;
-type ChannelFilterType = 'ALL' | (typeof VALID_CHANNELS)[number];
+type ChannelFilterType = (typeof ADMIN_CHANNELS)[number];
 
 function OrdersContent() {
   const router = useRouter();
@@ -41,8 +40,7 @@ function OrdersContent() {
   const searchParam = searchParams.get('search') || '';
   const statusParam = searchParams.get('status') || 'ALL';
   const channelParamRaw = searchParams.get('channel') || 'ALL';
-  const channelParam: ChannelFilterType =
-    VALID_CHANNELS.find((channel) => channel === channelParamRaw) ?? 'ALL';
+  const channelParam = validAdminChannel(channelParamRaw, ADMIN_CHANNELS, 'ALL');
   const dateFieldParam: 'createdAt' | 'paidAt' =
     searchParams.get('dateField') === 'paidAt' ? 'paidAt' : 'createdAt';
   const sortParam = searchParams.get('sort') === 'amountVnd' ? 'amountVnd' : 'createdAt';
@@ -69,8 +67,8 @@ function OrdersContent() {
   // --- TAB 1: ALL ORDERS ---
   const limit = 25;
 
-  const { search, setSearch, debouncedSearch, page, setPage, filters, setFilter, restore } =
-    useListQuery<{
+  const { search, setSearch, debouncedSearch, page, setPage, filters, setFilter } =
+    useAdminListController<{
       activeTab: 'orders' | 'resolutions';
       selectedStatus: string;
       selectedChannel: ChannelFilterType;
@@ -80,16 +78,41 @@ function OrdersContent() {
       selectedResolutionStatus: string;
       isOverdueOnly: boolean;
       resolutionPage: number;
-    }>(searchParam, pageParam, {
-      activeTab: tabParam,
-      selectedStatus: statusParam,
-      selectedChannel: channelParam,
-      dateField: dateFieldParam,
-      sortField: sortParam,
-      sortAsc: dirParam === 'asc',
-      selectedResolutionStatus: resolutionStatusParam,
-      isOverdueOnly: overdueParam,
-      resolutionPage: resolutionPageParam,
+    }>({
+      initial: {
+        search: searchParam,
+        page: pageParam,
+        filters: {
+          activeTab: tabParam,
+          selectedStatus: statusParam,
+          selectedChannel: channelParam,
+          dateField: dateFieldParam,
+          sortField: sortParam,
+          sortAsc: dirParam === 'asc',
+          selectedResolutionStatus: resolutionStatusParam,
+          isOverdueOnly: overdueParam,
+          resolutionPage: resolutionPageParam,
+        },
+      },
+      currentQuery: searchParams.toString(),
+      pathname: '/admin/orders',
+      replace: router.replace,
+      serialize: (state) =>
+        serializeOrdersListUrl({
+          activeTab: state.filters.activeTab,
+          search: state.debouncedSearch,
+          selectedStatus: state.filters.selectedStatus,
+          selectedChannel: state.filters.selectedChannel,
+          dateField: state.filters.dateField,
+          sortField: state.filters.sortField,
+          sortAsc: state.filters.sortAsc,
+          page: state.page,
+          selectedResolutionStatus: state.filters.selectedResolutionStatus,
+          isOverdueOnly: state.filters.isOverdueOnly,
+          resolutionPage: state.filters.resolutionPage,
+          order: orderParam,
+          orderId: orderIdParam,
+        }),
     });
   const {
     activeTab,
@@ -153,40 +176,6 @@ function OrdersContent() {
 
   const [selectedResolutionId, setSelectedResolutionId] = useState<string | null>(null);
   const [resolutionDrawerOpen, setResolutionDrawerOpen] = useState(false);
-
-  const next = new URLSearchParams();
-  if (activeTab === 'resolutions') next.set('tab', 'resolutions');
-  if (debouncedSearch.trim()) next.set('search', debouncedSearch.trim());
-  if (selectedStatus !== 'ALL') next.set('status', selectedStatus);
-  if (selectedChannel !== 'ALL') next.set('channel', selectedChannel);
-  if (dateField !== 'createdAt') next.set('dateField', dateField);
-  if (sortField !== 'createdAt') next.set('sort', sortField);
-  if (sortAsc) next.set('dir', 'asc');
-  if (page > 1) next.set('page', String(page));
-  if (selectedResolutionStatus !== 'ALL') next.set('resolutionStatus', selectedResolutionStatus);
-  if (isOverdueOnly) next.set('overdue', 'true');
-  if (resolutionPage > 1) next.set('resolutionPage', String(resolutionPage));
-  if (orderParam) next.set('order', orderParam);
-  if (orderIdParam) next.set('orderId', orderIdParam);
-
-  useListUrlSync({
-    pathname: '/admin/orders',
-    currentQuery: searchParams.toString(),
-    nextQuery: next.toString(),
-    restore: () =>
-      restore(searchParam, pageParam, {
-        activeTab: tabParam,
-        selectedStatus: statusParam,
-        selectedChannel: channelParam,
-        dateField: dateFieldParam,
-        sortField: sortParam,
-        sortAsc: dirParam === 'asc',
-        selectedResolutionStatus: resolutionStatusParam,
-        isOverdueOnly: overdueParam,
-        resolutionPage: resolutionPageParam,
-      }),
-    replace: router.replace,
-  });
 
   const handleTabChange = (tab: 'orders' | 'resolutions') => setFilter('activeTab', tab);
 
@@ -414,7 +403,9 @@ function OrdersContent() {
             {!isLoading && (
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
-                  activeTab === 'orders' ? 'bg-white/20 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                  activeTab === 'orders'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                 }`}
               >
                 {totalCount}
@@ -567,7 +558,9 @@ function OrdersContent() {
                       setFilter('resolutionPage', 1);
                     }}
                   />
-                  <span className="font-semibold text-rose-700 dark:text-rose-400">Chỉ đơn quá hạn 24h</span>
+                  <span className="font-semibold text-rose-700 dark:text-rose-400">
+                    Chỉ đơn quá hạn 24h
+                  </span>
                 </label>
               </div>
 

@@ -32,7 +32,13 @@ import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { fulfillmentView } from '@/lib/order-view';
 import { useFulfillmentData, type FulfillmentChannel } from '@/lib/use-fulfillment-data';
-import { useListQuery, useListUrlSync } from '@/lib/use-list-query';
+import {
+  parsePositiveInt,
+  useAdminListController,
+  serializeOperationsListUrl,
+  validAdminChannel,
+  ADMIN_CHANNELS,
+} from '@/lib/admin-list-controller';
 import { useDetailRequest } from '@/lib/use-detail-request';
 
 const VALID_FULFILLMENT_STATUSES = new Set<string>([
@@ -48,15 +54,8 @@ const VALID_FULFILLMENT_STATUSES = new Set<string>([
   'DELIVERY_FAILED',
   'DELIVERY_UNCERTAIN',
 ]);
-const VALID_CHANNELS = new Set(['ALL', 'TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']);
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function parsePositiveInt(raw: string | null, fallback = 1): number {
-  if (!raw) return fallback;
-  const n = Number(raw);
-  return Number.isInteger(n) && n >= 1 ? n : fallback;
-}
 
 function FulfillmentContent() {
   const router = useRouter();
@@ -73,7 +72,7 @@ function FulfillmentContent() {
   const searchParam = searchParams.get('search') ?? '';
   const pageParam = parsePositiveInt(searchParams.get('page'), 1);
   const rawChannel = searchParams.get('channel') ?? 'ALL';
-  const channelParam = (VALID_CHANNELS.has(rawChannel) ? rawChannel : 'ALL') as FulfillmentChannel;
+  const channelParam = validAdminChannel(rawChannel, ADMIN_CHANNELS, 'ALL') as FulfillmentChannel;
 
   const {
     search: searchQuery,
@@ -83,15 +82,33 @@ function FulfillmentContent() {
     setPage: setCurrentPage,
     filters,
     setFilter,
-    restore,
-  } = useListQuery<{
+  } = useAdminListController<{
     activeTab: 'all' | 'reconciliation';
     statusFilter: string;
     channelFilter: FulfillmentChannel;
-  }>(searchParam || orderParam, pageParam, {
-    activeTab: tabParam,
-    statusFilter: statusParam,
-    channelFilter: channelParam,
+  }>({
+    initial: {
+      search: searchParam || orderParam,
+      page: pageParam,
+      filters: {
+        activeTab: tabParam,
+        statusFilter: statusParam,
+        channelFilter: channelParam,
+      },
+    },
+    currentQuery: searchParams.toString(),
+    pathname: '/admin/fulfillment',
+    replace: router.replace,
+    serialize: (state) =>
+      serializeOperationsListUrl({
+        activeTab: state.filters.activeTab,
+        statusFilter: state.filters.statusFilter,
+        channelFilter: state.filters.channelFilter,
+        search: state.debouncedSearch,
+        page: state.page,
+        order: orderParam,
+        includeOrderId: orderIdParam,
+      }),
   });
   const { activeTab, statusFilter, channelFilter } = filters;
   const {
@@ -129,28 +146,6 @@ function FulfillmentContent() {
     },
     [],
   );
-
-  const next = new URLSearchParams();
-  if (activeTab === 'reconciliation') next.set('tab', 'reconciliation');
-  if (activeTab === 'all' && statusFilter !== 'ALL') next.set('status', statusFilter);
-  if (channelFilter !== 'ALL') next.set('channel', channelFilter);
-  if (debouncedSearchQuery.trim()) next.set('search', debouncedSearchQuery.trim());
-  if (currentPage > 1) next.set('page', String(currentPage));
-  if (orderParam && debouncedSearchQuery.trim() === orderParam) next.set('order', orderParam);
-  if (orderIdParam) next.set('orderId', orderIdParam);
-
-  useListUrlSync({
-    pathname: '/admin/fulfillment',
-    currentQuery: searchParams.toString(),
-    nextQuery: next.toString(),
-    restore: () =>
-      restore(searchParam || orderParam, pageParam, {
-        activeTab: tabParam,
-        statusFilter: statusParam,
-        channelFilter: channelParam,
-      }),
-    replace: router.replace,
-  });
 
   const loadDetailById = useCallback(
     async (orderId: string, optimisticRow?: FulfillmentUiRow) => {
@@ -407,8 +402,11 @@ function FulfillmentContent() {
                 </div>
 
                 <span className="text-xs text-slate-500 font-medium dark:text-slate-400">
-                  Tổng: <strong className="text-slate-800 tabular-nums dark:text-slate-200">{totalCount}</strong> bản
-                  ghi
+                  Tổng:{' '}
+                  <strong className="text-slate-800 tabular-nums dark:text-slate-200">
+                    {totalCount}
+                  </strong>{' '}
+                  bản ghi
                 </span>
               </div>
 
