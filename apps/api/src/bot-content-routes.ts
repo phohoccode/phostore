@@ -157,12 +157,10 @@ export function registerBotContentRoutes(app: FastifyInstance, service?: BotCont
   const preview = z.object({ key: z.string().max(100), value: z.string().max(3000) }).strict();
   app.setErrorHandler((error, request, reply) => {
     const known = error instanceof BotContentError;
-    return reply
-      .code(known ? error.status : 503)
-      .send({
-        error: { code: known ? error.code : 'BOT_CONTENT_UNAVAILABLE' },
-        requestId: request.id,
-      });
+    return reply.code(known ? error.status : 503).send({
+      error: { code: known ? error.code : 'BOT_CONTENT_UNAVAILABLE' },
+      requestId: request.id,
+    });
   });
   const ready = () => {
     if (!service) throw new BotContentError('BOT_CONTENT_UNAVAILABLE', 503);

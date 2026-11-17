@@ -157,12 +157,10 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     }
     if (!api.sync) throw new CatalogError('SUPPLIER_CONFIG_OR_CONSENT_MISSING', 503);
     const runId = await api.sync.start({ kind: 'FULL' }, request.adminIdentity!.subject);
-    return reply
-      .code(202)
-      .send({
-        data: { supplierId, mode: 'RUN', id: runId, status: 'RUNNING' },
-        requestId: request.id,
-      });
+    return reply.code(202).send({
+      data: { supplierId, mode: 'RUN', id: runId, status: 'RUNNING' },
+      requestId: request.id,
+    });
   });
   app.get('/catalog/products', async (request) => ({
     data: await (async () => {

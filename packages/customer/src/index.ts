@@ -385,10 +385,20 @@ export class CustomerRepository implements CustomerReadRepository {
     );
     return candidate ? String(candidate.id) : null;
   }
-  async checkoutSnapshot(t: string, lock = true): Promise<{
-    shopId: string; supplierProductId: string; title: string; version: number;
-    unitPriceVnd: number; costVnd: number; stockQty: number;
-    supplierId?: string; supplierOfferId?: string; productType?: string;
+  async checkoutSnapshot(
+    t: string,
+    lock = true,
+  ): Promise<{
+    shopId: string;
+    supplierProductId: string;
+    title: string;
+    version: number;
+    unitPriceVnd: number;
+    costVnd: number;
+    stockQty: number;
+    supplierId?: string;
+    supplierOfferId?: string;
+    productType?: string;
     purchaseRequirements?: import('@sumistore/contracts').PurchaseRequirements;
   } | null> {
     const canonicalId = /^[0-9a-f-]{36}$/i.test(t) ? t : null;
@@ -396,7 +406,12 @@ export class CustomerRepository implements CustomerReadRepository {
     // Resolve the opaque token using IDs only. Policy is re-evaluated below on
     // the current row (and under locks for checkout), never from a cached DTO.
     const candidates = canonicalId
-      ? (await this.pool.query('SELECT id,supplier_offer_id FROM store_products WHERE id=$1 AND sellable=true', [canonicalId])).rows
+      ? (
+          await this.pool.query(
+            'SELECT id,supplier_offer_id FROM store_products WHERE id=$1 AND sellable=true',
+            [canonicalId],
+          )
+        ).rows
       : (
           await this.pool.query(
             'SELECT id,supplier_offer_id FROM store_products WHERE sellable=true ORDER BY id LIMIT 10001',
@@ -407,25 +422,33 @@ export class CustomerRepository implements CustomerReadRepository {
       ? candidates[0]
       : candidates.find((r) => equal(t, token('p', String(r.id), this.options.callbackSecret)));
     if (!candidate) return null;
-    const native = candidate.supplier_offer_id ? (await this.pool.query(
-      `SELECT s.*,${titleApproved} AS title_approved,o.id AS offer_id,o.external_product_id,
+    const native = candidate.supplier_offer_id
+      ? (
+          await this.pool.query(
+            `SELECT s.*,${titleApproved} AS title_approved,o.id AS offer_id,o.external_product_id,
         o.product_type,o.metadata,o.price_amount AS cost_price_vnd,o.price_currency,
         o.stock_count AS stock_qty,o.stock_status,o.last_synced_at AS synced_at,
         (o.enabled AND sp.status='ENABLED' AND pc.enabled) AS supplier_active
        FROM store_products s JOIN supplier_offers o ON o.id=s.supplier_offer_id AND o.store_product_id=s.id
        JOIN suppliers sp ON sp.id=o.supplier_id JOIN canboso_purchase_control pc ON pc.singleton
        WHERE s.id=$1 AND o.supplier_id='canboso'${lock ? ' FOR UPDATE OF s,o' : ''}`,
-      [candidate.id],
-    )).rows[0] : undefined;
+            [candidate.id],
+          )
+        ).rows[0]
+      : undefined;
     if (native) {
       if (native.price_currency !== 'VND' || !this.can(native, !lock)) return null;
       return {
-        shopId: String(native.id), supplierProductId: String(native.external_product_id),
-        supplierId: 'canboso', supplierOfferId: String(native.offer_id),
+        shopId: String(native.id),
+        supplierProductId: String(native.external_product_id),
+        supplierId: 'canboso',
+        supplierOfferId: String(native.offer_id),
         productType: String(native.product_type || 'unknown'),
         purchaseRequirements: native.metadata?.purchaseRequirements || {},
-        title: String(native.display_name), version: Number(native.version),
-        unitPriceVnd: money(native.sale_price_vnd)!, costVnd: money(native.cost_price_vnd, true)!,
+        title: String(native.display_name),
+        version: Number(native.version),
+        unitPriceVnd: money(native.sale_price_vnd)!,
+        costVnd: money(native.cost_price_vnd, true)!,
         stockQty: Number(native.stock_qty),
       };
     }

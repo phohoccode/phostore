@@ -28,9 +28,11 @@ const orderQuery = pageQuery
     direction: z.enum(['asc', 'desc']).optional(),
   })
   .strict();
-const customerQuery = pageQuery.extend({
-  channel: z.enum(['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']).optional(),
-}).strict();
+const customerQuery = pageQuery
+  .extend({
+    channel: z.enum(['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']).optional(),
+  })
+  .strict();
 const overviewQuery = z.object({ from: date.optional(), to: date.optional() }).strict();
 const idQuery = z.object({ id: z.string().uuid() });
 
