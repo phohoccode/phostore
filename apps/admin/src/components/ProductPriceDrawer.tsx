@@ -6,8 +6,6 @@ import {
   TrendingUp,
   AlertTriangle,
   CheckCircle,
-  Info,
-  Sparkles,
   Lock,
   Tag,
   FileText,
@@ -22,30 +20,28 @@ import {
   Timer,
   Users,
 } from 'lucide-react';
-import { AdminProduct, ProductStatus } from '@/types/dashboard-view';
-import { friendlyError } from '@/lib/admin-feedback';
+import { AdminProduct } from '@/types/dashboard-view';
 import { useAdminDataProvider } from '@/lib/auth-context';
-import {
-  formatCurrencyVnd,
-  formatThousandSeparated,
-  parseNumberString,
-  formatDateTimeVi,
-} from '@/lib/formatters';
+import { formatCurrencyVnd, formatDateTimeVi } from '@/lib/formatters';
 import { SupplierStockBadge, SupplierBadge, ProductTypeBadge } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { Portal } from './Portal';
 import { useScrollLock } from '@/lib/scroll-lock';
-import { getCatalogPricingState, validateCatalogPriceInput } from '@/lib/catalog-pricing';
+import { getCatalogPricingState } from '@/lib/catalog-pricing';
 import type { ProductSaveInput } from './products/types';
+import { useProductPriceForm } from '@/lib/use-product-price-form';
+import { useProductPriceMutation } from '@/lib/use-product-price-mutation';
+import {
+  ProductPriceConflictPanel,
+  ProductPriceOnboardingPanel,
+  SupplierPriceWarningPanel,
+} from './product-price-panels';
 
 interface ProductPriceDrawerProps {
   product: AdminProduct | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (
-    productId: string,
-    data: ProductSaveInput,
-  ) => Promise<void> | void;
+  onSave: (productId: string, data: ProductSaveInput) => Promise<void> | void;
   isLoading?: boolean;
   isSaving?: boolean;
   conflictError?: string | null;
@@ -66,114 +62,58 @@ export function ProductPriceDrawer({
 }: ProductPriceDrawerProps) {
   const dataProvider = useAdminDataProvider();
 
-  // Form fields
-  const [priceInput, setPriceInput] = useState<string>('');
-  const [customTitle, setCustomTitle] = useState<string>('');
-  const [description, setDescription] = useState<string>('');
-  const [status, setStatus] = useState<ProductStatus>('DISABLED');
+  const form = useProductPriceForm(product);
+  const {
+    priceInput,
+    customTitle,
+    setCustomTitle,
+    description,
+    setDescription,
+    status,
+    setStatus,
+    currentNumericPrice,
+    currentVersion,
+    setCurrentVersion,
+    isDirty,
+    error,
+    titleError,
+    setTitleError,
+    handlePriceChange,
+    resetForm,
+  } = form;
 
-  // Initial state tracking for dirty check
-  const [initialState, setInitialState] = useState({
-    price: 0,
-    title: '',
-    description: '',
-    status: 'DISABLED' as ProductStatus,
-  });
-
-  // Version tracking (synced on image mutation or product prop change)
-  const [currentVersion, setCurrentVersion] = useState<number>(1);
-
-  // Website image states
-  const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isUploadingImage, setIsUploadingImage] = useState(false);
-  const [isDeletingImage, setIsDeletingImage] = useState(false);
-  const [imageError, setImageError] = useState<string | null>(null);
-  const [imageSuccess, setImageSuccess] = useState<string | null>(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const previewRef = React.useRef<string | null>(null);
-  const prevProductIdRef = React.useRef<string | null>(null);
-
-  // UI state
-  const [error, setError] = useState<string | null>(null);
-  const [titleError, setTitleError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const submitLock = React.useRef(false);
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
-  // Initialize form when product opens or product id changes
-  useEffect(() => {
-    if (product) {
-      const isDifferentProduct = prevProductIdRef.current !== product.id;
-      prevProductIdRef.current = product.id;
-
-      if (isDifferentProduct) {
-        const pPrice = product.salePriceVnd || 0;
-        const pTitle = product.customTitle || product.title || '';
-        const pDesc = product.description || '';
-        const pStatus: ProductStatus = product.isPublished ? 'ACTIVE' : 'DISABLED';
-
-        setPriceInput(pPrice > 0 ? formatThousandSeparated(pPrice) : '');
-        setCustomTitle(pTitle);
-        setDescription(pDesc);
-        setStatus(pStatus);
-
-        setInitialState({
-          price: pPrice,
-          title: pTitle,
-          description: pDesc,
-          status: pStatus,
-        });
-
-        setCurrentVersion(product.version || 1);
-        setCurrentImageUrl(product.websiteImageUrl || null);
-        if (previewRef.current) {
-          URL.revokeObjectURL(previewRef.current);
-          previewRef.current = null;
-        }
-        setPreviewUrl(null);
-        setImageError(null);
-        setImageSuccess(null);
-        setShowDeleteConfirm(false);
-        setIsDragging(false);
-
-        setError(null);
-        setTitleError(null);
-        setSubmitError(null);
-        setShowDiscardConfirm(false);
-      } else {
-        // Same product updated (e.g. version or image update)
-        if (product.version && product.version > currentVersion) {
-          setCurrentVersion(product.version);
-        }
-        if (product.websiteImageUrl !== undefined) {
-          setCurrentImageUrl(product.websiteImageUrl);
-        }
-      }
-    } else {
-      prevProductIdRef.current = null;
-    }
-  }, [product, currentVersion]);
-
-  // Clean up object URLs on unmount
-  useEffect(() => {
-    return () => {
-      if (previewRef.current) {
-        URL.revokeObjectURL(previewRef.current);
-        previewRef.current = null;
-      }
-    };
-  }, []);
-
-  // Dirty check: has the user made any modifications?
-  const currentNumericPrice = parseNumberString(priceInput);
-  const isDirty =
-    currentNumericPrice !== initialState.price ||
-    customTitle !== initialState.title ||
-    description !== initialState.description ||
-    status !== initialState.status;
+  const mutation = useProductPriceMutation({
+    product,
+    form,
+    currentVersion,
+    setCurrentVersion,
+    isSaving,
+    dataProvider,
+    onSave,
+    onImageUpdated,
+  });
+  const {
+    currentImageUrl,
+    previewUrl,
+    isUploadingImage,
+    isDeletingImage,
+    imageError,
+    setImageError,
+    imageSuccess,
+    setImageSuccess,
+    showDeleteConfirm,
+    setShowDeleteConfirm,
+    isDragging,
+    setIsDragging,
+    submitError,
+    fileInputRef,
+    handleFileSelect,
+    handleDeleteImage,
+    submit: handleSubmit,
+    setSubmitError,
+  } = mutation;
 
   // Handle request to close
   const handleRequestClose = React.useCallback(() => {
@@ -215,132 +155,6 @@ export function ProductPriceDrawer({
   const profitMargin = pricing.profit;
   const profitMarginPercent = pricing.marginPercent;
   const isLossMaking = pricing.isLossMaking;
-
-  const handlePriceChange = (raw: string) => {
-    // Only accept numeric digits
-    const cleaned = raw.replace(/\D/g, '');
-    if (!cleaned) {
-      setPriceInput('');
-      setError(null);
-      return;
-    }
-    const num = parseInt(cleaned, 10);
-    setPriceInput(formatThousandSeparated(num));
-
-    if (num <= 0) {
-      setError('Giá bán mục tiêu phải là số nguyên dương lớn hơn 0');
-    } else {
-      setError(null);
-    }
-  };
-
-  const handleFileSelect = async (file: File) => {
-    setImageError(null);
-    setImageSuccess(null);
-
-    // Validate format: JPG, PNG, WebP
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
-    const hasValidExt = /\.(jpe?g|png|webp)$/i.test(file.name);
-    if (!allowedTypes.includes(file.type) && !hasValidExt) {
-      setImageError('Chỉ chấp nhận ảnh định dạng JPG, PNG hoặc WebP.');
-      return;
-    }
-
-    // Validate size: max 5MB (5 * 1024 * 1024 bytes)
-    const maxBytes = 5 * 1024 * 1024;
-    if (file.size > maxBytes) {
-      setImageError('Dung lượng ảnh vượt quá 5 MB. Vui lòng chọn ảnh nhỏ hơn.');
-      return;
-    }
-
-    if (!product) return;
-
-    // Create local object URL for instant preview
-    if (previewRef.current) {
-      URL.revokeObjectURL(previewRef.current);
-    }
-    const objectUrl = URL.createObjectURL(file);
-    previewRef.current = objectUrl;
-    setPreviewUrl(objectUrl);
-
-    setIsUploadingImage(true);
-    try {
-      const res = await dataProvider.uploadCatalogProductImage(product.id, currentVersion, file);
-      setCurrentVersion(res.version);
-      setCurrentImageUrl(res.websiteImageUrl);
-      setImageSuccess('Đã cập nhật ảnh đại diện Website thành công.');
-      onImageUpdated?.(product.id, res.websiteImageUrl, res.version);
-    } catch (err: unknown) {
-      // Revert preview on failure so user knows it wasn't saved
-      if (previewRef.current) {
-        URL.revokeObjectURL(previewRef.current);
-        previewRef.current = null;
-      }
-      setPreviewUrl(null);
-      setImageError(friendlyError(err, 'generic') || 'Tải ảnh lên thất bại. Vui lòng thử lại.');
-    } finally {
-      setIsUploadingImage(false);
-    }
-  };
-
-  const handleDeleteImage = async () => {
-    if (!product || isDeletingImage) return;
-    setIsDeletingImage(true);
-    setImageError(null);
-    setImageSuccess(null);
-
-    try {
-      const res = await dataProvider.removeCatalogProductImage(product.id, currentVersion);
-      setCurrentVersion(res.version);
-      setCurrentImageUrl(null);
-      if (previewRef.current) {
-        URL.revokeObjectURL(previewRef.current);
-        previewRef.current = null;
-      }
-      setPreviewUrl(null);
-      setShowDeleteConfirm(false);
-      setImageSuccess('Đã gỡ ảnh đại diện khỏi Website.');
-      onImageUpdated?.(product.id, null, res.version);
-    } catch (err: unknown) {
-      setImageError(friendlyError(err, 'generic') || 'Gỡ ảnh thất bại. Vui lòng thử lại.');
-    } finally {
-      setIsDeletingImage(false);
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isSaving || submitLock.current) return;
-    setTitleError(null);
-    setSubmitError(null);
-    const validationError = validateCatalogPriceInput({
-      price: priceInput.trim() === '' ? null : currentNumericPrice,
-      title: customTitle,
-      status,
-    });
-    if (validationError) {
-      if (!customTitle.trim()) setTitleError(validationError);
-      else setError(validationError);
-      return;
-    }
-
-    const finalPrice = isValidNumber && currentNumericPrice > 0 ? currentNumericPrice : null;
-
-    submitLock.current = true;
-    try {
-      await onSave(product.id, {
-        salePriceVnd: finalPrice,
-        customTitle: customTitle.trim(),
-        description: description.trim(),
-        status,
-        version: currentVersion,
-      });
-    } catch (err: unknown) {
-      setSubmitError(friendlyError(err, 'productSave'));
-    } finally {
-      submitLock.current = false;
-    }
-  };
 
   return (
     <Portal>
@@ -394,22 +208,10 @@ export function ProductPriceDrawer({
                 <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
                   {/* Version 409 Conflict Banner */}
                   {conflictError && (
-                    <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 ring-1 ring-rose-200 dark:ring-rose-900/40 space-y-2 text-xs text-rose-950 dark:text-rose-200 animate-fade-in">
-                      <div className="flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-300">
-                        <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
-                        <span>Xung đột phiên bản dữ liệu</span>
-                      </div>
-                      <p className="text-rose-800 dark:text-rose-300 text-[11px] leading-relaxed">{conflictError}</p>
-                      {onRefetchLatest && (
-                        <button
-                          type="button"
-                          onClick={onRefetchLatest}
-                          className="mt-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-semibold text-[11px] transition-colors"
-                        >
-                          Tải bản mới nhất
-                        </button>
-                      )}
-                    </div>
+                    <ProductPriceConflictPanel
+                      error={conflictError}
+                      onRefetchLatest={onRefetchLatest}
+                    />
                   )}
 
                   {submitError && (
@@ -419,32 +221,10 @@ export function ProductPriceDrawer({
                   )}
 
                   {/* Onboarding State Banner for newly synced unpriced products */}
-                  {isUnpriced && (
-                    <div className="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/60 dark:ring-amber-900/40 space-y-1.5 text-xs text-amber-950 dark:text-amber-200">
-                      <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-300">
-                        <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                        <span>Sản phẩm mới đồng bộ — Chưa thiết lập giá</span>
-                      </div>
-                      <p className="text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed">
-                        Sản phẩm đang <strong>Tạm ẩn</strong>. Đặt giá hợp lệ rồi bật bán.
-                      </p>
-                    </div>
-                  )}
+                  {isUnpriced && <ProductPriceOnboardingPanel />}
 
                   {/* Supplier price increase warning if any */}
-                  {product.supplierPriceChangeNote && (
-                    <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-semibold">{product.supplierPriceChangeNote}</span>
-                        {product.marginWarning && (
-                          <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
-                            {product.marginWarning}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  <SupplierPriceWarningPanel product={product} />
 
                   {/* Supplier Cost Reference Box (Admin Only) */}
                   <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2">
@@ -461,7 +241,9 @@ export function ProductPriceDrawer({
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800 gap-2">
-                      <span className="text-slate-500 dark:text-slate-400">Tồn kho khả dụng từ nguồn:</span>
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Tồn kho khả dụng từ nguồn:
+                      </span>
                       <span className="font-semibold text-slate-700 dark:text-slate-300">
                         {product.availableStock !== null
                           ? `${product.availableStock} sản phẩm`
@@ -469,7 +251,9 @@ export function ProductPriceDrawer({
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800 gap-2">
-                      <span className="text-slate-500 dark:text-slate-400">Trạng thái nguồn hàng:</span>
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Trạng thái nguồn hàng:
+                      </span>
                       <SupplierStockBadge
                         stale={
                           product.warnings?.includes('SUPPLIER_DATA_STALE') ||
@@ -516,7 +300,9 @@ export function ProductPriceDrawer({
                     </div>
                     <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
                       <div>
-                        <span className="text-slate-400 dark:text-slate-500 text-[11px] block">Loại sản phẩm:</span>
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px] block">
+                          Loại sản phẩm:
+                        </span>
                         <div className="mt-0.5">
                           <ProductTypeBadge productType={product.productType} />
                         </div>
@@ -615,7 +401,9 @@ export function ProductPriceDrawer({
                         onChange={(e) => handlePriceChange(e.target.value)}
                         placeholder="Ví dụ: 290.000"
                         className={`w-full px-4 py-2.5 rounded-xl border text-base font-bold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors ${
-                          error ? 'border-rose-300 dark:border-rose-700 bg-rose-50/30 dark:bg-rose-950/30' : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
+                          error
+                            ? 'border-rose-300 dark:border-rose-700 bg-rose-50/30 dark:bg-rose-950/30'
+                            : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
                         }`}
                       />
                       <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 dark:text-slate-500">
@@ -646,7 +434,9 @@ export function ProductPriceDrawer({
 
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">Lợi nhuận gộp/đơn:</span>
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                          Lợi nhuận gộp/đơn:
+                        </span>
                         <div
                           className={`text-sm font-bold mt-0.5 ${
                             profitMargin !== null && profitMargin > 0
@@ -661,10 +451,14 @@ export function ProductPriceDrawer({
                       </div>
 
                       <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">Tỷ suất lợi nhuận:</span>
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                          Tỷ suất lợi nhuận:
+                        </span>
                         <div
                           className={`text-sm font-bold mt-0.5 ${
-                            Number(profitMarginPercent) > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-rose-600 dark:text-rose-400'
+                            Number(profitMarginPercent) > 0
+                              ? 'text-brand-700 dark:text-brand-400'
+                              : 'text-rose-600 dark:text-rose-400'
                           }`}
                         >
                           {profitMarginPercent === null
@@ -687,7 +481,9 @@ export function ProductPriceDrawer({
 
                   {/* Quick Price Suggestions based on Margin */}
                   <div className="space-y-1.5">
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">Gợi ý tỷ suất:</span>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">
+                      Gợi ý tỷ suất:
+                    </span>
                     <div className="flex flex-wrap gap-2">
                       {[15, 20, 25, 30].map((margin) => {
                         const targetPrice =
@@ -874,7 +670,9 @@ export function ProductPriceDrawer({
                           </div>
                           <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                             Kéo thả hoặc{' '}
-                            <span className="text-brand-600 dark:text-brand-400 hover:underline">chọn ảnh từ máy</span>
+                            <span className="text-brand-600 dark:text-brand-400 hover:underline">
+                              chọn ảnh từ máy
+                            </span>
                           </div>
                           <p className="text-[11px] text-slate-400 dark:text-slate-500">
                             Định dạng JPG, PNG hoặc WebP · Tối đa 5 MB
@@ -908,7 +706,11 @@ export function ProductPriceDrawer({
                       className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors"
                     />
                     {titleError && (
-                      <p id="product-title-error" role="alert" className="text-xs text-rose-600 dark:text-rose-400">
+                      <p
+                        id="product-title-error"
+                        role="alert"
+                        className="text-xs text-rose-600 dark:text-rose-400"
+                      >
                         {titleError}
                       </p>
                     )}
@@ -980,16 +782,7 @@ export function ProductPriceDrawer({
                       <button
                         type="button"
                         onClick={() => {
-                          setPriceInput(
-                            initialState.price > 0
-                              ? formatThousandSeparated(initialState.price)
-                              : '',
-                          );
-                          setCustomTitle(initialState.title);
-                          setDescription(initialState.description);
-                          setStatus(initialState.status);
-                          setError(null);
-                          setTitleError(null);
+                          resetForm();
                           setSubmitError(null);
                         }}
                         className="text-brand-700 dark:text-brand-400 hover:underline inline-flex items-center gap-1 font-medium"
@@ -1040,7 +833,9 @@ export function ProductPriceDrawer({
                     <AlertTriangle className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Hủy bỏ thay đổi chưa lưu?</h4>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      Hủy bỏ thay đổi chưa lưu?
+                    </h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       Các thông tin giá bán và mô tả bạn vừa chỉnh sửa sẽ bị hủy và không được lưu.
                       Bạn có chắc muốn đóng?
