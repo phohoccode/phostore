@@ -496,14 +496,14 @@ export function CustomerHeader() {
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 text-center border border-slate-200"
+                  className="rounded-xl min-h-[46px] inline-flex items-center justify-center px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 text-center border border-slate-200"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl bg-brand-500 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
+                  className="rounded-xl min-h-[46px] inline-flex items-center justify-center bg-brand-500 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
                 >
                   Tạo tài khoản mới
                 </Link>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   X,
@@ -36,19 +36,17 @@ import {
   deliveryRetryConfirmMessage,
 } from '@/lib/admin-display';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
-import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
-import { useNotifications } from '@/lib/notifications';
+import { useAdminAuth } from '@/lib/auth-context';
+import { useFulfillmentActions } from '@/lib/use-fulfillment-actions';
 import {
-  executeFulfillmentAction,
   getFulfillmentActionAvailability,
-  type FulfillmentActionKind,
 } from '@/lib/fulfillment-actions';
 
 interface FulfillmentDetailDrawerProps {
   fulfillment: FulfillmentUiRow | null;
   isOpen: boolean;
   onClose: () => void;
-  onFulfillmentUpdated?: (orderId: string) => void | Promise<void>;
+  onFulfillmentUpdated?: (orderId: string, refreshDetail: boolean) => void | Promise<void>;
   onRetryDetail?: (orderId: string) => void | Promise<void>;
 }
 
@@ -61,19 +59,10 @@ export function FulfillmentDetailDrawer({
 }: FulfillmentDetailDrawerProps) {
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
-  const [actionLoading, setActionLoading] = useState<FulfillmentActionKind | null>(null);
-  const [confirmAction, setConfirmAction] = useState<FulfillmentActionKind | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const copy = useAdminClipboard();
-  const dataProvider = useAdminDataProvider();
-  const { user, handleAuthError } = useAdminAuth();
-  const actionLock = useRef(false);
-  const notifications = useNotifications();
-
-  useEffect(() => {
-    setConfirmAction(null);
-    setActionError(null);
-  }, [fulfillment?.orderId, isOpen]);
+  const { user } = useAdminAuth();
+  const { actionLoading, confirmAction, setConfirmAction, actionError, runAction } =
+    useFulfillmentActions({ fulfillment, isOpen, onUpdated: onFulfillmentUpdated });
 
   if (!isOpen || !fulfillment) return null;
 
@@ -99,38 +88,6 @@ export function FulfillmentDetailDrawer({
     fulfillment.detailLoading || fulfillment.detailError ? null : fulfillment,
     user?.role,
   );
-
-  const runAction = async (kind: FulfillmentActionKind) => {
-    if (actionLock.current) return;
-    actionLock.current = true;
-    setActionLoading(kind);
-    setActionError(null);
-    try {
-      const result = await executeFulfillmentAction({
-        orderId: fulfillment.orderId,
-        action: kind,
-        userRole: user?.role,
-        subject: fulfillment,
-        dataProvider,
-        handleAuthError,
-        onSuccess: async () => {
-          setConfirmAction(null);
-          await onFulfillmentUpdated?.(fulfillment.orderId);
-        },
-        onAfterRefresh: async () => {
-          await onFulfillmentUpdated?.(fulfillment.orderId);
-        },
-        onNotifySuccess: (key) => notifications.success(key),
-        onNotifyError: (err, key) => notifications.error(err, key),
-      });
-      if (!result.ok && result.message) {
-        setActionError(result.message);
-      }
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
 
   const decisionMeta = fulfillment.decisionGuidance
     ? FULFILLMENT_DECISION_META[fulfillment.decisionGuidance]

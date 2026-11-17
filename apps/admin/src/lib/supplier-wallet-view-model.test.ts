@@ -6,6 +6,7 @@ import {
   toCanbosoWalletViewModel,
   supplierWalletView,
 } from './supplier-wallet';
+import { formatCurrencyVnd } from './formatters';
 
 test('toSumiStoreWalletViewModel handles standard, zero and custom threshold correctly', () => {
   const normalDto: CatalogWalletDto = {
@@ -178,6 +179,65 @@ test('toCanbosoWalletViewModel handles missing snapshot, auth error 503 and rate
   assert.equal(rateLimitVm.isRateLimited, true);
   assert.equal(rateLimitVm.statusLabel, 'Giới hạn tần suất');
   assert.equal(rateLimitVm.statusTone, 'warning');
+});
+
+test('toCanbosoWalletViewModel evaluates multi-currency low-balance threshold correctly', () => {
+  // Case 1: CanBoSo VND below default 100k threshold
+  const lowVndSnapshot: CanbosoWalletSnapshot = {
+    supplier_id: 'canboso',
+    fetched_at: '2026-11-16T12:00:00.000Z',
+    last_attempt_at: '2026-11-16T12:00:00.000Z',
+    is_stale: false,
+    error_code: null,
+    configured: true,
+    data: {
+      supplierId: 'canboso',
+      money: { amount: '45000', currency: 'VND' },
+      updatedAt: null,
+    },
+  };
+  const lowVndVm = toCanbosoWalletViewModel(lowVndSnapshot);
+  assert.equal(lowVndVm.statusLabel, 'Sắp hết tiền');
+  assert.equal(lowVndVm.statusTone, 'warning');
+  assert.equal(lowVndVm.threshold?.isBelowThreshold, true);
+  assert.equal(lowVndVm.threshold?.thresholdCurrency, 'VND');
+  assert.equal(lowVndVm.threshold?.formattedThreshold, formatCurrencyVnd(100000));
+
+  // Case 2: CanBoSo VND above threshold
+  const okVndSnapshot: CanbosoWalletSnapshot = {
+    ...lowVndSnapshot,
+    data: {
+      supplierId: 'canboso',
+      money: { amount: '500000', currency: 'VND' },
+      updatedAt: null,
+    },
+  };
+  const okVndVm = toCanbosoWalletViewModel(okVndSnapshot);
+  assert.equal(okVndVm.statusLabel, 'Hoạt động');
+  assert.equal(okVndVm.statusTone, 'success');
+  assert.equal(okVndVm.threshold?.isBelowThreshold, false);
+
+  // Case 3: CanBoSo USDT below default 5 USDT threshold
+  const lowUsdtSnapshot: CanbosoWalletSnapshot = {
+    ...lowVndSnapshot,
+    data: {
+      supplierId: 'canboso',
+      money: { amount: '2.50', currency: 'USDT' },
+      updatedAt: null,
+    },
+  };
+  const lowUsdtVm = toCanbosoWalletViewModel(lowUsdtSnapshot);
+  assert.equal(lowUsdtVm.statusLabel, 'Sắp hết tiền');
+  assert.equal(lowUsdtVm.statusTone, 'warning');
+  assert.equal(lowUsdtVm.threshold?.isBelowThreshold, true);
+  assert.equal(lowUsdtVm.threshold?.thresholdCurrency, 'USDT');
+  assert.equal(lowUsdtVm.threshold?.formattedThreshold, '5 USDT');
+
+  // Case 4: Custom threshold options
+  const customVm = toCanbosoWalletViewModel(okVndSnapshot, null, { thresholdVnd: 1_000_000 });
+  assert.equal(customVm.threshold?.isBelowThreshold, true);
+  assert.equal(customVm.threshold?.formattedThreshold, formatCurrencyVnd(1_000_000));
+  assert.equal(customVm.statusLabel, 'Sắp hết tiền');
 });
 
 test('supplierWalletView legacy projection maintains contract compatibility', () => {

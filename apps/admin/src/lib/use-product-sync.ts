@@ -116,13 +116,19 @@ export function useProductSync(options: {
     return () => controller.abort();
   }, [ready, refreshHealth, supplierFilter]);
 
-  // Cleanup on unmount
+  // Changing supplier starts a new scope; old completions must not release its locks.
   useEffect(() => {
+    setIsSyncing(false);
+    setCheckingStockId(null);
+    syncStartingRef.current = false;
     return () => {
       syncAbortRef.current?.abort();
       stockAbortRef.current?.abort();
+      syncAbortRef.current = null;
+      stockAbortRef.current = null;
+      healthSeqRef.current += 1;
     };
-  }, []);
+  }, [supplierFilter]);
 
   const latestRefreshRef = useRef({ fetchProducts, refreshProductStats, refreshHealth });
   latestRefreshRef.current = { fetchProducts, refreshProductStats, refreshHealth };
@@ -152,12 +158,14 @@ export function useProductSync(options: {
         suppliers,
         health: supplierHealthMap,
         signal: controller.signal,
-        onProgress: (id, run) =>
+        onProgress: (id, run) => {
+          if (controller.signal.aborted) return;
           setSyncInfo((prev) => ({
             ...prev,
             status: 'running',
             message: `${id === 'canboso' ? 'CanBoSo' : 'SumiStore'}: Trang ${run.pages}, ${run.productsSeen} sản phẩm.`,
-          })),
+          }));
+        },
       });
       controller.signal.throwIfAborted();
       const succeeded = results.filter((r) => r.ok);
@@ -198,9 +206,11 @@ export function useProductSync(options: {
         notifications.error(error, 'catalogSync', toastId);
       }
     } finally {
-      syncStartingRef.current = false;
-      syncAbortRef.current = null;
-      if (!controller.signal.aborted) setIsSyncing(false);
+      if (syncAbortRef.current === controller) {
+        syncStartingRef.current = false;
+        syncAbortRef.current = null;
+        if (!controller.signal.aborted) setIsSyncing(false);
+      }
     }
   };
 
@@ -242,8 +252,10 @@ export function useProductSync(options: {
       if (!controller.signal.aborted && !handleAuthError(error))
         notifications.error(error, 'stockCheck');
     } finally {
-      stockAbortRef.current = null;
-      if (!controller.signal.aborted) setCheckingStockId(null);
+      if (stockAbortRef.current === controller) {
+        stockAbortRef.current = null;
+        if (!controller.signal.aborted) setCheckingStockId(null);
+      }
     }
   };
 

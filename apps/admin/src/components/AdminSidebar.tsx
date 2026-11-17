@@ -101,7 +101,6 @@ export function AdminSidebar({
       href: '/admin/wallet',
       icon: Wallet,
       active: pathname.startsWith('/admin/wallet'),
-      badge: isLowBalance ? 'Cảnh báo' : undefined,
       badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
     },
     {
@@ -173,7 +172,7 @@ export function AdminSidebar({
                 href={item.href}
                 onClick={onClose}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+                className={`flex min-h-10 items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
                   item.active
                     ? 'bg-brand-50 text-brand-900 font-semibold border border-brand-200/60 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent hover:border-slate-200'

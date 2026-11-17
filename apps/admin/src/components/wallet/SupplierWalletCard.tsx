@@ -156,9 +156,7 @@ export function SupplierWalletCard({
           {viewModel.primaryAmountFormatted !== null ? (
             viewModel.primaryAmountFormatted
           ) : (
-            <span className="text-slate-400 text-xl sm:text-2xl font-medium">
-              Chưa có dữ liệu
-            </span>
+            <span className="text-slate-400 text-xl sm:text-2xl font-medium">Chưa có dữ liệu</span>
           )}
         </div>
 
@@ -195,38 +193,37 @@ export function SupplierWalletCard({
             ) : (
               <span />
             )}
-
-            {viewModel.externalUrl ? (
-              <a
-                href={viewModel.externalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 transition-colors shrink-0"
-              >
-                <span>{viewModel.externalUrlLabel || 'Nạp tiền đối tác'}</span>
-                <ExternalLink className="w-3 h-3 text-brand-500" />
-              </a>
-            ) : null}
           </>
         ) : (
           <>
-            <div className="flex items-center gap-2 text-xs text-slate-500 min-w-0">
-              <span className="text-slate-400 shrink-0">Tài sản:</span>
-              {viewModel.assets && viewModel.assets.length > 0 ? (
-                <div className="flex items-center gap-2 flex-wrap min-w-0">
-                  {viewModel.assets.map((asset, idx) => (
-                    <span key={asset.key} className="inline-flex items-center gap-1">
-                      {idx > 0 && <span className="text-slate-300">•</span>}
-                      <span className="text-slate-400">{asset.label}:</span>{' '}
-                      <span className="font-semibold text-slate-700 tabular-nums">
-                        {asset.displayValue}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <span className="text-slate-400 font-medium">Chưa có chi tiết</span>
+            <div className="flex items-center gap-3 text-xs text-slate-500 min-w-0 flex-wrap">
+              {viewModel.threshold && (
+                <span className="text-[11px] text-slate-500 shrink-0">
+                  <span className="text-slate-400">Ngưỡng:</span>{' '}
+                  <span className="font-semibold text-slate-700 tabular-nums">
+                    {viewModel.threshold.formattedThreshold}
+                  </span>
+                </span>
               )}
+              <div className="flex items-center gap-2 text-xs text-slate-500 min-w-0">
+                {viewModel.threshold && <span className="text-slate-300">•</span>}
+                <span className="text-slate-400 shrink-0">Tài sản:</span>
+                {viewModel.assets && viewModel.assets.length > 0 ? (
+                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                    {viewModel.assets.map((asset, idx) => (
+                      <span key={asset.key} className="inline-flex items-center gap-1">
+                        {idx > 0 && <span className="text-slate-300">•</span>}
+                        <span className="text-slate-400">{asset.label}:</span>{' '}
+                        <span className="font-semibold text-slate-700 tabular-nums">
+                          {asset.displayValue}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-slate-400 font-medium">Chưa có chi tiết</span>
+                )}
+              </div>
             </div>
 
             {viewModel.supplierSubtitle ? (

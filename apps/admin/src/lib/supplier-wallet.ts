@@ -14,10 +14,18 @@ export interface SupplierWalletAssetItem {
 }
 
 export interface SupplierWalletThresholdInfo {
-  thresholdVnd: number;
+  thresholdVnd?: number;
+  thresholdAmount?: number | string;
+  thresholdCurrency?: string;
   formattedThreshold: string;
   isBelowThreshold: boolean;
   explanation?: string;
+}
+
+export interface CanbosoWalletOptions {
+  thresholdVnd?: number;
+  thresholdUsdt?: number;
+  thresholdUsd?: number;
 }
 
 export interface SupplierWalletViewModel {
@@ -247,6 +255,7 @@ export function toSumiStoreWalletViewModel(
 export function toCanbosoWalletViewModel(
   snapshot: CanbosoWalletSnapshot | null,
   errorNote?: string | null,
+  options?: CanbosoWalletOptions,
 ): SupplierWalletViewModel {
   const disclaimer =
     'Số dư ví CanBoSo được PhoStore sử dụng để điều phối đơn hàng tự động từ Website và Telegram Bot.';
@@ -341,38 +350,6 @@ export function toCanbosoWalletViewModel(
     effectiveError = errorNote;
   }
 
-  let statusLabel: string;
-  let statusTone: SupplierWalletStatusTone;
-  let isStale = snapshot.is_stale;
-
-  if (isAuthError) {
-    statusLabel = 'Lỗi xác thực';
-    statusTone = 'danger';
-    isStale = true;
-  } else if (isRateLimited) {
-    statusLabel = 'Giới hạn tần suất';
-    statusTone = 'warning';
-    isStale = true;
-  } else if (!hasData) {
-    if (snapshot.error_code === 'CANBOSO_SNAPSHOT_NOT_AVAILABLE') {
-      statusLabel = 'Chưa có bản ghi';
-      statusTone = 'neutral';
-    } else if (effectiveError) {
-      statusLabel = 'Lỗi kết nối';
-      statusTone = 'danger';
-    } else {
-      statusLabel = 'Chưa có bản ghi';
-      statusTone = 'neutral';
-    }
-  } else if (effectiveError || isStale) {
-    statusLabel = 'Dữ liệu cũ';
-    statusTone = 'warning';
-    isStale = true;
-  } else {
-    statusLabel = 'Hoạt động';
-    statusTone = 'success';
-  }
-
   // Format primary balance decimal string with complete precision
   let primaryAmountFormatted: string | null = null;
   let isPrimaryZero = false;
@@ -414,6 +391,116 @@ export function toCanbosoWalletViewModel(
     }
   }
 
+  // Threshold determination for CanBoSo based on primary currency or explicit VND/USDT balance
+  let threshold: SupplierWalletThresholdInfo | null = null;
+  const currUpper = data?.money?.currency ? data.money.currency.toUpperCase() : '';
+  const numAmount = data?.money?.amount ? Number(data.money.amount) : NaN;
+
+  const secVnd = data?.balanceVnd != null ? Number(data.balanceVnd) : NaN;
+  const secUsdt = data?.usdtBalance != null ? Number(data.usdtBalance) : NaN;
+  const secUsd = data?.balanceUsd != null ? Number(data.balanceUsd) : NaN;
+
+  if (currUpper === 'VND' || (currUpper === '' && Number.isFinite(secVnd))) {
+    const targetVnd = options?.thresholdVnd ?? 100_000;
+    const effectiveVnd = currUpper === 'VND' ? numAmount : secVnd;
+    const hasSufficientSecAsset =
+      (Number.isFinite(secUsdt) && secUsdt >= (options?.thresholdUsdt ?? 5)) ||
+      (Number.isFinite(secUsd) && secUsd >= (options?.thresholdUsd ?? 5));
+    const isBelow =
+      Number.isFinite(effectiveVnd) && effectiveVnd < targetVnd && !hasSufficientSecAsset;
+    threshold = {
+      thresholdVnd: targetVnd,
+      thresholdAmount: targetVnd,
+      thresholdCurrency: 'VND',
+      formattedThreshold: formatCurrencyVnd(targetVnd),
+      isBelowThreshold: isBelow,
+      explanation: isBelow
+        ? `Dưới ngưỡng an toàn ${formatCurrencyVnd(targetVnd)}`
+        : `Ngưỡng cảnh báo: ${formatCurrencyVnd(targetVnd)}`,
+    };
+  } else if (currUpper === 'USDT' || (currUpper === '' && Number.isFinite(secUsdt))) {
+    const targetUsdt = options?.thresholdUsdt ?? 5;
+    const effectiveUsdt = currUpper === 'USDT' ? numAmount : secUsdt;
+    const hasSufficientSecAsset =
+      (Number.isFinite(secVnd) && secVnd >= (options?.thresholdVnd ?? 100_000)) ||
+      (Number.isFinite(secUsd) && secUsd >= (options?.thresholdUsd ?? 5));
+    const isBelow =
+      Number.isFinite(effectiveUsdt) && effectiveUsdt < targetUsdt && !hasSufficientSecAsset;
+    threshold = {
+      thresholdAmount: targetUsdt,
+      thresholdCurrency: 'USDT',
+      formattedThreshold: `${targetUsdt} USDT`,
+      isBelowThreshold: isBelow,
+      explanation: isBelow
+        ? `Dưới ngưỡng an toàn ${targetUsdt} USDT`
+        : `Ngưỡng cảnh báo: ${targetUsdt} USDT`,
+    };
+  } else if (currUpper === 'USD') {
+    const targetUsd = options?.thresholdUsd ?? 5;
+    const hasSufficientSecAsset =
+      (Number.isFinite(secVnd) && secVnd >= (options?.thresholdVnd ?? 100_000)) ||
+      (Number.isFinite(secUsdt) && secUsdt >= (options?.thresholdUsdt ?? 5));
+    const isBelow = Number.isFinite(numAmount) && numAmount < targetUsd && !hasSufficientSecAsset;
+    threshold = {
+      thresholdAmount: targetUsd,
+      thresholdCurrency: 'USD',
+      formattedThreshold: `$${targetUsd}`,
+      isBelowThreshold: isBelow,
+      explanation: isBelow
+        ? `Dưới ngưỡng an toàn $${targetUsd}`
+        : `Ngưỡng cảnh báo: $${targetUsd}`,
+    };
+  }
+
+  let statusLabel: string;
+  let statusTone: SupplierWalletStatusTone;
+  let isStale = snapshot.is_stale;
+
+  if (isAuthError) {
+    statusLabel = 'Lỗi xác thực';
+    statusTone = 'danger';
+    isStale = true;
+  } else if (isRateLimited) {
+    statusLabel = 'Giới hạn tần suất';
+    statusTone = 'warning';
+    isStale = true;
+  } else if (!hasData) {
+    if (snapshot.error_code === 'CANBOSO_SNAPSHOT_NOT_AVAILABLE') {
+      statusLabel = 'Chưa có bản ghi';
+      statusTone = 'neutral';
+    } else if (effectiveError) {
+      statusLabel = 'Lỗi kết nối';
+      statusTone = 'danger';
+    } else {
+      statusLabel = 'Chưa có bản ghi';
+      statusTone = 'neutral';
+    }
+  } else if (effectiveError || isStale) {
+    statusLabel = 'Dữ liệu cũ';
+    statusTone = 'warning';
+    isStale = true;
+  } else if (
+    isPrimaryZero &&
+    (!assets.length ||
+      assets.every(
+        (a) =>
+          a.displayValue === '0 ₫' ||
+          a.displayValue === '$0' ||
+          a.displayValue.startsWith('0 ') ||
+          a.displayValue.startsWith('0,') ||
+          a.displayValue.startsWith('0.'),
+      ))
+  ) {
+    statusLabel = 'Hết số dư';
+    statusTone = 'danger';
+  } else if (threshold?.isBelowThreshold) {
+    statusLabel = 'Sắp hết tiền';
+    statusTone = 'warning';
+  } else {
+    statusLabel = 'Hoạt động';
+    statusTone = 'success';
+  }
+
   // USD Rate Info (if supplied)
   let usdRateInfo: SupplierWalletViewModel['usdRateInfo'] = null;
   if (data?.usdRate != null) {
@@ -447,7 +534,7 @@ export function toCanbosoWalletViewModel(
     fetchedAtFormatted: snapshot.fetched_at ? formatDateTimeVi(snapshot.fetched_at) : null,
     lastAttemptAtFormatted: snapshot.last_attempt_at ? formatDateTimeVi(snapshot.last_attempt_at) : null,
     supplierUpdatedAtFormatted: data?.updatedAt ? formatDateTimeVi(data.updatedAt) : null,
-    threshold: null, // CanBoSo does NOT have a threshold policy!
+    threshold,
     assets,
     usdRateInfo,
     errorCode: snapshot.error_code,

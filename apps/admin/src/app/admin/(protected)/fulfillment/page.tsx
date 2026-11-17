@@ -5,7 +5,6 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Package,
   Search,
-  Filter,
   RefreshCw,
   Clock,
   CheckCircle2,
@@ -13,7 +12,6 @@ import {
   ChevronRight,
   ShieldAlert,
 } from 'lucide-react';
-import type { FulfillmentHealth, FulfillmentMetrics } from '@sumistore/contracts';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
@@ -33,8 +31,9 @@ import { FulfillmentUiRow } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { fulfillmentView } from '@/lib/order-view';
-import { useDebouncedValue } from '@/lib/use-debounced-value';
-import { fulfillmentQueryCache, createQueryKey } from '@/lib/query-cache';
+import { useFulfillmentData, type FulfillmentChannel } from '@/lib/use-fulfillment-data';
+import { useListQuery, useListUrlSync } from '@/lib/use-list-query';
+import { useDetailRequest } from '@/lib/use-detail-request';
 
 const VALID_FULFILLMENT_STATUSES = new Set<string>([
   'ALL',
@@ -50,7 +49,6 @@ const VALID_FULFILLMENT_STATUSES = new Set<string>([
   'DELIVERY_UNCERTAIN',
 ]);
 const VALID_CHANNELS = new Set(['ALL', 'TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']);
-type FulfillmentChannel = 'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -77,192 +75,86 @@ function FulfillmentContent() {
   const rawChannel = searchParams.get('channel') ?? 'ALL';
   const channelParam = (VALID_CHANNELS.has(rawChannel) ? rawChannel : 'ALL') as FulfillmentChannel;
 
-  const initialKey = createQueryKey('fulfillment', {
-    tab: tabParam,
-    status: tabParam === 'all' && statusParam !== 'ALL' ? statusParam : undefined,
-    search: (searchParam || orderParam).trim() || undefined,
-    page: pageParam,
-    channel: channelParam === 'ALL' ? undefined : channelParam,
+  const {
+    search: searchQuery,
+    setSearch: setSearchQuery,
+    debouncedSearch: debouncedSearchQuery,
+    page: currentPage,
+    setPage: setCurrentPage,
+    filters,
+    setFilter,
+    restore,
+  } = useListQuery<{
+    activeTab: 'all' | 'reconciliation';
+    statusFilter: string;
+    channelFilter: FulfillmentChannel;
+  }>(searchParam || orderParam, pageParam, {
+    activeTab: tabParam,
+    statusFilter: statusParam,
+    channelFilter: channelParam,
   });
-  const cachedInitial = fulfillmentQueryCache.get(initialKey);
-
-  const [isLoading, setIsLoading] = useState(() => !cachedInitial);
-  const [isFetching, setIsFetching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
-
-  const [rows, setRows] = useState<FulfillmentUiRow[]>(() => cachedInitial?.data ?? []);
-  const [totalCount, setTotalCount] = useState<number>(() => cachedInitial?.total ?? 0);
-  const [metrics, setMetrics] = useState<FulfillmentMetrics | null>(null);
-  const [health, setHealth] = useState<FulfillmentHealth | null>(null);
-
-  const [activeTab, setActiveTab] = useState<'all' | 'reconciliation'>(tabParam);
-  const [statusFilter, setStatusFilter] = useState<string>(statusParam);
-  const [channelFilter, setChannelFilter] = useState<FulfillmentChannel>(channelParam);
-  const [searchQuery, setSearchQuery] = useState(searchParam || orderParam);
-  const debouncedSearchQuery = useDebouncedValue(searchQuery);
-  const [selectedRow, setSelectedRow] = useState<FulfillmentUiRow | null>(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(pageParam);
-  const pageSize = 15;
-
-  const hasLoadedFulfillmentRef = useRef(Boolean(cachedInitial));
-  const previousSearchRef = useRef(debouncedSearchQuery);
-  const listRequestRef = useRef<AbortController | null>(null);
-  const fulfillmentRequestIdRef = useRef(0);
-  const detailRequestRef = useRef(0);
-  const handledDeepLinkRef = useRef<string>('');
-
-  // React to URL navigation (Back/Forward or cross-page deep links)
-  useEffect(() => {
-    setActiveTab(tabParam);
-    setStatusFilter(statusParam);
-    setChannelFilter(channelParam);
-    setCurrentPage(pageParam);
-    const targetSearch = searchParam || orderParam;
-    setSearchQuery((prev) => (prev === targetSearch ? prev : targetSearch));
-  }, [tabParam, statusParam, channelParam, pageParam, searchParam, orderParam]);
-
-  // Synchronize filter/tab/page/search state back to URL
-  useEffect(() => {
-    const next = new URLSearchParams();
-    if (activeTab === 'reconciliation') next.set('tab', 'reconciliation');
-    if (activeTab === 'all' && statusFilter !== 'ALL') next.set('status', statusFilter);
-    if (channelFilter !== 'ALL') next.set('channel', channelFilter);
-    if (debouncedSearchQuery.trim()) next.set('search', debouncedSearchQuery.trim());
-    if (currentPage > 1) next.set('page', String(currentPage));
-    if (orderParam && debouncedSearchQuery.trim() === orderParam) next.set('order', orderParam);
-    if (orderIdParam) next.set('orderId', orderIdParam);
-
-    const nextStr = next.toString();
-    const currStr = searchParams.toString();
-    if (nextStr !== currStr) {
-      router.replace(nextStr ? `/admin/fulfillment?${nextStr}` : '/admin/fulfillment', { scroll: false });
-    }
-  }, [
+  const { activeTab, statusFilter, channelFilter } = filters;
+  const {
+    rows,
+    totalCount,
+    metrics,
+    health,
+    isLoading,
+    isFetching,
+    hasResolvedQuery,
+    error,
+    hasLoaded,
+    fetchFulfillments,
+    invalidateCache,
+  } = useFulfillmentData({
+    dataProvider,
+    handleAuthError,
+    updateBadges,
     activeTab,
     statusFilter,
     channelFilter,
-    debouncedSearchQuery,
-    currentPage,
-    orderParam,
-    orderIdParam,
-    router,
-    searchParams,
-  ]);
-
-  const fetchFulfillments = useCallback(
-    async (signal?: AbortSignal, options?: { forceRefresh?: boolean }) => {
-      const currentRequestId = ++fulfillmentRequestIdRef.current;
-      listRequestRef.current?.abort();
-      const controller = new AbortController();
-      listRequestRef.current = controller;
-      const requestSignal = signal
-        ? AbortSignal.any([signal, controller.signal])
-        : controller.signal;
-
-      const queryKey = createQueryKey('fulfillment', {
-        tab: activeTab,
-        status: activeTab === 'all' && statusFilter !== 'ALL' ? statusFilter : undefined,
-        channel: channelFilter === 'ALL' ? undefined : channelFilter,
-        search: debouncedSearchQuery.trim() || undefined,
-        page: currentPage,
-      });
-
-      const cached = fulfillmentQueryCache.get(queryKey);
-      if (cached && !options?.forceRefresh) {
-        setRows(cached.data);
-        setTotalCount(cached.total ?? cached.data.length);
-        setIsLoading(false);
-        hasLoadedFulfillmentRef.current = true;
-        return;
-      }
-
-      if (rows.length === 0) {
-        setIsLoading(true);
-      }
-      setIsFetching(true);
-      setError(null);
-      try {
-        const [pageRes, metricsRes, healthRes] = await Promise.all([
-          activeTab === 'reconciliation'
-            ? dataProvider.getFulfillmentReconciliation(
-                {
-                  page: currentPage,
-                  limit: pageSize,
-                  search: debouncedSearchQuery.trim() || undefined,
-                },
-                { signal: requestSignal },
-              )
-            : dataProvider.getFulfillments(
-                {
-                  page: currentPage,
-                  limit: pageSize,
-                  status: statusFilter === 'ALL' ? undefined : statusFilter,
-                  search: debouncedSearchQuery.trim() || undefined,
-                  channel: channelFilter === 'ALL' ? undefined : channelFilter,
-                },
-                { signal: requestSignal },
-              ),
-          dataProvider.getFulfillmentMetrics({ signal: requestSignal }),
-          dataProvider.getFulfillmentHealth({ signal: requestSignal }),
-        ]);
-
-        if (requestSignal.aborted || currentRequestId !== fulfillmentRequestIdRef.current) return;
-
-        const mappedRows = pageRes.items.map(fulfillmentView);
-        fulfillmentQueryCache.set(queryKey, mappedRows, pageRes.total);
-
-        setRows(mappedRows);
-        setTotalCount(pageRes.total);
-        hasLoadedFulfillmentRef.current = true;
-        setMetrics(metricsRes);
-        updateBadges({ fulfillmentAttentionCount: metricsRes.reviewCount });
-        setHealth(healthRes);
-        setIsLoading(false);
-      } catch (err: unknown) {
-        if (requestSignal.aborted || currentRequestId !== fulfillmentRequestIdRef.current || (err instanceof Error && err.name === 'AbortError')) return;
-        if (handleAuthError(err)) return;
-        setError(friendlyError(err));
-        setIsLoading(false);
-      } finally {
-        if (listRequestRef.current === controller && currentRequestId === fulfillmentRequestIdRef.current) {
-          setIsFetching(false);
-        }
-      }
+    search: debouncedSearchQuery,
+    page: currentPage,
+    pageSize: 15,
+  });
+  const pageSize = 15;
+  const [selectedRow, setSelectedRow] = useState<FulfillmentUiRow | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
+  const detailRequests = useDetailRequest();
+  const handledDeepLinkRef = useRef<string>('');
+  useEffect(
+    () => () => {
+      handledDeepLinkRef.current = '';
     },
-    [
-      dataProvider,
-      activeTab,
-      currentPage,
-      pageSize,
-      statusFilter,
-      channelFilter,
-      debouncedSearchQuery,
-      rows.length,
-      handleAuthError,
-      updateBadges,
-    ],
+    [],
   );
 
-  useEffect(() => {
-    if (previousSearchRef.current !== debouncedSearchQuery) {
-      previousSearchRef.current = debouncedSearchQuery;
-      if (currentPage !== 1) {
-        setCurrentPage(1);
-        return;
-      }
-    }
-    const controller = new AbortController();
-    fetchFulfillments(controller.signal);
-    return () => {
-      controller.abort();
-    };
-  }, [fetchFulfillments, debouncedSearchQuery, currentPage]);
+  const next = new URLSearchParams();
+  if (activeTab === 'reconciliation') next.set('tab', 'reconciliation');
+  if (activeTab === 'all' && statusFilter !== 'ALL') next.set('status', statusFilter);
+  if (channelFilter !== 'ALL') next.set('channel', channelFilter);
+  if (debouncedSearchQuery.trim()) next.set('search', debouncedSearchQuery.trim());
+  if (currentPage > 1) next.set('page', String(currentPage));
+  if (orderParam && debouncedSearchQuery.trim() === orderParam) next.set('order', orderParam);
+  if (orderIdParam) next.set('orderId', orderIdParam);
+
+  useListUrlSync({
+    pathname: '/admin/fulfillment',
+    currentQuery: searchParams.toString(),
+    nextQuery: next.toString(),
+    restore: () =>
+      restore(searchParam || orderParam, pageParam, {
+        activeTab: tabParam,
+        statusFilter: statusParam,
+        channelFilter: channelParam,
+      }),
+    replace: router.replace,
+  });
 
   const loadDetailById = useCallback(
     async (orderId: string, optimisticRow?: FulfillmentUiRow) => {
-      const requestToken = ++detailRequestRef.current;
+      const request = detailRequests.begin();
       setSelectedRow(
         optimisticRow
           ? { ...optimisticRow, detailLoading: true, detailError: null }
@@ -291,8 +183,8 @@ function FulfillmentContent() {
       setIsDrawerOpen(true);
 
       try {
-        const detail = await dataProvider.getFulfillment(orderId);
-        if (requestToken !== detailRequestRef.current) return;
+        const detail = await dataProvider.getFulfillment(orderId, { signal: request.signal });
+        if (!request.isCurrent()) return;
         setSelectedRow({
           ...fulfillmentView(detail),
           detailLoading: false,
@@ -300,7 +192,7 @@ function FulfillmentContent() {
         });
         setDeepLinkNotice(null);
       } catch (err) {
-        if (requestToken !== detailRequestRef.current) return;
+        if (!request.isCurrent()) return;
         if (handleAuthError(err)) return;
         if (!optimisticRow) {
           setIsDrawerOpen(false);
@@ -319,9 +211,11 @@ function FulfillmentContent() {
               }
             : current,
         );
+      } finally {
+        request.finish();
       }
     },
-    [dataProvider, handleAuthError, orderParam],
+    [dataProvider, handleAuthError, orderParam, detailRequests],
   );
 
   // Auto-open drawer from ?orderId=<uuid> or ?order=<publicCode>
@@ -341,7 +235,7 @@ function FulfillmentContent() {
       return;
     }
 
-    if (isLoading || !orderParam) return;
+    if (!hasResolvedQuery || isFetching || error || isLoading || !orderParam) return;
     const match = rows.find((r) => r.publicCode.toUpperCase() === orderParam.toUpperCase());
     handledDeepLinkRef.current = deepKey;
     if (match) {
@@ -350,7 +244,16 @@ function FulfillmentContent() {
     } else if (!error) {
       setDeepLinkNotice(`Không tìm thấy đơn vận hành cho mã đơn ${orderParam}.`);
     }
-  }, [orderIdParam, orderParam, rows, isLoading, error, loadDetailById]);
+  }, [
+    orderIdParam,
+    orderParam,
+    rows,
+    isLoading,
+    isFetching,
+    hasResolvedQuery,
+    error,
+    loadDetailById,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
@@ -395,9 +298,9 @@ function FulfillmentContent() {
           </div>
         )}
 
-        {!hasLoadedFulfillmentRef.current && isLoading && <FulfillmentLoadingSkeleton />}
+        {!hasLoaded && isLoading && <FulfillmentLoadingSkeleton />}
 
-        {!hasLoadedFulfillmentRef.current && !isLoading && error && (
+        {!hasLoaded && !isLoading && error && (
           <ErrorState
             title="Lỗi tải dữ liệu vận hành đơn"
             description={error}
@@ -405,7 +308,7 @@ function FulfillmentContent() {
           />
         )}
 
-        {hasLoadedFulfillmentRef.current && (
+        {hasLoaded && (
           <>
             {/* 4 KPI Cards synced to canonical FulfillmentMetrics & FulfillmentHealth */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -470,20 +373,8 @@ function FulfillmentContent() {
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab('all');
+                      setFilter('activeTab', 'all');
                       setCurrentPage(1);
-                      const nextKey = createQueryKey('fulfillment', {
-                        tab: 'all',
-                        status: statusFilter !== 'ALL' ? statusFilter : undefined,
-                        search: debouncedSearchQuery.trim() || undefined,
-                        page: 1,
-                      });
-                      const cached = fulfillmentQueryCache.get(nextKey);
-                      if (cached) {
-                        setRows(cached.data);
-                        setTotalCount(cached.total ?? cached.data.length);
-                        setIsLoading(false);
-                      }
                     }}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === 'all'
@@ -496,19 +387,8 @@ function FulfillmentContent() {
                   <button
                     type="button"
                     onClick={() => {
-                      setActiveTab('reconciliation');
+                      setFilter('activeTab', 'reconciliation');
                       setCurrentPage(1);
-                      const nextKey = createQueryKey('fulfillment', {
-                        tab: 'reconciliation',
-                        search: debouncedSearchQuery.trim() || undefined,
-                        page: 1,
-                      });
-                      const cached = fulfillmentQueryCache.get(nextKey);
-                      if (cached) {
-                        setRows(cached.data);
-                        setTotalCount(cached.total ?? cached.data.length);
-                        setIsLoading(false);
-                      }
                     }}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
@@ -551,7 +431,7 @@ function FulfillmentContent() {
                     disabled={activeTab === 'reconciliation'}
                     aria-label="Lọc trạng thái vận hành"
                     onChange={(e) => {
-                      setStatusFilter(e.target.value);
+                      setFilter('statusFilter', e.target.value);
                       setCurrentPage(1);
                     }}
                     className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
@@ -576,7 +456,7 @@ function FulfillmentContent() {
                     value={channelFilter}
                     aria-label="Lọc kênh bán hàng"
                     onChange={(e) => {
-                      setChannelFilter(e.target.value as FulfillmentChannel);
+                      setFilter('channelFilter', e.target.value as FulfillmentChannel);
                       setCurrentPage(1);
                     }}
                     className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
@@ -606,11 +486,15 @@ function FulfillmentContent() {
                     ? 'Không có đơn vận hành nào cần can thiệp.'
                     : 'Chưa có đơn phù hợp.'
                 }
-                actionText={searchQuery.trim() || statusFilter !== 'ALL' || channelFilter !== 'ALL' ? 'Xóa bộ lọc' : undefined}
+                actionText={
+                  searchQuery.trim() || statusFilter !== 'ALL' || channelFilter !== 'ALL'
+                    ? 'Xóa bộ lọc'
+                    : undefined
+                }
                 onAction={() => {
                   setSearchQuery('');
-                  setStatusFilter('ALL');
-                  setChannelFilter('ALL');
+                  setFilter('statusFilter', 'ALL');
+                  setFilter('channelFilter', 'ALL');
                   setCurrentPage(1);
                 }}
               />
@@ -734,14 +618,17 @@ function FulfillmentContent() {
           <FulfillmentDetailDrawer
             fulfillment={selectedRow}
             isOpen={isDrawerOpen}
-            onClose={() => setIsDrawerOpen(false)}
+            onClose={() => {
+              detailRequests.cancel();
+              setIsDrawerOpen(false);
+            }}
             onRetryDetail={(id) => loadDetailById(id, selectedRow)}
-            onFulfillmentUpdated={async (id) => {
-              fulfillmentQueryCache.clear();
+            onFulfillmentUpdated={async (id, refreshDetail) => {
+              invalidateCache();
               await Promise.allSettled([
                 fetchFulfillments(undefined, { forceRefresh: true }),
                 refreshBadges({ force: true }),
-                loadDetailById(id, selectedRow),
+                refreshDetail ? loadDetailById(id, selectedRow) : Promise.resolve(),
               ]);
             }}
           />

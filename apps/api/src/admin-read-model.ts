@@ -478,7 +478,12 @@ export class AdminReadRepository {
           COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS live_amount,
           CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' AND o.cost_price_snapshot_vnd IS NULL)>0 THEN NULL
             ELSE COALESCE(sum(o.cost_price_snapshot_vnd::numeric*o.quantity) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE'),0) END AS estimated_live_cost,
-          CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL)>0 THEN sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_amount
+          CASE WHEN count(*) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL)>0 THEN sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_amount,
+          COALESCE((SELECT worker_ready_until > now() FROM fulfillment_runtime_control WHERE singleton), false) AS live_worker_ready,
+          COALESCE((SELECT worker_ready_until IS NOT NULL FROM fulfillment_runtime_control WHERE singleton), false) AS worker_seen,
+          COALESCE((SELECT (value->>'lastHeartbeatAt')::timestamptz > now() - interval '3 minutes' FROM settings WHERE key = 'catalog_sync_scheduler'), false) AS scheduler_alive,
+          COALESCE((SELECT (value->>'lastHeartbeatAt') IS NOT NULL FROM settings WHERE key = 'catalog_sync_scheduler'), false) AS scheduler_seen,
+          COALESCE((SELECT count(*) FROM worker_jobs WHERE state = 'FAILED' AND updated_at > now() - interval '1 hour'), 0)::int AS dead_jobs
         FROM orders o LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
         WHERE o.created_at >= $1::timestamptz AND o.created_at < $2::timestamptz`,
         values: [query.from, query.to],
@@ -487,6 +492,30 @@ export class AdminReadRepository {
     ]);
     const liveAmount = requiredInteger(result.rows[0].live_amount);
     const estimatedCost = nullableVnd(result.rows[0].estimated_live_cost);
+    const row0 = result.rows[0] as
+      | (Row & {
+          live_worker_ready?: boolean;
+          worker_seen?: boolean;
+          scheduler_alive?: boolean;
+          scheduler_seen?: boolean;
+          dead_jobs?: number;
+        })
+      | undefined;
+    const isLiveReady = Boolean(row0?.live_worker_ready);
+    const isWorkerSeen = Boolean(row0?.worker_seen);
+    const isSchedulerAlive = Boolean(row0?.scheduler_alive);
+    const isSchedulerSeen = Boolean(row0?.scheduler_seen);
+    const deadJobsCount = Number(row0?.dead_jobs ?? 0);
+
+    const workerState: AdminOverviewDto['workerState'] =
+      deadJobsCount > 0
+        ? 'DEGRADED'
+        : isLiveReady || isSchedulerAlive
+          ? 'ONLINE'
+          : isWorkerSeen || isSchedulerSeen
+            ? 'OFFLINE'
+            : 'UNKNOWN';
+
     return {
       range: { from: iso(query.from), to: iso(query.to), timeZone: 'Asia/Ho_Chi_Minh' },
       orders: {
@@ -503,7 +532,7 @@ export class AdminReadRepository {
       estimatedSupplierCostVnd: estimatedCost,
       estimatedGrossProfitVnd: estimatedCost === null ? null : liveAmount - estimatedCost,
       supplierBalance,
-      workerState: 'UNKNOWN',
+      workerState,
       dataUpdatedAt: new Date().toISOString(),
     };
   }

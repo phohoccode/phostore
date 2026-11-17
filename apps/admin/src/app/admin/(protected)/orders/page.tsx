@@ -2,16 +2,7 @@
 
 import React, { useState, useEffect, useCallback, Suspense, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import {
-  Filter,
-  Search,
-  RefreshCw,
-  Clock,
-  ShieldAlert,
-  ShoppingCart,
-  CheckCircle2,
-  AlertTriangle,
-} from 'lucide-react';
+import { RefreshCw, ShieldAlert, ShoppingCart, AlertTriangle } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { OrdersTable } from '@/components/OrdersTable';
@@ -23,12 +14,13 @@ import { Checkbox } from '@/components/Checkbox';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
 import { AdminOrder } from '@/types/dashboard-view';
-import type { AdminOrderResolutionDto } from '@sumistore/contracts';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
-import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useListQuery, useListUrlSync } from '@/lib/use-list-query';
+import { useDetailRequest } from '@/lib/use-detail-request';
 import { orderView } from '@/lib/order-view';
-import { ordersQueryCache, resolutionsQueryCache, createQueryKey } from '@/lib/query-cache';
+import { useOrderResolutionsData } from '@/lib/use-order-resolutions-data';
+import { useOrdersData } from '@/lib/use-orders-data';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -49,9 +41,8 @@ function OrdersContent() {
   const searchParam = searchParams.get('search') || '';
   const statusParam = searchParams.get('status') || 'ALL';
   const channelParamRaw = searchParams.get('channel') || 'ALL';
-  const channelParam: ChannelFilterType = VALID_CHANNELS.includes(channelParamRaw as any)
-    ? (channelParamRaw as any)
-    : 'ALL';
+  const channelParam: ChannelFilterType =
+    VALID_CHANNELS.find((channel) => channel === channelParamRaw) ?? 'ALL';
   const dateFieldParam: 'createdAt' | 'paidAt' =
     searchParams.get('dateField') === 'paidAt' ? 'paidAt' : 'createdAt';
   const sortParam = searchParams.get('sort') === 'amountVnd' ? 'amountVnd' : 'createdAt';
@@ -73,423 +64,135 @@ function OrdersContent() {
   } = useAdminBadges();
 
   // Tab switch
-  const [activeTab, setActiveTab] = useState<'orders' | 'resolutions'>(tabParam);
   const [deepLinkNotice, setDeepLinkNotice] = useState<string | null>(null);
 
   // --- TAB 1: ALL ORDERS ---
-  const initialOrdKey = createQueryKey('orders', {
-    page: pageParam,
-    limit: 25,
-    status: statusParam === 'ALL' ? undefined : statusParam,
-    channel: channelParam === 'ALL' ? undefined : channelParam,
-    dateField: dateFieldParam,
-    search: searchParam.trim() || undefined,
-    sort: sortParam,
-    direction: dirParam === 'asc' ? 'asc' : 'desc',
-  });
-  const cachedInitialOrd = ordersQueryCache.get(initialOrdKey);
-
-  const [orders, setOrders] = useState<AdminOrder[]>(() => cachedInitialOrd?.data ?? []);
-  const [totalCount, setTotalCount] = useState<number>(() => cachedInitialOrd?.total ?? 0);
-  const [page, setPage] = useState(pageParam);
   const limit = 25;
 
-  const [search, setSearch] = useState(searchParam);
-  const debouncedSearch = useDebouncedValue(search);
-  const [selectedStatus, setSelectedStatus] = useState<string>(statusParam);
-  const [selectedChannel, setSelectedChannel] = useState<ChannelFilterType>(channelParam);
-  const [dateField, setDateField] = useState<'createdAt' | 'paidAt'>(dateFieldParam);
-  const [sortField, setSortField] = useState<'createdAt' | 'amountVnd'>(sortParam);
-  const [sortAsc, setSortAsc] = useState(dirParam === 'asc');
-
-  const [isLoading, setIsLoading] = useState(() => tabParam === 'orders' && !cachedInitialOrd);
-  const [error, setError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const requestRef = useRef<AbortController | null>(null);
-  const orderRequestIdRef = useRef(0);
-  const detailRequestRef = useRef(0);
-  const detailAbortRef = useRef<AbortController | null>(null);
-  const prevDebouncedSearchRef = useRef(debouncedSearch);
-  const handledDeepLinkRef = useRef<string>('');
-
-  // --- TAB 2: RESOLUTIONS ---
-  const initialResKey = createQueryKey('resolutions', {
-    page: resolutionPageParam,
-    limit: 25,
-    status: resolutionStatusParam === 'ALL' ? undefined : resolutionStatusParam,
-    overdue: overdueParam ? true : undefined,
-  });
-  const cachedInitialRes = resolutionsQueryCache.get(initialResKey);
-
-  const [resolutions, setResolutions] = useState<AdminOrderResolutionDto[]>(
-    () => cachedInitialRes?.data ?? [],
-  );
-  const [resolutionTotalCount, setResolutionTotalCount] = useState<number>(
-    () => cachedInitialRes?.total ?? 0,
-  );
-  const [resolutionPage, setResolutionPage] = useState(resolutionPageParam);
-  const [selectedResolutionStatus, setSelectedResolutionStatus] =
-    useState<string>(resolutionStatusParam);
-  const [isOverdueOnly, setIsOverdueOnly] = useState<boolean>(overdueParam);
-  const [isResolutionLoading, setIsResolutionLoading] = useState(
-    () => tabParam === 'resolutions' && !cachedInitialRes,
-  );
-  const [resolutionError, setResolutionError] = useState<string | null>(null);
-  const [isResolutionRefreshing, setIsResolutionRefreshing] = useState(false);
-
-  const [selectedResolutionId, setSelectedResolutionId] = useState<string | null>(null);
-  const [resolutionDrawerOpen, setResolutionDrawerOpen] = useState(false);
-  const resolutionRequestRef = useRef<AbortController | null>(null);
-  const resolutionRequestIdRef = useRef(0);
-
-  // React to URL navigation (Back/Forward or incoming deep links)
-  useEffect(() => {
-    setActiveTab(tabParam);
-    setSelectedStatus(statusParam);
-    setSelectedChannel(channelParam);
-    setDateField(dateFieldParam);
-    setSortField(sortParam);
-    setSortAsc(dirParam === 'asc');
-    setPage(pageParam);
-    setSearch((prev) => (prev === searchParam ? prev : searchParam));
-    setSelectedResolutionStatus(resolutionStatusParam);
-    setIsOverdueOnly(overdueParam);
-    setResolutionPage(resolutionPageParam);
-  }, [
-    tabParam,
-    searchParam,
-    statusParam,
-    channelParam,
-    dateFieldParam,
-    sortParam,
-    dirParam,
-    pageParam,
-    resolutionStatusParam,
-    overdueParam,
-    resolutionPageParam,
-  ]);
-
-  // Reset pagination when debounced search text changes
-  useEffect(() => {
-    if (prevDebouncedSearchRef.current !== debouncedSearch) {
-      prevDebouncedSearchRef.current = debouncedSearch;
-      setPage(1);
-    }
-  }, [debouncedSearch]);
-
-  // Synchronize filter/tab/sort/page state back to URL
-  useEffect(() => {
-    const next = new URLSearchParams();
-    if (activeTab === 'resolutions') next.set('tab', 'resolutions');
-    if (debouncedSearch.trim()) next.set('search', debouncedSearch.trim());
-    if (selectedStatus !== 'ALL') next.set('status', selectedStatus);
-    if (selectedChannel !== 'ALL') next.set('channel', selectedChannel);
-    if (dateField !== 'createdAt') next.set('dateField', dateField);
-    if (sortField !== 'createdAt') next.set('sort', sortField);
-    if (sortAsc) next.set('dir', 'asc');
-    if (page > 1) next.set('page', String(page));
-    if (selectedResolutionStatus !== 'ALL') next.set('resolutionStatus', selectedResolutionStatus);
-    if (isOverdueOnly) next.set('overdue', 'true');
-    if (resolutionPage > 1) next.set('resolutionPage', String(resolutionPage));
-    if (orderParam) next.set('order', orderParam);
-    if (orderIdParam) next.set('orderId', orderIdParam);
-
-    const nextStr = next.toString();
-    const currStr = searchParams.toString();
-    if (nextStr !== currStr) {
-      router.replace(nextStr ? `/admin/orders?${nextStr}` : '/admin/orders', { scroll: false });
-    }
-  }, [
+  const { search, setSearch, debouncedSearch, page, setPage, filters, setFilter, restore } =
+    useListQuery<{
+      activeTab: 'orders' | 'resolutions';
+      selectedStatus: string;
+      selectedChannel: ChannelFilterType;
+      dateField: 'createdAt' | 'paidAt';
+      sortField: 'createdAt' | 'amountVnd';
+      sortAsc: boolean;
+      selectedResolutionStatus: string;
+      isOverdueOnly: boolean;
+      resolutionPage: number;
+    }>(searchParam, pageParam, {
+      activeTab: tabParam,
+      selectedStatus: statusParam,
+      selectedChannel: channelParam,
+      dateField: dateFieldParam,
+      sortField: sortParam,
+      sortAsc: dirParam === 'asc',
+      selectedResolutionStatus: resolutionStatusParam,
+      isOverdueOnly: overdueParam,
+      resolutionPage: resolutionPageParam,
+    });
+  const {
     activeTab,
-    debouncedSearch,
     selectedStatus,
     selectedChannel,
     dateField,
     sortField,
     sortAsc,
-    page,
     selectedResolutionStatus,
     isOverdueOnly,
     resolutionPage,
-    orderParam,
-    orderIdParam,
-    router,
-    searchParams,
-  ]);
+  } = filters;
 
-  const handleTabChange = (tab: 'orders' | 'resolutions') => {
-    setActiveTab(tab);
-    if (tab === 'resolutions') {
-      const resKey = createQueryKey('resolutions', {
-        page: resolutionPage,
-        limit,
-        status: selectedResolutionStatus === 'ALL' ? undefined : selectedResolutionStatus,
-        overdue: isOverdueOnly ? true : undefined,
-        channel: selectedChannel === 'ALL' ? undefined : selectedChannel,
-      });
-      const cached = resolutionsQueryCache.get(resKey);
-      if (cached) {
-        setResolutions(cached.data);
-        setResolutionTotalCount(cached.total ?? cached.data.length);
-        setIsResolutionLoading(false);
-      } else if (resolutions.length === 0) {
-        setIsResolutionLoading(true);
-      }
-    } else {
-      const ordKey = createQueryKey('orders', {
-        page,
-        limit,
-        status: selectedStatus === 'ALL' ? undefined : selectedStatus,
-        channel: selectedChannel === 'ALL' ? undefined : selectedChannel,
-        dateField,
-        search: debouncedSearch.trim() || undefined,
-        sort: sortField,
-        direction: sortAsc ? 'asc' : 'desc',
-      });
-      const cached = ordersQueryCache.get(ordKey);
-      if (cached) {
-        setOrders(cached.data);
-        setTotalCount(cached.total ?? cached.data.length);
-        setIsLoading(false);
-      } else if (orders.length === 0) {
-        setIsLoading(true);
-      }
-    }
-  };
+  const {
+    orders,
+    totalCount,
+    isLoading,
+    isRefreshing,
+    error,
+    fetchOrders,
+    invalidateCache: invalidateOrdersCache,
+  } = useOrdersData({
+    dataProvider,
+    handleAuthError,
+    updateBadges,
+    page,
+    limit,
+    status: selectedStatus,
+    channel: selectedChannel,
+    dateField,
+    search: debouncedSearch,
+    sort: sortField,
+    direction: sortAsc ? 'asc' : 'desc',
+    enabled: activeTab === 'orders',
+  });
 
-  // 1. Fetch Orders (Tab 1)
-  const fetchOrders = useCallback(
-    async (signal?: AbortSignal, options?: { forceRefresh?: boolean }) => {
-      const currentRequestId = ++orderRequestIdRef.current;
-      requestRef.current?.abort();
-      const controller = new AbortController();
-      requestRef.current = controller;
-      const requestSignal = signal
-        ? AbortSignal.any([signal, controller.signal])
-        : controller.signal;
+  const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const detailRequests = useDetailRequest();
+  const handledDeepLinkRef = useRef<string>('');
 
-      const queryKey = createQueryKey('orders', {
-        page,
-        limit,
-        status: selectedStatus === 'ALL' ? undefined : selectedStatus,
-        channel: selectedChannel === 'ALL' ? undefined : selectedChannel,
-        dateField,
-        search: debouncedSearch.trim() || undefined,
-        sort: sortField,
-        direction: sortAsc ? 'asc' : 'desc',
-      });
+  const {
+    resolutions,
+    resolutionTotalCount,
+    isResolutionLoading,
+    resolutionError,
+    isResolutionRefreshing,
+    fetchResolutions,
+    invalidateCache: invalidateResolutionsCache,
+    refreshGlobalCounts,
+  } = useOrderResolutionsData({
+    dataProvider,
+    activeTab,
+    resolutionPage,
+    limit,
+    selectedResolutionStatus,
+    isOverdueOnly,
+    selectedChannel,
+    handleAuthError,
+  });
 
-      const cached = ordersQueryCache.get(queryKey);
-      if (cached && !options?.forceRefresh) {
-        setOrders(cached.data);
-        setTotalCount(cached.total ?? cached.data.length);
-        setIsLoading(false);
-        return;
-      }
+  const [selectedResolutionId, setSelectedResolutionId] = useState<string | null>(null);
+  const [resolutionDrawerOpen, setResolutionDrawerOpen] = useState(false);
 
-      if (orders.length === 0) {
-        setIsLoading(true);
-      }
-      setIsRefreshing(true);
-      setError(null);
-      try {
-        const res = await dataProvider.getOrders(
-          {
-            page,
-            limit,
-            status: selectedStatus === 'ALL' ? undefined : selectedStatus,
-            channel: selectedChannel === 'ALL' ? undefined : selectedChannel,
-            dateField: dateField,
-            search: debouncedSearch.trim() || undefined,
-            sort: sortField,
-            direction: sortAsc ? 'asc' : 'desc',
-          },
-          { signal: requestSignal },
-        );
+  const next = new URLSearchParams();
+  if (activeTab === 'resolutions') next.set('tab', 'resolutions');
+  if (debouncedSearch.trim()) next.set('search', debouncedSearch.trim());
+  if (selectedStatus !== 'ALL') next.set('status', selectedStatus);
+  if (selectedChannel !== 'ALL') next.set('channel', selectedChannel);
+  if (dateField !== 'createdAt') next.set('dateField', dateField);
+  if (sortField !== 'createdAt') next.set('sort', sortField);
+  if (sortAsc) next.set('dir', 'asc');
+  if (page > 1) next.set('page', String(page));
+  if (selectedResolutionStatus !== 'ALL') next.set('resolutionStatus', selectedResolutionStatus);
+  if (isOverdueOnly) next.set('overdue', 'true');
+  if (resolutionPage > 1) next.set('resolutionPage', String(resolutionPage));
+  if (orderParam) next.set('order', orderParam);
+  if (orderIdParam) next.set('orderId', orderIdParam);
 
-        if (requestSignal.aborted || currentRequestId !== orderRequestIdRef.current) return;
+  useListUrlSync({
+    pathname: '/admin/orders',
+    currentQuery: searchParams.toString(),
+    nextQuery: next.toString(),
+    restore: () =>
+      restore(searchParam, pageParam, {
+        activeTab: tabParam,
+        selectedStatus: statusParam,
+        selectedChannel: channelParam,
+        dateField: dateFieldParam,
+        sortField: sortParam,
+        sortAsc: dirParam === 'asc',
+        selectedResolutionStatus: resolutionStatusParam,
+        isOverdueOnly: overdueParam,
+        resolutionPage: resolutionPageParam,
+      }),
+    replace: router.replace,
+  });
 
-        const mapped = res.items.map(orderView);
-        ordersQueryCache.set(queryKey, mapped, res.total);
-
-        setOrders(mapped);
-        setTotalCount(res.total);
-        if (
-          selectedStatus === 'ATTENTION' &&
-          !debouncedSearch.trim() &&
-          selectedChannel === 'ALL'
-        ) {
-          updateBadges({ attentionCount: res.total });
-        }
-        setIsLoading(false);
-      } catch (err: unknown) {
-        if (
-          requestSignal.aborted ||
-          currentRequestId !== orderRequestIdRef.current ||
-          (err instanceof Error && err.name === 'AbortError')
-        )
-          return;
-        if (handleAuthError(err)) return;
-        const message = friendlyError(err);
-        setError(message);
-        setIsLoading(false);
-      } finally {
-        if (requestRef.current === controller && currentRequestId === orderRequestIdRef.current) {
-          setIsRefreshing(false);
-        }
-      }
-    },
-    [
-      dataProvider,
-      page,
-      limit,
-      selectedStatus,
-      selectedChannel,
-      dateField,
-      debouncedSearch,
-      sortField,
-      sortAsc,
-      orders.length,
-      handleAuthError,
-      updateBadges,
-    ],
-  );
-
-  // 2. Fetch Resolutions (Tab 2)
-  const fetchResolutions = useCallback(
-    async (signal?: AbortSignal, options?: { forceRefresh?: boolean }) => {
-      const currentRequestId = ++resolutionRequestIdRef.current;
-      resolutionRequestRef.current?.abort();
-      const controller = new AbortController();
-      resolutionRequestRef.current = controller;
-      const requestSignal = signal
-        ? AbortSignal.any([signal, controller.signal])
-        : controller.signal;
-
-      const queryKey = createQueryKey('resolutions', {
-        page: resolutionPage,
-        limit,
-        status: selectedResolutionStatus === 'ALL' ? undefined : selectedResolutionStatus,
-        overdue: isOverdueOnly ? true : undefined,
-      });
-
-      const cached = resolutionsQueryCache.get(queryKey);
-      if (cached && !options?.forceRefresh) {
-        setResolutions(cached.data);
-        setResolutionTotalCount(cached.total ?? cached.data.length);
-        setIsResolutionLoading(false);
-        return;
-      }
-
-      if (resolutions.length === 0) {
-        setIsResolutionLoading(true);
-      }
-      setIsResolutionRefreshing(true);
-      setResolutionError(null);
-
-      try {
-        const res = await dataProvider.getOrderResolutions(
-          {
-            page: resolutionPage,
-            limit,
-            status: selectedResolutionStatus === 'ALL' ? undefined : selectedResolutionStatus,
-            overdue: isOverdueOnly ? true : undefined,
-            channel: selectedChannel === 'ALL' ? undefined : selectedChannel,
-          },
-          { signal: requestSignal },
-        );
-
-        if (requestSignal.aborted || currentRequestId !== resolutionRequestIdRef.current) return;
-
-        resolutionsQueryCache.set(queryKey, res.items, res.total);
-
-        setResolutions(res.items);
-        setResolutionTotalCount(res.total);
-        setIsResolutionLoading(false);
-      } catch (err: unknown) {
-        if (
-          requestSignal.aborted ||
-          currentRequestId !== resolutionRequestIdRef.current ||
-          (err instanceof Error && err.name === 'AbortError')
-        )
-          return;
-        if (handleAuthError(err)) return;
-        const message = friendlyError(err);
-        setResolutionError(message);
-        setIsResolutionLoading(false);
-      } finally {
-        if (
-          resolutionRequestRef.current === controller &&
-          currentRequestId === resolutionRequestIdRef.current
-        ) {
-          setIsResolutionRefreshing(false);
-        }
-      }
-    },
-    [
-      dataProvider,
-      resolutionPage,
-      limit,
-      selectedResolutionStatus,
-      isOverdueOnly,
-      selectedChannel,
-      resolutions.length,
-      handleAuthError,
-    ],
-  );
-
-  // Trigger fetch for tab 1
-  useEffect(() => {
-    if (activeTab === 'orders') {
-      const controller = new AbortController();
-      fetchOrders(controller.signal);
-      return () => controller.abort();
-    }
-  }, [fetchOrders, activeTab]);
-
-  // Trigger fetch for tab 2
-  useEffect(() => {
-    if (activeTab === 'resolutions') {
-      const controller = new AbortController();
-      fetchResolutions(controller.signal);
-      return () => controller.abort();
-    }
-  }, [fetchResolutions, activeTab]);
-
-  const refreshGlobalCounts = useCallback(
-    async (signal?: AbortSignal) => {
-      if (activeTab === 'resolutions') return;
-      try {
-        const res = await dataProvider.getOrderResolutions(
-          { limit: 1, channel: selectedChannel === 'ALL' ? undefined : selectedChannel },
-          { signal },
-        );
-        if (!signal?.aborted) {
-          setResolutionTotalCount(res.total);
-        }
-      } catch {
-        // Non-fatal badge count fallback
-      }
-    },
-    [dataProvider, activeTab, selectedChannel],
-  );
-
-  // Load resolution tab badge count when on orders tab
-  useEffect(() => {
-    const controller = new AbortController();
-    refreshGlobalCounts(controller.signal);
-    return () => controller.abort();
-  }, [refreshGlobalCounts]);
+  const handleTabChange = (tab: 'orders' | 'resolutions') => setFilter('activeTab', tab);
 
   const fetchOrderDetailById = useCallback(
-    async (id: string, fallbackOrder?: AdminOrder) => {
-      detailAbortRef.current?.abort();
-      const controller = new AbortController();
-      detailAbortRef.current = controller;
-      const reqId = ++detailRequestRef.current;
+    async (id: string, fallbackOrder?: AdminOrder, signal?: AbortSignal) => {
+      const request = detailRequests.begin(signal);
 
       setSelectedOrder(
         fallbackOrder
@@ -509,12 +212,12 @@ function OrdersContent() {
       setDrawerOpen(true);
 
       try {
-        const detail = await dataProvider.getOrder(id, { signal: controller.signal });
-        if (detailRequestRef.current !== reqId || controller.signal.aborted) return;
+        const detail = await dataProvider.getOrder(id, { signal: request.signal });
+        if (!request.isCurrent()) return;
         setSelectedOrder(orderView(detail));
       } catch (err: unknown) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        if (detailRequestRef.current !== reqId) return;
+        if (!request.isCurrent()) return;
         if (handleAuthError(err)) return;
         setSelectedOrder((current) =>
           current?.id === id
@@ -525,10 +228,39 @@ function OrdersContent() {
               }
             : current,
         );
+      } finally {
+        request.finish();
       }
     },
-    [dataProvider, handleAuthError, orderParam],
+    [dataProvider, handleAuthError, orderParam, detailRequests],
   );
+
+  const latestOrderDetail = useRef({ drawerOpen, selectedOrder, fetchOrderDetailById });
+  latestOrderDetail.current = { drawerOpen, selectedOrder, fetchOrderDetailById };
+  const latestListRefresh = useRef({
+    activeTab,
+    fetchOrders,
+    fetchResolutions,
+    refreshGlobalCounts,
+  });
+  latestListRefresh.current = {
+    activeTab,
+    fetchOrders,
+    fetchResolutions,
+    refreshGlobalCounts,
+  };
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const refreshVisibleOrderDetail = (id: string) => {
+    const current = latestOrderDetail.current;
+    if (!mounted.current || !current.drawerOpen || current.selectedOrder?.id !== id) return;
+    return current.fetchOrderDetailById(id, current.selectedOrder);
+  };
 
   const handleSelectOrder = (order: AdminOrder) => {
     setDeepLinkNotice(null);
@@ -570,7 +302,7 @@ function OrdersContent() {
         const uuidLookupKey = [orderParam, orderIdParam].find((value) => UUID_REGEX.test(value));
         const lookupKey = uuidLookupKey || orderParam || orderIdParam;
         if (uuidLookupKey) {
-          await fetchOrderDetailById(uuidLookupKey);
+          await fetchOrderDetailById(uuidLookupKey, undefined, controller.signal);
           return;
         }
         const found = await dataProvider.getOrders(
@@ -591,7 +323,7 @@ function OrdersContent() {
           );
           return;
         }
-        await fetchOrderDetailById(exactMatch.id, orderView(exactMatch));
+        await fetchOrderDetailById(exactMatch.id, orderView(exactMatch), controller.signal);
       } catch (err: unknown) {
         if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError'))
           return;
@@ -608,12 +340,6 @@ function OrdersContent() {
       if (handledDeepLinkRef.current === deepKey) handledDeepLinkRef.current = '';
     };
   }, [tabParam, orderParam, orderIdParam, dataProvider, fetchOrderDetailById, handleAuthError]);
-
-  useEffect(() => {
-    return () => {
-      detailAbortRef.current?.abort();
-    };
-  }, []);
 
   const handleOpenResolutionFromOrder = (orderId: string) => {
     setSelectedResolutionId(orderId);
@@ -747,24 +473,24 @@ function OrdersContent() {
                   initialFilter={selectedStatus}
                   attentionCount={badgesLoaded ? badgeAttentionCount : undefined}
                   onStatusChange={(value) => {
-                    setSelectedStatus(value);
+                    setFilter('selectedStatus', value);
                     setPage(1);
                   }}
                   channelFilter={selectedChannel}
                   onChannelChange={(channel) => {
-                    setSelectedChannel(channel);
+                    setFilter('selectedChannel', channel);
                     setPage(1);
                   }}
                   dateField={dateField}
                   onDateFieldChange={(df) => {
-                    setDateField(df);
+                    setFilter('dateField', df);
                     setPage(1);
                   }}
                   sortField={sortField}
                   sortAsc={sortAsc}
                   onSortChange={(field, asc) => {
-                    setSortField(field);
-                    setSortAsc(asc);
+                    setFilter('sortField', field);
+                    setFilter('sortAsc', asc);
                     setPage(1);
                   }}
                   pagination={
@@ -788,6 +514,7 @@ function OrdersContent() {
                 order={selectedOrder}
                 isOpen={drawerOpen}
                 onClose={() => {
+                  detailRequests.cancel();
                   setDrawerOpen(false);
                   clearOrderDeepLinkParams();
                 }}
@@ -809,8 +536,8 @@ function OrdersContent() {
                   <select
                     value={selectedResolutionStatus}
                     onChange={(e) => {
-                      setSelectedResolutionStatus(e.target.value);
-                      setResolutionPage(1);
+                      setFilter('selectedResolutionStatus', e.target.value);
+                      setFilter('resolutionPage', 1);
                     }}
                     className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
                   >
@@ -836,8 +563,8 @@ function OrdersContent() {
                   <Checkbox
                     checked={isOverdueOnly}
                     onChange={(e) => {
-                      setIsOverdueOnly(e.target.checked);
-                      setResolutionPage(1);
+                      setFilter('isOverdueOnly', e.target.checked);
+                      setFilter('resolutionPage', 1);
                     }}
                   />
                   <span className="font-semibold text-rose-700">Chỉ đơn quá hạn 24h</span>
@@ -901,7 +628,7 @@ function OrdersContent() {
                           totalPages: resolutionTotalPages,
                           totalCount: resolutionTotalCount,
                           itemLabel: 'đơn',
-                          onPageChange: setResolutionPage,
+                          onPageChange: (value) => setFilter('resolutionPage', value),
                         }
                       : undefined
                   }
@@ -922,19 +649,17 @@ function OrdersContent() {
             }
           }}
           onResolutionUpdated={async (updatedOrderId) => {
-            ordersQueryCache.clear();
-            resolutionsQueryCache.clear();
+            if (!mounted.current) return;
+            const latest = latestListRefresh.current;
+            invalidateOrdersCache();
+            invalidateResolutionsCache();
             await Promise.allSettled([
-              activeTab === 'resolutions'
-                ? fetchResolutions(undefined, { forceRefresh: true })
-                : fetchOrders(undefined, { forceRefresh: true }),
-              refreshGlobalCounts(),
+              latest.activeTab === 'resolutions'
+                ? latest.fetchResolutions(undefined, { forceRefresh: true })
+                : latest.fetchOrders(undefined, { forceRefresh: true }),
+              latest.refreshGlobalCounts(),
               refreshBadges({ force: true }),
-              selectedOrder?.id === updatedOrderId
-                ? dataProvider
-                    .getOrder(updatedOrderId)
-                    .then((detail) => setSelectedOrder(orderView(detail)))
-                : Promise.resolve(),
+              refreshVisibleOrderDetail(updatedOrderId),
             ]);
           }}
         />
