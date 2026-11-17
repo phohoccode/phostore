@@ -84,35 +84,35 @@ export function SupplierWalletCard({
   const alertLine = (() => {
     if (viewModel.isAuthError) {
       return {
-        icon: <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-rose-600" />,
+        icon: <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" />,
         text: 'Lỗi xác thực API Key trên máy chủ (HTTP 503)',
         tone: 'danger',
       };
     }
     if (viewModel.isRateLimited) {
       return {
-        icon: <Clock className="w-3.5 h-3.5 shrink-0 text-amber-600" />,
+        icon: <Clock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />,
         text: 'Giới hạn tần suất truy vấn (HTTP 429)',
         tone: 'warning',
       };
     }
     if (viewModel.threshold?.isBelowThreshold) {
       return {
-        icon: <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600" />,
+        icon: <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />,
         text: `Dưới ngưỡng an toàn ${viewModel.threshold.formattedThreshold}`,
         tone: 'warning',
       };
     }
     if (viewModel.errorMessage) {
       return {
-        icon: <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600" />,
+        icon: <AlertCircle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />,
         text: viewModel.errorMessage,
         tone: 'warning',
       };
     }
     if (viewModel.isStale) {
       return {
-        icon: <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400" />,
+        icon: <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" />,
         text: 'Dữ liệu snapshot lịch sử',
         tone: 'neutral',
       };
@@ -125,15 +125,15 @@ export function SupplierWalletCard({
       role="region"
       aria-labelledby={titleId}
       aria-busy={isRefreshing}
-      className={`rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
+      className={`rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
     >
       {/* 1. COMPACT HEADER */}
-      <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-600 shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-400 shrink-0">
             {isCanboso ? <Coins className="w-4 h-4" /> : <Wallet className="w-4 h-4" />}
           </div>
-          <h3 id={titleId} className="text-sm font-semibold text-slate-900 truncate">
+          <h3 id={titleId} className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
             {viewModel.supplierName}
           </h3>
         </div>
@@ -149,14 +149,14 @@ export function SupplierWalletCard({
 
       {/* 2. PRIMARY BALANCE FOCUS */}
       <div className="space-y-1">
-        <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
+        <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider block">
           {viewModel.primaryAmountLabel}
         </span>
-        <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight tabular-nums break-words">
+        <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight tabular-nums break-words">
           {viewModel.primaryAmountFormatted !== null ? (
             viewModel.primaryAmountFormatted
           ) : (
-            <span className="text-slate-400 text-xl sm:text-2xl font-medium">Chưa có dữ liệu</span>
+            <span className="text-slate-400 dark:text-slate-500 text-xl sm:text-2xl font-medium">Chưa có dữ liệu</span>
           )}
         </div>
 
@@ -166,10 +166,10 @@ export function SupplierWalletCard({
             <p
               className={`text-xs flex items-center gap-1.5 ${
                 alertLine.tone === 'danger'
-                  ? 'text-rose-700 font-medium'
+                  ? 'text-rose-700 dark:text-rose-400 font-medium'
                   : alertLine.tone === 'warning'
-                    ? 'text-amber-700 font-medium'
-                    : 'text-slate-500'
+                    ? 'text-amber-700 dark:text-amber-400 font-medium'
+                    : 'text-slate-500 dark:text-slate-400'
               }`}
             >
               {alertLine.icon}
@@ -184,9 +184,9 @@ export function SupplierWalletCard({
         {viewModel.supplierId === 'sumistore' ? (
           <>
             {viewModel.threshold ? (
-              <span className="text-[11px] text-slate-500">
-                <span className="text-slate-400">Ngưỡng cảnh báo:</span>{' '}
-                <span className="font-semibold text-slate-700 tabular-nums">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-slate-400 dark:text-slate-500">Ngưỡng cảnh báo:</span>{' '}
+                <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
                   {viewModel.threshold.formattedThreshold}
                 </span>
               </span>
@@ -196,38 +196,38 @@ export function SupplierWalletCard({
           </>
         ) : (
           <>
-            <div className="flex items-center gap-3 text-xs text-slate-500 min-w-0 flex-wrap">
+            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-wrap">
               {viewModel.threshold && (
-                <span className="text-[11px] text-slate-500 shrink-0">
-                  <span className="text-slate-400">Ngưỡng:</span>{' '}
-                  <span className="font-semibold text-slate-700 tabular-nums">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
+                  <span className="text-slate-400 dark:text-slate-500">Ngưỡng:</span>{' '}
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
                     {viewModel.threshold.formattedThreshold}
                   </span>
                 </span>
               )}
-              <div className="flex items-center gap-2 text-xs text-slate-500 min-w-0">
-                {viewModel.threshold && <span className="text-slate-300">•</span>}
-                <span className="text-slate-400 shrink-0">Tài sản:</span>
+              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 min-w-0">
+                {viewModel.threshold && <span className="text-slate-300 dark:text-slate-700">•</span>}
+                <span className="text-slate-400 dark:text-slate-500 shrink-0">Tài sản:</span>
                 {viewModel.assets && viewModel.assets.length > 0 ? (
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
                     {viewModel.assets.map((asset, idx) => (
                       <span key={asset.key} className="inline-flex items-center gap-1">
-                        {idx > 0 && <span className="text-slate-300">•</span>}
-                        <span className="text-slate-400">{asset.label}:</span>{' '}
-                        <span className="font-semibold text-slate-700 tabular-nums">
+                        {idx > 0 && <span className="text-slate-300 dark:text-slate-700">•</span>}
+                        <span className="text-slate-400 dark:text-slate-500">{asset.label}:</span>{' '}
+                        <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
                           {asset.displayValue}
                         </span>
                       </span>
                     ))}
                   </div>
                 ) : (
-                  <span className="text-slate-400 font-medium">Chưa có chi tiết</span>
+                  <span className="text-slate-400 dark:text-slate-500 font-medium">Chưa có chi tiết</span>
                 )}
               </div>
             </div>
 
             {viewModel.supplierSubtitle ? (
-              <span className="text-[11px] text-slate-400 font-medium shrink-0">
+              <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium shrink-0">
                 {viewModel.supplierSubtitle}
               </span>
             ) : null}
@@ -236,15 +236,15 @@ export function SupplierWalletCard({
       </div>
 
       {/* 4. LIGHT DIVIDER & COMPACT FOOTER */}
-      <div className="border-t border-slate-100 pt-3 mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="text-slate-400 flex flex-wrap items-center gap-1">
+      <div className="border-t border-slate-100 dark:border-slate-800 pt-3 mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="text-slate-400 dark:text-slate-500 flex flex-wrap items-center gap-1">
           <span>Cập nhật lần cuối:</span>
-          <span className="font-medium text-slate-600 tabular-nums">
+          <span className="font-medium text-slate-600 dark:text-slate-400 tabular-nums">
             {viewModel.fetchedAtFormatted || 'Chưa có dữ liệu'}
           </span>
           {viewModel.lastAttemptAtFormatted &&
             viewModel.lastAttemptAtFormatted !== viewModel.fetchedAtFormatted && (
-              <span className="text-slate-400 text-[11px]">
+              <span className="text-slate-400 dark:text-slate-500 text-[11px]">
                 (Thử: {viewModel.lastAttemptAtFormatted})
               </span>
             )}
@@ -255,21 +255,21 @@ export function SupplierWalletCard({
           onClick={onRefresh}
           disabled={!canRefresh}
           aria-label={`Kiểm tra số dư ${viewModel.supplierName}`}
-          className="inline-flex min-h-[32px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed self-end sm:self-auto shrink-0"
+          className="inline-flex min-h-[32px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed self-end sm:self-auto shrink-0"
         >
           {isRefreshing ? (
             <>
-              <RotateCcw className="w-3.5 h-3.5 animate-spin text-brand-600" />
+              <RotateCcw className="w-3.5 h-3.5 animate-spin text-brand-600 dark:text-brand-400" />
               <span>Đang kiểm tra...</span>
             </>
           ) : cooldownRemaining > 0 ? (
             <>
-              <Timer className="w-3.5 h-3.5 text-amber-500" />
+              <Timer className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
               <span>Chờ {cooldownRemaining}s</span>
             </>
           ) : (
             <>
-              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+              <RotateCcw className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
               <span>Kiểm tra số dư</span>
             </>
           )}
@@ -290,25 +290,25 @@ export function SupplierWalletCard({
 
 export function SupplierWalletCardSkeleton({ isCanboso = false }: { isCanboso?: boolean } = {}) {
   return (
-    <div className="rounded-xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4 h-full flex flex-col justify-between animate-pulse">
-      <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4 h-full flex flex-col justify-between animate-pulse">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-slate-200 shrink-0" />
-          <div className="h-4 w-24 bg-slate-200 rounded" />
+          <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />
+          <div className="h-4 w-24 bg-slate-200 dark:bg-slate-800 rounded" />
         </div>
-        <div className="h-5 w-20 bg-slate-200 rounded-full" />
+        <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-full" />
       </div>
 
       <div className="space-y-1.5 py-1">
-        <div className="h-3 w-28 bg-slate-200 rounded" />
-        <div className="h-8 w-44 bg-slate-200 rounded-lg" />
+        <div className="h-3 w-28 bg-slate-200 dark:bg-slate-800 rounded" />
+        <div className="h-8 w-44 bg-slate-200 dark:bg-slate-800 rounded-lg" />
       </div>
 
-      <div className="h-4 w-48 bg-slate-100 rounded" />
+      <div className="h-4 w-48 bg-slate-100 dark:bg-slate-800/60 rounded" />
 
-      <div className="border-t border-slate-100 pt-3 flex items-center justify-between">
-        <div className="h-3 w-36 bg-slate-100 rounded" />
-        <div className="h-8 w-24 bg-slate-200 rounded-lg" />
+      <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between">
+        <div className="h-3 w-36 bg-slate-100 dark:bg-slate-800/60 rounded" />
+        <div className="h-8 w-24 bg-slate-200 dark:bg-slate-800 rounded-lg" />
       </div>
     </div>
   );

@@ -42,8 +42,8 @@ export function ProductMobileCards({
           <div
             key={product.id}
             onClick={(e) => handleRowClick(e, product)}
-            className={`p-4 rounded-2xl border bg-white shadow-subtle space-y-3 cursor-pointer hover:border-slate-300 transition-colors ${
-              isUnpriced ? 'border-amber-200 bg-amber-50/10' : 'border-slate-200'
+            className={`p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-subtle space-y-3 cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors ${
+              isUnpriced ? 'border-amber-200 dark:border-amber-800 bg-amber-50/10 dark:bg-amber-950/20' : 'border-slate-200 dark:border-slate-800'
             }`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -56,11 +56,11 @@ export function ProductMobileCards({
                   />
                   {product.productType && <ProductTypeBadge productType={product.productType} />}
                 </div>
-                <h4 className="text-sm font-bold text-slate-900 leading-snug break-all">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug break-all">
                   {product.title}
                 </h4>
                 {product.customTitle && (
-                  <p className="text-[11px] text-brand-700 font-medium mt-0.5 break-all">
+                  <p className="text-[11px] text-brand-700 dark:text-brand-400 font-medium mt-0.5 break-all">
                     Tên bot: {product.customTitle}
                   </p>
                 )}
@@ -75,28 +75,28 @@ export function ProductMobileCards({
             </div>
 
             {product.supplierPriceChangeNote && (
-              <div className="p-2 rounded-lg bg-amber-50 text-[11px] text-amber-800 font-medium">
+              <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-[11px] text-amber-800 dark:text-amber-300 font-medium border border-amber-200 dark:border-amber-800/60">
                 {product.supplierPriceChangeNote}
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100">
+            <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
               <div className="min-w-0">
-                <span className="text-slate-400 text-[11px] flex items-center gap-1">
+                <span className="text-slate-400 dark:text-slate-500 text-[11px] flex items-center gap-1">
                   <Lock className="w-3 h-3 shrink-0" /> Giá vốn:
                 </span>
-                <div className="font-semibold text-slate-700 truncate">
+                <div className="font-semibold text-slate-700 dark:text-slate-300 truncate">
                   {formatCurrencyVnd(cost, 'Chưa xác định')}
                 </div>
               </div>
               <div className="min-w-0">
-                <span className="text-slate-400 text-[11px]">Giá bán Bot:</span>
-                <div className="font-bold text-brand-700 text-sm truncate">
+                <span className="text-slate-400 dark:text-slate-500 text-[11px]">Giá bán Bot:</span>
+                <div className="font-bold text-brand-700 dark:text-brand-400 text-sm truncate">
                   {isUnpriced ? 'Chưa đặt giá' : formatCurrencyVnd(product.salePriceVnd)}
                 </div>
               </div>
               <div className="min-w-0">
-                <span className="text-slate-400 text-[11px]">Nguồn hàng:</span>
+                <span className="text-slate-400 dark:text-slate-500 text-[11px]">Nguồn hàng:</span>
                 <div className="mt-0.5 min-w-0">
                   <SupplierStockBadge
                     stale={
@@ -126,8 +126,8 @@ export function ProductMobileCards({
                 </div>
               </div>
               <div className="min-w-0">
-                <span className="text-slate-400 text-[11px]">Lãi gộp:</span>
-                <div className="font-semibold text-slate-800 truncate">
+                <span className="text-slate-400 dark:text-slate-500 text-[11px]">Lãi gộp:</span>
+                <div className="font-semibold text-slate-800 dark:text-slate-200 truncate">
                   {isUnpriced || profit === null
                     ? 'Chưa xác định'
                     : `${profit > 0 ? '+' : ''}${formatCurrencyVnd(profit)}`}
@@ -135,14 +135,14 @@ export function ProductMobileCards({
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   openEditDrawer(product);
                 }}
-                className="flex-1 py-2 px-3 rounded-xl bg-slate-900 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+                className="flex-1 py-2 px-3 rounded-xl bg-slate-900 dark:bg-brand-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs hover:bg-slate-800 dark:hover:bg-brand-500 transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>{isUnpriced ? 'Thiết lập giá' : 'Chỉnh sửa giá'}</span>
@@ -156,7 +156,7 @@ export function ProductMobileCards({
                 disabled={checkingStockId !== null || isSyncing || mutatingId === product.id}
                 aria-label="Kiểm tra lại tồn kho nguồn"
                 title="Kiểm tra lại tồn kho nguồn"
-                className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${
@@ -171,10 +171,10 @@ export function ProductMobileCards({
                   handleToggleStatus(product.id);
                 }}
                 disabled={mutatingId === product.id || checkingStockId === product.id}
-                className={`py-2 px-3 rounded-xl border text-xs font-semibold ${
+                className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-colors ${
                   product.isPublished
-                    ? 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                    : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
+                    ? 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    : 'border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900'
                 }`}
               >
                 {product.isPublished ? 'Tạm ẩn' : 'Bật bán'}

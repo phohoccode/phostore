@@ -26,7 +26,7 @@ import { AccountShell } from '@/components/customer-auth/account-shell';
 import {
   fetchCustomerOrderDetail,
   fetchCustomerOrderDelivery,
-  downloadCustomerOrderZip,
+  downloadCustomerOrderArtifact,
   triggerBlobDownload,
   formatVnd,
   formatDateTime,
@@ -157,7 +157,7 @@ export default function OrderDetailPage() {
     setIsDownloading(true);
     setDownloadError(null);
     try {
-      const { filename, blob } = await downloadCustomerOrderZip(order.publicCode);
+      const { filename, blob } = await downloadCustomerOrderArtifact(order.publicCode);
       triggerBlobDownload(blob, filename);
     } catch (err) {
       setDownloadError(

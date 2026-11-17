@@ -344,8 +344,8 @@ function OrderResolutionSession({
       variant === 'primary'
         ? 'bg-brand-600 hover:bg-brand-700 text-white border border-brand-600 shadow-xs'
         : variant === 'danger-subtle'
-          ? 'border border-rose-200 bg-white hover:bg-rose-50 text-rose-700'
-          : 'border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 shadow-xs';
+          ? 'border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400'
+          : 'border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-xs';
 
     return (
       <button
@@ -412,19 +412,19 @@ function OrderResolutionSession({
       {/* Backdrop */}
       <div
         role="presentation"
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
+        className="absolute inset-0 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs dark:backdrop-blur-sm animate-dialog-backdrop cursor-pointer"
         onClick={onClose}
       />
 
       <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 animate-drawer-responsive">
-        <div className="w-full sm:w-screen sm:max-w-[520px] max-h-[92vh] sm:max-h-full sm:h-full bg-white shadow-2xl flex flex-col border-t border-slate-200 sm:border-t-0 sm:border-l sm:border-slate-200 rounded-t-2xl sm:rounded-none relative overflow-hidden">
+        <div className="w-full sm:w-screen sm:max-w-[520px] max-h-[92vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-t-2xl sm:rounded-none relative overflow-hidden">
           {/* Header */}
-          <div className="p-4 sm:p-5 border-b border-slate-200/80 flex flex-col bg-slate-50/70 shrink-0">
-            <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+          <div className="p-4 sm:p-5 border-b border-slate-200/80 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
+            <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
             <div className="flex items-start justify-between gap-2 w-full">
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base font-bold text-slate-900">Xử lý đơn & Hoàn tiền</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Xử lý đơn & Hoàn tiền</h3>
                   {resolution ? (
                     <>
                       {resolution.resolutionState === 'NONE' &&
@@ -459,12 +459,12 @@ function OrderResolutionSession({
                       {resolution.slaOverdue && <OverdueBadge />}
                     </>
                   ) : isLoading ? (
-                    <div className="h-6 w-24 bg-slate-200 rounded-full animate-pulse" />
+                    <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded-full animate-pulse" />
                   ) : null}
                 </div>
 
-                <div className="flex items-center gap-1.5 text-xs text-slate-500 flex-wrap">
-                  <span className="font-mono font-bold text-slate-800">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
                     {resolution?.publicCode ||
                       (isLoading ? 'Đang tải mã đơn...' : 'Chưa có thông tin')}
                   </span>
@@ -474,32 +474,32 @@ function OrderResolutionSession({
                       onClick={handleCopyCode}
                       title="Sao chép mã đơn"
                       aria-label="Sao chép mã đơn"
-                      className="p-0.5 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                      className="p-0.5 rounded text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
                   )}
                   {copied && (
-                    <span className="text-[10px] text-emerald-600 font-semibold animate-fade-in">
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold animate-fade-in">
                       Đã chép!
                     </span>
                   )}
                   {resolution?.revision != null && (
-                    <span className="text-[11px] tabular-nums text-slate-400">
+                    <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
                       • Phiên bản #{resolution.revision}
                     </span>
                   )}
                   {resolution?.lastUpdatedAt && (
-                    <span className="text-[11px] tabular-nums text-slate-400">
+                    <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
                       • {formatShortDateTimeVi(resolution.lastUpdatedAt)} (ICT)
                     </span>
                   )}
                 </div>
 
                 {resolution && (
-                  <p className="text-xs text-slate-600 truncate" title={productTitle}>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate" title={productTitle}>
                     {productTitle} · SL: <strong>{quantity ?? '—'}</strong> ·{' '}
-                    <strong className="text-slate-900 tabular-nums">
+                    <strong className="text-slate-900 dark:text-slate-100 tabular-nums">
                       {formatCurrencyVnd(resolution.amountVnd, 'Chưa xác định')}
                     </strong>
                   </p>
@@ -513,7 +513,7 @@ function OrderResolutionSession({
                   disabled={isLoading || actionLoading !== null}
                   title="Tải lại chi tiết"
                   aria-label="Tải lại chi tiết"
-                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors disabled:opacity-50"
+                  className="p-2 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
                 >
                   <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
                 </button>
@@ -522,7 +522,7 @@ function OrderResolutionSession({
                   onClick={onClose}
                   aria-label="Đóng chi tiết"
                   data-dialog-initial-focus
-                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                  className="p-2 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -537,19 +537,19 @@ function OrderResolutionSession({
             {error && !resolution && (
               <div
                 role="alert"
-                className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-2.5"
+                className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-800 dark:text-rose-300 space-y-2.5"
               >
-                <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <div className="flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-200">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                   <span>Chưa tải được thao tác xử lý. Thử lại</span>
                 </div>
-                <p className="text-rose-700 leading-relaxed">
+                <p className="text-rose-700 dark:text-rose-400 leading-relaxed">
                   Không thể đọc đầy đủ trạng thái và quyền thao tác xử lý đơn hàng từ máy chủ.
                 </p>
                 <button
                   type="button"
                   onClick={() => fetchDetail()}
-                  className="px-3 py-1.5 bg-white border border-rose-300 rounded-xl font-semibold text-rose-700 hover:bg-rose-100/60 transition-colors"
+                  className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 rounded-xl font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100/60 dark:hover:bg-rose-900/60 transition-colors"
                 >
                   Thử lại
                 </button>
@@ -560,15 +560,15 @@ function OrderResolutionSession({
               <>
                 {/* SLA Overdue Notice */}
                 {resolution.slaOverdue && (
-                  <div className="p-3.5 rounded-2xl bg-rose-50/90 border border-rose-200 text-xs text-rose-900 space-y-1">
+                  <div className="p-3.5 rounded-2xl bg-rose-50/90 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs text-rose-900 dark:text-rose-200 space-y-1">
                     <div className="flex items-center gap-1.5 font-bold">
-                      <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+                      <ShieldAlert className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                       <span>Mục tiêu xử lý 24 giờ đã quá hạn</span>
                     </div>
-                    <p className="text-slate-700 leading-relaxed">
+                    <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
                       Đơn hàng đã thanh toán nhưng chưa hoàn tất giao hàng sau 24 giờ.
                       {resolution.slaDueAt && (
-                        <span className="block text-[11px] font-mono text-slate-500 mt-0.5">
+                        <span className="block text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
                           Hạn xem xét: {formatDateTimeVi(resolution.slaDueAt)}
                         </span>
                       )}
@@ -580,14 +580,14 @@ function OrderResolutionSession({
                 {resolution.refundRequest?.status === 'REJECTED' && (
                   <div
                     role="status"
-                    className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 text-xs text-slate-800 flex items-start gap-2.5"
+                    className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-800 dark:text-slate-200 flex items-start gap-2.5"
                   >
-                    <Info className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                    <Info className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
                     <div className="space-y-1 leading-relaxed">
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">
                         Đã từ chối hoàn tiền · Đơn vẫn chờ xử lý giao/nguồn
                       </p>
-                      <p className="text-[11px] text-slate-600">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400">
                         Yêu cầu hoàn tiền đã chuyển sang <strong>Đã từ chối</strong>. Đơn vẫn giữ
                         trong danh sách vì đã thu tiền nhưng nguồn hàng (
                         <strong>{purchaseStage?.label ?? resolution.purchaseState}</strong>) và giao
@@ -605,15 +605,15 @@ function OrderResolutionSession({
                     actionPlan.supplierAmbiguous) && (
                     <div
                       role="status"
-                      className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/80 text-xs text-amber-950 space-y-1.5"
+                      className="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-950 dark:text-amber-200 space-y-1.5"
                     >
-                      <p className="font-semibold text-amber-900">Cần đối soát nguồn:</p>
+                      <p className="font-semibold text-amber-900 dark:text-amber-300">Cần đối soát nguồn:</p>
                       <p className="leading-relaxed">
                         Đơn đã thanh toán, chưa xác minh kết quả mua nguồn. Cần đối soát trước khi
                         quyết định hoàn tiền.
                       </p>
                       {actionPlan.blockedExplanation && (
-                        <p className="text-[11px] text-amber-800/90 leading-relaxed">
+                        <p className="text-[11px] text-amber-800/90 dark:text-amber-400 leading-relaxed">
                           {actionPlan.blockedExplanation}
                         </p>
                       )}
@@ -624,14 +624,14 @@ function OrderResolutionSession({
                 {resolution.nextStep === 'WAIT_PROVIDER_VERIFICATION' && (
                   <div
                     role="status"
-                    className="p-3.5 rounded-2xl border border-blue-200 bg-blue-50/70 text-xs text-blue-950 flex items-start gap-2.5"
+                    className="p-3.5 rounded-2xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/40 text-xs text-blue-950 dark:text-blue-200 flex items-start gap-2.5"
                   >
-                    <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                    <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div className="space-y-1 leading-relaxed">
-                      <p className="font-semibold text-blue-900">
+                      <p className="font-semibold text-blue-900 dark:text-blue-300">
                         Đang chờ xác minh độc lập từ ngân hàng
                       </p>
-                      <p className="text-[11px] text-blue-900/90">
+                      <p className="text-[11px] text-blue-900/90 dark:text-blue-400">
                         Chứng từ chuyển khoản đã được lưu. Hệ thống chưa cấu hình kênh xác minh hoàn
                         tiền tự động nên chưa chốt sang trạng thái <strong>Đã hoàn</strong>.
                       </p>
@@ -640,23 +640,23 @@ function OrderResolutionSession({
                 )}
 
                 {/* Summary Card */}
-                <div className="rounded-2xl border border-slate-200 p-4 bg-white space-y-3">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <ShoppingBag className="w-4 h-4 text-slate-500" />
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 bg-white dark:bg-slate-800/50 space-y-3 shadow-xs">
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <ShoppingBag className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                     Thông tin đơn hàng & Thanh toán
                   </h4>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 text-[11px]">Tổng tiền đơn hàng:</span>
-                      <p className="font-bold text-slate-900 text-sm mt-0.5 tabular-nums">
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Tổng tiền đơn hàng:</span>
+                      <p className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5 tabular-nums">
                         {formatCurrencyVnd(resolution.amountVnd, 'Chưa xác định')}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 text-[11px]">Thực thu đã xác minh:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Thực thu đã xác minh:</span>
                       <p
                         className={`font-bold text-sm mt-0.5 tabular-nums ${
-                          verifiedCapturedAmount != null ? 'text-emerald-700' : 'text-slate-700'
+                          verifiedCapturedAmount != null ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         {verifiedCapturedAmount != null
@@ -667,14 +667,14 @@ function OrderResolutionSession({
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 text-[11px]">Tiền tệ:</span>
-                      <p className="font-medium text-slate-800 mt-0.5">
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Tiền tệ:</span>
+                      <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
                         {resolution.capturedCurrency || resolution.currency}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 text-[11px]">Cập nhật gần nhất:</span>
-                      <p className="font-medium text-slate-800 mt-0.5 tabular-nums">
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Cập nhật gần nhất:</span>
+                      <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 tabular-nums">
                         {formatDateTimeVi(resolution.lastUpdatedAt)}
                       </p>
                     </div>
@@ -682,20 +682,20 @@ function OrderResolutionSession({
                 </div>
 
                 {/* 3-Axis Progress Card */}
-                <div className="rounded-2xl border border-slate-200 p-4 bg-white space-y-3">
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 bg-white dark:bg-slate-800/50 space-y-3 shadow-xs">
                   <div>
-                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                      <FileCheck2 className="w-4 h-4 text-brand-600" />
+                    <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                      <FileCheck2 className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                       Tiến trình 3 khâu xử lý đơn
                     </h4>
-                    <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                       Tách riêng thanh toán payOS, mua nguồn SumiStore và giao hàng cho khách. Thanh
                       toán thành công không đồng nghĩa đã giao hàng hoặc đã hoàn tiền.
                     </p>
                   </div>
 
                   {resolution.paymentState !== 'PAID' && paymentStage && (
-                    <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                    <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
                       <span className="leading-relaxed">
                         Giao dịch chưa xác nhận thu tiền (<strong>{paymentStage.label}</strong>).
                         Hoàn tiền chỉ khả dụng sau khi đơn ghi nhận đã thanh toán.
@@ -703,7 +703,7 @@ function OrderResolutionSession({
                       <Link
                         href={paymentsHref}
                         onClick={onClose}
-                        className="font-semibold text-brand-700 hover:text-brand-800 inline-flex items-center gap-1 hover:underline shrink-0"
+                        className="font-semibold text-brand-700 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 inline-flex items-center gap-1 hover:underline shrink-0"
                       >
                         <span>Kiểm tra thanh toán</span>
                         <ExternalLink className="w-3 h-3" />
@@ -711,17 +711,17 @@ function OrderResolutionSession({
                     </div>
                   )}
 
-                  <div className="divide-y divide-slate-200/80 rounded-xl border border-slate-200/90 bg-slate-50/60 overflow-hidden">
+                  <div className="divide-y divide-slate-200/80 dark:divide-slate-800 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 overflow-hidden">
                     {orderStages.map((stage) => (
                       <div
                         key={stage.step}
                         className="p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                       >
                         <div className="min-w-0 space-y-0.5">
-                          <span className="text-xs font-semibold text-slate-800 block">
+                          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block">
                             {stage.step}
                           </span>
-                          <p className="text-[11px] text-slate-500 leading-relaxed">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                             {stage.detail}
                           </p>
                         </div>
@@ -740,10 +740,10 @@ function OrderResolutionSession({
 
                 {/* Refund Request Card */}
                 {resolution.refundRequest && refundStatusPres && (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                      <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <FileText className="w-4 h-4 text-slate-500" />
+                  <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/50 p-4 space-y-3 shadow-xs">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                      <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                         Yêu cầu hoàn tiền
                       </h4>
                       <RefundStatusBadge
@@ -757,14 +757,14 @@ function OrderResolutionSession({
 
                     <div className="grid grid-cols-2 gap-2.5 text-xs">
                       <div>
-                        <span className="text-slate-400 text-[11px]">Số tiền yêu cầu:</span>
-                        <p className="font-bold text-slate-900 text-sm mt-0.5 tabular-nums">
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">Số tiền yêu cầu:</span>
+                        <p className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5 tabular-nums">
                           {formatCurrencyVnd(resolution.refundRequest.amountVnd)}
                         </p>
                       </div>
                       <div>
-                        <span className="text-slate-400 text-[11px]">Thời điểm yêu cầu:</span>
-                        <p className="font-medium text-slate-800 mt-0.5 text-[11px] tabular-nums">
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">Thời điểm yêu cầu:</span>
+                        <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 text-[11px] tabular-nums">
                           {formatDateTimeVi(resolution.refundRequest.createdAt)}
                         </p>
                       </div>
@@ -772,8 +772,8 @@ function OrderResolutionSession({
 
                     {resolution.refundRequest.status === 'REJECTED' &&
                       resolution.refundRequest.rejectionReason && (
-                        <div className="text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 space-y-0.5">
-                          <span className="text-[11px] font-semibold text-slate-600 block">
+                        <div className="text-xs p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 space-y-0.5">
+                          <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
                             Lý do từ chối đã gửi khách hàng:
                           </span>
                           <p className="leading-relaxed">
@@ -783,8 +783,8 @@ function OrderResolutionSession({
                       )}
 
                     {resolution.refundRequest.status === 'REFUNDED' && (
-                      <div className="text-xs p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <div className="text-xs p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         <span className="leading-relaxed">
                           Yêu cầu hoàn tiền đã được xác minh hoàn tất với số tiền{' '}
                           <strong className="tabular-nums">
@@ -796,8 +796,8 @@ function OrderResolutionSession({
                     )}
 
                     {resolution.recoveryNotice && (
-                      <div className="text-[11px] p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700">
-                        <span className="font-semibold text-slate-800">Thông báo khách hàng:</span>{' '}
+                      <div className="text-[11px] p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">Thông báo khách hàng:</span>{' '}
                         {formatRecoveryNoticeEventLabel(resolution.recoveryNotice.event)} (
                         {formatRecoveryNoticeStateLabel(resolution.recoveryNotice.state)}) •{' '}
                         {formatShortDateTimeVi(resolution.recoveryNotice.updatedAt)}
@@ -807,9 +807,9 @@ function OrderResolutionSession({
                 )}
 
                 {/* Timeline Events */}
-                <div className="rounded-2xl border border-slate-200 p-4 bg-white space-y-3">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <Clock className="w-4 h-4 text-slate-500" />
+                <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 bg-white dark:bg-slate-800/50 space-y-3 shadow-xs">
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                     Lịch sử xử lý yêu cầu
                   </h4>
                   <OperationalTimeline
@@ -852,11 +852,11 @@ function OrderResolutionSession({
           </div>
 
           {/* Sticky Footer Actions */}
-          <div className="p-3.5 sm:p-4 border-t border-slate-200 bg-slate-50/95 flex flex-col gap-2 text-xs shrink-0 relative">
+          <div className="p-3.5 sm:p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/95 dark:bg-slate-900/95 flex flex-col gap-2 text-xs shrink-0 relative">
             {resolution && !actionPlan.contractAvailable && (
               <div
                 role="alert"
-                className="text-[11px] text-amber-900 bg-amber-50 p-2.5 rounded-xl border border-amber-200 font-medium flex items-center justify-between gap-2"
+                className="text-[11px] text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-xl border border-amber-200 dark:border-amber-800/60 font-medium flex items-center justify-between gap-2"
               >
                 <span>Chưa tải được thao tác xử lý. Thử lại</span>
                 <button
@@ -870,7 +870,7 @@ function OrderResolutionSession({
             )}
 
             {resolution && actionPlan.blockedExplanation && !actionPlan.supplierAmbiguous && (
-              <div className="text-[11px] text-slate-700 bg-white px-2.5 py-2 rounded-xl border border-slate-200 leading-relaxed">
+              <div className="text-[11px] text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 leading-relaxed">
                 {actionPlan.blockedExplanation}
               </div>
             )}
@@ -878,7 +878,7 @@ function OrderResolutionSession({
             {actionError && (
               <div
                 role="alert"
-                className="text-[11px] text-rose-700 bg-rose-50 p-2.5 rounded-xl border border-rose-200 font-medium flex items-center justify-between gap-2"
+                className="text-[11px] text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-xl border border-rose-200 dark:border-rose-900/60 font-medium flex items-center justify-between gap-2"
               >
                 <span>{actionError}</span>
                 <button
@@ -906,9 +906,9 @@ function OrderResolutionSession({
                   <Link
                     href={paymentsHref}
                     onClick={onClose}
-                    className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-brand-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap"
+                    className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap"
                   >
-                    <CreditCard className="w-3.5 h-3.5 text-brand-600 shrink-0" />
+                    <CreditCard className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
                     <span>Mở trang Thanh toán</span>
                   </Link>
                 )}
@@ -916,9 +916,9 @@ function OrderResolutionSession({
                   <Link
                     href={fulfillmentHref}
                     onClick={onClose}
-                    className="h-9 px-3 rounded-xl text-center justify-center border border-slate-200 bg-white hover:bg-slate-50 text-brand-700 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap"
+                    className="h-9 px-3 rounded-xl text-center justify-center border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap"
                   >
-                    <Truck className="w-3.5 h-3.5 text-brand-600 shrink-0" />
+                    <Truck className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
                     <span>Mở Vận hành đơn</span>
                   </Link>
                 )}
@@ -933,9 +933,9 @@ function OrderResolutionSession({
                 <Link
                   href={fulfillmentHref}
                   onClick={onClose}
-                  className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-brand-700 font-semibold inline-flex items-center justify-center gap-1.5 transition-colors shadow-xs truncate"
+                  className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center justify-center gap-1.5 transition-colors shadow-xs truncate"
                 >
-                  <Truck className="w-3.5 h-3.5 text-brand-600 shrink-0" />
+                  <Truck className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
                   <span className="truncate">Mở Vận hành đơn</span>
                 </Link>
               ) : null}
@@ -949,7 +949,7 @@ function OrderResolutionSession({
                     aria-haspopup="menu"
                     aria-label="Thao tác khác"
                     onClick={() => setShowMobileOverflow((prev) => !prev)}
-                    className="h-9 px-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold inline-flex items-center gap-1 hover:bg-slate-50"
+                    className="h-9 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center gap-1 hover:bg-slate-50 dark:hover:bg-slate-700"
                   >
                     <MoreHorizontal className="w-4 h-4" />
                     <span>Thao tác khác</span>
@@ -958,7 +958,7 @@ function OrderResolutionSession({
                   {showMobileOverflow && (
                     <div
                       role="menu"
-                      className="absolute right-0 bottom-11 w-56 rounded-2xl border border-slate-200 bg-white shadow-xl p-1.5 space-y-1 z-30"
+                      className="absolute right-0 bottom-11 w-56 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl p-1.5 space-y-1 z-30"
                     >
                       {actionPlan.secondaryActions.map((actionId) => (
                         <button
@@ -969,8 +969,8 @@ function OrderResolutionSession({
                           onClick={(e) => triggerFooterAction(actionId, e.currentTarget)}
                           className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 ${
                             actionId === 'REJECTED'
-                              ? 'text-rose-700 hover:bg-rose-50'
-                              : 'text-slate-700 hover:bg-slate-100'
+                              ? 'text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50'
+                              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
                           }`}
                         >
                           {ACTION_BUTTON_LABELS[actionId]}
@@ -981,7 +981,7 @@ function OrderResolutionSession({
                           href={paymentsHref}
                           role="menuitem"
                           onClick={onClose}
-                          className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 hover:bg-slate-100 flex items-center gap-2"
+                          className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
                         >
                           <CreditCard className="w-3.5 h-3.5 shrink-0" />
                           <span>Mở trang Thanh toán</span>
@@ -992,7 +992,7 @@ function OrderResolutionSession({
                           href={fulfillmentHref}
                           role="menuitem"
                           onClick={onClose}
-                          className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 hover:bg-slate-100 flex items-center gap-2"
+                          className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
                         >
                           <Truck className="w-3.5 h-3.5 shrink-0" />
                           <span>Mở Vận hành đơn</span>
@@ -1010,10 +1010,10 @@ function OrderResolutionSession({
             <div
               role="region"
               aria-label="Biểu mẫu xác nhận thao tác xử lý"
-              className="absolute inset-0 z-20 bg-white flex flex-col animate-fade-in"
+              className="absolute inset-0 z-20 bg-white dark:bg-slate-900 flex flex-col animate-fade-in"
             >
               {/* Sub-Panel Sticky Header */}
-              <div className="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0">
+              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     ref={panelFocusRef}
@@ -1021,12 +1021,12 @@ function OrderResolutionSession({
                     disabled={actionLoading !== null}
                     onClick={closePanel}
                     aria-label="Quay lại chi tiết xử lý"
-                    className="p-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors disabled:opacity-50"
+                    className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
                   >
                     <ArrowLeft className="w-4 h-4" />
                   </button>
                   <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-slate-900 truncate">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
                       {activePanel === 'reconcile'
                         ? 'Ghi nhận đối soát nguồn'
                         : activePanel === 'manual-refund'
@@ -1041,7 +1041,7 @@ function OrderResolutionSession({
                                   ? 'Xác nhận thử giao lại Telegram'
                                   : 'Xác nhận thử giao lại'}
                     </h4>
-                    <p className="text-[11px] text-slate-500 font-mono truncate">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
                       {resolution.publicCode} • Phiên bản #{resolution.revision ?? '—'}
                     </p>
                   </div>
@@ -1051,7 +1051,7 @@ function OrderResolutionSession({
                   disabled={actionLoading !== null}
                   onClick={closePanel}
                   aria-label="Đóng biểu mẫu"
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                  className="p-1.5 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
                 >
                   <X className="w-5 h-5" />
                 </button>

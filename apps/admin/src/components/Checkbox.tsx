@@ -19,7 +19,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           ref={ref}
           type="checkbox"
           {...props}
-          className={`peer appearance-none w-4 h-4 rounded-[5px] border border-slate-300 bg-white transition-colors duration-75 cursor-pointer hover:border-slate-400 checked:bg-brand-600 checked:border-brand-600 hover:checked:bg-brand-700 hover:checked:border-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/35 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+          className={`peer appearance-none w-4 h-4 rounded-[5px] border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 transition-colors duration-75 cursor-pointer hover:border-slate-400 dark:hover:border-slate-500 checked:bg-brand-600 checked:border-brand-600 hover:checked:bg-brand-700 hover:checked:border-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/35 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
         />
         <Check
           aria-hidden="true"

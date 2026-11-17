@@ -22,7 +22,7 @@ import { AccountShell } from '@/components/customer-auth/account-shell';
 import {
   fetchCustomerOrders,
   fetchCustomerConnections,
-  downloadCustomerOrderZip,
+  downloadCustomerOrderArtifact,
   triggerBlobDownload,
   formatVnd,
   formatDateTime,
@@ -121,7 +121,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
     setDownloadingCode(publicCode);
     setDownloadError(null);
     try {
-      const { filename, blob } = await downloadCustomerOrderZip(publicCode);
+      const { filename, blob } = await downloadCustomerOrderArtifact(publicCode);
       triggerBlobDownload(blob, filename);
     } catch (err) {
       setDownloadError({

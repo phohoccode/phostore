@@ -27,11 +27,11 @@ export function ProductFilters(props: ProductFiltersProps) {
     onStatusChange,
   } = props;
   return (
-    <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3">
+    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-subtle dark:shadow-slate-950/40 space-y-3">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Search Box */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
@@ -39,13 +39,13 @@ export function ProductFilters(props: ProductFiltersProps) {
             aria-label="Tìm sản phẩm"
             maxLength={200}
             placeholder="Tìm theo tên sản phẩm, gói dịch vụ..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:border-brand-500 transition-colors"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors"
           />
           {search && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs"
             >
               Xóa
             </button>
@@ -54,7 +54,7 @@ export function ProductFilters(props: ProductFiltersProps) {
 
         {/* Category Selector */}
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs text-slate-400 font-medium whitespace-nowrap shrink-0">
+          <span className="text-xs text-slate-400 dark:text-slate-500 font-medium whitespace-nowrap shrink-0">
             Danh mục:
           </span>
           <select
@@ -62,7 +62,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             value={selectedCategory}
             disabled={categoriesList.length === 0}
             onChange={(e) => onCategoryChange(e.target.value)}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <option value="ALL">
               {categoriesList.length === 0
@@ -79,14 +79,14 @@ export function ProductFilters(props: ProductFiltersProps) {
 
         {/* Supplier Selector */}
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs text-slate-400 font-medium whitespace-nowrap shrink-0">
+          <span className="text-xs text-slate-400 dark:text-slate-500 font-medium whitespace-nowrap shrink-0">
             Nguồn hàng:
           </span>
           <select
             aria-label="Nguồn hàng"
             value={supplierFilter}
             onChange={(e) => onSupplierChange(e.target.value as 'ALL' | 'sumistore' | 'canboso')}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
+            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer transition-colors"
           >
             <option value="ALL">Tất cả nguồn hàng</option>
             <option value="sumistore">SumiStore</option>
@@ -96,14 +96,14 @@ export function ProductFilters(props: ProductFiltersProps) {
 
         {/* Sort Field */}
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-xs text-slate-400 font-medium whitespace-nowrap shrink-0">
+          <span className="text-xs text-slate-400 dark:text-slate-500 font-medium whitespace-nowrap shrink-0">
             Sắp xếp:
           </span>
           <select
             aria-label="Sắp xếp"
             value={sortField}
             onChange={(e) => onSortChange(e.target.value as SortField)}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 cursor-pointer transition-colors"
+            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer transition-colors"
           >
             <option value="default">Mặc định kho gốc</option>
             <option value="price_desc">Giá bán: Cao đến thấp</option>
@@ -118,7 +118,7 @@ export function ProductFilters(props: ProductFiltersProps) {
       <div
         role="group"
         aria-label="Lọc trạng thái sản phẩm"
-        className="flex overflow-y-auto items-center gap-1.5 pt-2 border-t border-slate-100"
+        className="flex overflow-y-auto items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800"
       >
         {[
           {

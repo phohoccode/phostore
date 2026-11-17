@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Bot, RotateCcw, Eye, AlertCircle, Info, Terminal } from 'lucide-react';
+import { RotateCcw, Eye, AlertCircle, Terminal } from 'lucide-react';
 import { BotContentField, botCommandRegistry } from '@sumistore/contracts';
 import { ActionBadge, StatusBadge } from '../Badge';
 
@@ -27,22 +27,22 @@ export function BotCommandsSection({
   return (
     <div className="space-y-4">
       {/* Informational Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle dark:bg-slate-900 dark:border-slate-800">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-brand-600" />
-            <h3 className="text-sm font-bold text-slate-900">
+            <Terminal className="w-4 h-4 text-brand-600 dark:text-brand-400" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
               Danh sách 9 lệnh điều hướng Telegram
             </h3>
           </div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Tên lệnh cố định. Chỉ chỉnh mô tả hiển thị cho khách.
           </p>
         </div>
       </div>
 
       {/* Commands List Grid */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden">
+      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
         {commandFields.map((field) => {
           const commandItem = botCommandRegistry.find(
             (c) => `commands.${c.command}.description` === field.key,
@@ -61,12 +61,12 @@ export function BotCommandsSection({
           return (
             <div
               key={field.key}
-              className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/50 transition-colors"
+              className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors"
             >
               {/* Command Identifier & Badge */}
               <div className="w-full md:w-56 shrink-0 space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80">
+                  <span className="font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700">
                     /{commandName}
                   </span>
 
@@ -80,7 +80,7 @@ export function BotCommandsSection({
                 </div>
 
                 {commandItem?.aliases && commandItem.aliases.length > 0 && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
                     Bí danh: {commandItem.aliases.map((a) => `/${a}`).join(', ')}
                   </p>
                 )}
@@ -96,35 +96,35 @@ export function BotCommandsSection({
                     disabled={!isOwner}
                     maxLength={field.maxLength}
                     placeholder={field.default}
-                    className={`w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border bg-white text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50 disabled:cursor-not-allowed ${
+                    className={`w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border bg-white text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50 disabled:cursor-not-allowed dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-slate-900 ${
                       hasError
-                        ? 'border-rose-300 ring-2 ring-rose-500/10'
-                        : 'border-slate-200 hover:border-slate-300'
+                        ? 'border-rose-300 ring-2 ring-rose-500/10 dark:border-rose-700'
+                        : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
                     }`}
                   />
                 </div>
 
                 {/* Validation Warnings */}
                 {hasNewlines && (
-                  <p className="text-[11px] text-rose-600 flex items-center gap-1">
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3 shrink-0" />
                     <span>Mô tả lệnh Telegram không được chứa ký tự xuống dòng.</span>
                   </p>
                 )}
                 {hasAngleBrackets && (
-                  <p className="text-[11px] text-rose-600 flex items-center gap-1">
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
                     <AlertCircle className="w-3 h-3 shrink-0" />
                     <span>Không sử dụng ký tự &lt; hoặc &gt; (chỉ sử dụng văn bản thuần).</span>
                   </p>
                 )}
 
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
+                <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
                   <span className="truncate max-w-xs">
-                    Mặc định: <span className="font-medium text-slate-600">{field.default}</span>
+                    Mặc định: <span className="font-medium text-slate-600 dark:text-slate-300">{field.default}</span>
                   </span>
                   <span
                     className={`tabular-nums ${
-                      currentValue.length >= field.maxLength ? 'text-amber-600 font-semibold' : ''
+                      currentValue.length >= field.maxLength ? 'text-amber-600 dark:text-amber-400 font-semibold' : ''
                     }`}
                   >
                     {currentValue.length}/{field.maxLength}
@@ -138,7 +138,7 @@ export function BotCommandsSection({
                   type="button"
                   onClick={() => onPreview(field.key, field.description, currentValue)}
                   title="Xem trước hiển thị"
-                  className="p-2 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                  className="p-2 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors"
                 >
                   <Eye className="w-4 h-4" />
                 </button>
@@ -149,7 +149,7 @@ export function BotCommandsSection({
                     onClick={() => onResetKey(field.key, field.description, field.default)}
                     disabled={!isOwner}
                     title="Khôi phục mô tả mặc định"
-                    className="p-2 rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 transition-colors disabled:opacity-50"
+                    className="p-2 rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 dark:hover:text-amber-400 transition-colors disabled:opacity-50"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>

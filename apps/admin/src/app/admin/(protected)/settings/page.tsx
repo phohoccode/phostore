@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Lock, Bot, Sliders } from 'lucide-react';
+import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Lock, Bot, Sliders, Sun, Moon, Laptop, Check } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { ActionBadge, StatusBadge } from '@/components/Badge';
@@ -13,6 +13,7 @@ import type { AdminSettingsDto } from '@sumistore/contracts';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useNotifications } from '@/lib/notifications';
+import { useTheme, type Theme } from '@/lib/theme-context';
 import { BotContentManager } from '@/components/bot-content/BotContentManager';
 import { PwaInstallSection } from '@/components/PwaInstallSection';
 
@@ -21,6 +22,7 @@ export default function SettingsPage() {
   const dataProvider = useAdminDataProvider();
   const { refreshBadges } = useAdminBadges();
   const notifications = useNotifications();
+  const { theme, setTheme } = useTheme();
 
   const [activeTab, setActiveTab] = useState<'system' | 'bot-content'>('system');
   const [isLoading, setIsLoading] = useState(true);
@@ -146,10 +148,10 @@ export default function SettingsPage() {
                   void refreshBadges({ force: true });
                 }}
                 disabled={isLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-xs disabled:opacity-50"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                  className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isLoading ? 'animate-spin' : ''}`}
                 />
                 <span>Làm mới</span>
               </button>
@@ -158,14 +160,14 @@ export default function SettingsPage() {
         />
 
         {/* Settings Navigation Tabs */}
-        <div className="flex items-center gap-1 border-b border-slate-200">
+        <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800">
           <button
             type="button"
             onClick={() => setActiveTab('system')}
             className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors -mb-px ${
               activeTab === 'system'
-                ? 'border-brand-500 text-brand-700'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
+                ? 'border-brand-500 text-brand-700 dark:text-brand-400'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             <Sliders className="w-4 h-4" />
@@ -177,8 +179,8 @@ export default function SettingsPage() {
             onClick={() => setActiveTab('bot-content')}
             className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors -mb-px ${
               activeTab === 'bot-content'
-                ? 'border-brand-500 text-brand-700'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
+                ? 'border-brand-500 text-brand-700 dark:text-brand-400'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
             <Bot className="w-4 h-4" />
@@ -205,11 +207,11 @@ export default function SettingsPage() {
             {!isLoading && !error && flags && (
               <div className="space-y-5">
                 {/* Notice */}
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-3">
-                  <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-3">
+                  <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="font-semibold text-slate-800">Bảo mật cấu hình</p>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    <p className="font-semibold text-slate-800 dark:text-slate-200">Bảo mật cấu hình</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                       Các thông tin bảo mật được ẩn để đảm bảo an toàn. Các thiết lập bên dưới thể
                       hiện cấu hình đang được áp dụng trên máy chủ.
                     </p>
@@ -217,16 +219,16 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Core Feature Flags Grid */}
-                <div className="rounded-xl bg-white border border-slate-200 shadow-xs divide-y divide-slate-100 overflow-hidden">
+                <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
                   {/* Sales Enabled */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           Bán hàng trên Bot Telegram
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         Cho phép khách tạo đơn và thanh toán trên Bot.
                       </p>
                     </div>
@@ -254,11 +256,11 @@ export default function SettingsPage() {
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           Chế độ Bảo trì Bán hàng
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         Tạm dừng tạo đơn và thanh toán mới trên Bot.
                       </p>
                     </div>
@@ -270,7 +272,7 @@ export default function SettingsPage() {
                       onClick={() => setSalesMaintenance((value) => !value)}
                       disabled={isSaving}
                       className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-                        salesMaintenance ? 'bg-brand-500' : 'bg-slate-300'
+                        salesMaintenance ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
                       }`}
                       aria-label="Bật tắt bảo trì bán hàng"
                     >
@@ -379,11 +381,11 @@ export default function SettingsPage() {
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           Chu kỳ Đồng bộ Danh mục
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         Khoảng thời gian tự động đồng bộ giá và tồn kho.
                       </p>
                     </div>
@@ -392,7 +394,7 @@ export default function SettingsPage() {
                       value={catalogInterval}
                       onChange={(event) => setCatalogInterval(Number(event.target.value))}
                       disabled={isSaving}
-                      className="h-9 font-semibold text-xs text-slate-800 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg px-3 py-1.5 focus:bg-white focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
+                      className="h-9 font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
                     >
                       <option value={0}>Tắt tự động</option>
                       <option value={300}>Mỗi 5 phút</option>
@@ -405,12 +407,12 @@ export default function SettingsPage() {
 
                   {/* Supplier Data Max Age */}
                   <div
-                    className="p-3 sm:px-4.5 sm:pb-4 text-[11px] text-slate-500 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50/50"
+                    className="p-3 sm:px-4.5 sm:pb-4 text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-4 gap-y-1 bg-slate-50/50 dark:bg-slate-800/40"
                     aria-label="Trạng thái tự đồng bộ"
                   >
                     <span>
                       Trạng thái tiến trình:{' '}
-                      <strong className="text-slate-700">{schedulerText}</strong>
+                      <strong className="text-slate-700 dark:text-slate-300">{schedulerText}</strong>
                     </span>
                     {scheduler?.lastSuccessAt && (
                       <span className="tabular-nums">
@@ -420,7 +422,7 @@ export default function SettingsPage() {
                     {scheduler?.lastRunStatus && (
                       <span>
                         Kết quả lần cuối:{' '}
-                        <strong className="text-slate-700">
+                        <strong className="text-slate-700 dark:text-slate-300">
                           {scheduler.lastRunStatus === 'SUCCEEDED'
                             ? 'Thành công'
                             : scheduler.lastRunStatus === 'FAILED'
@@ -439,22 +441,63 @@ export default function SettingsPage() {
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           Hạn Freshness Dữ liệu Đối tác
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
                         Thời gian dữ liệu giá/tồn kho còn được xem là mới.
                       </p>
                     </div>
-                    <div className="font-semibold text-xs text-slate-800 bg-slate-100 px-3 py-1 rounded-lg tabular-nums">
+                    <div className="font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg tabular-nums">
                       {flags.supplierDataMaxAgeSeconds} giây
                     </div>
                   </div>
                 </div>
 
+                {/* Theme Settings Card */}
+                <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3.5">
+                  <div className="space-y-1">
+                    <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">Giao diện Hiển thị (Theme)</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Tùy chọn chế độ sáng hoặc tối cho giao diện quản trị.</p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { key: 'light' as Theme, label: 'Sáng', desc: 'Giao diện sáng tiêu chuẩn', icon: Sun },
+                      { key: 'dark' as Theme, label: 'Tối', desc: 'Giao diện tối dịu mắt ban đêm', icon: Moon },
+                      { key: 'system' as Theme, label: 'Tự động', desc: 'Đồng bộ theo cấu hình thiết bị', icon: Laptop },
+                    ].map((item) => {
+                      const active = theme === item.key;
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setTheme(item.key)}
+                          className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
+                            active
+                              ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500'
+                              : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/50 dark:bg-slate-800/50'
+                          }`}
+                        >
+                          <div className={`p-2 rounded-lg ${active ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between">
+                              <span className={`text-xs font-bold ${active ? 'text-brand-900 dark:text-brand-200' : 'text-slate-800 dark:text-slate-200'}`}>{item.label}</span>
+                              {active && <Check className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{item.desc}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="flex items-center justify-between gap-3 pt-1">
-                  <div className="text-[11px] text-slate-400 tabular-nums">
+                  <div className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
                     Cập nhật lần cuối: {formatShortDateTimeVi(settings.updatedAt)}
                   </div>
 

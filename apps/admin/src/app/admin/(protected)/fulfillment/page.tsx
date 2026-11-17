@@ -271,10 +271,10 @@ function FulfillmentContent() {
                 void refreshBadges({ force: true });
               }}
               disabled={isLoading || isFetching}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isFetching ? 'animate-spin' : ''}`}
               />
               <span>Làm mới</span>
             </button>
@@ -282,7 +282,7 @@ function FulfillmentContent() {
         />
 
         {deepLinkNotice && (
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200">
             <span>{deepLinkNotice}</span>
             <button
               type="button"
@@ -291,7 +291,7 @@ function FulfillmentContent() {
                 setSearchQuery('');
                 router.replace('/admin/fulfillment', { scroll: false });
               }}
-              className="font-semibold text-amber-800 hover:underline shrink-0"
+              className="font-semibold text-amber-800 hover:underline shrink-0 dark:text-amber-400"
             >
               Xem tất cả
             </button>
@@ -367,9 +367,9 @@ function FulfillmentContent() {
             </div>
 
             {/* Tabs, Search & Filter */}
-            <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3">
+            <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3 dark:bg-slate-900 dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl">
+                <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl dark:bg-slate-800">
                   <button
                     type="button"
                     onClick={() => {
@@ -378,8 +378,8 @@ function FulfillmentContent() {
                     }}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
                       activeTab === 'all'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                     }`}
                   >
                     Tất cả đơn
@@ -392,22 +392,22 @@ function FulfillmentContent() {
                     }}
                     className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
-                        ? 'bg-white text-amber-800 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white text-amber-800 shadow-xs dark:bg-slate-900 dark:text-amber-400'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                     }`}
                   >
                     <ShieldAlert className="w-3.5 h-3.5" />
                     <span>Cần xử lý & Đối soát</span>
                     {metrics && metrics.reviewCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums">
+                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
                         {metrics.reviewCount}
                       </span>
                     )}
                   </button>
                 </div>
 
-                <span className="text-xs text-slate-500 font-medium">
-                  Tổng: <strong className="text-slate-800 tabular-nums">{totalCount}</strong> bản
+                <span className="text-xs text-slate-500 font-medium dark:text-slate-400">
+                  Tổng: <strong className="text-slate-800 tabular-nums dark:text-slate-200">{totalCount}</strong> bản
                   ghi
                 </span>
               </div>
@@ -421,7 +421,7 @@ function FulfillmentContent() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm mã đơn, tên sản phẩm..."
                     aria-label="Tìm đơn vận hành"
-                    className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
+                    className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
                   />
                 </div>
 
@@ -434,7 +434,7 @@ function FulfillmentContent() {
                       setFilter('statusFilter', e.target.value);
                       setCurrentPage(1);
                     }}
-                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   >
                     <option value="ALL">
                       {activeTab === 'reconciliation'
@@ -459,7 +459,7 @@ function FulfillmentContent() {
                       setFilter('channelFilter', e.target.value as FulfillmentChannel);
                       setCurrentPage(1);
                     }}
-                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
+                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   >
                     <option value="ALL">Tất cả kênh</option>
                     <option value="TELEGRAM_QR">Telegram QR</option>
@@ -500,14 +500,14 @@ function FulfillmentContent() {
               />
             ) : (
               <div
-                className={`rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden transition-opacity duration-200 ${
+                className={`rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden transition-opacity duration-200 dark:bg-slate-900 dark:border-slate-800 ${
                   isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
                 }`}
               >
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap">
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap dark:bg-slate-800/80 dark:border-slate-800 dark:text-slate-400">
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                           Mã đơn
                         </th>
@@ -531,25 +531,25 @@ function FulfillmentContent() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                    <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                       {rows.map((r) => (
                         <tr
                           key={r.id}
                           onClick={() => void loadDetailById(r.orderId, r)}
-                          className={`hover:bg-slate-50/60 transition-colors cursor-pointer ${
-                            r.needsAttention ? 'bg-amber-50/20' : ''
+                          className={`hover:bg-slate-50/60 dark:hover:bg-slate-800/60 transition-colors cursor-pointer ${
+                            r.needsAttention ? 'bg-amber-50/20 dark:bg-amber-950/20' : ''
                           }`}
                         >
-                          <td className="py-2.5 px-3.5 font-mono font-semibold text-brand-700 whitespace-nowrap">
+                          <td className="py-2.5 px-3.5 font-mono font-semibold text-brand-700 dark:text-brand-400 whitespace-nowrap">
                             {r.publicCode}
                           </td>
                           <td
-                            className="py-2.5 px-3.5 font-medium text-slate-800 max-w-[200px] truncate"
+                            className="py-2.5 px-3.5 font-medium text-slate-800 dark:text-slate-200 max-w-[200px] truncate"
                             title={r.productTitle}
                           >
                             {r.productTitle}
                           </td>
-                          <td className="py-2.5 px-3.5 text-center font-bold text-slate-900 tabular-nums">
+                          <td className="py-2.5 px-3.5 text-center font-bold text-slate-900 dark:text-white tabular-nums">
                             {r.quantity}
                           </td>
                           <td className="py-2.5 px-3.5 whitespace-nowrap">
@@ -561,14 +561,14 @@ function FulfillmentContent() {
                               channel={r.deliveryChannel}
                               readyToDownload={r.readyToDownload}
                             />
-                            <p className="text-[10px] text-slate-500 mt-1 flex items-center gap-1 font-medium">
+                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1 font-medium">
                               <span>Kênh:</span>
                               <span
                                 className={
                                   r.deliveryChannel === 'WEBSITE'
-                                    ? 'text-brand-700 font-semibold'
+                                    ? 'text-brand-700 font-semibold dark:text-brand-400'
                                     : r.deliveryChannel === 'TELEGRAM'
-                                      ? 'text-sky-700 font-semibold'
+                                      ? 'text-sky-700 font-semibold dark:text-sky-400'
                                       : 'text-slate-400 italic'
                                 }
                               >
@@ -580,7 +580,7 @@ function FulfillmentContent() {
                               </span>
                             </p>
                           </td>
-                          <td className="py-2.5 px-3.5 text-slate-500 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 px-3.5 text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
                             {formatShortDateTimeVi(r.updatedAt)}
                           </td>
                           <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
@@ -590,7 +590,7 @@ function FulfillmentContent() {
                                 e.stopPropagation();
                                 void loadDetailById(r.orderId, r);
                               }}
-                              className="text-brand-600 hover:text-brand-700 font-semibold text-xs inline-flex items-center gap-0.5"
+                              className="text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-semibold text-xs inline-flex items-center gap-0.5"
                             >
                               Chi tiết
                               <ChevronRight className="w-3.5 h-3.5" />

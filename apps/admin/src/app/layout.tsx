@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Be_Vietnam_Pro } from 'next/font/google';
 import './globals.css';
 import { RouteProviders } from '@/components/RouteProviders';
+import { themeInitScript } from '@/lib/theme-context';
 import NextTopLoader from 'nextjs-toploader';
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -47,9 +48,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className={`${beVietnamPro.variable} font-sans`}>
+    <html lang="vi" suppressHydrationWarning className={`${beVietnamPro.variable} font-sans`}>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: themeInitScript,
+          }}
+        />
+      </head>
       <body
-        className={`${beVietnamPro.className} font-sans min-h-screen bg-surface-bg text-slate-900 antialiased selection:bg-brand-100 selection:text-brand-900`}
+        className={`${beVietnamPro.className} font-sans min-h-screen bg-surface-bg dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-brand-100 selection:text-brand-900 dark:selection:bg-brand-900 dark:selection:text-brand-100`}
       >
         <NextTopLoader
           color="#35977D"

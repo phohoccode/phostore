@@ -21,31 +21,31 @@ export interface BadgeToneStyle {
  */
 export const BADGE_TONE_STYLES: Record<BadgeTone, BadgeToneStyle> = {
   success: {
-    container: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    container: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60',
     dot: 'bg-emerald-500',
   },
   danger: {
-    container: 'bg-rose-50 text-rose-700 border-rose-200',
+    container: 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60',
     dot: 'bg-rose-500',
   },
   warning: {
-    container: 'bg-amber-50 text-amber-800 border-amber-200',
+    container: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
     dot: 'bg-amber-500',
   },
   neutral: {
-    container: 'bg-slate-100 text-slate-700 border-slate-200',
+    container: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
     dot: 'bg-slate-400',
   },
   info: {
-    container: 'bg-blue-50 text-blue-700 border-blue-200',
+    container: 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/60',
     dot: 'bg-blue-500',
   },
   brand: {
-    container: 'bg-brand-50 text-brand-700 border-brand-200',
+    container: 'bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 border-brand-200 dark:border-brand-800/60',
     dot: 'bg-brand-500',
   },
   purple: {
-    container: 'bg-purple-50 text-purple-800 border-purple-200',
+    container: 'bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 border-purple-200 dark:border-purple-800/60',
     dot: 'bg-purple-500',
   },
 };
@@ -164,7 +164,7 @@ export function CategoryBadge({
   return (
     <span
       title={title ?? label}
-      className={`inline-flex h-6 px-2.5 rounded-md text-[11px] font-medium leading-none border border-slate-200/90 bg-slate-50 text-slate-600 items-center whitespace-nowrap shrink-0 align-middle ${maxWidthClass} ${className}`}
+      className={`inline-flex h-6 px-2.5 rounded-md text-[11px] font-medium leading-none border border-slate-200/90 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 items-center whitespace-nowrap shrink-0 align-middle ${maxWidthClass} ${className}`}
     >
       <span className="truncate">{label}</span>
     </span>
@@ -181,13 +181,13 @@ export interface FilterChipProps extends Omit<React.ButtonHTMLAttributes<HTMLBut
 }
 
 const FILTER_CHIP_COUNT_TONE: Record<BadgeTone, string> = {
-  success: 'bg-emerald-50 text-emerald-700 border border-emerald-200/70',
-  danger: 'bg-rose-50 text-rose-700 border border-rose-200/70',
-  warning: 'bg-amber-50 text-amber-800 border border-amber-200/70',
-  neutral: 'bg-slate-100 text-slate-700 border border-slate-200/70',
-  info: 'bg-blue-50 text-blue-700 border border-blue-200/70',
-  brand: 'bg-brand-50 text-brand-700 border border-brand-200/70',
-  purple: 'bg-purple-50 text-purple-800 border border-purple-200/70',
+  success: 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60',
+  danger: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60',
+  warning: 'bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60',
+  neutral: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700',
+  info: 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60',
+  brand: 'bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/60',
+  purple: 'bg-purple-50 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/60',
 };
 
 /**
@@ -213,7 +213,7 @@ export function FilterChip({
       className={`inline-flex items-center gap-1.5 ${sizeClass} rounded-xl whitespace-nowrap shrink-0 transition-colors cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 ${
         selected
           ? 'bg-brand-500 text-white font-semibold border border-brand-500 shadow-xs'
-          : 'bg-white text-slate-700 font-medium border border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
       } ${className}`}
       {...buttonProps}
     >

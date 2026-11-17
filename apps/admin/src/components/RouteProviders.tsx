@@ -1,4 +1,5 @@
 'use client';
+import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { AdminAuthProvider } from '@/lib/auth-context';
 import { AdminBadgesProvider } from '@/lib/admin-badges-context';
@@ -8,6 +9,7 @@ import { PwaNetworkBanner } from '@/components/PwaNetworkBanner';
 import { CartProvider } from '@/lib/cart-context';
 import { CustomerAuthProvider } from '@/lib/customer-auth-context';
 import { DotPatternBackground } from '@/components/storefront/dot-pattern';
+import { ThemeProvider } from '@/lib/theme-context';
 
 export function RouteProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -15,6 +17,15 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
   // pages must not inherit Admin auth state, badges, notifications, or PWA
   // behavior while the storefront is built under the public root.
   const isAdminRoute = pathname === '/admin' || pathname?.startsWith('/admin/');
+
+  // Customer pages must strictly stay in light mode.
+  // Strip 'dark' class from <html> whenever on a non-admin route.
+  useEffect(() => {
+    if (!isAdminRoute && pathname !== '/admin/login') {
+      document.documentElement.classList.remove('dark');
+    }
+  }, [isAdminRoute, pathname]);
+
   if (!isAdminRoute && pathname !== '/admin/login') {
     return (
       <CustomerAuthProvider>
@@ -26,16 +37,18 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
     );
   }
   return (
-    <AdminNotificationsProvider>
-      <AdminToaster />
-      <AdminAuthProvider>
-        <AdminBadgesProvider>
-          <PwaProvider>
-            <PwaNetworkBanner />
-            <CartProvider>{children}</CartProvider>
-          </PwaProvider>
-        </AdminBadgesProvider>
-      </AdminAuthProvider>
-    </AdminNotificationsProvider>
+    <ThemeProvider>
+      <AdminNotificationsProvider>
+        <AdminToaster />
+        <AdminAuthProvider>
+          <AdminBadgesProvider>
+            <PwaProvider>
+              <PwaNetworkBanner />
+              <CartProvider>{children}</CartProvider>
+            </PwaProvider>
+          </AdminBadgesProvider>
+        </AdminAuthProvider>
+      </AdminNotificationsProvider>
+    </ThemeProvider>
   );
 }

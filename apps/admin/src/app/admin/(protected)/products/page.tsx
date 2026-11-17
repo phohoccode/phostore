@@ -77,7 +77,7 @@ export default function ProductsPage() {
         {metadataError && (
           <p
             role="alert"
-            className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-xl border border-rose-200"
+            className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-xl border border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-900"
           >
             {metadataError}
           </p>
@@ -127,10 +127,10 @@ export default function ProductsPage() {
                   void refreshCurrentCatalog();
                 }}
                 disabled={tableLoading || !ready}
-                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 text-slate-500 ${isTableLoading ? 'animate-spin' : ''}`}
+                  className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isTableLoading ? 'animate-spin' : ''}`}
                 />
                 <span>Làm mới</span>
               </button>
@@ -193,7 +193,7 @@ export default function ProductsPage() {
             />
 
             {/* Results counter & pagination indicators */}
-            <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+            <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
               <span>
                 Hiển thị <strong>{sortedProducts.length}</strong> / {totalCount} sản phẩm (Trang{' '}
                 {page} / {totalPages})
@@ -207,7 +207,7 @@ export default function ProductsPage() {
                   onClick={() => {
                     resetFilters();
                   }}
-                  className="text-brand-600 hover:underline text-xs font-medium"
+                  className="text-brand-600 hover:underline text-xs font-medium dark:text-brand-400"
                 >
                   Xóa bộ lọc
                 </button>

@@ -192,10 +192,10 @@ export default function CustomersPage() {
                 void refreshBadges({ force: true });
               }}
               disabled={isLoading || isFetching}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isFetching ? 'animate-spin' : ''}`}
               />
               <span>Làm mới</span>
             </button>
@@ -203,7 +203,7 @@ export default function CustomersPage() {
         />
 
         {/* Search Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs dark:bg-slate-900 dark:border-slate-800">
           <div className="relative min-w-[240px] max-w-sm flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -213,7 +213,7 @@ export default function CustomersPage() {
                 setSearch(e.target.value);
               }}
               placeholder="Tìm theo tên hiển thị, username hoặc ID..."
-              className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all"
+              className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
             />
           </div>
 
@@ -225,7 +225,7 @@ export default function CustomersPage() {
                 setChannel(e.target.value as CustomerChannel);
                 setPage(1);
               }}
-              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
+              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
             >
               <option value="ALL">Tất cả kênh</option>
               <option value="TELEGRAM_QR">Telegram QR</option>
@@ -233,12 +233,12 @@ export default function CustomersPage() {
               <option value="WEBSITE">Website</option>
               <option value="UNKNOWN">Kênh chưa xác định</option>
             </select>
-            <span className="text-xs text-slate-500 font-medium">
+            <span className="text-xs text-slate-500 font-medium dark:text-slate-400">
               {isLoading ? (
-                <span className="inline-block w-16 h-3.5 bg-slate-200 animate-pulse rounded align-middle" />
+                <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded align-middle" />
               ) : (
                 <>
-                  Tìm thấy <strong className="text-slate-800 tabular-nums">{totalCount}</strong> hồ
+                  Tìm thấy <strong className="text-slate-800 dark:text-slate-200 tabular-nums">{totalCount}</strong> hồ
                   sơ
                 </>
               )}
@@ -268,26 +268,26 @@ export default function CustomersPage() {
           <div className="space-y-4">
             {/* Quick Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
+              <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between dark:bg-slate-900 dark:border-slate-800">
                 <div>
-                  <p className="text-xs text-slate-500 font-medium">Tổng số khách hàng</p>
-                  <p className="text-2xl font-bold text-slate-900 tabular-nums mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng số khách hàng</p>
+                  <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
                     {totalCount}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 flex items-center justify-center">
                   <Users className="w-5 h-5" />
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between">
+              <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-xs flex items-center justify-between dark:bg-slate-900 dark:border-slate-800">
                 <div>
-                  <p className="text-xs text-slate-500 font-medium">Chi tiêu trang hiện tại</p>
-                  <p className="text-2xl font-bold text-brand-700 tabular-nums mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Chi tiêu trang hiện tại</p>
+                  <p className="text-2xl font-bold text-brand-700 dark:text-brand-400 tabular-nums mt-0.5">
                     {formatCurrencyVnd(totalSpentAll, 'Chưa xác định')}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 flex items-center justify-center">
                   <ShoppingBag className="w-5 h-5" />
                 </div>
               </div>
@@ -295,14 +295,14 @@ export default function CustomersPage() {
 
             {/* Table */}
             <div
-              className={`rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden transition-opacity duration-200 ${
+              className={`rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden transition-opacity duration-200 dark:bg-slate-900 dark:border-slate-800 ${
                 isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
               }`}
             >
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap">
+                    <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap dark:bg-slate-800/80 dark:border-slate-800 dark:text-slate-400">
                       <th className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
                       <th className="py-2.5 px-3.5 whitespace-nowrap">Bảo mật</th>
                       <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Số đơn</th>
@@ -310,7 +310,7 @@ export default function CustomersPage() {
                       <th className="py-2.5 px-3.5 whitespace-nowrap">Ngày tạo hồ sơ</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                  <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                     {customers.map((c) => (
                       <tr
                         key={c.id}
@@ -322,17 +322,17 @@ export default function CustomersPage() {
                           }
                         }}
                         tabIndex={0}
-                        className="hover:bg-slate-50/70 focus-visible:bg-slate-50/80 focus-visible:outline-hidden transition-colors cursor-pointer"
+                        className="hover:bg-slate-50/70 focus-visible:bg-slate-50/80 dark:hover:bg-slate-800/70 dark:focus-visible:bg-slate-800/80 focus-visible:outline-hidden transition-colors cursor-pointer"
                       >
-                        <td className="py-2.5 px-3.5 font-medium text-slate-900 whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 font-medium text-slate-900 dark:text-white whitespace-nowrap">
                           {c.customerLabel}
                           {c.username && (
-                            <div className="text-[11px] font-normal text-slate-500 mt-0.5">
+                            <div className="text-[11px] font-normal text-slate-500 dark:text-slate-400 mt-0.5">
                               @{c.username.replace(/^@/, '')}
                             </div>
                           )}
                           {c.identityState === 'NOT_COLLECTED' && (
-                            <div className="text-[11px] font-normal text-slate-400 mt-0.5">
+                            <div className="text-[11px] font-normal text-slate-400 dark:text-slate-500 mt-0.5">
                               Chưa có tên Telegram
                             </div>
                           )}
@@ -345,13 +345,13 @@ export default function CustomersPage() {
                             {c.identityState === 'REDACTED' ? 'PII đã ẩn' : 'ID che một phần'}
                           </StatusBadge>
                         </td>
-                        <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 tabular-nums whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">
                           {c.totalOrders}
                         </td>
-                        <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 tabular-nums whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 text-right font-semibold text-brand-700 dark:text-brand-400 tabular-nums whitespace-nowrap">
                           {formatCurrencyVnd(c.totalSpentVnd, 'Chưa xác định')}
                         </td>
-                        <td className="py-2.5 px-3.5 text-slate-500 text-[11px] tabular-nums whitespace-nowrap">
+                        <td className="py-2.5 px-3.5 text-slate-500 dark:text-slate-400 text-[11px] tabular-nums whitespace-nowrap">
                           <span className="inline-flex items-center gap-1 whitespace-nowrap">
                             <Clock className="w-3 h-3 text-slate-400 shrink-0" />
                             <span>{formatShortDateTimeVi(c.lastOrderAt)}</span>

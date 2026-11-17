@@ -264,11 +264,11 @@ export function BotContentManager() {
     <div className="space-y-6">
       {/* Non-Owner Notice */}
       {!isOwner && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-3">
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-3 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200">
           <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <p className="font-semibold">Chế độ xem cấu hình (Chỉ đọc):</p>
-            <p className="text-[11px] text-amber-800 leading-relaxed">
+            <p className="text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
               Chỉ chủ sở hữu được lưu, khôi phục và đồng bộ nội dung.
             </p>
           </div>
@@ -277,12 +277,12 @@ export function BotContentManager() {
 
       {/* Revision Conflict Alert */}
       {hasRevisionConflict && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start justify-between gap-3 animate-fade-in">
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start justify-between gap-3 animate-fade-in dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
               <p className="font-bold">Xung đột phiên bản nội dung:</p>
-              <p className="text-[11px] text-rose-800 leading-relaxed">
+              <p className="text-[11px] text-rose-800 dark:text-rose-300 leading-relaxed">
                 Nội dung đã thay đổi ở phiên khác. Tải lại trước khi lưu để tránh ghi đè.
               </p>
             </div>
@@ -324,15 +324,15 @@ export function BotContentManager() {
           />
 
           {/* Sub Navigation Tabs */}
-          <div className="flex items-center justify-between border-b border-slate-200 pb-1">
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setActiveSubTab('commands')}
                 className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 ${
                   activeSubTab === 'commands'
-                    ? 'border-brand-500 text-brand-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-brand-500 text-brand-600 dark:text-brand-400'
+                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
                 <Terminal className="w-4 h-4" />
@@ -344,8 +344,8 @@ export function BotContentManager() {
                 onClick={() => setActiveSubTab('messages')}
                 className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 ${
                   activeSubTab === 'messages'
-                    ? 'border-brand-500 text-brand-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-800'
+                    ? 'border-brand-500 text-brand-600 dark:text-brand-400'
+                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
                 <MessageSquare className="w-4 h-4" />
@@ -360,7 +360,7 @@ export function BotContentManager() {
                 onClick={() => loadData()}
                 disabled={isLoading}
                 title="Làm mới dữ liệu từ máy chủ"
-                className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors shadow-xs"
+                className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>

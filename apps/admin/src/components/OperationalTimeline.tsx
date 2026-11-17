@@ -52,16 +52,16 @@ export function OperationalTimeline({
               {hasPrev && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 h-[8px] w-0.5 bg-slate-200"
+                  className="absolute top-0 h-[8px] w-0.5 bg-slate-200 dark:bg-slate-700"
                 />
               )}
               {hasNext && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-[8px] bottom-0 w-0.5 bg-slate-200"
+                  className="absolute top-[8px] bottom-0 w-0.5 bg-slate-200 dark:bg-slate-700"
                 />
               )}
-              <span className="relative z-10 mt-[1px] flex items-center justify-center w-3.5 h-3.5 rounded-full bg-white shrink-0">
+              <span className="relative z-10 mt-[1px] flex items-center justify-center w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 shrink-0">
                 <span
                   className={`w-2.5 h-2.5 rounded-full ${
                     isDone
@@ -70,7 +70,7 @@ export function OperationalTimeline({
                         ? 'bg-rose-500'
                         : isCurr
                           ? 'bg-amber-500 animate-pulse'
-                          : 'bg-slate-300'
+                          : 'bg-slate-300 dark:bg-slate-600'
                   }`}
                 />
               </span>
@@ -81,24 +81,24 @@ export function OperationalTimeline({
                 <span
                   className={`font-semibold ${
                     isDone
-                      ? 'text-slate-800'
+                      ? 'text-slate-800 dark:text-slate-200'
                       : isFail
-                        ? 'text-rose-700 font-bold'
+                        ? 'text-rose-700 dark:text-rose-400 font-bold'
                         : isCurr
-                          ? 'text-amber-800 font-bold'
-                          : 'text-slate-500'
+                          ? 'text-amber-800 dark:text-amber-300 font-bold'
+                          : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {step.label}
                 </span>
-                <span className="text-[11px] text-slate-400 tabular-nums shrink-0">
+                <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums shrink-0">
                   {formatTimelineTimestamp(step.time)}
                 </span>
               </div>
 
               {step.actor && (
-                <p className="text-[11px] text-slate-500">
-                  Người thực hiện: <span className="font-mono text-slate-700">{step.actor}</span>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Người thực hiện: <span className="font-mono text-slate-700 dark:text-slate-300">{step.actor}</span>
                 </p>
               )}
 
@@ -106,10 +106,10 @@ export function OperationalTimeline({
                 <p
                   className={`text-[11px] p-1.5 rounded-lg border ${
                     isFail
-                      ? 'bg-rose-50 text-rose-700 border-rose-200 font-medium'
+                      ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 font-medium'
                       : isCurr
-                        ? 'bg-amber-50 text-amber-800 border-amber-200 font-medium'
-                        : 'bg-slate-50 text-slate-600 border-slate-100'
+                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60 font-medium'
+                        : 'bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-slate-100 dark:border-slate-700'
                   }`}
                 >
                   {step.note}
@@ -117,7 +117,7 @@ export function OperationalTimeline({
               )}
 
               {step.referenceHash && (
-                <p className="text-[10px] text-slate-400 font-mono truncate" title={step.referenceHash}>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate" title={step.referenceHash}>
                   Mã đối chiếu (hash): {step.referenceHash.slice(0, 16)}…
                 </p>
               )}

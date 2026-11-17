@@ -205,10 +205,10 @@ export default function DashboardOverviewPage() {
                 void refreshBadges({ force: true });
               }}
               disabled={isLoading}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 ${isLoading ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isLoading ? 'animate-spin' : ''}`}
               />
               <span>Làm mới</span>
             </button>
@@ -333,14 +333,14 @@ export default function DashboardOverviewPage() {
             {/* 1. Cần xử lý vận hành */}
             <section
               aria-label="Cần xử lý vận hành"
-              className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4 sm:p-5"
+              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-brand-600 shrink-0" />
-                  <h3 className="text-sm font-semibold text-slate-800">Cần xử lý vận hành</h3>
+                  <ShieldAlert className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
+                  <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Cần xử lý vận hành</h3>
                 </div>
-                <span className="text-xs text-slate-400 hidden sm:inline">
+                <span className="text-xs text-slate-400 dark:text-slate-500 hidden sm:inline">
                   Tồn kho nguồn & đơn cần xử lý
                 </span>
               </div>
@@ -349,28 +349,28 @@ export default function DashboardOverviewPage() {
                 {/* 1.1. Đã thanh toán, chưa giao */}
                 <Link
                   href="/admin/fulfillment"
-                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-brand-300 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-brand-300 dark:hover:border-brand-500 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-brand-500"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-500">
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                       Đã thanh toán · Chưa giao
                     </span>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-brand-600 transition-colors shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors shrink-0" />
                   </div>
                   <div className="my-1.5 flex items-baseline justify-between gap-2">
-                    <div className="text-xl font-bold tracking-tight text-slate-900 group-hover:text-brand-600 transition-colors tabular-nums">
+                    <div className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors tabular-nums">
                       {operationalAlerts.paidUndeliveredCount === null
                         ? 'Chưa xác minh'
                         : `${operationalAlerts.paidUndeliveredCount} đơn`}
                     </div>
                     {operationalAlerts.paidUndeliveredCount !== null &&
                       operationalAlerts.paidUndeliveredCount > 0 && (
-                        <span className="text-[10px] font-semibold text-brand-700 bg-brand-50 border border-brand-200 px-1.5 py-0.5 rounded-full shrink-0">
+                        <span className="text-[10px] font-semibold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 px-1.5 py-0.5 rounded-full shrink-0">
                           Chờ giao
                         </span>
                       )}
                   </div>
-                  <p className="text-[11px] text-slate-400 truncate">
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
                     {operationalAlerts.paidUndeliveredCount === null
                       ? 'Chưa xác minh dữ liệu vận hành'
                       : operationalAlerts.paidUndeliveredCount === 0
@@ -382,26 +382,26 @@ export default function DashboardOverviewPage() {
                 {/* 1.2. Chờ đối soát */}
                 <Link
                   href="/admin/fulfillment?status=RECONCILING"
-                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-amber-300 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-amber-300 dark:hover:border-amber-500 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-amber-500"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-500">Chờ đối soát</span>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-amber-700 transition-colors shrink-0" />
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Chờ đối soát</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors shrink-0" />
                   </div>
                   <div className="my-1.5 flex items-baseline justify-between gap-2">
-                    <div className="text-xl font-bold tracking-tight text-slate-900 group-hover:text-amber-700 transition-colors tabular-nums">
+                    <div className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors tabular-nums">
                       {operationalAlerts.reconcilingCount === null
                         ? 'Chưa xác minh'
                         : `${operationalAlerts.reconcilingCount} đơn`}
                     </div>
                     {operationalAlerts.reconcilingCount !== null &&
                       operationalAlerts.reconcilingCount > 0 && (
-                        <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full shrink-0">
+                        <span className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded-full shrink-0">
                           Cần xử lý
                         </span>
                       )}
                   </div>
-                  <p className="text-[11px] text-slate-400 truncate">
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
                     {operationalAlerts.reconcilingCount === null
                       ? 'Chưa xác minh dữ liệu đối soát'
                       : operationalAlerts.reconcilingCount === 0
@@ -413,23 +413,23 @@ export default function DashboardOverviewPage() {
                 {/* 1.3. Sản phẩm nguồn tạm hết hàng */}
                 <Link
                   href="/admin/products?status=OUT_OF_STOCK"
-                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-slate-300 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-slate-400"
+                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-slate-400"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-500">Nguồn tạm hết hàng</span>
-                    <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 transition-colors shrink-0" />
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Nguồn tạm hết hàng</span>
+                    <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300 transition-colors shrink-0" />
                   </div>
                   <div className="my-1.5 flex items-baseline justify-between gap-2">
-                    <div className="text-xl font-bold tracking-tight text-slate-900 group-hover:text-slate-700 transition-colors tabular-nums">
+                    <div className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100 group-hover:text-slate-700 dark:group-hover:text-slate-300 transition-colors tabular-nums">
                       {operationalAlerts.outOfStockCount === null
                         ? 'Chưa xác minh'
                         : `${operationalAlerts.outOfStockCount} sản phẩm`}
                     </div>
-                    <span className="text-[10px] font-medium text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-full shrink-0">
+                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-full shrink-0">
                       Theo dõi
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 truncate">
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
                     {operationalAlerts.outOfStockCount === null
                       ? 'Chưa xác minh tồn kho nguồn'
                       : operationalAlerts.outOfStockCount === 0
@@ -443,50 +443,50 @@ export default function DashboardOverviewPage() {
             {/* 2. Doanh thu & Giá vốn hôm nay */}
             <section
               aria-label="Doanh thu & Giá vốn hôm nay"
-              className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4 sm:p-5 space-y-3"
+              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-brand-600 shrink-0" />
-                  <h3 className="text-sm font-semibold text-slate-800">
+                  <TrendingUp className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
+                  <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                     Doanh thu & Giá vốn hôm nay
                   </h3>
                 </div>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">
                   * Doanh thu tính trên đơn tạo hôm nay đã thanh toán; giá vốn ước tính khi đặt đơn.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-1">
-                <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100/90 space-y-1">
-                  <span className="text-xs text-slate-500 font-medium block">Tổng thu khách trả</span>
-                  <div className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100/90 dark:border-slate-800 space-y-1">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">Tổng thu khách trả</span>
+                  <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {formatCurrencyVnd(overview.revenueVnd)}
                   </div>
-                  <p className="text-[11px] text-slate-400 truncate">Doanh thu thanh toán hợp lệ</p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">Doanh thu thanh toán hợp lệ</p>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-100/90 space-y-1">
-                  <span className="text-xs text-slate-500 font-medium block">Giá vốn ước tính</span>
-                  <div className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100/90 dark:border-slate-800 space-y-1">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">Giá vốn ước tính</span>
+                  <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {formatCurrencyVnd(overview.supplierCostVnd, 'Chưa xác định')}
                   </div>
-                  <p className="text-[11px] text-slate-400 truncate">Theo giá vốn khi đặt đơn</p>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">Theo giá vốn khi đặt đơn</p>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100 space-y-1">
+                <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800/60 space-y-1">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs text-emerald-800 font-medium">Lợi nhuận gộp ước tính</span>
+                    <span className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">Lợi nhuận gộp ước tính</span>
                     {overview.grossProfitVnd !== null && overview.revenueVnd > 0 && (
-                      <span className="text-[10px] font-semibold text-emerald-700 bg-white/80 border border-emerald-200 px-1.5 py-0.5 rounded">
+                      <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-white/80 dark:bg-slate-800/80 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded">
                         Biên lãi {Math.round((overview.grossProfitVnd / overview.revenueVnd) * 100)}%
                       </span>
                     )}
                   </div>
-                  <div className="text-lg sm:text-xl font-bold text-emerald-700 tabular-nums">
+                  <div className="text-lg sm:text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                     {formatCurrencyVnd(overview.grossProfitVnd, 'Chưa xác định')}
                   </div>
-                  <p className="text-[11px] text-emerald-600 truncate">
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 truncate">
                     {overview.grossProfitVnd === null
                       ? 'Thiếu giá vốn của đơn hàng'
                       : overview.revenueVnd > 0
@@ -502,23 +502,23 @@ export default function DashboardOverviewPage() {
               {/* Card A: Trạng thái Vận hành */}
               <section
                 aria-label="Trạng thái Vận hành"
-                className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4"
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
                     <div className="flex items-center gap-2">
-                      <Bot className="w-4 h-4 text-brand-600 shrink-0" />
-                      <h3 className="text-sm font-semibold text-slate-800">Trạng thái Vận hành</h3>
+                      <Bot className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
+                      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Trạng thái Vận hành</h3>
                     </div>
                     <BotHealthBadge status={overview.botHealth} />
                   </div>
 
                   <div className="space-y-2.5 text-xs">
                     {/* Worker Heartbeat */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 border border-slate-100 gap-2">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 gap-2">
                       <div className="min-w-0">
-                        <span className="font-semibold text-slate-700 block">Tiến trình xử lý nền</span>
-                        <span className="text-[11px] text-slate-400 block truncate">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200 block">Tiến trình xử lý nền</span>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 block truncate">
                           Xử lý hàng đợi mua & giao tự động
                         </span>
                       </div>
@@ -545,10 +545,10 @@ export default function DashboardOverviewPage() {
                     </div>
 
                     {/* QR Payment Gateway */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 border border-slate-100 gap-2">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 gap-2">
                       <div className="min-w-0">
-                        <span className="font-semibold text-slate-700 block">Cổng thanh toán QR</span>
-                        <span className="text-[11px] text-slate-400 block truncate">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200 block">Cổng thanh toán QR</span>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500 block truncate">
                           Xác nhận chuyển khoản SePay / VietQR
                         </span>
                       </div>
@@ -576,13 +576,13 @@ export default function DashboardOverviewPage() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
                   <Link
                     href="/admin/settings"
-                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
                   >
                     <span>Xem cài đặt vận hành</span>
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                   </Link>
                 </div>
               </section>
@@ -590,19 +590,19 @@ export default function DashboardOverviewPage() {
               {/* Card B: Ví Đối Tác Nguồn */}
               <section
                 aria-label="Ví Đối Tác Nguồn"
-                className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4"
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 gap-2">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
                     <div className="flex items-center gap-2">
-                      <Wallet className="w-4 h-4 text-brand-600 shrink-0" />
-                      <h3 className="text-sm font-semibold text-slate-800">
+                      <Wallet className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
+                      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
                         Ví Đối Tác Nguồn ({supplierWallets.length})
                       </h3>
                     </div>
                     <Link
                       href="/admin/wallet"
-                      className="text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-0.5"
+                      className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 hover:underline flex items-center gap-0.5"
                     >
                       <span>Quản lý ví</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -614,15 +614,15 @@ export default function DashboardOverviewPage() {
                       supplierWallets.map((wallet) => (
                         <div
                           key={wallet.supplierId}
-                          className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 border border-slate-100 hover:border-slate-200 transition-colors gap-3"
+                          className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 transition-colors gap-3"
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold text-slate-800">
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">
                                 {wallet.supplierName}
                               </span>
                               {wallet.isStale && (
-                                <span className="text-[10px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.2 rounded shrink-0">
+                                <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded shrink-0">
                                   Dữ liệu cũ
                                 </span>
                               )}
@@ -631,23 +631,23 @@ export default function DashboardOverviewPage() {
                             {/* Balance Value - strictly respects 4 cases */}
                             <div className="flex items-baseline gap-1.5">
                               {wallet.hasData && wallet.primaryAmountFormatted !== null ? (
-                                <span className="text-sm font-bold text-slate-900 tabular-nums">
+                                <span className="text-sm font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                                   {wallet.primaryAmountFormatted}
                                 </span>
                               ) : wallet.isAuthError ? (
-                                <span className="text-xs font-medium text-rose-600">
+                                <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
                                   Lỗi xác thực API
                                 </span>
                               ) : wallet.errorMessage ? (
-                                <span className="text-xs font-medium text-rose-600">
+                                <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
                                   Không thể cập nhật
                                 </span>
                               ) : !wallet.configured ? (
-                                <span className="text-xs text-slate-400 italic">
+                                <span className="text-xs text-slate-400 dark:text-slate-500 italic">
                                   Chưa cấu hình
                                 </span>
                               ) : (
-                                <span className="text-xs text-slate-400 italic">
+                                <span className="text-xs text-slate-400 dark:text-slate-500 italic">
                                   Chưa có dữ liệu
                                 </span>
                               )}
@@ -655,7 +655,7 @@ export default function DashboardOverviewPage() {
 
                             {/* Subtitle / Threshold note / Multi-asset info */}
                             {wallet.threshold?.isBelowThreshold ? (
-                              <p className="text-[10px] text-amber-600 font-medium truncate">
+                              <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium truncate">
                                 Dưới ngưỡng an toàn {wallet.threshold.formattedThreshold}
                               </p>
                             ) : wallet.assets && wallet.assets.length > 0 ? (
@@ -663,14 +663,14 @@ export default function DashboardOverviewPage() {
                                 {wallet.assets.map((asset) => (
                                   <span
                                     key={asset.key}
-                                    className="text-[10px] bg-slate-200/60 text-slate-600 px-1 py-0.2 rounded font-medium"
+                                    className="text-[10px] bg-slate-200/60 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-1 py-0.2 rounded font-medium"
                                   >
                                     {asset.label}: {asset.displayValue}
                                   </span>
                                 ))}
                               </div>
                             ) : wallet.fetchedAtFormatted ? (
-                              <p className="text-[10px] text-slate-400 truncate">
+                              <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
                                 Cập nhật: {wallet.fetchedAtFormatted}
                               </p>
                             ) : null}
@@ -682,8 +682,8 @@ export default function DashboardOverviewPage() {
                         </div>
                       ))
                     ) : (
-                      <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 gap-2">
-                        <span className="text-slate-600 font-medium">Đối tác SumiStore</span>
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 gap-2">
+                        <span className="text-slate-600 dark:text-slate-300 font-medium">Đối tác SumiStore</span>
                         <StatusBadge
                           dot
                           tone={
@@ -705,13 +705,13 @@ export default function DashboardOverviewPage() {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
                   <Link
                     href="/admin/wallet"
-                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors"
+                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
                   >
                     <span>Chi tiết ví & lịch sử nạp</span>
-                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                   </Link>
                 </div>
               </section>
@@ -720,16 +720,16 @@ export default function DashboardOverviewPage() {
             <RevenueTimeline />
 
             {/* Recent Orders Section */}
-            <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-5 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-800">Đơn hàng mới nhất</h3>
-                  <p className="text-xs text-slate-400">5 đơn gần nhất</p>
+                  <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Đơn hàng mới nhất</h3>
+                  <p className="text-xs text-slate-400 dark:text-slate-500">5 đơn gần nhất</p>
                 </div>
 
                 <Link
                   href="/admin/orders"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300"
                 >
                   <span>Xem toàn bộ đơn</span>
                   <ChevronRight className="w-3.5 h-3.5" />

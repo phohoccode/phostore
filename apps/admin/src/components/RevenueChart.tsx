@@ -13,6 +13,7 @@ import {
 import { ChartDataPoint } from '@/types/dashboard-view';
 import { formatCurrencyVnd } from '@/lib/formatters';
 import { RevenueChartBodySkeleton } from './LoadingSkeleton';
+import { useTheme } from '@/lib/theme-context';
 
 interface RevenueChartProps {
   data: ChartDataPoint[];
@@ -21,6 +22,9 @@ interface RevenueChartProps {
 export function RevenueChart({ data }: RevenueChartProps) {
   // Avoid hydration mismatch by waiting for mount
   const [mounted, setMounted] = useState(false);
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -38,22 +42,26 @@ export function RevenueChart({ data }: RevenueChartProps) {
         >
           <defs>
             <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#35977D" stopOpacity={0.25} />
+              <stop offset="5%" stopColor="#35977D" stopOpacity={isDark ? 0.4 : 0.25} />
               <stop offset="95%" stopColor="#35977D" stopOpacity={0.0} />
             </linearGradient>
             <linearGradient id="profitGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#0EA5E9" stopOpacity={0.2} />
+              <stop offset="5%" stopColor="#0EA5E9" stopOpacity={isDark ? 0.35 : 0.2} />
               <stop offset="95%" stopColor="#0EA5E9" stopOpacity={0.0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
+          <CartesianGrid
+            strokeDasharray="3 3"
+            vertical={false}
+            stroke={isDark ? '#334155' : '#F1F5F9'}
+          />
           <XAxis
             dataKey="time"
             tickLine={false}
-            axisLine={{ stroke: '#E2E8F0' }}
+            axisLine={{ stroke: isDark ? '#334155' : '#E2E8F0' }}
             tick={{
               fontSize: 11,
-              fill: '#94A3B8',
+              fill: isDark ? '#94A3B8' : '#94A3B8',
               fontFamily: 'var(--font-be-vietnam-pro), "Be Vietnam Pro", sans-serif',
             }}
           />
@@ -62,7 +70,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
             axisLine={false}
             tick={{
               fontSize: 11,
-              fill: '#94A3B8',
+              fill: isDark ? '#94A3B8' : '#94A3B8',
               fontFamily: 'var(--font-be-vietnam-pro), "Be Vietnam Pro", sans-serif',
             }}
             tickFormatter={(value) => `${(value / 1000000).toFixed(1)}M`}
@@ -72,28 +80,34 @@ export function RevenueChart({ data }: RevenueChartProps) {
               if (active && payload && payload.length) {
                 const pData = payload[0].payload as ChartDataPoint;
                 return (
-                  <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-elevated text-xs space-y-1.5 font-sans">
-                    <p className="font-semibold text-slate-700">Khung giờ: <span className="tabular-nums">{pData.time}</span></p>
+                  <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 shadow-elevated text-xs space-y-1.5 font-sans">
+                    <p className="font-semibold text-slate-700 dark:text-slate-200">
+                      Khung giờ: <span className="tabular-nums">{pData.time}</span>
+                    </p>
                     <div className="flex items-center justify-between gap-4">
-                      <span className="flex items-center gap-1.5 text-slate-500">
+                      <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                         <span className="w-2 h-2 rounded-full bg-brand-500" />
                         Doanh thu:
                       </span>
-                      <span className="font-bold text-slate-900 tabular-nums">
+                      <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {formatCurrencyVnd(pData.revenue)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-4">
-                      <span className="flex items-center gap-1.5 text-slate-500">
+                      <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                         <span className="w-2 h-2 rounded-full bg-sky-500" />
                         Lợi nhuận gộp ước tính:
                       </span>
-                      <span className="font-bold text-brand-700 tabular-nums">
+                      <span className="font-bold text-brand-700 dark:text-brand-400 tabular-nums">
                         {formatCurrencyVnd(pData.profit, 'Chưa xác định giá vốn')}
                       </span>
                     </div>
-                    <div className="pt-1 border-t border-slate-100 text-[11px] text-slate-400">
-                      Đã thanh toán: <span className="tabular-nums font-semibold text-slate-600">{pData.orders}</span> đơn
+                    <div className="pt-1 border-t border-slate-100 dark:border-slate-700 text-[11px] text-slate-400 dark:text-slate-500">
+                      Đã thanh toán:{' '}
+                      <span className="tabular-nums font-semibold text-slate-600 dark:text-slate-300">
+                        {pData.orders}
+                      </span>{' '}
+                      đơn
                     </div>
                   </div>
                 );
@@ -124,4 +138,3 @@ export function RevenueChart({ data }: RevenueChartProps) {
     </div>
   );
 }
-

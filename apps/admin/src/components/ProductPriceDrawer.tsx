@@ -348,24 +348,24 @@ export function ProductPriceDrawer({
         {/* Backdrop */}
         <div
           role="presentation"
-          className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs animate-dialog-backdrop cursor-pointer"
+          className="absolute inset-0 bg-slate-900/60 dark:bg-black/75 backdrop-blur-xs dark:backdrop-blur-sm animate-dialog-backdrop cursor-pointer"
           onClick={handleRequestClose}
         />
 
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-md h-[90vh] sm:h-full max-h-[90vh] sm:max-h-full bg-white shadow-2xl flex flex-col border-t border-slate-200 sm:border-t-0 sm:border-l sm:border-slate-200 rounded-t-2xl sm:rounded-none relative overflow-hidden">
+          <div className="w-full sm:w-screen sm:max-w-md h-[90vh] sm:h-full max-h-[90vh] sm:max-h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-t-2xl sm:rounded-none relative overflow-hidden">
             {/* Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col bg-slate-50/60 shrink-0">
+            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
-              <div className="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+              <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
               <div className="flex items-center justify-between w-full">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold text-slate-900">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                       {isUnpriced ? 'Thiết lập sản phẩm mới' : 'Chỉnh sửa sản phẩm'}
                     </h3>
                   </div>
-                  <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                     Kho gốc: {product.title}
                   </p>
                 </div>
@@ -373,7 +373,7 @@ export function ProductPriceDrawer({
                   type="button"
                   onClick={handleRequestClose}
                   aria-label="Đóng form chỉnh sửa"
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all hover:scale-105 active:scale-95"
+                  className="p-1.5 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all hover:scale-105 active:scale-95"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -394,17 +394,17 @@ export function ProductPriceDrawer({
                 <div className="flex-1 overflow-y-auto p-5 space-y-5 min-h-0">
                   {/* Version 409 Conflict Banner */}
                   {conflictError && (
-                    <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 ring-1 ring-rose-200 space-y-2 text-xs text-rose-950 animate-fade-in">
-                      <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                        <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 ring-1 ring-rose-200 dark:ring-rose-900/40 space-y-2 text-xs text-rose-950 dark:text-rose-200 animate-fade-in">
+                      <div className="flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-300">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                         <span>Xung đột phiên bản dữ liệu</span>
                       </div>
-                      <p className="text-rose-800 text-[11px] leading-relaxed">{conflictError}</p>
+                      <p className="text-rose-800 dark:text-rose-300 text-[11px] leading-relaxed">{conflictError}</p>
                       {onRefetchLatest && (
                         <button
                           type="button"
                           onClick={onRefetchLatest}
-                          className="mt-1 px-3 py-1.5 rounded-xl bg-white border border-rose-300 text-rose-700 hover:bg-rose-100 font-semibold text-[11px] transition-colors"
+                          className="mt-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-semibold text-[11px] transition-colors"
                         >
                           Tải bản mới nhất
                         </button>
@@ -413,19 +413,19 @@ export function ProductPriceDrawer({
                   )}
 
                   {submitError && (
-                    <p role="alert" className="text-xs text-rose-700">
+                    <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">
                       {submitError}
                     </p>
                   )}
 
                   {/* Onboarding State Banner for newly synced unpriced products */}
                   {isUnpriced && (
-                    <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300 ring-1 ring-amber-200/60 space-y-1.5 text-xs text-amber-950">
-                      <div className="flex items-center gap-1.5 font-bold text-amber-900">
-                        <Sparkles className="w-4 h-4 text-amber-600" />
+                    <div className="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/60 dark:ring-amber-900/40 space-y-1.5 text-xs text-amber-950 dark:text-amber-200">
+                      <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-300">
+                        <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                         <span>Sản phẩm mới đồng bộ — Chưa thiết lập giá</span>
                       </div>
-                      <p className="text-amber-800 text-[11px] leading-relaxed">
+                      <p className="text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed">
                         Sản phẩm đang <strong>Tạm ẩn</strong>. Đặt giá hợp lệ rồi bật bán.
                       </p>
                     </div>
@@ -433,12 +433,12 @@ export function ProductPriceDrawer({
 
                   {/* Supplier price increase warning if any */}
                   {product.supplierPriceChangeNote && (
-                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                       <div>
                         <span className="font-semibold">{product.supplierPriceChangeNote}</span>
                         {product.marginWarning && (
-                          <p className="text-[11px] text-amber-800 mt-0.5">
+                          <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
                             {product.marginWarning}
                           </p>
                         )}
@@ -447,29 +447,29 @@ export function ProductPriceDrawer({
                   )}
 
                   {/* Supplier Cost Reference Box (Admin Only) */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500 flex items-center gap-1.5">
-                        <Lock className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                         Giá vốn nhập từ{' '}
                         {product.supplier?.title ||
                           (product.supplierId === 'canboso' ? 'CanBoSo' : 'SumiStore')}
                         :
                       </span>
-                      <span className="font-bold text-slate-900">
+                      <span className="font-bold text-slate-900 dark:text-slate-100">
                         {formatCurrencyVnd(cost, 'Chưa xác định')}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 gap-2">
-                      <span className="text-slate-500">Tồn kho khả dụng từ nguồn:</span>
-                      <span className="font-semibold text-slate-700">
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800 gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">Tồn kho khả dụng từ nguồn:</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">
                         {product.availableStock !== null
                           ? `${product.availableStock} sản phẩm`
                           : 'Chưa xác minh'}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 gap-2">
-                      <span className="text-slate-500">Trạng thái nguồn hàng:</span>
+                    <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800 gap-2">
+                      <span className="text-slate-500 dark:text-slate-400">Trạng thái nguồn hàng:</span>
                       <SupplierStockBadge
                         stale={
                           product.warnings?.includes('SUPPLIER_DATA_STALE') ||
@@ -495,7 +495,7 @@ export function ProductPriceDrawer({
                       />
                     </div>
                     {product.lastSyncedAt && (
-                      <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 text-slate-400">
+                      <div className="flex items-center justify-between text-xs pt-1 border-t border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500">
                         <span>Cập nhật nguồn lúc:</span>
                         <span>{formatDateTimeVi(product.lastSyncedAt)}</span>
                       </div>
@@ -503,10 +503,10 @@ export function ProductPriceDrawer({
                   </div>
 
                   {/* Multi-Supplier Info & Purchase Requirements Card */}
-                  <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-2.5">
+                  <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 shadow-xs space-y-2.5">
                     <div className="flex items-center justify-between flex-wrap gap-2">
-                      <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-brand-600 shrink-0" />
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
                         Nguồn hàng & Định dạng gói
                       </span>
                       <SupplierBadge
@@ -514,53 +514,53 @@ export function ProductPriceDrawer({
                         supplierTitle={product.supplier?.title}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100">
+                    <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
                       <div>
-                        <span className="text-slate-400 text-[11px] block">Loại sản phẩm:</span>
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px] block">Loại sản phẩm:</span>
                         <div className="mt-0.5">
                           <ProductTypeBadge productType={product.productType} />
                         </div>
                       </div>
                       <div>
-                        <span className="text-slate-400 text-[11px] block">
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px] block">
                           Mã nguồn (Source ID):
                         </span>
-                        <span className="font-mono text-slate-700 text-xs font-medium truncate block mt-0.5">
+                        <span className="font-mono text-slate-700 dark:text-slate-300 text-xs font-medium truncate block mt-0.5">
                           {product.supplier?.externalId || '—'}
                         </span>
                       </div>
                     </div>
-                    <div className="pt-2 border-t border-slate-100 text-xs">
-                      <span className="text-slate-400 text-[11px] block mb-1">
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px] block mb-1">
                         Yêu cầu thu thập từ khách:
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {product.purchaseRequirements?.customerEmail && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 text-sky-700 border border-sky-200">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                             <Mail aria-hidden="true" className="w-3 h-3" /> Email nhận hàng
                           </span>
                         )}
                         {product.purchaseRequirements?.slotMonths && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                             <Timer aria-hidden="true" className="w-3 h-3" /> Số tháng (
                             {product.purchaseRequirements.allowedMonths?.join(', ') || '1'}m)
                           </span>
                         )}
                         {product.purchaseRequirements?.customerAccounts && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-purple-50 text-purple-700 border border-purple-200">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                             <Users aria-hidden="true" className="w-3 h-3" /> Danh sách tài khoản
                           </span>
                         )}
                         {!product.purchaseRequirements?.customerEmail &&
                           !product.purchaseRequirements?.slotMonths &&
                           !product.purchaseRequirements?.customerAccounts && (
-                            <span className="text-[11px] text-slate-500 italic">
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 italic">
                               Không yêu cầu thông tin phụ (Giao hàng tự động)
                             </span>
                           )}
                       </div>
                     </div>
-                    <p className="text-[10px] text-slate-400 leading-normal pt-1 border-t border-slate-50">
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-normal pt-1 border-t border-slate-50 dark:border-slate-800">
                       Thông tin định dạng nguồn do đối tác cung ứng xác định (read-only) và được
                       đồng bộ tự động.
                     </p>
@@ -568,27 +568,27 @@ export function ProductPriceDrawer({
 
                   {/* Usage Instructions & Warranty Policy (if provided by supplier contract) */}
                   {(product.usageInstructions || product.warrantyPolicy) && (
-                    <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200 space-y-2.5 text-xs">
-                      <span className="font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5 text-[11px]">
-                        <FileText className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <div className="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                      <span className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5 text-[11px]">
+                        <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                         Chính sách & Hướng dẫn từ nguồn
                       </span>
                       {product.usageInstructions && (
                         <div className="space-y-1">
-                          <span className="text-[11px] font-semibold text-slate-600 block">
+                          <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
                             Hướng dẫn sử dụng:
                           </span>
-                          <p className="text-[11px] text-slate-700 whitespace-pre-wrap bg-white p-2.5 rounded-xl border border-slate-200 leading-relaxed font-sans">
+                          <p className="text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 leading-relaxed font-sans">
                             {product.usageInstructions}
                           </p>
                         </div>
                       )}
                       {product.warrantyPolicy && (
                         <div className="space-y-1">
-                          <span className="text-[11px] font-semibold text-slate-600 block">
+                          <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
                             Chính sách bảo hành:
                           </span>
-                          <p className="text-[11px] text-slate-700 whitespace-pre-wrap bg-white p-2.5 rounded-xl border border-slate-200 leading-relaxed font-sans">
+                          <p className="text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-800 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 leading-relaxed font-sans">
                             {product.warrantyPolicy}
                           </p>
                         </div>
@@ -600,7 +600,7 @@ export function ProductPriceDrawer({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="sale-price-input"
-                      className="block text-xs font-bold text-slate-800 uppercase tracking-wider"
+                      className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider"
                     >
                       Giá bán cho khách (VND) <span className="text-rose-500">*</span>
                     </label>
@@ -614,11 +614,11 @@ export function ProductPriceDrawer({
                         value={priceInput}
                         onChange={(e) => handlePriceChange(e.target.value)}
                         placeholder="Ví dụ: 290.000"
-                        className={`w-full px-4 py-2.5 rounded-xl border text-base font-bold text-slate-900 focus:bg-white focus:border-brand-500 transition-colors ${
-                          error ? 'border-rose-300 bg-rose-50/30' : 'border-slate-300 bg-white'
+                        className={`w-full px-4 py-2.5 rounded-xl border text-base font-bold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors ${
+                          error ? 'border-rose-300 dark:border-rose-700 bg-rose-50/30 dark:bg-rose-950/30' : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800'
                         }`}
                       />
-                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">
+                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 dark:text-slate-500">
                         ₫
                       </span>
                     </div>
@@ -626,45 +626,45 @@ export function ProductPriceDrawer({
                       <p
                         id="sale-price-error"
                         role="alert"
-                        className="text-[11px] text-rose-600 font-medium"
+                        className="text-[11px] text-rose-600 dark:text-rose-400 font-medium"
                       >
                         {error}
                       </p>
                     ) : (
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500">
                         Số tiền thực thu: {formatCurrencyVnd(currentNumericPrice)}
                       </p>
                     )}
                   </div>
 
                   {/* Margin Calculation Preview Card */}
-                  <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-white shadow-xs">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      <TrendingUp className="w-4 h-4 text-brand-600" />
+                  <div className="space-y-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/50 shadow-xs">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                      <TrendingUp className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                       Dự kiến lợi nhuận
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                        <span className="text-slate-400 text-[11px]">Lợi nhuận gộp/đơn:</span>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">Lợi nhuận gộp/đơn:</span>
                         <div
                           className={`text-sm font-bold mt-0.5 ${
                             profitMargin !== null && profitMargin > 0
-                              ? 'text-brand-700'
+                              ? 'text-brand-700 dark:text-brand-400'
                               : profitMargin === 0
-                                ? 'text-slate-700'
-                                : 'text-rose-600'
+                                ? 'text-slate-700 dark:text-slate-300'
+                                : 'text-rose-600 dark:text-rose-400'
                           }`}
                         >
                           {formatCurrencyVnd(profitMargin, 'Chưa xác định')}
                         </div>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                        <span className="text-slate-400 text-[11px]">Tỷ suất lợi nhuận:</span>
+                      <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">Tỷ suất lợi nhuận:</span>
                         <div
                           className={`text-sm font-bold mt-0.5 ${
-                            Number(profitMarginPercent) > 0 ? 'text-brand-700' : 'text-rose-600'
+                            Number(profitMarginPercent) > 0 ? 'text-brand-700 dark:text-brand-400' : 'text-rose-600 dark:text-rose-400'
                           }`}
                         >
                           {profitMarginPercent === null
@@ -675,8 +675,8 @@ export function ProductPriceDrawer({
                     </div>
 
                     {isLossMaking && (
-                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800 flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-[11px] text-rose-800 dark:text-rose-300 flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                         <span>
                           Cảnh báo bán lỗ: Giá bán mới thấp hơn hoặc bằng giá vốn (
                           {formatCurrencyVnd(cost)}).
@@ -687,7 +687,7 @@ export function ProductPriceDrawer({
 
                   {/* Quick Price Suggestions based on Margin */}
                   <div className="space-y-1.5">
-                    <span className="text-[11px] text-slate-400 font-medium">Gợi ý tỷ suất:</span>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">Gợi ý tỷ suất:</span>
                     <div className="flex flex-wrap gap-2">
                       {[15, 20, 25, 30].map((margin) => {
                         const targetPrice =
@@ -700,7 +700,7 @@ export function ProductPriceDrawer({
                             onClick={() => {
                               if (targetPrice !== null) handlePriceChange(targetPrice.toString());
                             }}
-                            className="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-medium text-slate-600 hover:bg-slate-50 hover:border-slate-300 transition-colors"
+                            className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
                           >
                             +{margin}% ({formatCurrencyVnd(targetPrice, 'Chưa xác định')})
                           </button>
@@ -710,30 +710,30 @@ export function ProductPriceDrawer({
                   </div>
 
                   {/* Website Product Image Section (Card-Based Admin UI) */}
-                  <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-white shadow-xs">
+                  <div className="space-y-3 p-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/50 shadow-xs">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 uppercase tracking-wider">
-                        <ImageIcon className="w-4 h-4 text-brand-600" />
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                        <ImageIcon className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                         Ảnh sản phẩm
                       </div>
                     </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                       Ảnh đại diện hiển thị trên trang chủ và chi tiết sản phẩm Website. Bot
                       Telegram không sử dụng ảnh này.
                     </p>
 
                     {/* Feedback banners */}
                     {imageError && (
-                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-700 flex items-center justify-between animate-fade-in">
+                      <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-[11px] text-rose-700 dark:text-rose-400 flex items-center justify-between animate-fade-in">
                         <div className="flex items-center gap-1.5">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
                           <span>{imageError}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setImageError(null)}
                           aria-label="Đóng thông báo lỗi"
-                          className="text-rose-500 hover:text-rose-700 p-0.5"
+                          className="text-rose-500 hover:text-rose-700 dark:text-rose-400 dark:hover:text-rose-200 p-0.5"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -741,16 +741,16 @@ export function ProductPriceDrawer({
                     )}
 
                     {imageSuccess && (
-                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-700 flex items-center justify-between animate-fade-in">
+                      <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center justify-between animate-fade-in">
                         <div className="flex items-center gap-1.5">
-                          <CheckCircle className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
+                          <CheckCircle className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           <span>{imageSuccess}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setImageSuccess(null)}
                           aria-label="Đóng thông báo thành công"
-                          className="text-emerald-500 hover:text-emerald-700 p-0.5"
+                          className="text-emerald-500 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-200 p-0.5"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -773,7 +773,7 @@ export function ProductPriceDrawer({
                     {/* Preview or Dropzone */}
                     {previewUrl || currentImageUrl ? (
                       <div className="space-y-2.5">
-                        <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-100 aspect-16/10 flex items-center justify-center">
+                        <div className="relative rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-100 dark:bg-slate-800 aspect-16/10 flex items-center justify-center">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={previewUrl || currentImageUrl!}
@@ -792,7 +792,7 @@ export function ProductPriceDrawer({
 
                         {!showDeleteConfirm ? (
                           <div className="flex items-center justify-between gap-2 pt-0.5 sm:flex-row flex-col">
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-[11px] text-slate-400 dark:text-slate-500">
                               JPG, PNG, WebP · Tối đa 5 MB
                             </span>
                             <div className="flex items-center gap-2 sm:w-auto w-full">
@@ -800,16 +800,16 @@ export function ProductPriceDrawer({
                                 type="button"
                                 disabled={isUploadingImage || isDeletingImage}
                                 onClick={() => fileInputRef.current?.click()}
-                                className="px-2.5 flex-1 whitespace-nowrap justify-center py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                                className="px-2.5 flex-1 whitespace-nowrap justify-center py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors flex items-center gap-1.5"
                               >
-                                <UploadCloud className="w-3.5 h-3.5 text-slate-500" />
+                                <UploadCloud className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                                 Thay ảnh
                               </button>
                               <button
                                 type="button"
                                 disabled={isUploadingImage || isDeletingImage}
                                 onClick={() => setShowDeleteConfirm(true)}
-                                className="px-2.5 flex-1 whitespace-nowrap justify-center py-1.5 rounded-xl border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-50 transition-colors flex items-center gap-1.5"
+                                className="px-2.5 flex-1 whitespace-nowrap justify-center py-1.5 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-800 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50 transition-colors flex items-center gap-1.5"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 Xóa ảnh
@@ -817,8 +817,8 @@ export function ProductPriceDrawer({
                             </div>
                           </div>
                         ) : (
-                          <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs flex items-center justify-between gap-2">
-                            <span className="text-rose-800 font-medium text-[11px]">
+                          <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs flex items-center justify-between gap-2">
+                            <span className="text-rose-800 dark:text-rose-300 font-medium text-[11px]">
                               Xác nhận gỡ ảnh này?
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -826,7 +826,7 @@ export function ProductPriceDrawer({
                                 type="button"
                                 disabled={isDeletingImage}
                                 onClick={() => setShowDeleteConfirm(false)}
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                               >
                                 Hủy
                               </button>
@@ -834,7 +834,7 @@ export function ProductPriceDrawer({
                                 type="button"
                                 disabled={isDeletingImage}
                                 onClick={handleDeleteImage}
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 text-white hover:bg-rose-700 disabled:opacity-50 flex items-center gap-1"
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50 flex items-center gap-1"
                               >
                                 {isDeletingImage ? (
                                   <>
@@ -864,19 +864,19 @@ export function ProductPriceDrawer({
                         onClick={() => fileInputRef.current?.click()}
                         className={`border-2 border-dashed rounded-xl p-4 text-center cursor-pointer transition-colors ${
                           isDragging
-                            ? 'border-brand-500 bg-brand-50/50'
-                            : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-300'
+                            ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800/70 hover:border-slate-300 dark:hover:border-slate-600'
                         }`}
                       >
                         <div className="flex flex-col items-center justify-center space-y-1.5">
-                          <div className="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-400 shadow-xs">
-                            <UploadCloud className="w-5 h-5 text-brand-600" />
+                          <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shadow-xs">
+                            <UploadCloud className="w-5 h-5 text-brand-600 dark:text-brand-400" />
                           </div>
-                          <div className="text-xs font-semibold text-slate-700">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                             Kéo thả hoặc{' '}
-                            <span className="text-brand-600 hover:underline">chọn ảnh từ máy</span>
+                            <span className="text-brand-600 dark:text-brand-400 hover:underline">chọn ảnh từ máy</span>
                           </div>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-slate-400 dark:text-slate-500">
                             Định dạng JPG, PNG hoặc WebP · Tối đa 5 MB
                           </p>
                         </div>
@@ -885,12 +885,12 @@ export function ProductPriceDrawer({
                   </div>
 
                   {/* Custom Title for Bot Display */}
-                  <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <label
                       htmlFor="custom-title-input"
-                      className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5"
+                      className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5"
                     >
-                      <Tag className="w-3.5 h-3.5 text-slate-400" />
+                      <Tag className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                       Tên hiển thị
                     </label>
                     <input
@@ -905,14 +905,14 @@ export function ProductPriceDrawer({
                         setTitleError(null);
                       }}
                       placeholder="Nhập tên thân thiện cho khách..."
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors"
                     />
                     {titleError && (
-                      <p id="product-title-error" role="alert" className="text-xs text-rose-600">
+                      <p id="product-title-error" role="alert" className="text-xs text-rose-600 dark:text-rose-400">
                         {titleError}
                       </p>
                     )}
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
                       Tên ngắn gọn giúp khách hàng dễ chọn gói
                     </p>
                   </div>
@@ -922,12 +922,12 @@ export function ProductPriceDrawer({
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="desc-input"
-                        className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5"
+                        className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5"
                       >
-                        <FileText className="w-3.5 h-3.5 text-slate-400" />
+                        <FileText className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                         Mô tả chi tiết quyền lợi & bảo hành
                       </label>
-                      <span className="text-[10px] text-slate-400 font-medium">
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
                         {description.length.toLocaleString('vi-VN')} / 10.000 ký tự
                       </span>
                     </div>
@@ -938,22 +938,22 @@ export function ProductPriceDrawer({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Nhập mô tả sản phẩm, quyền lợi bảo hành, lưu ý sử dụng (hỗ trợ định dạng Markdown)..."
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors min-h-[160px] resize-y leading-relaxed font-mono"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors min-h-[160px] resize-y leading-relaxed font-mono"
                     />
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
                       Hỗ trợ cú pháp Markdown (# tiêu đề, - gạch đầu dòng, **in đậm**) hiển thị trực
                       tiếp trên Website.
                     </p>
                   </div>
 
                   {/* Active / Publish Toggle */}
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
                     <div>
-                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                        <Power className="w-3.5 h-3.5 text-brand-600" />
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                        <Power className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
                         Trạng thái mở bán trên Bot
                       </span>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         {status === 'ACTIVE'
                           ? 'Khách hàng có thể bấm mua gói này'
                           : 'Gói này đang ẩn trên danh mục bot'}
@@ -966,7 +966,7 @@ export function ProductPriceDrawer({
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                         status === 'ACTIVE'
                           ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'bg-white border border-slate-300 text-slate-600 hover:bg-slate-100'
+                          : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
                     >
                       {status === 'ACTIVE' ? 'Đang bán' : 'Tạm ẩn'}
@@ -975,7 +975,7 @@ export function ProductPriceDrawer({
 
                   {/* Dirty warning notice if user changed values */}
                   {isDirty && (
-                    <div className="p-2.5 rounded-xl bg-slate-100 text-[11px] text-slate-600 flex items-center justify-between">
+                    <div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-[11px] text-slate-600 dark:text-slate-400 flex items-center justify-between">
                       <span>Bạn có thay đổi chưa lưu.</span>
                       <button
                         type="button"
@@ -992,7 +992,7 @@ export function ProductPriceDrawer({
                           setTitleError(null);
                           setSubmitError(null);
                         }}
-                        className="text-brand-700 hover:underline inline-flex items-center gap-1 font-medium"
+                        className="text-brand-700 dark:text-brand-400 hover:underline inline-flex items-center gap-1 font-medium"
                       >
                         <RotateCcw className="w-3 h-3" />
                         Khôi phục
@@ -1002,12 +1002,12 @@ export function ProductPriceDrawer({
                 </div>
 
                 {/* Fixed Sticky Footer (Always Visible at Bottom) */}
-                <div className="p-4 sm:px-5 border-t border-slate-100 bg-white/95 backdrop-blur-xs flex items-center gap-3 shrink-0">
+                <div className="p-4 sm:px-5 border-t border-slate-100 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs flex items-center gap-3 shrink-0">
                   <button
                     type="button"
                     onClick={handleRequestClose}
                     disabled={isSaving}
-                    className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 transition-colors"
+                    className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
                   >
                     Hủy bỏ
                   </button>
@@ -1035,13 +1035,13 @@ export function ProductPriceDrawer({
             {/* Confirm Discard Modal Overlay */}
             {showDiscardConfirm && (
               <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-dialog-backdrop">
-                <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xl max-w-sm w-full space-y-3 animate-dialog-modal">
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-xl max-w-sm w-full space-y-3 animate-dialog-modal">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-200 dark:border-amber-800/60">
                     <AlertTriangle className="w-5 h-5" />
                   </div>
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900">Hủy bỏ thay đổi chưa lưu?</h4>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Hủy bỏ thay đổi chưa lưu?</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       Các thông tin giá bán và mô tả bạn vừa chỉnh sửa sẽ bị hủy và không được lưu.
                       Bạn có chắc muốn đóng?
                     </p>
@@ -1050,7 +1050,7 @@ export function ProductPriceDrawer({
                     <button
                       type="button"
                       onClick={() => setShowDiscardConfirm(false)}
-                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
                     >
                       Tiếp tục sửa
                     </button>
