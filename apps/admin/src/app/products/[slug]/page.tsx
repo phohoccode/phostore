@@ -2,13 +2,7 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import {
-  CheckCircle2,
-  ShieldCheck,
-  FileText,
-  Calendar,
-  Zap,
-} from 'lucide-react';
+import { CheckCircle2, ShieldCheck, FileText, Calendar, Zap } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { ProductPurchaseActions } from '@/components/storefront/product-purchase-actions';
@@ -81,8 +75,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
       )
     : [];
 
-  const allImages: string[] =
-    rawImages.length > 0 ? rawImages : singleImage ? [singleImage] : [];
+  const allImages: string[] = rawImages.length > 0 ? rawImages : singleImage ? [singleImage] : [];
 
   return (
     <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans bg-white">
@@ -141,7 +134,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   </span>
                   {product.productType && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border border-slate-200 text-slate-600">
-                      {product.productType === 'slot' || product.productType === 'slot_chatgpt_business'
+                      {product.productType === 'slot' ||
+                      product.productType === 'slot_chatgpt_business'
                         ? 'Slot dùng chung'
                         : product.productType === 'upgrade_account'
                           ? 'Nâng cấp tài khoản'
@@ -173,11 +167,6 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                     {formatVnd(product.priceVnd)}
                   </span>
                 </div>
-
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 border border-emerald-200/80">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                  <span>Bản quyền chính hãng</span>
-                </span>
               </div>
 
               {/* Digital Goods Trust Highlights (Strict Flat UI, 3 compact items) */}
@@ -280,9 +269,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                     </strong>
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-400">
-                  PhoStore • Bản quyền số chính hãng
-                </div>
+                <div className="text-[11px] text-slate-400">PhoStore • Bản quyền số chính hãng</div>
               </div>
             </div>
           </section>
