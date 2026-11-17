@@ -35,6 +35,8 @@ import { SupplierStockBadge, SupplierBadge, ProductTypeBadge } from './StatusBad
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { Portal } from './Portal';
 import { useScrollLock } from '@/lib/scroll-lock';
+import { getCatalogPricingState, validateCatalogPriceInput } from '@/lib/catalog-pricing';
+import type { ProductSaveInput } from './products/types';
 
 interface ProductPriceDrawerProps {
   product: AdminProduct | null;
@@ -42,13 +44,7 @@ interface ProductPriceDrawerProps {
   onClose: () => void;
   onSave: (
     productId: string,
-    data: {
-      salePriceVnd: number | null;
-      customTitle?: string;
-      description?: string;
-      status?: ProductStatus;
-      version?: number;
-    },
+    data: ProductSaveInput,
   ) => Promise<void> | void;
   isLoading?: boolean;
   isSaving?: boolean;
@@ -213,14 +209,12 @@ export function ProductPriceDrawer({
   if (!isOpen || !product) return null;
 
   const cost = product.supplierCostVnd;
-  const isUnpriced = product.salePriceVnd === null;
-  const isValidNumber = Number.isSafeInteger(currentNumericPrice) && currentNumericPrice > 0;
-  const profitMargin = isValidNumber && cost !== null ? currentNumericPrice - cost : null;
-  const profitMarginPercent =
-    profitMargin !== null && currentNumericPrice > 0
-      ? ((profitMargin / currentNumericPrice) * 100).toFixed(1)
-      : null;
-  const isLossMaking = isValidNumber && cost !== null && currentNumericPrice <= cost;
+  const pricing = getCatalogPricingState(product, currentNumericPrice || null);
+  const isUnpriced = pricing.isUnpriced;
+  const isValidNumber = pricing.isValid;
+  const profitMargin = pricing.profit;
+  const profitMarginPercent = pricing.marginPercent;
+  const isLossMaking = pricing.isLossMaking;
 
   const handlePriceChange = (raw: string) => {
     // Only accept numeric digits
@@ -319,19 +313,14 @@ export function ProductPriceDrawer({
     if (isSaving || submitLock.current) return;
     setTitleError(null);
     setSubmitError(null);
-    if (!customTitle.trim()) {
-      setTitleError('Vui lòng nhập tên sản phẩm.');
-      return;
-    }
-    if (!isValidNumber && priceInput.trim() !== '') {
-      setError(
-        'Giá bán không hợp lệ. Vui lòng nhập số nguyên dương lớn hơn 0 hoặc để trống để chuyển về Chưa đặt giá.',
-      );
-      return;
-    }
-
-    if (status === 'ACTIVE' && (!isValidNumber || currentNumericPrice <= 0)) {
-      setError('Sản phẩm đang bật bán bắt buộc phải có giá bán hợp lệ (> 0).');
+    const validationError = validateCatalogPriceInput({
+      price: priceInput.trim() === '' ? null : currentNumericPrice,
+      title: customTitle,
+      status,
+    });
+    if (validationError) {
+      if (!customTitle.trim()) setTitleError(validationError);
+      else setError(validationError);
       return;
     }
 
@@ -902,7 +891,7 @@ export function ProductPriceDrawer({
                       className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5"
                     >
                       <Tag className="w-3.5 h-3.5 text-slate-400" />
-                      Tên hiển thị trên Bot Telegram
+                      Tên hiển thị
                     </label>
                     <input
                       id="custom-title-input"
@@ -924,7 +913,7 @@ export function ProductPriceDrawer({
                       </p>
                     )}
                     <p className="text-[11px] text-slate-400">
-                      Tên ngắn gọn giúp khách hàng dễ chọn gói trong menu bot.
+                      Tên ngắn gọn giúp khách hàng dễ chọn gói
                     </p>
                   </div>
 

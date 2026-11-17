@@ -1,0 +1,198 @@
+'use client';
+
+import React from 'react';
+import { Edit3, Lock, RefreshCw } from 'lucide-react';
+import {
+  ActionBadge,
+  CategoryBadge,
+  ProductStatusBadge,
+  SupplierStockBadge,
+  SupplierBadge,
+  ProductTypeBadge,
+} from '@/components/StatusBadge';
+import { TablePagination } from '@/components/TablePagination';
+import { formatCurrencyVnd } from '@/lib/formatters';
+import { getCatalogPricingState } from '@/lib/catalog-pricing';
+
+import type { ProductListProps } from './types';
+
+export function ProductMobileCards({
+  sortedProducts,
+  page,
+  totalPages,
+  totalCount,
+  setPage,
+  handleRowClick,
+  handleCheckStock,
+  handleToggleStatus,
+  openEditDrawer,
+  checkingStockId,
+  isSyncing,
+  mutatingId,
+}: ProductListProps) {
+  return (
+    <div className="grid grid-cols-1 gap-3 md:hidden">
+      {sortedProducts.map((product) => {
+        const pricing = getCatalogPricingState(product);
+        const cost = pricing.cost;
+        const isUnpriced = product.isPriceConfigured === false || pricing.isUnpriced;
+        const profit = pricing.profit;
+
+        return (
+          <div
+            key={product.id}
+            onClick={(e) => handleRowClick(e, product)}
+            className={`p-4 rounded-2xl border bg-white shadow-subtle space-y-3 cursor-pointer hover:border-slate-300 transition-colors ${
+              isUnpriced ? 'border-amber-200 bg-amber-50/10' : 'border-slate-200'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap mb-1.5">
+                  <CategoryBadge label={product.categoryName} />
+                  <SupplierBadge
+                    supplierId={product.supplierId || product.supplier?.id || 'sumistore'}
+                    supplierTitle={product.supplier?.title}
+                  />
+                  {product.productType && <ProductTypeBadge productType={product.productType} />}
+                </div>
+                <h4 className="text-sm font-bold text-slate-900 leading-snug break-all">
+                  {product.title}
+                </h4>
+                {product.customTitle && (
+                  <p className="text-[11px] text-brand-700 font-medium mt-0.5 break-all">
+                    Tên bot: {product.customTitle}
+                  </p>
+                )}
+              </div>
+              {isUnpriced ? (
+                <ActionBadge tone="warning" title="Sản phẩm mới đồng bộ, chưa thiết lập giá bán">
+                  Chưa đặt giá
+                </ActionBadge>
+              ) : (
+                <ProductStatusBadge status={product.status} />
+              )}
+            </div>
+
+            {product.supplierPriceChangeNote && (
+              <div className="p-2 rounded-lg bg-amber-50 text-[11px] text-amber-800 font-medium">
+                {product.supplierPriceChangeNote}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100">
+              <div className="min-w-0">
+                <span className="text-slate-400 text-[11px] flex items-center gap-1">
+                  <Lock className="w-3 h-3 shrink-0" /> Giá vốn:
+                </span>
+                <div className="font-semibold text-slate-700 truncate">
+                  {formatCurrencyVnd(cost, 'Chưa xác định')}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <span className="text-slate-400 text-[11px]">Giá bán Bot:</span>
+                <div className="font-bold text-brand-700 text-sm truncate">
+                  {isUnpriced ? 'Chưa đặt giá' : formatCurrencyVnd(product.salePriceVnd)}
+                </div>
+              </div>
+              <div className="min-w-0">
+                <span className="text-slate-400 text-[11px]">Nguồn hàng:</span>
+                <div className="mt-0.5 min-w-0">
+                  <SupplierStockBadge
+                    stale={
+                      product.warnings?.includes('SUPPLIER_DATA_STALE') ||
+                      Boolean(
+                        product.supplierAvailability?.checkedAt &&
+                        product.lastSyncedAt &&
+                        Date.parse(product.supplierAvailability.checkedAt) >=
+                          Date.parse(product.lastSyncedAt) &&
+                        product.supplierAvailability.freshness === 'STALE',
+                      )
+                    }
+                    status={
+                      checkingStockId === product.id
+                        ? 'UPDATING'
+                        : (product.stockStatus ??
+                          (product.availableStock === 0
+                            ? 'OUT_OF_STOCK'
+                            : product.availableStock !== null
+                              ? 'IN_STOCK'
+                              : 'UNKNOWN'))
+                    }
+                    availableStock={product.availableStock}
+                    checkedAt={product.supplierAvailability?.checkedAt || product.lastSyncedAt}
+                    reason={product.supplierAvailability?.reason}
+                  />
+                </div>
+              </div>
+              <div className="min-w-0">
+                <span className="text-slate-400 text-[11px]">Lãi gộp:</span>
+                <div className="font-semibold text-slate-800 truncate">
+                  {isUnpriced || profit === null
+                    ? 'Chưa xác định'
+                    : `${profit > 0 ? '+' : ''}${formatCurrencyVnd(profit)}`}
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openEditDrawer(product);
+                }}
+                className="flex-1 py-2 px-3 rounded-xl bg-slate-900 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>{isUnpriced ? 'Thiết lập giá' : 'Chỉnh sửa giá'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCheckStock(product.id);
+                }}
+                disabled={checkingStockId !== null || isSyncing || mutatingId === product.id}
+                aria-label="Kiểm tra lại tồn kho nguồn"
+                title="Kiểm tra lại tồn kho nguồn"
+                className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    checkingStockId === product.id ? 'animate-spin text-brand-600' : ''
+                  }`}
+                />
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleToggleStatus(product.id);
+                }}
+                disabled={mutatingId === product.id || checkingStockId === product.id}
+                className={`py-2 px-3 rounded-xl border text-xs font-semibold ${
+                  product.isPublished
+                    ? 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    : 'border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100'
+                }`}
+              >
+                {product.isPublished ? 'Tạm ẩn' : 'Bật bán'}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+
+      {/* Mobile Pagination */}
+      <TablePagination
+        variant="standalone"
+        page={page}
+        totalPages={totalPages}
+        totalCount={totalCount}
+        itemLabel="sản phẩm"
+        onPageChange={setPage}
+      />
+    </div>
+  );
+}

@@ -25,7 +25,6 @@ import {
 import type {
   AdminOrderResolutionDto,
   AdminOrderDetail,
-  RefundAdminAction,
 } from '@sumistore/contracts';
 import {
   ActionBadge,
@@ -44,10 +43,12 @@ import { OperationalTimeline } from './OperationalTimeline';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
-import {
-  executeFulfillmentAction,
-  getFulfillmentActionAvailability,
-} from '@/lib/fulfillment-actions';
+import { useOrderResolutionActions } from '@/lib/use-order-resolution-actions';
+import { ReconcilePanel } from './ReconcilePanel';
+import { ManualRefundPanel } from './ManualRefundPanel';
+import { RejectPanel } from './RejectPanel';
+import { VerifyRefundPanel } from './VerifyRefundPanel';
+import { RetryDeliveryPanel } from './RetryDeliveryPanel';
 import {
   formatCurrencyVnd,
   formatDateTimeVi,
@@ -60,11 +61,7 @@ import {
 } from '@/lib/formatters';
 import {
   deriveResolutionActionPlan,
-  formatResolutionMutationError,
   getRefundRequestStatusPresentation,
-  validateManualRefundInput,
-  validateReconcileInput,
-  validateRejectReason,
   type ResolutionFooterActionId,
 } from '@/lib/resolution-view';
 
@@ -93,7 +90,12 @@ const ACTION_BUTTON_LABELS: Record<ResolutionFooterActionId, string> = {
   RETRY_DELIVERY: 'Thử giao lại',
 };
 
-export function OrderResolutionDrawer({
+export function OrderResolutionDrawer(props: OrderResolutionDrawerProps) {
+  if (!props.isOpen || !props.orderId) return null;
+  return <OrderResolutionSession key={props.orderId} {...props} />;
+}
+
+function OrderResolutionSession({
   orderId,
   isOpen,
   onClose,
@@ -110,9 +112,6 @@ export function OrderResolutionDrawer({
   const [error, setError] = useState<string | null>(null);
 
   const [copied, setCopied] = useState(false);
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const actionLock = useRef(false);
-
   const [activePanel, setActivePanel] = useState<ActiveActionPanel>(null);
   const [showMobileOverflow, setShowMobileOverflow] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -136,6 +135,8 @@ export function OrderResolutionDrawer({
 
   const panelFocusRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => detailRequest.current?.abort(), []);
 
   const resetForms = useCallback(() => {
     setActivePanel(null);
@@ -192,18 +193,28 @@ export function OrderResolutionDrawer({
   const fetchDetail = useCallback(
     async (signal?: AbortSignal) => {
       if (!orderId) return;
+      detailRequest.current?.abort();
+      const controller = new AbortController();
+      detailRequest.current = controller;
+      const requestSignal = signal
+        ? AbortSignal.any([signal, controller.signal])
+        : controller.signal;
       setIsLoading(true);
       setError(null);
       try {
         const [resData, ordData] = await Promise.allSettled([
-          dataProvider.getOrderResolution(orderId, { signal }),
-          dataProvider.getOrder(orderId, { signal }),
+          dataProvider.getOrderResolution(orderId, { signal: requestSignal }),
+          dataProvider.getOrder(orderId, { signal: requestSignal }),
         ]);
 
-        if (signal?.aborted) return;
+        if (requestSignal.aborted) return;
 
         if (resData.status === 'fulfilled') {
-          setResolution(resData.value);
+          setResolution((current) => {
+            const currentRevision = current?.revision ?? -1;
+            const nextRevision = resData.value.revision ?? -1;
+            return current && currentRevision > nextRevision ? current : resData.value;
+          });
         } else {
           if (handleAuthError(resData.reason)) return;
           setError('Chưa tải được thao tác xử lý. Thử lại.');
@@ -213,11 +224,11 @@ export function OrderResolutionDrawer({
           setOrderDetail(ordData.value);
         }
       } catch (err: unknown) {
-        if (signal?.aborted) return;
+        if (requestSignal.aborted) return;
         if (handleAuthError(err)) return;
         setError('Chưa tải được thao tác xử lý. Thử lại.');
       } finally {
-        setIsLoading(false);
+        if (!requestSignal.aborted) setIsLoading(false);
       }
     },
     [orderId, dataProvider, handleAuthError],
@@ -235,8 +246,6 @@ export function OrderResolutionDrawer({
     setError(null);
   }, [isOpen, orderId, fetchDetail, resetForms]);
 
-  if (!isOpen || !orderId) return null;
-
   const handleCopyCode = async () => {
     if (!resolution?.publicCode) return;
     try {
@@ -249,236 +258,46 @@ export function OrderResolutionDrawer({
     }
   };
 
-  const handleMutationError = async (
-    err: unknown,
-    action: RefundAdminAction,
-    target: 'panel' | 'footer',
-  ) => {
-    if (handleAuthError(err)) return;
-    const formatted = formatResolutionMutationError(err, action);
-    if (target === 'panel') {
-      setPanelError(formatted.message);
-    } else {
-      setActionError(formatted.message);
-    }
-    const notifyKey =
-      action === 'REVIEW'
-        ? 'resolutionReview'
-        : action === 'RECONCILE'
-          ? 'resolutionReconcile'
-          : action === 'REJECTED'
-            ? 'resolutionRejected'
-            : action === 'REFUNDED'
-              ? 'resolutionRefunded'
-              : 'resolutionPendingConfirmation';
-    notifications.error(err, notifyKey);
-    if (formatted.shouldRefresh) {
-      await fetchDetail();
-    }
-  };
-
-  // 1. REVIEW: Claim REQUESTED -> REVIEW
-  const handleReview = async () => {
-    if (actionLock.current || !resolution || !actionPlan.isOwner || resolution.revision == null)
-      return;
-    actionLock.current = true;
-    setActionLoading('REVIEW');
-    setActionError(null);
-    try {
-      const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'REVIEW', {
-        revision: resolution.revision,
-      });
-      setResolution(updated);
-      notifications.success('resolutionReview');
-      onResolutionUpdated?.(resolution.orderId);
-    } catch (err: unknown) {
-      await handleMutationError(err, 'REVIEW', 'footer');
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
-
-  // 2. RECONCILE: Record supplier reconciliation observation
-  const handleReconcileSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPanelError(null);
-    const validationError = validateReconcileInput({
-      reason: reconcileReason,
-      reference: reconcileReference,
-      hash: reconcileHash,
-    });
-    if (validationError) {
-      setPanelError(validationError);
-      return;
-    }
-    if (actionLock.current || !resolution || !actionPlan.isOwner || resolution.revision == null)
-      return;
-    actionLock.current = true;
-    setActionLoading('RECONCILE');
-    try {
-      const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'RECONCILE', {
-        revision: resolution.revision,
-        reason: reconcileReason.trim(),
-        reference: reconcileReference.trim(),
-        hash: reconcileHash.trim().toLowerCase(),
-      });
-      setResolution(updated);
-      closePanel();
+  const actionPlan = deriveResolutionActionPlan(resolution, user?.role);
+  const {
+    actionLoading,
+    handleReview,
+    handleReconcileSubmit,
+    handleManualRefundSubmit,
+    handleRejectSubmit,
+    handleVerifyRefundSubmit,
+    handleRetryDeliverySubmit,
+  } = useOrderResolutionActions({
+    resolution,
+    userRole: user?.role,
+    actionPlan,
+    dataProvider,
+    handleAuthError,
+    notifications,
+    onResolutionUpdated,
+    setResolution,
+    fetchDetail: async () => { await fetchDetail(); },
+    closePanel,
+    reconcileReason,
+    reconcileReference,
+    reconcileHash,
+    manualAmount,
+    manualTransferredAt,
+    manualReason,
+    manualConfirmed,
+    evidenceReference,
+    evidenceHash,
+    rejectReason,
+    setPanelError,
+    setActionError,
+    resetReconcile: () => {
       setReconcileReason('');
       setReconcileReference('');
       setReconcileHash('');
-      notifications.success('resolutionReconcile');
-      onResolutionUpdated?.(resolution.orderId);
-    } catch (err: unknown) {
-      await handleMutationError(err, 'RECONCILE', 'panel');
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
+    },
+    resetReject: () => setRejectReason(''),
+  });
 
-  // 3. RECORD_MANUAL_REFUND: Bookkeeping manual transfer -> PENDING_CONFIRMATION
-  const handleManualRefundSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPanelError(null);
-    const expectedAmountVnd =
-      resolution?.refundRequest?.amountVnd ?? resolution?.capturedAmountVnd ?? null;
-    const validationError = validateManualRefundInput({
-      amountVndRaw: manualAmount,
-      expectedAmountVnd,
-      reference: evidenceReference,
-      hash: evidenceHash,
-      transferredAt: manualTransferredAt,
-      reason: manualReason,
-      confirmedTransferred: manualConfirmed,
-    });
-    if (validationError) {
-      setPanelError(validationError);
-      return;
-    }
-    if (actionLock.current || !resolution || !actionPlan.isOwner || resolution.revision == null)
-      return;
-    actionLock.current = true;
-    setActionLoading('RECORD_MANUAL_REFUND');
-    try {
-      const updated = await dataProvider.updateOrderResolution(
-        resolution.orderId,
-        'RECORD_MANUAL_REFUND',
-        {
-          revision: resolution.revision,
-          amountVnd: Number(manualAmount),
-          method: 'BANK_TRANSFER',
-          transferredAt: new Date(manualTransferredAt).toISOString(),
-          reference: evidenceReference.trim(),
-          hash: evidenceHash.trim().toLowerCase(),
-          reason: manualReason.trim(),
-          confirmedTransferred: true,
-        },
-      );
-      setResolution(updated);
-      closePanel();
-      notifications.success('resolutionPendingConfirmation');
-      onResolutionUpdated?.(resolution.orderId);
-    } catch (err: unknown) {
-      await handleMutationError(err, 'RECORD_MANUAL_REFUND', 'panel');
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
-
-  // 4. REJECTED: Reject with mandatory customer-facing reason
-  const handleRejectSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPanelError(null);
-    const validationError = validateRejectReason(rejectReason);
-    if (validationError) {
-      setPanelError(validationError);
-      return;
-    }
-    if (actionLock.current || !resolution || !actionPlan.isOwner || resolution.revision == null)
-      return;
-    actionLock.current = true;
-    setActionLoading('REJECTED');
-    try {
-      const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'REJECTED', {
-        revision: resolution.revision,
-        reason: rejectReason.trim(),
-      });
-      setResolution(updated);
-      closePanel();
-      setRejectReason('');
-      notifications.success('resolutionRejected');
-      onResolutionUpdated?.(resolution.orderId);
-    } catch (err: unknown) {
-      await handleMutationError(err, 'REJECTED', 'panel');
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
-
-  // 5. REFUNDED: Verify through trusted bank/provider verifier (only when server enables)
-  const handleVerifyRefundSubmit = async () => {
-    setPanelError(null);
-    if (actionLock.current || !resolution || !actionPlan.isOwner || resolution.revision == null)
-      return;
-    actionLock.current = true;
-    setActionLoading('REFUNDED');
-    try {
-      const updated = await dataProvider.updateOrderResolution(resolution.orderId, 'REFUNDED', {
-        revision: resolution.revision,
-      });
-      setResolution(updated);
-      closePanel();
-      notifications.success('resolutionRefunded');
-      onResolutionUpdated?.(resolution.orderId);
-    } catch (err: unknown) {
-      await handleMutationError(err, 'REFUNDED', 'panel');
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
-
-  // 6. RETRY_DELIVERY (Fulfillment safety boundary)
-  const fulfillmentAvailability = getFulfillmentActionAvailability(resolution, user?.role);
-
-  const handleRetryDeliverySubmit = async () => {
-    if (actionLock.current || !resolution || !fulfillmentAvailability.canRetryDelivery) return;
-    actionLock.current = true;
-    setActionLoading('RETRY_DELIVERY');
-    setPanelError(null);
-    try {
-      const result = await executeFulfillmentAction({
-        orderId: resolution.orderId,
-        action: 'retry-delivery',
-        userRole: user?.role,
-        subject: resolution,
-        dataProvider,
-        handleAuthError,
-        onSuccess: async () => {
-          closePanel();
-          await fetchDetail();
-          onResolutionUpdated?.(resolution.orderId);
-        },
-        onAfterRefresh: async () => {
-          await fetchDetail();
-        },
-        onNotifySuccess: (key) => notifications.success(key),
-        onNotifyError: (err, key) => notifications.error(err, key),
-      });
-      if (!result.ok && result.message) {
-        setPanelError(result.message);
-      }
-    } finally {
-      actionLock.current = false;
-      setActionLoading(null);
-    }
-  };
-
-  const actionPlan = deriveResolutionActionPlan(resolution, user?.role);
   const refundStatusPres = resolution ? getRefundRequestStatusPresentation(resolution) : null;
 
   const productTitle =
@@ -1240,507 +1059,83 @@ export function OrderResolutionDrawer({
 
               {/* 1. RECONCILE PANEL */}
               {activePanel === 'reconcile' && (
-                <form onSubmit={handleReconcileSubmit} className="flex-1 flex flex-col min-h-0">
-                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-                    <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50/80 text-xs text-amber-950 space-y-2">
-                      <div className="font-semibold text-amber-900">
-                        Tình trạng nguồn hàng hiện tại
-                      </div>
-                      <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div>
-                          <span className="text-amber-800/80 block">Trạng thái mua nguồn:</span>
-                          <span className="font-semibold text-amber-950">
-                            {purchaseStage?.label ?? resolution.purchaseState}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-amber-800/80 block">Số lần worker thử:</span>
-                          <span className="font-semibold text-amber-950 tabular-nums">
-                            {resolution.supplierEvidenceRedacted?.attemptCount ?? 0} lần
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-amber-900/90 leading-relaxed pt-1 border-t border-amber-200/70">
-                        Chưa có API tra cứu trạng thái tự động từ SumiStore. Thao tác này lưu ghi
-                        nhận đối soát vào lịch sử kiểm toán và <strong>không tự gọi mua lại</strong>{' '}
-                        hay mở khóa hoàn tiền ngay.
-                      </p>
-                      <div className="flex flex-wrap gap-3 pt-1">
-                        <Link
-                          href={fulfillmentHref}
-                          onClick={onClose}
-                          className="text-[11px] font-semibold text-brand-700 hover:underline inline-flex items-center gap-1"
-                        >
-                          <Truck className="w-3.5 h-3.5" />
-                          <span>Mở Vận hành đơn</span>
-                        </Link>
-                        <Link
-                          href={paymentsHref}
-                          onClick={onClose}
-                          className="text-[11px] font-semibold text-brand-700 hover:underline inline-flex items-center gap-1"
-                        >
-                          <CreditCard className="w-3.5 h-3.5" />
-                          <span>Xem Thanh toán</span>
-                        </Link>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      <label className="block text-xs font-semibold text-slate-800 space-y-1">
-                        <span>Kết quả/việc cần xử lý tiếp *</span>
-                        <textarea
-                          required
-                          minLength={3}
-                          maxLength={500}
-                          rows={3}
-                          value={reconcileReason}
-                          onChange={(e) => setReconcileReason(e.target.value)}
-                          placeholder="Ví dụ: Đã kiểm tra lịch sử cổng SumiStore, giao dịch timeout đang chờ đối tác xác nhận..."
-                          className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-900 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-                        />
-                      </label>
-
-                      <label className="block text-xs font-semibold text-slate-800 space-y-1">
-                        <span>Mã hồ sơ/chứng từ đã che thông tin nhạy cảm *</span>
-                        <input
-                          type="text"
-                          required
-                          maxLength={160}
-                          value={reconcileReference}
-                          onChange={(e) => setReconcileReference(e.target.value)}
-                          placeholder="Ví dụ: SUMI-CASE-20261112"
-                          className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-900 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-                        />
-                      </label>
-
-                      <Sha256EvidenceInput
-                        label="SHA-256 chứng từ *"
-                        value={reconcileHash}
-                        onChange={setReconcileHash}
-                        disabled={actionLoading !== null}
-                        canGenerateFromFields={
-                          Boolean(reconcileReference.trim()) && reconcileReason.trim().length >= 3
-                        }
-                        emptyFieldsHint="Hãy nhập kết quả đối soát và mã hồ sơ trước khi tạo SHA-256 từ nội dung."
-                        onBuildTextPayload={() =>
-                          [
-                            'RECONCILE',
-                            resolution.orderId,
-                            resolution.publicCode,
-                            `ref=${reconcileReference.trim()}`,
-                            `reason=${reconcileReason.trim()}`,
-                          ].join('|')
-                        }
-                      />
-                    </div>
-
-                    {panelError && (
-                      <p
-                        role="alert"
-                        className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
-                      >
-                        {panelError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={actionLoading !== null}
-                      onClick={closePanel}
-                      className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={actionLoading !== null}
-                      className="h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                    >
-                      {actionLoading === 'RECONCILE' && (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      )}
-                      <span>
-                        {actionLoading === 'RECONCILE' ? 'Đang lưu…' : 'Lưu ghi nhận đối soát'}
-                      </span>
-                    </button>
-                  </div>
-                </form>
+                <ReconcilePanel
+                  resolution={ resolution }
+                  purchaseStage={ purchaseStage }
+                  fulfillmentHref={ fulfillmentHref }
+                  paymentsHref={ paymentsHref }
+                  onClose={ onClose }
+                  reconcileReason={ reconcileReason }
+                  setReconcileReason={ setReconcileReason }
+                  reconcileReference={ reconcileReference }
+                  setReconcileReference={ setReconcileReference }
+                  reconcileHash={ reconcileHash }
+                  setReconcileHash={ setReconcileHash }
+                  actionLoading={ actionLoading }
+                  handleReconcileSubmit={ handleReconcileSubmit }
+                  closePanel={ closePanel }
+                  panelError={ panelError }
+                />
               )}
 
-              {/* 2. MANUAL REFUND PANEL */}
               {activePanel === 'manual-refund' && (
-                <form onSubmit={handleManualRefundSubmit} className="flex-1 flex flex-col min-h-0">
-                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-                    <div className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2 text-xs">
-                      <div className="grid grid-cols-2 gap-2 text-[11px]">
-                        <div>
-                          <span className="text-slate-500 block">Thực thu đã xác minh:</span>
-                          <span className="font-bold text-slate-900 tabular-nums">
-                            {formatCurrencyVnd(verifiedCapturedAmount, 'Chưa xác minh')}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block">Số tiền cần hoàn khớp:</span>
-                          <span className="font-bold text-emerald-700 tabular-nums">
-                            {formatCurrencyVnd(
-                              resolution.refundRequest?.amountVnd ?? verifiedCapturedAmount,
-                              'Chưa xác minh',
-                            )}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block">Nguồn hàng:</span>
-                          <span className="font-medium text-slate-800">{purchaseStage?.label}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-500 block">
-                            {(resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE'
-                              ? 'Giao Website:'
-                              : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM'
-                                ? 'Giao Telegram:'
-                                : 'Giao hàng:'}
-                          </span>
-                          <span className="font-medium text-slate-800">
-                            {fulfillmentStage?.label}
-                          </span>
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-slate-600 leading-relaxed pt-1.5 border-t border-slate-200/80">
-                        Hệ thống không hỗ trợ hoàn tiền tự động qua payOS. Thao tác này ghi nhận
-                        chuyển khoản thủ công sang trạng thái <strong>Đang chờ xác nhận</strong>{' '}
-                        (không tự đánh dấu Đã hoàn).
-                      </p>
-                    </div>
-
-                    {actionPlan.manualTransferFrozenNote && (
-                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
-                        {actionPlan.manualTransferFrozenNote}
-                      </div>
-                    )}
-
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <label className="block text-xs font-semibold text-slate-800 space-y-1">
-                          <span>Số tiền đã chuyển (VND) *</span>
-                          <input
-                            type="number"
-                            min={1}
-                            required
-                            value={manualAmount}
-                            onChange={(e) => setManualAmount(e.target.value)}
-                            className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-900 tabular-nums"
-                          />
-                        </label>
-                        <div className="text-xs font-semibold text-slate-800 space-y-1">
-                          <span>Kênh chuyển khoản</span>
-                          <div className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-xs font-medium text-slate-700">
-                            Chuyển khoản ngân hàng
-                          </div>
-                        </div>
-                      </div>
-
-                      <label className="block text-xs font-semibold text-slate-800 space-y-1">
-                        <span>Thời điểm đã chuyển khoản *</span>
-                        <input
-                          type="datetime-local"
-                          required
-                          max={currentLocalDateTimeMax()}
-                          value={manualTransferredAt}
-                          onChange={(e) => setManualTransferredAt(e.target.value)}
-                          className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-900"
-                        />
-                      </label>
-
-                      <label className="block text-xs font-semibold text-slate-800 space-y-1">
-                        <span>Mã tham chiếu ngân hàng (Reference) *</span>
-                        <input
-                          type="text"
-                          required
-                          maxLength={160}
-                          value={evidenceReference}
-                          onChange={(e) => setEvidenceReference(e.target.value)}
-                          placeholder="Ví dụ: FT24110712345678"
-                          className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-900"
-                        />
-                      </label>
-
-                      <Sha256EvidenceInput
-                        label="Mã băm chứng từ SHA-256 (64 ký tự hex) *"
-                        value={evidenceHash}
-                        onChange={setEvidenceHash}
-                        disabled={actionLoading !== null}
-                        canGenerateFromFields={
-                          Boolean(evidenceReference.trim()) &&
-                          Boolean(manualTransferredAt) &&
-                          manualReason.trim().length >= 3
-                        }
-                        emptyFieldsHint="Hãy nhập thời điểm chuyển khoản, mã tham chiếu ngân hàng và ghi chú đối soát trước khi tạo SHA-256."
-                        onBuildTextPayload={() =>
-                          [
-                            'MANUAL_REFUND',
-                            resolution.orderId,
-                            resolution.publicCode,
-                            `amount=${manualAmount.trim()}`,
-                            `at=${manualTransferredAt}`,
-                            `ref=${evidenceReference.trim()}`,
-                            `note=${manualReason.trim()}`,
-                          ].join('|')
-                        }
-                      />
-
-                      <label className="block text-xs font-semibold text-slate-800 space-y-1">
-                        <span>Ghi chú & chứng cứ đối soát *</span>
-                        <textarea
-                          required
-                          minLength={3}
-                          maxLength={500}
-                          rows={2}
-                          value={manualReason}
-                          onChange={(e) => setManualReason(e.target.value)}
-                          placeholder="Ghi nhận nội bộ Admin đối chiếu sao kê/biên lai đã che thông tin nhạy cảm..."
-                          className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-900"
-                        />
-                      </label>
-
-                      <label
-                        className={`flex items-start gap-2.5 p-3 rounded-xl border text-[11px] cursor-pointer select-none transition-colors ${
-                          manualConfirmed
-                            ? 'border-brand-300 bg-brand-50/50 text-slate-800'
-                            : 'border-slate-200 bg-slate-50/80 hover:border-slate-300 text-slate-700'
-                        }`}
-                      >
-                        <Checkbox
-                          wrapperClassName="mt-0.5"
-                          checked={manualConfirmed}
-                          onChange={(e) => setManualConfirmed(e.target.checked)}
-                        />
-                        <span className="leading-relaxed">
-                          Tôi xác nhận đã chuyển khoản thực tế đúng số tiền trên và thông tin khớp
-                          chứng từ ngân hàng (thao tác này chuyển sang trạng thái{' '}
-                          <strong>Đang chờ xác nhận</strong>, không tự động chốt Đã hoàn).
-                        </span>
-                      </label>
-                    </div>
-
-                    {panelError && (
-                      <p
-                        role="alert"
-                        className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
-                      >
-                        {panelError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={actionLoading !== null}
-                      onClick={closePanel}
-                      className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={actionLoading !== null}
-                      className="h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                    >
-                      {actionLoading === 'RECORD_MANUAL_REFUND' && (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      )}
-                      <span>Lưu ghi nhận hoàn thủ công</span>
-                    </button>
-                  </div>
-                </form>
+                <ManualRefundPanel
+                  resolution={ resolution }
+                  verifiedCapturedAmount={ verifiedCapturedAmount }
+                  purchaseStage={ purchaseStage }
+                  fulfillmentStage={ fulfillmentStage }
+                  actionPlan={ actionPlan }
+                  manualAmount={ manualAmount }
+                  setManualAmount={ setManualAmount }
+                  manualTransferredAt={ manualTransferredAt }
+                  setManualTransferredAt={ setManualTransferredAt }
+                  evidenceReference={ evidenceReference }
+                  setEvidenceReference={ setEvidenceReference }
+                  evidenceHash={ evidenceHash }
+                  setEvidenceHash={ setEvidenceHash }
+                  manualReason={ manualReason }
+                  setManualReason={ setManualReason }
+                  manualConfirmed={ manualConfirmed }
+                  setManualConfirmed={ setManualConfirmed }
+                  actionLoading={ actionLoading }
+                  handleManualRefundSubmit={ handleManualRefundSubmit }
+                  closePanel={ closePanel }
+                  panelError={ panelError }
+                  currentLocalDateTimeMax={ currentLocalDateTimeMax }
+                />
               )}
 
-              {/* 3. REJECT PANEL */}
               {activePanel === 'reject' && (
-                <form onSubmit={handleRejectSubmit} className="flex-1 flex flex-col min-h-0">
-                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-                    <div className="p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200 text-xs text-rose-950 space-y-1.5">
-                      <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                        <Ban className="w-4 h-4 text-rose-600 shrink-0" />
-                        <span>Lưu ý thông báo khách hàng</span>
-                      </div>
-                      <p className="text-[11px] leading-relaxed text-rose-900">
-                        Lý do từ chối sẽ được gửi trực tiếp cho khách hàng và lưu vĩnh
-                        viễn vào lịch sử đơn hàng. Không nhập thông tin nội bộ, token hoặc khóa bảo
-                        mật.
-                      </p>
-                    </div>
-
-                    <label className="block text-xs font-semibold text-slate-800 space-y-1.5">
-                      <span>Lý do từ chối gửi khách hàng *</span>
-                      <textarea
-                        required
-                        minLength={3}
-                        maxLength={500}
-                        rows={4}
-                        value={rejectReason}
-                        onChange={(e) => setRejectReason(e.target.value)}
-                        placeholder="Nhập lý do rõ ràng, lịch sự (3–500 ký tự)..."
-                        className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-normal text-slate-900 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
-                      />
-                      <span className="text-[10px] font-normal text-slate-400 block">
-                        {rejectReason.trim().length} / 500 ký tự
-                      </span>
-                    </label>
-
-                    {panelError && (
-                      <p
-                        role="alert"
-                        className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
-                      >
-                        {panelError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={actionLoading !== null}
-                      onClick={closePanel}
-                      className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={actionLoading !== null || rejectReason.trim().length < 3}
-                      className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                    >
-                      {actionLoading === 'REJECTED' && (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      )}
-                      <span>Xác nhận từ chối</span>
-                    </button>
-                  </div>
-                </form>
+                <RejectPanel
+                  rejectReason={ rejectReason }
+                  setRejectReason={ setRejectReason }
+                  actionLoading={ actionLoading }
+                  handleRejectSubmit={ handleRejectSubmit }
+                  closePanel={ closePanel }
+                  panelError={ panelError }
+                />
               )}
 
-              {/* 4. VERIFY REFUND PANEL */}
               {activePanel === 'verify-refund' && (
-                <div className="flex-1 flex flex-col min-h-0">
-                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2 text-xs">
-                      <div className="flex items-center gap-1.5 font-bold text-emerald-900">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span>Xác minh hoàn tiền qua kênh tin cậy</span>
-                      </div>
-                      <p className="text-slate-700 leading-relaxed">
-                        Hệ thống sẽ đối chiếu số tiền ({formatCurrencyVnd(verifiedCapturedAmount)}),
-                        mã tham chiếu và mã băm chứng từ với kênh xác minh ngân hàng độc lập. Chỉ
-                        khi xác minh hợp lệ mới chuyển sang trạng thái <strong>Đã hoàn</strong>.
-                      </p>
-                    </div>
-
-                    {panelError && (
-                      <p
-                        role="alert"
-                        className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
-                      >
-                        {panelError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={actionLoading !== null}
-                      onClick={closePanel}
-                      className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actionLoading !== null}
-                      onClick={handleVerifyRefundSubmit}
-                      className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                    >
-                      {actionLoading === 'REFUNDED' && (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      )}
-                      <span>Xác minh ngay</span>
-                    </button>
-                  </div>
-                </div>
+                <VerifyRefundPanel
+                  verifiedCapturedAmount={ verifiedCapturedAmount }
+                  actionLoading={ actionLoading }
+                  handleVerifyRefundSubmit={ handleVerifyRefundSubmit }
+                  closePanel={ closePanel }
+                  panelError={ panelError }
+                />
               )}
 
-              {/* 5. RETRY DELIVERY PANEL */}
               {activePanel === 'retry-delivery' && (
-                <div className="flex-1 flex flex-col min-h-0">
-                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-                    <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2 text-xs">
-                      <div className="font-bold text-amber-900">
-                        {(resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE'
-                          ? 'Xác nhận cấp lại quyền nhận hàng trên Website'
-                          : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM'
-                            ? 'Xác nhận gửi lại mã sản phẩm qua Telegram'
-                            : 'Xác nhận thử giao lại sản phẩm'}
-                      </div>
-                      <p className="text-amber-900/90 leading-relaxed">
-                        {(resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE' ? (
-                          <>
-                            Thao tác này chỉ xếp hàng cấp lại quyền nhận hàng trên Website cho đơn{' '}
-                            <span className="font-mono font-bold">{resolution.publicCode}</span> và
-                            không gọi mua lại hàng từ nhà cung cấp SumiStore.
-                          </>
-                        ) : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM' ? (
-                          <>
-                            Thao tác này chỉ xếp hàng gửi lại tin nhắn Telegram cho đơn{' '}
-                            <span className="font-mono font-bold">{resolution.publicCode}</span> và
-                            không gọi mua lại hàng từ nhà cung cấp SumiStore.
-                          </>
-                        ) : (
-                          <>
-                            Thao tác này chỉ xếp hàng thử giao lại cho đơn{' '}
-                            <span className="font-mono font-bold">{resolution.publicCode}</span> và
-                            không gọi mua lại hàng từ nhà cung cấp SumiStore.
-                          </>
-                        )}
-                      </p>
-                    </div>
-
-                    {panelError && (
-                      <p
-                        role="alert"
-                        className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"
-                      >
-                        {panelError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={actionLoading !== null}
-                      onClick={closePanel}
-                      className="h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-                    >
-                      Hủy
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actionLoading !== null}
-                      onClick={handleRetryDeliverySubmit}
-                      className="h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
-                    >
-                      {actionLoading === 'RETRY_DELIVERY' && (
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      )}
-                      <span>Xác nhận thử giao lại</span>
-                    </button>
-                  </div>
-                </div>
+                <RetryDeliveryPanel
+                  resolution={ resolution }
+                  actionLoading={ actionLoading }
+                  handleRetryDeliverySubmit={ handleRetryDeliverySubmit }
+                  closePanel={ closePanel }
+                  panelError={ panelError }
+                />
               )}
+
             </div>
           )}
         </div>
