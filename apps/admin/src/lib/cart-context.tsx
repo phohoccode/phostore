@@ -155,7 +155,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (!Number.isFinite(qty)) return;
       mutateItems((previous) => {
         const productId = normalizeProductId(newItem.productId);
-        const addCount = Math.max(1, Math.min(10, Math.floor(qty)));
+        const addCount = Math.max(1, Math.min(100, Math.floor(qty)));
         const existing = previous.find((item) => normalizeProductId(item.productId) === productId);
         if (!existing) return [...previous, { ...newItem, productId, quantity: addCount }];
         return previous.map((item) =>
@@ -163,7 +163,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...item,
                 ...newItem,
-                quantity: Math.min(10, item.quantity + addCount),
+                quantity: Math.min(100, item.quantity + addCount),
                 priceVnd: newItem.priceVnd,
                 title: newItem.title,
                 purchaseInputs: newItem.purchaseInputs ?? item.purchaseInputs,
@@ -181,7 +181,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       mutateItems((previous) =>
         previous.map((item) =>
           normalizeProductId(item.productId) === normalizeProductId(productId)
-            ? { ...item, quantity: Math.max(1, Math.min(10, Math.floor(quantity))) }
+            ? { ...item, quantity: Math.max(1, Math.min(100, Math.floor(quantity))) }
             : item,
         ),
       );

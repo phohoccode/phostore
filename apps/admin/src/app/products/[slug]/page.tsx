@@ -2,7 +2,15 @@ import React from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CheckCircle2, ShieldCheck, FileText, Calendar, Zap } from 'lucide-react';
+import {
+  CheckCircle2,
+  ShieldCheck,
+  FileText,
+  Calendar,
+  Zap,
+  PackageCheck,
+  PackageX,
+} from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { ProductPurchaseActions } from '@/components/storefront/product-purchase-actions';
@@ -62,6 +70,13 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
   const availability = getAvailabilityMeta(product.availability);
   const categoryName = product.category?.name || 'Sản phẩm số';
+
+  // Quantitative and qualitative inventory calculations based on data contracts
+  const hasNumericStock = typeof product.stockQuantity === 'number';
+  const validStock = hasNumericStock ? Math.max(0, product.stockQuantity!) : null;
+  const isOutOfStock =
+    product.availability === 'OUT_OF_STOCK' || (hasNumericStock && validStock === 0);
+  const isLowStock = validStock !== null && validStock > 0 && validStock <= 3;
 
   // Support single imageUrl, legacy thumbnailUrl, or array of images
   const singleImage =
@@ -126,30 +141,23 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
             {/* Right Column: Title, Pricing, Highlights & Purchase Actions */}
             <div className="lg:col-span-7 flex flex-col space-y-4 sm:space-y-5">
-              {/* Category & Real Inventory Status Badge */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">
-                    {categoryName}
-                  </span>
-                  {product.productType && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border border-slate-200 text-slate-600">
-                      {product.productType === 'slot' ||
-                      product.productType === 'slot_chatgpt_business'
-                        ? 'Slot dùng chung'
-                        : product.productType === 'upgrade_account'
-                          ? 'Nâng cấp tài khoản'
-                          : product.productType}
-                    </span>
-                  )}
-                </div>
-
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold shadow-2xs backdrop-blur-sm ${availability.badgeClass}`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${availability.dotClass}`} />
-                  <span>{availability.label}</span>
+              {/* Category & Product Classification Labels (Redundant status badge removed to prevent duplicate messaging) */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">
+                  {categoryName}
                 </span>
+                {product.productType && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border border-slate-200 text-slate-600">
+                    {product.productType === 'slot' ||
+                    product.productType === 'slot_chatgpt_business'
+                      ? 'Slot dùng chung'
+                      : product.productType === 'upgrade_account'
+                        ? 'Nâng cấp tài khoản'
+                        : product.productType === 'account'
+                          ? 'Tài khoản số'
+                          : product.productType}
+                  </span>
+                )}
               </div>
 
               {/* Product Title (Natural word wrap, accessible typography) */}
@@ -157,8 +165,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 {product.title}
               </h1>
 
-              {/* Price Box in Flat UI */}
-              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex items-baseline justify-between gap-3">
+              {/* Price Box in Flat UI with Integrated Real Inventory Status */}
+              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-row items-end justify-between gap-2.5 sm:gap-4">
                 <div>
                   <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
                     Giá niêm yết
@@ -167,13 +175,72 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                     {formatVnd(product.priceVnd)}
                   </span>
                 </div>
+
+                {/* Quantitative or qualitative stock indicator - aligned right on desktop, underneath on mobile */}
+                <div className="self-start sm:self-auto sm:text-right shrink-0">
+                  {isOutOfStock ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500 border border-slate-200/80">
+                      <PackageX
+                        className="h-3.5 w-3.5 text-slate-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Tạm hết hàng</span>
+                    </span>
+                  ) : validStock !== null && validStock > 0 ? (
+                    isLowStock ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 border border-amber-200/80">
+                        <PackageCheck
+                          className="h-3.5 w-3.5 text-amber-600 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Chỉ còn{' '}
+                          <strong className="tabular-nums font-bold">
+                            {validStock.toLocaleString('vi-VN')}
+                          </strong>{' '}
+                          sản phẩm
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50/80 px-2.5 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200/70">
+                        <PackageCheck
+                          className="h-3.5 w-3.5 text-emerald-600 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Còn{' '}
+                          <strong className="tabular-nums font-bold">
+                            {validStock.toLocaleString('vi-VN')}
+                          </strong>{' '}
+                          sản phẩm
+                        </span>
+                      </span>
+                    )
+                  ) : product.availability === 'AVAILABLE' ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100/80 px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200/60">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Sẵn sàng bàn giao</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500 border border-slate-200/60">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>Đang cập nhật tồn kho</span>
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Digital Goods Trust Highlights (Strict Flat UI, 3 compact items) */}
+              {/* Digital Goods Trust Highlights (Refined, grounded in data, no overstated claims) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 py-3 border-y border-slate-100 text-xs text-slate-600">
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-amber-500 shrink-0" />
-                  <span className="text-[11px] font-medium leading-tight">
+                  <span className="text-[11px] font-medium leading-tight text-slate-700">
                     {product.productType === 'upgrade_account'
                       ? 'Nâng cấp theo danh sách'
                       : 'Bàn giao tự động tức thì'}
@@ -181,14 +248,14 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 </div>
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span className="text-[11px] font-medium leading-tight">
-                    Bảo hành chuẩn cam kết
+                  <span className="text-[11px] font-medium leading-tight text-slate-700">
+                    {product.warrantyPolicy ? 'Bảo hành theo cam kết' : 'Bảo hành kích hoạt'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-brand-600 shrink-0" />
-                  <span className="text-[11px] font-medium leading-tight">
-                    Hỗ trợ kỹ thuật 24/7
+                  <span className="text-[11px] font-medium leading-tight text-slate-700">
+                    Hỗ trợ kỹ thuật trực tiếp
                   </span>
                 </div>
               </div>
@@ -269,7 +336,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                     </strong>
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-400">PhoStore • Bản quyền số chính hãng</div>
+                <div className="text-[11px] text-slate-400">PhoStore • Sản phẩm & Dịch vụ số</div>
               </div>
             </div>
           </section>

@@ -381,7 +381,7 @@ export function CartView() {
                           type="button"
                           onClick={() => updateQuantity(item.productId, item.quantity + 1)}
                           disabled={
-                            item.quantity >= 10 ||
+                            item.quantity >= 100 ||
                             (typeof maxStock === 'number' && item.quantity >= maxStock)
                           }
                           className="flex h-8 w-8 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500"

@@ -194,10 +194,10 @@ export function ProductDetailSkeleton() {
 
         {/* Right Column: Title, Pricing, Highlights & Purchase Actions */}
         <div className="lg:col-span-7 flex flex-col space-y-4 sm:space-y-5">
-          {/* Category & Status Badge Skeleton */}
-          <div className="flex items-center justify-between gap-2 animate-pulse">
+          {/* Category Classification Skeleton */}
+          <div className="flex items-center gap-2 animate-pulse">
             <div className="h-3.5 w-24 rounded bg-slate-200" />
-            <div className="h-5 w-20 rounded-full bg-slate-200" />
+            <div className="h-4 w-16 rounded bg-slate-200" />
           </div>
 
           {/* Title Skeleton (2 lines) */}
@@ -206,15 +206,15 @@ export function ProductDetailSkeleton() {
             <div className="h-7 sm:h-8 w-3/5 rounded bg-slate-200" />
           </div>
 
-          {/* Price Box Skeleton */}
-          <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex items-baseline justify-between gap-3 animate-pulse">
+          {/* Price Box Skeleton with Integrated Stock */}
+          <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-row items-end justify-between gap-2.5 sm:gap-4 animate-pulse">
             <div>
               <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
                 Giá niêm yết
               </span>
               <div className="mt-1 h-8 w-36 rounded bg-slate-200" />
             </div>
-            <div className="h-6 w-32 rounded-full bg-slate-200" />
+            <div className="h-6 w-28 rounded-lg bg-slate-200" />
           </div>
 
           {/* Trust Highlights Skeleton */}

@@ -181,7 +181,7 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'invalid_checkout_request':
       return 'Dữ liệu giỏ hàng không hợp lệ. Vui lòng kiểm tra lại.';
     case 'INVALID_QUANTITY':
-      return 'Số lượng sản phẩm không hợp lệ (tối thiểu 1, tối đa 10).';
+      return 'Số lượng sản phẩm không hợp lệ (tối thiểu 1, tối đa 100).';
     case 'INVALID_IDEMPOTENCY_KEY':
       return 'Khóa phiên đặt hàng không hợp lệ. Vui lòng làm mới trang.';
     case 'QUOTE_CHANGED':
