@@ -40,7 +40,7 @@ export function AdminShell({
 
   return (
     <RequireAdminAuth>
-      <div className="min-h-screen bg-surface-bg dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans relative">
+      <div className="relative z-10 min-h-screen text-slate-900 dark:text-slate-100 flex flex-col font-sans">
         <div className="flex-1 flex">
           {/* Sidebar */}
           <AdminSidebar

@@ -44,7 +44,10 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
           <AdminBadgesProvider>
             <PwaProvider>
               <PwaNetworkBanner />
-              <CartProvider>{children}</CartProvider>
+              <CartProvider>
+                <DotPatternBackground />
+                {children}
+              </CartProvider>
             </PwaProvider>
           </AdminBadgesProvider>
         </AdminAuthProvider>

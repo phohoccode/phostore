@@ -214,7 +214,7 @@ export class CatalogSync {
       );
       const id = (
         await client.query(
-          "INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES('BALANCE',$1,'manual') RETURNING id",
+          "INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source,supplier_id) VALUES('BALANCE',$1,'manual','sumistore') RETURNING id",
           [actor],
         )
       ).rows[0].id as string;
@@ -279,7 +279,7 @@ export class CatalogSync {
           remainingMs: Math.max(0, deadline - Date.now()),
         });
         await transaction.query(
-          'INSERT INTO supplier_balance_snapshots(amount_vnd,threshold_vnd,sync_run_id) VALUES($1,$2,$3)',
+          "INSERT INTO supplier_balance_snapshots(amount_vnd,threshold_vnd,source,sync_run_id) VALUES($1,$2,'SUMISTORE',$3)",
           [balance, this.policy.lowBalanceVnd, id],
         );
       } else {

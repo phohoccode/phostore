@@ -516,7 +516,7 @@ function FulfillmentContent() {
                           SL
                         </th>
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
-                          Mua SumiStore
+                          Mua từ nguồn
                         </th>
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                           Giao hàng

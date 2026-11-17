@@ -217,8 +217,86 @@ test('deployment ENV default is persisted while owner overrides remain authorita
   await overridden.stop();
 });
 
+test('CanBoSo read snapshots refresh independently of the legacy catalog cadence', async () => {
+  await db.pool.query(
+    "DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs; DELETE FROM settings WHERE key='catalog_sync_scheduler'; UPDATE settings SET value='{\"seconds\":0}',updated_by=NULL WHERE key='catalog_sync_interval_seconds'",
+  );
+  let now = 5_000_000;
+  const endpoints: string[] = [];
+  const canbosoRead = {
+    refresh: async (endpoint: 'products' | 'balance') => {
+      endpoints.push(endpoint);
+      return {};
+    },
+  } as never;
+  const scheduler = createCatalogScheduler({
+    pool: db.pool,
+    sync: undefined,
+    canbosoRead,
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
+    now: () => now,
+  });
+  await scheduler.tick();
+  assert.deepEqual(endpoints, ['products', 'balance']);
+  await scheduler.tick();
+  assert.deepEqual(endpoints, ['products', 'balance']);
+  now += 60_000;
+  await scheduler.tick();
+  assert.deepEqual(endpoints, ['products', 'balance', 'products', 'balance']);
+  await scheduler.stop();
+});
+
+test('all registered supplier balances refresh together without the legacy single-source job', async () => {
+  await db.pool.query(
+    `DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs; DELETE FROM settings WHERE key='catalog_sync_scheduler'; UPDATE settings SET value='{"seconds":300}',updated_by=NULL WHERE key='catalog_sync_interval_seconds'`,
+  );
+  let now = 6_000_000;
+  let calls = 0;
+  const balanceSync = {
+    refreshAll: async () => {
+      calls++;
+      return [
+        { supplierId: 'sumistore', status: 'SUCCEEDED', errorCode: null },
+        { supplierId: 'canboso', status: 'SUCCEEDED', errorCode: null },
+      ];
+    },
+  } as never;
+  const scheduler = createCatalogScheduler({
+    pool: db.pool,
+    sync: undefined,
+    balanceSync,
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
+    now: () => now,
+  });
+  await scheduler.tick();
+  await scheduler.tick();
+  assert.equal(calls, 1);
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT count(*)::int AS n FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING')",
+      )
+    ).rows[0].n,
+    0,
+  );
+  now += 60_000;
+  await scheduler.tick();
+  assert.equal(calls, 2);
+  await scheduler.stop();
+});
+
 test('durable catalog job claims, persists atomically and completes its lease', async () => {
-  await db.pool.query('DELETE FROM store_products; DELETE FROM supplier_products; DELETE FROM categories; DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs');
+  await db.pool.query(
+    'DELETE FROM store_products; DELETE FROM supplier_products; DELETE FROM categories; DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs',
+  );
   const durableProduct: CatalogProduct = {
     ...product,
     externalId: 'durable-worker-product',
@@ -226,12 +304,23 @@ test('durable catalog job claims, persists atomically and completes its lease', 
     categoryName: 'Durable worker category',
   };
   const durableSource: CatalogSource = {
-    async categories() { return [{ externalId: durableProduct.categoryId!, name: durableProduct.categoryName! }]; },
-    async products(query) {
-      return { page: query.page ?? 1, limit: query.limit ?? 2, total: 1, products: [durableProduct] };
+    async categories() {
+      return [{ externalId: durableProduct.categoryId!, name: durableProduct.categoryName! }];
     },
-    async product() { return durableProduct; },
-    async balance() { return 100; },
+    async products(query) {
+      return {
+        page: query.page ?? 1,
+        limit: query.limit ?? 2,
+        total: 1,
+        products: [durableProduct],
+      };
+    },
+    async product() {
+      return durableProduct;
+    },
+    async balance() {
+      return 100;
+    },
   };
   const sync = new CatalogSync(db.pool, durableSource, policy, true);
   const runId = await sync.start({ kind: 'FULL', trigger: 'manual' }, 'test:durable');
@@ -240,36 +329,81 @@ test('durable catalog job claims, persists atomically and completes its lease', 
   await catalogJobHandler({
     pool: db.pool,
     sync,
-    repository: new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 1 }),
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
   })(job);
   assert.equal(await completeJob(db.pool, job), true);
   await sync.executeQueued(runId, { kind: 'FULL' });
-  const run = (await db.pool.query('SELECT status,error_code,products_written FROM catalog_sync_runs WHERE id=$1', [runId])).rows[0];
-  const state = (await db.pool.query('SELECT state,attempts,last_error_code FROM worker_jobs WHERE id=$1', [job.id])).rows[0];
+  const run = (
+    await db.pool.query(
+      'SELECT status,error_code,products_written FROM catalog_sync_runs WHERE id=$1',
+      [runId],
+    )
+  ).rows[0];
+  const state = (
+    await db.pool.query('SELECT state,attempts,last_error_code FROM worker_jobs WHERE id=$1', [
+      job.id,
+    ])
+  ).rows[0];
   assert.deepEqual(run, { status: 'SUCCEEDED', error_code: null, products_written: 1 });
   assert.deepEqual(state, { state: 'SUCCEEDED', attempts: 1, last_error_code: null });
 });
 
 test('durable catalog supplier failure records FAILED run and FAILED queue job', async () => {
-  await db.pool.query('DELETE FROM store_products; DELETE FROM supplier_products; DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs');
-  const failing = new CatalogSync(db.pool, {
-    async categories() { throw new Error('supplier unavailable'); },
-    async products() { throw new Error('unreachable'); },
-    async product() { throw new Error('unreachable'); },
-    async balance() { return 100; },
-  }, policy, true);
+  await db.pool.query(
+    'DELETE FROM store_products; DELETE FROM supplier_products; DELETE FROM worker_jobs; DELETE FROM catalog_sync_runs',
+  );
+  const failing = new CatalogSync(
+    db.pool,
+    {
+      async categories() {
+        throw new Error('supplier unavailable');
+      },
+      async products() {
+        throw new Error('unreachable');
+      },
+      async product() {
+        throw new Error('unreachable');
+      },
+      async balance() {
+        return 100;
+      },
+    },
+    policy,
+    true,
+  );
   const runId = await failing.start({ kind: 'FULL' }, 'test:failure');
   const job = await claimJob(db.pool, 'worker-test-failure', ['CATALOG_SYNC'], 60);
   assert.ok(job);
   await catalogJobHandler({
     pool: db.pool,
     sync: failing,
-    repository: new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 1 }),
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
   })(job);
-  const run = (await db.pool.query('SELECT status,error_code,completed_at FROM catalog_sync_runs WHERE id=$1', [runId])).rows[0];
-  const state = (await db.pool.query('SELECT state,last_error_code,lease_token FROM worker_jobs WHERE id=$1', [job.id])).rows[0];
+  const run = (
+    await db.pool.query(
+      'SELECT status,error_code,completed_at FROM catalog_sync_runs WHERE id=$1',
+      [runId],
+    )
+  ).rows[0];
+  const state = (
+    await db.pool.query('SELECT state,last_error_code,lease_token FROM worker_jobs WHERE id=$1', [
+      job.id,
+    ])
+  ).rows[0];
   assert.equal(run.status, 'FAILED');
   assert.equal(run.error_code, 'SYNC_INTERNAL_ERROR');
   assert.ok(run.completed_at);
-  assert.deepEqual(state, { state: 'FAILED', last_error_code: 'SYNC_INTERNAL_ERROR', lease_token: null });
+  assert.deepEqual(state, {
+    state: 'FAILED',
+    last_error_code: 'SYNC_INTERNAL_ERROR',
+    lease_token: null,
+  });
 });

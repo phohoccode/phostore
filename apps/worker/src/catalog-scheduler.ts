@@ -5,6 +5,8 @@ import {
   type CatalogRepository,
   type CatalogSync,
   type SyncInput,
+  type CanbosoReadService,
+  type SupplierBalanceSync,
 } from '@sumistore/catalog';
 
 // One minute remains unavailable until the supplier's quota is verified.
@@ -15,6 +17,10 @@ export type SchedulerOptions = {
   repository: CatalogRepository;
   /** Deployment-managed default. Owner-edited DB settings remain authoritative. */
   intervalSeconds?: number;
+  /** CanBoSo read snapshots have a 60-second freshness contract and run independently. */
+  canbosoRead?: CanbosoReadService;
+  /** Refreshes all enabled supplier balances registered by the catalog runtime. */
+  balanceSync?: SupplierBalanceSync;
   now?: () => number;
 };
 
@@ -25,6 +31,8 @@ export function createCatalogScheduler(options: SchedulerOptions) {
   let active: Promise<void> | undefined;
   let finish!: () => void;
   let lifetime: Promise<void> | undefined;
+  let nextCanbosoReadAt = 0;
+  let nextMultiSupplierBalanceAt = 0;
   async function tick() {
     if (stopped) return;
     const client = await options.pool.connect();
@@ -37,6 +45,61 @@ export function createCatalogScheduler(options: SchedulerOptions) {
       ).rows[0].locked as boolean;
       if (!locked) return;
       const now = options.now?.() ?? Date.now();
+      if (options.canbosoRead && now >= nextCanbosoReadAt) {
+        // CanBoSo products/balance are snapshot reads with a 60-second TTL.
+        // Keep this independent from the legacy SumiStore catalog cadence,
+        // including when CATALOG_SYNC_INTERVAL_SECONDS=0.
+        const endpoints: Array<'products' | 'balance'> = options.balanceSync
+          ? ['products']
+          : ['products', 'balance'];
+        for (const endpoint of endpoints) {
+          try {
+            await options.canbosoRead.refresh(endpoint);
+          } catch (error) {
+            const rawCode = error instanceof Error ? error.message : '';
+            const code = /^[A-Z0-9_:-]{1,80}$/.test(rawCode) ? rawCode : 'CANBOSO_READ_FAILED';
+            console.warn(
+              JSON.stringify({
+                service: 'catalog-scheduler',
+                event: 'canboso.refresh.failed',
+                endpoint,
+                code,
+              }),
+            );
+          }
+        }
+        nextCanbosoReadAt = now + 60_000;
+      }
+      if (options.balanceSync && now >= nextMultiSupplierBalanceAt) {
+        try {
+          const results = await options.balanceSync.refreshAll();
+          for (const result of results) {
+            if (result.status === 'FAILED')
+              console.warn(
+                JSON.stringify({
+                  service: 'catalog-scheduler',
+                  event: 'supplier.balance.refresh.failed',
+                  supplierId: result.supplierId,
+                  code: result.errorCode,
+                }),
+              );
+          }
+        } catch (error) {
+          const rawCode = error instanceof Error ? error.message : '';
+          const code = /^[A-Z0-9_:-]{1,80}$/.test(rawCode)
+            ? rawCode
+            : 'SUPPLIER_BALANCE_REFRESH_FAILED';
+          console.warn(
+            JSON.stringify({
+              service: 'catalog-scheduler',
+              event: 'supplier.balance.refresh.failed',
+              supplierId: 'all',
+              code,
+            }),
+          );
+        }
+        nextMultiSupplierBalanceAt = now + 60_000;
+      }
       const rows = (
         await client.query(
           "SELECT key,value,updated_at,updated_by FROM settings WHERE key IN ('catalog_sync_interval_seconds','catalog_sync_scheduler')",
@@ -79,6 +142,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
       let nextBalance = previous.nextBalanceRunAt
         ? new Date(previous.nextBalanceRunAt).getTime()
         : 0;
+      if (options.balanceSync) nextBalance = 0;
       const changed = previous.appliedIntervalSeconds !== seconds;
       let status =
         seconds === 0
@@ -122,11 +186,11 @@ export function createCatalogScheduler(options: SchedulerOptions) {
           // Coalesce missed slots; even failures wait one complete interval.
           next = now + seconds * 1000;
         }
-        if (!nextBalance || changed)
+        if (!options.balanceSync && (!nextBalance || changed))
           nextBalance = lastBalanceSuccess
             ? Math.max(now, new Date(lastBalanceSuccess).getTime() + seconds * 1000)
             : now;
-        if (now >= nextBalance) {
+        if (!options.balanceSync && now >= nextBalance) {
           const catalogJob = (
             await client.query(
               "SELECT 1 FROM worker_jobs WHERE kind='CATALOG_SYNC' AND state IN ('QUEUED','RUNNING') LIMIT 1",
@@ -149,7 +213,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
         }
       } else {
         next = 0;
-        nextBalance = 0;
+        if (!options.balanceSync) nextBalance = 0;
       }
       await client.query(
         `INSERT INTO settings(key,value) VALUES('catalog_sync_scheduler',$1::jsonb) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=now()`,

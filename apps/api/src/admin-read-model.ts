@@ -541,6 +541,7 @@ export class AdminReadRepository {
     const result = await this.pool.query({
       text: `SELECT s.amount_vnd,s.checked_at,s.threshold_vnd,s.is_low,r.status,r.error_code
         FROM supplier_balance_snapshots s LEFT JOIN catalog_sync_runs r ON r.id=s.sync_run_id
+        WHERE s.source='SUMISTORE'
         ORDER BY s.checked_at DESC LIMIT 1`,
     });
     const row = result.rows[0] as Row | undefined;

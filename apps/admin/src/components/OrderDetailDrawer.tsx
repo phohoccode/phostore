@@ -486,7 +486,7 @@ export function OrderDetailDrawer({
 
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px] block mb-1">Mua SumiStore:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px] block mb-1">Mua từ nguồn:</span>
                       <PurchaseStatusBadge status={computedPurchaseState} />
                     </div>
                     <div>

@@ -89,7 +89,7 @@ export function DotPatternBackground({ className }: { className?: string }) {
         cx={1}
         cy={1}
         cr={1}
-        className="fill-[#64748B] opacity-[0.12] transition-opacity duration-300"
+        className="fill-[#64748B] opacity-[0.12] dark:fill-slate-400 dark:opacity-[0.10] transition-opacity duration-300"
       />
     </div>
   );

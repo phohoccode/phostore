@@ -98,6 +98,8 @@ try {
     pool,
     sync: catalogRuntime.sync,
     repository: catalogRuntime.repository,
+    canbosoRead: catalogRuntime.canbosoRead,
+    balanceSync: catalogRuntime.balanceSync,
     intervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
   });
   console.log(

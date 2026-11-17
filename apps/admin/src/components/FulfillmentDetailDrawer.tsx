@@ -38,9 +38,7 @@ import {
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import { useAdminAuth } from '@/lib/auth-context';
 import { useFulfillmentActions } from '@/lib/use-fulfillment-actions';
-import {
-  getFulfillmentActionAvailability,
-} from '@/lib/fulfillment-actions';
+import { getFulfillmentActionAvailability } from '@/lib/fulfillment-actions';
 
 interface FulfillmentDetailDrawerProps {
   fulfillment: FulfillmentUiRow | null;
@@ -124,7 +122,9 @@ export function FulfillmentDetailDrawer({
             <div className="flex items-center justify-between w-full">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Chi tiết vận hành đơn</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Chi tiết vận hành đơn
+                  </h3>
                   <PurchaseStatusBadge status={fulfillment.purchaseState} />
                 </div>
                 <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -234,7 +234,9 @@ export function FulfillmentDetailDrawer({
                     </div>
                     <p
                       className={`text-xs leading-relaxed ${
-                        decisionMeta.warningLevel === 'danger' ? 'text-rose-900 dark:text-rose-300' : 'text-amber-900 dark:text-amber-300'
+                        decisionMeta.warningLevel === 'danger'
+                          ? 'text-rose-900 dark:text-rose-300'
+                          : 'text-amber-900 dark:text-amber-300'
                       }`}
                     >
                       {decisionMeta.instruction}
@@ -256,24 +258,34 @@ export function FulfillmentDetailDrawer({
 
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Sản phẩm:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Sản phẩm:
+                      </span>
                       <p className="font-semibold text-slate-800 dark:text-slate-200 line-clamp-2 mt-0.5">
                         {fulfillment.productTitle || '—'}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Kênh đặt đơn:</span>
-                      <div className="mt-1"><ChannelBadge channel={fulfillment.salesChannel} /></div>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Kênh đặt đơn:
+                      </span>
+                      <div className="mt-1">
+                        <ChannelBadge channel={fulfillment.salesChannel} />
+                      </div>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Số lượng & Thanh toán:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Số lượng & Thanh toán:
+                      </span>
                       <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
                         {fulfillment.quantity} gói •{' '}
                         {formatOrderPaymentStateLabel(fulfillment.paymentState)}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Khách hàng:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Khách hàng:
+                      </span>
                       <p className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
                         {fulfillment.customerTg || '—'}
                       </p>
@@ -284,7 +296,9 @@ export function FulfillmentDetailDrawer({
                       )}
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Mã đối tác (hash):</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Mã đối tác (hash):
+                      </span>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <code className="font-mono text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
                           {fulfillment.supplierRef || '—'}
@@ -300,11 +314,17 @@ export function FulfillmentDetailDrawer({
                             <Copy className="w-3 h-3" />
                           </button>
                         )}
-                        {copiedRef && <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Đã chép</span>}
+                        {copiedRef && (
+                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                            Đã chép
+                          </span>
+                        )}
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Trạng thái mua hàng:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Trạng thái mua hàng:
+                      </span>
                       <div className="mt-1">
                         <PurchaseStatusBadge status={fulfillment.purchaseState} />
                       </div>
@@ -321,18 +341,25 @@ export function FulfillmentDetailDrawer({
                         />
                       </div>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                        Kênh giao: <strong className="text-slate-700 dark:text-slate-300">{deliveryChannelLabel(fulfillment.deliveryChannel)}</strong>
+                        Kênh giao:{' '}
+                        <strong className="text-slate-700 dark:text-slate-300">
+                          {deliveryChannelLabel(fulfillment.deliveryChannel)}
+                        </strong>
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Số lần worker thử:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Số lần worker thử:
+                      </span>
                       <p className="font-medium text-slate-700 dark:text-slate-300 mt-0.5 tabular-nums">
                         Mua: {fulfillment.purchaseAttemptCount ?? 0} · Giao:{' '}
                         {fulfillment.deliveryAttemptCount ?? 0} (Tổng: {fulfillment.attempts})
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Thời gian giao (ICT):</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Thời gian giao (ICT):
+                      </span>
                       <p className="font-medium text-slate-700 dark:text-slate-300 mt-0.5 tabular-nums">
                         {fulfillment.deliveredAt ? formatDateTimeVi(fulfillment.deliveredAt) : '—'}
                       </p>
@@ -382,7 +409,9 @@ export function FulfillmentDetailDrawer({
                     <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                       Tiến trình Vận hành Đơn hàng
                     </h4>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">Giờ ICT (UTC+7)</span>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
+                      Giờ ICT (UTC+7)
+                    </span>
                   </div>
 
                   <OperationalTimeline
@@ -400,7 +429,9 @@ export function FulfillmentDetailDrawer({
 
                 {/* Quick Cross-Screen Links */}
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">Xem thêm liên kết:</span>
+                  <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+                    Xem thêm liên kết:
+                  </span>
                   <div className="flex flex-wrap items-center gap-3">
                     {fulfillment.publicCode && (
                       <Link

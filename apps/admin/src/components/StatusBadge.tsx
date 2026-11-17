@@ -651,10 +651,10 @@ export type AdminChannel = 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNO
 
 export const CHANNEL_META: Record<AdminChannel, { label: string; shortLabel: string; tone: BadgeTone; title: string }> = {
   WEBSITE: {
-    label: 'Website PhoStore',
+    label: 'Website',
     shortLabel: 'Website',
     tone: 'success',
-    title: 'Kênh Website PhoStore (payOS VietQR)',
+    title: 'Kênh Website (payOS VietQR)',
   },
   TELEGRAM_QR: {
     label: 'Telegram Bot',

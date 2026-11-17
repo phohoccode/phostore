@@ -33,6 +33,12 @@ export class SupplierRegistry {
     return [...this.adapters.keys()];
   }
 
+  enabledIds(): SupplierId[] {
+    return [...this.adapters.values()]
+      .filter((adapter) => adapter.status === 'enabled')
+      .map((adapter) => adapter.id);
+  }
+
   catalog(id: SupplierId): CatalogSource {
     this.require(id);
     return {

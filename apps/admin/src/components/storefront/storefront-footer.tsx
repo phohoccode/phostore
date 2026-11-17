@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Send, ShieldCheck, Mail, Phone, MapPin, Building2, HelpCircle } from 'lucide-react';
 import { getSiteLegalConfig } from '@/config/site-legal';
 import { BctNoticeBadge } from '@/components/storefront/bct-notice-badge';
+import Image from 'next/image';
 
 export function StorefrontFooter() {
   const legalConfig = getSiteLegalConfig();
@@ -12,10 +13,10 @@ export function StorefrontFooter() {
 
   const hasSpecificBusinessDetails = Boolean(
     businessInfo.ownerName ||
-      businessInfo.taxId ||
-      businessInfo.contactAddress ||
-      businessInfo.contactEmail ||
-      businessInfo.contactPhone,
+    businessInfo.taxId ||
+    businessInfo.contactAddress ||
+    businessInfo.contactEmail ||
+    businessInfo.contactPhone,
   );
 
   return (
@@ -26,9 +27,14 @@ export function StorefrontFooter() {
           {/* Nhóm 1: PhoStore - Thương hiệu, Mô tả & Kênh hỗ trợ */}
           <div className="lg:col-span-4 space-y-3.5">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-500 font-bold text-white shadow-2xs">
-                P
-              </div>
+              <Image
+                src="/icons/icon-192x192.png"
+                alt="PhoStore Logo"
+                width={36}
+                height={36}
+                priority
+                className="h-9 w-9 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+              />
               <span className="text-base font-bold tracking-tight text-slate-900">
                 {legalConfig.brandName}
               </span>
@@ -227,9 +233,7 @@ export function StorefrontFooter() {
                     </a>
                   </div>
                 )}
-                <div className="pt-1 text-[11px] text-slate-400">
-                  {businessInfo.operatingHours}
-                </div>
+                <div className="pt-1 text-[11px] text-slate-400">{businessInfo.operatingHours}</div>
               </div>
             ) : (
               <div className="space-y-2.5 text-xs text-slate-500 leading-relaxed">

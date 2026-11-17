@@ -574,9 +574,9 @@ export class CatalogRepository {
   }
   async wallet(): Promise<CatalogWalletDto> {
     const [snapshotResult, failureResult] = await Promise.all([
-      this.pool.query('SELECT * FROM supplier_balance_snapshots ORDER BY checked_at DESC LIMIT 1'),
+      this.pool.query("SELECT * FROM supplier_balance_snapshots WHERE source='SUMISTORE' ORDER BY checked_at DESC LIMIT 1"),
       this.pool.query(
-        "SELECT status,error_code,started_at FROM catalog_sync_runs WHERE kind='BALANCE' ORDER BY started_at DESC LIMIT 1",
+        "SELECT status,error_code,started_at FROM catalog_sync_runs WHERE kind='BALANCE' AND (supplier_id='sumistore' OR supplier_id IS NULL) ORDER BY started_at DESC LIMIT 1",
       ),
     ]);
     const row = snapshotResult.rows[0];

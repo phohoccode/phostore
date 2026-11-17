@@ -9,6 +9,7 @@ import {
   isStandardMarkdown,
   isSafeUrl,
   normalizeProductDescription,
+  cleanProductDescription,
 } from './product-description';
 import { ProductDescription } from '@/components/storefront/product-description';
 import { ProductInfoAccordion } from '@/components/customer/ProductInfoAccordion';
@@ -291,4 +292,59 @@ test('ProductInfoAccordion renders description, usageGuide, and warranty using P
   assert.match(html, /<h2[^>]*>[\s\S]*?Hướng dẫn[\s\S]*?<\/h2>/);
   assert.match(html, /<ol[^>]*>[\s\S]*?Bước 1[\s\S]*?<\/ol>/);
   assert.match(html, /Chính sách bảo hành/);
+});
+
+test('cleanProductDescription normalizes linebreaks, trims, strips HTML, collapses extra empty lines and converts bullets', () => {
+  // Empty or invalid input
+  assert.equal(cleanProductDescription(''), '');
+  assert.equal(cleanProductDescription(null), '');
+  assert.equal(cleanProductDescription(undefined), '');
+  assert.equal(cleanProductDescription('   \n\n   '), '');
+
+  // HTML stripping & entity conversion
+  const dirtyHtml = '<b># 📋 Hướng dẫn sử dụng &amp; Chính sách</b><br/><span>• Bản quyền chính hãng 100%</span>';
+  assert.equal(
+    cleanProductDescription(dirtyHtml),
+    '# 📋 Hướng dẫn sử dụng & Chính sách\n- Bản quyền chính hãng 100%',
+  );
+
+  // Zero-width & invisible character removal
+  const withZeroWidth = '# Tiêu đề\u200B\uFEFF\n- Mục 1\u00A0với khoảng trắng đặc biệt';
+  assert.equal(
+    cleanProductDescription(withZeroWidth),
+    '# Tiêu đề\n- Mục 1 với khoảng trắng đặc biệt',
+  );
+
+  // Inconsistent bullets conversion (•, ●, ▪, ✓, *, +)
+  const messyBullets = [
+    '# Danh sách',
+    '• Mục bullet tròn',
+    '● Mục bullet đen',
+    '▪ Mục bullet vuông',
+    '✓ Mục checkmark',
+    '* Mục dấu hoa thị',
+    '+ Mục dấu cộng',
+    '  • Mục thụt đầu dòng',
+  ].join('\n');
+
+  assert.equal(
+    cleanProductDescription(messyBullets),
+    [
+      '# Danh sách',
+      '- Mục bullet tròn',
+      '- Mục bullet đen',
+      '- Mục bullet vuông',
+      '- Mục checkmark',
+      '- Mục dấu hoa thị',
+      '- Mục dấu cộng',
+      '  - Mục thụt đầu dòng',
+    ].join('\n'),
+  );
+
+  // Collapsing 3+ consecutive newlines & trailing line whitespace
+  const excessiveSpacing = '# Header   \r\n\r\n\r\n\r\n- Item 1   \r\n\r\n\r\n- Item 2   \r\n\r\n';
+  assert.equal(
+    cleanProductDescription(excessiveSpacing),
+    '# Header\n\n- Item 1\n\n- Item 2',
+  );
 });

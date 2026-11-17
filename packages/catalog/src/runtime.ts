@@ -12,6 +12,7 @@ import { CatalogSync } from './sync.js';
 import { ProductWebsiteImages } from './website-image.js';
 import { SupabaseProductImageStorage } from './website-image-storage.js';
 import { CanbosoDatabaseQuota, CanbosoReadService } from './canboso-read.js';
+import { SupplierBalanceSync, type SupplierBalanceSource } from './supplier-balance-sync.js';
 
 export function createCatalogRuntime(
   input: NodeJS.ProcessEnv = process.env,
@@ -36,7 +37,7 @@ export function createCatalogRuntime(
     buyerKey: env.CANBOSO_BUYER_API_KEY,
     readOnlyEnabled: env.CANBOSO_READ_ONLY_ENABLED,
     quotaStore: new CanbosoDatabaseQuota(pool),
-    log: entry => console.info(JSON.stringify({ service: 'supplier-read', ...entry })),
+    log: (entry) => console.info(JSON.stringify({ service: 'supplier-read', ...entry })),
   });
   supplierRegistry.register(canbosoReadAdapter);
   const canbosoRead = new CanbosoReadService(
@@ -64,6 +65,39 @@ export function createCatalogRuntime(
   } catch {
     syncDisabledReason = 'SUPPLIER_CONFIG_OR_CONSENT_MISSING';
   }
+  const balanceSources: SupplierBalanceSource[] = [];
+  for (const supplierId of supplierRegistry.enabledIds()) {
+    if (supplierId === 'canboso') {
+      balanceSources.push({
+        supplierId,
+        refresh: async () => {
+          const snapshot = await canbosoRead.refresh('balance');
+          const wallet = snapshot.data;
+          if (
+            !wallet ||
+            !('money' in wallet) ||
+            wallet.money.currency !== 'VND' ||
+            wallet.money.amount.includes('.')
+          )
+            throw new Error('SUPPLIER_INVALID_SCHEMA');
+          const amount = Number(wallet.money.amount);
+          if (!Number.isSafeInteger(amount) || amount < 0)
+            throw new Error('SUPPLIER_INVALID_SCHEMA');
+          return amount;
+        },
+      });
+      continue;
+    }
+    balanceSources.push({
+      supplierId,
+      refresh: () => supplierRegistry.catalog(supplierId).balance(),
+    });
+  }
+  const balanceSync = new SupplierBalanceSync(
+    pool,
+    balanceSources,
+    env.SUPPLIER_LOW_BALANCE_THRESHOLD_VND,
+  );
   return {
     pool,
     repository,
@@ -73,6 +107,7 @@ export function createCatalogRuntime(
     supplierRegistry,
     canbosoReadAdapter,
     canbosoRead,
+    balanceSync,
     syncDisabledReason,
     async close() {
       await sync?.close();

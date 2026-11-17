@@ -84,6 +84,14 @@ export function ProductPriceDrawer({
 
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
+  const handleClearDescription = () => {
+    if (!description) return;
+    if (description.length > 50) {
+      if (!window.confirm('Bạn có chắc chắn muốn xóa toàn bộ mô tả sản phẩm này không?')) return;
+    }
+    setDescription('');
+  };
+
   const mutation = useProductPriceMutation({
     product,
     form,
@@ -729,7 +737,7 @@ export function ProductPriceDrawer({
                         <FileText className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                         Mô tả chi tiết quyền lợi & bảo hành
                       </label>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium shrink-0">
                         {description.length.toLocaleString('vi-VN')} / 10.000 ký tự
                       </span>
                     </div>
@@ -740,12 +748,26 @@ export function ProductPriceDrawer({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Nhập mô tả sản phẩm, quyền lợi bảo hành, lưu ý sử dụng (hỗ trợ định dạng Markdown)..."
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors min-h-[160px] resize-y leading-relaxed font-mono"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors min-h-[160px] resize-y leading-relaxed"
                     />
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                      Hỗ trợ cú pháp Markdown (# tiêu đề, - gạch đầu dòng, **in đậm**) hiển thị trực
-                      tiếp trên Website.
-                    </p>
+                    <div className="flex items-center justify-between gap-3 pt-0.5">
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500 leading-normal">
+                        Hỗ trợ cú pháp Markdown (# tiêu đề, - gạch đầu dòng, **in đậm**) hiển thị trực
+                        tiếp trên Website.
+                      </p>
+                      {description ? (
+                        <button
+                          type="button"
+                          onClick={handleClearDescription}
+                          title="Xóa nội dung mô tả"
+                          aria-label="Xóa nội dung mô tả"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 bg-rose-50/70 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 border border-rose-200/80 dark:border-rose-900/60 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Xóa mô tả</span>
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
 
                   {/* Active / Publish Toggle */}

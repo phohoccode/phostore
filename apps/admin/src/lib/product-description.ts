@@ -154,3 +154,54 @@ export function normalizeProductDescription(raw: string | null | undefined): str
 
   return result.join('\n');
 }
+
+/**
+ * Cleans and formats raw product description text for Admin editing:
+ * 1. Normalizes line breaks (\r\n -> \n).
+ * 2. Removes zero-width and invisible control characters.
+ * 3. Strips superficial HTML tags (<b>, <span>, <br>, etc.) and converts entities.
+ * 4. Normalizes bullet points (•, ●, ▪, ✦, ★, ✓, ✔, +, *) into standard Markdown "- ".
+ * 5. Cleans trailing whitespace from each line.
+ * 6. Collapses 3 or more consecutive blank lines into a single blank line.
+ * 7. Trims leading and trailing whitespace.
+ */
+export function cleanProductDescription(raw: string | null | undefined): string {
+  if (!raw || typeof raw !== 'string') return '';
+  if (!raw.trim()) return '';
+
+  let text = raw
+    // 1. Line endings
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    // 2. Invisible & zero-width characters
+    .replace(/[\u200B\u200C\u200D\uFEFF\u200E\u200F]/g, '')
+    .replace(/\u00A0/g, ' ');
+
+  // 3. HTML entities & basic HTML formatting tags
+  text = text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?(?:b|strong|i|em|u|s|strike|span|div|p|font)(?:\s+[^>]*)?>/gi, '');
+
+  // 4. Per-line cleanup & bullet normalization
+  const lines = text.split('\n');
+  const cleanedLines = lines.map((line) => {
+    // Clean trailing whitespace
+    let l = line.trimEnd();
+    // Normalize non-standard bullet characters at line start into standard "- "
+    l = l.replace(/^([ \t]*)[•●▪▫◦✦★✓✔+*][ \t]+/, '$1- ');
+    return l;
+  });
+
+  text = cleanedLines.join('\n');
+
+  // 5. Collapse 3+ consecutive newlines into 2 (1 blank line)
+  text = text.replace(/\n{3,}/g, '\n\n');
+
+  // 6. Trim overall text
+  return text.trim();
+}

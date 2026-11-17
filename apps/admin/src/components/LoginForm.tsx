@@ -123,7 +123,7 @@ export function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/75 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center px-4 py-12 sm:px-6 lg:px-8 font-sans selection:bg-brand-500 selection:text-white relative">
+    <div className="relative z-10 min-h-screen text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center px-4 py-12 sm:px-6 lg:px-8 font-sans selection:bg-brand-500 selection:text-white">
       {/* Subtle clean accent glow */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-brand-100/40 dark:bg-brand-900/10 rounded-full blur-[120px] pointer-events-none" />
 
