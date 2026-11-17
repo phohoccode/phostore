@@ -141,6 +141,19 @@ test('public quantities follow the same fresh inventory observation across detai
   await assertQuantity(null);
 });
 
+test('public catalog hides SumiStore products when the source sales gate is disabled', async () => {
+  const { category, product } = await fixture();
+  const repo = new CatalogRepository(db.pool, policy);
+  await db.pool.query("UPDATE suppliers SET status='DISABLED' WHERE id='sumistore'");
+  try {
+    assert.equal((await repo.publicList({ category })).total, 0);
+    await assert.rejects(repo.publicDetail(`product-${product}`), /PRODUCT_NOT_FOUND/);
+    assert.equal((await repo.publicHome()).products.items.some((item) => item.id === product), false);
+  } finally {
+    await db.pool.query("UPDATE suppliers SET status='ENABLED' WHERE id='sumistore'");
+  }
+});
+
 test('home categories and products share a repeatable snapshot during concurrent catalog changes', async () => {
   const { category, supplier, product } = await fixture();
   let changed = false;

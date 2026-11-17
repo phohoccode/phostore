@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useTransition } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { SUPPLIER_SALES_CHANGED_EVENT } from '@/lib/query-cache';
 
 /** Refresh SSR badges and purchase actions together, including restored tabs. */
 export function CatalogAutoRefresh() {
@@ -26,11 +27,18 @@ export function CatalogAutoRefresh() {
     window.addEventListener('focus', refresh);
     window.addEventListener('pageshow', refresh);
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener(SUPPLIER_SALES_CHANGED_EVENT, refresh);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SUPPLIER_SALES_CHANGED_EVENT && event.newValue) refresh();
+    };
+    window.addEventListener('storage', onStorage);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', refresh);
       window.removeEventListener('pageshow', refresh);
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener(SUPPLIER_SALES_CHANGED_EVENT, refresh);
+      window.removeEventListener('storage', onStorage);
     };
   }, [router, pathname]);
 

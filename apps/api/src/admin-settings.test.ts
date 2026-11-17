@@ -33,6 +33,67 @@ test('settings store persists catalog interval and returns scheduler state', asy
   );
 });
 
+test('settings store persists admin switches and falls back to env when no override exists', async () => {
+  const subject = 'settings-switch-owner';
+  await db.pool.query("INSERT INTO admin_users(auth_subject,role) VALUES($1,'OWNER')", [subject]);
+  const env = parseEnv({
+    APP_ENV: 'test',
+    PAYMENT_RUNTIME_MODE: 'live',
+    PURCHASE_RUNTIME_MODE: 'live',
+    SUMISTORE_PARTNER_API_KEY: 'test-key',
+    BOT_POLLING_ENABLED: 'true',
+    TELEGRAM_UPDATE_MODE: 'polling',
+    TELEGRAM_BOT_TOKEN: 'test-token',
+    BOT_CALLBACK_SECRET: 'a'.repeat(32),
+  });
+  const store = createAdminSettingsStore(db.pool, env);
+  const initial = await store.read();
+  assert.equal(initial.values?.paymentRuntimeMode, 'live');
+  assert.equal(initial.values?.purchaseRuntimeMode, 'live');
+  assert.equal(initial.values?.botPollingEnabled, true);
+  const updated = await store.update(
+    {
+      salesMaintenance: false,
+      paymentEnabled: false,
+      purchaseEnabled: false,
+      botPollingEnabled: false,
+    },
+    subject,
+  );
+  assert.equal(updated.values?.paymentRuntimeMode, 'disabled');
+  assert.equal(updated.values?.purchaseRuntimeMode, 'disabled');
+  assert.equal(updated.values?.botPollingEnabled, false);
+  const rows = await db.pool.query(
+    "SELECT key,value->>'enabled' AS enabled FROM settings WHERE key IN ('payment_runtime_enabled','purchase_runtime_enabled','bot_polling_enabled') ORDER BY key",
+  );
+  assert.deepEqual(rows.rows, [
+    { key: 'bot_polling_enabled', enabled: 'false' },
+    { key: 'payment_runtime_enabled', enabled: 'false' },
+    { key: 'purchase_runtime_enabled', enabled: 'false' },
+  ]);
+});
+
+test('malformed boolean overrides fall back to env defaults', async () => {
+  await db.pool.query(
+    "DELETE FROM settings WHERE key IN ('payment_runtime_enabled','bot_polling_enabled')",
+  );
+  await db.pool.query(
+    "INSERT INTO settings(key,value) VALUES ('payment_runtime_enabled', '{\"enabled\":\"false\"}'::jsonb), ('bot_polling_enabled', '{\"enabled\":null}'::jsonb)",
+  );
+  const env = parseEnv({
+    APP_ENV: 'test',
+    PAYMENT_RUNTIME_MODE: 'live',
+    BOT_POLLING_ENABLED: 'true',
+    TELEGRAM_UPDATE_MODE: 'polling',
+    TELEGRAM_BOT_TOKEN: 'test-token',
+    BOT_CALLBACK_SECRET: 'a'.repeat(32),
+  });
+  const store = createAdminSettingsStore(db.pool, env);
+  const settings = await store.read();
+  assert.equal(settings.values?.paymentRuntimeMode, 'live');
+  assert.equal(settings.values?.botPollingEnabled, true);
+});
+
 test('settings store rejects non-owner writes', async () => {
   const store = createAdminSettingsStore(db.pool, parseEnv({ APP_ENV: 'test' }));
   await assert.rejects(

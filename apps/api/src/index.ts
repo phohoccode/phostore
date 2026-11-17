@@ -28,16 +28,24 @@ const supabaseAdminKey =
     ? env.SUPABASE_SECRET_KEY
     : env.SUPABASE_SERVICE_ROLE_KEY;
 const port = env.API_PORT;
+const settings = createAdminSettingsStore(catalog?.pool, env);
+const configuredSettings = catalog ? await settings.read().catch(() => undefined) : undefined;
+const paymentRuntimeMode =
+  configuredSettings?.values?.paymentRuntimeMode ?? env.PAYMENT_RUNTIME_MODE;
 const paymentRuntime = catalog
-  ? createPaymentRuntime(catalog.pool, env, {
-      channel: 'WEBSITE',
-      customer: {
-        callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
-        maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
-        minMarginBps: env.MIN_GROSS_MARGIN_BPS,
-        costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
+  ? createPaymentRuntime(
+      catalog.pool,
+      { ...env, PAYMENT_RUNTIME_MODE: paymentRuntimeMode },
+      {
+        channel: 'WEBSITE',
+        customer: {
+          callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
+          maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+          minMarginBps: env.MIN_GROSS_MARGIN_BPS,
+          costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
+        },
       },
-    })
+    )
   : undefined;
 const payments = paymentRuntime?.engine;
 if (paymentRuntime?.reason)
@@ -47,7 +55,6 @@ if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
 const checkDatabase = catalog
   ? createDatabaseReadiness(catalog.pool, { timeoutMs: env.READY_TIMEOUT_MS })
   : undefined;
-const settings = createAdminSettingsStore(catalog?.pool, env);
 const app = createApi({
   ...(catalog
     ? {
@@ -70,7 +77,14 @@ const app = createApi({
   updateAdminSettings: settings.update,
   ...(payments ? { payments } : {}),
   catalog: catalog
-    ? { repository: catalog.repository, sync: catalog.sync, images: catalog.images, canbosoRead: catalog.canbosoRead }
+    ? {
+        repository: catalog.repository,
+        sync: catalog.sync,
+        images: catalog.images,
+        canbosoRead: catalog.canbosoRead,
+        canbosoSales: catalog.canbosoSales,
+        supplierSales: catalog.supplierSales,
+      }
     : undefined,
   ...(catalog?.canbosoRead ? { canbosoRead: catalog.canbosoRead } : {}),
   ...(catalog

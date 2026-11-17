@@ -1,6 +1,12 @@
 import type { Metadata, Viewport } from 'next';
 
-export const viewport: Viewport = { themeColor: '#245B4F' };
+export const viewport: Viewport = {
+  themeColor: '#245B4F',
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
 
 /** Admin PWA metadata is scoped to /admin, including the login route. */
 export const metadata: Metadata = {

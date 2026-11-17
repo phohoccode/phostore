@@ -12,12 +12,16 @@ import {
   PRODUCT_IMAGE_MAX_BYTES,
   type ProductWebsiteImages,
   type CanbosoReadService,
+  type CanbosoSalesControl,
+  type SupplierSalesControl,
 } from '@sumistore/catalog';
 export type CatalogApi = {
   repository: CatalogRepository;
   sync?: CatalogSync | undefined;
   images?: ProductWebsiteImages | undefined;
   canbosoRead?: CanbosoReadService | undefined;
+  canbosoSales?: CanbosoSalesControl | undefined;
+  supplierSales?: SupplierSalesControl | undefined;
 };
 const uuid = z.object({ id: z.string().uuid() });
 const trigger = z.discriminatedUnion('kind', [
@@ -104,7 +108,14 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     if (supplierId === 'canboso') {
       return {
         data: api.canbosoRead
-          ? await api.canbosoRead.catalogHealth()
+          ? {
+              ...(await api.canbosoRead.catalogHealth()),
+              ...(api.supplierSales
+                ? { sales: await api.supplierSales.status(supplierId) }
+                : api.canbosoSales
+                  ? { sales: await api.canbosoSales.status() }
+                  : {}),
+            }
           : {
               supplierId,
               configured: false,
@@ -134,7 +145,35 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
         errorCode: !api.sync
           ? 'SUPPLIER_CONFIG_OR_CONSENT_MISSING'
           : (health.latestRun?.errorCode ?? null),
+        ...(api.supplierSales ? { sales: await api.supplierSales.status(supplierId) } : {}),
       },
+      requestId: request.id,
+    };
+  });
+  app.post('/catalog/suppliers/:supplierId/sales', async (request) => {
+    if (request.headers.origin || request.headers['sec-fetch-site'] === 'cross-site')
+      throw new CatalogError('ORIGIN_FORBIDDEN', 403);
+    const supplierId = supplier(request.params);
+    if (
+      !z
+        .object({ action: z.enum(['enable', 'disable']) })
+        .strict()
+        .safeParse(request.body).success
+    )
+      throw new CatalogError('INVALID_SALES_ACTION', 400);
+    if (Object.keys(request.query as object).length) throw new CatalogError('INVALID_QUERY', 400);
+    if (!api.supplierSales && !(supplierId === 'canboso' && api.canbosoSales))
+      throw new CatalogError('SUPPLIER_SALES_CONTROL_UNAVAILABLE', 503);
+    const action = (request.body as { action: 'enable' | 'disable' }).action;
+    return {
+      data:
+        action === 'enable'
+          ? await (api.supplierSales
+              ? api.supplierSales.enable(supplierId, request.adminIdentity!.subject)
+              : api.canbosoSales!.enable(request.adminIdentity!.subject))
+          : await (api.supplierSales
+              ? api.supplierSales.disable(supplierId, request.adminIdentity!.subject)
+              : api.canbosoSales!.disable(request.adminIdentity!.subject)),
       requestId: request.id,
     };
   });

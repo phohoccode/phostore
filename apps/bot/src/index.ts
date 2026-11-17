@@ -12,6 +12,7 @@ import {
   createDatabaseReadiness,
   writeRuntimeHealth,
   CustomerIdentityRepository,
+  readBooleanRuntimeSetting,
 } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
@@ -29,6 +30,33 @@ await writeRuntimeHealth({
 let pool: ReturnType<typeof createRuntimePool> | undefined;
 try {
   const env = parseEnv();
+  let pollingEnabled = env.BOT_POLLING_ENABLED;
+  let paymentRuntimeMode = env.PAYMENT_RUNTIME_MODE;
+  if (env.DATABASE_URL) {
+    const probe = createRuntimePool(process.env, {
+      connectionTimeoutMillis: 3000,
+      query_timeout: 5000,
+      statement_timeout: 5000,
+    });
+    try {
+      pollingEnabled = await readBooleanRuntimeSetting(
+        probe,
+        'bot_polling_enabled',
+        env.BOT_POLLING_ENABLED,
+      );
+      const paymentEnabled = await readBooleanRuntimeSetting(
+        probe,
+        'payment_runtime_enabled',
+        env.PAYMENT_RUNTIME_MODE !== 'disabled',
+      );
+      if (!paymentEnabled) paymentRuntimeMode = 'disabled';
+    } catch {
+      pollingEnabled = env.BOT_POLLING_ENABLED;
+      paymentRuntimeMode = env.PAYMENT_RUNTIME_MODE;
+    } finally {
+      await probe.end();
+    }
+  }
   const customerOptions = {
     callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
     maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
@@ -38,7 +66,7 @@ try {
     minMarginBps: env.MIN_GROSS_MARGIN_BPS,
     costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
   };
-  if (env.BOT_POLLING_ENABLED) {
+  if (pollingEnabled) {
     if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
     const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
     pool = createRuntimePool(process.env, {
@@ -102,7 +130,7 @@ try {
       : {}),
     ...(copyCache ? { loadContent: () => copyCache.get() } : {}),
     token: env.TELEGRAM_BOT_TOKEN ?? '',
-    pollingEnabled: env.BOT_POLLING_ENABLED,
+    pollingEnabled,
     updateMode: env.TELEGRAM_UPDATE_MODE,
     ...(env.TELEGRAM_WEBHOOK_URL ? { webhookUrl: env.TELEGRAM_WEBHOOK_URL } : {}),
     testMode: env.BOT_TEST_MODE,
@@ -118,7 +146,9 @@ try {
             minMarginBps: env.MIN_GROSS_MARGIN_BPS,
             costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
           }),
-          confirmCustomerTelegramLink: customerTelegramLinkConfirmer(new CustomerIdentityRepository(pool)),
+          confirmCustomerTelegramLink: customerTelegramLinkConfirmer(
+            new CustomerIdentityRepository(pool),
+          ),
           acquirePolling: () => pollingLock(pool!, env.TELEGRAM_BOT_TOKEN ?? ''),
           ...(env.CUSTOMER_WEB_BASE_URL ||
           (env.NODE_ENV !== 'production' && env.APP_ENV !== 'production')
@@ -131,10 +161,14 @@ try {
               }
             : {}),
           payments: (() => {
-            const paymentRuntime = createPaymentRuntime(pool!, env, {
-              channel: 'TELEGRAM_QR',
-              customer: customerOptions,
-            });
+            const paymentRuntime = createPaymentRuntime(
+              pool!,
+              { ...env, PAYMENT_RUNTIME_MODE: paymentRuntimeMode },
+              {
+                channel: 'TELEGRAM_QR',
+                customer: customerOptions,
+              },
+            );
             if (paymentRuntime.reason)
               console.log(
                 JSON.stringify({

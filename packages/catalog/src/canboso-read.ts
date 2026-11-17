@@ -86,7 +86,11 @@ export class CanbosoReadService {
     private readonly pool: Pool,
     private readonly registry: SupplierRegistry,
     private readonly configured: boolean,
+    private readonly autoEnableOffers = false,
   ) {}
+  get isConfigured(): boolean {
+    return this.configured;
+  }
   async catalogHealth(): Promise<CatalogSupplierHealth> {
     const row = (
       await this.pool.query(`SELECT fetched_at,last_attempt_at,error_code FROM supplier_read_state
@@ -270,6 +274,33 @@ export class CanbosoReadService {
             ORDER BY id ON CONFLICT(supplier_offer_id) DO NOTHING`,
             [offers.map((offer) => offer.externalId)],
           );
+          // Once the operator has enabled the source, keep newly eligible
+          // offers in the same ready state as SumiStore. They remain
+          // unpublished until the store product itself is explicitly
+          // published by Admin. The deployment purchase gate must also be
+          // live; a read-only runtime never changes offer enablement.
+          if (this.autoEnableOffers)
+            await c.query(
+              `UPDATE supplier_offers o
+             SET enabled=true,updated_at=clock_timestamp()
+             WHERE o.supplier_id='canboso'
+               AND o.last_synced_at >= clock_timestamp()-interval '60 seconds'
+               AND o.product_type='account'
+               AND o.price_currency='VND'
+               AND o.price_amount IS NOT NULL
+               AND o.price_amount=trunc(o.price_amount)
+               AND o.price_amount>0
+               AND o.stock_status='IN_STOCK'
+               AND COALESCE(o.stock_count,0)>0
+               AND o.store_product_id IS NOT NULL
+               AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'customerEmail')::boolean,false)
+               AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'customerAccounts')::boolean,false)
+               AND NOT COALESCE((o.metadata->'purchaseRequirements'->>'slotMonths')::boolean,false)
+               AND EXISTS(
+                 SELECT 1 FROM suppliers s JOIN canboso_purchase_control pc ON pc.singleton
+                 WHERE s.id='canboso' AND s.status='ENABLED' AND pc.enabled
+               )`,
+            );
         }
         await c.query(
           "UPDATE supplier_read_state SET data=$2::jsonb,fetched_at=clock_timestamp(),error_code=NULL WHERE supplier_id='canboso' AND endpoint=$1",

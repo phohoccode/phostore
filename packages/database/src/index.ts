@@ -24,6 +24,7 @@ export { isolatedTestDatabase } from './testing.js';
 export { createDatabaseReadiness } from './readiness.js';
 export { writeRuntimeHealth, readRuntimeHealth } from './runtime-health.js';
 export type { RuntimeHealth } from './runtime-health.js';
+export { readBooleanRuntimeSetting } from './runtime-settings.js';
 export {
   CustomerIdentityRepository,
   type CustomerIdentity,

@@ -289,6 +289,16 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       invalidatePublicCatalogCache();
       return successResponse(result, requestId);
     }
+    if (path[0] === 'catalog' && path[1] === 'suppliers' && (path[2] === 'canboso' || path[2] === 'sumistore') && path.length === 4 && path[3] === 'sales') {
+      if (!(request.headers.get('content-type') || '').includes('application/json'))
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object' || Array.isArray(body) || !('action' in body) || !['enable', 'disable'].includes((body as { action?: unknown }).action as string) || request.nextUrl.searchParams.size)
+        return errorResponse(400, 'INVALID_SALES_ACTION', requestId);
+      const result = await client.setSupplierSalesEnabled(path[2], (body as { action: 'enable' | 'disable' }).action === 'enable');
+      invalidatePublicCatalogCache();
+      return successResponse(result, requestId);
+    }
     // POST /catalog/sync-runs
     if (key === 'supplier/wallet/refresh') {
       return successResponse(await client.refreshWallet(), requestId);

@@ -1,21 +1,30 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { RefreshCw, CheckCircle2, XCircle, AlertTriangle, Lock, Bot, Sliders, Sun, Moon, Laptop, Check } from 'lucide-react';
+import { RefreshCw, Lock, Bot, Sliders, Sun, Moon, Laptop, Check } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
-import { ActionBadge, StatusBadge } from '@/components/Badge';
+import { StatusBadge } from '@/components/Badge';
 import { SettingsLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
 import { formatShortDateTimeVi } from '@/lib/formatters';
-import type { AdminSettingsDto } from '@sumistore/contracts';
+import type { AdminSettingsDto, SupplierSalesControlDto } from '@sumistore/contracts';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useNotifications } from '@/lib/notifications';
 import { useTheme, type Theme } from '@/lib/theme-context';
 import { BotContentManager } from '@/components/bot-content/BotContentManager';
 import { PwaInstallSection } from '@/components/PwaInstallSection';
+import { broadcastSupplierSalesChanged } from '@/lib/query-cache';
+
+type EditableSettings = {
+  salesMaintenance: boolean;
+  catalogSyncIntervalSeconds: number;
+  paymentEnabled: boolean;
+  purchaseEnabled: boolean;
+  botPollingEnabled: boolean;
+};
 
 export default function SettingsPage() {
   const { handleAuthError } = useAdminAuth();
@@ -30,7 +39,16 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<AdminSettingsDto | null>(null);
   const [salesMaintenance, setSalesMaintenance] = useState(false);
   const [catalogInterval, setCatalogInterval] = useState(0);
+  const [paymentEnabled, setPaymentEnabled] = useState(false);
+  const [purchaseEnabled, setPurchaseEnabled] = useState(false);
+  const [botPollingEnabled, setBotPollingEnabled] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [supplierSales, setSupplierSales] = useState<
+    Partial<Record<'sumistore' | 'canboso', SupplierSalesControlDto>>
+  >({});
+  const [supplierSalesMutating, setSupplierSalesMutating] = useState<
+    'sumistore' | 'canboso' | null
+  >(null);
   const saveLock = React.useRef(false);
 
   // Sync tab with URL search parameter if present
@@ -56,6 +74,20 @@ export default function SettingsPage() {
         setSettings(data);
         if (data.values) setSalesMaintenance(data.values.salesMaintenance);
         if (data.values) setCatalogInterval(data.values.catalogSyncIntervalSeconds);
+        if (data.values) {
+          setPaymentEnabled(data.values.paymentRuntimeMode !== 'disabled');
+          setPurchaseEnabled(data.values.purchaseRuntimeMode !== 'disabled');
+          setBotPollingEnabled(data.values.botPollingEnabled);
+        }
+        const health = await Promise.allSettled([
+          dataProvider.getCatalogSupplierHealth('sumistore', { signal }),
+          dataProvider.getCatalogSupplierHealth('canboso', { signal }),
+        ]);
+        if (signal?.aborted) return;
+        setSupplierSales({
+          sumistore: health[0].status === 'fulfilled' ? health[0].value.sales : undefined,
+          canboso: health[1].status === 'fulfilled' ? health[1].value.sales : undefined,
+        });
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -87,9 +119,9 @@ export default function SettingsPage() {
     flags?.catalogSyncIntervalSeconds === 0
       ? 'Đã tắt'
       : schedulerStale && flags?.catalogSyncIntervalSeconds
-        ? 'Chưa thể tự đồng bộ. Kiểm tra dịch vụ Worker.'
+        ? 'Chưa thể tự cập nhật. Hãy kiểm tra dịch vụ đồng bộ.'
         : schedulePending
-          ? 'Chờ Worker xác nhận cấu hình mới.'
+          ? 'Đang chờ hệ thống áp dụng cấu hình mới.'
           : scheduler?.status === 'RUNNING'
             ? 'Đang đồng bộ'
             : scheduler?.status === 'IDLE'
@@ -99,22 +131,40 @@ export default function SettingsPage() {
                 : scheduler?.status === 'ERROR'
                   ? 'Có lỗi đồng bộ. Kiểm tra kết nối nhà cung cấp.'
                   : scheduler?.status === 'UNAVAILABLE'
-                    ? 'Chưa thể tự đồng bộ. Kiểm tra kết nối nhà cung cấp và dịch vụ Worker.'
+                    ? 'Chưa thể tự cập nhật. Hãy kiểm tra kết nối nhà cung cấp và dịch vụ đồng bộ.'
                     : 'Chưa xác định';
-  const saveMaintenance = async () => {
+  const persistSettings = async (patch: Partial<EditableSettings>) => {
     if (saveLock.current) return;
+    const previous: EditableSettings = {
+      salesMaintenance,
+      catalogSyncIntervalSeconds: catalogInterval,
+      paymentEnabled,
+      purchaseEnabled,
+      botPollingEnabled,
+    };
+    const next = { ...previous, ...patch };
     saveLock.current = true;
     setIsSaving(true);
+    setSalesMaintenance(next.salesMaintenance);
+    setCatalogInterval(next.catalogSyncIntervalSeconds);
+    setPaymentEnabled(next.paymentEnabled);
+    setPurchaseEnabled(next.purchaseEnabled);
+    setBotPollingEnabled(next.botPollingEnabled);
     try {
-      const updated = await dataProvider.updateSettings({
-        salesMaintenance,
-        catalogSyncIntervalSeconds: catalogInterval,
-      });
+      const updated = await dataProvider.updateSettings(next);
       setSettings(updated);
       setSalesMaintenance(Boolean(updated.values?.salesMaintenance));
       setCatalogInterval(updated.values?.catalogSyncIntervalSeconds ?? 0);
+      setPaymentEnabled(updated.values?.paymentRuntimeMode !== 'disabled');
+      setPurchaseEnabled(updated.values?.purchaseRuntimeMode !== 'disabled');
+      setBotPollingEnabled(Boolean(updated.values?.botPollingEnabled));
       notifications.success('settingsSave');
     } catch (err) {
+      setSalesMaintenance(previous.salesMaintenance);
+      setCatalogInterval(previous.catalogSyncIntervalSeconds);
+      setPaymentEnabled(previous.paymentEnabled);
+      setPurchaseEnabled(previous.purchaseEnabled);
+      setBotPollingEnabled(previous.botPollingEnabled);
       if (handleAuthError(err)) return;
       notifications.error(err, 'settingsSave');
     } finally {
@@ -123,15 +173,108 @@ export default function SettingsPage() {
     }
   };
 
+  const renderSettingSwitch = (
+    checked: boolean,
+    onChange: () => void,
+    label: string,
+    disabled = false,
+  ) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onChange}
+      disabled={disabled}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+        checked ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+          checked ? 'translate-x-6' : 'translate-x-1'
+        }`}
+      />
+    </button>
+  );
+
+  const toggleSupplierSales = async (supplierId: 'sumistore' | 'canboso') => {
+    const current = supplierSales[supplierId];
+    if (!current || supplierSalesMutating) return;
+    if (!current.enabled && !current.runtimePurchaseEnabled) {
+      notifications.error(
+        { code: `${supplierId.toUpperCase()}_PURCHASE_RUNTIME_DISABLED` },
+        'supplierSales',
+      );
+      return;
+    }
+    setSupplierSalesMutating(supplierId);
+    try {
+      const updated = await dataProvider.setSupplierSalesEnabled(supplierId, !current.enabled);
+      setSupplierSales((previous) => ({ ...previous, [supplierId]: updated }));
+      broadcastSupplierSalesChanged(supplierId, updated.enabled);
+      notifications.success('supplierSales');
+      await refreshBadges({ force: true });
+    } catch (err) {
+      if (!handleAuthError(err)) notifications.error(err, 'supplierSales');
+    } finally {
+      setSupplierSalesMutating(null);
+    }
+  };
+
+  const renderSupplierSwitch = (supplierId: 'sumistore' | 'canboso', label: string) => {
+    const status = supplierSales[supplierId];
+    const disabled =
+      !status ||
+      supplierSalesMutating !== null ||
+      isSaving ||
+      (!status.enabled && !status.runtimePurchaseEnabled);
+    return (
+      <div className="flex items-center gap-3 shrink-0">
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          {status
+            ? status.enabled
+              ? `${status.enabledOfferCount} sản phẩm đang bán`
+              : 'Đang tắt'
+            : 'Chưa tải trạng thái'}
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={Boolean(status?.enabled)}
+          aria-label={`Bật tắt bán ${label}`}
+          title={
+            !status?.runtimePurchaseEnabled && !status?.enabled
+              ? 'Tính năng nhập hàng chưa được bật'
+              : undefined
+          }
+          onClick={() => void toggleSupplierSales(supplierId)}
+          disabled={disabled}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+            status?.enabled ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
+          }`}
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+              status?.enabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </button>
+      </div>
+    );
+  };
+
   return (
     <AdminShell
-      title={activeTab === 'system' ? 'Cài đặt Hệ thống' : 'Nội dung Bot Telegram'}
+      title={activeTab === 'system' ? 'Cài đặt cửa hàng' : 'Nội dung Bot Telegram'}
       isLoading={activeTab === 'system' ? isLoading : false}
     >
       <div className="max-w-6xl space-y-5 mx-auto">
         <PageHeader
-          title="Cài đặt & Cấu hình"
-          subtitle="Quản lý tham số hệ thống runtime và nội dung thông điệp bot Telegram"
+          title="Cài đặt cửa hàng"
+          subtitle="Quản lý nhận đơn, thanh toán và việc cập nhật sản phẩm của cửa hàng"
           badge={
             activeTab === 'system' && flags ? (
               <StatusBadge tone={flags.salesMaintenance ? 'warning' : 'success'} dot>
@@ -171,7 +314,7 @@ export default function SettingsPage() {
             }`}
           >
             <Sliders className="w-4 h-4" />
-            <span>Tham số Hệ thống</span>
+            <span>Cài đặt chung</span>
           </button>
 
           <button
@@ -210,10 +353,14 @@ export default function SettingsPage() {
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-3">
                   <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">Bảo mật cấu hình</p>
+                    <p className="font-semibold text-slate-800 dark:text-slate-200">Cách áp dụng</p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Các thông tin bảo mật được ẩn để đảm bảo an toàn. Các thiết lập bên dưới thể
-                      hiện cấu hình đang được áp dụng trên máy chủ.
+                      Các mục bên dưới đang dùng cấu hình hiện tại của cửa hàng. Bạn có thể bật hoặc
+                      tắt trực tiếp; nếu chưa từng chỉnh, hệ thống sẽ dùng thiết lập mặc định.
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Thay đổi về Bot, thanh toán hoặc nhập hàng có thể cần khởi động lại dịch vụ để
+                      áp dụng đầy đủ.
                     </p>
                   </div>
                 </div>
@@ -225,31 +372,19 @@ export default function SettingsPage() {
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Bán hàng trên Bot Telegram
+                          Nhận đơn trên Telegram
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép khách tạo đơn và thanh toán trên Bot.
+                        Cho phép khách xem sản phẩm, tạo đơn và thanh toán qua Telegram.
                       </p>
                     </div>
-                    <div className="shrink-0">
-                      {flags.paymentRuntimeMode === 'test' ||
-                      flags.paymentRuntimeMode === 'live' ? (
-                        <StatusBadge
-                          tone="success"
-                          icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                        >
-                          Đang bật
-                        </StatusBadge>
-                      ) : (
-                        <StatusBadge
-                          tone="neutral"
-                          icon={<XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                        >
-                          Đang tắt
-                        </StatusBadge>
-                      )}
-                    </div>
+                    {renderSettingSwitch(
+                      paymentEnabled,
+                      () => void persistSettings({ paymentEnabled: !paymentEnabled }),
+                      'Bật tắt nhận đơn trên Telegram',
+                      isSaving,
+                    )}
                   </div>
 
                   {/* Sales Maintenance */}
@@ -257,124 +392,105 @@ export default function SettingsPage() {
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Chế độ Bảo trì Bán hàng
+                          Tạm dừng nhận đơn
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Tạm dừng tạo đơn và thanh toán mới trên Bot.
+                        Tạm thời không nhận đơn mới từ khách hàng.
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={salesMaintenance}
-                      onClick={() => setSalesMaintenance((value) => !value)}
-                      disabled={isSaving}
-                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ease-in-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
-                        salesMaintenance ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
-                      }`}
-                      aria-label="Bật tắt bảo trì bán hàng"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`pointer-events-none inline-block h-4 w-4 shrink-0 aspect-square rounded-full bg-white shadow-xs ring-0 transition-transform duration-200 ease-in-out ${
-                          salesMaintenance ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
+                    {renderSettingSwitch(
+                      salesMaintenance,
+                      () => void persistSettings({ salesMaintenance: !salesMaintenance }),
+                      'Bật tắt tạm dừng nhận đơn',
+                      isSaving,
+                    )}
                   </div>
 
                   {/* Live Purchase Enabled */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900">
-                          Mua sỉ thật qua SumiStore
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Nhập hàng khi có đơn
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
-                        Gửi yêu cầu mua và trừ số dư ví SumiStore đối tác.
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Cho phép hệ thống mua sản phẩm từ nhà cung cấp để giao cho khách.
                       </p>
                     </div>
-                    <div className="shrink-0">
-                      {flags.purchaseRuntimeMode === 'live' ? (
-                        <StatusBadge
-                          tone="success"
-                          icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                        >
-                          Đang bật
-                        </StatusBadge>
-                      ) : (
-                        <StatusBadge
-                          tone="danger"
-                          icon={<Lock className="w-3.5 h-3.5 text-rose-600 shrink-0" />}
-                        >
-                          Chưa bật mua hàng thật
-                        </StatusBadge>
-                      )}
+                    {renderSettingSwitch(
+                      purchaseEnabled,
+                      () => void persistSettings({ purchaseEnabled: !purchaseEnabled }),
+                      'Bật tắt nhập hàng khi có đơn',
+                      isSaving,
+                    )}
+                  </div>
+
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        Bán nguồn SumiStore
+                      </span>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Cho phép bán các sản phẩm lấy từ SumiStore.
+                      </p>
                     </div>
+                    {renderSupplierSwitch('sumistore', 'SumiStore')}
+                  </div>
+
+                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        Bán nguồn CanBoSo
+                      </span>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Cho phép bán các sản phẩm lấy từ CanBoSo; hệ thống sẽ kiểm tra điều kiện
+                        trước khi mở.
+                      </p>
+                    </div>
+                    {renderSupplierSwitch('canboso', 'CanBoSo')}
                   </div>
 
                   {/* payOS Live Enabled */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900">
-                          Thanh toán payOS
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Thanh toán trực tuyến
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">
-                        Thu tiền qua payOS. Hàng số trên Telegram tuân thủ chính sách Telegram
-                        Stars.
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Cho phép khách thanh toán online cho đơn hàng.
                       </p>
                     </div>
-                    <div className="shrink-0">
-                      {flags.paymentRuntimeMode === 'live' ? (
-                        <StatusBadge
-                          tone="success"
-                          icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                        >
-                          Đang bật
-                        </StatusBadge>
-                      ) : (
-                        <ActionBadge
-                          tone="warning"
-                          icon={<AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
-                        >
-                          Chưa bật thanh toán thật
-                        </ActionBadge>
-                      )}
-                    </div>
+                    {renderSettingSwitch(
+                      paymentEnabled,
+                      () => void persistSettings({ paymentEnabled: !paymentEnabled }),
+                      'Bật tắt thanh toán trực tuyến',
+                      isSaving,
+                    )}
                   </div>
 
                   {/* Bot Polling */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900">
-                          Telegram Bot Polling
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Nhận tin nhắn Telegram
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500">Lắng nghe và nhận tin nhắn Telegram.</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Cho phép Bot nhận và xử lý tin nhắn của khách.
+                      </p>
                     </div>
-                    <div className="shrink-0">
-                      {flags.botPollingEnabled ? (
-                        <StatusBadge
-                          tone="success"
-                          icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                        >
-                          Đang bật
-                        </StatusBadge>
-                      ) : (
-                        <StatusBadge
-                          tone="neutral"
-                          icon={<XCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
-                        >
-                          Đang tắt
-                        </StatusBadge>
-                      )}
-                    </div>
+                    {renderSettingSwitch(
+                      botPollingEnabled,
+                      () => void persistSettings({ botPollingEnabled: !botPollingEnabled }),
+                      'Bật tắt nhận tin nhắn Telegram',
+                      isSaving,
+                    )}
                   </div>
 
                   {/* Timing & Freshness Parameters */}
@@ -382,17 +498,21 @@ export default function SettingsPage() {
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Chu kỳ Đồng bộ Danh mục
+                          Tần suất cập nhật sản phẩm
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Khoảng thời gian tự động đồng bộ giá và tồn kho.
+                        Bao lâu hệ thống cập nhật giá và số lượng còn lại từ nhà cung cấp.
                       </p>
                     </div>
                     <select
-                      aria-label="Chu kỳ tự đồng bộ danh mục"
+                      aria-label="Tần suất cập nhật sản phẩm"
                       value={catalogInterval}
-                      onChange={(event) => setCatalogInterval(Number(event.target.value))}
+                      onChange={(event) =>
+                        void persistSettings({
+                          catalogSyncIntervalSeconds: Number(event.target.value),
+                        })
+                      }
                       disabled={isSaving}
                       className="h-9 font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
                     >
@@ -411,8 +531,10 @@ export default function SettingsPage() {
                     aria-label="Trạng thái tự đồng bộ"
                   >
                     <span>
-                      Trạng thái tiến trình:{' '}
-                      <strong className="text-slate-700 dark:text-slate-300">{schedulerText}</strong>
+                      Trạng thái cập nhật:{' '}
+                      <strong className="text-slate-700 dark:text-slate-300">
+                        {schedulerText}
+                      </strong>
                     </span>
                     {scheduler?.lastSuccessAt && (
                       <span className="tabular-nums">
@@ -442,11 +564,11 @@ export default function SettingsPage() {
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Hạn Freshness Dữ liệu Đối tác
+                          Thời gian giữ dữ liệu sản phẩm
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Thời gian dữ liệu giá/tồn kho còn được xem là mới.
+                        Sau khoảng thời gian này, hệ thống sẽ yêu cầu cập nhật lại giá và số lượng.
                       </p>
                     </div>
                     <div className="font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg tabular-nums">
@@ -458,14 +580,33 @@ export default function SettingsPage() {
                 {/* Theme Settings Card */}
                 <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3.5">
                   <div className="space-y-1">
-                    <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">Giao diện Hiển thị (Theme)</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Tùy chọn chế độ sáng hoặc tối cho giao diện quản trị.</p>
+                    <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                      Giao diện
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Tùy chọn chế độ sáng hoặc tối cho giao diện quản trị.
+                    </p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[
-                      { key: 'light' as Theme, label: 'Sáng', desc: 'Giao diện sáng tiêu chuẩn', icon: Sun },
-                      { key: 'dark' as Theme, label: 'Tối', desc: 'Giao diện tối dịu mắt ban đêm', icon: Moon },
-                      { key: 'system' as Theme, label: 'Tự động', desc: 'Đồng bộ theo cấu hình thiết bị', icon: Laptop },
+                      {
+                        key: 'light' as Theme,
+                        label: 'Sáng',
+                        desc: 'Giao diện sáng tiêu chuẩn',
+                        icon: Sun,
+                      },
+                      {
+                        key: 'dark' as Theme,
+                        label: 'Tối',
+                        desc: 'Giao diện tối dịu mắt ban đêm',
+                        icon: Moon,
+                      },
+                      {
+                        key: 'system' as Theme,
+                        label: 'Tự động',
+                        desc: 'Đồng bộ theo cấu hình thiết bị',
+                        icon: Laptop,
+                      },
                     ].map((item) => {
                       const active = theme === item.key;
                       const Icon = item.icon;
@@ -480,15 +621,25 @@ export default function SettingsPage() {
                               : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/50 dark:bg-slate-800/50'
                           }`}
                         >
-                          <div className={`p-2 rounded-lg ${active ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}>
+                          <div
+                            className={`p-2 rounded-lg ${active ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}
+                          >
                             <Icon className="w-4 h-4" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between">
-                              <span className={`text-xs font-bold ${active ? 'text-brand-900 dark:text-brand-200' : 'text-slate-800 dark:text-slate-200'}`}>{item.label}</span>
-                              {active && <Check className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />}
+                              <span
+                                className={`text-xs font-bold ${active ? 'text-brand-900 dark:text-brand-200' : 'text-slate-800 dark:text-slate-200'}`}
+                              >
+                                {item.label}
+                              </span>
+                              {active && (
+                                <Check className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
+                              )}
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{item.desc}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              {item.desc}
+                            </p>
                           </div>
                         </button>
                       );
@@ -498,21 +649,10 @@ export default function SettingsPage() {
 
                 <div className="flex items-center justify-between gap-3 pt-1">
                   <div className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
-                    Cập nhật lần cuối: {formatShortDateTimeVi(settings.updatedAt)}
+                    {isSaving
+                      ? 'Đang cập nhật...'
+                      : `Cập nhật lần cuối: ${formatShortDateTimeVi(settings.updatedAt)}`}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={saveMaintenance}
-                    disabled={
-                      isSaving ||
-                      (salesMaintenance === flags.salesMaintenance &&
-                        catalogInterval === flags.catalogSyncIntervalSeconds)
-                    }
-                    className="h-9 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
-                  >
-                    {isSaving ? 'Đang lưu...' : 'Lưu cấu hình'}
-                  </button>
                 </div>
               </div>
             )}

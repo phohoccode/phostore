@@ -99,7 +99,22 @@ export type CatalogSupplierHealth = {
   lastAttemptAt: string | null;
   refreshAvailableAt: string | null;
   errorCode: string | null;
+  sales?: SupplierSalesControlDto;
 };
+export type SupplierSalesControlDto = {
+  supplierId: 'sumistore' | 'canboso';
+  enabled: boolean;
+  runtimePurchaseEnabled: boolean;
+  supplierStatus: 'ENABLED' | 'DISABLED' | 'MISSING';
+  purchaseControlEnabled: boolean;
+  eligibleOfferCount: number;
+  enabledOfferCount: number;
+  publishedEligibleCount: number;
+  checkedAt: string;
+  blockers: string[];
+};
+/** @deprecated Use SupplierSalesControlDto. */
+export type CanbosoSalesControlDto = SupplierSalesControlDto & { supplierId: 'canboso' };
 export type CatalogSupplierSyncResult =
   | { supplierId: 'sumistore'; mode: 'RUN'; id: string; status: 'RUNNING' }
   | {

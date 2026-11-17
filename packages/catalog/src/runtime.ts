@@ -13,6 +13,8 @@ import { ProductWebsiteImages } from './website-image.js';
 import { SupabaseProductImageStorage } from './website-image-storage.js';
 import { CanbosoDatabaseQuota, CanbosoReadService } from './canboso-read.js';
 import { SupplierBalanceSync, type SupplierBalanceSource } from './supplier-balance-sync.js';
+import { CanbosoSalesControl } from './canboso-sales-control.js';
+import { SupplierSalesControl } from './supplier-sales-control.js';
 
 export function createCatalogRuntime(
   input: NodeJS.ProcessEnv = process.env,
@@ -44,6 +46,7 @@ export function createCatalogRuntime(
     pool,
     supplierRegistry,
     canbosoReadAdapter.client.configured,
+    env.CANBOSO_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
   );
   let syncDisabledReason: string | null = null;
   try {
@@ -98,6 +101,17 @@ export function createCatalogRuntime(
     balanceSources,
     env.SUPPLIER_LOW_BALANCE_THRESHOLD_VND,
   );
+  const canbosoSales = new CanbosoSalesControl(
+    pool,
+    canbosoRead,
+    env.CANBOSO_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
+  );
+  const supplierSales = new SupplierSalesControl(
+    pool,
+    canbosoSales,
+    env.PURCHASE_RUNTIME_MODE === 'live',
+    supplierClient ? () => supplierRegistry.catalog('sumistore').balance() : undefined,
+  );
   return {
     pool,
     repository,
@@ -108,6 +122,8 @@ export function createCatalogRuntime(
     canbosoReadAdapter,
     canbosoRead,
     balanceSync,
+    canbosoSales,
+    supplierSales,
     syncDisabledReason,
     async close() {
       await sync?.close();

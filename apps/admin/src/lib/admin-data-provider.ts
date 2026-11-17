@@ -106,7 +106,8 @@ export type CatalogSyncInput =
 export interface AdminDataProvider {
   getRevenueTimeline(
     range: import('@sumistore/contracts').OverviewTimelineRange,
-    queryOrOptions?: { channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' } | RequestOptions,
+    queryOrOptions?:
+      { channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' } | RequestOptions,
     options?: RequestOptions,
   ): Promise<import('@sumistore/contracts').OverviewTimeline>;
   // Catalog
@@ -126,34 +127,71 @@ export interface AdminDataProvider {
     },
     options?: RequestOptions,
   ): Promise<CatalogProductPage>;
-  getCatalogProductStats(queryOrOptions?: CatalogScopeQuery | RequestOptions, options?: RequestOptions): Promise<CatalogProductStatsDto>;
-  getCatalogOffers(query?: CatalogOfferQuery, options?: RequestOptions): Promise<CatalogSourceOfferPage>;
-  getCatalogSupplierHealth(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierHealth>;
-  syncCatalogSupplier(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierSyncResult>;
+  getCatalogProductStats(
+    queryOrOptions?: CatalogScopeQuery | RequestOptions,
+    options?: RequestOptions,
+  ): Promise<CatalogProductStatsDto>;
+  getCatalogOffers(
+    query?: CatalogOfferQuery,
+    options?: RequestOptions,
+  ): Promise<CatalogSourceOfferPage>;
+  getCatalogSupplierHealth(
+    supplierId: CatalogSupplierId,
+    options?: RequestOptions,
+  ): Promise<CatalogSupplierHealth>;
+  syncCatalogSupplier(
+    supplierId: CatalogSupplierId,
+    options?: RequestOptions,
+  ): Promise<CatalogSupplierSyncResult>;
+  setCanbosoSalesEnabled(
+    enabled: boolean,
+    options?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').CanbosoSalesControlDto>;
+  setSupplierSalesEnabled(
+    supplierId: CatalogSupplierId,
+    enabled: boolean,
+    options?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').SupplierSalesControlDto>;
   getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto>;
   updateCatalogProduct(
     id: string,
     patch: CatalogProductPatch,
     options?: RequestOptions,
   ): Promise<CatalogProductDto>;
-  uploadCatalogProductImage(id: string, version: number, file: Blob, options?: RequestOptions): Promise<CatalogProductImageDto>;
-  removeCatalogProductImage(id: string, version: number, options?: RequestOptions): Promise<CatalogProductImageDto>;
+  uploadCatalogProductImage(
+    id: string,
+    version: number,
+    file: Blob,
+    options?: RequestOptions,
+  ): Promise<CatalogProductImageDto>;
+  removeCatalogProductImage(
+    id: string,
+    version: number,
+    options?: RequestOptions,
+  ): Promise<CatalogProductImageDto>;
   getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
-  getCanbosoProducts(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any>;
+  getCanbosoProducts(
+    query?: { page?: number; limit?: number },
+    options?: RequestOptions,
+  ): Promise<any>;
   getCanbosoBalance(options?: RequestOptions): Promise<CanbosoWalletResponse>;
-  getCanbosoOrders(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any>;
+  getCanbosoOrders(
+    query?: { page?: number; limit?: number },
+    options?: RequestOptions,
+  ): Promise<any>;
   refreshCanboso(endpoint: 'balance', options?: RequestOptions): Promise<CanbosoWalletResponse>;
-  refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
+  refreshCanboso(
+    endpoint: 'products' | 'balance' | 'orders',
+    options?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
   getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]>;
   triggerCatalogSync(
     input: CatalogSyncInput,
     options?: RequestOptions,
   ): Promise<{ id: string; status: 'RUNNING' }>;
-  getCatalogHealth(
-    options?: RequestOptions,
-  ): Promise<{
+  getCatalogHealth(options?: RequestOptions): Promise<{
     botHealth: string;
     supplierHealth: string;
     lastSuccessfulSyncAt: string | null;
@@ -162,27 +200,55 @@ export interface AdminDataProvider {
 
   // Payments
   getPayments(
-    query?: { page?: number; limit?: number; status?: string; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'; from?: string; to?: string; dateField?: 'createdAt' | 'paidAt' },
+    query?: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+      from?: string;
+      to?: string;
+      dateField?: 'createdAt' | 'paidAt';
+    },
     options?: RequestOptions,
   ): Promise<PaymentPage>;
   getPayment(id: string, options?: RequestOptions): Promise<AdminPaymentDetail>;
   getPaymentSummary(options?: RequestOptions): Promise<PaymentMetrics>;
   getPaymentHealth(options?: RequestOptions): Promise<PaymentHealth>;
   getPaymentReconciliation(
-    query?: { page?: number; limit?: number; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'; from?: string; to?: string; dateField?: 'createdAt' | 'paidAt' },
+    query?: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+      from?: string;
+      to?: string;
+      dateField?: 'createdAt' | 'paidAt';
+    },
     options?: RequestOptions,
   ): Promise<PaymentPage>;
 
   // Fulfillment
   getFulfillments(
-    query?: { page?: number; limit?: number; status?: string; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
+    query?: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+    },
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
   getFulfillment(id: string, options?: RequestOptions): Promise<FulfillmentDetail>;
   getFulfillmentHealth(options?: RequestOptions): Promise<FulfillmentHealth>;
   getFulfillmentMetrics(options?: RequestOptions): Promise<FulfillmentMetrics>;
   getFulfillmentReconciliation(
-    query?: { page?: number; limit?: number; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
+    query?: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+    },
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
   manualReviewFulfillment(id: string, options?: RequestOptions): Promise<{ review: boolean }>;
@@ -209,7 +275,13 @@ export interface AdminDataProvider {
 
   // Order Resolutions (P17)
   getOrderResolutions(
-    query?: { status?: string; page?: number; limit?: number; overdue?: boolean; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
+    query?: {
+      status?: string;
+      page?: number;
+      limit?: number;
+      overdue?: boolean;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+    },
     options?: RequestOptions,
   ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>;
   getOrderResolution(id: string, options?: RequestOptions): Promise<AdminOrderResolutionDto>;
@@ -274,7 +346,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     const query = queryOrOptions && 'supplierId' in queryOrOptions ? queryOrOptions : undefined;
     const requestOptions = options ?? (queryOrOptions as RequestOptions | undefined);
     const suffix = query?.supplierId ? `?supplierId=${encodeURIComponent(query.supplierId)}` : '';
-    return this.client.request<CatalogCategory[]>(`catalog/categories${suffix}`, { signal: requestOptions?.signal });
+    return this.client.request<CatalogCategory[]>(`catalog/categories${suffix}`, {
+      signal: requestOptions?.signal,
+    });
   }
 
   async getCatalogProducts(
@@ -299,33 +373,80 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.supplierId) sp.set('supplierId', query.supplierId);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.client.request<CatalogProductPage>(`catalog/products${q}`, { signal: options?.signal });
+    return this.client.request<CatalogProductPage>(`catalog/products${q}`, {
+      signal: options?.signal,
+    });
   }
 
-  async getCatalogProductStats(queryOrOptions?: CatalogScopeQuery | RequestOptions, options?: RequestOptions): Promise<CatalogProductStatsDto> {
+  async getCatalogProductStats(
+    queryOrOptions?: CatalogScopeQuery | RequestOptions,
+    options?: RequestOptions,
+  ): Promise<CatalogProductStatsDto> {
     const query = queryOrOptions as CatalogScopeQuery | undefined;
-    const requestOptions = options ?? queryOrOptions as RequestOptions | undefined;
+    const requestOptions = options ?? (queryOrOptions as RequestOptions | undefined);
     const sp = new URLSearchParams();
-    for (const key of ['supplierId', 'search', 'categoryId'] as const) if (query?.[key] !== undefined) sp.set(key, String(query[key]));
+    for (const key of ['supplierId', 'search', 'categoryId'] as const)
+      if (query?.[key] !== undefined) sp.set(key, String(query[key]));
     const suffix = sp.toString() ? `?${sp}` : '';
-    return this.client.request<CatalogProductStatsDto>(`catalog/products/stats${suffix}`, { signal: requestOptions?.signal });
+    return this.client.request<CatalogProductStatsDto>(`catalog/products/stats${suffix}`, {
+      signal: requestOptions?.signal,
+    });
   }
 
-  async getCatalogOffers(query?: CatalogOfferQuery, options?: RequestOptions): Promise<CatalogSourceOfferPage> {
+  async getCatalogOffers(
+    query?: CatalogOfferQuery,
+    options?: RequestOptions,
+  ): Promise<CatalogSourceOfferPage> {
     const sp = new URLSearchParams();
-    for (const key of ['supplierId', 'search', 'imported', 'page', 'limit'] as const) if (query?.[key] !== undefined) sp.set(key, String(query[key]));
+    for (const key of ['supplierId', 'search', 'imported', 'page', 'limit'] as const)
+      if (query?.[key] !== undefined) sp.set(key, String(query[key]));
     const suffix = sp.toString() ? `?${sp}` : '';
-    return this.client.request<CatalogSourceOfferPage>(`catalog/offers${suffix}`, { signal: options?.signal });
+    return this.client.request<CatalogSourceOfferPage>(`catalog/offers${suffix}`, {
+      signal: options?.signal,
+    });
   }
-  async getCatalogSupplierHealth(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierHealth> {
-    return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/health`, { signal: options?.signal });
+  async getCatalogSupplierHealth(
+    supplierId: CatalogSupplierId,
+    options?: RequestOptions,
+  ): Promise<CatalogSupplierHealth> {
+    return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/health`, {
+      signal: options?.signal,
+    });
   }
-  async syncCatalogSupplier(supplierId: CatalogSupplierId, options?: RequestOptions): Promise<CatalogSupplierSyncResult> {
-    return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/sync`, { method: 'POST', body: '{}', signal: options?.signal });
+  async syncCatalogSupplier(
+    supplierId: CatalogSupplierId,
+    options?: RequestOptions,
+  ): Promise<CatalogSupplierSyncResult> {
+    return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/sync`, {
+      method: 'POST',
+      body: '{}',
+      signal: options?.signal,
+    });
+  }
+  async setCanbosoSalesEnabled(
+    enabled: boolean,
+    options?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').CanbosoSalesControlDto> {
+    return this.setSupplierSalesEnabled('canboso', enabled, options) as Promise<
+      import('@sumistore/contracts').CanbosoSalesControlDto
+    >;
+  }
+  async setSupplierSalesEnabled(
+    supplierId: CatalogSupplierId,
+    enabled: boolean,
+    options?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').SupplierSalesControlDto> {
+    return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/sales`, {
+      method: 'POST',
+      body: JSON.stringify({ action: enabled ? 'enable' : 'disable' }),
+      signal: options?.signal,
+    });
   }
 
   async getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto> {
-    return this.client.request<CatalogProductDto>(`catalog/products/${id}`, { signal: options?.signal });
+    return this.client.request<CatalogProductDto>(`catalog/products/${id}`, {
+      signal: options?.signal,
+    });
   }
 
   async updateCatalogProduct(
@@ -338,7 +459,14 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       body: JSON.stringify(patch),
       signal: options?.signal,
     });
-    if (!product || product.id !== id || !Number.isSafeInteger(product.version) || typeof product.isPublished !== 'boolean' || typeof product.title !== 'string' || !(product.salePriceVnd === null || Number.isSafeInteger(product.salePriceVnd))) {
+    if (
+      !product ||
+      product.id !== id ||
+      !Number.isSafeInteger(product.version) ||
+      typeof product.isPublished !== 'boolean' ||
+      typeof product.title !== 'string' ||
+      !(product.salePriceVnd === null || Number.isSafeInteger(product.salePriceVnd))
+    ) {
       throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
     }
     return product;
@@ -348,21 +476,41 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.client.request<CatalogWalletDto>('supplier/wallet', { signal: options?.signal });
   }
 
-  async uploadCatalogProductImage(id: string, version: number, file: Blob, options?: RequestOptions): Promise<CatalogProductImageDto> {
-    const data = await this.client.request<CatalogProductImageDto>(`catalog/products/${encodeURIComponent(id)}/website-image`, {
-      method: 'PUT',
-      headers: { 'content-type': file.type || 'application/octet-stream', 'if-match': `"${version}"` },
-      body: file,
-      signal: options?.signal,
-    });
+  async uploadCatalogProductImage(
+    id: string,
+    version: number,
+    file: Blob,
+    options?: RequestOptions,
+  ): Promise<CatalogProductImageDto> {
+    const data = await this.client.request<CatalogProductImageDto>(
+      `catalog/products/${encodeURIComponent(id)}/website-image`,
+      {
+        method: 'PUT',
+        headers: {
+          'content-type': file.type || 'application/octet-stream',
+          'if-match': `"${version}"`,
+        },
+        body: file,
+        signal: options?.signal,
+      },
+    );
     catalogProductsQueryCache.clear();
     return data;
   }
 
-  async removeCatalogProductImage(id: string, version: number, options?: RequestOptions): Promise<CatalogProductImageDto> {
-    const data = await this.client.request<CatalogProductImageDto>(`catalog/products/${encodeURIComponent(id)}/website-image`, {
-      method: 'DELETE', headers: { 'if-match': `"${version}"` }, signal: options?.signal,
-    });
+  async removeCatalogProductImage(
+    id: string,
+    version: number,
+    options?: RequestOptions,
+  ): Promise<CatalogProductImageDto> {
+    const data = await this.client.request<CatalogProductImageDto>(
+      `catalog/products/${encodeURIComponent(id)}/website-image`,
+      {
+        method: 'DELETE',
+        headers: { 'if-match': `"${version}"` },
+        signal: options?.signal,
+      },
+    );
     catalogProductsQueryCache.clear();
     return data;
   }
@@ -374,7 +522,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     });
   }
 
-  async getCanbosoProducts(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any> {
+  async getCanbosoProducts(
+    query?: { page?: number; limit?: number },
+    options?: RequestOptions,
+  ): Promise<any> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
@@ -391,7 +542,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return response;
   }
 
-  async getCanbosoOrders(query?: { page?: number; limit?: number }, options?: RequestOptions): Promise<any> {
+  async getCanbosoOrders(
+    query?: { page?: number; limit?: number },
+    options?: RequestOptions,
+  ): Promise<any> {
     const sp = new URLSearchParams();
     if (query?.page) sp.set('page', String(query.page));
     if (query?.limit) sp.set('limit', String(query.limit));
@@ -399,24 +553,40 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.client.request(`suppliers/canboso/orders${qs}`, { signal: options?.signal });
   }
 
-  async refreshCanboso(endpoint: 'balance', options?: RequestOptions): Promise<CanbosoWalletResponse>;
-  async refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
-  async refreshCanboso(endpoint: 'products' | 'balance' | 'orders', options?: RequestOptions): Promise<import('@sumistore/contracts').CanbosoReadResponse> {
-    const response = await this.client.request<import('@sumistore/contracts').CanbosoReadResponse>('suppliers/canboso/refresh', {
-      method: 'POST',
-      body: JSON.stringify({ endpoint }),
-      signal: options?.signal,
-    });
+  async refreshCanboso(
+    endpoint: 'balance',
+    options?: RequestOptions,
+  ): Promise<CanbosoWalletResponse>;
+  async refreshCanboso(
+    endpoint: 'products' | 'balance' | 'orders',
+    options?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
+  async refreshCanboso(
+    endpoint: 'products' | 'balance' | 'orders',
+    options?: RequestOptions,
+  ): Promise<import('@sumistore/contracts').CanbosoReadResponse> {
+    const response = await this.client.request<import('@sumistore/contracts').CanbosoReadResponse>(
+      'suppliers/canboso/refresh',
+      {
+        method: 'POST',
+        body: JSON.stringify({ endpoint }),
+        signal: options?.signal,
+      },
+    );
     if (endpoint === 'balance' && !isCanbosoWalletResponse(response))
       throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
     return response;
   }
 
   async getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto> {
-    return this.client.request<CatalogSyncRunDto>(`catalog/sync-runs/${id}`, { signal: options?.signal });
+    return this.client.request<CatalogSyncRunDto>(`catalog/sync-runs/${id}`, {
+      signal: options?.signal,
+    });
   }
   async getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]> {
-    return this.client.request<CatalogSyncRunDto[]>('catalog/sync-runs', { signal: options?.signal });
+    return this.client.request<CatalogSyncRunDto[]>('catalog/sync-runs', {
+      signal: options?.signal,
+    });
   }
 
   async triggerCatalogSync(
@@ -430,9 +600,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     });
   }
 
-  async getCatalogHealth(
-    options?: RequestOptions,
-  ): Promise<{
+  async getCatalogHealth(options?: RequestOptions): Promise<{
     botHealth: string;
     supplierHealth: string;
     lastSuccessfulSyncAt: string | null;
@@ -448,7 +616,16 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   // Payments
   async getPayments(
-    query?: { page?: number; limit?: number; status?: string; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'; from?: string; to?: string; dateField?: 'createdAt' | 'paidAt' },
+    query?: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+      from?: string;
+      to?: string;
+      dateField?: 'createdAt' | 'paidAt';
+    },
     options?: RequestOptions,
   ): Promise<PaymentPage> {
     const sp = new URLSearchParams();
@@ -478,7 +655,15 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getPaymentReconciliation(
-    query?: { page?: number; limit?: number; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'; from?: string; to?: string; dateField?: 'createdAt' | 'paidAt' },
+    query?: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+      from?: string;
+      to?: string;
+      dateField?: 'createdAt' | 'paidAt';
+    },
     options?: RequestOptions,
   ): Promise<PaymentPage> {
     const sp = new URLSearchParams();
@@ -490,12 +675,20 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.to) sp.set('to', query.to);
     if (query?.dateField) sp.set('dateField', query.dateField);
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.client.request<PaymentPage>(`payments/reconciliation${q}`, { signal: options?.signal });
+    return this.client.request<PaymentPage>(`payments/reconciliation${q}`, {
+      signal: options?.signal,
+    });
   }
 
   // Fulfillment
   async getFulfillments(
-    query?: { page?: number; limit?: number; status?: string; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
+    query?: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+    },
     options?: RequestOptions,
   ): Promise<FulfillmentPage> {
     const sp = new URLSearchParams();
@@ -514,15 +707,24 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
 
   async getFulfillmentHealth(options?: RequestOptions): Promise<FulfillmentHealth> {
-    return this.client.request<FulfillmentHealth>('fulfillment/health', { signal: options?.signal });
+    return this.client.request<FulfillmentHealth>('fulfillment/health', {
+      signal: options?.signal,
+    });
   }
 
   async getFulfillmentMetrics(options?: RequestOptions): Promise<FulfillmentMetrics> {
-    return this.client.request<FulfillmentMetrics>('fulfillment/metrics', { signal: options?.signal });
+    return this.client.request<FulfillmentMetrics>('fulfillment/metrics', {
+      signal: options?.signal,
+    });
   }
 
   async getFulfillmentReconciliation(
-    query?: { page?: number; limit?: number; search?: string; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
+    query?: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+    },
     options?: RequestOptions,
   ): Promise<FulfillmentPage> {
     const sp = new URLSearchParams();
@@ -540,22 +742,28 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     id: string,
     options?: RequestOptions,
   ): Promise<{ review: boolean }> {
-    return this.client.request<{ review: boolean }>(`fulfillment/${encodeURIComponent(id)}/manual-review`, {
-      method: 'POST',
-      body: JSON.stringify({}),
-      signal: options?.signal,
-    });
+    return this.client.request<{ review: boolean }>(
+      `fulfillment/${encodeURIComponent(id)}/manual-review`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+        signal: options?.signal,
+      },
+    );
   }
 
   async retryFulfillmentDelivery(
     id: string,
     options?: RequestOptions,
   ): Promise<{ queued: boolean }> {
-    return this.client.request<{ queued: boolean }>(`fulfillment/${encodeURIComponent(id)}/retry-delivery`, {
-      method: 'POST',
-      body: JSON.stringify({}),
-      signal: options?.signal,
-    });
+    return this.client.request<{ queued: boolean }>(
+      `fulfillment/${encodeURIComponent(id)}/retry-delivery`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+        signal: options?.signal,
+      },
+    );
   }
 
   // Orders ()
@@ -589,7 +797,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
     const exactQuery = new URLSearchParams(sp);
     if (query?.publicCode) exactQuery.set('publicCode', query.publicCode);
-    return this.client.request<AdminOrderPage>(`orders${exactQuery.size ? `?${exactQuery}` : ''}`, { signal: options?.signal });
+    return this.client.request<AdminOrderPage>(`orders${exactQuery.size ? `?${exactQuery}` : ''}`, {
+      signal: options?.signal,
+    });
   }
 
   async getOrder(id: string, options?: RequestOptions): Promise<AdminOrderDetail> {
@@ -598,7 +808,13 @@ export class LiveAdminDataProvider implements AdminDataProvider {
 
   // Order Resolutions (P17)
   async getOrderResolutions(
-    query?: { status?: string; page?: number; limit?: number; overdue?: boolean; channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' },
+    query?: {
+      status?: string;
+      page?: number;
+      limit?: number;
+      overdue?: boolean;
+      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+    },
     options?: RequestOptions,
   ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }> {
     const sp = new URLSearchParams();
@@ -609,16 +825,21 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.channel) sp.set('channel', query.channel);
 
     const q = sp.toString() ? `?${sp.toString()}` : '';
-    return this.client.request<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>(
-      `order-resolutions${q}`,
-      { signal: options?.signal },
-    );
+    return this.client.request<{
+      items: AdminOrderResolutionDto[];
+      page: number;
+      limit: number;
+      total: number;
+    }>(`order-resolutions${q}`, { signal: options?.signal });
   }
 
   async getOrderResolution(id: string, options?: RequestOptions): Promise<AdminOrderResolutionDto> {
-    return this.client.request<AdminOrderResolutionDto>(`order-resolutions/${encodeURIComponent(id)}`, {
-      signal: options?.signal,
-    });
+    return this.client.request<AdminOrderResolutionDto>(
+      `order-resolutions/${encodeURIComponent(id)}`,
+      {
+        signal: options?.signal,
+      },
+    );
   }
 
   async updateOrderResolution(
@@ -679,7 +900,8 @@ export class LiveAdminDataProvider implements AdminDataProvider {
   }
   async getRevenueTimeline(
     range: import('@sumistore/contracts').OverviewTimelineRange,
-    queryOrOptions?: { channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' } | RequestOptions,
+    queryOrOptions?:
+      { channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN' } | RequestOptions,
     maybeOptions?: RequestOptions,
   ): Promise<import('@sumistore/contracts').OverviewTimeline> {
     const query = queryOrOptions && 'channel' in queryOrOptions ? queryOrOptions : undefined;
@@ -688,7 +910,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       : (queryOrOptions as RequestOptions | undefined);
     const sp = new URLSearchParams({ range });
     if (query?.channel) sp.set('channel', query.channel);
-    return this.client.request(`overview/revenue-timeline?${sp.toString()}`, { signal: options?.signal });
+    return this.client.request(`overview/revenue-timeline?${sp.toString()}`, {
+      signal: options?.signal,
+    });
   }
   async getOverview(
     query?: { from?: string; to?: string },
@@ -699,7 +923,9 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.to) sp.set('to', query.to);
     const q = sp.toString() ? `?${sp.toString()}` : '';
 
-    const dto = await this.client.request<AdminOverviewDto>(`overview${q}`, { signal: options?.signal });
+    const dto = await this.client.request<AdminOverviewDto>(`overview${q}`, {
+      signal: options?.signal,
+    });
     const counts = [
       dto.orders?.total,
       dto.orders?.paid,
@@ -755,7 +981,13 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       body: JSON.stringify(patch),
       signal: options?.signal,
     });
-    if (!settings?.values || typeof settings.values.salesMaintenance !== 'boolean' || typeof settings.values.catalogSyncIntervalSeconds !== 'number') throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
+    if (
+      !settings?.values ||
+      typeof settings.values.salesMaintenance !== 'boolean' ||
+      typeof settings.values.catalogSyncIntervalSeconds !== 'number' ||
+      typeof settings.values.botPollingEnabled !== 'boolean'
+    )
+      throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
     return settings;
   }
 
@@ -764,10 +996,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     return this.client.request<BotContentDto>('bot-content', { signal: options?.signal });
   }
 
-  async updateBotContent(
-    patch: BotContentPatch,
-    options?: RequestOptions,
-  ): Promise<BotContentDto> {
+  async updateBotContent(patch: BotContentPatch, options?: RequestOptions): Promise<BotContentDto> {
     return this.client.request<BotContentDto>('bot-content', {
       method: 'PATCH',
       body: JSON.stringify(patch),
@@ -775,10 +1004,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     });
   }
 
-  async resetBotContent(
-    reset: BotContentReset,
-    options?: RequestOptions,
-  ): Promise<BotContentDto> {
+  async resetBotContent(reset: BotContentReset, options?: RequestOptions): Promise<BotContentDto> {
     return this.client.request<BotContentDto>('bot-content/reset', {
       method: 'POST',
       body: JSON.stringify(reset),
@@ -790,14 +1016,16 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     preview: BotContentPreview,
     options?: RequestOptions,
   ): Promise<{ example: true; label: string; parseMode: 'plain_text'; text: string }> {
-    return this.client.request<{ example: true; label: string; parseMode: 'plain_text'; text: string }>(
-      'bot-content/preview',
-      {
-        method: 'POST',
-        body: JSON.stringify(preview),
-        signal: options?.signal,
-      },
-    );
+    return this.client.request<{
+      example: true;
+      label: string;
+      parseMode: 'plain_text';
+      text: string;
+    }>('bot-content/preview', {
+      method: 'POST',
+      body: JSON.stringify(preview),
+      signal: options?.signal,
+    });
   }
 
   async getBotCommands(options?: RequestOptions): Promise<BotCommandsDto> {

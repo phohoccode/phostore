@@ -256,6 +256,10 @@ export type AdminSettingsDto = {
 export type AdminSettingsPatch = {
   salesMaintenance: boolean;
   catalogSyncIntervalSeconds?: number;
+  /** Optional admin overrides. When absent, the server uses the env default. */
+  paymentEnabled?: boolean;
+  purchaseEnabled?: boolean;
+  botPollingEnabled?: boolean;
 };
 
 export type AdminRangeQuery = { from?: string; to?: string };

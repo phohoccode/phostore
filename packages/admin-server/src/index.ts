@@ -455,6 +455,25 @@ export class AdminServerClient {
       30000,
     );
   }
+  async setCanbosoSalesEnabled(
+    enabled: boolean,
+  ): Promise<import('@sumistore/contracts').CanbosoSalesControlDto> {
+    return this.setSupplierSalesEnabled('canboso', enabled) as Promise<
+      import('@sumistore/contracts').CanbosoSalesControlDto
+    >;
+  }
+  async setSupplierSalesEnabled(
+    supplierId: 'sumistore' | 'canboso',
+    enabled: boolean,
+  ): Promise<import('@sumistore/contracts').SupplierSalesControlDto> {
+    return this.request(
+      'POST',
+      `/admin/catalog/suppliers/${supplierId}/sales`,
+      undefined,
+      { action: enabled ? 'enable' : 'disable' },
+      30000,
+    );
+  }
   async getCatalogProducts(input: CatalogProductQuery = {}): Promise<CatalogProductPage> {
     return this.get(`/admin/catalog/products${queryString(input)}`);
   }
@@ -673,6 +692,9 @@ export class AdminServerClient {
       ![0, 300, 600, 900, 1800, 3600].includes(patch.catalogSyncIntervalSeconds)
     )
       throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
+    for (const value of [patch.paymentEnabled, patch.purchaseEnabled, patch.botPollingEnabled])
+      if (value !== undefined && typeof value !== 'boolean')
+        throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
     return this.request('PATCH', '/admin/settings', undefined, patch);
   }
 }

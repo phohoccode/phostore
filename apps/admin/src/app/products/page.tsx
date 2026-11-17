@@ -17,7 +17,10 @@ import {
   type CatalogSortOption,
 } from '@/lib/catalog-client';
 import { ChevronLeft, ChevronRight, Layers, ArrowLeft } from 'lucide-react';
-import { catalogProductsQueryCache } from '@/lib/query-cache';
+import {
+  catalogProductsQueryCache,
+  SUPPLIER_SALES_CHANGED_EVENT,
+} from '@/lib/query-cache';
 
 export default function CatalogProductsPage() {
   const router = useRouter();
@@ -187,6 +190,24 @@ export default function CatalogProductsPage() {
       abortControllerRef.current?.abort();
     };
   }, [loadProducts]);
+
+  // An admin switch may be changed in another tab. Drop the in-memory snapshot
+  // immediately so a disabled supplier cannot remain visible for the cache TTL.
+  useEffect(() => {
+    const refresh = () => {
+      catalogProductsQueryCache.delete(initialKey);
+      void loadProducts({ forceRefresh: true, background: true });
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === SUPPLIER_SALES_CHANGED_EVENT && event.newValue) refresh();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener(SUPPLIER_SALES_CHANGED_EVENT, refresh);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener(SUPPLIER_SALES_CHANGED_EVENT, refresh);
+    };
+  }, [initialKey, loadProducts]);
 
   useEffect(() => {
     const refresh = () => {

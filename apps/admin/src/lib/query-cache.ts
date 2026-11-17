@@ -90,3 +90,21 @@ export const customerPurchasesQueryCache = new MemoryQueryCache<any>(120_000, 30
 export const catalogProductsQueryCache = new MemoryQueryCache<any>(30_000, 30);
 export const checkoutPaymentCache = new MemoryQueryCache<any>(120_000, 20);
 
+/** Cross-tab signal for mutable supplier sales switches. */
+export const SUPPLIER_SALES_CHANGED_EVENT = 'phostore:supplier-sales-changed';
+
+export function broadcastSupplierSalesChanged(
+  supplierId: 'sumistore' | 'canboso',
+  enabled: boolean,
+): void {
+  if (typeof window === 'undefined') return;
+  const payload = JSON.stringify({ supplierId, enabled, changedAt: Date.now() });
+  try {
+    window.localStorage.setItem(SUPPLIER_SALES_CHANGED_EVENT, payload);
+  } catch {
+    // Private browsing or a storage policy must not turn a successful server
+    // mutation into a client-side error; the current tab event still refreshes.
+  }
+  window.dispatchEvent(new CustomEvent(SUPPLIER_SALES_CHANGED_EVENT, { detail: payload }));
+}
+

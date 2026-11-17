@@ -237,6 +237,9 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
           .number()
           .int()
           .refine((value) => [0, 300, 600, 900, 1800, 3600].includes(value)),
+        paymentEnabled: z.boolean().optional(),
+        purchaseEnabled: z.boolean().optional(),
+        botPollingEnabled: z.boolean().optional(),
       })
       .partial({ catalogSyncIntervalSeconds: true })
       .strict()
@@ -252,6 +255,15 @@ export function registerAdminReadRoutes(app: FastifyInstance, options: AdminRead
         ...(parsed.data.catalogSyncIntervalSeconds === undefined
           ? {}
           : { catalogSyncIntervalSeconds: parsed.data.catalogSyncIntervalSeconds }),
+        ...(parsed.data.paymentEnabled === undefined
+          ? {}
+          : { paymentEnabled: parsed.data.paymentEnabled }),
+        ...(parsed.data.purchaseEnabled === undefined
+          ? {}
+          : { purchaseEnabled: parsed.data.purchaseEnabled }),
+        ...(parsed.data.botPollingEnabled === undefined
+          ? {}
+          : { botPollingEnabled: parsed.data.botPollingEnabled }),
       };
       return {
         data: await options.updateSettings(patch, request.adminIdentity.subject),

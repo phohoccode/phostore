@@ -5,6 +5,7 @@ import {
   describeDatabase,
   writeRuntimeHealth,
   CustomerIdentityRepository,
+  readBooleanRuntimeSetting,
 } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
@@ -45,8 +46,23 @@ try {
     console.error(JSON.stringify({ service: 'worker', code: 'DB_UNAVAILABLE' })),
   );
   await pool.query('SELECT 1');
-  const live = env.PURCHASE_RUNTIME_MODE === 'live';
-  const fulfillment = await createFulfillmentRuntime(pool, env, catalogRuntime.supplierClient);
+  let purchaseRuntimeMode = env.PURCHASE_RUNTIME_MODE;
+  try {
+    const purchaseEnabled = await readBooleanRuntimeSetting(
+      pool,
+      'purchase_runtime_enabled',
+      env.PURCHASE_RUNTIME_MODE !== 'disabled',
+    );
+    if (!purchaseEnabled) purchaseRuntimeMode = 'disabled';
+  } catch {
+    purchaseRuntimeMode = env.PURCHASE_RUNTIME_MODE;
+  }
+  const live = purchaseRuntimeMode === 'live';
+  const fulfillment = await createFulfillmentRuntime(
+    pool,
+    { ...env, PURCHASE_RUNTIME_MODE: purchaseRuntimeMode },
+    catalogRuntime.supplierClient,
+  );
   const handlers = {
     ...(catalogRuntime.sync
       ? {

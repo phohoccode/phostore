@@ -20,6 +20,7 @@ export type AdminActionKey =
   | 'botCommandsSync'
   | 'botContentReset'
   | 'stockCheck'
+  | 'supplierSales'
   | 'manualReview'
   | 'retryDelivery'
   | 'resolutionReview'
@@ -193,6 +194,18 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
     return 'CanBoSo từ chối xác thực. Kiểm tra API Key và quyền truy cập trên máy chủ.';
   if (e.code === 'CANBOSO_SNAPSHOT_INVALID')
     return 'Snapshot CanBoSo không đúng hợp đồng dữ liệu.';
+  if (e.code === 'CANBOSO_PURCHASE_RUNTIME_DISABLED')
+    return 'Runtime mua CanBoSo chưa được bật trên server.';
+  if (e.code === 'CANBOSO_BALANCE_NOT_READY')
+    return 'Số dư CanBoSo chưa sẵn sàng; hệ thống chưa bật bán.';
+  if (e.code === 'CANBOSO_NO_ELIGIBLE_OFFERS')
+    return 'Chưa có offer CanBoSo đủ điều kiện để bật bán.';
+  if (e.code === 'SUMISTORE_PURCHASE_RUNTIME_DISABLED')
+    return 'Runtime mua SumiStore chưa được bật trên server.';
+  if (e.code === 'SUMISTORE_BALANCE_NOT_READY' || e.code === 'SUMISTORE_NO_ELIGIBLE_OFFERS')
+    return 'SumiStore chưa có dữ liệu đủ điều kiện để bật bán.';
+  if (e.code === 'SUPPLIER_SALES_CONTROL_UNAVAILABLE')
+    return 'Không thể kiểm tra công tắc bán nguồn hàng trên backend.';
   if (e.code === 'SUPPLIER_UNAUTHORIZED' || e.code === 'SUPPLIER_HTTP_403')
     return 'Nhà cung cấp từ chối truy cập. Hãy kiểm tra cấu hình kết nối và thử lại.';
   if (e.code === 'WALLET_REFRESH_RATE_LIMITED')
@@ -308,6 +321,7 @@ export function actionSuccess(
   if (action === 'productSave') return { title: 'Đã lưu sản phẩm', description: context };
   if (action === 'catalogSync') return { title: 'Đồng bộ danh mục hoàn tất', description: context };
   if (action === 'settingsSave') return { title: 'Đã lưu cấu hình' };
+  if (action === 'supplierSales') return { title: 'Đã cập nhật trạng thái nguồn hàng' };
   if (action === 'botContentSave') return { title: 'Đã lưu nội dung Bot', description: context };
   if (action === 'botCommandsSync')
     return { title: 'Đã đồng bộ lệnh Telegram', description: context };

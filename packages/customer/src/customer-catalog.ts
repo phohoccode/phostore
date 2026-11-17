@@ -10,7 +10,7 @@ import { CustomerPricingPolicy, equal, money, signedToken } from './customer-pri
 // P02 copies source text on initial sync. Only explicit admin text edits approve it for customers.
 export const titleApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title')`;
 export const descriptionApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description')`;
-export const safeProductSql = `SELECT s.id,s.version,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.supplier_product_id,p.cost_price_vnd,p.stock_qty,p.stock_status,p.supplier_active,p.synced_at,p.availability_status,p.availability_checked_at,p.category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN categories c ON c.id=p.category_id`;
+export const safeProductSql = `SELECT s.id,s.version,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.supplier_product_id,p.cost_price_vnd,p.stock_qty,p.stock_status,(p.supplier_active AND source_supplier.status='ENABLED') AS supplier_active,p.synced_at,p.availability_status,p.availability_checked_at,p.category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id JOIN suppliers source_supplier ON source_supplier.id='sumistore' LEFT JOIN categories c ON c.id=p.category_id`;
 const safeProductBody = safeProductSql.slice('SELECT '.length);
 
 export class CustomerCatalog {
@@ -36,6 +36,7 @@ export class CustomerCatalog {
         's.overrides_updated_at IS NOT NULL',
         titleApproved,
         'p.supplier_active=true',
+        "source_supplier.status='ENABLED'",
         `p.stock_status='IN_STOCK'`,
         'p.stock_qty IS NOT NULL',
         'p.stock_qty >= 1',
@@ -59,6 +60,7 @@ export class CustomerCatalog {
       `SELECT p.category_id AS id, c.name, COUNT(*)::int AS product_count
        FROM store_products s
        JOIN supplier_products p ON p.id=s.supplier_product_id
+       JOIN suppliers source_supplier ON source_supplier.id='sumistore'
        JOIN categories c ON c.id=p.category_id
        WHERE ${eligible.where}
        GROUP BY p.category_id,c.id,c.name

@@ -5,12 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ShoppingCart,
-  Zap,
   Check,
   Send,
   ArrowRight,
   PackageX,
-  PackageCheck,
   Plus,
   Minus,
 } from 'lucide-react';
@@ -259,9 +257,8 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
           className="w-full sm:flex-1 inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 text-sm font-bold text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
         >
-          <Zap className="h-4 w-4 shrink-0 fill-current" />
+          <ShoppingCart className="h-4 w-4 shrink-0 fill-current" />
           <span>{isSubmitting ? 'Đang chuyển hướng...' : 'Mua ngay'}</span>
-          <ArrowRight className="h-4 w-4 shrink-0" />
         </button>
       </div>
 

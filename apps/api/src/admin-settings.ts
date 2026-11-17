@@ -11,11 +11,24 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
     if (!pool) return { available: false, values: null, updatedAt: null };
     const rows = (
       await pool.query(
-        "SELECT key,value,updated_at FROM settings WHERE key IN ('sales_maintenance','catalog_sync_interval_seconds','catalog_sync_scheduler')",
+        "SELECT key,value,updated_at FROM settings WHERE key IN ('sales_maintenance','catalog_sync_interval_seconds','catalog_sync_scheduler','payment_runtime_enabled','purchase_runtime_enabled','bot_polling_enabled')",
       )
     ).rows;
     const maintenance = rows.find((row) => row.key === 'sales_maintenance');
     const interval = rows.find((row) => row.key === 'catalog_sync_interval_seconds');
+    const paymentOverride = rows.find((row) => row.key === 'payment_runtime_enabled');
+    const purchaseOverride = rows.find((row) => row.key === 'purchase_runtime_enabled');
+    const pollingOverride = rows.find((row) => row.key === 'bot_polling_enabled');
+    const override = (row: typeof paymentOverride) =>
+      row?.value &&
+      typeof row.value === 'object' &&
+      'enabled' in row.value &&
+      typeof row.value.enabled === 'boolean'
+        ? row.value.enabled
+        : undefined;
+    const paymentEnabled = override(paymentOverride) ?? env.PAYMENT_RUNTIME_MODE !== 'disabled';
+    const purchaseEnabled = override(purchaseOverride) ?? env.PURCHASE_RUNTIME_MODE !== 'disabled';
+    const botPollingEnabled = override(pollingOverride) ?? env.BOT_POLLING_ENABLED;
     const seconds =
       interval &&
       interval.value &&
@@ -49,22 +62,20 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
       values: {
         integrationMode: env.INTEGRATION_MODE,
         salesMaintenance: maintenance ? Boolean(maintenance.value.enabled) : env.SALES_MAINTENANCE,
-        paymentRuntimeMode: env.PAYMENT_RUNTIME_MODE,
-        purchaseRuntimeMode: env.PURCHASE_RUNTIME_MODE,
-        botPollingEnabled: env.BOT_POLLING_ENABLED,
+        paymentRuntimeMode: paymentEnabled ? env.PAYMENT_RUNTIME_MODE : 'disabled',
+        purchaseRuntimeMode: purchaseEnabled ? env.PURCHASE_RUNTIME_MODE : 'disabled',
+        botPollingEnabled,
         catalogSyncIntervalSeconds: seconds,
         supplierDataMaxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
         catalogScheduler: scheduler,
       },
-      updatedAt:
-        interval || maintenance
-          ? new Date(
-              Math.max(
-                interval ? new Date(interval.updated_at).getTime() : 0,
-                maintenance ? new Date(maintenance.updated_at).getTime() : 0,
-              ),
-            ).toISOString()
-          : null,
+      updatedAt: rows.length
+        ? new Date(
+            Math.max(
+              ...rows.map((row) => new Date(row.updated_at).getTime()).filter(Number.isFinite),
+            ),
+          ).toISOString()
+        : null,
     };
   }
   async function update(patch: AdminSettingsPatch, subject: string): Promise<AdminSettingsDto> {
@@ -93,6 +104,17 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
           "INSERT INTO settings(key,value,updated_by) VALUES('catalog_sync_interval_seconds',jsonb_build_object('seconds',$1::integer),$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()",
           [patch.catalogSyncIntervalSeconds, actor.id],
         );
+      for (const [key, value] of [
+        ['payment_runtime_enabled', patch.paymentEnabled],
+        ['purchase_runtime_enabled', patch.purchaseEnabled],
+        ['bot_polling_enabled', patch.botPollingEnabled],
+      ] as const) {
+        if (value !== undefined)
+          await client.query(
+            "INSERT INTO settings(key,value,updated_by) VALUES($1,jsonb_build_object('enabled',$2::boolean),$3) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_by=excluded.updated_by,updated_at=now()",
+            [key, value, actor.id],
+          );
+      }
       await client.query(
         "INSERT INTO audit_logs(admin_user_id,actor_subject,action,aggregate_type,metadata) VALUES($1,$2,'ADMIN_SETTINGS_UPDATED','settings',$3::jsonb)",
         [
@@ -103,6 +125,13 @@ export function createAdminSettingsStore(pool: Pool | undefined, env: AppEnv) {
             ...(patch.catalogSyncIntervalSeconds === undefined
               ? {}
               : { catalogSyncIntervalSeconds: patch.catalogSyncIntervalSeconds }),
+            ...(patch.paymentEnabled === undefined ? {} : { paymentEnabled: patch.paymentEnabled }),
+            ...(patch.purchaseEnabled === undefined
+              ? {}
+              : { purchaseEnabled: patch.purchaseEnabled }),
+            ...(patch.botPollingEnabled === undefined
+              ? {}
+              : { botPollingEnabled: patch.botPollingEnabled }),
           }),
         ],
       );

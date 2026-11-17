@@ -8,6 +8,8 @@ import {
   CatalogSync,
   CanbosoReadService,
   SupplierReadError,
+  CanbosoSalesControl,
+  SupplierSalesControl,
 } from '@sumistore/catalog';
 import { SupplierRegistry } from '@sumistore/sumistore';
 import { createApi } from './server.js';
@@ -156,6 +158,58 @@ test('catalog source routes enforce auth, validate requests and dispatch the sel
     assert.equal(sumi.json().data.supplierId, 'sumistore');
     assert.equal(refreshCalls, 2);
     assert.equal((await db.pool.query('SELECT count(*)::int n FROM payment_intents')).rows[0].n, 0);
+  } finally {
+    await app.close();
+    await db.close();
+  }
+});
+
+test('CanBoSo sales route performs one authenticated activation action', async () => {
+  const db = await isolatedTestDatabase();
+  const repository = new CatalogRepository(db.pool, {
+    minMarginBps: 1000,
+    maxAgeSeconds: 3600,
+    lowBalanceVnd: 10000,
+  });
+  const offer = (
+    await db.pool.query(
+      `INSERT INTO supplier_offers(supplier_id,external_product_id,enabled,title,product_type,
+        price_amount,price_currency,stock_count,stock_status,metadata,last_synced_at)
+       VALUES('canboso','route-ready',false,'Ready','account',10000,'VND',3,'IN_STOCK','{}',now())
+       RETURNING id`,
+    )
+  ).rows[0]!.id;
+  await db.pool.query(
+    "INSERT INTO store_products(supplier_offer_id,display_name,sale_price_vnd,sellable) VALUES($1,'Ready',15000,true)",
+    [offer],
+  );
+  const read = {
+    isConfigured: true,
+    refresh: async (endpoint: string) =>
+      endpoint === 'balance'
+        ? { data: { money: { currency: 'VND', amount: '100000' } } }
+        : { data: { items: [], total: 0, page: 1, limit: 50 } },
+  } as any;
+  const sales = new CanbosoSalesControl(db.pool, read, true);
+  const supplierSales = new SupplierSalesControl(db.pool, sales, true, async () => 100000);
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    catalog: { repository, supplierSales },
+    verifyAdmin: async () => ({ subject: 'route-owner', role: 'owner' }),
+  });
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/admin/catalog/suppliers/canboso/sales',
+      payload: { action: 'enable' },
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json().data.enabled, true);
+    assert.equal(
+      (await db.pool.query('SELECT enabled FROM supplier_offers WHERE id=$1', [offer])).rows[0]!
+        .enabled,
+      true,
+    );
   } finally {
     await app.close();
     await db.close();

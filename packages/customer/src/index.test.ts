@@ -214,6 +214,19 @@ test('null price/cost/stock, stale, disabled, depleted, low margin and cost revi
     }
   }
 });
+
+test('supplier sales switch blocks customer checkout even when the synced product remains active', async () => {
+  const { shop } = await product();
+  const token = (await repo.products(null, 1)).items[0]!.id;
+  await db.pool.query("UPDATE suppliers SET status='DISABLED' WHERE id='sumistore'");
+  try {
+    assert.equal((await repo.products(null, 1)).total, 0);
+    assert.equal((await repo.checkoutSnapshot(token, false)), null);
+  } finally {
+    await db.pool.query("UPDATE suppliers SET status='ENABLED' WHERE id='sumistore'");
+  }
+});
+
 test('stable bounded pagination traverses all products and rejects invalid category/page', async () => {
   for (let i = 0; i < 8; i++) await product(true, i);
   const cat = (await repo.categories())[0]!.id;
