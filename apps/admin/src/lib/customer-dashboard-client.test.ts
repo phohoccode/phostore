@@ -11,7 +11,7 @@ import {
   fetchCustomerOrderDetail,
   fetchCustomerOrderDelivery,
   fetchCustomerConnections,
-  downloadCustomerOrderZip,
+  downloadCustomerOrderArtifact,
   CustomerDashboardError,
 } from './customer-dashboard-client';
 
@@ -147,7 +147,7 @@ test('fetchCustomerOverview extracts overview stats correctly', async () => {
   }
 });
 
-test('downloadCustomerOrderZip enforces CSRF header and extracts filename', async () => {
+test('downloadCustomerOrderArtifact enforces CSRF header and extracts filename', async () => {
   const originalFetch = global.fetch;
   let sentHeaders: Record<string, string> = {};
 
@@ -163,7 +163,7 @@ test('downloadCustomerOrderZip enforces CSRF header and extracts filename', asyn
   };
 
   try {
-    const result = await downloadCustomerOrderZip('PHO-5678', 'valid-csrf-token-123');
+    const result = await downloadCustomerOrderArtifact('PHO-5678', 'valid-csrf-token-123');
     assert.equal(sentHeaders['x-csrf-token'], 'valid-csrf-token-123');
     assert.equal(result.filename, 'PhoStore_PHO-5678_Credentials.zip');
     assert.ok(result.blob.size > 0);
@@ -172,7 +172,7 @@ test('downloadCustomerOrderZip enforces CSRF header and extracts filename', asyn
   }
 });
 
-test('downloadCustomerOrderZip throws CustomerDashboardError on HTTP failure', async () => {
+test('downloadCustomerOrderArtifact throws CustomerDashboardError on HTTP failure', async () => {
   const originalFetch = global.fetch;
   global.fetch = async () => {
     return new Response(
@@ -186,7 +186,7 @@ test('downloadCustomerOrderZip throws CustomerDashboardError on HTTP failure', a
   try {
     await assert.rejects(
       async () => {
-        await downloadCustomerOrderZip('PHO-9999', 'token');
+        await downloadCustomerOrderArtifact('PHO-9999', 'token');
       },
       (err: unknown) => {
         return (

@@ -250,10 +250,11 @@ export async function fetchCustomerConnections(): Promise<CustomerConnectionsDat
   return requestCustomerBff<CustomerConnectionsData>('/api/customer/connections');
 }
 
-/**
- * Tải xuống gói bàn giao ZIP được bảo vệ bởi CSRF
- */
-export async function downloadCustomerOrderZip(
+/** @deprecated Use downloadCustomerOrderArtifact. */
+export const downloadCustomerOrderZip = downloadCustomerOrderArtifact;
+
+/** Download the original artifact or an explicitly requested ZIP with CSRF protection. */
+export async function downloadCustomerOrderArtifact(
   publicCode: string,
   providedCsrfToken?: string | null,
   options?: { forceZip?: boolean },

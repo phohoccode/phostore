@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { unzipSync } from 'fflate';
 import { buildCustomerArtifact, planArtifactDelivery, attachmentDisposition, type DeliverySnapshot } from './zip-delivery.js';
 import { TelegramPrivateTransport, TELEGRAM_DOCUMENT_MAX_BYTES } from './delivery.js';
-import { safeEntitlement, parseEntitlement } from '@sumistore/sumistore';
+import { safeEntitlement, parseEntitlement, MAX_ENTITLEMENT_BYTES } from '@sumistore/sumistore';
 
 const order: DeliverySnapshot = { public_code: 'SSFILETEST', product_title_snapshot: 'File', quantity: 1,
   total_snapshot_vnd: 1000, created_at: '2026-01-01', delivery_metadata_snapshot: {} };
@@ -12,7 +12,7 @@ const file = (name: string, mime: string, data = Buffer.from([0, 1, 255, 10])) =
 });
 
 test('single file preserves bytes/name, unfamiliar MIME falls back, ZIP can be explicitly requested', () => {
-  for (const [name, mime] of [['report.csv', 'text/csv'], ['report.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], ['data.custom', 'application/x-custom']]) {
+  for (const [name, mime] of [['document.pdf', 'application/pdf'], ['image.png', 'image/png'], ['image.jpg', 'image/jpeg'], ['report.csv', 'text/csv'], ['report.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'], ['data.custom', 'application/x-custom']]) {
     const payload = [file(name!, mime!)];
     const artifact = buildCustomerArtifact(order, payload);
     assert.equal(artifact.filename, name);
@@ -24,6 +24,20 @@ test('single file preserves bytes/name, unfamiliar MIME falls back, ZIP can be e
     assert.equal(Object.keys(unzipSync(zip.content)).length, 2);
   }
   assert.equal(buildCustomerArtifact({ ...order, quantity: 2 }, [file('a.bin', 'application/octet-stream'), file('b.bin', 'application/octet-stream')]).mimeType, 'application/zip');
+});
+
+test('supplier file boundary and aggregate ZIP limit are enforced without truncation', () => {
+  for (const size of [MAX_ENTITLEMENT_BYTES - 1, MAX_ENTITLEMENT_BYTES]) {
+    const bytes = Buffer.alloc(size, 0xa5);
+    const artifact = buildCustomerArtifact(order, [file('limit.bin', 'application/octet-stream', bytes)]);
+    assert.deepEqual(Buffer.from(artifact.content), bytes);
+  }
+  assert.throws(() => buildCustomerArtifact(order, [file('over.bin', 'application/octet-stream', Buffer.alloc(MAX_ENTITLEMENT_BYTES + 1))]));
+  const files = Array.from({ length: 16 }, (_, i) =>
+    file(`part_${i}.bin`, 'application/octet-stream', Buffer.alloc(MAX_ENTITLEMENT_BYTES, i)));
+  const zip = buildCustomerArtifact({ ...order, quantity: 15 }, files.slice(0, 15));
+  assert.equal(zip.mimeType, 'application/zip');
+  assert.throws(() => buildCustomerArtifact({ ...order, quantity: 16 }, files), /ZIP_TOO_LARGE/);
 });
 
 test('metadata validation blocks traversal/header injection and retains Unicode names', () => {

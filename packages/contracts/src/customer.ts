@@ -94,6 +94,8 @@ export type CustomerOrderWebView = {
   usageGuide: string | null;
   warranty: string | null;
   deliveryFormat: 'P08' | 'ZIP_V1';
+  artifactAvailable?: boolean;
+  /** @deprecated Use artifactAvailable; retained for older clients. */
   zipAvailable: boolean;
   supportText: string;
   resolutionState: import('./admin.js').OrderResolutionState;

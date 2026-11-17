@@ -18,7 +18,7 @@ import {
   fetchCustomerSession,
   redeemCustomerLink,
   fetchCustomerLinkOrderDetail,
-  downloadCustomerLinkZip,
+  downloadCustomerLinkArtifact,
 } from './customer/client';
 
 test('Bot link redeem, detail and ZIP keep their grant when an unrelated web login coexists', async (t) => {
@@ -238,9 +238,10 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
     const detail = await fetchCustomerLinkOrderDetail(publicCode);
     assert.equal(detail.status, 'DELIVERED');
     assert.equal(detail.zipAvailable, true);
+    assert.equal(detail.artifactAvailable, detail.zipAvailable);
     assert.ok(!JSON.stringify(detail).includes(payload));
     assert.equal((await fetchCustomerLinkOrderDetail(publicCode)).publicCode, publicCode); // reload
-    const zip = await downloadCustomerLinkZip(publicCode, csrf);
+    const zip = await downloadCustomerLinkArtifact(publicCode, csrf);
     assert.equal(zip.filename, `SumiStore_${publicCode}.zip`);
     assert.deepEqual(
       Array.from(new Uint8Array(await zip.blob.arrayBuffer()).slice(0, 4)),
@@ -276,14 +277,14 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
   const errorStatus = (status: number) => (error: unknown) =>
     error instanceof CustomerApiError && error.status === status;
   await assert.rejects(fetchCustomerLinkOrderDetail('SSUNGRANTED'), errorStatus(404));
-  await assert.rejects(downloadCustomerLinkZip('SSUNGRANTED', csrf), errorStatus(404));
+  await assert.rejects(downloadCustomerLinkArtifact('SSUNGRANTED', csrf), errorStatus(404));
   await db.pool.query(
     `INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd)
      VALUES('SSWEBONLY',$1,1,1000)`,
     [webSession.customerId],
   );
   await assert.rejects(fetchCustomerLinkOrderDetail('SSWEBONLY'), errorStatus(404));
-  await assert.rejects(downloadCustomerLinkZip(publicCode, 'incorrect-csrf'), errorStatus(403));
+  await assert.rejects(downloadCustomerLinkArtifact(publicCode, 'incorrect-csrf'), errorStatus(403));
   const params = { publicCode };
   const downloadPath = `/api/customer/link-orders/${publicCode}/download`;
   const crossOrigin = request(downloadPath, {
@@ -338,7 +339,7 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
   assert.equal((await redeem(stolen)).status, 410);
   await db.pool.query('UPDATE customer_web_sessions SET revoked_at=now()');
   await assert.rejects(fetchCustomerLinkOrderDetail(publicCode), errorStatus(401));
-  await assert.rejects(downloadCustomerLinkZip(publicCode, csrf), errorStatus(401));
+  await assert.rejects(downloadCustomerLinkArtifact(publicCode, csrf), errorStatus(401));
   // Expired links remain expired; a new Bot link can establish a fresh grant.
   const freshLinks = await access.issueLinks('101', [publicCode]);
   const freshToken = new URL(freshLinks[publicCode]).hash.slice('#token='.length);

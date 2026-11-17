@@ -61,7 +61,7 @@ export function customerFrontendOrigin(
 }
 type Row = QueryResultRow;
 const acknowledgedDeliveryPartSql = `(o.sales_channel='WEBSITE' AND p.message_id ~ '^WEB:[a-f0-9-]+:[1-9][0-9]*$') OR (o.sales_channel<>'WEBSITE' AND p.message_id ~ '^[1-9][0-9]*$')`;
-const eligibleZipSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE'
+const eligibleArtifactSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE'
  AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot AND f.state='DELIVERED'
  AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
  AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR NOT (${acknowledgedDeliveryPartSql}))))`;
@@ -250,7 +250,7 @@ export class CustomerOrderAccess {
     if (!session) throw new CustomerAccessError('UNAUTHORIZED', 401);
     const row = (
       await c.query(
-        `SELECT o.*,(${eligibleZipSql}) AS zip_available FROM orders o JOIN customers u ON u.id=o.customer_id JOIN customer_order_grants g ON g.order_id=o.id
+        `SELECT o.*,(${eligibleArtifactSql}) AS artifact_available FROM orders o JOIN customers u ON u.id=o.customer_id JOIN customer_order_grants g ON g.order_id=o.id
       WHERE o.public_code=$1 AND g.session_hash=$2 AND o.customer_id=$3 AND o.owner_telegram_snapshot=$4 AND u.telegram_user_id=$4 FOR SHARE OF o`,
         [code, session.session_hash, session.customer_id, session.owner_telegram],
       )
@@ -302,7 +302,8 @@ export class CustomerOrderAccess {
         usageGuide: text('instructions'),
         warranty: text('warranty'),
         deliveryFormat: r.delivery_format,
-        zipAvailable: Boolean(r.zip_available),
+        artifactAvailable: Boolean(r.artifact_available),
+        zipAvailable: Boolean(r.artifact_available),
         supportText: this.supportText,
         resolutionState: resolution.state,
         refundStatus: resolution.refund_status ?? null,
@@ -359,7 +360,7 @@ export class CustomerOrderAccess {
     return this.tx(async (c) => {
       const r = (
         await c.query(
-          `SELECT o.*,(${eligibleZipSql}) AS zip_available
+          `SELECT o.*,(${eligibleArtifactSql}) AS artifact_available
            FROM orders o
            WHERE o.public_code=$1 AND o.customer_id=$2::uuid
            FOR SHARE OF o`,
@@ -379,7 +380,7 @@ export class CustomerOrderAccess {
     if (r.fulfillment_state === 'DELIVERY_UNCERTAIN')
       throw new CustomerAccessError('DELIVERY_UNCERTAIN', 409);
     if (r.fulfillment_state !== 'DELIVERED') throw new CustomerAccessError('NOT_DELIVERED', 409);
-    if (!r.zip_available) throw new CustomerAccessError('ZIP_UNAVAILABLE', 409);
+    if (!r.artifact_available) throw new CustomerAccessError('ZIP_UNAVAILABLE', 409);
     const f = (
       await c.query(
         'SELECT * FROM fulfillments WHERE order_id=$1 AND owner_telegram_snapshot IS NOT DISTINCT FROM $2 FOR SHARE',

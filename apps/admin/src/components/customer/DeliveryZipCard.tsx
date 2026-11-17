@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Archive, Download, Loader2, AlertCircle, ShieldCheck, Clock } from 'lucide-react';
 import { CustomerOrderWebView } from '@sumistore/contracts';
-import { downloadCustomerLinkZip, fetchCustomerSession, triggerFileDownload, CustomerApiError } from '@/lib/customer/client';
+import { downloadCustomerLinkArtifact, fetchCustomerSession, triggerFileDownload, CustomerApiError } from '@/lib/customer/client';
 import { CUSTOMER_ERROR_MESSAGES } from '@/lib/customer/formatters';
 
 interface DeliveryZipCardProps {
@@ -17,7 +17,8 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
   const isDelivered = order.status === 'DELIVERED';
-  const canDownload = isDelivered && order.zipAvailable;
+  const artifactAvailable = order.artifactAvailable ?? order.zipAvailable;
+  const canDownload = isDelivered && artifactAvailable;
 
   const handleDownload = async () => {
     if (!canDownload || downloading) return;
@@ -30,7 +31,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
         token = onRefreshSession ? await onRefreshSession() : await fetchCustomerSession();
       }
 
-      const { blob, filename } = await downloadCustomerLinkZip(order.publicCode, token);
+      const { blob, filename } = await downloadCustomerLinkArtifact(order.publicCode, token);
       triggerFileDownload(blob, filename);
     } catch (err: unknown) {
       if (err instanceof CustomerApiError) {
@@ -71,7 +72,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
   }
 
   // Case 3: PAID or PROCESSING (Not yet delivered)
-  if (!isDelivered || !order.zipAvailable) {
+  if (!isDelivered || !artifactAvailable) {
     return (
       <div className="border-l-4 border-amber-400 bg-amber-50/50 p-4 space-y-2">
         <div className="flex items-start gap-3">

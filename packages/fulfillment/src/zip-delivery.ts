@@ -15,6 +15,26 @@ export function attachmentDisposition(filename: string): string {
 
 /** Only explicit file entitlements become direct downloads; accounts remain bundled. */
 export function buildCustomerArtifact(order: DeliverySnapshot, payload: unknown, forceZip = false) {
+  try {
+    const document = buildArtifact(order, payload, forceZip);
+    console.info(JSON.stringify({
+      service: 'fulfillment', event: 'customer.artifact.built',
+      bytes: document.content.byteLength,
+      format: !forceZip && Array.isArray(payload) && payload.length === 1 && parseEntitlement(payload[0]).kind === 'file'
+        ? 'DIRECT' : 'ZIP',
+      forceZip, binaryFallback: document.mimeType === 'application/octet-stream',
+    }));
+    return document;
+  } catch (error) {
+    // Never include supplier payloads, filenames, URLs or raw error messages in logs.
+    const reason = error instanceof Error && ['ZIP_TOO_LARGE', 'DOWNLOAD_TOO_LARGE'].includes(error.message)
+      ? 'SIZE_LIMIT' : 'INVALID_ARTIFACT';
+    console.warn(JSON.stringify({ service: 'fulfillment', event: 'customer.artifact.failed', reason, forceZip }));
+    throw error;
+  }
+}
+
+function buildArtifact(order: DeliverySnapshot, payload: unknown, forceZip: boolean) {
   planZipDelivery(order, payload, false);
   if (!forceZip && Array.isArray(payload) && payload.length === 1) {
     const parsed = parseEntitlement(payload[0]);

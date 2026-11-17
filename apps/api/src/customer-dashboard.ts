@@ -17,7 +17,7 @@ type CustomerPool = Pick<Pool, 'query' | 'connect'>;
 
 const PROVIDERS = ['SUPABASE', 'GOOGLE', 'TELEGRAM_OIDC', 'TELEGRAM_BOT'] as const;
 const acknowledgedDeliveryPartSql = `(o.sales_channel='WEBSITE' AND p.message_id ~ '^WEB:[a-f0-9-]+:[1-9][0-9]*$') OR (o.sales_channel<>'WEBSITE' AND p.message_id ~ '^[1-9][0-9]*$')`;
-const eligibleZipSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE'
+const eligibleArtifactSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE'
  AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot AND f.state='DELIVERED'
  AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
  AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR NOT (${acknowledgedDeliveryPartSql}))))`;
@@ -385,6 +385,7 @@ export function createCustomerDashboard(
           row.cancellation_reason == null ? null : String(row.cancellation_reason),
         payment,
         deliveryFormat: row.delivery_format == null ? 'P08' : String(row.delivery_format),
+        artifactAvailable: false,
         zipAvailable: false,
         supportText: 'Nếu cần hỗ trợ, vui lòng liên hệ Telegram của cửa hàng.',
         resolutionState: 'NONE' as const,
@@ -415,7 +416,7 @@ export function createCustomerDashboard(
                 AND f.state='DELIVERED'
                 AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
                 AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR NOT (${acknowledgedDeliveryPartSql}))))
-             ) AS zip_available
+             ) AS artifact_available
            FROM orders o WHERE o.customer_id=$1::uuid AND ${ref}`,
           values,
         )
@@ -426,7 +427,7 @@ export function createCustomerDashboard(
       const fulfillment = String(row.fulfillment_state ?? '');
       const refund = String(row.refund_state ?? 'NONE');
       const access =
-        row.zip_available === true
+        row.artifact_available === true
           ? 'AVAILABLE'
           : refund !== 'NONE' ||
               ['PAYMENT_RECONCILING', 'PAYMENT_MISMATCH'].includes(payment) ||
@@ -446,13 +447,13 @@ export function createCustomerDashboard(
         deliveryFormat: String(row.delivery_format),
         access,
         download:
-          row.zip_available === true
+          row.artifact_available === true
             ? {
                 method: 'POST',
                 endpoint: `/api/customer/orders/${encodeURIComponent(String(row.public_code))}/download`,
               }
             : null,
-        reason: row.zip_available === true ? null : 'DELIVERY_NOT_ELIGIBLE',
+        reason: row.artifact_available === true ? null : 'DELIVERY_NOT_ELIGIBLE',
       };
     },
 
@@ -464,7 +465,7 @@ export function createCustomerDashboard(
         await client.query('BEGIN');
         const row = (
           await client.query(
-            `SELECT o.*,(${eligibleZipSql}) AS zip_available
+            `SELECT o.*,(${eligibleArtifactSql}) AS artifact_available
              FROM orders o WHERE o.customer_id=$1::uuid AND ${ref}
              FOR SHARE OF o`,
             values,
@@ -476,7 +477,7 @@ export function createCustomerDashboard(
         }
         if (row.fulfillment_state === 'DELIVERY_UNCERTAIN')
           throw new CustomerDashboardError('CUSTOMER_DELIVERY_REVIEW');
-        if (row.zip_available !== true)
+        if (row.artifact_available !== true)
           throw new CustomerDashboardError('CUSTOMER_ARTIFACT_UNAVAILABLE');
         const fulfillment = (
           await client.query(

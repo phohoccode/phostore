@@ -140,7 +140,10 @@ export async function fetchCustomerLinkOrderDetail(publicCode: string): Promise<
 /**
  * Download authenticated ZIP file directly into browser blob without persistence
  */
-export async function downloadCustomerLinkZip(
+/** @deprecated Use downloadCustomerLinkArtifact. */
+export const downloadCustomerLinkZip = downloadCustomerLinkArtifact;
+
+export async function downloadCustomerLinkArtifact(
   publicCode: string,
   csrfToken: string,
   options?: { forceZip?: boolean },
