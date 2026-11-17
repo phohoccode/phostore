@@ -1,0 +1,110 @@
+import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { z } from 'zod';
+import { PaymentError, parsePurchaseInputs, websiteCheckoutOwner } from '@sumistore/payments';
+import type { ApiOptions } from './server.js';
+import {
+  publicCheckoutBody,
+  websiteCartQuoteBody,
+  requireWebsiteCustomer,
+} from './server-shared.js';
+export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions) {
+  app.post('/checkout/quote', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!options.payments?.publicWebsiteCheckoutEnabled)
+      return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
+    const identity = await requireWebsiteCustomer(options, request, reply);
+    if (!identity) return reply;
+    const parsed = websiteCartQuoteBody.safeParse(request.body);
+    if (!parsed.success || !identity)
+      return reply.code(parsed.success ? 401 : 400).send({
+        error: { code: parsed.success ? 'CUSTOMER_AUTH_REQUIRED' : 'INVALID_CART' },
+        requestId: request.id,
+      });
+    try {
+      const items = parsed.data.items.map((item) => {
+        const purchaseInputs = parsePurchaseInputs(item.purchaseInputs);
+        return purchaseInputs
+          ? {
+              productId: item.productId.replace(/^product-/, ''),
+              quantity: item.quantity,
+              purchaseInputs,
+            }
+          : { productId: item.productId.replace(/^product-/, ''), quantity: item.quantity };
+      });
+      return {
+        data: await options.payments.websiteQuote(identity.customerId, items),
+        requestId: request.id,
+      };
+    } catch (error) {
+      if (error instanceof PaymentError)
+        return reply
+          .code(error.statusCode)
+          .send({ error: { code: error.code }, requestId: request.id });
+      return reply
+        .code(503)
+        .send({ error: { code: 'CHECKOUT_UNAVAILABLE' }, requestId: request.id });
+    }
+  });
+  app.post('/checkout', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!options.payments?.publicWebsiteCheckoutEnabled)
+      return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
+    const parsed = publicCheckoutBody.safeParse(request.body);
+    if (!parsed.success)
+      return reply.code(400).send({ error: 'invalid_checkout_request', requestId: request.id });
+    const identity = await requireWebsiteCustomer(options, request, reply);
+    if (!identity) return reply;
+    const key = parsed.data.idempotencyKey ?? parsed.data.checkoutKey!;
+    try {
+      const data = parsed.data.productId
+        ? await options.payments.websiteCheckout(
+            identity.customerId,
+            parsed.data.productId.replace(/^product-/i, ''),
+            key,
+            parsed.data.quantity,
+            parsed.data.quoteToken,
+            parsePurchaseInputs(parsed.data.purchaseInputs),
+          )
+        : await options.payments.checkout(
+            parsed.data.productToken!,
+            websiteCheckoutOwner(identity.customerId),
+            key,
+            parsed.data.quantity,
+            undefined,
+            identity.customerId,
+            undefined,
+            parsePurchaseInputs(parsed.data.purchaseInputs),
+          );
+      return {
+        data,
+        requestId: request.id,
+      };
+    } catch (error) {
+      if (error instanceof PaymentError)
+        return reply.code(error.statusCode).send({ error: error.code, requestId: request.id });
+      return reply.code(503).send({ error: 'checkout_unavailable', requestId: request.id });
+    }
+  });
+  app.get('/checkout/:token', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!options.payments?.publicWebsiteCheckoutEnabled)
+      return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
+    const parsed = z
+      .object({ token: z.string().regex(/^[A-Za-z0-9_-]{24}$/) })
+      .safeParse(request.params);
+    if (!parsed.success)
+      return reply.code(400).send({ error: 'invalid_checkout_token', requestId: request.id });
+    const identity = await requireWebsiteCustomer(options, request, reply);
+    if (!identity) return reply;
+    try {
+      return {
+        data: await options.payments.websiteStatusForCustomer(
+          parsed.data.token,
+          identity.customerId,
+        ),
+        requestId: request.id,
+      };
+    } catch (error) {
+      if (error instanceof PaymentError)
+        return reply.code(error.statusCode).send({ error: error.code, requestId: request.id });
+      return reply.code(503).send({ error: 'checkout_unavailable', requestId: request.id });
+    }
+  });
+}
