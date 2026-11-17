@@ -1,4 +1,5 @@
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
+import { reconcileStock } from './stock-reconciliation.js';
 import {
   catalogPublishReasonCodes,
   type PublicCatalogCategory,
@@ -73,11 +74,6 @@ const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s
 const descriptionApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description'))`;
 const sourceJoin = `LEFT JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN LATERAL (SELECT o.*,sp.status AS supplier_status,pc.enabled AS purchase_control_enabled FROM supplier_offers o JOIN suppliers sp ON sp.id=o.supplier_id LEFT JOIN canboso_purchase_control pc ON pc.singleton WHERE o.id=s.supplier_offer_id AND o.supplier_id='canboso' LIMIT 1) so ON true`;
 const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,COALESCE(p.supplier_product_id,so.external_product_id) AS supplier_product_id,COALESCE(p.name,so.title) AS supplier_name,COALESCE(p.description,so.description) AS supplier_description,COALESCE(p.cost_price_vnd,CASE WHEN so.price_currency='VND' AND so.price_amount=trunc(so.price_amount) AND so.price_amount BETWEEN 0 AND 9007199254740991 THEN so.price_amount::bigint END) AS cost_price_vnd,COALESCE(p.stock_qty,so.stock_count) AS stock_qty,COALESCE(p.stock_status,so.stock_status,'UNKNOWN') AS stock_status,COALESCE(p.supplier_active,(so.enabled AND so.supplier_status='ENABLED' AND COALESCE(so.purchase_control_enabled,false))) AS supplier_active,COALESCE(p.synced_at,so.last_synced_at) AS synced_at, p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name,COALESCE(so.supplier_id,'sumistore') AS supplier_id,so.product_type,so.metadata->'purchaseRequirements' AS purchase_requirements FROM store_products s ${sourceJoin} LEFT JOIN categories c ON c.id=p.category_id`;
-function safeStockQuantity(value: unknown): number | null {
-  if (value == null) return null;
-  const quantity = Number(value);
-  return Number.isSafeInteger(quantity) && quantity >= 0 ? quantity : null;
-}
 function safeMoney(value: unknown): number | null {
   if (value == null) return null;
   const number = Number(value);
@@ -306,89 +302,9 @@ export class CatalogRepository {
     };
   }
   private publicRow(r: Row): PublicCatalogProduct {
-    const now = new Date(r.evaluated_at).getTime();
-    const syncedAt = new Date(r.synced_at).getTime();
-    const supplierFresh = now >= syncedAt && now - syncedAt <= this.policy.maxAgeSeconds * 1000;
-    const checkedAt = r.availability_checked_at
-      ? new Date(r.availability_checked_at).getTime()
-      : null;
-    const preflightCurrent = checkedAt !== null && checkedAt >= syncedAt;
-    const preflightFresh = preflightCurrent && checkedAt <= now && now - checkedAt <= 45_000;
-    const preflightStatus =
-      r.availability_status === 'AVAILABLE' ||
-      r.availability_status === 'OUT_OF_STOCK' ||
-      r.availability_status === 'UNKNOWN'
-        ? r.availability_status
-        : 'UNKNOWN';
-    // Never let a positive preflight result advertise stock after the latest
-    // catalog snapshot reports zero stock. The admin inventory view and the
-    // public storefront must share this conservative sellability decision.
-    const catalogOutOfStock =
-      r.stock_status === 'OUT_OF_STOCK' ||
-      (r.stock_qty !== null && r.stock_qty !== undefined && Number(r.stock_qty) <= 0);
-    const catalogStockQuantity = safeStockQuantity(r.stock_qty);
-    const preflightStockQuantity = safeStockQuantity(r.availability_stock_qty);
-    let availability: PublicCatalogProduct['availability'];
-    let freshness: PublicCatalogProduct['stockFreshness'];
-    if (catalogOutOfStock) {
-      availability = 'OUT_OF_STOCK';
-      freshness = !supplierFresh ? 'STALE' : 'FRESH';
-    } else if (preflightCurrent) {
-      // A newer but expired preflight must become UNKNOWN; never fall back to an older
-      // supplier snapshot that could incorrectly advertise stock.
-      availability = preflightFresh
-        ? preflightStatus === 'AVAILABLE' || preflightStatus === 'OUT_OF_STOCK'
-          ? preflightStatus
-          : 'UNKNOWN'
-        : 'UNKNOWN';
-      freshness = preflightFresh ? (preflightStatus === 'UNKNOWN' ? 'UNKNOWN' : 'FRESH') : 'STALE';
-    } else {
-      availability = !supplierFresh
-        ? 'UNKNOWN'
-        : r.stock_status === 'IN_STOCK'
-          ? 'AVAILABLE'
-          : r.stock_status === 'OUT_OF_STOCK'
-            ? 'OUT_OF_STOCK'
-            : 'UNKNOWN';
-      freshness = !supplierFresh ? 'STALE' : r.stock_status === 'UNKNOWN' ? 'UNKNOWN' : 'FRESH';
-    }
-    // Expose a quantity only when it belongs to the observation used for the
-    // availability decision. This prevents an old positive snapshot or a
-    // stale preflight from displaying a misleading count to customers.
-    const stockQuantity =
-      freshness !== 'FRESH' || availability === 'UNKNOWN'
-        ? null
-        : availability === 'OUT_OF_STOCK'
-          ? 0
-          : preflightCurrent
-            ? preflightStockQuantity
-            : catalogStockQuantity;
-    const category = r.category_id
-      ? {
-          id: r.category_id,
-          slug: publicCategorySlug(r.category_id),
-          name: r.category_name ?? 'Chưa phân loại',
-        }
-      : null;
-    return {
-      id: r.id,
-      slug: publicProductSlug(r.id),
-      imageUrl: productImagePublicUrl(r.website_image_path, String(r.id)),
-      title: r.display_name,
-      shortDescription: r.display_description ? String(r.display_description).slice(0, 240) : null,
-      description: r.display_description ?? null,
-      category,
-      priceVnd: safeMoney(r.sale_price_vnd)!,
-      currency: 'VND',
-      availability,
-      stockFreshness: freshness,
-      stockQuantity,
-      productType: r.product_type || 'account',
-      purchaseRequirements: r.purchase_requirements || null,
-      lastSyncedAt: iso(r.synced_at),
-      ...(r.usage_instructions ? { usageInstructions: r.usage_instructions } : {}),
-      ...(r.warranty_policy ? { warrantyPolicy: r.warranty_policy } : {}),
-    };
+    const stock = reconcileStock({ evaluatedAt: r.evaluated_at, syncedAt: r.synced_at, stockStatus: r.stock_status, stockQty: r.stock_qty, availabilityCheckedAt: r.availability_checked_at, availabilityStatus: r.availability_status, availabilityStockQty: r.availability_stock_qty, maxAgeSeconds: this.policy.maxAgeSeconds });
+    const category = r.category_id ? { id: r.category_id, slug: publicCategorySlug(r.category_id), name: r.category_name ?? 'Chưa phân loại' } : null;
+    return { id: r.id, slug: publicProductSlug(r.id), imageUrl: productImagePublicUrl(r.website_image_path, String(r.id)), title: r.display_name, shortDescription: r.display_description ? String(r.display_description).slice(0, 240) : null, description: r.display_description ?? null, category, priceVnd: safeMoney(r.sale_price_vnd)!, currency: 'VND', ...stock, productType: r.product_type || 'account', purchaseRequirements: r.purchase_requirements || null, lastSyncedAt: iso(r.synced_at), ...(r.usage_instructions ? { usageInstructions: r.usage_instructions } : {}), ...(r.warranty_policy ? { warrantyPolicy: r.warranty_policy } : {}) };
   }
   private publicWhere(categoryId: string | null, search: string) {
     return {
