@@ -33,6 +33,13 @@ import { AdminOrder, AdminOverview } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { orderView } from '@/lib/order-view';
+import { createRequestFence, isAbortError } from '@/lib/admin-request';
+import {
+  toSumiStoreWalletViewModel,
+  toCanbosoWalletViewModel,
+  type SupplierWalletViewModel,
+} from '@/lib/supplier-wallet';
+import type { CatalogWalletDto } from '@sumistore/contracts';
 
 export default function DashboardOverviewPage() {
   const { handleAuthError } = useAdminAuth();
@@ -46,9 +53,10 @@ export default function DashboardOverviewPage() {
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const detailAbortRef = useRef<AbortController | null>(null);
-  const detailRequestRef = useRef(0);
+  const detailFenceRef = useRef(createRequestFence());
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
   const [supplierHealth, setSupplierHealth] = useState<string | null>(null);
+  const [supplierWallets, setSupplierWallets] = useState<SupplierWalletViewModel[]>([]);
   const [operationalAlerts, setOperationalAlerts] = useState<{
     paidUndeliveredCount: number | null;
     reconcilingCount: number | null;
@@ -64,24 +72,52 @@ export default function DashboardOverviewPage() {
       setIsLoading(true);
       setError(null);
       try {
-        const [overviewData, ordersPage, health, fulfillmentHealthRes, catalogStatsRes] =
-          await Promise.all([
-            dataProvider.getOverview(undefined, { signal }),
-            dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
-            Promise.allSettled([
-              dataProvider.getPaymentHealth({ signal }),
-              dataProvider.getCatalogHealth({ signal }),
-            ]),
-            dataProvider.getFulfillmentHealth({ signal }).catch(() => null),
-            dataProvider.getCatalogProductStats({ signal }).catch(() => null),
-          ]);
+        const [
+          overviewData,
+          ordersPage,
+          health,
+          fulfillmentHealthRes,
+          catalogStatsRes,
+          canbosoBalanceRes,
+          sumiWalletRes,
+        ] = await Promise.all([
+          dataProvider.getOverview(undefined, { signal }),
+          dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
+          Promise.allSettled([
+            dataProvider.getPaymentHealth({ signal }),
+            dataProvider.getCatalogHealth({ signal }),
+          ]),
+          dataProvider.getFulfillmentHealth({ signal }).catch(() => null),
+          dataProvider.getCatalogProductStats({ signal }).catch(() => null),
+          dataProvider.getCanbosoBalance({ signal }).catch(() => null),
+          dataProvider.getSupplierWallet({ signal }).catch(() => null),
+        ]);
 
         if (signal?.aborted) return;
 
         setOverview(overviewData);
-        if (overviewData.isLowBalance !== undefined && overviewData.isLowBalance !== null) {
-          updateBadges({ isLowBalance: overviewData.isLowBalance });
-        }
+
+        const effectiveSumiDto: CatalogWalletDto = sumiWalletRes ?? {
+          supplierBalanceVnd: overviewData.supplierBalanceVnd,
+          supplierBalanceCheckedAt: overviewData.supplierBalanceCheckedAt,
+          lowBalanceThresholdVnd: 100000,
+          isLowBalance: overviewData.isLowBalance ?? false,
+          freshness: overviewData.supplierBalanceCheckedAt ? 'FRESH' : 'UNKNOWN',
+          lastErrorCode: null,
+          lastAttemptAt: null,
+          refreshAvailableAt: null,
+          recentTransactions: [],
+        };
+        const sumiVm = toSumiStoreWalletViewModel(effectiveSumiDto);
+        const canbosoVm = toCanbosoWalletViewModel(canbosoBalanceRes?.snapshot ?? null);
+        const loadedWallets = [sumiVm, canbosoVm];
+        setSupplierWallets(loadedWallets);
+
+        const anyLowBalance = loadedWallets.some(
+          (w) => w.threshold?.isBelowThreshold || w.isPrimaryZero,
+        );
+        updateBadges({ isLowBalance: anyLowBalance });
+
         setPaymentMode(health[0].status === 'fulfilled' ? health[0].value.mode : null);
         setSupplierHealth(health[1].status === 'fulfilled' ? health[1].value.supplierHealth : null);
 
@@ -127,16 +163,16 @@ export default function DashboardOverviewPage() {
     detailAbortRef.current?.abort();
     const controller = new AbortController();
     detailAbortRef.current = controller;
-    const requestId = ++detailRequestRef.current;
+    const requestId = detailFenceRef.current.next();
     setSelectedOrder({ ...order, detailLoading: true });
     setDrawerOpen(true);
     try {
       const detail = await dataProvider.getOrder(order.id, { signal: controller.signal });
-      if (controller.signal.aborted || requestId !== detailRequestRef.current) return;
+      if (controller.signal.aborted || !detailFenceRef.current.isCurrent(requestId)) return;
       setSelectedOrder((current) => (current?.id === order.id ? orderView(detail) : current));
     } catch (err) {
-      if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) return;
-      if (requestId !== detailRequestRef.current) return;
+      if (controller.signal.aborted || isAbortError(err)) return;
+      if (!detailFenceRef.current.isCurrent(requestId)) return;
       if (handleAuthError(err)) return;
       setSelectedOrder((current) =>
         current?.id === order.id
@@ -228,17 +264,72 @@ export default function DashboardOverviewPage() {
                 variant={overview.attentionOrders > 0 ? 'warning' : 'default'}
               />
 
-              <KpiCard
-                title="Số dư Ví SumiStore"
-                value={formatSupplierBalanceVnd(overview.supplierBalanceVnd)}
-                subtext={
-                  overview.supplierBalanceCheckedAt
-                    ? `Cập nhật: ${formatShortDateTimeVi(overview.supplierBalanceCheckedAt)}`
-                    : 'Cổng đối tác SumiStore'
-                }
-                icon={Wallet}
-                variant={overview.isLowBalance === true ? 'warning' : 'default'}
-              />
+              {/* Tầng 1: Sức khỏe Ví Đối tác */}
+              {(() => {
+                const activeWallets = supplierWallets.filter((w) => w.configured);
+                const readyWallets = activeWallets.filter(
+                  (w) =>
+                    !w.threshold?.isBelowThreshold &&
+                    !w.isPrimaryZero &&
+                    w.statusTone !== 'danger',
+                );
+                const lowBalanceWallets = activeWallets.filter(
+                  (w) => w.threshold?.isBelowThreshold || w.isPrimaryZero,
+                );
+                const errorWallets = activeWallets.filter((w) => w.statusTone === 'danger');
+
+                const hasLowBalance = lowBalanceWallets.length > 0;
+                const hasError = errorWallets.length > 0;
+                const allReady =
+                  activeWallets.length > 0 && readyWallets.length === activeWallets.length;
+
+                const kpiValue =
+                  activeWallets.length > 0
+                    ? `${readyWallets.length}/${activeWallets.length} Sẵn sàng`
+                    : formatSupplierBalanceVnd(overview.supplierBalanceVnd);
+
+                const kpiSubtext = hasLowBalance
+                  ? `${lowBalanceWallets.map((w) => w.supplierName).join(', ')} sắp hết tiền`
+                  : hasError
+                    ? `${errorWallets.map((w) => w.supplierName).join(', ')} lỗi kết nối`
+                    : overview.supplierBalanceCheckedAt
+                      ? `Cập nhật: ${formatShortDateTimeVi(overview.supplierBalanceCheckedAt)}`
+                      : 'Tất cả nguồn đủ hạn mức';
+
+                const kpiVariant = hasError
+                  ? 'danger'
+                  : hasLowBalance
+                    ? 'warning'
+                    : allReady
+                      ? 'success'
+                      : 'default';
+
+                const kpiBadge = hasLowBalance
+                  ? 'Cần nạp'
+                  : hasError
+                    ? 'Lỗi ví'
+                    : allReady
+                      ? 'Ổn định'
+                      : undefined;
+
+                return (
+                  <Link
+                    href="/admin/wallet"
+                    className="block group focus:outline-none focus:ring-2 focus:ring-brand-500 rounded-2xl transition-transform active:scale-[0.99]"
+                    title="Nhấn để xem chi tiết ví nhà cung cấp"
+                  >
+                    <KpiCard
+                      title="Ví Nhà Cung Cấp"
+                      value={kpiValue}
+                      subtext={kpiSubtext}
+                      icon={Wallet}
+                      variant={kpiVariant}
+                      badge={kpiBadge}
+                      note="Xem ví ↗"
+                    />
+                  </Link>
+                );
+              })()}
             </div>
 
             {/* Cảnh báo vận hành & khôi phục đơn */}
@@ -415,24 +506,69 @@ export default function DashboardOverviewPage() {
                     </StatusBadge>
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
-                    <span className="text-slate-600 font-medium">Đối tác SumiStore</span>
-                    <StatusBadge
-                      dot
-                      tone={
-                        supplierHealth === 'ONLINE'
-                          ? 'success'
-                          : supplierHealth === 'DEGRADED'
-                            ? 'warning'
-                            : 'neutral'
-                      }
-                    >
-                      {supplierHealth === 'ONLINE'
-                        ? 'Đã kết nối'
-                        : supplierHealth === 'DEGRADED'
-                          ? 'Cần cập nhật'
-                          : 'Chưa xác minh'}
-                    </StatusBadge>
+                  {/* Dynamic Multi-Supplier Wallets Status Feed */}
+                  <div className="pt-2 border-t border-slate-100">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        Ví Đối Tác Nguồn ({supplierWallets.length})
+                      </span>
+                      <Link
+                        href="/admin/wallet"
+                        className="text-[11px] font-semibold text-brand-600 hover:text-brand-700 hover:underline flex items-center gap-0.5"
+                      >
+                        <span>Quản lý ví</span>
+                        <ChevronRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+
+                    <div className="space-y-2">
+                      {supplierWallets.length > 0 ? (
+                        supplierWallets.map((wallet) => (
+                          <div
+                            key={wallet.supplierId}
+                            className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-50 border border-slate-100/80 transition-colors gap-2"
+                          >
+                            <div className="min-w-0 flex items-center gap-2">
+                              <span className="text-slate-700 font-semibold truncate">
+                                {wallet.supplierName}
+                              </span>
+                              {wallet.primaryAmountFormatted ? (
+                                <span className="text-xs font-bold text-slate-900 tabular-nums shrink-0">
+                                  {wallet.primaryAmountFormatted}
+                                </span>
+                              ) : (
+                                <span className="text-[11px] text-slate-400 italic shrink-0">
+                                  Chưa có số dư
+                                </span>
+                              )}
+                            </div>
+                            <StatusBadge dot tone={wallet.statusTone}>
+                              {wallet.statusLabel}
+                            </StatusBadge>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 gap-2">
+                          <span className="text-slate-600 font-medium">Đối tác SumiStore</span>
+                          <StatusBadge
+                            dot
+                            tone={
+                              supplierHealth === 'ONLINE'
+                                ? 'success'
+                                : supplierHealth === 'DEGRADED'
+                                  ? 'warning'
+                                  : 'neutral'
+                            }
+                          >
+                            {supplierHealth === 'ONLINE'
+                              ? 'Đã kết nối'
+                              : supplierHealth === 'DEGRADED'
+                                ? 'Cần cập nhật'
+                                : 'Chưa xác minh'}
+                          </StatusBadge>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
