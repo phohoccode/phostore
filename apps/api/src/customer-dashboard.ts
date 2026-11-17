@@ -9,7 +9,7 @@ import {
 } from '@sumistore/contracts';
 import { CustomerIdentityRepository } from '@sumistore/database';
 import { decryptUtf8, fulfillmentKey, loadFulfillmentKeyring } from '@sumistore/security';
-import { planZipDelivery, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
+import { buildCustomerArtifact, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
 import type { PaymentEngine, PaymentView } from '@sumistore/payments';
 
 type Row = QueryResultRow & Record<string, unknown>;
@@ -17,9 +17,9 @@ type CustomerPool = Pick<Pool, 'query' | 'connect'>;
 
 const PROVIDERS = ['SUPABASE', 'GOOGLE', 'TELEGRAM_OIDC', 'TELEGRAM_BOT'] as const;
 const acknowledgedDeliveryPartSql = `(o.sales_channel='WEBSITE' AND p.message_id ~ '^WEB:[a-f0-9-]+:[1-9][0-9]*$') OR (o.sales_channel<>'WEBSITE' AND p.message_id ~ '^[1-9][0-9]*$')`;
-const eligibleZipSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE' AND o.delivery_format='ZIP_V1'
+const eligibleZipSql = `o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE'
  AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot AND f.state='DELIVERED'
- AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
+ AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
  AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR NOT (${acknowledgedDeliveryPartSql}))))`;
 type Channel = 'TELEGRAM_QR' | 'WEBSITE';
 const RAW_STATES = new Set([
@@ -80,13 +80,13 @@ export type CustomerDashboard = {
   listOrders(customerId: string, filters: CustomerOrderFilters): Promise<Record<string, unknown>>;
   detail(customerId: string, reference: string): Promise<Record<string, unknown> | null>;
   delivery(customerId: string, reference: string): Promise<Record<string, unknown> | null>;
-  download?(customerId: string, reference: string): Promise<CustomerArtifactDownload | null>;
+  download?(customerId: string, reference: string, options?: { forceZip?: boolean }): Promise<CustomerArtifactDownload | null>;
   connections(customerId: string): Promise<Record<string, unknown>>;
 };
 
 export type CustomerArtifactDownload = {
   filename: string;
-  contentType: 'application/zip';
+  contentType: string;
   content: Uint8Array;
 };
 
@@ -409,11 +409,11 @@ export function createCustomerDashboard(
       const row = (
         await pool.query(
           `SELECT o.public_code,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.delivery_format,
-             (o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE' AND o.delivery_format='ZIP_V1'
+             (o.payment_state='PAID' AND o.purchase_state='PURCHASED' AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE'
               AND EXISTS(SELECT 1 FROM fulfillments f WHERE f.order_id=o.id
                 AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot
                 AND f.state='DELIVERED'
-                AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.part_kind='CREDENTIAL_ZIP_DOCUMENT' AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
+                AND EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='SENT' AND (${acknowledgedDeliveryPartSql}))
                 AND NOT EXISTS(SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND (p.state<>'SENT' OR p.message_id IS NULL OR NOT (${acknowledgedDeliveryPartSql}))))
              ) AS zip_available
            FROM orders o WHERE o.customer_id=$1::uuid AND ${ref}`,
@@ -456,7 +456,7 @@ export function createCustomerDashboard(
       };
     },
 
-    async download(customerId, reference) {
+    async download(customerId, reference, options) {
       const values: unknown[] = [customerId];
       const ref = referencePredicate(reference, values);
       const client = await pool.connect();
@@ -501,25 +501,12 @@ export function createCustomerDashboard(
             `${String(row.id)}:${String(row.owner_telegram_snapshot)}`,
           );
           const payload: unknown = JSON.parse(raw);
-          const part = planZipDelivery(row as unknown as DeliverySnapshot, payload).find(
-            (candidate) => candidate.kind === 'CREDENTIAL_ZIP_DOCUMENT',
-          );
-          if (part?.kind === 'CREDENTIAL_ZIP_DOCUMENT' && part.document?.mimeType === 'application/zip') {
-            const content = part.document.content;
-            // The delivery contract also permits text payloads. The ZIP branch is
-            // binary-only, so narrow it explicitly before exposing the download.
-            if (content instanceof Uint8Array) {
-              document = {
-                filename: part.document.filename,
-                content: content as Uint8Array,
-                mimeType: part.document.mimeType,
-              };
-            }
-          }
+          document = buildCustomerArtifact(row as unknown as DeliverySnapshot, payload, options?.forceZip);
+
         } catch {
           throw new CustomerDashboardError('CUSTOMER_ARTIFACT_UNAVAILABLE');
         }
-        if (!document || document.mimeType !== 'application/zip')
+        if (!document)
           throw new CustomerDashboardError('CUSTOMER_ARTIFACT_UNAVAILABLE');
         await client.query(
           "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata) VALUES('CUSTOMER_ZIP_GENERATED','order',$1,'{}')",
@@ -528,7 +515,7 @@ export function createCustomerDashboard(
         await client.query('COMMIT');
         return {
           filename: document.filename,
-          contentType: 'application/zip',
+          contentType: document.mimeType,
           content: document.content,
         };
       } catch (error) {

@@ -1,9 +1,48 @@
 import { zipSync } from 'fflate';
-import { isJsonEntitlement, parseEntitlement, safeEntitlement } from '@sumistore/sumistore';
+import { isJsonEntitlement, parseEntitlement, safeEntitlement, safeFilename } from '@sumistore/sumistore';
 import type { DeliveryEntity, DeliveryPart } from './delivery.js';
 import { formatBotTime, formatBotVnd } from '@sumistore/contracts';
 
 export const ZIP_MAX_BYTES = 8 * 1024 * 1024;
+export const CUSTOMER_DOWNLOAD_MAX_BYTES = 8 * 1024 * 1024;
+
+export function attachmentDisposition(filename: string): string {
+  safeFilename(filename);
+  const fallback = filename.replace(/[^a-zA-Z0-9._ -]/g, '_');
+  const encoded = encodeURIComponent(filename).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
+/** Only explicit file entitlements become direct downloads; accounts remain bundled. */
+export function buildCustomerArtifact(order: DeliverySnapshot, payload: unknown, forceZip = false) {
+  planZipDelivery(order, payload, false);
+  if (!forceZip && Array.isArray(payload) && payload.length === 1) {
+    const parsed = parseEntitlement(payload[0]);
+    if (parsed.kind === 'file') {
+      if (parsed.bytes.byteLength > CUSTOMER_DOWNLOAD_MAX_BYTES) throw new Error('DOWNLOAD_TOO_LARGE');
+      return { filename: parsed.filename, mimeType: parsed.mimeType, content: parsed.bytes };
+    }
+  }
+  const document = planZipDelivery(order, payload).at(-1)!.document!;
+  if (!(document.content instanceof Uint8Array) || document.content.byteLength > CUSTOMER_DOWNLOAD_MAX_BYTES)
+    throw new Error('DOWNLOAD_TOO_LARGE');
+  return { filename: document.filename, mimeType: document.mimeType, content: document.content };
+}
+
+/** Keep persisted part numbering/kinds stable while allowing a single supplier file. */
+export function planArtifactDelivery(order: DeliverySnapshot, payload: unknown, buildZip = true): DeliveryPart[] {
+  const parts = planZipDelivery(order, payload, false);
+  if (Array.isArray(payload) && payload.length === 1) {
+    const parsed = parseEntitlement(payload[0]);
+    if (parsed.kind === 'file') {
+      const last = parts.at(-1)!;
+      last.document = { filename: parsed.filename, mimeType: parsed.mimeType, content: parsed.bytes };
+      for (const part of parts) part.text = part.text.replace('tệp ZIP', 'tệp');
+      return parts;
+    }
+  }
+  return buildZip ? planZipDelivery(order, payload) : parts;
+}
 export type DeliverySnapshot = {
   public_code: string;
   product_title_snapshot: string;
@@ -100,7 +139,11 @@ export function planZipDelivery(
       ] = Buffer.from(parsed.kind === 'url' ? parsed.value : item, 'utf8');
     }
   });
-  if (Object.values(entries).reduce((n, b) => n + b.length, 0) > ZIP_MAX_BYTES)
+  // STORE ZIP: local header + central header + two copies of each UTF-8 filename.
+  const archiveSize = 22 + Object.entries(entries).reduce(
+    (n, [name, bytes]) => n + bytes.length + 76 + 2 * Buffer.byteLength(name, 'utf8'), 0,
+  );
+  if (archiveSize > ZIP_MAX_BYTES)
     throw new Error('ZIP_TOO_LARGE');
   const bytes = buildZip
     ? zipSync(entries, { level: 0, mtime: new Date(1980, 0, 1) })

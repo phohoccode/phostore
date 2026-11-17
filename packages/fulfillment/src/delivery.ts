@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { ZIP_MAX_BYTES } from './zip-delivery.js';
 import {
   isJsonEntitlement,
   parseEntitlement,
   safeCredential,
+  safeFilename,
+  safeMimeType,
   safeEntitlement,
 } from '@sumistore/sumistore';
 import {
@@ -21,15 +22,8 @@ export type DeliveryResult =
       retryAfterSeconds?: number;
     }
   | { kind: 'UNCERTAIN'; reason: 'TRANSPORT_UNKNOWN' };
-export type DeliveryMimeType =
-  | 'application/json'
-  | 'text/plain'
-  | 'application/octet-stream'
-  | 'application/pdf'
-  | 'application/zip'
-  | 'image/jpeg'
-  | 'image/png'
-  | 'image/webp';
+export type DeliveryMimeType = string;
+export const TELEGRAM_DOCUMENT_MAX_BYTES = 8 * 1024 * 1024;
 export type PrivateDelivery = {
   ownerId: string;
   text: string;
@@ -176,13 +170,10 @@ export function planDeliveryParts(
         text: `${text}${parsed.value}\nGiữ riêng thông tin này. Liên hệ /support nếu cần hỗ trợ.`,
       };
     if (parsed.kind === 'file') {
-      const extension = parsed.filename.includes('.')
-        ? parsed.filename.slice(parsed.filename.lastIndexOf('.') + 1).toLowerCase()
-        : 'bin';
       return {
         text: `${text}Sản phẩm nằm trong file đính kèm. Giữ riêng file này.`,
         document: {
-          filename: `${publicCode}-${index + 1}.${extension}`,
+          filename: parsed.filename,
           content: parsed.bytes,
           mimeType: parsed.mimeType as DeliveryMimeType,
         },
@@ -219,31 +210,18 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
     try {
       let body: string | FormData;
       if (value.document) {
-        if (value.document.mimeType === 'application/zip') {
-          if (
-            !/^SumiStore_SS[A-Z0-9]{1,32}\.zip$/.test(value.document.filename) ||
-            value.document.content.length < 22 ||
-            value.document.content.length > ZIP_MAX_BYTES
-          )
-            return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
-        } else {
-          if (
-            !/^SS[A-Z0-9]{1,32}-[1-9][0-9]{0,2}\.[a-z0-9]{1,12}$/.test(value.document.filename) ||
-            !['application/json', 'text/plain', 'application/octet-stream', 'application/pdf', 'application/zip', 'image/jpeg', 'image/png', 'image/webp'].includes(value.document.mimeType) ||
-            !(typeof value.document.content === 'string' || value.document.content instanceof Uint8Array)
-          )
-            return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
-          if (typeof value.document.content === 'string') {
-            if (value.document.mimeType !== 'application/json' && value.document.mimeType !== 'text/plain')
-              return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
-            try {
-              safeEntitlement(value.document.content);
-            } catch {
-              return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
-            }
-          } else if (value.document.content.byteLength > 512 * 1024)
-            return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+        try { safeFilename(value.document.filename); safeMimeType(value.document.mimeType); }
+        catch { return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' }; }
+        const content = value.document.content;
+        if (!(typeof content === 'string' || content instanceof Uint8Array))
+          return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+        const size = typeof content === 'string' ? Buffer.byteLength(content, 'utf8') : content.byteLength;
+        if (!size || size > TELEGRAM_DOCUMENT_MAX_BYTES)
+          return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' };
+        if (typeof content === 'string') {
+          try { safeEntitlement(content); } catch { return { kind: 'NOT_SENT', reason: 'BAD_FORMAT' }; }
         }
+        const mimeType = safeMimeType(value.document.mimeType);
         body = new FormData();
         body.set('chat_id', value.ownerId);
         body.set('caption', value.text);
@@ -258,7 +236,7 @@ export class TelegramPrivateTransport implements PrivateDeliveryTransport {
                 ? value.document.content
                 : new Uint8Array(value.document.content),
             ],
-            { type: value.document.mimeType },
+            { type: mimeType },
           ),
           value.document.filename,
         );

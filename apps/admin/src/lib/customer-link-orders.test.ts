@@ -249,6 +249,30 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
     if (!withWebAuth) jar.set('customer_auth_session', savedWebAuth);
   }
 
+  const fileBytes = Buffer.from([0, 255, 10, 1]);
+  const filePayload = JSON.stringify({
+    __delivery_entitlement_v1: 'file', filename: 'supplier.data',
+    mimeType: 'application/x-supplier', base64: fileBytes.toString('base64'),
+  });
+  const fileEncrypted = encryptUtf8(JSON.stringify([filePayload]), key, 'link-test', `${orderId}:101`);
+  await db.pool.query('UPDATE fulfillments SET ciphertext=$2,nonce=$3,auth_tag=$4 WHERE id=$1', [
+    fulfillment, Buffer.from(fileEncrypted.ciphertext, 'base64'),
+    Buffer.from(fileEncrypted.nonce, 'base64'), Buffer.from(fileEncrypted.authTag, 'base64'),
+  ]);
+  for (const suffix of ['', '?format=zip']) {
+    const response = await linkDownload(request(`/api/customer/link-orders/${publicCode}/download${suffix}`, {
+      method: 'POST', headers: { 'x-customer-csrf': csrf },
+    }), { params: { publicCode } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), suffix ? 'application/zip' : 'application/octet-stream');
+    const downloaded = Buffer.from(await response.arrayBuffer());
+    if (suffix) assert.deepEqual([...downloaded.subarray(0, 4)], [80, 75, 3, 4]);
+    else {
+      assert.deepEqual(downloaded, fileBytes);
+      assert.match(response.headers.get('content-disposition')!, /supplier\.data/);
+    }
+  }
+
   const errorStatus = (status: number) => (error: unknown) =>
     error instanceof CustomerApiError && error.status === status;
   await assert.rejects(fetchCustomerLinkOrderDetail('SSUNGRANTED'), errorStatus(404));

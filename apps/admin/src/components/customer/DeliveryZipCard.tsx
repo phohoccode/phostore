@@ -83,7 +83,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
               Đã nhận thanh toán. Sản phẩm đang được chuẩn bị
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Hệ thống đang xử lý và đóng gói dữ liệu đơn hàng. Tệp ZIP sản phẩm sẽ sẵn sàng tải xuống tại đây ngay khi quá trình hoàn tất.
+              Hệ thống đang xử lý dữ liệu đơn hàng. Tệp sản phẩm sẽ sẵn sàng tải xuống tại đây ngay khi quá trình hoàn tất.
             </p>
           </div>
         </div>
@@ -92,7 +92,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
   }
 
   // Case 4: DELIVERED & zipAvailable is true -> Download Card
-  const zipFileName = `SumiStore_${order.publicCode}.zip`;
+  const fileLabel = `Sản phẩm của đơn ${order.publicCode}`;
 
   return (
     <div className="space-y-4 border-b border-slate-200/80 pb-5">
@@ -120,10 +120,10 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
           </div>
           <div className="min-w-0">
             <p className="text-sm font-mono font-bold text-slate-900 truncate">
-              {zipFileName}
+              {fileLabel}
             </p>
             <p className="text-[11px] text-slate-500 truncate">
-              Tệp nén bảo mật chứa tài khoản và hướng dẫn
+              Tệp gốc hoặc gói ZIP chứa sản phẩm
             </p>
           </div>
         </div>
@@ -140,12 +140,12 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
           {downloading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Đang tải tệp ZIP...</span>
+              <span>Đang tải tệp...</span>
             </>
           ) : (
             <>
               <Download className="w-4 h-4" />
-              <span>Tải file ZIP ({order.publicCode})</span>
+              <span>Tải tệp ({order.publicCode})</span>
             </>
           )}
         </button>
@@ -158,7 +158,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
         )}
 
         <p className="text-[11px] text-slate-400 text-center">
-          Tệp tải về được giải nén trực tiếp trên máy tính hoặc điện thoại của bạn.
+          Giữ riêng tệp tải về. Nếu nhận được gói ZIP, hãy giải nén để sử dụng.
         </p>
       </div>
     </div>

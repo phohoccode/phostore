@@ -256,6 +256,7 @@ export async function fetchCustomerConnections(): Promise<CustomerConnectionsDat
 export async function downloadCustomerOrderZip(
   publicCode: string,
   providedCsrfToken?: string | null,
+  options?: { forceZip?: boolean },
 ): Promise<{ filename: string; blob: Blob }> {
   let csrf = providedCsrfToken || getCustomerCsrfToken();
   if (!csrf) {
@@ -270,7 +271,7 @@ export async function downloadCustomerOrderZip(
     );
   }
 
-  const endpoint = `/api/customer/orders/${encodeURIComponent(publicCode)}/download`;
+  const endpoint = `/api/customer/orders/${encodeURIComponent(publicCode)}/download${options?.forceZip ? '?format=zip' : ''}`;
   const res = await fetch(endpoint, {
     method: 'POST',
     credentials: 'same-origin',
@@ -305,6 +306,8 @@ export async function downloadCustomerOrderZip(
     }
   }
 
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i);
+  if (encoded?.[1]) { try { filename = decodeURIComponent(encoded[1]); } catch { /* Keep ASCII fallback. */ } }
   const blob = await res.blob();
   return { filename, blob };
 }

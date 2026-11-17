@@ -24,7 +24,7 @@ import {
   type PrivateDeliveryTransport,
   type DeliveryPart,
 } from './delivery.js';
-import { planZipDelivery, type DeliverySnapshot } from './zip-delivery.js';
+import { planArtifactDelivery, type DeliverySnapshot } from './zip-delivery.js';
 export * from './zip-delivery.js';
 import { digest, FulfillmentError } from './read.js';
 import { assertIsolatedTestPool } from './boundary.js';
@@ -875,7 +875,7 @@ export class FulfillmentEngine {
   }
   private liveParts(order: Row, items: unknown, buildZip = true) {
     return order.delivery_format === 'ZIP_V1'
-      ? planZipDelivery(order as DeliverySnapshot, items, buildZip)
+      ? planArtifactDelivery(order as DeliverySnapshot, items, buildZip)
       : planDeliveryParts(order.public_code, order.product_title_snapshot, items);
   }
   async processDelivery(claim: Claim) {

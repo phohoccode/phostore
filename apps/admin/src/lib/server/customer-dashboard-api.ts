@@ -1,3 +1,4 @@
+import { CUSTOMER_DOWNLOAD_MAX_BYTES } from '@sumistore/fulfillment/zip-delivery';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getCustomerBearerToken,
@@ -24,6 +25,7 @@ export async function proxyCustomerApi(request: NextRequest, path: string): Prom
       );
     const target = new URL(`/customer/${path.replace(/^\//, '')}`, API_ORIGIN);
     target.search = new URL(request.url).search;
+    if (request.nextUrl.searchParams.get('format') === 'zip') target.searchParams.set('format', 'zip');
     const response = await fetch(target, {
       method: request.method,
       headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
@@ -67,6 +69,7 @@ export async function proxyCustomerDownload(
         { status: 403, headers },
       );
     const target = new URL(`/customer/orders/${encodeURIComponent(publicCode)}/download`, API_ORIGIN);
+    if (request.nextUrl.searchParams.get('format') === 'zip') target.searchParams.set('format', 'zip');
     const response = await fetch(target, {
       method: 'POST',
       headers: {
@@ -77,8 +80,21 @@ export async function proxyCustomerDownload(
     });
 
     const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/zip')) {
-      const arrayBuffer = await response.arrayBuffer();
+    if (response.ok && response.headers.get('content-disposition')?.startsWith('attachment;')) {
+      if (!response.body) throw new Error('EMPTY_ARTIFACT');
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      try {
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          size += part.value.byteLength;
+          if (size > CUSTOMER_DOWNLOAD_MAX_BYTES) { await reader.cancel(); throw new Error('DOWNLOAD_TOO_LARGE'); }
+          chunks.push(part.value);
+        }
+      } finally { reader.releaseLock(); }
+      const arrayBuffer = new Uint8Array(Buffer.concat(chunks));
       const disposition =
         response.headers.get('content-disposition') ||
         `attachment; filename="PhoStore_${publicCode}.zip"`;
@@ -86,7 +102,7 @@ export async function proxyCustomerDownload(
         status: 200,
         headers: {
           ...headers,
-          'Content-Type': 'application/zip',
+          'Content-Type': contentType || 'application/octet-stream',
           'Content-Disposition': disposition,
           ...(response.headers.get('x-request-id')
             ? { 'x-request-id': response.headers.get('x-request-id')! }

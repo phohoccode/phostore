@@ -107,37 +107,31 @@ export type ParsedEntitlement =
   | { kind: 'url'; value: string }
   | { kind: 'file'; filename: string; mimeType: string; bytes: Uint8Array };
 
-function safeFilename(value: string): string {
+export function safeFilename(value: string): string {
   const filename = value.trim();
   if (
     !filename ||
     filename.length > 120 ||
     filename === '.' ||
     filename === '..' ||
-    /[\\/\0\r\n]/.test(filename) ||
+    /[\\/\x00-\x1f\x7f"<>:|?*\u202a-\u202e\u2066-\u2069]/.test(filename) ||
     filename.split('.').length > 8
   )
     throw new Error('UNSAFE_ENTITLEMENT_FILE');
   return filename;
 }
 
-function safeMimeType(value: string): string {
+export function safeMimeType(value: string): string {
   const mimeType = value.trim().toLowerCase();
-  if (
-    !/^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/.test(mimeType) ||
-    ![
-      'application/json',
-      'application/octet-stream',
-      'application/pdf',
-      'application/zip',
-      'image/jpeg',
-      'image/png',
-      'image/webp',
-      'text/plain',
-    ].includes(mimeType)
-  )
-    throw new Error('UNSAFE_ENTITLEMENT_FILE');
-  return mimeType;
+  if (value.length > 120 || /[\r\n\0]/.test(value)) throw new Error('UNSAFE_ENTITLEMENT_FILE');
+  const known = [
+    'application/json', 'application/octet-stream', 'application/pdf', 'application/zip',
+    'image/jpeg', 'image/png', 'image/webp', 'text/plain', 'text/csv',
+    'application/msword', 'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ];
+  return known.includes(mimeType) ? mimeType : 'application/octet-stream';
 }
 
 function safeEntitlementUrl(value: string): string {

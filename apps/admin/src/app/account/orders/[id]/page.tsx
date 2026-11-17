@@ -459,7 +459,7 @@ export default function OrderDetailPage() {
                     <p className="font-semibold text-slate-900">Bàn giao tài nguyên</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       {order.fulfillmentState === 'DELIVERED'
-                        ? 'Sẵn sàng tải gói ZIP'
+                        ? 'Sẵn sàng tải tệp'
                         : 'Chờ cấp phát bảo mật'}
                     </p>
                   </div>
@@ -500,7 +500,7 @@ export default function OrderDetailPage() {
                       </div>
                       <div>
                         <h4 className="text-sm font-bold text-slate-900">
-                          Gói thông tin bàn giao bản quyền (.ZIP)
+                          Tệp thông tin bàn giao
                         </h4>
                         <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                           Chứa thông tin tài khoản bản quyền, license key hoặc tệp dữ liệu được mã
@@ -523,7 +523,7 @@ export default function OrderDetailPage() {
                       ) : (
                         <>
                           <Download className="h-4 w-4" />
-                          <span>Tải xuống gói .ZIP</span>
+                          <span>Tải xuống tệp</span>
                         </>
                       )}
                     </button>

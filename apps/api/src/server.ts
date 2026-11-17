@@ -1,3 +1,4 @@
+import { attachmentDisposition } from '@sumistore/fulfillment/zip-delivery';
 import Fastify, {
   LogController,
   type FastifyBaseLogger,
@@ -579,6 +580,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
           const artifact = await customerDashboard.download(
             request.customerIdentity!.customerId,
             reference,
+            { forceZip: (request.query as { format?: string }).format === 'zip' },
           );
           if (!artifact)
             return reply
@@ -586,7 +588,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
               .send({ error: { code: 'CUSTOMER_ORDER_NOT_FOUND' }, requestId: request.id });
           return reply
             .type(artifact.contentType)
-            .header('content-disposition', `attachment; filename="${artifact.filename}"`)
+            .header('content-disposition', attachmentDisposition(artifact.filename))
             .send(Buffer.from(artifact.content));
         } catch (error) {
           if (error instanceof CustomerDashboardError)

@@ -143,9 +143,10 @@ export async function fetchCustomerLinkOrderDetail(publicCode: string): Promise<
 export async function downloadCustomerLinkZip(
   publicCode: string,
   csrfToken: string,
+  options?: { forceZip?: boolean },
 ): Promise<{ blob: Blob; filename: string }> {
   const res = await fetchOrNetworkError(
-    `/api/customer/link-orders/${encodeURIComponent(publicCode)}/download`,
+    `/api/customer/link-orders/${encodeURIComponent(publicCode)}/download${options?.forceZip ? '?format=zip' : ''}`,
     {
       method: 'POST',
       headers: {
@@ -159,7 +160,9 @@ export async function downloadCustomerLinkZip(
   // Parse filename from Content-Disposition header
   const disposition = res.headers.get('content-disposition') || '';
   const match = disposition.match(/filename="?([^";]+)"?/i);
-  const filename = match ? match[1] : `SumiStore_${publicCode}.zip`;
+  let filename = match ? match[1] : `SumiStore_${publicCode}.zip`;
+  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (encoded?.[1]) { try { filename = decodeURIComponent(encoded[1]); } catch { /* Keep ASCII fallback. */ } }
 
   const blob = await res.blob();
   return { blob, filename };

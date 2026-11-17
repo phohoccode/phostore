@@ -524,7 +524,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                           onClick={() => handleDownload(order.publicCode)}
                           disabled={isDownloadingThis}
                           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 transition active:scale-95"
-                          title="Tải gói dữ liệu bản quyền (.ZIP)"
+                          title="Tải tệp bàn giao"
                         >
                           {isDownloadingThis ? (
                             <>
@@ -534,7 +534,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                           ) : (
                             <>
                               <Download className="h-3.5 w-3.5" />
-                              <span>Tải ZIP</span>
+                              <span>Tải tệp</span>
                             </>
                           )}
                         </button>

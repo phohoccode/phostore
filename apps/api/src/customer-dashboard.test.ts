@@ -292,10 +292,13 @@ test('customer V1 download is an authenticated, bodyless binary response with sa
     listOrders: async () => ({ items: [], page: 1, limit: 20, total: 0, hasNext: false }),
     detail: async () => null,
     delivery: async () => null,
-    download: async (customerId, reference) => {
+    download: async (customerId, reference, options) => {
       assert.equal(customerId, owner);
       if (reference === 'review') throw new CustomerDashboardError('CUSTOMER_DELIVERY_REVIEW');
       if (reference === 'missing') return null;
+      if (reference === 'file' && !options?.forceZip) return {
+        filename: 'Báo cáo.csv', contentType: 'text/csv', content: new Uint8Array([0, 255, 10]),
+      };
       return {
         filename: 'SumiStore_SSFAKE.zip',
         contentType: 'application/zip',
@@ -328,6 +331,13 @@ test('customer V1 download is an authenticated, bodyless binary response with sa
     assert.equal(ready.headers['content-type'], 'application/zip');
     assert.match(String(ready.headers['content-disposition']), /SumiStore_SSFAKE\.zip/);
     assert.deepEqual([...ready.rawPayload], [80, 75, 3, 4]);
+    const direct = await app.inject({ method: 'POST', url: '/customer/orders/file/download', headers: { authorization: 'Bearer owner' } });
+    assert.equal(direct.statusCode, 200);
+    assert.match(String(direct.headers['content-type']), /^text\/csv/);
+    assert.match(String(direct.headers['content-disposition']), /filename\*=UTF-8''B%C3%A1o%20c%C3%A1o.csv/);
+    assert.deepEqual([...direct.rawPayload], [0, 255, 10]);
+    const zipped = await app.inject({ method: 'POST', url: '/customer/orders/file/download?format=zip', headers: { authorization: 'Bearer owner' } });
+    assert.equal(zipped.headers['content-type'], 'application/zip');
     assert.equal(
       (
         await app.inject({

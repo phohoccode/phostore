@@ -95,6 +95,14 @@ before(async () => {
       if (scenario === 'duplicate_credential')
         accounts[0] = 'duplicate@example.invalid|ISOLATED_PASSWORD';
       if (scenario === 'partial') accounts.pop();
+      if (scenario.startsWith('file_')) {
+        accounts[0] = JSON.stringify({
+          __delivery_entitlement_v1: 'file',
+          filename: 'supplier.data',
+          mimeType: 'application/x-supplier',
+          base64: Buffer.from([0, 255, 1, 10]).toString('base64'),
+        });
+      }
       if (scenario === 'mixed') {
         assert.equal(input.quantity, 5);
         return new Response(
@@ -203,6 +211,15 @@ before(async () => {
       assert.equal(form.get('protect_content'), 'true');
       assert.equal(form.get('parse_mode'), null);
       const file = form.get('document') as File;
+      if (scenario.startsWith('file_')) {
+        assert.equal(file.name, 'supplier.data');
+        assert.equal(file.type, 'application/octet-stream');
+        assert.deepEqual(Buffer.from(await file.arrayBuffer()), Buffer.from([0, 255, 1, 10]));
+        if (scenario === 'file_timeout') throw new Error('ISOLATED_UNKNOWN_DOCUMENT_SEND');
+        if (scenario === 'file_rejected')
+          return Response.json({ ok: false, error_code: 400 }, { status: 400 });
+        return Response.json({ ok: true, result: { message_id: sends, chat: { id: 101, type: 'private' } } });
+      }
       assert.equal(file.type, 'application/zip');
       assert.match(file.name, /^SumiStore_SS[A-Z0-9]+\.zip$/);
       const entries = unzipSync(new Uint8Array(await file.arrayBuffer()));
@@ -366,6 +383,29 @@ test('P09 signed PAID quantities 1/2/3/5/10: one purchase, info and complete ZIP
   assert.equal(posts, 5);
   assert.equal(sends, 10);
 });
+
+for (const [fault, expected] of [
+  ['file_success', 'DELIVERED'],
+  ['file_rejected', 'DELIVERY_FAILED'],
+  ['file_timeout', 'DELIVERY_UNCERTAIN'],
+] as const) {
+  test(`single supplier file: ${fault} results in ${expected}`, async () => {
+    scenario = fault;
+    const fixture = await isolatedLivePaidFixture(db.pool, 1);
+    await drain();
+    const row = (await db.pool.query('SELECT fulfillment_state FROM orders WHERE id=$1', [fixture.orderId])).rows[0]!;
+    assert.equal(row.fulfillment_state, expected);
+    const parts = (await db.pool.query(
+      'SELECT p.state FROM fulfillment_delivery_parts p JOIN fulfillments f ON f.id=p.fulfillment_id WHERE f.order_id=$1 ORDER BY part_no',
+      [fixture.orderId],
+    )).rows;
+    assert.equal(parts[0]!.state, 'SENT');
+    assert.equal(parts[1]!.state === 'SENT', expected === 'DELIVERED');
+    if (expected === 'DELIVERY_UNCERTAIN')
+      await assert.rejects(new FulfillmentReadRepository(db.pool).retryDelivery(fixture.orderId, 'isolated-owner'));
+    assert.equal(posts, 1);
+  });
+}
 
 test('paid order descriptions keep their blockquote through the worker and Telegram transport', async () => {
   for (const description of [

@@ -7,7 +7,7 @@ import {
 } from '@sumistore/customer';
 import { createRuntimePool } from '@sumistore/database/pool';
 import { decryptUtf8, loadFulfillmentKeyring, fulfillmentKey } from '@sumistore/security';
-import { planZipDelivery, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
+import { buildCustomerArtifact, attachmentDisposition, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
 import { assertCustomerCsrf, getCustomerSession } from './customer-auth';
 import './workspace-env';
 let pool: ReturnType<typeof createRuntimePool> | undefined;
@@ -265,7 +265,7 @@ function download(request: NextRequest, code: string, source: 'customer' | 'tele
     const build = (
       order: Record<string, unknown>,
       f: Record<string, unknown>,
-    ): { filename: string; content: Uint8Array; mimeType: 'application/zip' } => {
+    ): { filename: string; content: Uint8Array; mimeType: string } => {
       const { keyring } = loadFulfillmentKeyring(process.env);
       const items: unknown = JSON.parse(
         decryptUtf8(
@@ -279,18 +279,7 @@ function download(request: NextRequest, code: string, source: 'customer' | 'tele
           `${String(order.id)}:${String(order.owner_telegram_snapshot)}`,
         ),
       );
-      const document = planZipDelivery(order as DeliverySnapshot, items).at(-1)?.document;
-      if (
-        !document ||
-        document.mimeType !== 'application/zip' ||
-        !(document.content instanceof Uint8Array)
-      )
-        throw new Error('ZIP_UNAVAILABLE');
-      return {
-        filename: document.filename,
-        content: document.content as Uint8Array,
-        mimeType: 'application/zip' as const,
-      };
+      return buildCustomerArtifact(order as DeliverySnapshot, items, request.nextUrl.searchParams.get('format') === 'zip');
     };
     const doc = customerSession
       ? await access().downloadForCustomer(customerSession.customerId, code, build)
@@ -298,8 +287,8 @@ function download(request: NextRequest, code: string, source: 'customer' | 'tele
     return new NextResponse(new Uint8Array(doc.content), {
       headers: {
         ...headers,
-        'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="${doc.filename}"`,
+        'Content-Type': doc.mimeType,
+        'Content-Disposition': attachmentDisposition(doc.filename),
       },
     });
   });
