@@ -17,6 +17,7 @@ import {
   Megaphone,
 } from 'lucide-react';
 import { lockBodyScroll } from '@/lib/scroll-lock';
+import Image from 'next/image';
 
 interface AdminSidebarProps {
   isOpen: boolean;
@@ -73,7 +74,8 @@ export function AdminSidebar({
       icon: ShoppingCart,
       active: pathname.startsWith('/admin/orders'),
       badge: attentionCount > 0 ? attentionCount : undefined,
-      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
+      badgeColor:
+        'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
     },
     {
       name: 'Thanh toán',
@@ -81,7 +83,8 @@ export function AdminSidebar({
       icon: CreditCard,
       active: pathname.startsWith('/admin/payments'),
       badge: paymentReviewCount > 0 ? paymentReviewCount : undefined,
-      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
+      badgeColor:
+        'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
     },
     {
       name: 'Vận hành đơn',
@@ -89,7 +92,8 @@ export function AdminSidebar({
       icon: Truck,
       active: pathname.startsWith('/admin/fulfillment'),
       badge: fulfillmentAttentionCount > 0 ? fulfillmentAttentionCount : undefined,
-      badgeColor: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
+      badgeColor:
+        'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60',
     },
     {
       name: 'Khách hàng',
@@ -102,7 +106,8 @@ export function AdminSidebar({
       href: '/admin/wallet',
       icon: Wallet,
       active: pathname.startsWith('/admin/wallet'),
-      badgeColor: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
+      badgeColor:
+        'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
     },
     {
       name: 'Thông báo',
@@ -138,16 +143,18 @@ export function AdminSidebar({
         {/* Brand Header */}
         <div className="h-16 px-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <Link href="/admin" className="flex items-center gap-2.5 group" onClick={onClose}>
-            <div className="w-8 h-8 rounded-xl bg-brand-500 text-white flex items-center justify-center font-bold text-base shadow-xs shadow-brand-500/20 group-hover:bg-brand-600 transition-colors">
-              S
-            </div>
+            <Image
+              src="/icons/admin-icon-192x192.png"
+              alt="PhoStore Logo"
+              width={36}
+              height={36}
+              priority
+              className="h-9 w-9 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+            />
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-slate-900 dark:text-slate-100 tracking-tight text-sm">
                   PhoStore
-                </span>
-                <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800">
-                  Admin
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 dark:text-slate-500 font-normal">
@@ -186,11 +193,11 @@ export function AdminSidebar({
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon
-                    className={`w-4 h-4 shrink-0 transition-colors ${
-                      item.active ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300'
-                    }`}
-                  />
+                  <Icon className={`w-4 h-4 shrink-0 transition-colors ${
+                      item.active
+                        ? 'text-brand-600 dark:text-brand-400'
+                        : 'text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300'
+                    }`} />
                   <span>{item.name}</span>
                 </div>
                 {item.badge ? (
@@ -209,7 +216,10 @@ export function AdminSidebar({
         <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
           <div className="px-3 py-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs">
             <span className="text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+              <span
+                className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
+                aria-hidden="true"
+              />
               <Bot className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
               PhoStore Bot
             </span>

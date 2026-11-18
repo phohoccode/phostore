@@ -10,6 +10,7 @@ import { NotificationCenterPopover } from '../components/announcements/notificat
 import { AnnouncementPreviewDialog } from '../components/announcements/announcement-preview-dialog';
 import { AdminDialog, AdminConfirmDialog } from '../components/AdminDialog';
 import { MarkdownContent } from '../components/MarkdownContent';
+import { AnnouncementsListSkeleton } from '../components/announcements/announcements-skeleton';
 
 test('AnnouncementPreviewDialog renders device controls and placement tabs', () => {
   let renderer!: ReactTestRenderer;
@@ -184,4 +185,17 @@ test('MarkdownContent renders fallback text when content is empty', () => {
 
   const jsonStr = JSON.stringify(renderer.toJSON());
   assert.ok(jsonStr.includes('Chưa có thông báo chi tiết.'));
+});
+
+test('AnnouncementsListSkeleton renders pulsing rows with accessibility labels', () => {
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(React.createElement(AnnouncementsListSkeleton));
+  });
+
+  const root = renderer.root;
+  const container = root.findByProps({ 'aria-busy': 'true' });
+  assert.ok(container);
+  assert.equal(container.props['aria-label'], 'Đang tải danh sách thông báo');
+  assert.ok(container.props.className.includes('animate-pulse'));
 });

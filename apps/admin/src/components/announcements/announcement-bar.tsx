@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Info, Sparkles, AlertTriangle, AlertCircle, X, ArrowRight } from 'lucide-react';
+import { Info, Sparkles, AlertTriangle, AlertCircle, X, ArrowRight, Megaphone } from 'lucide-react';
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
 import type { AnnouncementKind } from '@sumistore/contracts';
 
@@ -63,15 +63,10 @@ export function AnnouncementBar() {
       aria-label="Thanh thông báo nổi bật"
       className={`relative w-full px-3 sm:px-4 py-2 sm:py-2.5 transition-all text-xs sm:text-sm font-medium overflow-hidden ${config.containerClass}`}
     >
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5 sm:gap-3">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5 sm:gap-3 sm:px-6 px-4">
         {/* Fixed Left Badge */}
         <div className="items-center gap-1.5 shrink-0 z-10 sm:flex hidden">
-          <Icon className={`w-4 h-4 shrink-0 ${config.iconClass}`} />
-          <span
-            className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded border shadow-2xs ${config.badgeClass}`}
-          >
-            {config.badgeText}
-          </span>
+          <Megaphone className="w-4 h-4 shrink-0" />
         </div>
 
         {/* Marquee Center Track: Smooth Right-to-Left Scroll */}
@@ -79,8 +74,8 @@ export function AnnouncementBar() {
           className="relative flex-1 overflow-hidden min-w-0 [mask-image:linear-gradient(to_right,transparent_0%,black_1.5rem,black_calc(100%-1.5rem),transparent_100%)]"
           title="Di chuột để tạm dừng cuộn"
         >
-          <div className="animate-marquee-bar py-0.5">
-            <div className="flex shrink-0 items-center gap-8 pr-8">
+          <div className="animate-marquee-bar py-0.5 gap-1">
+            <div className="flex shrink-0 items-center pr-8">
               <span className="font-semibold text-slate-800">{activeBarAnnouncement.title}</span>
               {activeBarAnnouncement.body && (
                 <span className="text-slate-600">— {activeBarAnnouncement.body}</span>
@@ -95,7 +90,7 @@ export function AnnouncementBar() {
                 </Link>
               )}
             </div>
-            <div className="flex shrink-0 items-center gap-8 pr-8" aria-hidden="true">
+            <div className="flex shrink-0 items-center pr-8 gap-1" aria-hidden="true">
               <span className="font-semibold text-slate-800">{activeBarAnnouncement.title}</span>
               {activeBarAnnouncement.body && (
                 <span className="text-slate-600">— {activeBarAnnouncement.body}</span>

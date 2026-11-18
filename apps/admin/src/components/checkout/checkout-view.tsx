@@ -274,7 +274,7 @@ export function CheckoutView() {
             </Link>
             <Link
               href="/cart"
-              className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <span>Quay lại giỏ hàng</span>
             </Link>

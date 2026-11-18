@@ -63,6 +63,7 @@ export function CustomerAnnouncementsProvider({ children }: { children: React.Re
   const fetchAnnouncements = useCallback(async () => {
     if (isFetchingRef.current) return;
     isFetchingRef.current = true;
+    setIsLoading(true);
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
