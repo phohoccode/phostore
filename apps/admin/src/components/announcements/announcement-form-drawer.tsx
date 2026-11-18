@@ -362,7 +362,7 @@ export function AnnouncementFormDrawer({
                     title="Xem trước giao diện"
                   >
                     <Eye className="w-3.5 h-3.5 text-brand-600" />
-                    <span>Xem trước</span>
+                    <span className='sm:inline-block hidden'>Xem trước</span>
                   </button>
 
                   <button
@@ -525,7 +525,7 @@ export function AnnouncementFormDrawer({
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Chọn một hoặc nhiều vị trí hiển thị tới khách hàng.
                   </p>
-                  <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div className="grid sm:grid-cols-3 grid-cols-1 gap-2 pt-1">
                     {(
                       [
                         { p: 'BAR', label: 'Thanh Bar nổi bật', desc: 'Đầu trang web' },

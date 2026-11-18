@@ -162,7 +162,7 @@ export function AnnouncementPreviewDialog({
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 justify-between w-full">
               {/* Device Switcher */}
               <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
                 <button
@@ -209,10 +209,10 @@ export function AnnouncementPreviewDialog({
               const isConfigured = placements.includes(p);
               const label =
                 p === 'BAR'
-                  ? 'Thanh Bar (Header)'
+                  ? 'Thanh Bar'
                   : p === 'CENTER'
-                    ? 'Trung tâm thông báo (Chuông)'
-                    : 'Hộp thoại (Popup Modal)';
+                    ? 'Trung tâm thông báo'
+                    : 'Hộp thoại';
 
               return (
                 <button
@@ -228,7 +228,7 @@ export function AnnouncementPreviewDialog({
                   <span>{label}</span>
                   {isConfigured && (
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
+                      className={`w-1.5 h-1.5 shrink-0 rounded-full ${
                         activeTab === p ? 'bg-white' : 'bg-brand-500'
                       }`}
                     />

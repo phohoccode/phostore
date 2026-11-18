@@ -1,4 +1,9 @@
-import type { PaymentStatus, PaymentView, PurchaseInputs } from '@sumistore/contracts';
+import type {
+  PaymentStatus,
+  PaymentView,
+  PurchaseInputs,
+  PurchaseRequirements,
+} from '@sumistore/contracts';
 
 export type { PaymentStatus, PaymentView };
 export { formatVnd, formatDateTime } from '@/lib/catalog-client';
@@ -7,6 +12,36 @@ export interface CartQuoteItem {
   productId: string;
   quantity: number;
   purchaseInputs?: PurchaseInputs;
+}
+
+/** Strip empty/default form controls before sending checkout payloads. */
+export function checkoutPurchaseInputs(
+  productType: string | null | undefined,
+  requirements: PurchaseRequirements | null | undefined,
+  inputs: PurchaseInputs | null | undefined,
+): PurchaseInputs | undefined {
+  if (!inputs) return undefined;
+  const type = typeof productType === 'string' ? productType.trim().toLowerCase() : '';
+  const needsEmail = Boolean(
+    requirements?.customerEmail || type === 'slot' || type === 'slot_chatgpt_business',
+  );
+  const needsSlotMonths = Boolean(
+    requirements?.slotMonths || type === 'slot_chatgpt_business',
+  );
+  const needsAccounts = Boolean(requirements?.customerAccounts || type === 'upgrade_account');
+  const next: PurchaseInputs = {};
+  if (needsEmail && typeof inputs.customerEmail === 'string' && inputs.customerEmail.trim())
+    next.customerEmail = inputs.customerEmail.trim();
+  if (needsSlotMonths && Number.isSafeInteger(inputs.slotMonths))
+    next.slotMonths = inputs.slotMonths;
+  if (
+    needsAccounts &&
+    Array.isArray(inputs.customerAccounts) &&
+    inputs.customerAccounts.length &&
+    inputs.customerAccounts.every((account) => typeof account === 'string')
+  )
+    next.customerAccounts = inputs.customerAccounts.map((account) => account.trim());
+  return Object.keys(next).length ? next : undefined;
 }
 
 export interface CartQuoteLine {

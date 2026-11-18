@@ -65,7 +65,7 @@ export function AnnouncementBar() {
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5 sm:gap-3">
         {/* Fixed Left Badge */}
-        <div className="flex items-center gap-1.5 shrink-0 z-10">
+        <div className="items-center gap-1.5 shrink-0 z-10 sm:flex hidden">
           <Icon className={`w-4 h-4 shrink-0 ${config.iconClass}`} />
           <span
             className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded border shadow-2xs ${config.badgeClass}`}

@@ -27,6 +27,7 @@ import {
   CartQuoteData,
   formatVnd,
   formatCheckoutError,
+  checkoutPurchaseInputs,
 } from '@/lib/checkout-client';
 import { checkoutPaymentCache } from '@/lib/query-cache';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
@@ -91,7 +92,19 @@ export function CheckoutView() {
         const quotePayload = currentItems.map((item) => ({
           productId: item.productId,
           quantity: item.quantity,
-          ...(item.purchaseInputs ? { purchaseInputs: item.purchaseInputs } : {}),
+          ...(checkoutPurchaseInputs(
+            item.productType,
+            item.purchaseRequirements,
+            item.purchaseInputs,
+          )
+            ? {
+                purchaseInputs: checkoutPurchaseInputs(
+                  item.productType,
+                  item.purchaseRequirements,
+                  item.purchaseInputs,
+                ),
+              }
+            : {}),
         }));
 
         const quoteData = await fetchCartQuote(quotePayload, controller.signal, csrfToken);
@@ -179,7 +192,19 @@ export function CheckoutView() {
           quantity: targetItem.quantity,
           idempotencyKey,
           ...(quote?.quoteToken ? { quoteToken: quote.quoteToken } : {}),
-          ...(targetItem.purchaseInputs ? { purchaseInputs: targetItem.purchaseInputs } : {}),
+          ...(checkoutPurchaseInputs(
+            targetItem.productType,
+            targetItem.purchaseRequirements,
+            targetItem.purchaseInputs,
+          )
+            ? {
+                purchaseInputs: checkoutPurchaseInputs(
+                  targetItem.productType,
+                  targetItem.purchaseRequirements,
+                  targetItem.purchaseInputs,
+                ),
+              }
+            : {}),
         },
         undefined,
         session?.csrfToken,
@@ -497,27 +522,35 @@ export function CheckoutView() {
                   {singleItem.purchaseInputs.customerEmail && (
                     <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">
                       <span className="text-slate-500">Email kích hoạt:</span>
-                      <span className="font-mono font-medium">{singleItem.purchaseInputs.customerEmail}</span>
+                      <span className="font-mono font-medium">
+                        {singleItem.purchaseInputs.customerEmail}
+                      </span>
                     </div>
                   )}
                   {singleItem.purchaseInputs.slotMonths && (
                     <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">
                       <span className="text-slate-500">Thời hạn gói:</span>
-                      <span className="font-medium">{singleItem.purchaseInputs.slotMonths} tháng</span>
-                    </div>
-                  )}
-                  {singleItem.purchaseInputs.customerAccounts && singleItem.purchaseInputs.customerAccounts.length > 0 && (
-                    <div className="space-y-1 bg-slate-50 p-3 rounded-lg">
-                      <span className="text-slate-500 block mb-1">
-                        Tài khoản nâng cấp ({singleItem.purchaseInputs.customerAccounts.length}):
+                      <span className="font-medium">
+                        {singleItem.purchaseInputs.slotMonths} tháng
                       </span>
-                      {singleItem.purchaseInputs.customerAccounts.map((acc, i) => (
-                        <div key={i} className="font-mono text-[11px] text-slate-800 pl-2 border-l border-brand-300">
-                          #{i + 1}: {acc}
-                        </div>
-                      ))}
                     </div>
                   )}
+                  {singleItem.purchaseInputs.customerAccounts &&
+                    singleItem.purchaseInputs.customerAccounts.length > 0 && (
+                      <div className="space-y-1 bg-slate-50 p-3 rounded-lg">
+                        <span className="text-slate-500 block mb-1">
+                          Tài khoản nâng cấp ({singleItem.purchaseInputs.customerAccounts.length}):
+                        </span>
+                        {singleItem.purchaseInputs.customerAccounts.map((acc, i) => (
+                          <div
+                            key={i}
+                            className="font-mono text-[11px] text-slate-800 pl-2 border-l border-brand-300"
+                          >
+                            #{i + 1}: {acc}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                 </div>
               </div>
             )}
@@ -555,18 +588,12 @@ export function CheckoutView() {
                 <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>
                   {isQuoting
-                    ? 'Đang kiểm tra tồn kho & báo giá máy chủ...'
+                    ? 'Đang kiểm tra giá và tồn kho...'
                     : quote
-                      ? 'Giá và kho hàng đã được máy chủ đối soát hợp lệ'
+                      ? 'Giá và tồn kho đã được xác nhận'
                       : 'Đang kiểm tra tồn kho...'}
                 </span>
               </span>
-              {isQuoting && (
-                <span className="inline-flex items-center gap-1 text-[11px] text-brand-600">
-                  <RefreshCw className="h-3 w-3 animate-spin" />
-                  Đang đối soát...
-                </span>
-              )}
             </div>
           </div>
 
@@ -681,7 +708,7 @@ export function CheckoutView() {
               <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-                  <span>Không thể tạo cổng thanh toán ({submitErrorCode || 'Lỗi'})</span>
+                  <span>Không thể tạo cổng thanh toán</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-rose-700">{submitError}</p>
               </div>

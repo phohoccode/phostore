@@ -25,6 +25,7 @@ import {
   CartQuoteData,
   formatVnd,
   formatCheckoutError,
+  checkoutPurchaseInputs,
 } from '@/lib/checkout-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 
@@ -68,6 +69,15 @@ export function CartView() {
       const quotePayload = currentItems.map((item) => ({
         productId: item.productId,
         quantity: item.quantity,
+        ...(checkoutPurchaseInputs(item.productType, item.purchaseRequirements, item.purchaseInputs)
+          ? {
+              purchaseInputs: checkoutPurchaseInputs(
+                item.productType,
+                item.purchaseRequirements,
+                item.purchaseInputs,
+              ),
+            }
+          : {}),
       }));
 
       const quoteData = await fetchCartQuote(quotePayload, undefined, csrfToken);

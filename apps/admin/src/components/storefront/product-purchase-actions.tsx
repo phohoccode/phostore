@@ -13,6 +13,7 @@ import {
   Minus,
 } from 'lucide-react';
 import { useCart } from '@/lib/cart-context';
+import { checkoutPurchaseInputs } from '@/lib/checkout-client';
 import type { PublicCatalogProduct } from '@/lib/catalog-client';
 import {
   ProductPurchaseRequirements,
@@ -31,11 +32,15 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   // Dynamic input state for multi-supplier product requirements (Strict Flat UI)
-  const [purchaseInputs, setPurchaseInputs] = useState<PurchaseInputs>(() => ({
-    customerEmail: '',
-    slotMonths: product.purchaseRequirements?.allowedMonths?.[0] || 1,
-    customerAccounts: [],
-  }));
+  const [purchaseInputs, setPurchaseInputs] = useState<PurchaseInputs>(() => {
+    const type = (product.productType || '').trim().toLowerCase();
+    const needsSlotMonths = Boolean(
+      product.purchaseRequirements?.slotMonths || type === 'slot_chatgpt_business',
+    );
+    return needsSlotMonths
+      ? { slotMonths: product.purchaseRequirements?.allowedMonths?.[0] || 1 }
+      : {};
+  });
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
   const isAvailable = product.availability === 'AVAILABLE';
@@ -92,6 +97,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   const handleAddToCart = () => {
     if (!isAvailable || isUnknown || isSubmitting) return;
     if (!validate()) return;
+    const checkoutInputs = checkoutPurchaseInputs(product.productType, product.purchaseRequirements, purchaseInputs);
     addItem(
       {
         productId: product.id,
@@ -101,7 +107,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         categoryName,
         productType: product.productType,
         purchaseRequirements: product.purchaseRequirements,
-        purchaseInputs,
+        ...(checkoutInputs ? { purchaseInputs: checkoutInputs } : {}),
       },
       quantity,
     );
@@ -112,6 +118,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   const handleBuyNow = () => {
     if (!isAvailable || isUnknown || isSubmitting) return;
     if (!validate()) return;
+    const checkoutInputs = checkoutPurchaseInputs(product.productType, product.purchaseRequirements, purchaseInputs);
     setIsSubmitting(true);
     try {
       addItem(
@@ -123,7 +130,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           categoryName,
           productType: product.productType,
           purchaseRequirements: product.purchaseRequirements,
-          purchaseInputs,
+          ...(checkoutInputs ? { purchaseInputs: checkoutInputs } : {}),
         },
         quantity,
       );
@@ -137,7 +144,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         categoryName,
         productType: product.productType,
         purchaseRequirements: product.purchaseRequirements,
-        purchaseInputs,
+        ...(checkoutInputs ? { purchaseInputs: checkoutInputs } : {}),
       });
       router.push('/checkout');
     } catch {

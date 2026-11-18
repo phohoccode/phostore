@@ -169,9 +169,7 @@ export default function AnnouncementsPage() {
           </div>
         ) : error ? (
           <div className="p-8 text-center space-y-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <p className="text-sm font-semibold text-rose-600">
-              Không thể tải danh sách thông báo
-            </p>
+            <p className="text-sm font-semibold text-rose-600">Không thể tải danh sách thông báo</p>
             <button
               type="button"
               onClick={() => void refresh()}
@@ -254,18 +252,6 @@ export default function AnnouncementsPage() {
 
                     {/* Placements & CTA */}
                     <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
-                      <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                        <span>Vị trí:</span>
-                        {item.placements.map((p) => (
-                          <span
-                            key={p}
-                            className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-medium"
-                          >
-                            {p === 'BAR' ? 'Thanh Bar' : p === 'CENTER' ? 'Trung tâm' : 'Hộp thoại'}
-                          </span>
-                        ))}
-                      </div>
-
                       {item.ctaLabel && item.ctaUrl && (
                         <Link
                           href={item.ctaUrl}

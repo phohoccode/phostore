@@ -8,8 +8,35 @@ import {
   createCheckout,
   fetchCheckoutStatus,
   CheckoutApiError,
+  checkoutPurchaseInputs,
   type PaymentStatus,
 } from './checkout-client';
+
+test('checkoutPurchaseInputs omits the purchase form draft for ordinary products', () => {
+  assert.equal(
+    checkoutPurchaseInputs('account', {}, {
+      customerEmail: '',
+      slotMonths: 1,
+      customerAccounts: [],
+    }),
+    undefined,
+  );
+});
+
+test('checkoutPurchaseInputs keeps only fields declared by product requirements', () => {
+  assert.deepEqual(
+    checkoutPurchaseInputs('slot_chatgpt_business', {
+      customerEmail: true,
+      slotMonths: true,
+      allowedMonths: [1, 3, 6, 12],
+    }, {
+      customerEmail: ' customer@example.com ',
+      slotMonths: 3,
+      customerAccounts: [],
+    }),
+    { customerEmail: 'customer@example.com', slotMonths: 3 },
+  );
+});
 
 test('getPaymentStatusMeta returns correct labels and styling for all statuses', () => {
   // Pending state
