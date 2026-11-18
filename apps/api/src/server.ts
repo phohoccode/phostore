@@ -23,12 +23,14 @@ import { registerHealthRoutes } from './health-routes.js';
 import { registerAdminRoutes } from './admin-routes.js';
 import { registerCustomerRoutes } from './customer-routes.js';
 import { registerPublicRoutes } from './public-routes.js';
+import { registerPublicAnnouncementRoutes } from './announcements-routes.js';
 import { registerCheckoutRoutes } from './checkout-routes.js';
 import { requestIdSchema } from './server-shared.js';
 import type { BotContentService } from './bot-content-routes.js';
 import { registerPublicCatalogRoutes, type CatalogApi } from './catalog-routes.js';
 import type { PaymentEngine } from '@sumistore/payments';
 import { createCustomerDashboard, type CustomerDashboard } from './customer-dashboard.js';
+import type { AnnouncementService } from './announcements.js';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
 export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
@@ -61,6 +63,7 @@ export type ApiOptions = {
   databasePool?: Pick<Pool, 'query' | 'connect'>;
   customerDashboard?: CustomerDashboard;
   canbosoRead?: CanbosoReadService;
+  announcements?: AnnouncementService;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -228,6 +231,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
 
   registerHealthRoutes(app, databaseCheck, timeoutMs);
   registerAdminRoutes(app, options);
+  if (options.announcements) registerPublicAnnouncementRoutes(app, options.announcements);
   if (options.catalog) registerPublicCatalogRoutes(app, options.catalog);
   registerCustomerRoutes(app, options, customerDashboard);
   registerPublicRoutes(app, options);

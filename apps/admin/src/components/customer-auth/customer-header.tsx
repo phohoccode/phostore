@@ -17,9 +17,13 @@ import {
   Menu,
   X,
   ArrowRight,
+  Bell,
 } from 'lucide-react';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { useCart } from '@/lib/cart-context';
+import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
+import { AnnouncementBar } from '@/components/announcements/announcement-bar';
+import { NotificationCenterPopover } from '@/components/announcements/notification-center-popover';
 import { cn } from '@/lib/utils';
 import { useScrollLock } from '@/lib/scroll-lock';
 
@@ -30,6 +34,7 @@ export function CustomerHeader() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const { totalQuantity, isLoaded } = useCart();
+  const { unreadCenterCount } = useCustomerAnnouncements();
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -128,6 +133,7 @@ export function CustomerHeader() {
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+      <AnnouncementBar />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Brand Logo & Name */}
         <Link href="/" className="flex items-center gap-2.5 transition hover:opacity-90">
@@ -171,6 +177,11 @@ export function CustomerHeader() {
               </Link>
             );
           })}
+
+          {/* Notification Center Popover */}
+          <div className="ml-1">
+            <NotificationCenterPopover />
+          </div>
 
           {/* Account Trigger & Dropdown Menu */}
           {!isLoading && session?.authenticated ? (
@@ -329,8 +340,21 @@ export function CustomerHeader() {
           )}
         </nav>
 
-        {/* Mobile Actions: Cart Icon Button + Menu Hamburger */}
+        {/* Mobile Actions: Notifications + Cart Icon Button + Menu Hamburger */}
         <div className="flex items-center gap-1 sm:hidden">
+          <Link
+            href="/announcements"
+            className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 transition rounded-xl active:bg-slate-100"
+            aria-label={`Thông báo ${unreadCenterCount > 0 ? `(${unreadCenterCount} chưa xem)` : ''}`}
+          >
+            <Bell className="h-5 w-5" strokeWidth={1.75} />
+            {unreadCenterCount > 0 && (
+              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+                {unreadCenterCount > 9 ? '9+' : unreadCenterCount}
+              </span>
+            )}
+          </Link>
+
           <Link
             href="/cart"
             className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 transition rounded-xl active:bg-slate-100"
@@ -421,6 +445,28 @@ export function CustomerHeader() {
                 </Link>
               );
             })}
+
+            {/* Mobile Notification Center Link */}
+            <Link
+              href="/announcements"
+              onClick={() => setMobileMenuOpen(false)}
+              className={cn(
+                'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                pathname === '/announcements'
+                  ? 'bg-brand-50 text-brand-800 font-semibold'
+                  : 'text-slate-700 hover:bg-slate-50',
+              )}
+            >
+              <div className="flex items-center gap-2.5">
+                <Bell className="h-4 w-4 text-brand-600 shrink-0" strokeWidth={1.75} />
+                <span>Thông báo</span>
+              </div>
+              {unreadCenterCount > 0 && (
+                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white">
+                  {unreadCenterCount > 9 ? '9+' : unreadCenterCount}
+                </span>
+              )}
+            </Link>
 
             {/* Authenticated User Secondary Links & Actions */}
             {session?.authenticated ? (

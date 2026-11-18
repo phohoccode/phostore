@@ -149,7 +149,9 @@ export async function GET(request: NextRequest, { params }: { params: { path: st
       return errorResponse(403, err.code, requestId);
     }
     if (err instanceof AdminServerApiError) {
-      return errorResponse(err.statusCode, err.code, requestId, { retryAfterSeconds: err.retryAfterSeconds });
+      return errorResponse(err.statusCode, err.code, requestId, {
+        retryAfterSeconds: err.retryAfterSeconds,
+      });
     }
     return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
   }
@@ -280,22 +282,78 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
 
     const { client, session } = await getAuthenticatedServerClient(request, requestId);
 
-    if (path[0] === 'catalog' && path[1] === 'suppliers' && path.length === 4 && path[3] === 'sync') {
-      if (path[2] !== 'sumistore' && path[2] !== 'canboso') return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
-      if (!(request.headers.get('content-type') || '').includes('application/json')) return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+    if (path[0] === 'announcements' && path.length === 1) {
+      if (!(request.headers.get('content-type') || '').includes('application/json'))
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = await request.json().catch(() => null);
-      if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length || request.nextUrl.searchParams.size) return errorResponse(400, 'INVALID_BODY', requestId);
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return errorResponse(400, 'INVALID_BODY', requestId);
+      return successResponse(await client.createAnnouncement(body as any), requestId);
+    }
+    if (
+      path[0] === 'announcements' &&
+      path.length === 3 &&
+      ['publish', 'archive'].includes(path[2]!)
+    ) {
+      if (!uuidPattern.test(path[1]!))
+        return errorResponse(400, 'INVALID_ANNOUNCEMENT_ID', requestId);
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length)
+        return errorResponse(400, 'INVALID_BODY', requestId);
+      return successResponse(
+        path[2] === 'publish'
+          ? await client.publishAnnouncement(path[1]!)
+          : await client.archiveAnnouncement(path[1]!),
+        requestId,
+      );
+    }
+
+    if (
+      path[0] === 'catalog' &&
+      path[1] === 'suppliers' &&
+      path.length === 4 &&
+      path[3] === 'sync'
+    ) {
+      if (path[2] !== 'sumistore' && path[2] !== 'canboso')
+        return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
+      if (!(request.headers.get('content-type') || '').includes('application/json'))
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const body = await request.json().catch(() => null);
+      if (
+        !body ||
+        typeof body !== 'object' ||
+        Array.isArray(body) ||
+        Object.keys(body).length ||
+        request.nextUrl.searchParams.size
+      )
+        return errorResponse(400, 'INVALID_BODY', requestId);
       const result = await client.syncCatalogSupplier(path[2]);
       invalidatePublicCatalogCache();
       return successResponse(result, requestId);
     }
-    if (path[0] === 'catalog' && path[1] === 'suppliers' && (path[2] === 'canboso' || path[2] === 'sumistore') && path.length === 4 && path[3] === 'sales') {
+    if (
+      path[0] === 'catalog' &&
+      path[1] === 'suppliers' &&
+      (path[2] === 'canboso' || path[2] === 'sumistore') &&
+      path.length === 4 &&
+      path[3] === 'sales'
+    ) {
       if (!(request.headers.get('content-type') || '').includes('application/json'))
         return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = await request.json().catch(() => null);
-      if (!body || typeof body !== 'object' || Array.isArray(body) || !('action' in body) || !['enable', 'disable'].includes((body as { action?: unknown }).action as string) || request.nextUrl.searchParams.size)
+      if (
+        !body ||
+        typeof body !== 'object' ||
+        Array.isArray(body) ||
+        !('action' in body) ||
+        !['enable', 'disable'].includes((body as { action?: unknown }).action as string) ||
+        request.nextUrl.searchParams.size
+      )
         return errorResponse(400, 'INVALID_SALES_ACTION', requestId);
-      const result = await client.setSupplierSalesEnabled(path[2], (body as { action: 'enable' | 'disable' }).action === 'enable');
+      const result = await client.setSupplierSalesEnabled(
+        path[2],
+        (body as { action: 'enable' | 'disable' }).action === 'enable',
+      );
       invalidatePublicCatalogCache();
       return successResponse(result, requestId);
     }
@@ -441,7 +499,9 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       return errorResponse(403, err.code, requestId);
     }
     if (err instanceof AdminServerApiError) {
-      return errorResponse(err.statusCode, err.code, requestId, { retryAfterSeconds: err.retryAfterSeconds });
+      return errorResponse(err.statusCode, err.code, requestId, {
+        retryAfterSeconds: err.retryAfterSeconds,
+      });
     }
     return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
   }
@@ -488,7 +548,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
         return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
       if (err instanceof AdminSessionSecurityError) return errorResponse(403, err.code, requestId);
       if (err instanceof AdminServerApiError)
-        return errorResponse(err.statusCode, err.code, requestId, { retryAfterSeconds: err.retryAfterSeconds });
+        return errorResponse(err.statusCode, err.code, requestId, {
+          retryAfterSeconds: err.retryAfterSeconds,
+        });
       return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
     }
   }
@@ -517,6 +579,32 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
     const { client, session } = await getAuthenticatedServerClient(request, requestId);
     const data = await client.updateSettings(body);
     return successResponse(data, requestId);
+  }
+
+  if (path[0] === 'announcements' && path.length === 2) {
+    const id = path[1];
+    if (!uuidPattern.test(id!)) return errorResponse(400, 'INVALID_ANNOUNCEMENT_ID', requestId);
+    const manager = getAdminSessionManager();
+    await manager.protectMutation({
+      cookieHeader: extractCookieHeader(request),
+      csrfToken: request.headers.get('x-csrf-token'),
+      origin: request.headers.get('origin'),
+      expectedOrigin: getExpectedOrigin(request),
+      method: 'PATCH',
+    });
+    if (!(request.headers.get('content-type') || '').includes('application/json'))
+      return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      return errorResponse(400, 'INVALID_BODY', requestId);
+    const { client } = await getAuthenticatedServerClient(request, requestId);
+    try {
+      return successResponse(await client.updateAnnouncement(id!, body as any), requestId);
+    } catch (err) {
+      if (err instanceof AdminServerApiError)
+        return errorResponse(err.statusCode, err.code, requestId);
+      throw err;
+    }
   }
 
   // PATCH /catalog/products/:id
@@ -583,11 +671,19 @@ async function websiteImageMutation(
 ) {
   const requestId = randomUUID();
   const path = params.path;
-  if (hasBrowserAuthorization(request)) return errorResponse(400, 'BROWSER_AUTHORIZATION_PROHIBITED', requestId);
+  if (hasBrowserAuthorization(request))
+    return errorResponse(400, 'BROWSER_AUTHORIZATION_PROHIBITED', requestId);
   if (invalidAdminPath(path)) return errorResponse(400, 'INVALID_PATH_TRAVERSAL', requestId);
-  if (path.length !== 4 || path[0] !== 'catalog' || path[1] !== 'products' || path[3] !== 'website-image' || !uuidPattern.test(path[2]!))
+  if (
+    path.length !== 4 ||
+    path[0] !== 'catalog' ||
+    path[1] !== 'products' ||
+    path[3] !== 'website-image' ||
+    !uuidPattern.test(path[2]!)
+  )
     return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
-  if (bodyTooLarge(request, ADMIN_BFF_IMAGE_MAX_BODY_BYTES)) return errorResponse(413, 'PRODUCT_IMAGE_TOO_LARGE', requestId);
+  if (bodyTooLarge(request, ADMIN_BFF_IMAGE_MAX_BODY_BYTES))
+    return errorResponse(413, 'PRODUCT_IMAGE_TOO_LARGE', requestId);
   if (!validateExactOrigin(request)) return errorResponse(403, 'ORIGIN_INVALID', requestId);
   try {
     const manager = getAdminSessionManager();
@@ -600,15 +696,25 @@ async function websiteImageMutation(
     });
     const { client } = await getAuthenticatedServerClient(request, requestId);
     const version = request.headers.get('if-match');
-    if (!version || !/^"[1-9][0-9]{0,9}"$/.test(version) || Number(version.slice(1, -1)) > 2147483646)
+    if (
+      !version ||
+      !/^"[1-9][0-9]{0,9}"$/.test(version) ||
+      Number(version.slice(1, -1)) > 2147483646
+    )
       return errorResponse(400, 'PRODUCT_IMAGE_VERSION_REQUIRED', requestId);
     let data;
     if (method === 'PUT') {
       const contentType = request.headers.get('content-type') || '';
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) return errorResponse(415, 'PRODUCT_IMAGE_INVALID_TYPE', requestId);
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType))
+        return errorResponse(415, 'PRODUCT_IMAGE_INVALID_TYPE', requestId);
       const bytes = await readBoundedAdminImage(request);
       if (!bytes.length) return errorResponse(400, 'PRODUCT_IMAGE_INVALID', requestId);
-      data = await client.uploadCatalogProductImage(path[2]!, Number(version.slice(1, -1)), bytes, contentType);
+      data = await client.uploadCatalogProductImage(
+        path[2]!,
+        Number(version.slice(1, -1)),
+        bytes,
+        contentType,
+      );
     } else {
       const body = await readBoundedAdminImage(request, 0);
       if (body.length) return errorResponse(400, 'PRODUCT_IMAGE_BODY_PROHIBITED', requestId);
@@ -618,11 +724,21 @@ async function websiteImageMutation(
     return successResponse(data, requestId);
   } catch (err: unknown) {
     if (err instanceof Error && err.message === 'PRODUCT_IMAGE_TOO_LARGE')
-      return errorResponse(method === 'PUT' ? 413 : 400, method === 'PUT' ? 'PRODUCT_IMAGE_TOO_LARGE' : 'PRODUCT_IMAGE_BODY_PROHIBITED', requestId);
-    if (err instanceof AdminServerAuthError || (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))) return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
+      return errorResponse(
+        method === 'PUT' ? 413 : 400,
+        method === 'PUT' ? 'PRODUCT_IMAGE_TOO_LARGE' : 'PRODUCT_IMAGE_BODY_PROHIBITED',
+        requestId,
+      );
+    if (
+      err instanceof AdminServerAuthError ||
+      (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))
+    )
+      return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
     if (err instanceof AdminSessionSecurityError) return errorResponse(403, err.code, requestId);
     if (err instanceof AdminServerApiError)
-      return errorResponse(err.statusCode, err.code, requestId, { retryAfterSeconds: err.retryAfterSeconds });
+      return errorResponse(err.statusCode, err.code, requestId, {
+        retryAfterSeconds: err.retryAfterSeconds,
+      });
     return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
   }
 }

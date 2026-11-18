@@ -8,6 +8,8 @@ import { PwaProvider } from '@/lib/pwa-context';
 import { PwaNetworkBanner } from '@/components/PwaNetworkBanner';
 import { CartProvider } from '@/lib/cart-context';
 import { CustomerAuthProvider } from '@/lib/customer-auth-context';
+import { CustomerAnnouncementsProvider } from '@/lib/customer-announcements-context';
+import { AnnouncementModal } from '@/components/announcements/announcement-modal';
 import { DotPatternBackground } from '@/components/storefront/dot-pattern';
 import { ThemeProvider } from '@/lib/theme-context';
 
@@ -30,8 +32,11 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
     return (
       <CustomerAuthProvider>
         <CartProvider>
-          <DotPatternBackground />
-          {children}
+          <CustomerAnnouncementsProvider>
+            <AnnouncementModal />
+            <DotPatternBackground />
+            {children}
+          </CustomerAnnouncementsProvider>
         </CartProvider>
       </CustomerAuthProvider>
     );

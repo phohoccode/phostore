@@ -17,6 +17,7 @@ import { BotContentStore } from '@sumistore/customer';
 import { BotContentService } from './bot-content-routes.js';
 import { OrderResolutionService } from './order-resolution.js';
 import { createCustomerVerifier } from './customer-auth.js';
+import { AnnouncementService } from './announcements.js';
 
 loadEnvFile();
 const env = parseEnv();
@@ -151,6 +152,7 @@ const app = createApi({
       }
     : {}),
   ...(catalog ? { databasePool: catalog.pool } : {}),
+  ...(catalog ? { announcements: new AnnouncementService(catalog.pool) } : {}),
   ...(env.DATABASE_URL ? { databaseUrl: env.DATABASE_URL } : {}),
   ...(env.TELEGRAM_WEBHOOK_SECRET ? { telegramSecret: env.TELEGRAM_WEBHOOK_SECRET } : {}),
   readyTimeoutMs: env.READY_TIMEOUT_MS,

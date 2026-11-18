@@ -7,6 +7,7 @@ import { registerAdminReadRoutes } from './admin-read-routes.js';
 import { registerBotContentRoutes } from './bot-content-routes.js';
 import { registerCanbosoReadRoutes } from './canboso-routes.js';
 import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
+import { registerAdminAnnouncementRoutes } from './announcements-routes.js';
 export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
   app.register(
     async (admin: FastifyInstance) => {
@@ -41,6 +42,7 @@ export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
         settings: options.adminSettings,
         updateSettings: options.updateAdminSettings,
       });
+      if (options.announcements) registerAdminAnnouncementRoutes(admin, options.announcements);
       if (options.orderResolution)
         admin.register(async (scope) =>
           registerOrderResolutionRoutes(scope, options.orderResolution!),

@@ -30,21 +30,60 @@ export async function dispatchAdminReadRoute(input: {
     'catalog/categories': ['supplierId'],
     'catalog/offers': ['supplierId', 'search', 'imported', 'page', 'limit'],
   };
+  if (key === 'announcements') {
+    const allowedAnnouncement = ['page', 'limit', 'status', 'kind', 'placement', 'search'];
+    if (
+      [...searchParams.keys()].some(
+        (name) => !allowedAnnouncement.includes(name) || searchParams.getAll(name).length !== 1,
+      )
+    )
+      return errorResponse(400, 'INVALID_QUERY', requestId);
+    return successResponse(
+      await client.listAnnouncements({
+        page: searchParams.get('page') ? Number(searchParams.get('page')) : undefined,
+        limit: searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined,
+        status: (searchParams.get('status') as any) || undefined,
+        kind: (searchParams.get('kind') as any) || undefined,
+        placement: (searchParams.get('placement') as any) || undefined,
+        search: searchParams.get('search') || undefined,
+      }),
+      requestId,
+    );
+  }
+  if (path[0] === 'announcements' && path.length === 2) {
+    if (!uuidPattern.test(path[1])) return errorResponse(400, 'INVALID_ANNOUNCEMENT_ID', requestId);
+    return successResponse(await client.getAnnouncement(path[1]), requestId);
+  }
   const allowed = catalogQueryKeys[key] ?? (key.startsWith('catalog/suppliers/') ? [] : undefined);
-  if (allowed && [...searchParams.keys()].some(name => !allowed.includes(name) || searchParams.getAll(name).length !== 1))
+  if (
+    allowed &&
+    [...searchParams.keys()].some(
+      (name) => !allowed.includes(name) || searchParams.getAll(name).length !== 1,
+    )
+  )
     return errorResponse(400, 'INVALID_QUERY', requestId);
   const supplierId = searchParams.get('supplierId');
-  if (allowed && supplierId !== null && !['sumistore', 'canboso'].includes(supplierId)) return errorResponse(400, 'INVALID_QUERY', requestId);
-  if (key === 'catalog/offers' && searchParams.has('imported') && !['true', 'false'].includes(searchParams.get('imported')!)) return errorResponse(400, 'INVALID_QUERY', requestId);
+  if (allowed && supplierId !== null && !['sumistore', 'canboso'].includes(supplierId))
+    return errorResponse(400, 'INVALID_QUERY', requestId);
+  if (
+    key === 'catalog/offers' &&
+    searchParams.has('imported') &&
+    !['true', 'false'].includes(searchParams.get('imported')!)
+  )
+    return errorResponse(400, 'INVALID_QUERY', requestId);
   // --- CATALOG ROUTES ---
   if (key === 'catalog/categories') {
-    const data = await client.getCatalogCategories({ supplierId: (searchParams.get('supplierId') || undefined) as 'sumistore' | 'canboso' | undefined });
+    const data = await client.getCatalogCategories({
+      supplierId: (searchParams.get('supplierId') || undefined) as
+        'sumistore' | 'canboso' | undefined,
+    });
     return successResponse(data, requestId);
   }
 
   if (key === 'catalog/offers') {
     const data = await client.getCatalogOffers({
-      supplierId: (searchParams.get('supplierId') || undefined) as 'sumistore' | 'canboso' | undefined,
+      supplierId: (searchParams.get('supplierId') || undefined) as
+        'sumistore' | 'canboso' | undefined,
       search: searchParams.get('search') || undefined,
       imported: (searchParams.get('imported') || undefined) as 'true' | 'false' | undefined,
       page: searchParams.get('page') ? Number(searchParams.get('page')) : undefined,
@@ -52,8 +91,14 @@ export async function dispatchAdminReadRoute(input: {
     });
     return successResponse(data, requestId);
   }
-  if (path[0] === 'catalog' && path[1] === 'suppliers' && path.length === 4 && path[3] === 'health') {
-    if (path[2] !== 'sumistore' && path[2] !== 'canboso') return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
+  if (
+    path[0] === 'catalog' &&
+    path[1] === 'suppliers' &&
+    path.length === 4 &&
+    path[3] === 'health'
+  ) {
+    if (path[2] !== 'sumistore' && path[2] !== 'canboso')
+      return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
     return successResponse(await client.getCatalogSupplierHealth(path[2]), requestId);
   }
 
@@ -64,7 +109,8 @@ export async function dispatchAdminReadRoute(input: {
     const categoryId = searchParams.get('categoryId') || undefined;
     const status = searchParams.get('status') as any;
     const sort = searchParams.get('sort') as any;
-    const supplierId = (searchParams.get('supplierId') || undefined) as 'sumistore' | 'canboso' | undefined;
+    const supplierId = (searchParams.get('supplierId') || undefined) as
+      'sumistore' | 'canboso' | undefined;
 
     const data = await client.getCatalogProducts({
       page,
@@ -79,8 +125,13 @@ export async function dispatchAdminReadRoute(input: {
   }
 
   if (key === 'catalog/products/stats') {
-    const supplierId = (searchParams.get('supplierId') || undefined) as 'sumistore' | 'canboso' | undefined;
-    const data = await client.getCatalogProductStats({ supplierId, search: searchParams.get('search') || undefined, categoryId: searchParams.get('categoryId') || undefined });
+    const supplierId = (searchParams.get('supplierId') || undefined) as
+      'sumistore' | 'canboso' | undefined;
+    const data = await client.getCatalogProductStats({
+      supplierId,
+      search: searchParams.get('search') || undefined,
+      categoryId: searchParams.get('categoryId') || undefined,
+    });
     return successResponse(data, requestId);
   }
 
@@ -144,7 +195,16 @@ export async function dispatchAdminReadRoute(input: {
     const to = searchParams.get('to') || undefined;
     const dateField = searchParams.get('dateField') as any;
 
-    const data = await client.listPayments({ page, limit, status, search, channel, from, to, dateField });
+    const data = await client.listPayments({
+      page,
+      limit,
+      status,
+      search,
+      channel,
+      from,
+      to,
+      dateField,
+    });
     return successResponse(data, requestId);
   }
 
@@ -167,7 +227,15 @@ export async function dispatchAdminReadRoute(input: {
     const to = searchParams.get('to') || undefined;
     const dateField = searchParams.get('dateField') as any;
 
-    const data = await client.getPaymentReconciliation({ page, limit, search, channel, from, to, dateField });
+    const data = await client.getPaymentReconciliation({
+      page,
+      limit,
+      search,
+      channel,
+      from,
+      to,
+      dateField,
+    });
     return successResponse(data, requestId);
   }
 

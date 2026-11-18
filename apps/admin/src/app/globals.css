@@ -225,6 +225,33 @@
   animation: typewriterCursorBlink 0.75s ease-in-out infinite;
 }
 
+/* Announcement Bar smooth right-to-left marquee scroll */
+@keyframes marqueeHorizontal {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee-bar {
+  display: flex;
+  width: max-content;
+  animation: marqueeHorizontal 28s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-bar:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee-bar {
+    animation-play-state: paused;
+  }
+}
+
 /* Fallback for JS-disabled environments */
 noscript .hero-typewriter-ghost {
   visibility: visible !important;

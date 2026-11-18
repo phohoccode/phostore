@@ -19,7 +19,10 @@ export function Portal({ children }: PortalProps) {
     setMounted(true);
   }, []);
 
-  if (process.env.NODE_ENV === 'test' && typeof document === 'undefined') {
+  if (
+    (process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT)) &&
+    typeof document === 'undefined'
+  ) {
     return <>{children}</>;
   }
 

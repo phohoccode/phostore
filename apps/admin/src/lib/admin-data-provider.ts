@@ -37,6 +37,11 @@ import type {
   BotContentReset,
   BotContentPreview,
   BotCommandsDto,
+  AdminAnnouncementDto,
+  AnnouncementDto,
+  AnnouncementInput,
+  AnnouncementPatch,
+  AnnouncementPage,
 } from '@sumistore/contracts';
 
 import type { AdminOverview } from '@/types/dashboard-view';
@@ -325,6 +330,31 @@ export interface AdminDataProvider {
   ): Promise<{ example: true; label: string; parseMode: 'plain_text'; text: string }>;
   getBotCommands(options?: RequestOptions): Promise<BotCommandsDto>;
   syncBotCommands(input: { revision: number }, options?: RequestOptions): Promise<BotCommandsDto>;
+
+  // Announcements (P05B)
+  getAnnouncements(
+    query?: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      kind?: string;
+      placement?: string;
+      search?: string;
+    },
+    options?: RequestOptions,
+  ): Promise<AnnouncementPage>;
+  getAnnouncement(id: string, options?: RequestOptions): Promise<AdminAnnouncementDto>;
+  createAnnouncement(
+    input: AnnouncementInput,
+    options?: RequestOptions,
+  ): Promise<AdminAnnouncementDto>;
+  updateAnnouncement(
+    id: string,
+    patch: AnnouncementPatch,
+    options?: RequestOptions,
+  ): Promise<AdminAnnouncementDto>;
+  publishAnnouncement(id: string, options?: RequestOptions): Promise<AdminAnnouncementDto>;
+  archiveAnnouncement(id: string, options?: RequestOptions): Promise<AdminAnnouncementDto>;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1041,6 +1071,82 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       body: JSON.stringify(input),
       signal: options?.signal,
     });
+  }
+
+  // Announcements (P05B)
+  async getAnnouncements(
+    query?: {
+      page?: number;
+      limit?: number;
+      status?: string;
+      kind?: string;
+      placement?: string;
+      search?: string;
+    },
+    options?: RequestOptions,
+  ): Promise<AnnouncementPage> {
+    const sp = new URLSearchParams();
+    if (query?.page) sp.set('page', String(query.page));
+    if (query?.limit) sp.set('limit', String(query.limit));
+    if (query?.status) sp.set('status', query.status);
+    if (query?.kind) sp.set('kind', query.kind);
+    if (query?.placement) sp.set('placement', query.placement);
+    if (query?.search) sp.set('search', query.search);
+    const q = sp.toString() ? `?${sp.toString()}` : '';
+    return this.client.request<AnnouncementPage>(`announcements${q}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async getAnnouncement(id: string, options?: RequestOptions): Promise<AdminAnnouncementDto> {
+    return this.client.request<AdminAnnouncementDto>(`announcements/${encodeURIComponent(id)}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async createAnnouncement(
+    input: AnnouncementInput,
+    options?: RequestOptions,
+  ): Promise<AdminAnnouncementDto> {
+    return this.client.request<AdminAnnouncementDto>('announcements', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
+  }
+
+  async updateAnnouncement(
+    id: string,
+    patch: AnnouncementPatch,
+    options?: RequestOptions,
+  ): Promise<AdminAnnouncementDto> {
+    return this.client.request<AdminAnnouncementDto>(`announcements/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+      signal: options?.signal,
+    });
+  }
+
+  async publishAnnouncement(id: string, options?: RequestOptions): Promise<AdminAnnouncementDto> {
+    return this.client.request<AdminAnnouncementDto>(
+      `announcements/${encodeURIComponent(id)}/publish`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+        signal: options?.signal,
+      },
+    );
+  }
+
+  async archiveAnnouncement(id: string, options?: RequestOptions): Promise<AdminAnnouncementDto> {
+    return this.client.request<AdminAnnouncementDto>(
+      `announcements/${encodeURIComponent(id)}/archive`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+        signal: options?.signal,
+      },
+    );
   }
 }
 

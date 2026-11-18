@@ -14,6 +14,7 @@ import {
   Settings,
   X,
   Bot,
+  Megaphone,
 } from 'lucide-react';
 import { lockBodyScroll } from '@/lib/scroll-lock';
 
@@ -102,6 +103,12 @@ export function AdminSidebar({
       icon: Wallet,
       active: pathname.startsWith('/admin/wallet'),
       badgeColor: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800/60',
+    },
+    {
+      name: 'Thông báo',
+      href: '/admin/announcements',
+      icon: Megaphone,
+      active: pathname.startsWith('/admin/announcements'),
     },
     {
       name: 'Cài đặt',

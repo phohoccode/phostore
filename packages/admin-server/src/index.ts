@@ -34,6 +34,10 @@ import type {
   PaymentStatus,
   AdminOrderResolutionDto,
   RefundAdminActionInput,
+  AdminAnnouncementDto,
+  AnnouncementInput,
+  AnnouncementPatch,
+  AnnouncementPage,
 } from '@sumistore/contracts';
 import {
   createPerformanceTrace,
@@ -148,6 +152,14 @@ export type AdminCustomerListQuery = {
   from?: string;
   to?: string;
   channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
+};
+export type AdminAnnouncementQuery = {
+  page?: number;
+  limit?: number;
+  status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  kind?: 'INFO' | 'PROMOTION' | 'MAINTENANCE' | 'IMPORTANT';
+  placement?: 'BAR' | 'CENTER' | 'MODAL';
+  search?: string;
 };
 export type AdminOverviewQuery = { from?: string; to?: string };
 
@@ -657,6 +669,39 @@ export class AdminServerClient {
   }
   async getSettings(): Promise<AdminSettingsDto> {
     return this.get('/admin/settings');
+  }
+  async listAnnouncements(input: AdminAnnouncementQuery = {}): Promise<AnnouncementPage> {
+    return this.get(`/admin/announcements${queryString(input)}`);
+  }
+  async getAnnouncement(id: string): Promise<AdminAnnouncementDto> {
+    return this.get(`/admin/announcements/${safePathSegment(id, 'ANNOUNCEMENT_ID')}`);
+  }
+  async createAnnouncement(input: AnnouncementInput): Promise<AdminAnnouncementDto> {
+    return this.request('POST', '/admin/announcements', undefined, input);
+  }
+  async updateAnnouncement(id: string, input: AnnouncementPatch): Promise<AdminAnnouncementDto> {
+    return this.request(
+      'PATCH',
+      `/admin/announcements/${safePathSegment(id, 'ANNOUNCEMENT_ID')}`,
+      undefined,
+      input,
+    );
+  }
+  async publishAnnouncement(id: string): Promise<AdminAnnouncementDto> {
+    return this.request(
+      'POST',
+      `/admin/announcements/${safePathSegment(id, 'ANNOUNCEMENT_ID')}/publish`,
+      undefined,
+      {},
+    );
+  }
+  async archiveAnnouncement(id: string): Promise<AdminAnnouncementDto> {
+    return this.request(
+      'POST',
+      `/admin/announcements/${safePathSegment(id, 'ANNOUNCEMENT_ID')}/archive`,
+      undefined,
+      {},
+    );
   }
   async getBotContent(): Promise<import('@sumistore/contracts').BotContentDto> {
     return this.get('/admin/bot-content');
