@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   Bell,
@@ -13,10 +13,12 @@ import {
   AlertCircle,
   Filter,
   RefreshCw,
+  RotateCcw,
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { MarkdownContent } from '@/components/MarkdownContent';
+import { AnnouncementsListSkeleton } from '@/components/announcements/announcements-skeleton';
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
 import type { AnnouncementKind } from '@sumistore/contracts';
 import { formatShortDateTimeVi } from '@/lib/formatters';
@@ -65,6 +67,25 @@ export default function AnnouncementsPage() {
 
   const [readFilter, setReadFilter] = useState<'ALL' | 'UNREAD'>('ALL');
   const [kindFilter, setKindFilter] = useState<string>('ALL');
+  const [isFilterLoading, setIsFilterLoading] = useState(false);
+  const filterLoadingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (filterLoadingTimer.current) clearTimeout(filterLoadingTimer.current);
+    };
+  }, []);
+
+  const showFilterSkeleton = () => {
+    if (filterLoadingTimer.current) clearTimeout(filterLoadingTimer.current);
+    setIsFilterLoading(true);
+    filterLoadingTimer.current = setTimeout(() => setIsFilterLoading(false), 280);
+  };
+
+  const handleRefresh = async () => {
+    showFilterSkeleton();
+    await refresh();
+  };
 
   const filteredItems = useMemo(() => {
     return allAnnouncements.filter((item) => {
@@ -82,7 +103,7 @@ export default function AnnouncementsPage() {
     <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans bg-surface-bg">
       <CustomerHeader />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
         {/* Page Title & Breadcrumb */}
         <div className="space-y-2">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500">
@@ -116,76 +137,114 @@ export default function AnnouncementsPage() {
           </div>
         </div>
 
-        {/* Filter Toolbar */}
-        <div className="p-3 sm:p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 flex-wrap">
+        {/* Flat UI Filter Toolbar (Matching Orders & Account pages) */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
+          {/* Segmented Pill Tabs */}
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 w-fit">
             <button
               type="button"
-              onClick={() => setReadFilter('ALL')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+              onClick={() => {
+                setReadFilter('ALL');
+                showFilterSkeleton();
+              }}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                 readFilter === 'ALL'
-                  ? 'bg-brand-50 text-brand-800 border border-brand-200 font-bold'
-                  : 'text-slate-600 hover:bg-slate-50 border border-transparent'
+                  ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Tất cả ({allAnnouncements.length})
             </button>
             <button
               type="button"
-              onClick={() => setReadFilter('UNREAD')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+              onClick={() => {
+                setReadFilter('UNREAD');
+                showFilterSkeleton();
+              }}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
                 readFilter === 'UNREAD'
-                  ? 'bg-brand-50 text-brand-800 border border-brand-200 font-bold'
-                  : 'text-slate-600 hover:bg-slate-50 border border-transparent'
+                  ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                  : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               Chưa xem ({unreadCenterCount})
             </button>
           </div>
 
+          {/* Kind Filter Dropdown */}
           <div className="flex items-center gap-2">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
-            <select
-              value={kindFilter}
-              aria-label="Lọc theo loại thông báo"
-              onChange={(e) => setKindFilter(e.target.value)}
-              className="h-8 bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer"
-            >
-              <option value="ALL">Tất cả phân loại</option>
-              <option value="INFO">Thông tin</option>
-              <option value="PROMOTION">Ưu đãi</option>
-              <option value="MAINTENANCE">Bảo trì</option>
-              <option value="IMPORTANT">Quan trọng</option>
-            </select>
+            <div className="relative">
+              <select
+                value={kindFilter}
+                aria-label="Lọc theo phân loại thông báo"
+                onChange={(e) => {
+                  setKindFilter(e.target.value);
+                  showFilterSkeleton();
+                }}
+                className="h-8 bg-white border border-slate-200 rounded-xl pl-8 pr-7 text-xs text-slate-700 font-medium focus:outline-none focus:border-brand-500 shadow-2xs transition-colors cursor-pointer appearance-none"
+              >
+                <option value="ALL">Tất cả phân loại</option>
+                <option value="INFO">Thông tin</option>
+                <option value="PROMOTION">Ưu đãi</option>
+                <option value="MAINTENANCE">Bảo trì</option>
+                <option value="IMPORTANT">Quan trọng</option>
+              </select>
+              <Filter className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[10px]">
+                ▼
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Content Section */}
-        {isLoading && allAnnouncements.length === 0 ? (
-          <div className="p-8 space-y-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div className="h-5 bg-slate-100 rounded animate-pulse w-1/3" />
-            <div className="h-4 bg-slate-100 rounded animate-pulse w-full" />
-            <div className="h-4 bg-slate-100 rounded animate-pulse w-2/3" />
+        {/* Section List Header */}
+        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+          <div>
+            <h3 className="text-xs font-semibold text-slate-500">
+              Danh sách thông báo hệ thống
+              {!isLoading && !isFilterLoading && (
+                <span className="ml-1 font-normal text-slate-400">
+                  ({filteredItems.length} thông báo)
+                </span>
+              )}
+            </h3>
           </div>
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            disabled={isLoading || isFilterLoading}
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
+            title="Làm mới danh sách"
+          >
+            <RotateCcw className={`h-3 w-3 ${isLoading || isFilterLoading ? 'animate-spin' : ''}`} />
+            <span>Làm mới</span>
+          </button>
+        </div>
+
+        {/* Announcement cards */}
+        {isLoading || isFilterLoading ? (
+          <AnnouncementsListSkeleton showToolbar={false} />
         ) : error ? (
-          <div className="p-8 text-center space-y-3 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <p className="text-sm font-semibold text-rose-600">Không thể tải danh sách thông báo</p>
+          <div className="my-6 flex flex-col items-center justify-center border-l-2 border-rose-500 bg-rose-50/50 p-6 text-center">
+            <AlertCircle className="h-8 w-8 text-rose-500" />
+            <h4 className="mt-2 text-sm font-bold text-rose-800">Không thể tải danh sách thông báo</h4>
+            <p className="mt-1 text-xs text-rose-600 max-w-md">{error}</p>
             <button
               type="button"
-              onClick={() => void refresh()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              onClick={() => void handleRefresh()}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-rose-700 transition"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="h-3.5 w-3.5" />
               <span>Thử lại</span>
             </button>
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="p-12 text-center space-y-2 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
-              <Bell className="w-6 h-6" />
+          <div className="py-16 sm:py-20 text-center">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto text-slate-400 mb-3">
+              <Bell className="w-6 h-6 text-slate-400" />
             </div>
-            <h3 className="text-sm font-bold text-slate-800">Không có thông báo nào</h3>
-            <p className="text-xs text-slate-500">
+            <h3 className="text-base font-bold text-slate-800">Không có thông báo nào</h3>
+            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 leading-relaxed">
               {readFilter === 'UNREAD'
                 ? 'Bạn đã đọc toàn bộ thông báo.'
                 : 'Hiện tại chưa có thông báo mới nào từ hệ thống.'}
@@ -204,16 +263,22 @@ export default function AnnouncementsPage() {
                   onClick={() => {
                     if (!isRead) markCenterRead(item.id, item.revision);
                   }}
-                  className={`p-5 rounded-2xl border transition-all duration-150 ${
+                  className={`rounded-2xl border p-4 sm:p-5 shadow-2xs transition-colors group cursor-pointer ${
                     !isRead
-                      ? 'bg-white border-brand-200 shadow-sm'
-                      : 'bg-white border-slate-200/90 shadow-2xs'
+                      ? 'border-brand-200 bg-brand-50/25 hover:bg-brand-50/50'
+                      : 'border-slate-200/90 bg-white hover:border-brand-200'
                   }`}
                 >
-                  <div className="space-y-3">
-                    {/* Header info */}
+                  <div className="space-y-2.5">
+                    {/* Header info: Kind badge + Unread dot + Published date */}
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2">
+                        {!isRead && (
+                          <span
+                            className="w-2 h-2 rounded-full bg-brand-500 shrink-0"
+                            title="Chưa xem"
+                          />
+                        )}
                         <span
                           className={`inline-flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md border ${meta.badgeClass}`}
                         >
@@ -227,9 +292,8 @@ export default function AnnouncementsPage() {
 
                       <div className="flex items-center gap-2">
                         {!isRead ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-brand-500" />
-                            <span>Chưa xem</span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200">
+                            Chưa xem
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs text-slate-400">
@@ -241,7 +305,7 @@ export default function AnnouncementsPage() {
                     </div>
 
                     {/* Title */}
-                    <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                    <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight group-hover:text-brand-700 transition-colors">
                       {item.title}
                     </h2>
 
@@ -250,22 +314,22 @@ export default function AnnouncementsPage() {
                       <MarkdownContent content={item.body} />
                     </div>
 
-                    {/* Placements & CTA */}
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
-                      {item.ctaLabel && item.ctaUrl && (
+                    {/* CTA Link if configured */}
+                    {item.ctaLabel && item.ctaUrl && (
+                      <div className="pt-1.5 flex items-center justify-start">
                         <Link
                           href={item.ctaUrl}
                           onClick={(e) => {
                             e.stopPropagation();
                             markCenterRead(item.id, item.revision);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors shadow-2xs active:scale-95"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-all shadow-2xs active:scale-95"
                         >
                           <span>{item.ctaLabel}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </article>
               );

@@ -36,6 +36,21 @@ import type {
   AnnouncementPlacement,
 } from '@sumistore/contracts';
 
+function AdminAnnouncementsSkeleton() {
+  return (
+    <div
+      className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse"
+      aria-busy="true"
+      aria-label="Đang tải danh sách thông báo"
+    >
+      <div className="h-6 bg-slate-100 dark:bg-slate-800 rounded w-1/4" />
+      {[1, 2, 3, 4, 5].map((row) => (
+        <div key={row} className="h-10 bg-slate-100 dark:bg-slate-800 rounded w-full" />
+      ))}
+    </div>
+  );
+}
+
 const COMPUTED_STATE_BADGES: Record<
   AnnouncementComputedState,
   { label: string; className: string }
@@ -162,6 +177,7 @@ export default function AnnouncementsAdminPage() {
         setItems(res.items);
         setTotalCount(res.total);
       } catch (err: any) {
+        if (requestSignal.aborted || currentRequestId !== requestIdRef.current) return;
         if (err?.name === 'AbortError') return;
         if (err?.statusCode === 401) {
           handleAuthError(err);
@@ -169,8 +185,10 @@ export default function AnnouncementsAdminPage() {
         }
         setError(err?.message || 'Không thể tải danh sách thông báo');
       } finally {
-        setIsFetching(false);
-        setIsLoading(false);
+        if (currentRequestId === requestIdRef.current) {
+          setIsFetching(false);
+          setIsLoading(false);
+        }
       }
     },
     [
@@ -317,7 +335,7 @@ export default function AnnouncementsAdminPage() {
             </select>
 
             <span className="text-xs text-slate-500 font-medium dark:text-slate-400 ml-1">
-              {isLoading ? (
+              {isLoading || isFetching ? (
                 <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded" />
               ) : (
                 <>
@@ -329,13 +347,8 @@ export default function AnnouncementsAdminPage() {
         </div>
 
         {/* Content Section */}
-        {isLoading && items.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
-            <div className="h-6 bg-slate-100 dark:bg-slate-800 rounded animate-pulse w-1/4" />
-            <div className="h-10 bg-slate-100 dark:bg-slate-800 rounded animate-pulse w-full" />
-            <div className="h-10 bg-slate-100 dark:bg-slate-800 rounded animate-pulse w-full" />
-            <div className="h-10 bg-slate-100 dark:bg-slate-800 rounded animate-pulse w-full" />
-          </div>
+        {isLoading || isFetching ? (
+          <AdminAnnouncementsSkeleton />
         ) : error ? (
           <ErrorState
             title="Không thể tải danh sách thông báo"
@@ -425,7 +438,7 @@ export default function AnnouncementsAdminPage() {
                         {/* Trạng thái computedState */}
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-md border ${stateMeta.className}`}
+                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${stateMeta.className}`}
                           >
                             {item.computedState === 'ACTIVE' && (
                               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
