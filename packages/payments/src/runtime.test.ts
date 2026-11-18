@@ -59,6 +59,16 @@ test('factory matrix: disabled/test/live × WEBSITE/TELEGRAM_QR fails closed wit
   }
 });
 
+test('purchase runtime override disables website checkout even when payment remains live', () => {
+  const runtime = createPaymentRuntime(
+    pool,
+    { ...env, PURCHASE_RUNTIME_MODE: 'disabled' },
+    { channel: 'WEBSITE', customer },
+  );
+  assert.equal(runtime.engine.enabled, true);
+  assert.equal(runtime.engine.publicWebsiteCheckoutEnabled, false);
+});
+
 test('live configuration failures disable both channels and TEST still requires an allowlist', () => {
   for (const channel of ['WEBSITE', 'TELEGRAM_QR'] as const) {
     for (const patch of [

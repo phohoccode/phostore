@@ -71,7 +71,12 @@ export class PaymentRepository {
   }
 
   get publicWebsiteCheckoutEnabled() {
-    return this.enabled && this.mode() === 'LIVE' && this.channel() === 'WEBSITE';
+    return (
+      this.enabled &&
+      this.options.purchaseRuntimeEnabled !== false &&
+      this.mode() === 'LIVE' &&
+      this.channel() === 'WEBSITE'
+    );
   }
 
   mode(): 'TEST' | 'LIVE' {

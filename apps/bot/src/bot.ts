@@ -255,7 +255,7 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   return createPollingRuntime(bot, options, allowed);
 }
 export async function runBot(options: BotRuntimeOptions): Promise<void> {
-  if (!options.pollingEnabled) {
+  if (!options.pollingEnabled && !options.pollingEnabledCheck) {
     console.log(
       JSON.stringify({ service: 'bot', status: 'disabled', reason: 'BOT_POLLING_ENABLED=false' }),
     );

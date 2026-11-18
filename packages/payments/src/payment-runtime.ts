@@ -61,6 +61,7 @@ export function createStockPreflight(
 
 type PaymentRuntimeEnv = {
   PAYMENT_RUNTIME_MODE: 'disabled' | 'test' | 'live';
+  PURCHASE_RUNTIME_MODE?: 'disabled' | 'test' | 'live';
   PAYOS_CLIENT_ID?: string | undefined;
   PAYOS_API_KEY?: string | undefined;
   PAYOS_CHECKSUM_KEY?: string | undefined;
@@ -151,6 +152,8 @@ export function createPaymentRuntime(
     botTestMode: env.BOT_TEST_MODE,
     testUserIds: env.BOT_TEST_USER_IDS.split(',').filter(Boolean),
     ttlSeconds: env.PAYMENT_LINK_TTL_SECONDS,
+    purchaseRuntimeEnabled:
+      env.PURCHASE_RUNTIME_MODE === undefined || env.PURCHASE_RUNTIME_MODE !== 'disabled',
     salesMaintenance: env.SALES_MAINTENANCE,
     canbosoPurchaseEnabled: env.CANBOSO_PURCHASE_ENABLED === true,
     ...(purchaseInputKeys ? { purchaseInputKeys } : {}),

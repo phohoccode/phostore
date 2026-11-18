@@ -13,6 +13,7 @@ import {
   writeRuntimeHealth,
   CustomerIdentityRepository,
   readBooleanRuntimeSetting,
+  readRuntimeSettings,
 } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
@@ -30,8 +31,12 @@ await writeRuntimeHealth({
 let pool: ReturnType<typeof createRuntimePool> | undefined;
 try {
   const env = parseEnv();
-  let pollingEnabled = env.BOT_POLLING_ENABLED;
-  let paymentRuntimeMode = env.PAYMENT_RUNTIME_MODE;
+  const startupDefaults = {
+    paymentEnabled: env.PAYMENT_RUNTIME_MODE !== 'disabled',
+    purchaseEnabled: env.PURCHASE_RUNTIME_MODE !== 'disabled',
+    botPollingEnabled: env.BOT_POLLING_ENABLED,
+  };
+  let startupSettings = startupDefaults;
   if (env.DATABASE_URL) {
     const probe = createRuntimePool(process.env, {
       connectionTimeoutMillis: 3000,
@@ -39,24 +44,15 @@ try {
       statement_timeout: 5000,
     });
     try {
-      pollingEnabled = await readBooleanRuntimeSetting(
-        probe,
-        'bot_polling_enabled',
-        env.BOT_POLLING_ENABLED,
-      );
-      const paymentEnabled = await readBooleanRuntimeSetting(
-        probe,
-        'payment_runtime_enabled',
-        env.PAYMENT_RUNTIME_MODE !== 'disabled',
-      );
-      if (!paymentEnabled) paymentRuntimeMode = 'disabled';
+      startupSettings = await readRuntimeSettings(probe, startupDefaults);
     } catch {
-      pollingEnabled = env.BOT_POLLING_ENABLED;
-      paymentRuntimeMode = env.PAYMENT_RUNTIME_MODE;
+      startupSettings = startupDefaults;
     } finally {
       await probe.end();
     }
   }
+  const pollingEnabled = startupSettings.botPollingEnabled;
+  const paymentRuntimeMode = startupSettings.paymentEnabled ? env.PAYMENT_RUNTIME_MODE : 'disabled';
   const customerOptions = {
     callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
     maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,
@@ -66,7 +62,10 @@ try {
     minMarginBps: env.MIN_GROSS_MARGIN_BPS,
     costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
   };
-  if (pollingEnabled) {
+  // The env flag is the deployment capability gate. A DB-disabled switch
+  // keeps this process alive in a paused state so Admin can re-enable polling
+  // without requiring a restart.
+  if (env.BOT_POLLING_ENABLED) {
     if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
     const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
     pool = createRuntimePool(process.env, {
@@ -131,6 +130,12 @@ try {
     ...(copyCache ? { loadContent: () => copyCache.get() } : {}),
     token: env.TELEGRAM_BOT_TOKEN ?? '',
     pollingEnabled,
+    ...(pool
+      ? {
+          pollingEnabledCheck: () =>
+            readBooleanRuntimeSetting(pool!, 'bot_polling_enabled', env.BOT_POLLING_ENABLED),
+        }
+      : {}),
     updateMode: env.TELEGRAM_UPDATE_MODE,
     ...(env.TELEGRAM_WEBHOOK_URL ? { webhookUrl: env.TELEGRAM_WEBHOOK_URL } : {}),
     testMode: env.BOT_TEST_MODE,
@@ -163,7 +168,15 @@ try {
           payments: (() => {
             const paymentRuntime = createPaymentRuntime(
               pool!,
-              { ...env, PAYMENT_RUNTIME_MODE: paymentRuntimeMode },
+              {
+                ...env,
+                PAYMENT_RUNTIME_MODE: paymentRuntimeMode,
+                PURCHASE_RUNTIME_MODE: startupSettings.purchaseEnabled
+                  ? env.PURCHASE_RUNTIME_MODE
+                  : 'disabled',
+                CANBOSO_PURCHASE_ENABLED:
+                  startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED,
+              },
               {
                 channel: 'TELEGRAM_QR',
                 customer: customerOptions,

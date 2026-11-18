@@ -8,6 +8,48 @@ import { pollingLock } from './polling-lock.js';
 import type { PaymentEngine } from '@sumistore/payments';
 
 test(
+  'polling follows the live Admin switch without restarting the Bot process',
+  { timeout: 10000 },
+  async () => {
+    let enabled = false;
+    let gets = 0;
+    const runtime = createBot({
+      token: '12345:ISOLATED_RUNTIME_SWITCH',
+      pollingEnabled: true,
+      pollingEnabledCheck: async () => enabled,
+      updateMode: 'polling',
+      repository: {} as never,
+      acquirePolling: async () => async () => {},
+    });
+    runtime.bot.api.config.use(async (_prev, method) => {
+      if (method === 'getMe')
+        return {
+          ok: true,
+          result: { id: 12345, is_bot: true, first_name: 'Fixture', username: 'fixture_bot' },
+        } as never;
+      if (method === 'getWebhookInfo') return { ok: true, result: { url: '' } } as never;
+      if (method === 'getUpdates') {
+        gets++;
+        runtime.stopPolling();
+        return { ok: true, result: [] } as never;
+      }
+      throw new Error(`UNEXPECTED_RUNTIME_SWITCH_METHOD_${method}`);
+    });
+    const running = runtime.startPolling();
+    try {
+      await delay(40);
+      assert.equal(gets, 0);
+      enabled = true;
+      await running;
+      assert.equal(gets, 1);
+    } finally {
+      runtime.stopPolling();
+      await running.catch(() => {});
+    }
+  },
+);
+
+test(
   'payment maintenance cannot block incoming updates and shutdown drains its single active pass',
   { timeout: 10000 },
   async () => {

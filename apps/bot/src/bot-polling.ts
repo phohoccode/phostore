@@ -14,7 +14,8 @@ export function createPollingRuntime(
   return {
     bot,
     startPolling: async () => {
-      if (!options.pollingEnabled) throw new Error('BOT_POLLING_ENABLED=false');
+      if (!options.pollingEnabled && !options.pollingEnabledCheck)
+        throw new Error('BOT_POLLING_ENABLED=false');
       if (options.updateMode !== 'polling')
         throw new Error('Polling requires TELEGRAM_UPDATE_MODE=polling');
       if (!options.repository || !options.acquirePolling)
@@ -91,6 +92,20 @@ export function createPollingRuntime(
           );
         };
         while (!controller.signal.aborted) {
+          let pollingEnabled = options.pollingEnabled;
+          if (options.pollingEnabledCheck) {
+            try {
+              pollingEnabled = await options.pollingEnabledCheck();
+            } catch {
+              // A settings read failure fails closed while the process stays alive.
+              pollingEnabled = false;
+            }
+          }
+          if (!pollingEnabled) {
+            await options.pollingHealth?.(false);
+            await delay(2000, undefined, { signal: controller.signal }).catch(() => {});
+            continue;
+          }
           try {
             // One maintenance pass can run beside polling; slow notifications
             // must not delay receiving or acknowledging customer updates.

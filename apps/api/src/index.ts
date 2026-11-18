@@ -5,7 +5,12 @@ import { createSupabaseAdminVerifier } from './admin-auth.js';
 import { createPaymentRuntime } from '@sumistore/payments';
 import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { AdminReadRepository } from './admin-read-model.js';
-import { describeDatabase, createDatabaseReadiness } from '@sumistore/database';
+import {
+  describeDatabase,
+  createDatabaseReadiness,
+  createRuntimePool,
+  readRuntimeSettings,
+} from '@sumistore/database';
 import { bootstrapAdminOwner } from './admin-bootstrap.js';
 import { createAdminSettingsStore } from './admin-settings.js';
 import { BotContentStore } from '@sumistore/customer';
@@ -15,8 +20,39 @@ import { createCustomerVerifier } from './customer-auth.js';
 
 loadEnvFile();
 const env = parseEnv();
+const startupDefaults = {
+  paymentEnabled: env.PAYMENT_RUNTIME_MODE !== 'disabled',
+  purchaseEnabled: env.PURCHASE_RUNTIME_MODE !== 'disabled',
+  botPollingEnabled: env.BOT_POLLING_ENABLED,
+};
+let startupSettings = startupDefaults;
+if (env.DATABASE_URL) {
+  const bootstrapPool = createRuntimePool(process.env, {
+    connectionTimeoutMillis: 3000,
+    query_timeout: 5000,
+    statement_timeout: 5000,
+  });
+  try {
+    startupSettings = await readRuntimeSettings(bootstrapPool, startupDefaults);
+  } catch {
+    startupSettings = startupDefaults;
+  } finally {
+    await bootstrapPool.end();
+  }
+}
+// Environment values are deployment capabilities; persisted Admin settings
+// select the effective process mode when a valid override exists.
+const runtimeInput: NodeJS.ProcessEnv = {
+  ...process.env,
+  PAYMENT_RUNTIME_MODE: startupSettings.paymentEnabled ? env.PAYMENT_RUNTIME_MODE : 'disabled',
+  PURCHASE_RUNTIME_MODE: startupSettings.purchaseEnabled ? env.PURCHASE_RUNTIME_MODE : 'disabled',
+  CANBOSO_PURCHASE_ENABLED:
+    startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED ? 'true' : 'false',
+};
 // Runtime uses exactly one PostgreSQL setting. The API never runs migrations automatically.
-const catalog = env.DATABASE_URL ? createCatalogRuntime(process.env, { durable: true }) : undefined;
+const catalog = env.DATABASE_URL
+  ? createCatalogRuntime(runtimeInput, { durable: true })
+  : undefined;
 catalog?.pool.on('error', () =>
   console.error(JSON.stringify({ service: 'api', code: 'DB_UNAVAILABLE' })),
 );
@@ -35,7 +71,14 @@ const paymentRuntimeMode =
 const paymentRuntime = catalog
   ? createPaymentRuntime(
       catalog.pool,
-      { ...env, PAYMENT_RUNTIME_MODE: paymentRuntimeMode },
+      {
+        ...env,
+        PAYMENT_RUNTIME_MODE: paymentRuntimeMode,
+        PURCHASE_RUNTIME_MODE: startupSettings.purchaseEnabled
+          ? env.PURCHASE_RUNTIME_MODE
+          : 'disabled',
+        CANBOSO_PURCHASE_ENABLED: startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED,
+      },
       {
         channel: 'WEBSITE',
         customer: {

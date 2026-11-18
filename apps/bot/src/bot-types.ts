@@ -7,6 +7,8 @@ import { UserRateLimit } from './reliability.js';
 export type BotRuntimeOptions = {
   token: string;
   pollingEnabled: boolean;
+  /** Optional live Admin switch check. Env remains the deployment capability gate. */
+  pollingEnabledCheck?: () => Promise<boolean>;
   updateMode: 'polling' | 'webhook';
   webhookUrl?: string;
   testMode?: boolean;

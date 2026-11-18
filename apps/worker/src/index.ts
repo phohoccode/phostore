@@ -5,7 +5,7 @@ import {
   describeDatabase,
   writeRuntimeHealth,
   CustomerIdentityRepository,
-  readBooleanRuntimeSetting,
+  readRuntimeSettings,
 } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
@@ -32,35 +32,54 @@ let observability: ReturnType<typeof createWorkerObservability> | undefined;
 try {
   const env = parseEnv();
   if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
+  const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
+  const startupDefaults = {
+    paymentEnabled: env.PAYMENT_RUNTIME_MODE !== 'disabled',
+    purchaseEnabled: env.PURCHASE_RUNTIME_MODE !== 'disabled',
+    botPollingEnabled: env.BOT_POLLING_ENABLED,
+  };
+  let startupSettings = startupDefaults;
+  const bootstrapPool = createRuntimePool(process.env, {
+    connectionTimeoutMillis: 3000,
+    query_timeout: 5000,
+    statement_timeout: 5000,
+  });
+  try {
+    startupSettings = await readRuntimeSettings(bootstrapPool, startupDefaults);
+  } catch {
+    startupSettings = startupDefaults;
+  } finally {
+    await bootstrapPool.end();
+  }
+  const runtimeInput: NodeJS.ProcessEnv = {
+    ...process.env,
+    PAYMENT_RUNTIME_MODE: startupSettings.paymentEnabled ? env.PAYMENT_RUNTIME_MODE : 'disabled',
+    PURCHASE_RUNTIME_MODE: startupSettings.purchaseEnabled ? env.PURCHASE_RUNTIME_MODE : 'disabled',
+    CANBOSO_PURCHASE_ENABLED:
+      startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED ? 'true' : 'false',
+  };
   if (
-    env.PURCHASE_RUNTIME_MODE === 'live' &&
+    runtimeInput.PURCHASE_RUNTIME_MODE === 'live' &&
     (!env.SUMISTORE_PARTNER_API_KEY ||
       !env.TELEGRAM_BOT_TOKEN ||
       (!env.FULFILLMENT_ENCRYPTION_KEY_BASE64 && !env.FULFILLMENT_KEYRING_FILE))
   )
     throw new Error('FULFILLMENT_LIVE_CONFIG_INVALID');
-  const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
-  catalogRuntime = createCatalogRuntime(process.env, { durable: true });
+  catalogRuntime = createCatalogRuntime(runtimeInput, { durable: true });
   pool = catalogRuntime.pool;
   pool.on('error', () =>
     console.error(JSON.stringify({ service: 'worker', code: 'DB_UNAVAILABLE' })),
   );
   await pool.query('SELECT 1');
-  let purchaseRuntimeMode = env.PURCHASE_RUNTIME_MODE;
-  try {
-    const purchaseEnabled = await readBooleanRuntimeSetting(
-      pool,
-      'purchase_runtime_enabled',
-      env.PURCHASE_RUNTIME_MODE !== 'disabled',
-    );
-    if (!purchaseEnabled) purchaseRuntimeMode = 'disabled';
-  } catch {
-    purchaseRuntimeMode = env.PURCHASE_RUNTIME_MODE;
-  }
+  const purchaseRuntimeMode = runtimeInput.PURCHASE_RUNTIME_MODE as 'disabled' | 'test' | 'live';
   const live = purchaseRuntimeMode === 'live';
   const fulfillment = await createFulfillmentRuntime(
     pool,
-    { ...env, PURCHASE_RUNTIME_MODE: purchaseRuntimeMode },
+    {
+      ...env,
+      PURCHASE_RUNTIME_MODE: purchaseRuntimeMode,
+      CANBOSO_PURCHASE_ENABLED: startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED,
+    },
     catalogRuntime.supplierClient,
   );
   const handlers = {

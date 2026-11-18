@@ -89,6 +89,8 @@ export type PaymentOptions = {
   customer: CustomerRepositoryOptions;
   ttlSeconds?: number;
   supplierPreflight?: (productToken: string, quantity: number) => Promise<AvailabilityResult>;
+  /** Whether supplier purchasing is enabled for this process at startup. */
+  purchaseRuntimeEnabled?: boolean;
   canbosoPurchaseEnabled?: boolean;
   purchaseInputKeys?: ReturnType<typeof loadFulfillmentKeyring>;
   logger?: PaymentLogger;

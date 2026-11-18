@@ -20,6 +20,8 @@ export async function websiteQuote(
   customerId: string,
   lines: WebsiteCartLineInput[],
 ): Promise<WebsiteCartQuote> {
+  if (repo.options.purchaseRuntimeEnabled === false)
+    throw new PaymentError('PURCHASE_RUNTIME_DISABLED', 503);
   if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 20)
     throw new PaymentError('INVALID_CART', 400);

@@ -95,6 +95,8 @@ export async function checkout(
     );
     return checkoutResult(repo, result, false);
   }
+  if (repo.options.purchaseRuntimeEnabled === false)
+    throw new PaymentError('PURCHASE_RUNTIME_DISABLED', 503);
   const source = (
     await repo.pool.query('SELECT supplier_offer_id FROM store_products WHERE id=$1', [
       productToken,
