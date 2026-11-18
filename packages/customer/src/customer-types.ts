@@ -34,21 +34,52 @@ export type CustomerReadRepository = {
   navigationSession?(
     ownerTelegramId: string,
     chatId: string,
+    threadId?: number,
   ): Promise<{
     messageId: number;
     messageKind: 'TEXT' | 'REPLY_HOME';
     version: number;
+    screenKind?: string;
+    active?: boolean;
+    keyboardInstalled?: boolean;
   } | null>;
   saveNavigationSession?(
     ownerTelegramId: string,
     chatId: string,
     messageId: number,
     messageKind: 'TEXT' | 'REPLY_HOME',
+    metadata?: { screenKind: string; threadId: number; keyboardInstalled: boolean },
   ): Promise<void>;
   clearNavigationSession?(
     ownerTelegramId: string,
     chatId: string,
     messageId?: number,
+    threadId?: number,
+    promoted?: boolean,
+  ): Promise<void>;
+  withNavigationLock?<T>(
+    owner: string,
+    chat: string,
+    thread: number,
+    task: () => Promise<T>,
+  ): Promise<T>;
+  isNavigationMessage?(
+    owner: string,
+    chat: string,
+    thread: number,
+    message: number,
+  ): Promise<boolean>;
+  claimNavigationUpdate?(
+    owner: string,
+    chat: string,
+    thread: number,
+    update: number,
+  ): Promise<boolean>;
+  retireNavigationMessage?(
+    owner: string,
+    chat: string,
+    thread: number,
+    message: number,
   ): Promise<void>;
   orderResolution?(
     telegramUserId: string,
@@ -75,7 +106,7 @@ export type CustomerReadRepository = {
 };
 
 export type Row = QueryResultRow;
-export type CustomerPool = Pick<Pool, 'query'>;
+export type CustomerPool = Pick<Pool, 'query'> | Pool;
 
 export type CheckoutSnapshot = {
   shopId: string;

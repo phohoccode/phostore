@@ -38,9 +38,6 @@ export function StorefrontFooter() {
               <span className="text-base font-bold tracking-tight text-slate-900">
                 {legalConfig.brandName}
               </span>
-              <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700 border border-brand-200/60 uppercase">
-                Digital Goods
-              </span>
             </div>
 
             <p className="text-xs text-slate-500 leading-relaxed max-w-sm">

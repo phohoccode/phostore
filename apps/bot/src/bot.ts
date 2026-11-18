@@ -136,11 +136,17 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
   const presentPayment = (ctx: Context, task: () => Promise<number | undefined>) =>
     navigation.serialize(ctx, async () => {
       const previous = await navigation.active(ctx);
+      const sourceId = ctx.callbackQuery?.message?.message_id;
+      // Payment presentation may convert its callback source into a durable text
+      // message. Persist protection BEFORE that edit, including ambiguous timeouts.
+      if (previous && sourceId === previous.messageId)
+        await navigation.clear(ctx, previous.messageId, true);
       const paymentMessageId = await task();
-      if (previous && paymentMessageId && paymentMessageId !== previous.messageId)
-        await navigation.retire(ctx, previous.messageId, phaseFor(ctx));
-      else if (previous && paymentMessageId === previous.messageId)
-        await navigation.clear(ctx, previous.messageId);
+      if (previous && paymentMessageId && paymentMessageId !== previous.messageId) {
+        if (sourceId === previous.messageId)
+          await navigation.cleanupDetached(ctx, previous.messageId, phaseFor(ctx));
+        else await navigation.retire(ctx, previous.messageId, phaseFor(ctx));
+      }
     });
   bot.use(async (ctx, next) => {
     const startedAt = Date.now();
@@ -190,56 +196,73 @@ export function createBot(options: BotRuntimeOptions): BotRuntime {
     }
     await acknowledge(ctx, phaseFor(ctx));
     if (!rate.allow(String(ctx.from.id))) return;
-    try {
-      if (!repository) throw new Error('customer_repository_required');
-      const claimed = await repository.claimUpdate(ctx.update.update_id, updateHash(ctx.update));
-      if (!claimed) return;
-      const owner = String(ctx.from.id);
-      const profile = {
-        username: ctx.from.username ?? null,
-        first_name: ctx.from.first_name ?? null,
-        last_name: ctx.from.last_name ?? null,
-      };
-      const hash = updateHash(profile);
-      const previous = profiles.get(owner);
-      const isLinkCommand = isCustomerTelegramLinkCommand(ctx);
-      if (
-        !isLinkCommand &&
-        (!previous || previous.hash !== hash || Date.now() - previous.checkedAt > 300000)
-      ) {
-        await repository.ensureCustomer(owner, profile);
-        if (profiles.size >= 1000) profiles.delete(profiles.keys().next().value!);
-        profiles.set(owner, { hash, checkedAt: Date.now() });
-      }
-      if (ctx.message?.text?.startsWith('/'))
-        await drafts?.clear(String(ctx.from.id), String(ctx.chat.id));
-      const values = (await options.loadContent?.()) ?? {};
-      await ui.contentContext.run(values, next);
-    } catch {
-      const trace = traces.get(ctx);
-      if (trace) trace.outcome = 'handler_error';
-      console.error(
-        JSON.stringify({
-          service: 'bot',
-          code: 'UPDATE_FAILED',
-          correlationId: traces.get(ctx)?.correlationId,
-          updateKind: updateKind(ctx),
-        }),
-      );
-      const values = (await options.loadContent?.().catch(() => ({}))) ?? {};
-      const readCallback = ctx.callbackQuery?.data;
-      const retry =
-        readCallback &&
-        isBotCallback(readCallback) &&
-        /^(cats:|list:|detail:|orders(?::|$)|ordercheck:|ordercancel(?:confirm|keep)?:)/.test(
-          readCallback,
+    return navigation.serialize(ctx, async () => {
+      try {
+        if (!repository) throw new Error('customer_repository_required');
+        const claimed = await repository.claimUpdate(ctx.update.update_id, updateHash(ctx.update));
+        if (!claimed) return;
+        if (
+          repository.claimNavigationUpdate &&
+          !(await repository.claimNavigationUpdate(
+            String(ctx.from!.id),
+            String(ctx.chat!.id),
+            ctx.msg?.message_thread_id ?? 0,
+            ctx.update.update_id,
+          ))
         )
-          ? readCallback
-          : ctx.message?.text?.match(/^\/(products|danhmuc)(?:@\w+)?$/)
-            ? 'cats:1'
-            : undefined;
-      await ui.contentContext.run(values, () => show(ctx, ui.errorScreen(retry))).catch(() => {});
-    }
+          return;
+        const callback = ctx.callbackQuery?.data;
+        if (callback && (await navigation.isStaleCatalogueCallback(ctx, callback))) {
+          phaseFor(ctx)('stale_callback', 0, 'ignored');
+          return;
+        }
+        const owner = String(ctx.from!.id);
+        const profile = {
+          username: ctx.from!.username ?? null,
+          first_name: ctx.from!.first_name ?? null,
+          last_name: ctx.from!.last_name ?? null,
+        };
+        const hash = updateHash(profile);
+        const previous = profiles.get(owner);
+        const isLinkCommand = isCustomerTelegramLinkCommand(ctx);
+        if (
+          !isLinkCommand &&
+          (!previous || previous.hash !== hash || Date.now() - previous.checkedAt > 300000)
+        ) {
+          await repository.ensureCustomer(owner, profile);
+          if (profiles.size >= 1000) profiles.delete(profiles.keys().next().value!);
+          profiles.set(owner, { hash, checkedAt: Date.now() });
+        }
+        if (ctx.message?.text?.startsWith('/'))
+          await drafts?.clear(String(ctx.from!.id), String(ctx.chat!.id));
+        const values = (await options.loadContent?.()) ?? {};
+        await ui.contentContext.run(values, next);
+      } catch {
+        const trace = traces.get(ctx);
+        if (trace) trace.outcome = 'handler_error';
+        console.error(
+          JSON.stringify({
+            service: 'bot',
+            code: 'UPDATE_FAILED',
+            correlationId: traces.get(ctx)?.correlationId,
+            updateKind: updateKind(ctx),
+          }),
+        );
+        const values = (await options.loadContent?.().catch(() => ({}))) ?? {};
+        const readCallback = ctx.callbackQuery?.data;
+        const retry =
+          readCallback &&
+          isBotCallback(readCallback) &&
+          /^(cats:|list:|detail:|orders(?::|$)|ordercheck:|ordercancel(?:confirm|keep)?:)/.test(
+            readCallback,
+          )
+            ? readCallback
+            : ctx.message?.text?.match(/^\/(products|danhmuc)(?:@\w+)?$/)
+              ? 'cats:1'
+              : undefined;
+        await ui.contentContext.run(values, () => show(ctx, ui.errorScreen(retry))).catch(() => {});
+      }
+    });
   });
   registerBotRoutes(bot, {
     options,

@@ -9,7 +9,13 @@ import type { Update } from 'grammy/types';
 import { CustomerIdentityRepository, isolatedTestDatabase } from '@sumistore/database';
 import { CatalogRepository } from '@sumistore/catalog';
 import { CustomerRepository } from '@sumistore/customer';
-import { createBot, registerMenu, BOT_COMMANDS, isBotCallback, type BotRuntimeOptions } from './bot.js';
+import {
+  createBot,
+  registerMenu,
+  BOT_COMMANDS,
+  isBotCallback,
+  type BotRuntimeOptions,
+} from './bot.js';
 import { pollingLock } from './polling-lock.js';
 import { customerTelegramLinkConfirmer } from './customer-link.js';
 import { telegramCall, UserRateLimit } from './reliability.js';
@@ -27,6 +33,8 @@ import {
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 let repo: CustomerRepository;
 let sequence = 0;
+let messageSequence = 1000;
+const latestMessage = new Map<number, number>();
 before(async () => {
   db = await isolatedTestDatabase();
   repo = new CustomerRepository(db.pool, {
@@ -36,8 +44,9 @@ before(async () => {
   });
 });
 beforeEach(async () => {
+  latestMessage.clear();
   await db.pool.query(
-    'TRUNCATE customers,categories,audit_logs,telegram_updates,bot_quantity_drafts,telegram_navigation_sessions CASCADE',
+    'TRUNCATE customers,categories,audit_logs,telegram_updates,bot_quantity_drafts,telegram_navigation_sessions,telegram_navigation_messages,telegram_navigation_updates CASCADE',
   );
 });
 after(async () => {
@@ -101,7 +110,7 @@ function command(text: string, user = 101, group = false): Update {
     },
   };
 }
-function callback(data: string, user = 101): Update {
+function callback(data: string, user = 101, messageId = latestMessage.get(user) ?? 1): Update {
   return {
     update_id: ++sequence,
     callback_query: {
@@ -110,7 +119,7 @@ function callback(data: string, user = 101): Update {
       from: { id: user, is_bot: false, first_name: 'Test' },
       data,
       message: {
-        message_id: 1,
+        message_id: messageId,
         date: 1,
         chat: { id: user, type: 'private', first_name: 'Test' },
         text: 'Old bot screen',
@@ -125,6 +134,7 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
   let editError: GrammyError | undefined;
   let failPhoto = false;
   let rejectLinks = false;
+  let deleteError: Error | undefined;
   const options: BotRuntimeOptions = {
     token: '123456:LOCAL_TEST_ONLY',
     pollingEnabled: false,
@@ -171,17 +181,34 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
         {},
       );
     if (method === 'editMessageText' && editError) throw editError;
+    if (method === 'deleteMessage' && deleteError) throw deleteError;
     if (method === 'sendPhoto' && failPhoto) {
       failPhoto = false;
       throw new Error('ISOLATED_PHOTO_TIMEOUT');
     }
-    if (['answerCallbackQuery', 'setMyCommands', 'setChatMenuButton', 'deleteMessage'].includes(method))
+    if (
+      ['answerCallbackQuery', 'setMyCommands', 'setChatMenuButton', 'deleteMessage'].includes(
+        method,
+      )
+    )
       return { ok: true, result: true } as Awaited<ReturnType<typeof _prev>>;
-    if (method === 'sendMessage' || method === 'editMessageText' || method === 'sendPhoto')
+    if (method === 'sendMessage' || method === 'editMessageText' || method === 'sendPhoto') {
+      const chatId = Number((payload as { chat_id: number }).chat_id);
+      const messageId =
+        method === 'editMessageText'
+          ? Number((payload as { message_id: number }).message_id)
+          : ++messageSequence;
+      latestMessage.set(chatId, messageId);
       return {
         ok: true,
-        result: { message_id: 1, date: 1, chat: { id: 101, type: 'private' }, text: 'test' },
+        result: {
+          message_id: messageId,
+          date: 1,
+          chat: { id: chatId, type: 'private' },
+          text: 'test',
+        },
       } as Awaited<ReturnType<typeof _prev>>;
+    }
     throw new Error(`Unexpected Telegram method: ${method}`);
   });
   return {
@@ -196,12 +223,156 @@ function setup(extra: Partial<BotRuntimeOptions> = {}) {
     failNextPhoto() {
       failPhoto = true;
     },
+    setDeleteError(error: Error) {
+      deleteError = error;
+    },
     texts: () =>
       calls
         .filter((c) => ['sendMessage', 'editMessageText'].includes(c.method))
         .map((c) => String(c.payload.text)),
   };
 }
+test('navigation products -> orders -> products preserves order links and important instructions', async () => {
+  await approved();
+  const s = setup();
+  await s.bot.handleUpdate(textMessage('🛍 Sản phẩm'));
+  const first = latestMessage.get(101)!;
+  await s.bot.handleUpdate(textMessage('📦 Đơn hàng'));
+  const orderId = latestMessage.get(101)!;
+  await s.bot.handleUpdate(command('/help'));
+  const helpId = latestMessage.get(101)!;
+  await s.bot.handleUpdate(command('/terms'));
+  const termsId = latestMessage.get(101)!;
+  await s.bot.handleUpdate(textMessage('🛍 Sản phẩm'));
+  assert.deepEqual(
+    s.calls.filter((c) => c.method === 'deleteMessage').map((c) => c.payload.message_id),
+    [first],
+  );
+  assert.ok(
+    ![orderId, helpId, termsId].includes((await repo.navigationSession('101', '101'))!.messageId),
+  );
+  assert.equal((await repo.navigationSession('101', '101'))!.screenKind, 'CATEGORIES');
+  assert.equal(s.calls.filter((c) => c.method.startsWith('editMessage')).length, 0);
+});
+
+test('retired menu callbacks are acknowledged without rendering or drafts, including after restart and delete failure', async () => {
+  await approved();
+  const s = setup();
+  await s.bot.handleUpdate(command('/products'));
+  const old = latestMessage.get(101)!;
+  s.setDeleteError(error400("Bad Request: message can't be deleted"));
+  await s.bot.handleUpdate(command('/products'));
+  const current = latestMessage.get(101)!;
+  const restarted = setup();
+  for (const data of ['cats:1', 'list:all:1', 'home', 'orders'])
+    await restarted.bot.handleUpdate(callback(data, 101, old));
+  assert.deepEqual(
+    restarted.calls.map((c) => c.method),
+    Array(4).fill('answerCallbackQuery'),
+  );
+  assert.equal((await repo.navigationSession('101', '101'))!.messageId, current);
+  assert.equal(await repo.drafts.current('101', '101'), null);
+});
+
+test('three fast reply actions leave only the latest navigation active, three callbacks consume their source once', async () => {
+  await approved();
+  const s = setup();
+  await Promise.all(Array.from({ length: 3 }, () => s.bot.handleUpdate(textMessage('🛍 Sản phẩm'))));
+  const sends = s.calls.filter((c) => c.method === 'sendMessage');
+  assert.equal(sends.length, 3);
+  assert.equal(s.calls.filter((c) => c.method === 'deleteMessage').length, 2);
+  const id = latestMessage.get(101)!;
+  assert.equal((await repo.navigationSession('101', '101'))!.messageId, id);
+  const before = s.calls.length;
+  await Promise.all(
+    Array.from({ length: 3 }, () => s.bot.handleUpdate(callback('list:all:1', 101, id))),
+  );
+  assert.equal(s.calls.slice(before).filter((c) => c.method === 'answerCallbackQuery').length, 3);
+  assert.equal(s.calls.slice(before).filter((c) => c.method === 'sendMessage').length, 1);
+});
+
+test('database lock coordinates two bot instances and re-reads active metadata', async () => {
+  await approved();
+  const first = setup();
+  const second = setup();
+  await Promise.all([
+    first.bot.handleUpdate(command('/products')),
+    second.bot.handleUpdate(command('/products')),
+  ]);
+  assert.equal(first.calls.filter((c) => c.method === 'sendMessage').length, 1);
+  assert.equal(second.calls.filter((c) => c.method === 'sendMessage').length, 1);
+  const all = [...first.calls, ...second.calls];
+  assert.equal(all.filter((c) => c.method === 'deleteMessage').length, 1);
+  assert.equal((await repo.navigationSession('101', '101'))!.messageId, latestMessage.get(101));
+});
+
+test('user/chat/thread scopes remain independent and restart does not resend installed reply keyboard', async () => {
+  const first = setup();
+  await first.bot.handleUpdate(command('/start'));
+  const restarted = setup();
+  await restarted.bot.handleUpdate(command('/menu'));
+  assert.equal(
+    restarted.calls.filter(
+      (c) => c.method === 'sendMessage' && 'keyboard' in (c.payload.reply_markup as object),
+    ).length,
+    0,
+  );
+  await Promise.all([
+    restarted.bot.handleUpdate(command('/products', 101)),
+    restarted.bot.handleUpdate(command('/products', 202)),
+  ]);
+  const one = await repo.navigationSession('101', '101');
+  const two = await repo.navigationSession('202', '202');
+  assert.notEqual(one!.messageId, two!.messageId);
+  await repo.saveNavigationSession('101', '101', 30000, 'TEXT', {
+    screenKind: 'CATEGORIES',
+    threadId: 42,
+    keyboardInstalled: false,
+  });
+  assert.equal((await repo.navigationSession('101', '101'))!.messageId, one!.messageId);
+  assert.equal((await repo.navigationSession('101', '101', 42))!.messageId, 30000);
+  assert.equal(await repo.isNavigationMessage('202', '101', 42, 30000), false);
+});
+
+test('legacy anchors are detached conservatively instead of deleting possible persistent messages', async () => {
+  await db.pool.query(
+    "INSERT INTO telegram_navigation_sessions(chat_id,owner_telegram_id,message_id,message_kind) VALUES('101','101',77,'TEXT')",
+  );
+  const s = setup();
+  await s.bot.handleUpdate(command('/products'));
+  assert.equal(s.calls.filter((c) => c.method === 'deleteMessage').length, 0);
+  assert.equal((await repo.navigationSession('101', '101'))!.active, true);
+});
+
+test('delete not found, forbidden, long 429 and network timeout never block the new screen', async () => {
+  await approved();
+  for (const error of [
+    error400('Bad Request: message to delete not found'),
+    error400("Bad Request: message can't be deleted"),
+    new GrammyError(
+      'test',
+      {
+        ok: false,
+        error_code: 429,
+        description: 'Too Many Requests',
+        parameters: { retry_after: 30 },
+      },
+      'deleteMessage',
+      {},
+    ),
+    new Error('network timeout'),
+  ]) {
+    const s = setup();
+    await s.bot.handleUpdate(command('/products'));
+    s.setDeleteError(error);
+    const before = s.calls.length;
+    await s.bot.handleUpdate(command('/products'));
+    assert.equal(s.calls.slice(before).filter((c) => c.method === 'sendMessage').length, 1);
+    assert.equal(s.calls.slice(before).filter((c) => c.method === 'deleteMessage').length, 1);
+    assert.equal((await repo.navigationSession('101', '101'))!.messageId, latestMessage.get(101));
+  }
+});
+
 const error400 = (text: string) =>
   new GrammyError('test', { ok: false, error_code: 400, description: text }, 'editMessageText', {});
 const buttons = (call: Call) => JSON.stringify(call.payload.reply_markup ?? {});
@@ -228,7 +399,9 @@ test('customer Telegram deep-link confirmation uses ctx.from.id and reports one-
 
 test('customer Telegram linking confirms before creating a standalone Bot customer', async () => {
   const customer = (
-    await db.pool.query("INSERT INTO customers(email) VALUES('link-owner@example.test') RETURNING id")
+    await db.pool.query(
+      "INSERT INTO customers(email) VALUES('link-owner@example.test') RETURNING id",
+    )
   ).rows[0]!.id as string;
   const token = randomBytes(32).toString('base64url');
   await new CustomerIdentityRepository(db.pool).createBotLinkChallenge({
@@ -245,10 +418,7 @@ test('customer Telegram linking confirms before creating a standalone Bot custom
 
   assert.match(s.texts()[0]!, /Đã liên kết Telegram/);
   const linked = (
-    await db.pool.query(
-      "SELECT telegram_user_id FROM customers WHERE id=$1",
-      [customer],
-    )
+    await db.pool.query('SELECT telegram_user_id FROM customers WHERE id=$1', [customer])
   ).rows[0]!;
   assert.equal(linked.telegram_user_id, '987654');
   assert.equal(
@@ -264,33 +434,64 @@ test('customer Telegram linking confirms before creating a standalone Bot custom
 test('customer Telegram link after plain start keeps Bot orders and moves the empty web login and session', async () => {
   const identities = new CustomerIdentityRepository(db.pool);
   const web = await identities.provisionSupabaseIdentity({
-    subject: randomUUID(), email: 'web@example.test', verified: true,
+    subject: randomUUID(),
+    email: 'web@example.test',
+    verified: true,
   });
-  await identities.linkIdentity({customerId: web.customerId, provider: 'TELEGRAM_OIDC', providerSubject: 'opaque-oidc-subject'});
-  const s = setup({confirmCustomerTelegramLink: customerTelegramLinkConfirmer(identities)});
+  await identities.linkIdentity({
+    customerId: web.customerId,
+    provider: 'TELEGRAM_OIDC',
+    providerSubject: 'opaque-oidc-subject',
+  });
+  const s = setup({ confirmCustomerTelegramLink: customerTelegramLinkConfirmer(identities) });
   await s.bot.handleUpdate(command('/start', 987654));
-  const botId = (await db.pool.query("SELECT id FROM customers WHERE telegram_user_id='987654'")).rows[0]!.id;
+  const botId = (await db.pool.query("SELECT id FROM customers WHERE telegram_user_id='987654'"))
+    .rows[0]!.id;
   await db.pool.query(
-    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd) VALUES('SSLINKHISTORY',$1,1,25000)", [botId],
+    "INSERT INTO orders(public_code,customer_id,quantity,sale_price_snapshot_vnd) VALUES('SSLINKHISTORY',$1,1,25000)",
+    [botId],
   );
   const sessionHash = 'c'.repeat(64);
   await identities.createSession({
-    sessionHash, customerId: web.customerId, authSubject: web.providerSubject,
-    accessTokenCiphertext: 'encrypted-access', refreshTokenCiphertext: 'encrypted-refresh',
-    csrfTokenHash: 'd'.repeat(64), expiresAt: new Date(Date.now()+3600000),
+    sessionHash,
+    customerId: web.customerId,
+    authSubject: web.providerSubject,
+    accessTokenCiphertext: 'encrypted-access',
+    refreshTokenCiphertext: 'encrypted-refresh',
+    csrfTokenHash: 'd'.repeat(64),
+    expiresAt: new Date(Date.now() + 3600000),
   });
   const token = randomBytes(32).toString('base64url');
   const tokenHash = createHash('sha256').update(token).digest('hex');
-  await identities.createBotLinkChallenge({tokenHash, customerId:web.customerId, expiresAt:new Date(Date.now()+300000)});
-  await s.bot.handleUpdate(command(`/start@test_bot link_${token}`,987654));
+  await identities.createBotLinkChallenge({
+    tokenHash,
+    customerId: web.customerId,
+    expiresAt: new Date(Date.now() + 300000),
+  });
+  await s.bot.handleUpdate(command(`/start@test_bot link_${token}`, 987654));
 
   assert.match(s.texts().at(-1)!, /Đã liên kết Telegram/);
-  assert.equal((await identities.getSupabaseIdentity(web.providerSubject))!.customerId,botId);
-  assert.equal((await identities.getSession(sessionHash))!.customerId,botId);
-  assert.deepEqual(await identities.getProvidersForCustomer(botId),['SUPABASE','TELEGRAM_BOT','TELEGRAM_OIDC']);
-  assert.equal((await db.pool.query("SELECT customer_id FROM orders WHERE public_code='SSLINKHISTORY'")).rows[0]!.customer_id,botId);
-  assert.ok((await db.pool.query('SELECT consumed_at FROM customer_identity_link_challenges WHERE token_hash=$1',[tokenHash])).rows[0]!.consumed_at);
-  await s.bot.handleUpdate(command(`/start link_${token}`,987654));
+  assert.equal((await identities.getSupabaseIdentity(web.providerSubject))!.customerId, botId);
+  assert.equal((await identities.getSession(sessionHash))!.customerId, botId);
+  assert.deepEqual(await identities.getProvidersForCustomer(botId), [
+    'SUPABASE',
+    'TELEGRAM_BOT',
+    'TELEGRAM_OIDC',
+  ]);
+  assert.equal(
+    (await db.pool.query("SELECT customer_id FROM orders WHERE public_code='SSLINKHISTORY'"))
+      .rows[0]!.customer_id,
+    botId,
+  );
+  assert.ok(
+    (
+      await db.pool.query(
+        'SELECT consumed_at FROM customer_identity_link_challenges WHERE token_hash=$1',
+        [tokenHash],
+      )
+    ).rows[0]!.consumed_at,
+  );
+  await s.bot.handleUpdate(command(`/start link_${token}`, 987654));
   assert.match(s.texts().at(-1)!, /không hợp lệ hoặc đã hết hạn/);
 });
 
@@ -300,76 +501,113 @@ test('customer Telegram link distinguishes account conflicts and outages from ex
     ['connection password=PRIVATE token=PRIVATE', /tạm thời không thể xác nhận/],
     ['LINK_CHALLENGE_INVALID', /không hợp lệ hoặc đã hết hạn/],
   ] as const) {
-    const s = setup({confirmCustomerTelegramLink:async()=>{throw new Error(reason);}});
-    await s.bot.handleUpdate(command('/start link_example',987654));
-    assert.match(s.texts().at(-1)!,expected);
-    assert.doesNotMatch(s.texts().at(-1)!,/PRIVATE/);
+    const s = setup({
+      confirmCustomerTelegramLink: async () => {
+        throw new Error(reason);
+      },
+    });
+    await s.bot.handleUpdate(command('/start link_example', 987654));
+    assert.match(s.texts().at(-1)!, expected);
+    assert.doesNotMatch(s.texts().at(-1)!, /PRIVATE/);
   }
 });
 
 test('customer cancellation callbacks validate bytes and grammar; list/detail/confirm/keep/cancel stay owner-bound', async () => {
   await approved();
   const provider = new SyntheticQrProvider();
-  let remoteCancels=0;
-  const cancel=provider.cancel.bind(provider);
-  provider.cancel=async code=>{remoteCancels++;return cancel(code);};
-  const payments=new PaymentEngine(db.pool,provider,{
-    enabled:true,testMode:true,botTestMode:true,testUserIds:['101'],customer:{callbackSecret:'test-only-secret-at-least-32-characters',maxAgeSeconds:3600},
+  let remoteCancels = 0;
+  const cancel = provider.cancel.bind(provider);
+  provider.cancel = async (code) => {
+    remoteCancels++;
+    return cancel(code);
+  };
+  const payments = new PaymentEngine(db.pool, provider, {
+    enabled: true,
+    testMode: true,
+    botTestMode: true,
+    testUserIds: ['101'],
+    customer: { callbackSecret: 'test-only-secret-at-least-32-characters', maxAgeSeconds: 3600 },
   });
-  const product=(await repo.products(null,1)).items[0]!;
-  const payment=await payments.checkout(product.id,'101','customer-order-cancel');
-  const code=payment.publicCode;
-  const s=setup({payments,testMode:true,testUserIds:['101']});
-  for(const action of ['ordercancel','ordercancelconfirm','ordercancelkeep']) {
-    assert.equal(isBotCallback(`${action}:${code}`),true);
-    assert.equal(isBotCallback(`${action}:${code}:extra`),false);
-    assert.equal(isBotCallback(`${action}:SS${'A'.repeat(60)}`),false);
+  const product = (await repo.products(null, 1)).items[0]!;
+  const payment = await payments.checkout(product.id, '101', 'customer-order-cancel');
+  const code = payment.publicCode;
+  const s = setup({ payments, testMode: true, testUserIds: ['101'] });
+  for (const action of ['ordercancel', 'ordercancelconfirm', 'ordercancelkeep']) {
+    assert.equal(isBotCallback(`${action}:${code}`), true);
+    assert.equal(isBotCallback(`${action}:${code}:extra`), false);
+    assert.equal(isBotCallback(`${action}:SS${'A'.repeat(60)}`), false);
   }
   await s.bot.handleUpdate(command('/orders'));
-  assert.match(buttons(s.calls.at(-1)!),new RegExp(`ordercheck:${code}`));
-  assert.doesNotMatch(buttons(s.calls.at(-1)!),/ordercancel/);
+  assert.match(buttons(s.calls.at(-1)!), new RegExp(`ordercheck:${code}`));
+  assert.doesNotMatch(buttons(s.calls.at(-1)!), /ordercancel/);
   await s.bot.handleUpdate(callback(`ordercheck:${code}`));
-  assert.match(buttons(s.calls.at(-1)!),new RegExp(`ordercancel:${code}`));
-  const before=(await db.pool.query('SELECT updated_at,cancellation_state FROM payment_intents')).rows[0];
+  assert.match(buttons(s.calls.at(-1)!), new RegExp(`ordercancel:${code}`));
+  const before = (await db.pool.query('SELECT updated_at,cancellation_state FROM payment_intents'))
+    .rows[0];
   await s.bot.handleUpdate(callback(`ordercancel:${code}`));
-  assert.match(s.texts().at(-1)!,/Số tiền: 25\.000/);
-  assert.match(s.texts().at(-1)!,/không thể tiếp tục thanh toán sau khi hủy/);
-  assert.match(buttons(s.calls.at(-1)!),/Xác nhận hủy/);assert.match(buttons(s.calls.at(-1)!),/Giữ đơn/);
+  assert.match(s.texts().at(-1)!, /Số tiền: 25\.000/);
+  assert.match(s.texts().at(-1)!, /không thể tiếp tục thanh toán sau khi hủy/);
+  assert.match(buttons(s.calls.at(-1)!), /Xác nhận hủy/);
+  assert.match(buttons(s.calls.at(-1)!), /Giữ đơn/);
   await s.bot.handleUpdate(callback(`ordercancelkeep:${code}`));
-  assert.equal(remoteCancels,0);
-  assert.deepEqual((await db.pool.query('SELECT updated_at,cancellation_state FROM payment_intents')).rows[0],before);
+  assert.equal(remoteCancels, 0);
+  assert.deepEqual(
+    (await db.pool.query('SELECT updated_at,cancellation_state FROM payment_intents')).rows[0],
+    before,
+  );
   await s.bot.handleUpdate(callback(`ordercancelconfirm:${code}`));
-  assert.match(s.texts().at(-1)!,/Đã hủy đơn/);assert.equal(remoteCancels,1);
+  assert.match(s.texts().at(-1)!, /Đã hủy đơn/);
+  assert.equal(remoteCancels, 1);
   await s.bot.handleUpdate(callback(`ordercancelconfirm:${code}`));
-  assert.equal(remoteCancels,1);
+  assert.equal(remoteCancels, 1);
   await s.bot.handleUpdate(callback(`ordercheck:${code}`));
-  assert.match(s.texts().at(-1)!,/Thanh toán: Đã hủy/);
-  assert.doesNotMatch(buttons(s.calls.at(-1)!),/ordercancel/);
-  const state=(await db.pool.query('SELECT payment_state FROM orders')).rows[0]!.payment_state;
-  assert.equal(state,'PAYMENT_CANCELED');
-  assert.equal((await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n,0);
-  assert.ok(s.calls.findIndex(c=>c.method==='answerCallbackQuery')<s.calls.findIndex(c=>c.method==='editMessageText'));
+  assert.match(s.texts().at(-1)!, /Thanh toán: Đã hủy/);
+  assert.doesNotMatch(buttons(s.calls.at(-1)!), /ordercancel/);
+  const state = (await db.pool.query('SELECT payment_state FROM orders')).rows[0]!.payment_state;
+  assert.equal(state, 'PAYMENT_CANCELED');
+  assert.equal((await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n, 0);
+  assert.ok(
+    s.calls.findIndex((c) => c.method === 'answerCallbackQuery') <
+      s.calls.findIndex((c, i) => i > 0 && c.method === 'sendMessage'),
+  );
 });
 
 test('customer cancellation rechecks stale state and never leaks details through another user or protected message', async () => {
   await approved();
-  const payments=new PaymentEngine(db.pool,new SyntheticQrProvider(),{
-    enabled:true,testMode:true,botTestMode:true,testUserIds:['101','202'],customer:{callbackSecret:'test-only-secret-at-least-32-characters',maxAgeSeconds:3600},
+  const payments = new PaymentEngine(db.pool, new SyntheticQrProvider(), {
+    enabled: true,
+    testMode: true,
+    botTestMode: true,
+    testUserIds: ['101', '202'],
+    customer: { callbackSecret: 'test-only-secret-at-least-32-characters', maxAgeSeconds: 3600 },
   });
-  const payment=await payments.checkout((await repo.products(null,1)).items[0]!.id,'101','customer-owner');
-  const s=setup({payments,testMode:true,testUserIds:['101','202']});
-  await s.bot.handleUpdate(callback(`ordercancel:${payment.publicCode}`,202));
-  assert.doesNotMatch(s.texts().at(-1)!,new RegExp(payment.publicCode));
-  await s.bot.handleUpdate(callback(`ordercancelconfirm:${payment.publicCode}`,202));
-  assert.equal((await db.pool.query('SELECT cancellation_state FROM payment_intents')).rows[0]!.cancellation_state,'NONE');
+  const payment = await payments.checkout(
+    (await repo.products(null, 1)).items[0]!.id,
+    '101',
+    'customer-owner',
+  );
+  const s = setup({ payments, testMode: true, testUserIds: ['101', '202'] });
+  await s.bot.handleUpdate(callback(`ordercancel:${payment.publicCode}`, 202));
+  assert.doesNotMatch(s.texts().at(-1)!, new RegExp(payment.publicCode));
+  await s.bot.handleUpdate(callback(`ordercancelconfirm:${payment.publicCode}`, 202));
+  assert.equal(
+    (await db.pool.query('SELECT cancellation_state FROM payment_intents')).rows[0]!
+      .cancellation_state,
+    'NONE',
+  );
   await db.pool.query("UPDATE payment_intents SET status='PAYMENT_REVIEW'");
   await db.pool.query("UPDATE orders SET payment_state='PAYMENT_RECONCILING'");
   await s.bot.handleUpdate(callback(`ordercancel:${payment.publicCode}`));
-  assert.doesNotMatch(buttons(s.calls.at(-1)!),/ordercancelconfirm/);
+  assert.doesNotMatch(buttons(s.calls.at(-1)!), /ordercancelconfirm/);
   await s.bot.handleUpdate(callback(`ordercancelconfirm:${payment.publicCode}`));
-  assert.match(s.texts().at(-1)!,/Chưa thể xác nhận hủy đơn/);
-  assert.equal((await db.pool.query('SELECT payment_state FROM orders')).rows[0]!.payment_state,'PAYMENT_RECONCILING');
-  assert.equal(s.calls.filter(c=>c.method==='deleteMessage').length,0);
+  assert.match(s.texts().at(-1)!, /Chưa thể xác nhận hủy đơn/);
+  assert.equal(
+    (await db.pool.query('SELECT payment_state FROM orders')).rows[0]!.payment_state,
+    'PAYMENT_RECONCILING',
+  );
+  // Only the previously tracked navigation anchor may be cleaned; order/payment
+  // messages themselves are never deleted.
+  assert.equal(s.calls.filter((c) => c.method === 'deleteMessage').length, 1);
 });
 function textMessage(text: string, user = 101): Update {
   const update = command(text, user);
@@ -414,7 +652,10 @@ test('P17 status and refund callbacks stay owner-bound and render safe actions',
     calls.push(`status:${owner}:${code}`);
     return {
       publicCode: code,
-      title: 'Sản phẩm', amountVnd: 25000, canCancel: false, canceledAt: null,
+      title: 'Sản phẩm',
+      amountVnd: 25000,
+      canCancel: false,
+      canceledAt: null,
       paymentState: 'PAID',
       purchaseState: 'RECONCILING',
       fulfillmentState: 'NOT_READY',
@@ -470,7 +711,10 @@ test('protected recovery callbacks never edit or delete the worker notification'
   const repository = Object.create(repo) as typeof repo;
   repository.orderResolution = async (_owner, code) => ({
     publicCode: code,
-    title: 'Sản phẩm', amountVnd: 25000, canCancel: false, canceledAt: null,
+    title: 'Sản phẩm',
+    amountVnd: 25000,
+    canCancel: false,
+    canceledAt: null,
     paymentState: 'PAID',
     purchaseState: 'RECONCILING',
     fulfillmentState: 'NOT_READY',
@@ -520,7 +764,7 @@ test('all presets create only confirmations and server totals, with two buttons 
   const s = setup();
   for (const q of [1, 2, 3, 4, 5]) {
     await s.bot.handleUpdate(callback(`qty:${p.id}`));
-    const screen = s.calls.filter((c) => c.method === 'editMessageText').at(-1)!;
+    const screen = s.calls.filter((c) => c.method === 'sendMessage').at(-1)!;
     const markup = screen.payload.reply_markup as {
       inline_keyboard: { callback_data?: string }[][];
     };
@@ -577,8 +821,9 @@ test('stale/foreign buttons, expiry, command interruption and back cannot revive
   const s = setup();
   await s.bot.handleUpdate(callback(`qty:${p!.id}`));
   const old = (await repo.drafts.current('101', '101'))!;
+  const beforeForeign = s.texts().length;
   await s.bot.handleUpdate(callback(`q:${old.token}:${old.revision}:1`, 202));
-  assert.match(s.texts().at(-1)!, /hết hạn|đã cũ/);
+  assert.equal(s.texts().length, beforeForeign);
   await s.bot.handleUpdate(callback(`qty:${other!.id}`));
   await s.bot.handleUpdate(callback(`q:${old.token}:${old.revision}:1`));
   assert.equal((await repo.drafts.current('101', '101'))!.productToken, other!.id);
@@ -726,7 +971,10 @@ test('persistent reply keyboard dispatches only exact verified routes and surviv
   assert.equal(markup.resize_keyboard, true);
   assert.equal(markup.one_time_keyboard, false);
   assert.ok(markup.input_field_placeholder);
-  assert.deepEqual(markup.keyboard.map((row) => row.length), [2, 2, 2]);
+  assert.deepEqual(
+    markup.keyboard.map((row) => row.length),
+    [2, 2, 2],
+  );
   assert.deepEqual(
     ui.replyKeyboard(['A', 'B', 'C', 'D', 'E']).keyboard.map((row) => row.length),
     [2, 2, 1],
@@ -748,7 +996,13 @@ test('persistent reply keyboard dispatches only exact verified routes and surviv
   assert.match(s.texts().at(-1)!, /Điều khoản/);
   await s.bot.handleUpdate(textMessage(labels[5]!));
   const restored = s.calls.filter((call) => call.method === 'sendMessage').at(-1)!;
-  assert.ok('keyboard' in (restored.payload.reply_markup as object));
+  assert.ok('inline_keyboard' in (restored.payload.reply_markup as object));
+  assert.equal(
+    s.calls.filter(
+      (c) => c.method === 'sendMessage' && 'keyboard' in (c.payload.reply_markup as object),
+    ).length,
+    1,
+  );
   assert.equal(s.calls.filter((call) => call.method === 'answerCallbackQuery').length, 0);
 });
 test('empty/unpublished catalog has a helpful screen and never lists supplier items', async () => {
@@ -779,7 +1033,8 @@ test('commands and callbacks navigate category/list/detail/preview/back/home usi
   assert.match(s.texts()[2]!, /25\.000/);
   assert.match(s.texts()[3]!, /Chọn số lượng/);
   assert.equal(s.calls.filter((c) => c.method === 'answerCallbackQuery').length, 7);
-  assert.equal(s.calls.filter((c) => c.method === 'editMessageText').length, 6);
+  assert.equal(s.calls.filter((c) => c.method === 'editMessageText').length, 0);
+  assert.equal(s.calls.filter((c) => c.method === 'sendMessage').length, 8);
   assert.equal(
     s.calls.filter(
       (c) =>
@@ -814,7 +1069,7 @@ test('product pagination and category pages have bounded buttons with <=64-byte 
   for (let page = 1; page <= 3; page++) {
     const s = setup();
     await s.bot.handleUpdate(callback(`list:${c}:${page}`));
-    const markup = s.calls.find((c) => c.method === 'editMessageText')!.payload.reply_markup as {
+    const markup = s.calls.find((c) => c.method === 'sendMessage')!.payload.reply_markup as {
       inline_keyboard: { callback_data?: string }[][];
     };
     for (const button of markup.inline_keyboard.flat())
@@ -898,7 +1153,7 @@ test('stale, unknown stock, depleted and null-price products cannot preview from
     await db.pool.query(sql);
     await s.bot.handleUpdate(callback(`detail:${p.id}`));
     await s.bot.handleUpdate(callback(`preview:${p.id}:1`));
-    const detail = s.calls.filter((c) => c.method === 'editMessageText').at(-2)!;
+    const detail = s.calls.filter((c) => c.method === 'sendMessage').at(-2)!;
     assert.doesNotMatch(buttons(detail), /preview:/);
     assert.match(s.texts().at(-1)!, /không còn sẵn sàng/);
   }
@@ -1037,14 +1292,15 @@ test('per-user rate limit bounds rendering and resets at window boundary', async
   assert.equal(s.texts().length, 1);
   assert.equal(s.calls.filter((c) => c.method === 'answerCallbackQuery').length, 1);
 });
-test('message-not-modified is a no-op; uneditable messages fall back to reply', async () => {
+test('navigation never edits old messages even when Telegram would reject editing', async () => {
   const s = setup();
   s.setEditError(error400('Bad Request: message is not modified'));
   await s.bot.handleUpdate(callback('support'));
-  assert.equal(s.calls.filter((c) => c.method === 'sendMessage').length, 0);
+  assert.equal(s.calls.filter((c) => c.method === 'sendMessage').length, 1);
   s.setEditError(error400("Bad Request: message can't be edited"));
   await s.bot.handleUpdate(callback('support'));
-  assert.equal(s.calls.filter((c) => c.method === 'sendMessage').length, 1);
+  assert.equal(s.calls.filter((c) => c.method === 'sendMessage').length, 2);
+  assert.equal(s.calls.filter((c) => c.method === 'editMessageText').length, 0);
 });
 test('Telegram 429 honors short retry-after and rejects long waits or repeated failures', async () => {
   const e = (seconds: number) =>
@@ -1257,7 +1513,7 @@ test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -
   await s.bot.handleUpdate(callback('cats:1'));
   await s.bot.handleUpdate(callback('list:all:1'));
   await s.bot.handleUpdate(callback(`detail:${p.id}`));
-  const detail = s.calls.filter((c) => c.method === 'editMessageText').at(-1)!;
+  const detail = s.calls.filter((c) => c.method === 'sendMessage').at(-1)!;
   assert.equal((detail.payload.entities as { type: string }[])[0]!.type, 'blockquote');
   await s.bot.handleUpdate(callback(`qty:${p.id}`));
   const draft = (await repo.drafts.current('101', '101'))!;
@@ -1267,7 +1523,7 @@ test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -
   await s.bot.handleUpdate(callback(buy));
   await s.bot.handleUpdate(callback(buy));
   const photos = s.calls.filter((c) => c.method === 'sendPhoto');
-  assert.equal(photos.length, 2);
+  assert.equal(photos.length, 1);
   assert.match(String(photos[0]!.payload.caption), /TEST — KHÔNG CHUYỂN KHOẢN/);
   assert.match(String(photos[0]!.payload.caption), /Đơn giá: 25\.000/);
   assert.match(String(photos[0]!.payload.caption), /Số lượng: 3/);
@@ -1276,8 +1532,11 @@ test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -
   assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
   const payment = (await payments.list()).items[0]!;
   const paymentToken = String(
-    (await db.pool.query('SELECT callback_token FROM payment_intents WHERE order_id=$1', [payment.orderId])).rows[0]!
-      .callback_token,
+    (
+      await db.pool.query('SELECT callback_token FROM payment_intents WHERE order_id=$1', [
+        payment.orderId,
+      ])
+    ).rows[0]!.callback_token,
   );
   assert.equal(payment.quantity, 3);
   assert.equal(payment.amountVnd, 75000);
@@ -1316,6 +1575,19 @@ test('quantity checkout -> exact total in TEST QR -> double buy -> owner-check -
     JSON.stringify(s.calls.map((c) => ({ ...c, payload: { ...c.payload, photo: undefined } }))),
     /PRIVATE_SOURCE|PRIVATE_DESCRIPTION|supplierCostVnd|payos_order_code/,
   );
+  const qrId = Number(latestMessage.get(101));
+  const beforeProducts = s.calls.length;
+  await s.bot.handleUpdate(textMessage('🛍 Sản phẩm'));
+  assert.match(s.texts().at(-1)!, /Danh mục/);
+  assert.ok(Number(latestMessage.get(101)) > qrId);
+  assert.equal(
+    s.calls.slice(beforeProducts).filter((c) => c.method.startsWith('editMessage')).length,
+    0,
+  );
+  assert.equal(
+    s.calls.filter((c) => c.method === 'deleteMessage' && c.payload.message_id === qrId).length,
+    0,
+  );
 });
 
 test('checkout/QR phases retain correlation and failed photo timing without leaking payment data', async () => {
@@ -1348,8 +1620,11 @@ test('checkout/QR phases retain correlation and failed photo timing without leak
     await s.bot.handleUpdate(callback(`q:${draft.token}:${draft.revision}:pay`));
     const payment = (await payments.list()).items[0]!;
     const paymentToken = String(
-      (await db.pool.query('SELECT callback_token FROM payment_intents WHERE order_id=$1', [payment.orderId])).rows[0]!
-        .callback_token,
+      (
+        await db.pool.query('SELECT callback_token FROM payment_intents WHERE order_id=$1', [
+          payment.orderId,
+        ])
+      ).rows[0]!.callback_token,
     );
     await s.bot.handleUpdate(callback(`payqr:${paymentToken}`));
     await s.bot.handleUpdate(callback(`paycheck:${paymentToken}`));
@@ -1523,13 +1798,40 @@ test('LIVE adapter fixture: quantity → signed intent → photo retry → verif
         ),
         'replacement checkout sends the new QR photo',
       );
-      const beforeJobs=(await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n;
-      const oldData={orderCode:collisionCode,amount:request.amount,description:'SS0000000000000000',paymentLinkId:`fixture-${collisionCode}`,currency:'VND',reference:'old-bank-ref',accountNumber:'ISOLATED',transactionDateTime:new Date().toISOString(),code:'00',desc:'fixture'};
-      await payments.webhook({code:'00',desc:'fixture',data:oldData,signature:await sdk.crypto.createSignatureFromObj(oldData,sdk.checksumKey)});
-      assert.equal((await payments.status(row.callback_token,String(owner))).status,'PENDING');
-      assert.equal((await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n,beforeJobs);
-      assert.equal((await db.pool.query("SELECT result FROM payment_event_inbox WHERE order_code=$1",[collisionCode])).rows[0]!.result,'SUPERSEDED_ATTEMPT');
-      assert.equal((await repo.orders(String(owner))).length,1);
+      const beforeJobs = (await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!
+        .n;
+      const oldData = {
+        orderCode: collisionCode,
+        amount: request.amount,
+        description: 'SS0000000000000000',
+        paymentLinkId: `fixture-${collisionCode}`,
+        currency: 'VND',
+        reference: 'old-bank-ref',
+        accountNumber: 'ISOLATED',
+        transactionDateTime: new Date().toISOString(),
+        code: '00',
+        desc: 'fixture',
+      };
+      await payments.webhook({
+        code: '00',
+        desc: 'fixture',
+        data: oldData,
+        signature: await sdk.crypto.createSignatureFromObj(oldData, sdk.checksumKey),
+      });
+      assert.equal((await payments.status(row.callback_token, String(owner))).status, 'PENDING');
+      assert.equal(
+        (await db.pool.query('SELECT count(*)::int n FROM worker_jobs')).rows[0]!.n,
+        beforeJobs,
+      );
+      assert.equal(
+        (
+          await db.pool.query('SELECT result FROM payment_event_inbox WHERE order_code=$1', [
+            collisionCode,
+          ])
+        ).rows[0]!.result,
+        'SUPERSEDED_ATTEMPT',
+      );
+      assert.equal((await repo.orders(String(owner))).length, 1);
     }
     if (quantity === 3)
       await assert.rejects(

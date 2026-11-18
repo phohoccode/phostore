@@ -20,6 +20,7 @@ import { safeAdminRedirect } from '@/lib/auth-navigation';
 import { ErrorState } from '@/components/ErrorState';
 import { useNotifications } from '@/lib/notifications';
 import { useScrollLock } from '@/lib/scroll-lock';
+import Image from 'next/image';
 
 function useSafeRouter() {
   try {
@@ -123,18 +124,25 @@ export function LoginForm() {
   }
 
   return (
-    <div className="relative z-10 min-h-screen text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center px-4 py-12 sm:px-6 lg:px-8 font-sans selection:bg-brand-500 selection:text-white">
-      {/* Subtle clean accent glow */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[300px] bg-brand-100/40 dark:bg-brand-900/10 rounded-full blur-[120px] pointer-events-none" />
+    <div className="relative z-10 min-h-screen w-full max-w-full overflow-x-hidden text-slate-900 dark:text-slate-100 flex flex-col justify-center items-center px-4 py-8 sm:py-12 sm:px-6 lg:px-8 font-sans selection:bg-brand-500 selection:text-white">
+      {/* Subtle clean accent glow clipped to container to prevent horizontal scrolling */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[min(500px,100vw)] h-[300px] bg-brand-100/40 dark:bg-brand-900/10 rounded-full blur-[120px]" />
+      </div>
 
       {/* Main Login Card (Clean Modern Enterprise SaaS) */}
-      <div className="w-full max-w-[400px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-7 sm:p-8 shadow-xs relative z-10 space-y-5">
+      <div className="w-full max-w-[400px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-xs relative z-10 space-y-5">
         {/* Brand Logo & Header */}
         <div className="space-y-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-brand-500 text-white flex items-center justify-center font-bold text-base shadow-xs">
-              S
-            </div>
+            <Image
+              src="/icons/icon-192x192.png"
+              alt="PhoStore Logo"
+              width={36}
+              height={36}
+              priority
+              className="h-8 w-8 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+            />
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-bold text-sm text-slate-900 dark:text-slate-100 tracking-tight">
@@ -144,12 +152,16 @@ export function LoginForm() {
                   Admin
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500">Hệ thống quản trị bán hàng</p>
+              <p className="text-[10px] text-slate-400 dark:text-slate-500">
+                Hệ thống quản trị bán hàng
+              </p>
             </div>
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">Đăng nhập quản trị</h2>
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Đăng nhập quản trị
+            </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
               Nhập thông tin xác thực để truy cập hệ thống vận hành.
             </p>
@@ -173,7 +185,10 @@ export function LoginForm() {
         <form onSubmit={handleSubmit} className="space-y-3.5">
           {/* Email Field */}
           <div>
-            <label htmlFor="email" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label
+              htmlFor="email"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1"
+            >
               Email quản trị viên
             </label>
             <div className="relative">
@@ -200,7 +215,10 @@ export function LoginForm() {
           {/* Password Field */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label htmlFor="password" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor="password"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
                 Mật khẩu
               </label>
               <button
@@ -243,10 +261,7 @@ export function LoginForm() {
           {/* Custom Styled Remember Me Checkbox */}
           <div className="flex items-center pt-0.5">
             <label className="group flex items-center gap-2 cursor-pointer select-none">
-              <Checkbox
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-              />
+              <Checkbox checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
               <span className="text-xs text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-slate-200 transition-colors">
                 Ghi nhớ phiên đăng nhập
               </span>
@@ -310,9 +325,12 @@ export function LoginForm() {
               </button>
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Hỗ trợ đăng nhập Quản trị viên</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                Hỗ trợ đăng nhập Quản trị viên
+              </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                Liên hệ người quản trị hệ thống nếu tài khoản bị khóa hoặc cần cấp lại mật khẩu truy cập.
+                Liên hệ người quản trị hệ thống nếu tài khoản bị khóa hoặc cần cấp lại mật khẩu truy
+                cập.
               </p>
             </div>
             <div className="pt-1">
@@ -330,4 +348,3 @@ export function LoginForm() {
     </div>
   );
 }
-

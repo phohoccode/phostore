@@ -51,7 +51,7 @@ export function registerBotRoutes(bot: Bot, deps: BotHandlerDependencies) {
           }),
         );
       }
-      return show(ctx, { text, keyboard: new InlineKeyboard() });
+      return show(ctx, { text, keyboard: new InlineKeyboard(), persistent: true });
     }
     await show(ctx, ui.home(content));
   });

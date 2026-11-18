@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { Pool } from 'pg';
 import type {
   CustomerCategory,
   CustomerOrder,
@@ -16,6 +15,7 @@ import type {
   CustomerReadRepository,
   CustomerRepositoryOptions,
   TelegramCustomerProfile,
+  CustomerPool,
 } from './customer-types.js';
 
 export { customerCancellationColumns, customerCancellationRiskSql } from './cancellation-policy.js';
@@ -58,7 +58,7 @@ export class CustomerRepository implements CustomerReadRepository {
   private readonly ordersApi: CustomerOrderActions;
 
   constructor(
-    pool: Pick<Pool, 'query'>,
+    pool: CustomerPool,
     private readonly options: CustomerRepositoryOptions,
   ) {
     if (!options.callbackSecret || options.callbackSecret.length < 32)
@@ -88,6 +88,9 @@ export class CustomerRepository implements CustomerReadRepository {
   claimUpdate(updateId: number, hash: string) {
     return this.identity.claimUpdate(updateId, hash);
   }
+  claimNavigationUpdate(owner: string, chat: string, thread: number, update: number) {
+    return this.identity.claimNavigationUpdate(owner, chat, thread, update);
+  }
   categories(): Promise<CustomerCategory[]> {
     return this.catalog.categories();
   }
@@ -115,14 +118,35 @@ export class CustomerRepository implements CustomerReadRepository {
   requestRefund(id: string, code: string) {
     return this.ordersApi.requestRefund(id, code);
   }
-  navigationSession(id: string, chat: string) {
-    return this.identity.navigationSession(id, chat);
+  navigationSession(id: string, chat: string, thread = 0) {
+    return this.identity.navigationSession(id, chat, thread);
   }
-  saveNavigationSession(id: string, chat: string, messageId: number, kind: 'TEXT' | 'REPLY_HOME') {
-    return this.identity.saveNavigationSession(id, chat, messageId, kind);
+  saveNavigationSession(
+    id: string,
+    chat: string,
+    messageId: number,
+    kind: 'TEXT' | 'REPLY_HOME',
+    metadata?: { screenKind: string; threadId: number; keyboardInstalled: boolean },
+  ) {
+    return this.identity.saveNavigationSession(id, chat, messageId, kind, metadata);
   }
-  clearNavigationSession(id: string, chat: string, messageId?: number) {
-    return this.identity.clearNavigationSession(id, chat, messageId);
+  clearNavigationSession(
+    id: string,
+    chat: string,
+    messageId?: number,
+    thread = 0,
+    promoted = false,
+  ) {
+    return this.identity.clearNavigationSession(id, chat, messageId, thread, promoted);
+  }
+  withNavigationLock<T>(owner: string, chat: string, thread: number, task: () => Promise<T>) {
+    return this.identity.withNavigationLock(owner, chat, thread, task);
+  }
+  isNavigationMessage(owner: string, chat: string, thread: number, message: number) {
+    return this.identity.isNavigationMessage(owner, chat, thread, message);
+  }
+  retireNavigationMessage(owner: string, chat: string, thread: number, message: number) {
+    return this.identity.retireNavigationMessage(owner, chat, thread, message);
   }
 }
 

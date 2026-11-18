@@ -263,6 +263,13 @@ export default function OrderDetailPage() {
   )}`;
 
   const isPendingOrder = order.state === 'PENDING_PAYMENT';
+  const showPaymentDeadline = Boolean(
+    isPendingOrder &&
+      order.paymentState === 'PENDING_PAYMENT' &&
+      !order.canceledAt &&
+      order.expiresAt &&
+      Date.parse(order.expiresAt) > Date.now(),
+  );
 
   return (
     <AccountShell
@@ -705,9 +712,9 @@ export default function OrderDetailPage() {
             />
 
             {/* Timing / Expiry alert if applicable */}
-            {(order.expiresAt || order.canceledAt) && (
+            {(showPaymentDeadline || order.canceledAt) && (
               <div className="border-l-2 border-amber-400 bg-amber-50/40 pl-3 py-2 text-xs">
-                {order.expiresAt && order.state === 'PENDING_PAYMENT' && (
+                {showPaymentDeadline && order.expiresAt && (
                   <div className="flex items-center gap-2 text-amber-800">
                     <Clock className="h-3.5 w-3.5 shrink-0 text-amber-600" />
                     <span>

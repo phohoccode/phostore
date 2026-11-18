@@ -29,6 +29,10 @@ export type Screen = {
   /** Reply keyboards can only be attached to a newly sent message. */
   replyKeyboard?: Keyboard;
   entities?: MessageEntity[];
+  /** Persistent messages stay available for later lookup and are never navigation anchors. */
+  persistent?: boolean;
+  navigationKind?:
+    'HOME' | 'CATEGORIES' | 'PRODUCTS' | 'DETAIL' | 'QUANTITY' | 'CONFIRMATION' | 'NOTICE';
 };
 export function callbackButton(
   keyboard: InlineKeyboard,
@@ -71,13 +75,7 @@ export function homeKeyboard() {
   callbackButton(keyboard, 'terms', '📋 Điều khoản', 'terms');
   return keyboard;
 }
-export type ReplyKeyboardRoute =
-  | 'catalog'
-  | 'orders'
-  | 'support'
-  | 'help'
-  | 'terms'
-  | 'home';
+export type ReplyKeyboardRoute = 'catalog' | 'orders' | 'support' | 'help' | 'terms' | 'home';
 type ReplyKeyboardRouteDefinition = {
   route: ReplyKeyboardRoute;
   contentKey?: string;
@@ -106,9 +104,7 @@ export function replyKeyboardRoute(text: string): ReplyKeyboardRoute | undefined
     if (text === label || aliases.includes(text)) return route;
   return undefined;
 }
-export function replyKeyboard(
-  labels = replyKeyboardRoutes().map(({ label }) => label),
-): Keyboard {
+export function replyKeyboard(labels = replyKeyboardRoutes().map(({ label }) => label)): Keyboard {
   const keyboard = new Keyboard();
   for (let index = 0; index < labels.length; index += 2) {
     keyboard.text(labels[index]!);
@@ -124,15 +120,18 @@ export function navigation(back = 'cats:1') {
   return keyboard;
 }
 export const home = (content: StoreContent): Screen => ({
+  navigationKind: 'HOME',
   text: `${copy('welcome.title', { storeName: clip(contentContext.getStore()?.['store.name'] ?? content.name, 80) })}\n\n${copy('welcome.body')}`,
   keyboard: homeKeyboard(),
   replyKeyboard: replyKeyboard(),
 });
 export const privateOnly = (): Screen => ({
+  persistent: true,
   text: 'Mở cuộc trò chuyện riêng với bot để xem sản phẩm và đơn hàng của bạn.',
   keyboard: new InlineKeyboard([]),
 });
 export const empty = (): Screen => ({
+  navigationKind: 'CATEGORIES',
   text: copy('catalog.empty'),
   keyboard: callbackButton(
     callbackButton(new InlineKeyboard(), 'support', '💬 Hỗ trợ', 'support'),
@@ -165,6 +164,7 @@ export function categories(items: CustomerCategory[], page: number): Screen {
   callbackButton(keyboard, 'home', '🏠 Menu chính', 'home');
   return {
     text: `🛍 Danh mục sản phẩm · ${safePage}/${totalPages}\nChọn danh mục để xem giá bán và thông tin sản phẩm.`,
+    navigationKind: 'CATEGORIES',
     keyboard,
   };
 }
@@ -172,6 +172,7 @@ export function products(data: CustomerProductPage): Screen {
   if (data.total === 0 || data.items.length === 0)
     return {
       text: '🛍 Trang này chưa có sản phẩm đang mở bán. Bạn có thể quay lại hoặc chọn danh mục khác.',
+      navigationKind: 'PRODUCTS',
       keyboard: navigation(
         data.page > 1 ? `list:${data.categoryId ?? 'all'}:${data.page - 1}` : 'cats:1',
       ),
@@ -194,6 +195,7 @@ export function products(data: CustomerProductPage): Screen {
   callbackButton(keyboard, 'home', '🏠 Menu chính', 'home');
   return {
     text: `🛍 Sản phẩm · Trang ${data.page}/${Math.max(1, Math.ceil(data.total / data.pageSize))}\nChọn sản phẩm để xem chi tiết.`,
+    navigationKind: 'PRODUCTS',
     keyboard,
   };
 }
@@ -235,6 +237,7 @@ export function detail(p: CustomerProduct): Screen {
   return {
     text,
     keyboard,
+    navigationKind: 'DETAIL',
     entities: [
       // Keep the description entity first for compatibility with existing clients.
       { type: 'blockquote', offset: descriptionStart, length: description.length },
@@ -265,6 +268,7 @@ export function quantity(p: CustomerProduct, draft: ShoppingDraft, message?: str
   callbackButton(keyboard, 'back', '⬅️ Quay lại', `detail:${p.id}`);
   callbackButton(keyboard, 'home', '🏠 Menu chính', 'home');
   return {
+    navigationKind: 'QUANTITY',
     text: `${message ? `⚠️ ${message}\n\n` : ''}🛒 Chọn số lượng\n\n${clip(p.title, 200)}\nĐơn giá: ${p.priceVnd === null ? 'Chưa có giá bán' : vnd(p.priceVnd)}\n\n${draft.stage === 'CUSTOM' ? 'Gửi số lượng bằng tin nhắn, ví dụ: 6 hoặc 10.' : p.quantityMax > 1 ? 'Chọn số lượng bên dưới hoặc bấm Nhập số khác.' : 'Hiện có thể mua 1 sản phẩm. Chọn 1 để tiếp tục.'}\nSố lượng hợp lệ: 1–${p.quantityMax}. Phiên chọn có hiệu lực 10 phút.`,
     keyboard,
   };
@@ -293,6 +297,7 @@ export function confirmation(
     callbackButton(keyboard, 'support', '💬 Hỗ trợ', 'support');
   }
   return {
+    navigationKind: 'CONFIRMATION',
     text: `${message ? `⚠️ ${message}\n\n` : ''}🧾 Xác nhận đơn hàng\n\n${clip(p.title, 200)}\nĐơn giá: ${vnd(p.unitPriceVnd)}\nSố lượng: ${p.quantity}\nTổng tiền: ${vnd(p.totalVnd)}\n\n${paymentEnabled ? 'Xác nhận để tạo đơn và nhận mã QR trong chat. Giá và tồn kho được kiểm tra lại trước khi tạo thanh toán.' : message ? 'Kiểm tra Đơn hàng trước khi thử lại. Nếu cần, liên hệ hỗ trợ kèm mã đơn.' : 'Thanh toán tạm thời chưa sẵn sàng. Chưa tạo đơn hàng, chưa thu tiền. Vui lòng quay lại sau hoặc liên hệ hỗ trợ.'}`,
     keyboard,
   };
@@ -318,6 +323,7 @@ export const unavailable = (): Screen => ({
 export const help = (testQr = false): Screen => ({
   text: `${copy('help.body')}${testQr ? '\nQR TEST không dùng để chuyển khoản.' : ''}\n\nChỉ thanh toán QR của đúng đơn và trong thời hạn. Không gửi mật khẩu hay OTP; không chuyển khoản theo tin nhắn lạ.`,
   keyboard: navigation('home'),
+  persistent: true,
 });
 export function support(content: StoreContent, payment = false): Screen {
   const keyboard = navigation('home');
@@ -331,11 +337,13 @@ export function support(content: StoreContent, payment = false): Screen {
   return {
     text: `${copy(payment ? 'support.paymentTitle' : 'support.title')}\n\n${BOT_SUPPORT_TEXT}${detail}\n\n${payment ? 'Nếu đã chuyển khoản nhưng đơn chưa cập nhật, cung cấp mã đơn cho hỗ trợ và không thanh toán lại; không gửi mật khẩu, OTP hay thông tin thẻ.' : 'Mô tả vấn đề và gửi mã đơn nếu có. Không gửi mật khẩu, OTP hay thông tin thẻ.'}`,
     keyboard,
+    persistent: true,
   };
 }
 export const terms = (content: StoreContent): Screen => ({
   text: `📋 Điều khoản cửa hàng\n\n${clip(contentContext.getStore()?.['terms.body'] ?? content.terms, 2600)}\n\nTheo dõi trạng thái thanh toán và xử lý tại Đơn hàng. Liên hệ hỗ trợ kèm mã đơn nếu cần.`,
   keyboard: navigation('home'),
+  persistent: true,
 });
 function validateOrderLink(link: string) {
   const url = new URL(link);
@@ -365,6 +373,7 @@ export function openOrder(publicCode: string, link: string, copyLink = false): S
       { type: 'code', offset: prefix.length, length: link.length },
     ],
     keyboard,
+    persistent: true,
   };
 }
 
@@ -389,6 +398,7 @@ export function orders(
               copy('menu.homeLabel'),
               'home',
             ),
+      persistent: true,
     };
   let text = `${copy('orders.title')}${pagination ? ` · ${pagination.page}` : ''}\n`;
   const entities: MessageEntity[] = [];
@@ -466,12 +476,11 @@ export function orders(
     keyboard.row();
     if (link && !copyLinks)
       urlButton(keyboard, 'open', `📄 ${copy('orders.openLabel')} ${o.publicCode}`, link);
-    else if (canCopyLink)
-      copyButton(keyboard, 'copy', `📋 Sao chép link ${o.publicCode}`, link);
+    else if (canCopyLink) copyButton(keyboard, 'copy', `📋 Sao chép link ${o.publicCode}`, link);
     if (canCheck)
       callbackButton(keyboard, 'order', `🔎 Mở đơn ${o.publicCode}`, `ordercheck:${o.publicCode}`);
   }
-  return { text, keyboard, entities };
+  return { text, keyboard, entities, persistent: true };
 }
 export function orderResolution(
   order: {
@@ -547,28 +556,46 @@ export function orderResolution(
     text: `📦 Đơn ${order.publicCode}\n\nThanh toán: ${paymentLabel[order.paymentState] ?? 'Cần hỗ trợ'}\nMua từ nguồn: ${purchaseLabel[order.purchaseState] ?? 'Cần hỗ trợ'}\nGiao hàng: ${deliveryLabel[order.fulfillmentState] ?? 'Cần hỗ trợ'}\n${order.refundStatus ? `Hoàn tiền: ${refund[order.refundStatus] ?? 'Đang kiểm tra'}\n` : ''}${order.refundConsiderationAmountVnd != null ? `Số tiền có thể xem xét: ${vnd(order.refundConsiderationAmountVnd)}\n` : ''}\n${order.paymentState === 'PAID' ? 'Bạn không cần thanh toán lại.' : order.paymentState === 'PAYMENT_CANCELED' ? 'Đơn đã hủy. QR cũ không còn hiệu lực.' : 'Chưa có xác nhận thanh toán thành công.'}${order.refundStatus && order.refundStatus !== 'REFUNDED' ? '\nYêu cầu hoàn tiền chưa phải là xác nhận tiền đã hoàn.' : ''}`,
     entities: [{ type: 'code', offset: '📦 Đơn '.length, length: order.publicCode.length }],
     keyboard,
+    persistent: true,
   };
 }
-export function orderCancellationConfirmation(order: { publicCode: string; title?: string; amountVnd?: number }): Screen {
+export function orderCancellationConfirmation(order: {
+  publicCode: string;
+  title?: string;
+  amountVnd?: number;
+}): Screen {
   const keyboard = new InlineKeyboard();
-  callbackButton(keyboard, 'cancel', '✅ Xác nhận hủy', `ordercancelconfirm:${order.publicCode}`).row();
+  callbackButton(
+    keyboard,
+    'cancel',
+    '✅ Xác nhận hủy',
+    `ordercancelconfirm:${order.publicCode}`,
+  ).row();
   callbackButton(keyboard, 'back', '↩️ Giữ đơn', `ordercancelkeep:${order.publicCode}`).row();
   callbackButton(keyboard, 'order', '📦 Đơn hàng', 'orders');
-  return { text: `❌ Hủy đơn ${order.publicCode}\n\n${clip(order.title ?? 'Sản phẩm', 180)}\nSố tiền: ${order.amountVnd == null ? 'Đang kiểm tra' : vnd(order.amountVnd)}\n\nBạn muốn hủy đơn này? Đơn chưa thanh toán sẽ không thể tiếp tục thanh toán sau khi hủy.`, keyboard };
+  return {
+    text: `❌ Hủy đơn ${order.publicCode}\n\n${clip(order.title ?? 'Sản phẩm', 180)}\nSố tiền: ${order.amountVnd == null ? 'Đang kiểm tra' : vnd(order.amountVnd)}\n\nBạn muốn hủy đơn này? Đơn chưa thanh toán sẽ không thể tiếp tục thanh toán sau khi hủy.`,
+    keyboard,
+    persistent: true,
+  };
 }
-export function orderCancellationResult(order: { publicCode: string; paymentState: string }, outcome: string): Screen {
+export function orderCancellationResult(
+  order: { publicCode: string; paymentState: string },
+  outcome: string,
+): Screen {
   const keyboard = new InlineKeyboard();
   callbackButton(keyboard, 'order', '🔎 Xem lại đơn', `ordercheck:${order.publicCode}`).row();
   callbackButton(keyboard, 'order', '📦 Đơn hàng', 'orders');
   callbackButton(keyboard, 'home', '🏠 Menu chính', 'home');
-  const text = outcome === 'CANCELED' || order.paymentState === 'PAYMENT_CANCELED'
-    ? `✅ Đã hủy đơn ${order.publicCode}. QR cũ không còn hiệu lực. Nếu đã chuyển khoản, hãy kiểm tra lại đơn hoặc liên hệ hỗ trợ.`
-    : outcome === 'PAID' || order.paymentState === 'PAID'
-      ? `💳 Đơn ${order.publicCode} đã được thanh toán, không thể hủy tại đây. Hãy xem chi tiết đơn hoặc liên hệ hỗ trợ.`
-      : outcome === 'EXPIRED'
-        ? `⌛ Đơn ${order.publicCode} đã hết hạn thanh toán; trạng thái này khác với hủy đơn.`
-        : `⚠️ Chưa thể xác nhận hủy đơn ${order.publicCode}. Hệ thống đang kiểm tra trạng thái thanh toán. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.`;
-  return { text, keyboard };
+  const text =
+    outcome === 'CANCELED' || order.paymentState === 'PAYMENT_CANCELED'
+      ? `✅ Đã hủy đơn ${order.publicCode}. QR cũ không còn hiệu lực. Nếu đã chuyển khoản, hãy kiểm tra lại đơn hoặc liên hệ hỗ trợ.`
+      : outcome === 'PAID' || order.paymentState === 'PAID'
+        ? `💳 Đơn ${order.publicCode} đã được thanh toán, không thể hủy tại đây. Hãy xem chi tiết đơn hoặc liên hệ hỗ trợ.`
+        : outcome === 'EXPIRED'
+          ? `⌛ Đơn ${order.publicCode} đã hết hạn thanh toán; trạng thái này khác với hủy đơn.`
+          : `⚠️ Chưa thể xác nhận hủy đơn ${order.publicCode}. Hệ thống đang kiểm tra trạng thái thanh toán. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.`;
+  return { text, keyboard, persistent: true };
 }
 export function errorScreen(retry?: string): Screen {
   const keyboard = new InlineKeyboard();

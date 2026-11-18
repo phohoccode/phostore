@@ -309,15 +309,14 @@ test(
       }
       if (method === 'sendMessage') {
         sends++;
-        return { ok: true, result: { message_id: 1, date: 1, chat, text: '' } } as never;
+        if (sends === 2) {
+          entered();
+          await blocked;
+        }
+        return { ok: true, result: { message_id: sends, date: 1, chat, text: '' } } as never;
       }
-      if (method === 'editMessageText') {
-        sends++;
-        entered();
-        await blocked;
-        return { ok: true, result: { message_id: 1, date: 1, chat, text: '' } } as never;
-      }
-      if (method === 'answerCallbackQuery') return { ok: true, result: true } as never;
+      if (method === 'answerCallbackQuery' || method === 'deleteMessage')
+        return { ok: true, result: true } as never;
       throw new Error(`UNEXPECTED_TEST_METHOD_${method}`);
     });
     const running = runtime.startPolling();

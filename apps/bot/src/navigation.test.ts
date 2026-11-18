@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import type { Context } from 'grammy';
 import type { CustomerReadRepository } from '@sumistore/customer';
 import { NavigationLifecycle, messageIdOf } from './navigation.js';
+import { render } from './bot-render.js';
+import * as ui from './presenters.js';
 
 function context(chat = 101) {
   const deleted: number[] = [];
@@ -22,7 +24,13 @@ function context(chat = 101) {
 test('navigation persists one active anchor and deletes only the previous tracked ID', async () => {
   const rows = new Map<
     string,
-    { messageId: number; messageKind: 'TEXT' | 'REPLY_HOME'; version: number }
+    {
+      messageId: number;
+      messageKind: 'TEXT' | 'REPLY_HOME';
+      version: number;
+      active?: boolean;
+      screenKind?: string;
+    }
   >();
   const repository = {
     navigationSession: async (_owner: string, chat: string) => rows.get(chat) ?? null,
@@ -49,6 +57,9 @@ test('navigation persists one active anchor and deletes only the previous tracke
     messageId: 12,
     messageKind: 'TEXT',
     version: 2,
+    active: true,
+    screenKind: 'NOTICE',
+    keyboardInstalled: false,
   });
   assert.deepEqual(rows.get('101')?.messageId, 12);
 });
@@ -56,8 +67,25 @@ test('navigation persists one active anchor and deletes only the previous tracke
 test('navigation reloads after restart and retire detaches before deleting', async () => {
   const rows = new Map<
     string,
-    { messageId: number; messageKind: 'TEXT' | 'REPLY_HOME'; version: number }
-  >([['202', { messageId: 77, messageKind: 'TEXT', version: 4 }]]);
+    {
+      messageId: number;
+      messageKind: 'TEXT' | 'REPLY_HOME';
+      version: number;
+      active?: boolean;
+      screenKind?: string;
+    }
+  >([
+    [
+      '202',
+      {
+        messageId: 77,
+        messageKind: 'TEXT',
+        version: 4,
+        active: true,
+        screenKind: 'CATEGORIES',
+      },
+    ],
+  ]);
   const repository = {
     navigationSession: async (_owner: string, chat: string) => rows.get(chat) ?? null,
     clearNavigationSession: async (_owner: string, chat: string, id?: number) => {
@@ -93,6 +121,23 @@ test('messageIdOf accepts Telegram message results and rejects payloads without 
   assert.equal(messageIdOf({ message_id: '10' }), 10);
   assert.equal(messageIdOf({ message_id: 0 }), undefined);
   assert.equal(messageIdOf({ text: 'secret' }), undefined);
+});
+
+test('unknown send timeout is not retried and does not delete the previous working navigation', async () => {
+  const { ctx, deleted } = context();
+  const navigation = new NavigationLifecycle();
+  await navigation.replace(ctx, 10, 'TEXT');
+  let sends = 0;
+  await assert.rejects(
+    render(ctx, ui.empty(), navigation, async () => {
+      sends++;
+      throw new Error('network timeout');
+    }),
+    /network timeout/,
+  );
+  assert.equal(sends, 1);
+  assert.deepEqual(deleted, []);
+  assert.equal((await navigation.active(ctx))!.messageId, 10);
 });
 
 test('delete failure is recorded and does not block the replacement anchor', async () => {
