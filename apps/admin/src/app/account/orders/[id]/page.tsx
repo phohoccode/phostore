@@ -236,8 +236,7 @@ export default function OrderDetailPage() {
     ['PAYMENT_RECONCILING', 'PAYMENT_MISMATCH'].includes(order.paymentState);
   const isSupplierProcessing =
     order.paymentState === 'PAID' && order.purchaseState === 'RECONCILING';
-  const purchaseReview =
-    order.paymentState === 'PAID' && order.purchaseState === 'PURCHASE_FAILED';
+  const purchaseReview = order.paymentState === 'PAID' && order.purchaseState === 'PURCHASE_FAILED';
   const deliveryReview =
     order.paymentState === 'PAID' &&
     ['DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(order.fulfillmentState);
@@ -265,10 +264,10 @@ export default function OrderDetailPage() {
   const isPendingOrder = order.state === 'PENDING_PAYMENT';
   const showPaymentDeadline = Boolean(
     isPendingOrder &&
-      order.paymentState === 'PENDING_PAYMENT' &&
-      !order.canceledAt &&
-      order.expiresAt &&
-      Date.parse(order.expiresAt) > Date.now(),
+    order.paymentState === 'PENDING_PAYMENT' &&
+    !order.canceledAt &&
+    order.expiresAt &&
+    Date.parse(order.expiresAt) > Date.now(),
   );
 
   return (
@@ -294,18 +293,10 @@ export default function OrderDetailPage() {
                 #{order.publicCode}
               </span>
             </div>
-
-            <Link
-              href="/account/orders"
-              className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline"
-            >
-              <span>Xem tất cả đơn hàng</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Link>
           </div>
 
           {/* Main Title Row */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+          <div className="flex flex-row sm:items-center justify-between gap-3 pt-1">
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="font-mono text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
@@ -324,15 +315,9 @@ export default function OrderDetailPage() {
                     <Copy className="h-4 w-4" />
                   )}
                 </button>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
-                  {order.statusLabel}
-                </span>
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                Khởi tạo ngày:{' '}
+                Tạo lúc:{' '}
                 <span className="text-slate-700 font-medium">
                   {formatDateTime(order.createdAt)}
                 </span>
@@ -506,9 +491,7 @@ export default function OrderDetailPage() {
                         <Download className="h-5 w-5" />
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-slate-900">
-                          Tệp thông tin bàn giao
-                        </h4>
+                        <h4 className="text-sm font-bold text-slate-900">Tệp thông tin bàn giao</h4>
                         <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                           Chứa thông tin tài khoản bản quyền, license key hoặc tệp dữ liệu được mã
                           hóa an toàn kèm tài liệu hướng dẫn.

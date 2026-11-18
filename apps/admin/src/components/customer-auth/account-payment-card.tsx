@@ -102,7 +102,8 @@ export function AccountPaymentCard({
   };
 
   const pending = payment?.status === 'PENDING' || payment?.status === 'CREATE_PENDING';
-  const reconciling = payment?.reason === 'PAYMENT_RECONCILING' || payment?.status === 'PAYMENT_REVIEW';
+  const reconciling =
+    payment?.reason === 'PAYMENT_RECONCILING' || payment?.status === 'PAYMENT_REVIEW';
   const paid = payment?.status === 'PAID' || orderState === 'PAID' || orderState === 'DELIVERED';
   const expired = payment?.status === 'EXPIRED' || orderState === 'EXPIRED';
   const canceled = payment?.status === 'CANCELED' || orderState === 'CANCELED';
@@ -119,9 +120,7 @@ export function AccountPaymentCard({
             Thông tin thanh toán
           </span>
           {payment?.attemptNo ? (
-            <span className="text-[11px] font-medium text-slate-400">
-              Lần #{payment.attemptNo}
-            </span>
+            <span className="text-[11px] font-medium text-slate-400">Lần #{payment.attemptNo}</span>
           ) : null}
         </div>
         <div className="mt-2 flex items-baseline justify-between">
@@ -160,14 +159,16 @@ export function AccountPaymentCard({
           {/* VietQR Canvas: Minimal white protective backing for optical camera reading only */}
           <div className="flex flex-col items-center justify-center py-2 text-center">
             <div className="inline-block p-2.5 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
-              <canvas ref={canvasRef} aria-label="Mã QR thanh toán VietQR" className="block max-w-full rounded" />
+              <canvas
+                ref={canvasRef}
+                aria-label="Mã QR thanh toán VietQR"
+                className="block max-w-full rounded"
+              />
             </div>
             <span className="mt-2.5 text-[11px] font-semibold text-slate-700">
               Mã VietQR NAPAS 24/7
             </span>
-            <span className="text-[10px] text-slate-400">
-              Quét bằng bất kỳ App ngân hàng nào
-            </span>
+            <span className="text-[10px] text-slate-400">Quét bằng bất kỳ App ngân hàng nào</span>
           </div>
 
           {/* Countdown timer */}
@@ -175,7 +176,7 @@ export function AccountPaymentCard({
             <div className="flex items-center justify-between border-y border-amber-200/70 bg-amber-50/40 py-2.5 px-2 text-xs text-amber-800">
               <span className="flex items-center gap-1.5 font-medium">
                 <Clock className="h-3.5 w-3.5 text-amber-600" />
-                Thời hạn thanh toán:
+                Thời gian thanh toán:
               </span>
               <span className="font-mono font-bold text-amber-900">
                 {formatCountdown(timeLeftSec)}
@@ -187,7 +188,9 @@ export function AccountPaymentCard({
           <div className="divide-y divide-slate-200/70 text-xs">
             <div className="py-2.5 flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-slate-400 block uppercase font-medium">Số tiền</span>
+                <span className="text-[10px] text-slate-400 block uppercase font-medium">
+                  Số tiền
+                </span>
                 <span className="font-bold text-brand-700 text-base tabular-nums">
                   {formatVnd(effectiveAmount)}
                 </span>
@@ -213,7 +216,9 @@ export function AccountPaymentCard({
 
             <div className="py-2.5 flex items-center justify-between">
               <div className="min-w-0 flex-1 mr-2">
-                <span className="text-[10px] text-slate-400 block uppercase font-medium">Nội dung CK</span>
+                <span className="text-[10px] text-slate-400 block uppercase font-medium">
+                  Nội dung CK
+                </span>
                 <span className="font-mono font-bold text-slate-900 text-sm truncate block">
                   {effectiveCode}
                 </span>
@@ -258,7 +263,8 @@ export function AccountPaymentCard({
         <div className="border-l-2 border-amber-400 bg-amber-50/40 pl-3.5 py-2 text-xs leading-relaxed text-amber-900">
           <p className="font-semibold">Mã QR đang được khởi tạo</p>
           <p className="mt-0.5 text-amber-700">
-            Hệ thống đang chuẩn bị cổng thanh toán payOS. Vui lòng bấm &ldquo;Cập nhật QR&rdquo; bên dưới.
+            Hệ thống đang chuẩn bị cổng thanh toán payOS. Vui lòng bấm &ldquo;Cập nhật QR&rdquo; bên
+            dưới.
           </p>
         </div>
       )}
@@ -268,10 +274,11 @@ export function AccountPaymentCard({
         <div className="border-l-2 border-purple-500 bg-purple-50/40 pl-3.5 py-2 text-xs leading-relaxed text-purple-900 space-y-1">
           <p className="font-semibold flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-purple-600" />
-            Đang đối soát giao dịch
+            Đang kiểm tra giao dịch
           </p>
           <p className="text-purple-700">
-            Hệ thống đang kiểm tra trạng thái chuyển khoản với ngân hàng. Quá trình tự động diễn ra trong 1-3 phút.
+            Hệ thống đang kiểm tra trạng thái chuyển khoản với ngân hàng. Quá trình tự động diễn ra
+            trong 1-3 phút.
           </p>
         </div>
       )}
@@ -281,7 +288,7 @@ export function AccountPaymentCard({
         <div className="border-l-2 border-emerald-500 bg-emerald-50/40 pl-3.5 py-2 text-xs text-emerald-900 space-y-1">
           <p className="font-semibold flex items-center gap-1.5 text-emerald-800">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            Thanh toán an toàn đã xác nhận
+            Thanh toán đã xác nhận
           </p>
           <p className="text-emerald-700 leading-relaxed">
             {orderState === 'DELIVERED'
@@ -299,36 +306,11 @@ export function AccountPaymentCard({
             Đơn hàng đã hết hạn
           </p>
           <p className="text-slate-500">
-            Thời hạn giữ chỗ thanh toán đã kết thúc. Quý khách vui lòng tạo đơn mới nếu vẫn có nhu cầu.
+            Thời hạn giữ chỗ thanh toán đã kết thúc. Quý khách vui lòng tạo đơn mới nếu vẫn có nhu
+            cầu.
           </p>
         </div>
       )}
-
-      {/* Footer Actions */}
-      <div className="border-t border-slate-200/80 pt-3 flex items-center justify-between text-[11px] text-slate-400">
-        <span>Bảo mật SSL 256-bit</span>
-        {payment?.canRefreshQr ? (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:text-brand-700 disabled:opacity-50 transition"
-          >
-            <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>{refreshing ? 'Đang cập nhật...' : 'Cập nhật QR'}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
-          >
-            <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
-          </button>
-        )}
-      </div>
     </div>
   );
 }

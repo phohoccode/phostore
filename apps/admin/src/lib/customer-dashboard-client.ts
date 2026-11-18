@@ -308,7 +308,13 @@ export async function downloadCustomerOrderArtifact(
   }
 
   const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i);
-  if (encoded?.[1]) { try { filename = decodeURIComponent(encoded[1]); } catch { /* Keep ASCII fallback. */ } }
+  if (encoded?.[1]) {
+    try {
+      filename = decodeURIComponent(encoded[1]);
+    } catch {
+      /* Keep ASCII fallback. */
+    }
+  }
   const blob = await res.blob();
   return { filename, blob };
 }
@@ -445,7 +451,7 @@ export function getChannelMeta(channel: string | null): {
   if (channel === 'WEBSITE') {
     return {
       key: 'WEBSITE',
-      label: 'Website PhoStore',
+      label: 'Website',
       badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     };
   }

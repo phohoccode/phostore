@@ -54,43 +54,50 @@ export function CartView() {
   const [, startTransition] = useTransition();
 
   // Fetch verified server quote
-  const loadServerQuote = useCallback(async (currentItems: CartItem[], csrfToken?: string | null) => {
-    if (currentItems.length === 0) {
-      setQuote(null);
+  const loadServerQuote = useCallback(
+    async (currentItems: CartItem[], csrfToken?: string | null) => {
+      if (currentItems.length === 0) {
+        setQuote(null);
+        setQuoteError(null);
+        return;
+      }
+
+      setIsQuoting(true);
       setQuoteError(null);
-      return;
-    }
+      setQuoteErrorCode(null);
 
-    setIsQuoting(true);
-    setQuoteError(null);
-    setQuoteErrorCode(null);
+      try {
+        const quotePayload = currentItems.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          ...(checkoutPurchaseInputs(
+            item.productType,
+            item.purchaseRequirements,
+            item.purchaseInputs,
+          )
+            ? {
+                purchaseInputs: checkoutPurchaseInputs(
+                  item.productType,
+                  item.purchaseRequirements,
+                  item.purchaseInputs,
+                ),
+              }
+            : {}),
+        }));
 
-    try {
-      const quotePayload = currentItems.map((item) => ({
-        productId: item.productId,
-        quantity: item.quantity,
-        ...(checkoutPurchaseInputs(item.productType, item.purchaseRequirements, item.purchaseInputs)
-          ? {
-              purchaseInputs: checkoutPurchaseInputs(
-                item.productType,
-                item.purchaseRequirements,
-                item.purchaseInputs,
-              ),
-            }
-          : {}),
-      }));
-
-      const quoteData = await fetchCartQuote(quotePayload, undefined, csrfToken);
-      setQuote(quoteData);
-    } catch (err: unknown) {
-      const formatted = formatCheckoutError(err);
-      setQuoteError(formatted.message);
-      setQuoteErrorCode(formatted.code || null);
-      setQuote(null);
-    } finally {
-      setIsQuoting(false);
-    }
-  }, []);
+        const quoteData = await fetchCartQuote(quotePayload, undefined, csrfToken);
+        setQuote(quoteData);
+      } catch (err: unknown) {
+        const formatted = formatCheckoutError(err);
+        setQuoteError(formatted.message);
+        setQuoteErrorCode(formatted.code || null);
+        setQuote(null);
+      } finally {
+        setIsQuoting(false);
+      }
+    },
+    [],
+  );
 
   // Trigger quote when items or session change
   useEffect(() => {
@@ -105,7 +112,14 @@ export function CartView() {
       setQuote(null);
       setQuoteError(null);
     }
-  }, [items, isLoaded, session?.authenticated, session?.csrfToken, isSessionLoading, loadServerQuote]);
+  }, [
+    items,
+    isLoaded,
+    session?.authenticated,
+    session?.csrfToken,
+    isSessionLoading,
+    loadServerQuote,
+  ]);
 
   const handleCheckoutSingle = (productId: string) => {
     selectItemForCheckout(productId);
@@ -249,7 +263,8 @@ export function CartView() {
               Giỏ hàng của bạn
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Có <strong className="text-slate-800 font-semibold">{distinctItemCount}</strong> sản phẩm trong giỏ hàng.
+              Có <strong className="text-slate-800 font-semibold">{distinctItemCount}</strong> sản
+              phẩm trong giỏ hàng.
             </p>
           </div>
 
@@ -297,7 +312,8 @@ export function CartView() {
             <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs text-slate-700">
               <AlertCircle className="h-4 w-4 shrink-0 text-slate-500 mt-0.5" />
               <p className="leading-relaxed">
-                Hiện tại, mỗi lần thanh toán chỉ áp dụng cho một sản phẩm. Các sản phẩm khác vẫn được giữ trong giỏ hàng.
+                Hiện tại, mỗi lần thanh toán chỉ áp dụng cho một sản phẩm. Các sản phẩm khác vẫn
+                được giữ trong giỏ hàng.
               </p>
             </div>
           )}
@@ -348,11 +364,12 @@ export function CartView() {
                                 {item.purchaseInputs.slotMonths} tháng
                               </span>
                             )}
-                            {item.purchaseInputs.customerAccounts && item.purchaseInputs.customerAccounts.length > 0 && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
-                                {item.purchaseInputs.customerAccounts.length} tài khoản
-                              </span>
-                            )}
+                            {item.purchaseInputs.customerAccounts &&
+                              item.purchaseInputs.customerAccounts.length > 0 && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
+                                  {item.purchaseInputs.customerAccounts.length} tài khoản
+                                </span>
+                              )}
                           </div>
                         )}
                         <div className="mt-1 flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-slate-500">
@@ -428,7 +445,7 @@ export function CartView() {
                         <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                         <span>Có đơn hàng đang chờ thanh toán</span>
                       </div>
-                      <div className="flex items-center gap-2 self-end sm:self-auto">
+                      <div className="flex items-center gap-2 self-end justify-between sm:w-auto w-full sm:self-auto">
                         <button
                           type="button"
                           onClick={() => handleCheckoutSingle(item.productId)}
@@ -459,7 +476,11 @@ export function CartView() {
                         ) : (
                           <>
                             <Zap className="h-3.5 w-3.5" />
-                            <span>{isMultiItem ? 'Thanh toán riêng sản phẩm này' : 'Thanh toán sản phẩm này'}</span>
+                            <span>
+                              {isMultiItem
+                                ? 'Thanh toán riêng sản phẩm này'
+                                : 'Thanh toán sản phẩm này'}
+                            </span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </>
                         )}
@@ -516,7 +537,9 @@ export function CartView() {
             <div className="space-y-3 text-xs sm:text-sm" aria-live="polite">
               <div className="flex items-center justify-between text-slate-600">
                 <span>Số loại sản phẩm:</span>
-                <span className="font-semibold text-slate-900 tabular-nums">{distinctItemCount}</span>
+                <span className="font-semibold text-slate-900 tabular-nums">
+                  {distinctItemCount}
+                </span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
                 <span>Tổng số lượng:</span>
@@ -557,7 +580,9 @@ export function CartView() {
               {/* Total Cart Reference Value */}
               <div className="pt-3 border-t border-slate-200/80 flex items-baseline justify-between">
                 <div>
-                  <span className="block text-sm font-bold text-slate-900">Tổng giá trị giỏ hàng:</span>
+                  <span className="block text-sm font-bold text-slate-900">
+                    Tổng giá trị giỏ hàng:
+                  </span>
                   <span className="text-[11px] text-slate-400">Giá trị tham khảo toàn bộ giỏ</span>
                 </div>
                 <span className="text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
@@ -571,7 +596,7 @@ export function CartView() {
               <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                  <span>Không thể tạo báo giá ({quoteErrorCode || 'Lỗi'})</span>
+                  <span>Không thể tạo báo giá</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-rose-700">{quoteError}</p>
                 <button
@@ -580,7 +605,7 @@ export function CartView() {
                   className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-900 underline hover:no-underline"
                 >
                   <RefreshCw className="h-3 w-3" />
-                  Thử đối soát lại
+                  Thử lại
                 </button>
               </div>
             )}
@@ -611,7 +636,11 @@ export function CartView() {
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs text-slate-600 space-y-1">
                   <p className="font-semibold text-slate-800">Thanh toán theo từng sản phẩm</p>
                   <p className="leading-relaxed text-[11px] text-slate-500">
-                    Vui lòng bấm <strong className="text-brand-700">&quot;Thanh toán riêng sản phẩm này&quot;</strong> tại sản phẩm bạn muốn mua.
+                    Vui lòng bấm{' '}
+                    <strong className="text-brand-700">
+                      &quot;Thanh toán riêng sản phẩm này&quot;
+                    </strong>{' '}
+                    tại sản phẩm bạn muốn mua.
                   </p>
                 </div>
               ) : (
