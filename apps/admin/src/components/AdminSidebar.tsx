@@ -15,6 +15,7 @@ import {
   X,
   Bot,
   Megaphone,
+  Tag,
 } from 'lucide-react';
 import { lockBodyScroll } from '@/lib/scroll-lock';
 import Image from 'next/image';
@@ -67,6 +68,12 @@ export function AdminSidebar({
       href: '/admin/products',
       icon: Package,
       active: pathname.startsWith('/admin/products'),
+    },
+    {
+      name: 'Mã giảm giá',
+      href: '/admin/discounts',
+      icon: Tag,
+      active: pathname.startsWith('/admin/discounts'),
     },
     {
       name: 'Đơn hàng',

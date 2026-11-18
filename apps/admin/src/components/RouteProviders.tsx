@@ -12,6 +12,7 @@ import { CustomerAnnouncementsProvider } from '@/lib/customer-announcements-cont
 import { AnnouncementModal } from '@/components/announcements/announcement-modal';
 import { DotPatternBackground } from '@/components/storefront/dot-pattern';
 import { ThemeProvider } from '@/lib/theme-context';
+import { FlyToCartProvider } from '@/components/storefront/fly-to-cart';
 
 export function RouteProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -32,13 +33,15 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
     return (
       <PwaProvider mode="customer">
         <CustomerAuthProvider>
-          <CartProvider>
-            <CustomerAnnouncementsProvider>
-              <AnnouncementModal />
-              <DotPatternBackground />
-              {children}
-            </CustomerAnnouncementsProvider>
-          </CartProvider>
+          <FlyToCartProvider>
+            <CartProvider>
+              <CustomerAnnouncementsProvider>
+                <AnnouncementModal />
+                <DotPatternBackground />
+                {children}
+              </CustomerAnnouncementsProvider>
+            </CartProvider>
+          </FlyToCartProvider>
         </CustomerAuthProvider>
       </PwaProvider>
     );
@@ -51,10 +54,12 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
           <AdminBadgesProvider>
             <AdminPwaProvider>
               <PwaNetworkBanner />
-              <CartProvider>
-                <DotPatternBackground />
-                {children}
-              </CartProvider>
+              <FlyToCartProvider>
+                <CartProvider>
+                  <DotPatternBackground />
+                  {children}
+                </CartProvider>
+              </FlyToCartProvider>
             </AdminPwaProvider>
           </AdminBadgesProvider>
         </AdminAuthProvider>

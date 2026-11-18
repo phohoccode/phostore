@@ -32,10 +32,7 @@ export interface CartContextValue {
   totalQuantity: number;
   estimatedTotalVnd: number;
   isLoaded: boolean;
-  addItem: (
-    item: Omit<CartItem, 'quantity'>,
-    quantity?: number,
-  ) => void;
+  addItem: (item: Omit<CartItem, 'quantity'>, quantity?: number) => Promise<void>;
   updateQuantity: (productId: string, quantity: number) => void;
   removeItem: (productId: string) => void;
   clearCart: () => void;
@@ -145,15 +142,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const mutateItems = useCallback((update: (items: CartItem[]) => CartItem[]) => {
-    void mutateStoredCart((state) => ({ ...state, items: update(state.items) }))
+    return mutateStoredCart((state) => ({ ...state, items: update(state.items) }))
       .then((state) => setItems(state.items))
-      .catch(() => setItems(loadCartFromStorage()));
+      .catch((error) => {
+        setItems(loadCartFromStorage());
+        throw error;
+      });
   }, []);
 
   const addItem = useCallback(
-    (newItem: Omit<CartItem, 'quantity'>, qty = 1) => {
+    async (newItem: Omit<CartItem, 'quantity'>, qty = 1) => {
       if (!Number.isFinite(qty)) return;
-      mutateItems((previous) => {
+      await mutateItems((previous) => {
         const productId = normalizeProductId(newItem.productId);
         const addCount = Math.max(1, Math.min(100, Math.floor(qty)));
         const existing = previous.find((item) => normalizeProductId(item.productId) === productId);

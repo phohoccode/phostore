@@ -31,6 +31,7 @@ import {
 } from '@/lib/checkout-client';
 import { checkoutPaymentCache } from '@/lib/query-cache';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
+import { CheckoutCouponSection } from './checkout-coupon-section';
 
 type CheckoutSubmitState = 'idle' | 'creating' | 'navigating';
 
@@ -53,6 +54,8 @@ export function CheckoutView() {
   const [quote, setQuote] = useState<CartQuoteData | null>(null);
   const [isQuoting, setIsQuoting] = useState<boolean>(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [couponCode, setCouponCode] = useState<string | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   const [submitState, setSubmitState] = useState<CheckoutSubmitState>('idle');
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -73,9 +76,13 @@ export function CheckoutView() {
     }
   }, [isLoaded, items, checkoutDraft, selectItemForCheckout]);
 
-  // Fetch quote for the checkout item
+  // Fetch quote for the checkout item with optional coupon
   const loadCheckoutQuote = useCallback(
-    async (currentItems: CartItem[], csrfToken?: string | null) => {
+    async (
+      currentItems: CartItem[],
+      csrfToken?: string | null,
+      customCouponCode?: string | null,
+    ) => {
       if (currentItems.length === 0) {
         setQuote(null);
         return;
@@ -83,10 +90,14 @@ export function CheckoutView() {
 
       setIsQuoting(true);
       setQuoteError(null);
+      setCouponError(null);
       const requestId = ++quoteRequestId.current;
       quoteAbort.current?.abort();
       const controller = new AbortController();
       quoteAbort.current = controller;
+
+      const effectiveCoupon =
+        customCouponCode !== undefined ? customCouponCode : couponCode;
 
       try {
         const quotePayload = currentItems.map((item) => ({
@@ -107,23 +118,87 @@ export function CheckoutView() {
             : {}),
         }));
 
-        const quoteData = await fetchCartQuote(quotePayload, controller.signal, csrfToken);
+        const quoteData = await fetchCartQuote(
+          {
+            items: quotePayload,
+            ...(effectiveCoupon ? { discountCode: effectiveCoupon } : {}),
+          },
+          controller.signal,
+          csrfToken,
+        );
         if (requestId !== quoteRequestId.current) return;
         setQuote(quoteData);
+        if (quoteData.appliedCode) {
+          setCouponCode(quoteData.appliedCode.code);
+        } else if (effectiveCoupon) {
+          setCouponCode(null);
+        }
         const line = quoteData.lines[0];
         if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
       } catch (err: unknown) {
         const formatted = formatCheckoutError(err);
         if (requestId === quoteRequestId.current && !controller.signal.aborted) {
-          setQuoteError(formatted.message);
-          setQuote(null);
+          if (formatted.code && formatted.code.startsWith('DISCOUNT_')) {
+            setCouponError(formatted.message);
+            setCouponCode(null);
+            // Re-fetch base quote without coupon so customer can continue
+            try {
+              const basePayload = currentItems.map((item) => ({
+                productId: item.productId,
+                quantity: item.quantity,
+                ...(checkoutPurchaseInputs(
+                  item.productType,
+                  item.purchaseRequirements,
+                  item.purchaseInputs,
+                )
+                  ? {
+                      purchaseInputs: checkoutPurchaseInputs(
+                        item.productType,
+                        item.purchaseRequirements,
+                        item.purchaseInputs,
+                      ),
+                    }
+                  : {}),
+              }));
+              const baseQuote = await fetchCartQuote(
+                { items: basePayload },
+                controller.signal,
+                csrfToken,
+              );
+              if (requestId === quoteRequestId.current) {
+                setQuote(baseQuote);
+                const line = baseQuote.lines[0];
+                if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
+              }
+            } catch {
+              setQuote(null);
+            }
+          } else {
+            setQuoteError(formatted.message);
+            setQuote(null);
+          }
         }
       } finally {
         if (requestId === quoteRequestId.current) setIsQuoting(false);
       }
     },
-    [setCheckoutQuoteSnapshot],
+    [setCheckoutQuoteSnapshot, couponCode],
   );
+
+  const handleApplyCoupon = (codeToApply: string) => {
+    setCouponCode(codeToApply);
+    if (checkoutItem) {
+      void loadCheckoutQuote([checkoutItem], session?.csrfToken, codeToApply);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setCouponCode(null);
+    setCouponError(null);
+    if (checkoutItem) {
+      void loadCheckoutQuote([checkoutItem], session?.csrfToken, null);
+    }
+  };
 
   useEffect(() => {
     if (!isLoaded || isSessionLoading) return;
@@ -146,12 +221,12 @@ export function CheckoutView() {
     if (!quote || !checkoutItem || submitState !== 'idle') return;
     const timer = setTimeout(
       () => {
-        void loadCheckoutQuote([checkoutItem], session?.csrfToken);
+        void loadCheckoutQuote([checkoutItem], session?.csrfToken, couponCode);
       },
       Math.max(1000, Date.parse(quote.expiresAt) - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [quote, checkoutItem, submitState, session?.csrfToken, loadCheckoutQuote]);
+  }, [quote, checkoutItem, submitState, session?.csrfToken, loadCheckoutQuote, couponCode]);
 
   // Handle single item selection if multi-SKU is present
   const handleSelectSingleSKU = (productId: string) => {
@@ -191,6 +266,7 @@ export function CheckoutView() {
           productId: targetItem.productId,
           quantity: targetItem.quantity,
           idempotencyKey,
+          ...(quote.appliedCode ? { discountCode: quote.appliedCode.code } : {}),
           ...(quote?.quoteToken ? { quoteToken: quote.quoteToken } : {}),
           ...(checkoutPurchaseInputs(
             targetItem.productType,
@@ -222,8 +298,8 @@ export function CheckoutView() {
       setSubmitErrorCode(formatted.code || null);
       setSubmitState('idle');
       submitLock.current = false;
-      if (formatted.code === 'QUOTE_CHANGED')
-        void loadCheckoutQuote([targetItem], session?.csrfToken);
+      if (formatted.code === 'QUOTE_CHANGED' || (formatted.code && formatted.code.startsWith('DISCOUNT_')))
+        void loadCheckoutQuote([targetItem], session?.csrfToken, couponCode);
     }
   };
 
@@ -672,7 +748,18 @@ export function CheckoutView() {
               </h2>
             </div>
 
-            <div className="space-y-3 text-xs sm:text-sm">
+            {/* Coupon Section */}
+            <CheckoutCouponSection
+              appliedCode={quote?.appliedCode || null}
+              isQuoting={isQuoting}
+              quoteError={couponError}
+              onApplyCode={handleApplyCoupon}
+              onRemoveCode={handleRemoveCoupon}
+              disabled={submitState !== 'idle'}
+              productId={singleItem.productId}
+            />
+
+            <div className="space-y-3 text-xs sm:text-sm pt-2">
               <div className="flex items-center justify-between text-slate-500">
                 <span>Đơn giá niêm yết:</span>
                 <span className="font-semibold text-slate-800 tabular-nums">
@@ -685,6 +772,22 @@ export function CheckoutView() {
                   × {singleItem.quantity}
                 </span>
               </div>
+              {quote?.appliedCode && (
+                <>
+                  <div className="flex items-center justify-between text-slate-500">
+                    <span>Tạm tính (chưa giảm):</span>
+                    <span className="font-semibold text-slate-800 tabular-nums">
+                      {formatVnd(quote.subtotalVnd)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
+                    <span>Mã giảm giá ({quote.appliedCode.code}):</span>
+                    <span className="font-semibold tabular-nums">
+                      - {formatVnd(quote.discountVnd)}
+                    </span>
+                  </div>
+                </>
+              )}
               <div className="flex items-center justify-between text-slate-500">
                 <span>Phí xử lý giao dịch:</span>
                 <span className="font-semibold text-emerald-600">0 ₫ (Miễn phí)</span>
@@ -698,7 +801,7 @@ export function CheckoutView() {
                   <span className="text-[11px] text-slate-400">Cố định theo mã đơn payOS</span>
                 </div>
                 <span className="text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
-                  {formatVnd(finalTotalVnd)}
+                  {formatVnd(quote ? quote.totalVnd : finalTotalVnd)}
                 </span>
               </div>
             </div>

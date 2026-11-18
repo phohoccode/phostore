@@ -42,6 +42,10 @@ import type {
   AnnouncementInput,
   AnnouncementPatch,
   AnnouncementPage,
+  DiscountCodeInput,
+  AdminDiscountCode,
+  DiscountListQuery,
+  DiscountPage,
 } from '@sumistore/contracts';
 
 import type { AdminOverview } from '@/types/dashboard-view';
@@ -355,6 +359,24 @@ export interface AdminDataProvider {
   ): Promise<AdminAnnouncementDto>;
   publishAnnouncement(id: string, options?: RequestOptions): Promise<AdminAnnouncementDto>;
   archiveAnnouncement(id: string, options?: RequestOptions): Promise<AdminAnnouncementDto>;
+
+  // Discount Codes (P1)
+  getDiscountCodes(query?: DiscountListQuery, options?: RequestOptions): Promise<DiscountPage>;
+  getDiscountCode(id: string, options?: RequestOptions): Promise<AdminDiscountCode>;
+  createDiscountCode(
+    input: DiscountCodeInput,
+    options?: RequestOptions,
+  ): Promise<AdminDiscountCode>;
+  updateDiscountCode(
+    id: string,
+    input: { revision: number; rules: DiscountCodeInput },
+    options?: RequestOptions,
+  ): Promise<AdminDiscountCode>;
+  patchDiscountCode(
+    id: string,
+    input: { revision: number; isActive?: boolean; visibility?: 'PUBLIC' | 'PRIVATE' },
+    options?: RequestOptions,
+  ): Promise<AdminDiscountCode>;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1147,6 +1169,63 @@ export class LiveAdminDataProvider implements AdminDataProvider {
         signal: options?.signal,
       },
     );
+  }
+
+  // Discount Codes (P1)
+  async getDiscountCodes(
+    query?: DiscountListQuery,
+    options?: RequestOptions,
+  ): Promise<DiscountPage> {
+    const sp = new URLSearchParams();
+    if (query?.page) sp.set('page', String(query.page));
+    if (query?.limit) sp.set('limit', String(query.limit));
+    if (query?.visibility) sp.set('visibility', query.visibility);
+    if (query?.active) sp.set('active', query.active);
+    const q = sp.toString() ? `?${sp.toString()}` : '';
+    return this.client.request<DiscountPage>(`discount-codes${q}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async getDiscountCode(id: string, options?: RequestOptions): Promise<AdminDiscountCode> {
+    return this.client.request<AdminDiscountCode>(`discount-codes/${encodeURIComponent(id)}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async createDiscountCode(
+    input: DiscountCodeInput,
+    options?: RequestOptions,
+  ): Promise<AdminDiscountCode> {
+    return this.client.request<AdminDiscountCode>('discount-codes', {
+      method: 'POST',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
+  }
+
+  async updateDiscountCode(
+    id: string,
+    input: { revision: number; rules: DiscountCodeInput },
+    options?: RequestOptions,
+  ): Promise<AdminDiscountCode> {
+    return this.client.request<AdminDiscountCode>(`discount-codes/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
+  }
+
+  async patchDiscountCode(
+    id: string,
+    input: { revision: number; isActive?: boolean; visibility?: 'PUBLIC' | 'PRIVATE' },
+    options?: RequestOptions,
+  ): Promise<AdminDiscountCode> {
+    return this.client.request<AdminDiscountCode>(`discount-codes/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+      signal: options?.signal,
+    });
   }
 }
 

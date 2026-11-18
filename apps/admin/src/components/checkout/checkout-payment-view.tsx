@@ -372,6 +372,22 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               <span className="text-slate-500">Số lượng:</span>
               <span className="font-semibold text-slate-800">× {payment.quantity}</span>
             </div>
+            {payment.appliedCode && (
+              <>
+                <div className="flex justify-between items-center text-slate-500 text-xs">
+                  <span>Tạm tính:</span>
+                  <span className="font-semibold text-slate-800 tabular-nums">
+                    {formatVnd(payment.subtotalVnd ?? payment.amountVnd + (payment.discountVnd || 0))}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center text-emerald-600 text-xs">
+                  <span>Mã giảm giá ({payment.appliedCode.code}):</span>
+                  <span className="font-semibold tabular-nums">
+                    - {formatVnd(payment.discountVnd || payment.appliedCode.discountVnd)}
+                  </span>
+                </div>
+              </>
+            )}
             <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
               <span className="text-slate-600 font-semibold">Tổng tiền đã thanh toán:</span>
               <span className="font-bold text-emerald-700 text-base tabular-nums">
@@ -455,7 +471,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           <div className="md:col-span-7 space-y-5 md:border-l md:border-slate-200/80 md:pl-8">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-brand-600">
-                Thông tin chuyển khoản chính xác
+                Thông tin chuyển khoản
               </span>
               <h2 className="mt-1 text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
                 Quét mã hoặc chuyển khoản thủ công
@@ -472,7 +488,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               <div className="py-3 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                    Số tiền chính xác
+                    Số tiền
                   </span>
                   <span className="mt-0.5 text-2xl font-bold text-brand-700 tabular-nums block">
                     {formatVnd(payment.amountVnd)}
@@ -496,6 +512,18 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                   )}
                 </button>
               </div>
+
+              {/* Discount Details if applied */}
+              {payment.appliedCode && (
+                <div className="py-2.5 flex items-center justify-between text-xs bg-emerald-50/60 dark:bg-emerald-950/30 px-3 rounded-lg border border-emerald-200/60 dark:border-emerald-800/60">
+                  <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                    Đã áp dụng mã <strong className="font-mono">{payment.appliedCode.code}</strong>:
+                  </span>
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                    - {formatVnd(payment.discountVnd || payment.appliedCode.discountVnd)}
+                  </span>
+                </div>
+              )}
 
               {/* Public Code Row */}
               <div className="py-3 flex items-center justify-between">
@@ -551,7 +579,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             {/* Live Polling Signal */}
             <div className="flex items-center gap-2 text-xs text-slate-400 pt-1">
               <RefreshCw className="h-3.5 w-3.5 animate-spin text-brand-600" />
-              <span>Trình duyệt đang tự động chờ tín hiệu thanh toán từ cổng payOS...</span>
+              <span>Đang chờ xác nhận thanh toán từ payOS...</span>
             </div>
 
             {/* Navigation: Back to Cart without mutating cart, or View in Orders */}
@@ -653,7 +681,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       <div className="border-t border-slate-200/80 pt-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          <span>Hệ thống đối soát tự động PhoStore V1 qua cổng thanh toán payOS VietQR.</span>
+          <span>Hệ thống kiểm tra thanh toán tự động qua cổng thanh toán payOS VietQR.</span>
         </div>
         <div className="flex items-center gap-2">
           <span>Hỗ trợ kỹ thuật:</span>

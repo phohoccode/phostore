@@ -209,6 +209,29 @@ export async function fetchCheckoutStatus(
 }
 
 /**
+ * Lấy danh sách khuyến mãi công khai đang hiệu lực từ máy chủ
+ */
+export async function fetchPublicPromotions(
+  signal?: AbortSignal,
+): Promise<import('@sumistore/contracts').PublicDiscount[]> {
+  try {
+    const res = await fetch('/api/promotions', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal,
+    });
+    if (!res.ok) return [];
+    const json = (await res.json().catch(() => null)) as {
+      data?: { items?: import('@sumistore/contracts').PublicDiscount[] };
+    } | null;
+    return json?.data?.items || [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Ánh xạ mã lỗi thanh toán sang thông điệp tiếng Việt dễ hiểu
  */
 export function getCheckoutErrorMessage(code: string, status?: number): string {
@@ -226,9 +249,6 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
       return 'Số lượng sản phẩm không hợp lệ (tối thiểu 1, tối đa 100).';
     case 'INVALID_IDEMPOTENCY_KEY':
       return 'Khóa phiên đặt hàng không hợp lệ. Vui lòng làm mới trang.';
-    case 'QUOTE_CHANGED':
-    case 'INVALID_QUOTE':
-      return 'Báo giá đã thay đổi hoặc hết hạn. Vui lòng kiểm tra báo giá mới trước khi thanh toán.';
     case 'CHECKOUT_CONFLICT':
       return 'Phiên đặt hàng đã gắn với sản phẩm hoặc số lượng khác. Vui lòng chọn lại sản phẩm.';
     case 'ACTIVE_ORDER_DIFFERENT_QUANTITY':
@@ -253,6 +273,28 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
       return 'Nhà cung cấp chưa được thiết lập kết nối hoàn chỉnh trên máy chủ.';
     case 'CANBOSO_VARIANT_PRICE_UNVERIFIED':
       return 'Biến thể thời hạn này chưa có báo giá được máy chủ xác minh. Vui lòng liên hệ hỗ trợ.';
+    case 'DISCOUNT_INVALID':
+      return 'Mã giảm giá không hợp lệ hoặc không tồn tại.';
+    case 'DISCOUNT_UNAVAILABLE':
+      return 'Mã giảm giá hiện chưa có hiệu lực hoặc đã hết hạn sử dụng.';
+    case 'DISCOUNT_NOT_APPLICABLE':
+      return 'Mã giảm giá không áp dụng cho sản phẩm trong đơn hàng này.';
+    case 'DISCOUNT_MIN_ORDER':
+      return 'Đơn hàng chưa đạt giá trị tối thiểu để áp dụng mã giảm giá này.';
+    case 'DISCOUNT_LIMIT_REACHED':
+      return 'Mã giảm giá đã hết lượt sử dụng hoặc vượt quá giới hạn của tài khoản.';
+    case 'DISCOUNT_PAYMENT_MINIMUM':
+      return 'Số tiền thanh toán sau giảm không đạt mức tối thiểu qua cổng ngân hàng.';
+    case 'DISCOUNT_RATE_LIMITED':
+      return 'Bạn đang thao tác thử mã quá nhanh. Vui lòng thử lại sau giây lát.';
+    case 'DISCOUNTS_UNAVAILABLE':
+      return 'Hệ thống mã giảm giá đang tạm thời bảo trì.';
+    case 'QUOTE_CHANGED':
+      return 'Giá sản phẩm hoặc điều kiện áp dụng đã thay đổi. Vui lòng kiểm tra lại trước khi thanh toán.';
+    case 'INVALID_QUOTE':
+      return 'Báo giá không hợp lệ hoặc đã hết hạn. Đang tải lại báo giá mới...';
+    case 'MULTI_ITEM_DISCOUNT_UNSUPPORTED':
+      return 'Mã giảm giá chỉ áp dụng cho đơn hàng một sản phẩm tại một thời điểm.';
     case 'PURCHASE_INPUT_REQUIRED':
     case 'INVALID_PURCHASE_INPUT':
     case 'INVALID_CUSTOMER_EMAIL':

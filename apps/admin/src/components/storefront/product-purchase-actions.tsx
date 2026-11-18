@@ -1,17 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  ShoppingCart,
-  Check,
-  Send,
-  ArrowRight,
-  PackageX,
-  Plus,
-  Minus,
-} from 'lucide-react';
+import { ShoppingCart, Check, Send, ArrowRight, PackageX, Plus, Minus } from 'lucide-react';
 import { useCart } from '@/lib/cart-context';
 import { checkoutPurchaseInputs } from '@/lib/checkout-client';
 import type { PublicCatalogProduct } from '@/lib/catalog-client';
@@ -20,6 +12,7 @@ import {
   validatePurchaseInputs,
   type PurchaseInputs,
 } from './product-purchase-requirements';
+import { useFlyToCart } from './fly-to-cart';
 
 interface ProductPurchaseActionsProps {
   product: PublicCatalogProduct;
@@ -28,8 +21,19 @@ interface ProductPurchaseActionsProps {
 export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps) {
   const router = useRouter();
   const { addItem, selectItemForCheckout } = useCart();
+  const { animate } = useFlyToCart();
+  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [addedToast, setAddedToast] = useState<boolean>(false);
+  const [isAdding, setIsAdding] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    },
+    [],
+  );
 
   // Dynamic input state for multi-supplier product requirements (Strict Flat UI)
   const [purchaseInputs, setPurchaseInputs] = useState<PurchaseInputs>(() => {
@@ -94,31 +98,51 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
     return res.isValid;
   };
 
-  const handleAddToCart = () => {
-    if (!isAvailable || isUnknown || isSubmitting) return;
+  const handleAddToCart = async () => {
+    if (!isAvailable || isUnknown || isSubmitting || isAdding) return;
     if (!validate()) return;
-    const checkoutInputs = checkoutPurchaseInputs(product.productType, product.purchaseRequirements, purchaseInputs);
-    addItem(
-      {
-        productId: product.id,
-        slug: product.slug,
-        title: product.title,
-        priceVnd: product.priceVnd,
-        categoryName,
-        productType: product.productType,
-        purchaseRequirements: product.purchaseRequirements,
-        ...(checkoutInputs ? { purchaseInputs: checkoutInputs } : {}),
-      },
-      quantity,
+    const checkoutInputs = checkoutPurchaseInputs(
+      product.productType,
+      product.purchaseRequirements,
+      purchaseInputs,
     );
-    setAddedToast(true);
-    setTimeout(() => setAddedToast(false), 3000);
+    try {
+      setIsAdding(true);
+      await addItem(
+        {
+          productId: product.id,
+          slug: product.slug,
+          title: product.title,
+          priceVnd: product.priceVnd,
+          categoryName,
+          productType: product.productType,
+          purchaseRequirements: product.purchaseRequirements,
+          ...(checkoutInputs ? { purchaseInputs: checkoutInputs } : {}),
+        },
+        quantity,
+      );
+      const imageSrc =
+        (product as { imageUrl?: string; thumbnailUrl?: string }).imageUrl ||
+        (product as { imageUrl?: string; thumbnailUrl?: string }).thumbnailUrl;
+      animate(addButtonRef.current, imageSrc);
+      setAddedToast(true);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => setAddedToast(false), 3000);
+    } catch {
+      // A failed cart write must not show a success confirmation.
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   const handleBuyNow = () => {
     if (!isAvailable || isUnknown || isSubmitting) return;
     if (!validate()) return;
-    const checkoutInputs = checkoutPurchaseInputs(product.productType, product.purchaseRequirements, purchaseInputs);
+    const checkoutInputs = checkoutPurchaseInputs(
+      product.productType,
+      product.purchaseRequirements,
+      purchaseInputs,
+    );
     setIsSubmitting(true);
     try {
       addItem(
@@ -237,8 +261,9 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           {/* Add To Cart (Secondary action) */}
           <button
             type="button"
+            ref={addButtonRef}
             onClick={handleAddToCart}
-            disabled={isUnknown || isSubmitting}
+            disabled={isUnknown || isSubmitting || isAdding}
             title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
             className="flex-1 sm:flex-initial inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-white px-4 sm:px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
@@ -274,7 +299,9 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200/90 p-2.5 sm:p-3 text-xs text-emerald-800 animate-fadeIn">
           <div className="flex items-center gap-2">
             <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-            <span>Đã thêm <strong>{quantity}</strong> sản phẩm vào giỏ hàng.</span>
+            <span>
+              Đã thêm <strong>{quantity}</strong> sản phẩm vào giỏ hàng.
+            </span>
           </div>
           <Link
             href="/cart"

@@ -158,6 +158,7 @@ export function CustomerHeader() {
               <Link
                 key={item.href}
                 href={item.href}
+                data-cart-target={item.href === '/cart' ? 'cart' : undefined}
                 className={cn(
                   'relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition border',
                   item.isActive
@@ -357,6 +358,7 @@ export function CustomerHeader() {
 
           <Link
             href="/cart"
+            data-cart-target="cart"
             className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 transition rounded-xl active:bg-slate-100"
             aria-label={`Giỏ hàng ${totalQuantity > 0 ? `(${totalQuantity} sản phẩm)` : ''}`}
           >

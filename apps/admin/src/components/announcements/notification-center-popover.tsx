@@ -98,9 +98,7 @@ export function NotificationCenterPopover() {
 
   const filteredItems = useMemo(() => {
     if (filter === 'UNREAD') {
-      return centerAnnouncements.filter(
-        (item) => !isCenterItemRead(item.id, item.revision),
-      );
+      return centerAnnouncements.filter((item) => !isCenterItemRead(item.id, item.revision));
     }
     return centerAnnouncements;
   }, [centerAnnouncements, filter, isCenterItemRead]);
@@ -114,9 +112,7 @@ export function NotificationCenterPopover() {
         onClick={() => setIsOpen((prev) => !prev)}
         className="relative flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
         aria-label={
-          unreadCenterCount > 0
-            ? `Thông báo (${unreadCenterCount} chưa xem)`
-            : 'Thông báo'
+          unreadCenterCount > 0 ? `Thông báo (${unreadCenterCount} chưa xem)` : 'Thông báo'
         }
         aria-expanded={isOpen}
         aria-haspopup="dialog"
@@ -211,9 +207,7 @@ export function NotificationCenterPopover() {
             ) : filteredItems.length === 0 ? (
               <div className="p-8 text-center space-y-1">
                 <p className="text-xs font-medium text-slate-500">
-                  {filter === 'UNREAD'
-                    ? 'Bạn đã xem hết thông báo mới'
-                    : 'Chưa có thông báo nào'}
+                  {filter === 'UNREAD' ? 'Bạn đã xem hết thông báo mới' : 'Chưa có thông báo nào'}
                 </p>
               </div>
             ) : (
@@ -236,9 +230,7 @@ export function NotificationCenterPopover() {
                     <div className="mt-0.5 shrink-0">
                       {!isRead ? (
                         <span className="flex h-2 w-2 rounded-full bg-brand-500 mt-1" />
-                      ) : (
-                        <Icon className="w-3.5 h-3.5 text-slate-400 mt-0.5" />
-                      )}
+                      ) : null  }
                     </div>
 
                     <div className="flex-1 min-w-0 space-y-1">
@@ -255,9 +247,7 @@ export function NotificationCenterPopover() {
 
                       <h4
                         className={`text-xs tracking-tight ${
-                          !isRead
-                            ? 'font-bold text-slate-900'
-                            : 'font-medium text-slate-700'
+                          !isRead ? 'font-bold text-slate-900' : 'font-medium text-slate-700'
                         }`}
                       >
                         {item.title}
