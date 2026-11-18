@@ -27,6 +27,7 @@ export const publicCheckoutBody = z
       .optional(),
     quantity: z.number().int().min(1).max(100).default(1),
     quoteToken: z.string().min(1).max(2048).optional(),
+    discountCode: z.string().max(64).optional(),
     purchaseInputs: purchaseInputsSchema.optional(),
   })
   .strict()
@@ -56,6 +57,7 @@ export const websiteCartQuoteBody = z
       )
       .min(1)
       .max(20),
+    discountCode: z.string().max(64).optional(),
   })
   .strict();
 export function sameSecret(expected: string | undefined, supplied: unknown): boolean {

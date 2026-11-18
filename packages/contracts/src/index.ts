@@ -57,6 +57,7 @@ export * from './fulfillment.js';
 export * from './channels.js';
 export * from './admin.js';
 export * from './announcements.js';
+export * from './discounts.js';
 export * from './bot-content.js';
 export * from './bot-ui.js';
 export * from './supplier-wallet.js';

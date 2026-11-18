@@ -25,9 +25,7 @@ export function checkoutPurchaseInputs(
   const needsEmail = Boolean(
     requirements?.customerEmail || type === 'slot' || type === 'slot_chatgpt_business',
   );
-  const needsSlotMonths = Boolean(
-    requirements?.slotMonths || type === 'slot_chatgpt_business',
-  );
+  const needsSlotMonths = Boolean(requirements?.slotMonths || type === 'slot_chatgpt_business');
   const needsAccounts = Boolean(requirements?.customerAccounts || type === 'upgrade_account');
   const next: PurchaseInputs = {};
   if (needsEmail && typeof inputs.customerEmail === 'string' && inputs.customerEmail.trim())
@@ -55,6 +53,9 @@ export interface CartQuoteLine {
 }
 
 export interface CartQuoteData {
+  subtotalVnd: number;
+  discountVnd: number;
+  appliedCode: import('@sumistore/contracts').DiscountQuote | null;
   quoteToken?: string;
   currency: 'VND';
   lines: CartQuoteLine[];
@@ -71,6 +72,7 @@ export interface CartQuoteData {
 }
 
 export interface CreateCheckoutPayload {
+  discountCode?: string;
   productId: string;
   idempotencyKey: string;
   quantity: number;
@@ -146,7 +148,7 @@ async function requestCheckout<T>(
  * Lấy báo giá giỏ hàng xác thực từ máy chủ
  */
 export async function fetchCartQuote(
-  payload: CartQuoteItem[] | { items: CartQuoteItem[] },
+  payload: CartQuoteItem[] | { items: CartQuoteItem[]; discountCode?: string },
   signal?: AbortSignal,
   csrfToken?: string | null,
 ): Promise<CartQuoteData> {
@@ -159,7 +161,12 @@ export async function fetchCartQuote(
         'Content-Type': 'application/json',
         ...(csrfToken ? { 'x-csrf-token': csrfToken } : {}),
       },
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({
+        items,
+        ...(!Array.isArray(payload) && payload.discountCode !== undefined
+          ? { discountCode: payload.discountCode }
+          : {}),
+      }),
     },
     signal,
   );

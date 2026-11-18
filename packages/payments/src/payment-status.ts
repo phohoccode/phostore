@@ -1,6 +1,7 @@
 import type { PaymentView } from '@sumistore/contracts';
 import type { PaymentRepository } from './payment-repository.js';
 import { PaymentError, select } from './payment-shared.js';
+import { releaseCanceledDiscounts } from './discounts.js';
 export async function expireDue(repo: PaymentRepository) {
   return repo.tx(async (c) => {
     const rows = (
@@ -24,6 +25,7 @@ export async function expireDue(repo: PaymentRepository) {
       await repo.audit(c, r.id, `expired:${r.id}`, 'EXPIRED', r.status, 'EXPIRED');
       await repo.notice(c, r.id, 'EXPIRED');
     }
+    await releaseCanceledDiscounts(c, repo.now());
     return rows.length;
   });
 }

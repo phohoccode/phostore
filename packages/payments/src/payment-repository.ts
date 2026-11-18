@@ -252,6 +252,20 @@ export class PaymentRepository {
       unitPriceVnd: Number(r.sale_price_snapshot_vnd),
       quantity: Number(r.quantity),
       amountVnd: Number(r.total_snapshot_vnd),
+      ...(r.discount_snapshot
+        ? {
+            subtotalVnd: r.discount_snapshot.subtotalVnd,
+            discountVnd: r.discount_snapshot.discountVnd,
+            appliedCode: {
+              code: r.discount_snapshot.code,
+              type: r.discount_snapshot.type,
+              value: r.discount_snapshot.value,
+              subtotalVnd: r.discount_snapshot.subtotalVnd,
+              discountVnd: r.discount_snapshot.discountVnd,
+              totalVnd: r.discount_snapshot.totalVnd,
+            },
+          }
+        : {}),
       expiresAt: new Date(r.payment_expires_at).toISOString(),
       status: paymentIntentStatus(r),
       cancellationState: r.cancellation_state,

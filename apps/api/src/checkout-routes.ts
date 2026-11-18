@@ -9,6 +9,7 @@ import {
 } from './server-shared.js';
 export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions) {
   app.post('/checkout/quote', async (request: FastifyRequest, reply: FastifyReply) => {
+    reply.header('Cache-Control', 'no-store, private');
     if (!options.payments?.publicWebsiteCheckoutEnabled)
       return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
     const identity = await requireWebsiteCustomer(options, request, reply);
@@ -31,7 +32,11 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
           : { productId: item.productId.replace(/^product-/, ''), quantity: item.quantity };
       });
       return {
-        data: await options.payments.websiteQuote(identity.customerId, items),
+        data: await options.payments.websiteQuote(
+          identity.customerId,
+          items,
+          parsed.data.discountCode,
+        ),
         requestId: request.id,
       };
     } catch (error) {
@@ -45,6 +50,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
     }
   });
   app.post('/checkout', async (request: FastifyRequest, reply: FastifyReply) => {
+    reply.header('Cache-Control', 'no-store, private');
     if (!options.payments?.publicWebsiteCheckoutEnabled)
       return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
     const parsed = publicCheckoutBody.safeParse(request.body);
@@ -62,6 +68,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
             parsed.data.quantity,
             parsed.data.quoteToken,
             parsePurchaseInputs(parsed.data.purchaseInputs),
+            parsed.data.discountCode,
           )
         : await options.payments.checkout(
             parsed.data.productToken!,
@@ -72,6 +79,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
             identity.customerId,
             undefined,
             parsePurchaseInputs(parsed.data.purchaseInputs),
+            parsed.data.discountCode,
           );
       return {
         data,

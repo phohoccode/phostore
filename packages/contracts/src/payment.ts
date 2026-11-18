@@ -20,6 +20,9 @@ export type PaymentView = {
   unitPriceVnd: number;
   quantity: number;
   amountVnd: number;
+  subtotalVnd?: number;
+  discountVnd?: number;
+  appliedCode?: DiscountQuote | null;
   expiresAt: string;
   status: PaymentStatus;
   mode: PaymentMode;
@@ -106,6 +109,14 @@ export type WebsiteCartLineInput = {
   quantity: number;
   purchaseInputs?: import('./catalog.js').PurchaseInputs;
 };
+export type DiscountQuote = {
+  code: string;
+  type: 'PERCENT' | 'FIXED_VND';
+  value: number;
+  subtotalVnd: number;
+  discountVnd: number;
+  totalVnd: number;
+};
 export type WebsiteCartQuoteLine = {
   productId: string;
   title: string;
@@ -120,6 +131,9 @@ export type WebsiteCartQuote = {
   currency: 'VND';
   lines: WebsiteCartQuoteLine[];
   totalVnd: number;
+  subtotalVnd: number;
+  discountVnd: number;
+  appliedCode: DiscountQuote | null;
   quotedAt: string;
   expiresAt: string;
   checkoutAllowed: boolean;

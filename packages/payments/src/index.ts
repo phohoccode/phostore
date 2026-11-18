@@ -1,4 +1,6 @@
 export { PaymentEngine } from './payment-engine.js';
+export { DiscountService } from './discount-admin.js';
+export { discountInputSchema } from './discounts.js';
 export {
   PaymentError,
   PaymentWebhookVerificationError,

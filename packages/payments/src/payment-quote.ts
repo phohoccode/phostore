@@ -1,5 +1,6 @@
 import type { WebsiteCartLineInput, WebsiteCartQuote } from '@sumistore/contracts';
 import { type PurchaseInputs } from '@sumistore/contracts';
+import type { DiscountQuote } from '@sumistore/contracts';
 import { CustomerRepository } from '@sumistore/customer';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
@@ -8,6 +9,12 @@ import {
   fingerprintSnapshot,
   validateCheckoutInputs,
 } from './payment-intent.js';
+import {
+  checkDiscount,
+  normalizeDiscountCode,
+  rateLimitDiscount,
+  type DiscountSnapshot,
+} from './discounts.js';
 import type { PaymentRepository } from './payment-repository.js';
 import { PaymentError, canonicalProductReference, websiteCheckoutOwner } from './payment-shared.js';
 import {
@@ -19,12 +26,17 @@ export async function websiteQuote(
   repo: PaymentRepository,
   customerId: string,
   lines: WebsiteCartLineInput[],
+  discountCode?: string,
 ): Promise<WebsiteCartQuote> {
   if (repo.options.purchaseRuntimeEnabled === false)
     throw new PaymentError('PURCHASE_RUNTIME_DISABLED', 503);
   if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 20)
     throw new PaymentError('INVALID_CART', 400);
+  if (discountCode !== undefined) {
+    await rateLimitDiscount(repo.pool, customerId, repo.now());
+    discountCode = normalizeDiscountCode(discountCode);
+  }
   const deduped = new Map<string, number>();
   const lineInputs = new Map<string, PurchaseInputs | undefined>();
   const sourceTerms = new Map<string, string>();
@@ -53,6 +65,9 @@ export async function websiteQuote(
     [...deduped.values()].some((quantity) => quantity > (repo.options.customer.quantityMax ?? 100))
   )
     throw new PaymentError('INVALID_QUANTITY', 400);
+  let discount: DiscountSnapshot | null = null;
+  if (discountCode && deduped.size !== 1)
+    throw new PaymentError('MULTI_ITEM_DISCOUNT_UNSUPPORTED', 422);
   const quoteLines = await repo.tx(async (c) => {
     await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     const repository = new CustomerRepository(c, repo.options.customer);
@@ -95,6 +110,21 @@ export async function websiteQuote(
       const lineTotal = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
       if (lineTotal > BigInt(Number.MAX_SAFE_INTEGER))
         throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
+      if (discountCode) {
+        const cost = BigInt(snapshot.costVnd) * BigInt(quantity);
+        if (cost > BigInt(Number.MAX_SAFE_INTEGER))
+          throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
+        discount = await checkDiscount(c, {
+          code: discountCode,
+          customerId,
+          productId,
+          subtotal: Number(lineTotal),
+          cost: Number(cost),
+          minMarginBps: repo.options.customer.minMarginBps ?? 1000,
+          now: repo.now(),
+          ownOrderId: ownOrder,
+        });
+      }
       lines.push({
         productId,
         title: snapshot.title,
@@ -107,7 +137,9 @@ export async function websiteQuote(
     }
     return lines;
   });
-  const total = quoteLines.reduce((sum, line) => sum + line.lineTotalVnd, 0);
+  const subtotal = quoteLines.reduce((sum, line) => sum + line.lineTotalVnd, 0);
+  discount = discount as DiscountSnapshot | null;
+  const total = discount?.totalVnd ?? subtotal;
   if (!Number.isSafeInteger(total)) throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
   const now = repo.now();
   const expiresAt = now.getTime() + 30_000;
@@ -126,6 +158,17 @@ export async function websiteQuote(
             repo.options.customer.callbackSecret,
           ),
           sourceFingerprint: sourceTerms.get(singleLine.productId),
+          discountCode: discount?.code ?? null,
+          discount: discount
+            ? {
+                type: discount.type,
+                value: discount.value,
+                discountVnd: discount.discountVnd,
+                subtotalVnd: discount.subtotalVnd,
+                totalVnd: discount.totalVnd,
+                revision: discount.revision,
+              }
+            : null,
         }),
       ).toString('base64url')
     : undefined;
@@ -133,6 +176,18 @@ export async function websiteQuote(
     currency: 'VND',
     lines: quoteLines,
     totalVnd: total,
+    subtotalVnd: subtotal,
+    discountVnd: discount?.discountVnd ?? 0,
+    appliedCode: discount
+      ? ({
+          code: discount.code,
+          type: discount.type,
+          value: discount.value,
+          subtotalVnd: discount.subtotalVnd,
+          discountVnd: discount.discountVnd,
+          totalVnd: discount.totalVnd,
+        } satisfies DiscountQuote)
+      : null,
     quotedAt: now.toISOString(),
     expiresAt: new Date(expiresAt).toISOString(),
     ...(quotePayload
@@ -151,12 +206,13 @@ export async function websiteCheckout(
   quantity: number,
   quoteToken?: string,
   purchaseInputs?: PurchaseInputs,
+  discountCode?: string,
 ) {
   if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey))
     throw new PaymentError('INVALID_IDEMPOTENCY_KEY', 400);
   const quoted = quoteToken
-    ? verifyQuote(repo, quoteToken, customerId, productId, quantity, purchaseInputs)
+    ? verifyQuote(repo, quoteToken, customerId, productId, quantity, purchaseInputs, discountCode)
     : undefined;
   return checkout(
     repo,
@@ -168,6 +224,7 @@ export async function websiteCheckout(
     customerId,
     quoted,
     purchaseInputs,
+    discountCode,
   );
 }
 
@@ -184,6 +241,7 @@ export function verifyQuote(
   productId: string,
   quantity: number,
   inputs?: PurchaseInputs,
+  discountCode?: string,
 ) {
   try {
     if (token.length > 2048) throw new Error();
@@ -197,6 +255,8 @@ export function verifyQuote(
       quote.customerId !== customerId.toLowerCase() ||
       quote.productId !== canonicalProductReference(productId) ||
       quote.quantity !== quantity ||
+      (quote.discountCode ?? null) !==
+        (discountCode ? normalizeDiscountCode(discountCode) : null) ||
       (quote.inputFingerprint !== undefined &&
         quote.inputFingerprint !==
           checkoutInputFingerprint(inputs, repo.options.customer.callbackSecret)) ||
@@ -212,6 +272,14 @@ export function verifyQuote(
       expiresAt: number;
       inputFingerprint?: string;
       sourceFingerprint?: string;
+      discount?: {
+        type: 'PERCENT' | 'FIXED_VND';
+        value: number;
+        discountVnd: number;
+        subtotalVnd: number;
+        totalVnd: number;
+        revision: number;
+      } | null;
     };
   } catch {
     throw new PaymentError('INVALID_QUOTE', 400);

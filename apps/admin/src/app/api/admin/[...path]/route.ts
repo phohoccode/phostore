@@ -277,11 +277,37 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       csrfToken,
       origin,
       expectedOrigin,
-      method: 'POST',
+      method: request.method,
     });
 
     const { client, session } = await getAuthenticatedServerClient(request, requestId);
 
+    if (
+      path[0] === 'discount-codes' &&
+      ((request.method === 'POST' && path.length === 1) ||
+        (request.method === 'PUT' && path.length === 2))
+    ) {
+      if (path.length > 1 && !uuidPattern.test(path[1]!))
+        return errorResponse(400, 'INVALID_ID', requestId);
+      if (!(request.headers.get('content-type') || '').includes('application/json'))
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const text = await request.text();
+      if (Buffer.byteLength(text) > 65536) return errorResponse(413, 'BODY_TOO_LARGE', requestId);
+      let body: unknown;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        return errorResponse(400, 'INVALID_BODY', requestId);
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body))
+        return errorResponse(400, 'INVALID_BODY', requestId);
+      return successResponse(
+        path.length === 1
+          ? await client.createDiscountCode(body)
+          : await client.updateDiscountCode(path[1]!, body),
+        requestId,
+      );
+    }
     if (path[0] === 'announcements' && path.length === 1) {
       if (!(request.headers.get('content-type') || '').includes('application/json'))
         return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
@@ -581,6 +607,29 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
     return successResponse(data, requestId);
   }
 
+  if (path[0] === 'discount-codes' && path.length === 2) {
+    if (!uuidPattern.test(path[1]!)) return errorResponse(400, 'INVALID_ID', requestId);
+    try {
+      await getAdminSessionManager().protectMutation({
+        cookieHeader: extractCookieHeader(request),
+        csrfToken: request.headers.get('x-csrf-token'),
+        origin: request.headers.get('origin'),
+        expectedOrigin: getExpectedOrigin(request),
+        method: 'PATCH',
+      });
+      if (!(request.headers.get('content-type') || '').includes('application/json'))
+        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      const text = await request.text();
+      if (Buffer.byteLength(text) > 65536) return errorResponse(413, 'BODY_TOO_LARGE', requestId);
+      const { client } = await getAuthenticatedServerClient(request, requestId);
+      return successResponse(await client.patchDiscountCode(path[1]!, JSON.parse(text)), requestId);
+    } catch (err) {
+      if (err instanceof AdminServerApiError)
+        return errorResponse(err.statusCode, err.code, requestId);
+      if (err instanceof AdminSessionSecurityError) return errorResponse(403, err.code, requestId);
+      return errorResponse(400, 'INVALID_DISCOUNT_REQUEST', requestId);
+    }
+  }
   if (path[0] === 'announcements' && path.length === 2) {
     const id = path[1];
     if (!uuidPattern.test(id!)) return errorResponse(400, 'INVALID_ANNOUNCEMENT_ID', requestId);
@@ -744,6 +793,8 @@ async function websiteImageMutation(
 }
 
 export function PUT(request: NextRequest, context: { params: { path: string[] } }) {
+  if (context.params.path[0] === 'discount-codes' && context.params.path.length === 2)
+    return POST(request, context);
   return websiteImageMutation(request, context.params, 'PUT');
 }
 

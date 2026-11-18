@@ -24,6 +24,32 @@ export async function dispatchAdminReadRoute(input: {
 }): Promise<NextResponse> {
   const { request, path, key, requestId, client, errorResponse, successResponse } = input;
   const searchParams = request.nextUrl.searchParams;
+  if (key === 'discount-codes') {
+    if (searchParams.has('active') && !['true', 'false'].includes(searchParams.get('active')!))
+      return errorResponse(400, 'INVALID_QUERY', requestId);
+    if (
+      [...searchParams.keys()].some(
+        (name) =>
+          !['page', 'limit', 'visibility', 'active'].includes(name) ||
+          searchParams.getAll(name).length !== 1,
+      )
+    )
+      return errorResponse(400, 'INVALID_QUERY', requestId);
+    return successResponse(
+      await client.listDiscountCodes({
+        page: searchParams.has('page') ? Number(searchParams.get('page')) : undefined,
+        limit: searchParams.has('limit') ? Number(searchParams.get('limit')) : undefined,
+        visibility: (searchParams.get('visibility') || undefined) as
+          'PUBLIC' | 'PRIVATE' | undefined,
+        active: (searchParams.get('active') || undefined) as 'true' | 'false' | undefined,
+      }),
+      requestId,
+    );
+  }
+  if (path[0] === 'discount-codes' && path.length === 2) {
+    if (!uuidPattern.test(path[1])) return errorResponse(400, 'INVALID_ID', requestId);
+    return successResponse(await client.getDiscountCode(path[1]), requestId);
+  }
   const catalogQueryKeys: Record<string, string[]> = {
     'catalog/products': ['page', 'limit', 'search', 'categoryId', 'status', 'sort', 'supplierId'],
     'catalog/products/stats': ['supplierId', 'search', 'categoryId'],

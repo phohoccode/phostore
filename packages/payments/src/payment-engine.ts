@@ -63,6 +63,7 @@ export class PaymentEngine {
       sourceFingerprint?: string;
     },
     rawPurchaseInputs?: PurchaseInputs,
+    discountCode?: string,
   ): Promise<PaymentView> {
     return checkout(
       this.repository,
@@ -74,10 +75,15 @@ export class PaymentEngine {
       customerId,
       quoted,
       rawPurchaseInputs,
+      discountCode,
     );
   }
-  websiteQuote(customerId: string, lines: WebsiteCartLineInput[]): Promise<WebsiteCartQuote> {
-    return websiteQuote(this.repository, customerId, lines);
+  websiteQuote(
+    customerId: string,
+    lines: WebsiteCartLineInput[],
+    discountCode?: string,
+  ): Promise<WebsiteCartQuote> {
+    return websiteQuote(this.repository, customerId, lines, discountCode);
   }
   websiteCheckout(
     customerId: string,
@@ -86,6 +92,7 @@ export class PaymentEngine {
     quantity: number,
     quoteToken?: string,
     purchaseInputs?: PurchaseInputs,
+    discountCode?: string,
   ) {
     return websiteCheckout(
       this.repository,
@@ -95,6 +102,7 @@ export class PaymentEngine {
       quantity,
       quoteToken,
       purchaseInputs,
+      discountCode,
     );
   }
   status(token: string, user: string): Promise<PaymentView> {

@@ -673,6 +673,41 @@ export class AdminServerClient {
   async listAnnouncements(input: AdminAnnouncementQuery = {}): Promise<AnnouncementPage> {
     return this.get(`/admin/announcements${queryString(input)}`);
   }
+  async listDiscountCodes(
+    input: import('@sumistore/contracts').DiscountListQuery = {},
+  ): Promise<import('@sumistore/contracts').DiscountPage> {
+    return this.get(`/admin/discount-codes${queryString(input)}`);
+  }
+  async getDiscountCode(id: string): Promise<import('@sumistore/contracts').AdminDiscountCode> {
+    return this.get(`/admin/discount-codes/${safePathSegment(id, 'DISCOUNT_ID')}`);
+  }
+  async createDiscountCode(
+    input: import('@sumistore/contracts').DiscountCodeInput,
+  ): Promise<import('@sumistore/contracts').AdminDiscountCode> {
+    return this.request('POST', '/admin/discount-codes', undefined, input);
+  }
+  async updateDiscountCode(
+    id: string,
+    input: { revision: number; rules: import('@sumistore/contracts').DiscountCodeInput },
+  ): Promise<import('@sumistore/contracts').AdminDiscountCode> {
+    return this.request(
+      'PUT',
+      `/admin/discount-codes/${safePathSegment(id, 'DISCOUNT_ID')}`,
+      undefined,
+      input,
+    );
+  }
+  async patchDiscountCode(
+    id: string,
+    input: { revision: number; isActive?: boolean; visibility?: 'PUBLIC' | 'PRIVATE' },
+  ): Promise<import('@sumistore/contracts').AdminDiscountCode> {
+    return this.request(
+      'PATCH',
+      `/admin/discount-codes/${safePathSegment(id, 'DISCOUNT_ID')}`,
+      undefined,
+      input,
+    );
+  }
   async getAnnouncement(id: string): Promise<AdminAnnouncementDto> {
     return this.get(`/admin/announcements/${safePathSegment(id, 'ANNOUNCEMENT_ID')}`);
   }

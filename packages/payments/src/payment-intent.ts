@@ -14,6 +14,13 @@ import {
   parsePurchaseInputs,
   purchaseInputsSchema,
 } from './purchase-inputs.js';
+import {
+  checkDiscount,
+  reserveDiscount,
+  normalizeDiscountCode,
+  rateLimitDiscount,
+  type DiscountSnapshot,
+} from './discounts.js';
 export async function checkout(
   repo: PaymentRepository,
   productToken: string,
@@ -28,10 +35,18 @@ export async function checkout(
     expiresAt: number;
     inputFingerprint?: string;
     sourceFingerprint?: string;
+    discount?: { discountVnd: number; revision: number } | null;
   },
   rawPurchaseInputs?: PurchaseInputs,
+  discountCode?: string,
 ): Promise<PaymentView> {
   repo.allow(user);
+  if (discountCode !== undefined) {
+    if (repo.channel() !== 'WEBSITE' || !customerId)
+      throw new PaymentError('DISCOUNT_NOT_APPLICABLE');
+    await rateLimitDiscount(repo.pool, customerId, repo.now());
+    discountCode = normalizeDiscountCode(discountCode);
+  }
   const parsedInputs = purchaseInputsSchema.optional().safeParse(rawPurchaseInputs);
   if (!parsedInputs.success) throw new PaymentError('INVALID_PURCHASE_INPUT', 400);
   const canonicalInputs = parsePurchaseInputs(parsedInputs.data);
@@ -40,9 +55,10 @@ export async function checkout(
     repo.options.customer.callbackSecret,
   );
   const sameInput = (row: Row) =>
-    row.supplier_purchase_snapshot?.version === 2
+    (row.discount_snapshot?.code ?? null) === (discountCode ?? null) &&
+    (row.supplier_purchase_snapshot?.version === 2
       ? row.supplier_purchase_snapshot.inputFingerprint === inputFingerprint
-      : !canonicalInputs || Object.keys(canonicalInputs).length === 0;
+      : !canonicalInputs || Object.keys(canonicalInputs).length === 0);
   const originalReference = productToken;
   const originalUser = user;
   const resolvedId = await new CustomerRepository(
@@ -254,8 +270,8 @@ export async function checkout(
         ))
     )
       throw new PaymentError('QUANTITY_UNAVAILABLE');
-    const total = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
-    if (total > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE');
+    const subtotal = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
+    if (subtotal > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE');
     const cid = customerId
       ? (await c.query('SELECT id FROM customers WHERE id=$1::uuid FOR UPDATE', [customerId]))
           .rows[0]?.id
@@ -267,11 +283,34 @@ export async function checkout(
         ).rows[0]?.id ??
         (await c.query('SELECT id FROM customers WHERE telegram_user_id=$1', [user])).rows[0]?.id);
     if (!cid) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
+    let discount: DiscountSnapshot | null = null;
+    if (discountCode) {
+      if (!quoted?.discount) throw new PaymentError('INVALID_QUOTE', 400);
+      const cost = BigInt(snapshot.costVnd) * BigInt(quantity);
+      if (cost > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentError('AMOUNT_OUT_OF_RANGE');
+      discount = await checkDiscount(c, {
+        code: normalizeDiscountCode(discountCode),
+        customerId: String(cid),
+        productId: snapshot.shopId,
+        subtotal: Number(subtotal),
+        cost: Number(cost),
+        minMarginBps: repo.options.customer.minMarginBps ?? 1000,
+        now: repo.now(),
+        reserve: true,
+      });
+      if (
+        quoted?.discount &&
+        (quoted.discount.discountVnd !== discount.discountVnd ||
+          quoted.discount.revision !== discount.revision)
+      )
+        throw new PaymentError('QUOTE_CHANGED', 409);
+    }
+    const total = BigInt(discount?.totalVnd ?? Number(subtotal));
     const oid = randomUUID(),
       publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
       expires = new Date(repo.now().getTime() + (repo.options.ttlSeconds ?? 900) * 1000);
     await c.query(
-      `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot,supplier_id,supplier_offer_id,supplier_purchase_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11,$12,$13,$14,'PAYOS','VND',$15,$16,$17,$18)`,
+      `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot,supplier_id,supplier_offer_id,supplier_purchase_snapshot,discount_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11,$12,$13,$14,'PAYOS','VND',$15,$16,$17,$18,$19)`,
       [
         oid,
         publicCode,
@@ -311,8 +350,10 @@ export async function checkout(
               }
             : {},
         ),
+        discount ? JSON.stringify(discount) : null,
       ],
     );
+    if (discount) await reserveDiscount(c, discount, oid, String(cid));
     const merchantFingerprint = repo.merchantFingerprint();
     const orderCode = (
       await c.query('SELECT reserve_payos_order_code($1,$2) AS n', [

@@ -24,6 +24,8 @@ import { registerAdminRoutes } from './admin-routes.js';
 import { registerCustomerRoutes } from './customer-routes.js';
 import { registerPublicRoutes } from './public-routes.js';
 import { registerPublicAnnouncementRoutes } from './announcements-routes.js';
+import { registerPublicDiscountRoutes } from './discount-routes.js';
+import type { DiscountService } from '@sumistore/payments';
 import { registerCheckoutRoutes } from './checkout-routes.js';
 import { requestIdSchema } from './server-shared.js';
 import type { BotContentService } from './bot-content-routes.js';
@@ -64,6 +66,7 @@ export type ApiOptions = {
   customerDashboard?: CustomerDashboard;
   canbosoRead?: CanbosoReadService;
   announcements?: AnnouncementService;
+  discounts?: DiscountService;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -232,6 +235,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
   registerHealthRoutes(app, databaseCheck, timeoutMs);
   registerAdminRoutes(app, options);
   if (options.announcements) registerPublicAnnouncementRoutes(app, options.announcements);
+  if (options.discounts) registerPublicDiscountRoutes(app, options.discounts);
   if (options.catalog) registerPublicCatalogRoutes(app, options.catalog);
   registerCustomerRoutes(app, options, customerDashboard);
   registerPublicRoutes(app, options);

@@ -32,8 +32,8 @@ test('real customer session BFF preserves purchaseInputs, uses server bearer and
   const cookie = established.cookies.getAll().map((value) => `${value.name}=${value.value}`).join('; ');
   const purchaseInputs = { customerEmail: 'activation@example.invalid', slotMonths: 3 };
   const productId = randomUUID();
-  const payloads = [{ items: [{ productId, quantity: 1, purchaseInputs }] },
-    { productId, quantity: 1, idempotencyKey: 'isolated-checkout-key', quoteToken: 'isolated-quote', purchaseInputs }];
+  const payloads = [{ items: [{ productId, quantity: 1, purchaseInputs }], discountCode: 'PRIVATE_CODE' },
+    { productId, quantity: 1, idempotencyKey: 'isolated-checkout-key', quoteToken: 'isolated-quote', purchaseInputs, discountCode: 'PRIVATE_CODE' }];
   let calls = 0;
   globalThis.fetch = async (url, init) => {
     const path = new URL(String(url)).pathname;
