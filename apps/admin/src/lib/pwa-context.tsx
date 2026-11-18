@@ -9,7 +9,6 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { useAdminAuth } from './auth-context';
 import {
   BeforeInstallPromptEvent,
   detectPwaPlatform,
@@ -20,6 +19,10 @@ import {
   resolvePwaInstallMode,
 } from './pwa-helpers';
 import { LEGACY_STATIC_CACHE_PREFIX, STATIC_CACHE_PREFIX } from './pwa-sw-template';
+import {
+  CUSTOMER_LEGACY_CACHE_PREFIX,
+  CUSTOMER_STATIC_CACHE_PREFIX,
+} from './customer-pwa-sw-template';
 
 export type SwStatus = 'idle' | 'registered' | 'unsupported' | 'error';
 
@@ -57,9 +60,15 @@ const PwaContext = createContext<PwaContextValue>(defaultPwaContext);
 
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
-export function PwaProvider({ children }: { children: React.ReactNode }) {
-  const { status: authStatus } = useAdminAuth();
-
+export function PwaProvider({
+  children,
+  mode = 'admin',
+  authStatus,
+}: {
+  children: React.ReactNode;
+  mode?: 'admin' | 'customer';
+  authStatus?: 'loading' | 'authenticated' | 'unauthenticated' | 'error';
+}) {
   const [platform, setPlatform] = useState<PwaPlatform>('desktop');
   const [isIosSafari, setIsIosSafari] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -146,8 +155,8 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Register the Admin Service Worker only for the /admin scope. Customer
-  // pages keep their own metadata and are never controlled by Admin caching.
+  // Register a worker for the active app surface. The Customer worker owns `/`
+  // while the Admin worker owns the more specific `/admin` scope.
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in window.navigator)) {
       setSwStatus('unsupported');
@@ -169,8 +178,13 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
             regs
               .filter((reg) => {
                 const scriptUrl =
-                  reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
-                return scriptUrl.endsWith('/sw.js') || scriptUrl.endsWith('/admin/sw.js');
+                  reg.active?.scriptURL ||
+                  reg.waiting?.scriptURL ||
+                  reg.installing?.scriptURL ||
+                  '';
+                return mode === 'admin'
+                  ? scriptUrl.endsWith('/admin/sw.js')
+                  : scriptUrl.endsWith('/sw.js') && !scriptUrl.endsWith('/admin/sw.js');
               })
               .map((reg) => reg.unregister()),
           );
@@ -178,9 +192,12 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
             const keys = await window.caches.keys();
             await Promise.all(
               keys
-                .filter(
-                  (key) =>
-                    key.startsWith(STATIC_CACHE_PREFIX) || key.startsWith(LEGACY_STATIC_CACHE_PREFIX),
+                .filter((key) =>
+                  mode === 'admin'
+                    ? key.startsWith(STATIC_CACHE_PREFIX) ||
+                      key.startsWith(LEGACY_STATIC_CACHE_PREFIX)
+                    : key.startsWith(CUSTOMER_STATIC_CACHE_PREFIX) ||
+                      key.startsWith(CUSTOMER_LEGACY_CACHE_PREFIX),
                 )
                 .map((key) => window.caches.delete(key)),
             );
@@ -200,21 +217,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
     const registerSw = async () => {
       try {
-        const oldRegistrations = await window.navigator.serviceWorker.getRegistrations();
-        await Promise.all(
-          oldRegistrations
-            .filter((registration) => {
-              const scriptUrl =
-                registration.active?.scriptURL ||
-                registration.waiting?.scriptURL ||
-                registration.installing?.scriptURL ||
-                '';
-              return scriptUrl.endsWith('/sw.js') && !scriptUrl.endsWith('/admin/sw.js');
-            })
-            .map((registration) => registration.unregister()),
-        );
-        const registration = await window.navigator.serviceWorker.register('/admin/sw.js', {
-          scope: '/admin',
+        const workerPath = mode === 'admin' ? '/admin/sw.js' : '/sw.js';
+        const scope = mode === 'admin' ? '/admin' : '/';
+        const registration = await window.navigator.serviceWorker.register(workerPath, {
+          scope,
           updateViaCache: 'none',
         });
         if (disposed) return;
@@ -231,10 +237,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
           const installing = registration.installing;
           if (!installing) return;
           installing.addEventListener('statechange', () => {
-            if (
-              installing.state === 'installed' &&
-              window.navigator.serviceWorker.controller
-            ) {
+            if (installing.state === 'installed' && window.navigator.serviceWorker.controller) {
               markWaiting(registration.waiting || installing);
             }
           });
@@ -261,24 +264,21 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       disposed = true;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [mode]);
 
-  // Defense-in-depth: notify SW to purge any non-static caches on logout/session termination.
   useEffect(() => {
-    const prev = prevAuthStatusRef.current;
+    const previous = prevAuthStatusRef.current;
     prevAuthStatusRef.current = authStatus;
-
     if (
-      prev === 'authenticated' &&
+      mode === 'admin' &&
+      previous === 'authenticated' &&
       authStatus === 'unauthenticated' &&
       typeof window !== 'undefined' &&
       'serviceWorker' in window.navigator
     ) {
-      window.navigator.serviceWorker.controller?.postMessage({
-        type: 'PURGE_NON_STATIC_CACHES',
-      });
+      window.navigator.serviceWorker.controller?.postMessage({ type: 'PURGE_NON_STATIC_CACHES' });
     }
-  }, [authStatus]);
+  }, [authStatus, mode]);
 
   const promptInstall = useCallback(async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
     const promptEvent = deferredPromptRef.current;
@@ -384,4 +384,3 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 export function usePwa(): PwaContextValue {
   return useContext(PwaContext);
 }
-

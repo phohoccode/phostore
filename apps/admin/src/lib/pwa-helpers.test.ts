@@ -11,37 +11,60 @@ import {
   LEGACY_STATIC_CACHE_PREFIX,
   STATIC_CACHE_PREFIX,
 } from './pwa-sw-template';
+import {
+  buildCustomerServiceWorkerScript,
+  CUSTOMER_LEGACY_CACHE_PREFIX,
+  CUSTOMER_STATIC_CACHE_PREFIX,
+} from './customer-pwa-sw-template';
 
 test('detectPwaPlatform accurately classifies Android, iOS, iPadOS, and Desktop', () => {
   assert.equal(
-    detectPwaPlatform('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36'),
+    detectPwaPlatform(
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36',
+    ),
     'android',
   );
   assert.equal(
-    detectPwaPlatform('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1'),
+    detectPwaPlatform(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1',
+    ),
     'ios',
   );
   assert.equal(
-    detectPwaPlatform('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15', 5, 'MacIntel'),
+    detectPwaPlatform(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15',
+      5,
+      'MacIntel',
+    ),
     'ios',
   );
   assert.equal(
-    detectPwaPlatform('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36', 0, 'Win32'),
+    detectPwaPlatform(
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36',
+      0,
+      'Win32',
+    ),
     'desktop',
   );
 });
 
 test('isIosSafariBrowser distinguishes iOS Safari from CriOS and EdgiOS', () => {
   assert.equal(
-    isIosSafariBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1'),
+    isIosSafariBrowser(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 Version/17.5 Mobile/15E148 Safari/604.1',
+    ),
     true,
   );
   assert.equal(
-    isIosSafariBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 CriOS/130.0.6723.90 Mobile/15E148 Safari/604.1'),
+    isIosSafariBrowser(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 CriOS/130.0.6723.90 Mobile/15E148 Safari/604.1',
+    ),
     false,
   );
   assert.equal(
-    isIosSafariBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 EdgiOS/130.0.2849.68 Mobile/15E148 Safari/605.1.15'),
+    isIosSafariBrowser(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 EdgiOS/130.0.2849.68 Mobile/15E148 Safari/605.1.15',
+    ),
     false,
   );
 });
@@ -51,7 +74,10 @@ test('isStandaloneDisplayMode checks media queries, iOS navigator.standalone, an
   assert.equal(isStandaloneDisplayMode({ displayModeWco: true }), true);
   assert.equal(isStandaloneDisplayMode({ navigatorStandalone: true }), true);
   assert.equal(isStandaloneDisplayMode({ referrer: 'android-app://com.android.chrome' }), true);
-  assert.equal(isStandaloneDisplayMode({ displayModeStandalone: false, navigatorStandalone: false }), false);
+  assert.equal(
+    isStandaloneDisplayMode({ displayModeStandalone: false, navigatorStandalone: false }),
+    false,
+  );
 });
 
 test('resolvePwaInstallMode hides install UI in standalone and avoids fake prompt on iOS', () => {
@@ -118,3 +144,18 @@ test('buildServiceWorkerScript versions caches and preserves offline fallback fo
   assert.doesNotMatch(script, /filter\(\(name\) => isLocalhost \|\| name !== STATIC_CACHE\)/);
 });
 
+test('buildCustomerServiceWorkerScript isolates the customer app and bypasses sensitive routes', () => {
+  const script = buildCustomerServiceWorkerScript('rel-20261110');
+
+  assert.match(script, new RegExp(`${CUSTOMER_STATIC_CACHE_PREFIX}rel-20261110`));
+  assert.ok(script.includes(CUSTOMER_LEGACY_CACHE_PREFIX));
+  assert.ok(script.includes("path.startsWith('/admin')"));
+  assert.ok(script.includes("path.startsWith('/api/')"));
+  assert.ok(script.includes("path.startsWith('/checkout')"));
+  assert.ok(script.includes("path.startsWith('/account')"));
+  assert.ok(script.includes("path.startsWith('/auth')"));
+  assert.ok(script.includes("path.startsWith('/payment')"));
+  assert.ok(script.includes("r.mode==='navigate'"));
+  assert.ok(script.includes("path.startsWith('/_next/static/')"));
+  assert.ok(script.includes('SKIP_WAITING'));
+});

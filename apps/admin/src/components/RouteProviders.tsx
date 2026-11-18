@@ -1,7 +1,7 @@
 'use client';
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
-import { AdminAuthProvider } from '@/lib/auth-context';
+import { AdminAuthProvider, useAdminAuth } from '@/lib/auth-context';
 import { AdminBadgesProvider } from '@/lib/admin-badges-context';
 import { AdminNotificationsProvider, AdminToaster } from '@/lib/notifications';
 import { PwaProvider } from '@/lib/pwa-context';
@@ -30,15 +30,17 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
 
   if (!isAdminRoute && pathname !== '/admin/login') {
     return (
-      <CustomerAuthProvider>
-        <CartProvider>
-          <CustomerAnnouncementsProvider>
-            <AnnouncementModal />
-            <DotPatternBackground />
-            {children}
-          </CustomerAnnouncementsProvider>
-        </CartProvider>
-      </CustomerAuthProvider>
+      <PwaProvider mode="customer">
+        <CustomerAuthProvider>
+          <CartProvider>
+            <CustomerAnnouncementsProvider>
+              <AnnouncementModal />
+              <DotPatternBackground />
+              {children}
+            </CustomerAnnouncementsProvider>
+          </CartProvider>
+        </CustomerAuthProvider>
+      </PwaProvider>
     );
   }
   return (
@@ -47,16 +49,25 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
         <AdminToaster />
         <AdminAuthProvider>
           <AdminBadgesProvider>
-            <PwaProvider>
+            <AdminPwaProvider>
               <PwaNetworkBanner />
               <CartProvider>
                 <DotPatternBackground />
                 {children}
               </CartProvider>
-            </PwaProvider>
+            </AdminPwaProvider>
           </AdminBadgesProvider>
         </AdminAuthProvider>
       </AdminNotificationsProvider>
     </ThemeProvider>
+  );
+}
+
+function AdminPwaProvider({ children }: { children: React.ReactNode }) {
+  const { status } = useAdminAuth();
+  return (
+    <PwaProvider mode="admin" authStatus={status}>
+      {children}
+    </PwaProvider>
   );
 }
