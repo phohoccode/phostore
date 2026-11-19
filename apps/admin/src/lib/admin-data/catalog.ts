@@ -31,7 +31,7 @@ export interface CatalogDataProvider {
     queryOrOptions?: { supplierId?: CatalogSupplierId } | RequestOptions,
     options?: RequestOptions,
   ): Promise<CatalogCategory[]>;
-  getCatalogSupplierIds(): Promise<CatalogSupplierId[]>;
+  getCatalogSupplierIds(options?: RequestOptions): Promise<CatalogSupplierId[]>;
   getCatalogProducts(
     query?: Omit<CatalogProductQuery, 'status'> & { status?: string },
     options?: RequestOptions,
@@ -85,8 +85,8 @@ export function createCatalogDataProvider(client: AdminQueryClient): CatalogData
         signal: requestOptions?.signal,
       });
     },
-    async getCatalogSupplierIds() {
-      return client.request<CatalogSupplierId[]>('catalog/suppliers');
+    async getCatalogSupplierIds(options) {
+      return client.request<CatalogSupplierId[]>('catalog/suppliers', { signal: options?.signal });
     },
     async getCatalogProducts(query, options) {
       const sp = new URLSearchParams();

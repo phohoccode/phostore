@@ -2,27 +2,36 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 
-import { formatDateTimeVi } from '@/lib/formatters';
 import type { AdminProduct, CatalogSyncInfo } from '@/types/dashboard-view';
-import type { useAdminDataProvider } from '@/lib/auth-context';
+import type { AdminDataProvider } from '@/lib/admin-data-provider';
 import type { useAdminBadges } from '@/lib/admin-badges-context';
 
-import type { SupplierFilter } from '@/lib/catalog-query';
-import { syncCatalogSuppliers } from '@/lib/catalog-supplier-sync';
+import { syncCatalogSuppliers, syncCatalogProductStock } from '@/lib/catalog-supplier-sync';
+import {
+  catalogSyncSuppliersForScope,
+  readCatalogSyncHealth,
+  catalogSyncProgressMessage,
+  summarizeCatalogSync,
+  type CatalogSyncScope,
+} from '@/lib/catalog-sync-state';
 
 import type { useNotifications } from '@/lib/notifications';
 import { friendlyError } from '@/lib/admin-feedback';
-import { pollCatalogSyncRun } from '@/lib/catalog-sync-poll';
-
-import type { CatalogSupplierId } from '@sumistore/contracts';
 
 import type { ProductSupplierHealthMap } from '@/components/products/types';
 import type { useProductsData } from '@/lib/use-products-data';
 export function useProductSync(options: {
-  supplierFilter: SupplierFilter;
+  supplierFilter: CatalogSyncScope;
   ready: boolean;
   products: AdminProduct[];
-  dataProvider: ReturnType<typeof useAdminDataProvider>;
+  dataProvider: Pick<
+    AdminDataProvider,
+    | 'getCatalogSupplierIds'
+    | 'getCatalogSupplierHealth'
+    | 'syncCatalogSupplier'
+    | 'getCatalogSyncRun'
+    | 'triggerCatalogSync'
+  >;
   handleAuthError: (error: unknown) => boolean;
   notifications: ReturnType<typeof useNotifications>;
   refreshBadges: ReturnType<typeof useAdminBadges>['refreshBadges'];
@@ -57,6 +66,7 @@ export function useProductSync(options: {
   const [supplierHealthMap, setSupplierHealthMap] = useState<ProductSupplierHealthMap>({});
 
   const syncAbortRef = useRef<AbortController | null>(null);
+  const dismissPendingRef = useRef<(() => void) | null>(null);
   const syncStartingRef = useRef(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const stockAbortRef = useRef<AbortController | null>(null);
@@ -65,48 +75,26 @@ export function useProductSync(options: {
   const healthSeqRef = useRef(0);
   // Health updates never replace an in-flight sync result or another supplier's status.
   const refreshHealth = useCallback(
-    async (targetSupplier: SupplierFilter = currentScopeRef.current, signal?: AbortSignal) => {
+    async (targetSupplier: CatalogSyncScope = currentScopeRef.current, signal?: AbortSignal) => {
       const seq = ++healthSeqRef.current;
-      const suppliers: CatalogSupplierId[] =
-        targetSupplier === 'ALL' ? await dataProvider.getCatalogSupplierIds() : [targetSupplier];
-      const results = await Promise.allSettled(
-        suppliers.map((id) => dataProvider.getCatalogSupplierHealth(id, { signal })),
-      );
-      if (signal?.aborted || seq !== healthSeqRef.current) return;
-      const errors: Partial<Record<CatalogSupplierId, string>> = {};
-      results.forEach((result, index) => {
-        const id = suppliers[index];
-        if (result.status === 'fulfilled') {
-          setSupplierHealthMap((prev) => ({ ...prev, [id]: result.value }));
-        } else {
-          handleAuthError(result.reason);
-          errors[id] = friendlyError(result.reason);
-        }
-      });
-      if (syncStartingRef.current || targetSupplier !== currentScopeRef.current) return;
-      const health = results.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : [],
-      );
-      const latest =
-        health
-          .map((h) => h.fetchedAt)
-          .filter((v): v is string => Boolean(v))
-          .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
-      setSyncInfo((prev) => ({
-        ...prev,
-        lastSyncedAt: latest,
-        status:
-          Object.keys(errors).length || health.some((h) => h.errorCode)
-            ? 'failed'
-            : health.some((h) => h.freshness === 'STALE')
-              ? 'stale'
-              : health.length === suppliers.length && health.every((h) => h.freshness === 'FRESH')
-                ? 'success'
-                : 'idle',
-        message: latest
-          ? `Đồng bộ gần nhất: ${formatDateTimeVi(latest)}`
-          : 'Chưa có bản ghi đồng bộ.',
-      }));
+      const isCurrent = () => !signal?.aborted && seq === healthSeqRef.current;
+      try {
+        const result = await readCatalogSyncHealth(dataProvider, targetSupplier, signal);
+        if (!isCurrent()) return;
+        setSupplierHealthMap((prev) => ({ ...prev, ...result.healthMap }));
+        result.errors.forEach(handleAuthError);
+        if (!syncStartingRef.current && targetSupplier === currentScopeRef.current)
+          setSyncInfo((prev) => ({ ...prev, ...result.summary }));
+      } catch (error) {
+        if (!isCurrent()) return;
+        handleAuthError(error);
+        if (!syncStartingRef.current && targetSupplier === currentScopeRef.current)
+          setSyncInfo((prev) => ({
+            ...prev,
+            status: 'failed',
+            message: friendlyError(error, 'catalogSync'),
+          }));
+      }
     },
     [dataProvider, handleAuthError],
   );
@@ -123,14 +111,22 @@ export function useProductSync(options: {
     setIsSyncing(false);
     setCheckingStockId(null);
     syncStartingRef.current = false;
+    setSyncInfo((prev) => ({
+      ...prev,
+      status: 'idle',
+      lastSyncedAt: null,
+      message: 'Đang kiểm tra trạng thái đồng bộ.',
+    }));
     return () => {
+      dismissPendingRef.current?.();
+      dismissPendingRef.current = null;
       syncAbortRef.current?.abort();
       stockAbortRef.current?.abort();
       syncAbortRef.current = null;
       stockAbortRef.current = null;
       healthSeqRef.current += 1;
     };
-  }, [supplierFilter]);
+  }, [supplierFilter, ready]);
 
   const latestRefreshRef = useRef({
     fetchProducts,
@@ -156,16 +152,21 @@ export function useProductSync(options: {
   };
 
   const handleTriggerSync = async () => {
-    if (syncStartingRef.current || stockAbortRef.current) return;
+    if (!ready || syncStartingRef.current || stockAbortRef.current) return;
+    healthSeqRef.current += 1;
     syncStartingRef.current = true;
     setIsSyncing(true);
     setSyncInfo((prev) => ({ ...prev, status: 'running', message: 'Đang đồng bộ nguồn hàng...' }));
     const controller = new AbortController();
     syncAbortRef.current = controller;
     const toastId = notifications.pending('catalogSync', 'Đang đồng bộ nguồn hàng...');
-    const suppliers: CatalogSupplierId[] =
-      supplierFilter === 'ALL' ? await dataProvider.getCatalogSupplierIds() : [supplierFilter];
+    dismissPendingRef.current = () => notifications.dismiss(toastId);
     try {
+      const suppliers = await catalogSyncSuppliersForScope(
+        dataProvider,
+        supplierFilter,
+        controller.signal,
+      );
       const results = await syncCatalogSuppliers({
         provider: dataProvider,
         suppliers,
@@ -176,50 +177,39 @@ export function useProductSync(options: {
           setSyncInfo((prev) => ({
             ...prev,
             status: 'running',
-            message: `${id === 'canboso' ? 'CanBoSo' : id === 'vuavia' ? 'Vuavia' : 'SumiStore'}: Trang ${run.pages}, ${run.productsSeen} sản phẩm.`,
+            message: catalogSyncProgressMessage(id, run),
           }));
         },
       });
       controller.signal.throwIfAborted();
-      const succeeded = results.filter((r) => r.ok);
-      const errors = results.flatMap((r) =>
-        r.ok
-          ? []
-          : [
-              `${r.supplierId === 'canboso' ? 'CanBoSo' : r.supplierId === 'vuavia' ? 'Vuavia' : 'SumiStore'}: ${friendlyError(r.error, 'catalogSync')}`,
-            ],
-      );
-      const message = [
-        succeeded.length
-          ? `Đã đồng bộ: ${succeeded.map((r) => (r.supplierId === 'canboso' ? 'CanBoSo' : r.supplierId === 'vuavia' ? 'Vuavia' : 'SumiStore')).join(', ')}.`
-          : '',
-        ...errors,
-      ]
-        .filter(Boolean)
-        .join(' ');
-      if (!errors.length) notifications.success('catalogSync', message, toastId);
+      const summary = summarizeCatalogSync(results);
+      dismissPendingRef.current = null;
+      if (summary.status === 'success')
+        notifications.success('catalogSync', summary.message, toastId);
       else {
         notifications.dismiss(toastId);
-        if (succeeded.length) notifications.warning('Đồng bộ hoàn tất một phần', message);
-        else notifications.warning('Không thể đồng bộ nguồn hàng', message);
-        results.forEach((r) => {
-          if (!r.ok) handleAuthError(r.error);
-        });
+        notifications.warning(
+          summary.succeededCount ? 'Đồng bộ hoàn tất một phần' : 'Không thể đồng bộ nguồn hàng',
+          summary.message,
+        );
+        summary.errors.forEach(handleAuthError);
       }
-      setSyncInfo((prev) => ({
-        ...prev,
-        status: errors.length ? (succeeded.length ? 'stale' : 'failed') : 'success',
-        message,
-      }));
+      setSyncInfo((prev) => ({ ...prev, status: summary.status, message: summary.message }));
       await refreshCurrentCatalog(controller.signal);
     } catch (error) {
       if (controller.signal.aborted) notifications.dismiss(toastId);
       else {
         handleAuthError(error);
         notifications.error(error, 'catalogSync', toastId);
+        setSyncInfo((prev) => ({
+          ...prev,
+          status: 'failed',
+          message: friendlyError(error, 'catalogSync'),
+        }));
       }
     } finally {
       if (syncAbortRef.current === controller) {
+        dismissPendingRef.current = null;
         syncStartingRef.current = false;
         syncAbortRef.current = null;
         if (!controller.signal.aborted) setIsSyncing(false);
@@ -227,37 +217,19 @@ export function useProductSync(options: {
     }
   };
 
-  // Native suppliers refresh their own snapshots; only SumiStore uses a legacy source ID.
   const handleCheckStock = async (productId: string) => {
     const product = products.find((p) => p.id === productId);
-    if (!product || stockAbortRef.current || syncStartingRef.current) return;
+    if (!ready || !product || stockAbortRef.current || syncStartingRef.current) return;
     const controller = new AbortController();
     stockAbortRef.current = controller;
     setCheckingStockId(productId);
     try {
-      if (product.supplierId === 'canboso' || product.supplierId === 'vuavia') {
-        const [result] = await syncCatalogSuppliers({
-          provider: dataProvider,
-          suppliers: [product.supplierId],
-          health: supplierHealthMap,
-          signal: controller.signal,
-          onProgress: () => {},
-        });
-        if (!result.ok) throw result.error;
-      } else {
-        if (!product.supplier?.externalId)
-          throw new Error('Sản phẩm chưa có mã định danh từ nguồn hàng.');
-        const started = await dataProvider.triggerCatalogSync(
-          { kind: 'PRODUCT', productId: product.supplier.externalId },
-          { signal: controller.signal },
-        );
-        const run = await pollCatalogSyncRun({
-          signal: controller.signal,
-          read: (signal) => dataProvider.getCatalogSyncRun(started.id, { signal }),
-          onProgress: () => {},
-        });
-        if (run.status !== 'SUCCEEDED') throw new Error('Kiểm tra tồn kho thất bại.');
-      }
+      await syncCatalogProductStock({
+        product,
+        provider: dataProvider,
+        health: supplierHealthMap,
+        signal: controller.signal,
+      });
       controller.signal.throwIfAborted();
       notifications.info('Đã kiểm tra tồn kho', 'Dữ liệu tồn kho từ nguồn hàng đã được cập nhật.');
       await refreshCurrentCatalog(controller.signal);

@@ -5,7 +5,8 @@ import type {
   CatalogSupplierSyncResult,
   CatalogSyncRunDto,
 } from '@sumistore/contracts';
-import { syncCatalogSuppliers } from './catalog-supplier-sync';
+import { syncCatalogSuppliers, syncCatalogProductStock } from './catalog-supplier-sync';
+import { friendlyError } from './admin-feedback';
 
 const snapshot: CatalogSupplierSyncResult = {
   supplierId: 'canboso',
@@ -124,6 +125,35 @@ test('stale or failed snapshots are not reported as successful syncs', async () 
   assert.equal(results[0].ok, false);
 });
 
+test('unknown registry suppliers use a generic snapshot error without being labeled as CanBoSo', async () => {
+  const results = await syncCatalogSuppliers({
+    provider: {
+      async syncCatalogSupplier() {
+        return {
+          supplierId: 'fourth_source',
+          mode: 'SNAPSHOT' as const,
+          snapshot: {
+            ...snapshot.snapshot,
+            supplier_id: 'fourth_source',
+            error_code: null,
+            fetched_at: null,
+          },
+        };
+      },
+      async getCatalogSyncRun() {
+        throw new Error('SNAPSHOT must not poll');
+      },
+    },
+    suppliers: ['fourth_source'],
+    health: {},
+    signal: new AbortController().signal,
+    onProgress() {},
+  });
+  assert.equal(results[0]!.ok, false);
+  if (!results[0]!.ok)
+    assert.equal((results[0]!.error as { code?: string }).code, 'SUPPLIER_SNAPSHOT_NOT_AVAILABLE');
+});
+
 test('aborting sync prevents a late successful result', async () => {
   const controller = new AbortController();
   await assert.rejects(
@@ -144,4 +174,109 @@ test('aborting sync prevents a late successful result', async () => {
     }),
     { name: 'AbortError' },
   );
+});
+
+test('stock refresh sends new suppliers through their registry operation, never the SumiStore product endpoint', async () => {
+  const calls: string[] = [];
+  const provider = {
+    async syncCatalogSupplier(id: string) {
+      calls.push(id);
+      return { ...snapshot, supplierId: id, snapshot: { ...snapshot.snapshot, supplier_id: id } };
+    },
+    async triggerCatalogSync() {
+      throw new Error('legacy product sync must not be called');
+    },
+    async getCatalogSyncRun() {
+      throw new Error('snapshots must not poll');
+    },
+  };
+  for (const supplierId of ['canboso', 'vuavia', 'fourth_source']) {
+    await syncCatalogProductStock({
+      provider,
+      product: { supplierId },
+      health: {},
+      signal: new AbortController().signal,
+    });
+  }
+  assert.deepEqual(calls, ['canboso', 'vuavia', 'fourth_source']);
+});
+
+test('legacy product sync is available only to explicit SumiStore products with an external ID', async () => {
+  const calls: unknown[] = [];
+  const provider = {
+    async syncCatalogSupplier() {
+      throw new Error('unexpected generic sync');
+    },
+    async triggerCatalogSync(input: unknown) {
+      calls.push(input);
+      return { id: 'run-1', status: 'RUNNING' as const };
+    },
+    async getCatalogSyncRun(id: string) {
+      calls.push(id);
+      return run;
+    },
+  };
+  await syncCatalogProductStock({
+    provider,
+    product: {
+      supplierId: 'sumistore',
+      supplier: { externalId: 'external-123', title: '', description: null, active: true },
+    },
+    health: {},
+    signal: new AbortController().signal,
+  });
+  assert.deepEqual(calls, [{ kind: 'PRODUCT', productId: 'external-123' }, 'run-1']);
+  for (const supplierId of [undefined, '', '../fourth']) {
+    await assert.rejects(
+      syncCatalogProductStock({
+        provider,
+        product: { supplierId },
+        health: {},
+        signal: new AbortController().signal,
+      }),
+      { code: 'PRODUCT_SUPPLIER_MISSING' },
+    );
+  }
+  await assert.rejects(
+    syncCatalogProductStock({
+      provider,
+      product: { supplierId: 'sumistore' },
+      health: {},
+      signal: new AbortController().signal,
+    }),
+    { code: 'PRODUCT_SUPPLIER_ID_MISSING' },
+  );
+  assert.equal(calls.length, 2);
+});
+
+test('supplier responses cannot report success for another registry source', async () => {
+  const results = await syncCatalogSuppliers({
+    provider: {
+      async syncCatalogSupplier() {
+        return snapshot;
+      },
+      async getCatalogSyncRun() {
+        throw new Error('must not poll');
+      },
+    },
+    suppliers: ['fourth_source'],
+    health: {},
+    signal: new AbortController().signal,
+    onProgress() {},
+  });
+  assert.equal(results[0].ok, false);
+  if (!results[0].ok)
+    assert.equal((results[0].error as { code: string }).code, 'SUPPLIER_SYNC_INVALID_RESPONSE');
+});
+
+test('catalog snapshot feedback describes products instead of the wallet for all suppliers', () => {
+  for (const code of [
+    'CANBOSO_SNAPSHOT_NOT_AVAILABLE',
+    'VUAVIA_SNAPSHOT_NOT_AVAILABLE',
+    'SUPPLIER_SNAPSHOT_NOT_AVAILABLE',
+  ]) {
+    const message = friendlyError({ code }, 'catalogSync');
+    assert.match(message, /danh mục/);
+    assert.doesNotMatch(message, /số dư|CanBoSo|SumiStore|Vuavia/);
+  }
 });

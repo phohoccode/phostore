@@ -184,6 +184,22 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
     return 'Đang có một tiến trình đồng bộ khác. Hãy chờ tiến trình hoàn tất.';
   if (e.code === 'SUPPLIER_CONFIG_OR_CONSENT_MISSING')
     return 'Chưa thiết lập kết nối với nhà cung cấp.';
+  if (e.code === 'SYNC_COOLDOWN')
+    return 'Nguồn hàng vừa được đồng bộ. Hãy chờ hết thời gian giới hạn rồi thử lại.';
+  if (e.code === 'SUPPLIER_SYNC_INVALID_RESPONSE')
+    return 'Phản hồi đồng bộ không khớp với nguồn hàng đã chọn.';
+  if (e.code === 'PRODUCT_SUPPLIER_MISSING')
+    return 'Sản phẩm chưa xác định nguồn hàng. Hãy tải lại dữ liệu trước khi kiểm tra tồn kho.';
+  if (e.code === 'PRODUCT_SUPPLIER_ID_MISSING')
+    return 'Sản phẩm chưa có mã định danh từ nguồn hàng.';
+  if (e.code === 'SUPPLIER_REGISTRY_EMPTY')
+    return 'Chưa có nguồn hàng để đồng bộ.';
+  if (
+    e.code === 'SUPPLIER_SNAPSHOT_NOT_AVAILABLE' ||
+    ((action === 'catalogSync' || action === 'stockCheck') &&
+      ['CANBOSO_SNAPSHOT_NOT_AVAILABLE', 'VUAVIA_SNAPSHOT_NOT_AVAILABLE'].includes(e.code))
+  )
+    return 'Chưa có dữ liệu danh mục mới từ nguồn hàng. Hãy kiểm tra trạng thái đồng bộ rồi thử lại.';
   if (e.code === 'CANBOSO_NOT_CONFIGURED')
     return 'Chưa cấu hình API Key CanBoSo trên máy chủ.';
   if (e.code === 'CANBOSO_SNAPSHOT_NOT_AVAILABLE')
