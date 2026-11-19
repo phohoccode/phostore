@@ -16,10 +16,24 @@ export const offerQuerySchema = z
 
 /** Source inventory has its own identity and money contract, never a synthetic store product. */
 export class CatalogOffers {
+  private supplierIdsCache: { expiresAt: number; ids: Set<string> } | null = null;
+
   constructor(
     private readonly pool: Pool,
     private readonly maxAgeSeconds = 60,
   ) {}
+
+  private async supplierKnown(id: string): Promise<boolean> {
+    const now = Date.now();
+    if (!this.supplierIdsCache || this.supplierIdsCache.expiresAt <= now) {
+      const rows = await this.pool.query(`SELECT id FROM suppliers ORDER BY id`);
+      this.supplierIdsCache = {
+        expiresAt: now + 30_000,
+        ids: new Set(rows.rows.map((row) => String(row.id))),
+      };
+    }
+    return this.supplierIdsCache.ids.has(id);
+  }
 
   async list(input: unknown): Promise<CatalogSourceOfferPage> {
     const parsed = offerQuerySchema.safeParse(input);
@@ -27,8 +41,8 @@ export class CatalogOffers {
     const q = parsed.data;
     // Registry gate: a well-formed id that is not registered fails closed (no SumiStore fallback).
     if (q.supplierId) {
-      const known = await this.pool.query(`SELECT 1 FROM suppliers WHERE id=$1`, [q.supplierId]);
-      if (known.rowCount === 0) throw new CatalogError('INVALID_SUPPLIER_ID', 400);
+      if (!(await this.supplierKnown(q.supplierId)))
+        throw new CatalogError('INVALID_SUPPLIER_ID', 400);
     }
     const result = await this.pool.query(
       `WITH filtered AS MATERIALIZED (

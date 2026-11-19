@@ -121,6 +121,7 @@ export class CatalogPublishValidationError extends CatalogError {
 }
 export class CatalogRepository {
   private rateCleanupAfter = 0;
+  private supplierIdsCache: { expiresAt: number; ids: Set<string> } | null = null;
   readonly offers: CatalogOffers;
   constructor(
     private readonly pool: Pool,
@@ -267,13 +268,20 @@ export class CatalogRepository {
   }
   /** Registry: supplier ids known to the store. The authority for fail-closed validation. */
   async knownSupplierIds(): Promise<CatalogSupplierId[]> {
-    const rows = await this.pool.query(`SELECT id FROM suppliers ORDER BY id`);
-    return rows.rows.map((r) => String(r.id) as CatalogSupplierId);
+    const now = Date.now();
+    if (!this.supplierIdsCache || this.supplierIdsCache.expiresAt <= now) {
+      const rows = await this.pool.query(`SELECT id FROM suppliers ORDER BY id`);
+      this.supplierIdsCache = {
+        expiresAt: now + 30_000,
+        ids: new Set(rows.rows.map((r) => String(r.id))),
+      };
+    }
+    return [...this.supplierIdsCache.ids].sort() as CatalogSupplierId[];
   }
   /** True only when a well-formed id is registered. Unknown ids fail closed (no SumiStore fallback). */
   async supplierKnown(id: CatalogSupplierId): Promise<boolean> {
-    const row = await this.pool.query(`SELECT 1 FROM suppliers WHERE id=$1`, [id]);
-    return row.rowCount !== null && row.rowCount > 0;
+    const ids = await this.knownSupplierIds();
+    return ids.includes(id);
   }
   /** Reject any well-formed id that is not in the registry, fail-closed. */
   async requireKnownSupplier(id: CatalogSupplierId): Promise<CatalogSupplierId> {

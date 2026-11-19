@@ -53,3 +53,9 @@ equal external product or category IDs cannot collide across sources.
 Migration 0064 is additive and does not enable supplier sales. Apply it in a
 staging database first, compare counts, prices and categories by supplier, then
 schedule the production migration with the normal backup and rollback plan.
+
+Migration 0065 keeps future supplier rows out of the customer catalog until a
+reviewed adapter/migration declares their customer sales gate. Admin source
+offers remain available for audit. Supplier-id registry reads use a short
+process-local cache (30 seconds); the cache is only an optimization and all
+unknown IDs still fail closed.
