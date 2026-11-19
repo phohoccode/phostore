@@ -236,3 +236,9 @@ Sau phê duyệt: `{"action":"enable"}`. Tắt: `{"action":"disable"}`. Body/que
 - Supplier Vuavia 30/30, Catalog toàn package 59/59 (bao gồm upgrade 0061→0062, category isolation, rollback, giữ giá Admin và purchase gates), API Vuavia sales/integration 16/16, Admin query/contract/sync/pricing 14/14 PASS.
 - Browser QA headless trên trang Products thực với provider fixtures: giá 160.000 ₫, category Via, AUTO badge và Vuavia label; đồng bộ tải lại dropdown, category đi vào query/URL, mobile 375 px không overflow. Fixtures không nằm trong source runtime.
 - Đã chạy `pnpm db:migrate` bằng runner chỉ cho phép PostgreSQL local: 0061 đã có, chỉ 0062 được áp dụng mới. Kiểm tra repository local sau đó: **857 sản phẩm, 13 category, 0 thiếu cost/category/deliveryType, 0 published/effectiveSellable**. Không gọi POST supplier, không chạy migration production. Log/scripts/ảnh cục bộ trong `.qa-artifacts/vuavia/catalog-*`.
+
+## 12. Đồng bộ ví trên Tổng quan
+
+- Dashboard `/admin` đọc snapshot ví của cả SumiStore, CanBoSo và Vuavia, sau đó dùng chung projection VND với trang `/admin/wallet`. CanBoSo chỉ lấy `balanceVnd`; Vuavia chỉ lấy `money.amount` khi `currency='VND'`; không quy đổi USD/USDT.
+- Thẻ tổng quan hiển thị đủ ba nguồn, một dòng `Ngưỡng an toàn` dùng policy từ server, và bỏ các nhãn tài sản/đơn vị ngoại tệ lặp trong từng hàng. Khi snapshot không có hoặc policy chưa tải được, giao diện giữ trạng thái chưa xác minh thay vì tự tạo số liệu.
+- Đã kiểm tra Admin typecheck, 13 test view model/integration ví và browser QA trang ví VND-only (desktop/mobile, không overflow). Chưa gọi POST mua Vuavia, chưa chạy migration production.

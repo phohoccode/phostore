@@ -34,12 +34,8 @@ import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { orderView } from '@/lib/order-view';
 import { createRequestFence, isAbortError } from '@/lib/admin-request';
-import {
-  toSumiStoreWalletViewModel,
-  toCanbosoWalletViewModel,
-  type SupplierWalletViewModel,
-} from '@/lib/supplier-wallet';
-import type { CatalogWalletDto } from '@sumistore/contracts';
+import { supplierWalletsVnd } from '@/lib/supplier-wallet-vnd';
+import type { SupplierWalletViewModel } from '@/lib/supplier-wallet';
 
 export default function DashboardOverviewPage() {
   const { handleAuthError } = useAdminAuth();
@@ -57,6 +53,7 @@ export default function DashboardOverviewPage() {
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
   const [supplierHealth, setSupplierHealth] = useState<string | null>(null);
   const [supplierWallets, setSupplierWallets] = useState<SupplierWalletViewModel[]>([]);
+  const [walletThresholdVnd, setWalletThresholdVnd] = useState<number | null>(null);
   const [operationalAlerts, setOperationalAlerts] = useState<{
     paidUndeliveredCount: number | null;
     reconcilingCount: number | null;
@@ -80,6 +77,7 @@ export default function DashboardOverviewPage() {
           catalogStatsRes,
           canbosoBalanceRes,
           sumiWalletRes,
+          vuaviaBalanceRes,
         ] = await Promise.all([
           dataProvider.getOverview(undefined, { signal }),
           dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
@@ -91,27 +89,21 @@ export default function DashboardOverviewPage() {
           dataProvider.getCatalogProductStats({ signal }).catch(() => null),
           dataProvider.getCanbosoBalance({ signal }).catch(() => null),
           dataProvider.getSupplierWallet({ signal }).catch(() => null),
+          dataProvider.getVuaviaBalance({ signal }).catch(() => null),
         ]);
 
         if (signal?.aborted) return;
 
         setOverview(overviewData);
 
-        const effectiveSumiDto: CatalogWalletDto = sumiWalletRes ?? {
-          supplierBalanceVnd: overviewData.supplierBalanceVnd,
-          supplierBalanceCheckedAt: overviewData.supplierBalanceCheckedAt,
-          lowBalanceThresholdVnd: 100000,
-          isLowBalance: overviewData.isLowBalance ?? false,
-          freshness: overviewData.supplierBalanceCheckedAt ? 'FRESH' : 'UNKNOWN',
-          lastErrorCode: null,
-          lastAttemptAt: null,
-          refreshAvailableAt: null,
-          recentTransactions: [],
-        };
-        const sumiVm = toSumiStoreWalletViewModel(effectiveSumiDto);
-        const canbosoVm = toCanbosoWalletViewModel(canbosoBalanceRes?.snapshot ?? null);
-        const loadedWallets = [sumiVm, canbosoVm];
+        const walletViews = supplierWalletsVnd({
+          sumi: sumiWalletRes,
+          canboso: canbosoBalanceRes?.snapshot ?? null,
+          vuavia: vuaviaBalanceRes?.snapshot ?? null,
+        });
+        const loadedWallets = [walletViews.sumi, walletViews.canboso, walletViews.vuavia];
         setSupplierWallets(loadedWallets);
+        setWalletThresholdVnd(walletViews.thresholdVnd);
 
         const anyLowBalance = loadedWallets.some(
           (w) => w.threshold?.isBelowThreshold || w.isPrimaryZero,
@@ -587,9 +579,9 @@ export default function DashboardOverviewPage() {
                 </div>
               </section>
 
-              {/* Card B: Ví Đối Tác Nguồn */}
+              {/* Card B: Ví nhà cung cấp */}
               <section
-                aria-label="Ví Đối Tác Nguồn"
+                aria-label="Ví nhà cung cấp"
                 className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-4">
@@ -597,16 +589,18 @@ export default function DashboardOverviewPage() {
                     <div className="flex items-center gap-2">
                       <Wallet className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
                       <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                        Ví Đối Tác Nguồn ({supplierWallets.length})
+                        Ví nhà cung cấp ({supplierWallets.length})
                       </h3>
                     </div>
-                    <Link
-                      href="/admin/wallet"
-                      className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 hover:underline flex items-center gap-0.5"
-                    >
-                      <span>Quản lý ví</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
+                    <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
+                      <Link
+                        href="/admin/wallet"
+                        className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 hover:underline flex items-center gap-0.5"
+                      >
+                        <span>Quản lý ví</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   </div>
 
                   <div className="space-y-2.5 text-xs">
@@ -653,23 +647,7 @@ export default function DashboardOverviewPage() {
                               )}
                             </div>
 
-                            {/* Subtitle / Threshold note / Multi-asset info */}
-                            {wallet.threshold?.isBelowThreshold ? (
-                              <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium truncate">
-                                Dưới ngưỡng an toàn {wallet.threshold.formattedThreshold}
-                              </p>
-                            ) : wallet.assets && wallet.assets.length > 0 ? (
-                              <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                                {wallet.assets.map((asset) => (
-                                  <span
-                                    key={asset.key}
-                                    className="text-[10px] bg-slate-200/60 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-1 py-0.2 rounded font-medium"
-                                  >
-                                    {asset.label}: {asset.displayValue}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : wallet.fetchedAtFormatted ? (
+                            {wallet.fetchedAtFormatted ? (
                               <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
                                 Cập nhật: {wallet.fetchedAtFormatted}
                               </p>

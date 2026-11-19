@@ -5,11 +5,8 @@ import {
   Wallet,
   RotateCcw,
   Clock,
-  ExternalLink,
-  AlertTriangle,
   AlertCircle,
   ShieldAlert,
-  Coins,
   Timer,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -77,7 +74,6 @@ export function SupplierWalletCard({
     cooldownRemaining <= 0 &&
     typeof onRefresh === 'function';
 
-  const isCanboso = viewModel.supplierId === 'canboso';
   const titleId = `wallet-card-title-${viewModel.supplierId}`;
 
   // Keep the full warning readable at narrow card widths.
@@ -85,21 +81,14 @@ export function SupplierWalletCard({
     if (viewModel.isAuthError) {
       return {
         icon: <ShieldAlert className="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" />,
-        text: 'Lỗi xác thực API Key trên máy chủ (HTTP 503)',
+        text: 'Không thể xác thực kết nối nguồn.',
         tone: 'danger',
       };
     }
     if (viewModel.isRateLimited) {
       return {
         icon: <Clock className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />,
-        text: 'Giới hạn tần suất truy vấn (HTTP 429)',
-        tone: 'warning',
-      };
-    }
-    if (viewModel.threshold?.isBelowThreshold) {
-      return {
-        icon: <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />,
-        text: `Dưới ngưỡng an toàn ${viewModel.threshold.formattedThreshold}`,
+        text: 'Nguồn đang giới hạn truy cập.',
         tone: 'warning',
       };
     }
@@ -113,7 +102,7 @@ export function SupplierWalletCard({
     if (viewModel.isStale) {
       return {
         icon: <Clock className="w-3.5 h-3.5 shrink-0 text-slate-400 dark:text-slate-500" />,
-        text: 'Dữ liệu snapshot lịch sử',
+        text: 'Số dư đang chờ cập nhật.',
         tone: 'neutral',
       };
     }
@@ -131,7 +120,7 @@ export function SupplierWalletCard({
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-400 shrink-0">
-            {isCanboso ? <Coins className="w-4 h-4" /> : <Wallet className="w-4 h-4" />}
+            <Wallet className="w-4 h-4" />
           </div>
           <h3 id={titleId} className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
             {viewModel.supplierName}
@@ -179,75 +168,14 @@ export function SupplierWalletCard({
         </div>
       </div>
 
-      {/* 3. COMPACT SUB-SECTION (Capabilities / Actions) */}
-      <div className="min-h-[28px] flex items-center justify-between gap-3 text-xs pt-0.5">
-        {viewModel.supplierId === 'sumistore' ? (
-          <>
-            {viewModel.threshold ? (
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                <span className="text-slate-400 dark:text-slate-500">Ngưỡng cảnh báo:</span>{' '}
-                <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                  {viewModel.threshold.formattedThreshold}
-                </span>
-              </span>
-            ) : (
-              <span />
-            )}
-          </>
-        ) : (
-          <>
-            <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 min-w-0 flex-wrap">
-              {viewModel.threshold && (
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
-                  <span className="text-slate-400 dark:text-slate-500">Ngưỡng:</span>{' '}
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                    {viewModel.threshold.formattedThreshold}
-                  </span>
-                </span>
-              )}
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 min-w-0">
-                {viewModel.threshold && <span className="text-slate-300 dark:text-slate-700">•</span>}
-                <span className="text-slate-400 dark:text-slate-500 shrink-0">Tài sản:</span>
-                {viewModel.assets && viewModel.assets.length > 0 ? (
-                  <div className="flex items-center gap-2 flex-wrap min-w-0">
-                    {viewModel.assets.map((asset, idx) => (
-                      <span key={asset.key} className="inline-flex items-center gap-1">
-                        {idx > 0 && <span className="text-slate-300 dark:text-slate-700">•</span>}
-                        <span className="text-slate-400 dark:text-slate-500">{asset.label}:</span>{' '}
-                        <span className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                          {asset.displayValue}
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="text-slate-400 dark:text-slate-500 font-medium">Chưa có chi tiết</span>
-                )}
-              </div>
-            </div>
-
-            {viewModel.supplierSubtitle ? (
-              <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium shrink-0">
-                {viewModel.supplierSubtitle}
-              </span>
-            ) : null}
-          </>
-        )}
-      </div>
-
       {/* 4. LIGHT DIVIDER & COMPACT FOOTER */}
       <div className="border-t border-slate-100 dark:border-slate-800 pt-3 mt-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
         <div className="text-slate-400 dark:text-slate-500 flex flex-wrap items-center gap-1">
-          <span>Cập nhật lần cuối:</span>
+          <span>Cập nhật:</span>
           <span className="font-medium text-slate-600 dark:text-slate-400 tabular-nums">
             {viewModel.fetchedAtFormatted || 'Chưa có dữ liệu'}
           </span>
-          {viewModel.lastAttemptAtFormatted &&
-            viewModel.lastAttemptAtFormatted !== viewModel.fetchedAtFormatted && (
-              <span className="text-slate-400 dark:text-slate-500 text-[11px]">
-                (Thử: {viewModel.lastAttemptAtFormatted})
-              </span>
-            )}
+
         </div>
 
         <button
@@ -288,7 +216,7 @@ export function SupplierWalletCard({
   );
 }
 
-export function SupplierWalletCardSkeleton({ isCanboso = false }: { isCanboso?: boolean } = {}) {
+export function SupplierWalletCardSkeleton() {
   return (
     <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4 h-full flex flex-col justify-between animate-pulse">
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">

@@ -7,18 +7,18 @@ import {
   SupplierWalletCard,
   SupplierWalletCardSkeleton,
 } from '@/components/wallet/SupplierWalletCard';
-import {
-  toSumiStoreWalletViewModel,
-  toCanbosoWalletViewModel,
-  toVuaviaWalletViewModel,
-  type SupplierWalletViewModel,
-} from '@/lib/supplier-wallet';
+import { supplierWalletsVnd } from '@/lib/supplier-wallet-vnd';
+import { formatCurrencyVnd } from '@/lib/formatters';
 import { friendlyError } from '@/lib/admin-feedback';
 import { AdminApiError } from '@/lib/admin-errors';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { createWalletReadGate } from '@/lib/wallet-read';
-import type { CatalogWalletDto, CanbosoWalletSnapshot, VuaviaReadSnapshot } from '@sumistore/contracts';
+import type {
+  CatalogWalletDto,
+  CanbosoWalletSnapshot,
+  VuaviaReadSnapshot,
+} from '@sumistore/contracts';
 
 const WALLET_SNAPSHOT_POLL_MS = 60_000;
 
@@ -223,8 +223,10 @@ export default function WalletPage() {
       if (err instanceof AdminApiError && err.retryAfterSeconds && err.retryAfterSeconds > 0) {
         setVuaviaCooldown(new Date(Date.now() + err.retryAfterSeconds * 1000).toISOString());
       }
-      if (err instanceof AdminApiError &&
-        (err.code === 'VUAVIA_REFRESH_COOLDOWN' || err.code === 'VUAVIA_REFRESH_IN_PROGRESS')) {
+      if (
+        err instanceof AdminApiError &&
+        (err.code === 'VUAVIA_REFRESH_COOLDOWN' || err.code === 'VUAVIA_REFRESH_IN_PROGRESS')
+      ) {
         // Another reader may just have refreshed the wallet. A refresh conflict
         // does not invalidate a successful snapshot or its balance.
         try {
@@ -268,26 +270,25 @@ export default function WalletPage() {
   }, [readSumiStore, readCanboso, readVuavia, status]);
 
   // Construct ViewModels
-  const sumiViewModel: SupplierWalletViewModel = toSumiStoreWalletViewModel(
-    sumiDto,
-    sumiError,
-  );
+  const {
+    sumi: sumiViewModel,
+    canboso: canbosoViewModel,
+    vuavia: vuaviaViewModel,
+    thresholdVnd,
+  } = supplierWalletsVnd({
+    sumi: sumiDto,
+    canboso: canbosoSnapshot,
+    vuavia: vuaviaSnapshot,
+    errors: { sumi: sumiError, canboso: canbosoError, vuavia: vuaviaError },
+  });
   if (sumiCooldown) {
     sumiViewModel.refreshAvailableAt = sumiCooldown;
   }
 
-  const canbosoViewModel: SupplierWalletViewModel = toCanbosoWalletViewModel(
-    canbosoSnapshot,
-    canbosoError,
-  );
   if (canbosoCooldown) {
     canbosoViewModel.refreshAvailableAt = canbosoCooldown;
   }
 
-  const vuaviaViewModel: SupplierWalletViewModel = toVuaviaWalletViewModel(
-    vuaviaSnapshot,
-    vuaviaError,
-  );
   if (vuaviaCooldown) {
     vuaviaViewModel.refreshAvailableAt = vuaviaCooldown;
   }
@@ -298,10 +299,21 @@ export default function WalletPage() {
       isLoading={isSumiLoading && isCanbosoLoading && isVuaviaLoading}
     >
       <div className="space-y-6">
-        <PageHeader
-          title="Ví nhà cung cấp"
-          subtitle="Theo dõi số dư và trạng thái đồng bộ"
-        />
+        <div>
+          <p className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+            Ngưỡng an toàn:{' '}
+            <span className="font-medium text-slate-700 dark:text-slate-300 tabular-nums">
+              {thresholdVnd === null
+                ? isSumiLoading
+                  ? 'Đang tải...'
+                  : 'Chưa tải được'
+                : thresholdVnd === 0
+                  ? 'Đã tắt cảnh báo'
+                  : formatCurrencyVnd(thresholdVnd)}
+            </span>
+          </p>
+          <PageHeader title="Ví nhà cung cấp" subtitle="Theo dõi số dư và trạng thái đồng bộ" />
+        </div>
 
         {/* 3-COLUMN COMPACT OVERVIEW GRID */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6 items-stretch">
@@ -318,7 +330,7 @@ export default function WalletPage() {
 
           {/* 2. CanBoSo Wallet Card */}
           {isCanbosoLoading ? (
-            <SupplierWalletCardSkeleton isCanboso />
+            <SupplierWalletCardSkeleton />
           ) : (
             <SupplierWalletCard
               viewModel={canbosoViewModel}
