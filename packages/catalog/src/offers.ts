@@ -2,10 +2,11 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { CatalogSourceOfferPage } from '@sumistore/contracts';
 import { CatalogError } from './sync.js';
+import { SUPPLIER_ID_PATTERN } from '@sumistore/contracts';
 
 export const offerQuerySchema = z
   .object({
-    supplierId: z.enum(['sumistore', 'canboso', 'vuavia']).optional(),
+    supplierId: z.string().regex(SUPPLIER_ID_PATTERN).optional(),
     search: z.string().max(200).default(''),
     imported: z.enum(['true', 'false']).optional(),
     page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -24,19 +25,27 @@ export class CatalogOffers {
     const parsed = offerQuerySchema.safeParse(input);
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
     const q = parsed.data;
+    // Registry gate: a well-formed id that is not registered fails closed (no SumiStore fallback).
+    if (q.supplierId) {
+      const known = await this.pool.query(`SELECT 1 FROM suppliers WHERE id=$1`, [q.supplierId]);
+      if (known.rowCount === 0) throw new CatalogError('INVALID_SUPPLIER_ID', 400);
+    }
     const result = await this.pool.query(
       `WITH filtered AS MATERIALIZED (
-      SELECT o.id,o.supplier_id,o.external_product_id,COALESCE(p.name,o.title,o.external_product_id) AS title,
-        COALESCE(p.description,o.description) AS description,COALESCE(o.product_type,'account') AS product_type,
-        CASE WHEN o.supplier_id='sumistore' THEN p.cost_price_vnd::text ELSE o.price_amount::text END AS amount,
-        CASE WHEN o.supplier_id='sumistore' OR (o.supplier_id='vuavia' AND o.price_currency='UNVERIFIED') THEN 'VND' ELSE o.price_currency END AS currency,
-        COALESCE(p.stock_qty,o.stock_count) AS stock_count,COALESCE(p.stock_status,o.stock_status) AS stock_status,
-        o.metadata->'purchaseRequirements' AS purchase_requirements,o.store_product_id,
-        COALESCE(p.synced_at,o.last_synced_at) AS fetched_at,o.updated_at
-      FROM supplier_offers o LEFT JOIN supplier_products p ON p.id=o.legacy_supplier_product_id
-      WHERE ($1::text IS NULL OR o.supplier_id=$1)
-        AND ($2='' OR COALESCE(p.name,o.title,'') ILIKE '%'||$2||'%' OR o.external_product_id ILIKE '%'||$2||'%')
-        AND ($3::boolean IS NULL OR (o.store_product_id IS NOT NULL)=$3)
+      SELECT projected.id,projected.supplier_id,projected.supplier_product_id AS external_product_id,
+        projected.name AS title,projected.description,COALESCE(projected.product_type,'account') AS product_type,
+        CASE WHEN projected.supplier_id='sumistore' THEN projected.cost_price_vnd::text ELSE offer.price_amount::text END AS amount,
+        CASE WHEN projected.supplier_id='sumistore' THEN 'VND' ELSE offer.price_currency END AS currency,
+        projected.stock_qty AS stock_count,projected.stock_status,
+        projected.purchase_requirements,store.id AS store_product_id,
+        projected.synced_at AS fetched_at,
+        COALESCE(offer.updated_at,store.updated_at,projected.synced_at) AS updated_at
+      FROM catalog_supplier_projection projected
+      LEFT JOIN supplier_offers offer ON offer.id=projected.id
+      LEFT JOIN store_products store ON COALESCE(store.supplier_product_id,store.supplier_offer_id)=projected.id
+      WHERE ($1::text IS NULL OR projected.supplier_id=$1)
+        AND ($2='' OR COALESCE(projected.name,'') ILIKE '%'||$2||'%' OR projected.supplier_product_id ILIKE '%'||$2||'%')
+        AND ($3::boolean IS NULL OR (store.id IS NOT NULL)=$3)
     ), page AS (SELECT * FROM filtered ORDER BY title,id LIMIT $4 OFFSET $5)
     SELECT totals.total,page.* FROM (SELECT count(*)::integer AS total FROM filtered) totals LEFT JOIN page ON true
     ORDER BY page.title,page.id`,

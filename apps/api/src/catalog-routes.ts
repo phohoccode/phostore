@@ -16,6 +16,7 @@ import {
   type SupplierSalesControl,
   type VuaviaReadService,
 } from '@sumistore/catalog';
+import { SUPPLIER_ID_PATTERN, type CatalogSupplierId } from '@sumistore/contracts';
 export type CatalogApi = {
   repository: CatalogRepository;
   sync?: CatalogSync | undefined;
@@ -88,6 +89,11 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     if (!parsed.success) throw new CatalogError('INVALID_ID', 400);
     return parsed.data.id;
   };
+  // Registry enumeration: admin UI and callers list registered suppliers instead of a hardcoded array.
+  app.get('/catalog/suppliers', async (request) => ({
+    data: await api.repository.knownSupplierIds(),
+    requestId: request.id,
+  }));
   app.get('/catalog/categories', async (request) => ({
     data: await api.repository.categories(request.query),
     requestId: request.id,
@@ -96,16 +102,26 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     data: await api.repository.offers.list(request.query),
     requestId: request.id,
   }));
-  const supplier = (params: unknown) => {
+  /**
+   * Registry-backed supplier gate. A well-formed id that is not in the registry
+   * fails closed as INVALID_SUPPLIER_ID; it never falls back to SumiStore.
+   */
+  const supplier = async (params: unknown): Promise<CatalogSupplierId> => {
     const parsed = z
-      .object({ supplierId: z.enum(['sumistore', 'canboso', 'vuavia']) })
+      .object({ supplierId: z.string().regex(SUPPLIER_ID_PATTERN) })
       .strict()
       .safeParse(params);
     if (!parsed.success) throw new CatalogError('INVALID_SUPPLIER_ID', 400);
+    await api.repository.requireKnownSupplier(parsed.data.supplierId);
     return parsed.data.supplierId;
   };
+  const managedSupplier = (supplierId: CatalogSupplierId): 'sumistore' | 'canboso' | 'vuavia' => {
+    if (supplierId !== 'sumistore' && supplierId !== 'canboso' && supplierId !== 'vuavia')
+      throw new CatalogError('SUPPLIER_NOT_SUPPORTED', 409);
+    return supplierId as 'sumistore' | 'canboso' | 'vuavia';
+  };
   app.get('/catalog/suppliers/:supplierId/health', async (request) => {
-    const supplierId = supplier(request.params);
+    const supplierId = await supplier(request.params);
     if (Object.keys(request.query as object).length) throw new CatalogError('INVALID_QUERY', 400);
     if (supplierId === 'vuavia') {
       if (!api.vuaviaRead) throw new CatalogError('VUAVIA_NOT_CONFIGURED', 503);
@@ -123,7 +139,7 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
           ? {
               ...(await api.canbosoRead.catalogHealth()),
               ...(api.supplierSales
-                ? { sales: await api.supplierSales.status(supplierId) }
+                ? { sales: await api.supplierSales.status('canboso') }
                 : api.canbosoSales
                   ? { sales: await api.canbosoSales.status() }
                   : {}),
@@ -157,7 +173,7 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
         errorCode: !api.sync
           ? 'SUPPLIER_CONFIG_OR_CONSENT_MISSING'
           : (health.latestRun?.errorCode ?? null),
-        ...(api.supplierSales ? { sales: await api.supplierSales.status(supplierId) } : {}),
+        ...(api.supplierSales ? { sales: await api.supplierSales.status('sumistore') } : {}),
       },
       requestId: request.id,
     };
@@ -165,7 +181,8 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
   app.post('/catalog/suppliers/:supplierId/sales', async (request) => {
     if (request.headers.origin || request.headers['sec-fetch-site'] === 'cross-site')
       throw new CatalogError('ORIGIN_FORBIDDEN', 403);
-    const supplierId = supplier(request.params);
+    const supplierId = await supplier(request.params);
+    const managedId = managedSupplier(supplierId);
     const parsed = z
       .object({
         action: z.enum(['enable', 'disable']),
@@ -182,27 +199,28 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
       .safeParse(request.body);
     if (!parsed.success) throw new CatalogError('INVALID_SALES_ACTION', 400);
     if (Object.keys(request.query as object).length) throw new CatalogError('INVALID_QUERY', 400);
-    if (!api.supplierSales && !(supplierId === 'canboso' && api.canbosoSales))
+    if (!api.supplierSales && !(managedId === 'canboso' && api.canbosoSales))
       throw new CatalogError('SUPPLIER_SALES_CONTROL_UNAVAILABLE', 503);
     const { action, approval } = parsed.data;
-    if (approval && (action !== 'enable' || supplierId !== 'vuavia'))
+    if (approval && (action !== 'enable' || managedId !== 'vuavia'))
       throw new CatalogError('INVALID_SALES_ACTION', 400);
-    if (supplierId === 'vuavia' && action === 'enable' && request.adminIdentity?.role !== 'owner')
+    if (managedId === 'vuavia' && action === 'enable' && request.adminIdentity?.role !== 'owner')
       throw new CatalogError('OWNER_REQUIRED', 403);
     return {
       data:
         action === 'enable'
           ? await (api.supplierSales
-              ? api.supplierSales.enable(supplierId, request.adminIdentity!.subject, approval)
+              ? api.supplierSales.enable(managedId, request.adminIdentity!.subject, approval)
               : api.canbosoSales!.enable(request.adminIdentity!.subject))
           : await (api.supplierSales
-              ? api.supplierSales.disable(supplierId, request.adminIdentity!.subject)
+              ? api.supplierSales.disable(managedId, request.adminIdentity!.subject)
               : api.canbosoSales!.disable(request.adminIdentity!.subject)),
       requestId: request.id,
     };
   });
   app.post('/catalog/suppliers/:supplierId/sync', async (request, reply) => {
-    const supplierId = supplier(request.params);
+    const supplierId = await supplier(request.params);
+    const managedId = managedSupplier(supplierId);
     if (request.headers.origin || request.headers['sec-fetch-site'] === 'cross-site')
       throw new CatalogError('ORIGIN_FORBIDDEN', 403);
     if (
@@ -211,28 +229,32 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     )
       throw new CatalogError('INVALID_SYNC_REQUEST', 400);
     reply.header('cache-control', 'no-store');
-    if (supplierId === 'vuavia') {
+    if (managedId === 'vuavia') {
       if (!api.vuaviaRead) throw new CatalogError('VUAVIA_NOT_CONFIGURED', 503);
       return {
         data: {
-          supplierId,
+          supplierId: managedId,
           mode: 'SNAPSHOT',
           snapshot: await api.vuaviaRead.refresh('products', request.adminIdentity!.subject),
         },
         requestId: request.id,
       };
     }
-    if (supplierId === 'canboso') {
+    if (managedId === 'canboso') {
       if (!api.canbosoRead) throw new CatalogError('CANBOSO_NOT_CONFIGURED', 503);
       return {
-        data: { supplierId, mode: 'SNAPSHOT', snapshot: await api.canbosoRead.refresh('products') },
+        data: {
+          supplierId: managedId,
+          mode: 'SNAPSHOT',
+          snapshot: await api.canbosoRead.refresh('products'),
+        },
         requestId: request.id,
       };
     }
     if (!api.sync) throw new CatalogError('SUPPLIER_CONFIG_OR_CONSENT_MISSING', 503);
     const runId = await api.sync.start({ kind: 'FULL' }, request.adminIdentity!.subject);
     return reply.code(202).send({
-      data: { supplierId, mode: 'RUN', id: runId, status: 'RUNNING' },
+      data: { supplierId: managedId, mode: 'RUN', id: runId, status: 'RUNNING' },
       requestId: request.id,
     });
   });

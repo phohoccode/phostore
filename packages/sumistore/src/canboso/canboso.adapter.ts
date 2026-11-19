@@ -23,6 +23,8 @@ export const CANBOSO_CAPABILITIES = {
   orderLookup: 'supported' as const,
   idempotency: 'unverified' as const,
   currency: 'multi',
+  operationalCurrency: 'VND' as const,
+  idempotencyGuarantee: 'UNVERIFIED' as const,
   retryAfter: true,
 };
 

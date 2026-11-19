@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AdminServerAuthError, AdminSessionSecurityError } from '@sumistore/admin-server';
 import type { AdminServerClient } from '@sumistore/admin-server';
+import { isSupplierId, type CatalogSupplierId } from '@sumistore/contracts';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -26,29 +27,55 @@ export async function dispatchAdminReadRoute(input: {
   const searchParams = request.nextUrl.searchParams;
   if (path[0] === 'suppliers' && path[1] === 'vuavia') {
     const endpoint = path[2];
-    const allowedVuavia = endpoint === 'products' ? ['page', 'size', 'q', 'categoryId', 'sort']
-      : ['orders', 'reconciliation'].includes(endpoint) && path.length === 3 ? ['page', 'size'] : [];
-    if ([...searchParams.keys()].some(name => !allowedVuavia.includes(name) || searchParams.getAll(name).length !== 1))
+    const allowedVuavia =
+      endpoint === 'products'
+        ? ['page', 'size', 'q', 'categoryId', 'sort']
+        : ['orders', 'reconciliation'].includes(endpoint) && path.length === 3
+          ? ['page', 'size']
+          : [];
+    if (
+      [...searchParams.keys()].some(
+        (name) => !allowedVuavia.includes(name) || searchParams.getAll(name).length !== 1,
+      )
+    )
       return errorResponse(400, 'INVALID_QUERY', requestId);
     const page = searchParams.has('page') ? Number(searchParams.get('page')) : undefined;
     const size = searchParams.has('size') ? Number(searchParams.get('size')) : undefined;
-    if ((page !== undefined && (!Number.isInteger(page) || page < 0 || page > 9999)) ||
-      (size !== undefined && (!Number.isInteger(size) || size < 1 || size > 100)))
+    if (
+      (page !== undefined && (!Number.isInteger(page) || page < 0 || page > 9999)) ||
+      (size !== undefined && (!Number.isInteger(size) || size < 1 || size > 100))
+    )
       return errorResponse(400, 'INVALID_QUERY', requestId);
-    const query = { ...(page === undefined ? {} : { page }), ...(size === undefined ? {} : { size }) };
-    if (endpoint === 'status' && path.length === 3) return successResponse(await client.getVuaviaStatus(), requestId);
-    if (endpoint === 'balance' && path.length === 3) return successResponse(await client.getVuaviaBalance(), requestId);
+    const query = {
+      ...(page === undefined ? {} : { page }),
+      ...(size === undefined ? {} : { size }),
+    };
+    if (endpoint === 'status' && path.length === 3)
+      return successResponse(await client.getVuaviaStatus(), requestId);
+    if (endpoint === 'balance' && path.length === 3)
+      return successResponse(await client.getVuaviaBalance(), requestId);
     if (endpoint === 'products' && path.length === 3) {
       const sort = searchParams.get('sort');
-      if (sort !== null && !['newest', 'price_asc', 'price_desc'].includes(sort)) return errorResponse(400, 'INVALID_QUERY', requestId);
-      return successResponse(await client.getVuaviaProducts({ ...query,
-        ...(searchParams.has('q') ? { q: searchParams.get('q')! } : {}),
-        ...(searchParams.has('categoryId') ? { categoryId: Number(searchParams.get('categoryId')) } : {}),
-        ...(sort ? { sort: sort as 'newest' | 'price_asc' | 'price_desc' } : {}) }), requestId);
+      if (sort !== null && !['newest', 'price_asc', 'price_desc'].includes(sort))
+        return errorResponse(400, 'INVALID_QUERY', requestId);
+      return successResponse(
+        await client.getVuaviaProducts({
+          ...query,
+          ...(searchParams.has('q') ? { q: searchParams.get('q')! } : {}),
+          ...(searchParams.has('categoryId')
+            ? { categoryId: Number(searchParams.get('categoryId')) }
+            : {}),
+          ...(sort ? { sort: sort as 'newest' | 'price_asc' | 'price_desc' } : {}),
+        }),
+        requestId,
+      );
     }
-    if (endpoint === 'orders' && path.length === 3) return successResponse(await client.getVuaviaOrders(query), requestId);
-    if (endpoint === 'orders' && path.length === 4) return successResponse(await client.getVuaviaOrder(Number(path[3])), requestId);
-    if (endpoint === 'reconciliation' && path.length === 3) return successResponse(await client.getVuaviaReconciliation(query), requestId);
+    if (endpoint === 'orders' && path.length === 3)
+      return successResponse(await client.getVuaviaOrders(query), requestId);
+    if (endpoint === 'orders' && path.length === 4)
+      return successResponse(await client.getVuaviaOrder(Number(path[3])), requestId);
+    if (endpoint === 'reconciliation' && path.length === 3)
+      return successResponse(await client.getVuaviaReconciliation(query), requestId);
     return errorResponse(404, 'ROUTE_NOT_FOUND', requestId);
   }
   if (key === 'discount-codes') {
@@ -78,6 +105,7 @@ export async function dispatchAdminReadRoute(input: {
     return successResponse(await client.getDiscountCode(path[1]), requestId);
   }
   const catalogQueryKeys: Record<string, string[]> = {
+    'catalog/suppliers': [],
     'catalog/products': ['page', 'limit', 'search', 'categoryId', 'status', 'sort', 'supplierId'],
     'catalog/products/stats': ['supplierId', 'search', 'categoryId'],
     'catalog/categories': ['supplierId'],
@@ -116,6 +144,9 @@ export async function dispatchAdminReadRoute(input: {
   )
     return errorResponse(400, 'INVALID_QUERY', requestId);
   const supplierId = searchParams.get('supplierId');
+  // The BFF keeps its public filter closed to sources with a complete Admin
+  // presentation. The server registry remains the source of truth for API
+  // validation and the catalog/suppliers discovery endpoint.
   if (allowed && supplierId !== null && !['sumistore', 'canboso', 'vuavia'].includes(supplierId))
     return errorResponse(400, 'INVALID_QUERY', requestId);
   if (
@@ -125,18 +156,19 @@ export async function dispatchAdminReadRoute(input: {
   )
     return errorResponse(400, 'INVALID_QUERY', requestId);
   // --- CATALOG ROUTES ---
+  if (key === 'catalog/suppliers') {
+    return successResponse(await client.getSupplierIds(), requestId);
+  }
   if (key === 'catalog/categories') {
     const data = await client.getCatalogCategories({
-      supplierId: (searchParams.get('supplierId') || undefined) as
-        'sumistore' | 'canboso' | 'vuavia' | undefined,
+      supplierId: (searchParams.get('supplierId') || undefined) as CatalogSupplierId | undefined,
     });
     return successResponse(data, requestId);
   }
 
   if (key === 'catalog/offers') {
     const data = await client.getCatalogOffers({
-      supplierId: (searchParams.get('supplierId') || undefined) as
-        'sumistore' | 'canboso' | 'vuavia' | undefined,
+      supplierId: (searchParams.get('supplierId') || undefined) as CatalogSupplierId | undefined,
       search: searchParams.get('search') || undefined,
       imported: (searchParams.get('imported') || undefined) as 'true' | 'false' | undefined,
       page: searchParams.get('page') ? Number(searchParams.get('page')) : undefined,
@@ -150,9 +182,12 @@ export async function dispatchAdminReadRoute(input: {
     path.length === 4 &&
     path[3] === 'health'
   ) {
-    if (path[2] !== 'sumistore' && path[2] !== 'canboso' && path[2] !== 'vuavia')
-      return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
-    return successResponse(await client.getCatalogSupplierHealth(path[2]), requestId);
+    // Shape check only; the API enforces registry membership fail-closed.
+    if (!isSupplierId(path[2])) return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
+    return successResponse(
+      await client.getCatalogSupplierHealth(path[2] as CatalogSupplierId),
+      requestId,
+    );
   }
 
   if (key === 'catalog/products') {
@@ -163,7 +198,7 @@ export async function dispatchAdminReadRoute(input: {
     const status = searchParams.get('status') as any;
     const sort = searchParams.get('sort') as any;
     const supplierId = (searchParams.get('supplierId') || undefined) as
-      'sumistore' | 'canboso' | 'vuavia' | undefined;
+      CatalogSupplierId | undefined;
 
     const data = await client.getCatalogProducts({
       page,
@@ -179,7 +214,7 @@ export async function dispatchAdminReadRoute(input: {
 
   if (key === 'catalog/products/stats') {
     const supplierId = (searchParams.get('supplierId') || undefined) as
-      'sumistore' | 'canboso' | 'vuavia' | undefined;
+      CatalogSupplierId | undefined;
     const data = await client.getCatalogProductStats({
       supplierId,
       search: searchParams.get('search') || undefined,

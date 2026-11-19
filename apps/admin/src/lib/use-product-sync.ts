@@ -68,7 +68,7 @@ export function useProductSync(options: {
     async (targetSupplier: SupplierFilter = currentScopeRef.current, signal?: AbortSignal) => {
       const seq = ++healthSeqRef.current;
       const suppliers: CatalogSupplierId[] =
-        targetSupplier === 'ALL' ? ['sumistore', 'canboso', 'vuavia'] : [targetSupplier];
+        targetSupplier === 'ALL' ? await dataProvider.getCatalogSupplierIds() : [targetSupplier];
       const results = await Promise.allSettled(
         suppliers.map((id) => dataProvider.getCatalogSupplierHealth(id, { signal })),
       );
@@ -132,8 +132,18 @@ export function useProductSync(options: {
     };
   }, [supplierFilter]);
 
-  const latestRefreshRef = useRef({ fetchProducts, refreshProductStats, refreshHealth, refreshCategories });
-  latestRefreshRef.current = { fetchProducts, refreshProductStats, refreshHealth, refreshCategories };
+  const latestRefreshRef = useRef({
+    fetchProducts,
+    refreshProductStats,
+    refreshHealth,
+    refreshCategories,
+  });
+  latestRefreshRef.current = {
+    fetchProducts,
+    refreshProductStats,
+    refreshHealth,
+    refreshCategories,
+  };
   const refreshCurrentCatalog = async (signal?: AbortSignal) => {
     const latest = latestRefreshRef.current;
     await Promise.allSettled([
@@ -154,7 +164,7 @@ export function useProductSync(options: {
     syncAbortRef.current = controller;
     const toastId = notifications.pending('catalogSync', 'Đang đồng bộ nguồn hàng...');
     const suppliers: CatalogSupplierId[] =
-      supplierFilter === 'ALL' ? ['sumistore', 'canboso', 'vuavia'] : [supplierFilter];
+      supplierFilter === 'ALL' ? await dataProvider.getCatalogSupplierIds() : [supplierFilter];
     try {
       const results = await syncCatalogSuppliers({
         provider: dataProvider,

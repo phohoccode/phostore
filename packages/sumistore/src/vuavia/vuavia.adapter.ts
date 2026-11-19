@@ -21,6 +21,8 @@ export class VuaviaSupplierAdapter implements RegisteredSupplierAdapter {
     orderLookup: 'supported' as const,
     idempotency: 'unverified' as const,
     currency: 'VND',
+    operationalCurrency: 'VND' as const,
+    idempotencyGuarantee: 'UNVERIFIED' as const,
     retryAfter: false,
   };
   readonly purchaseProvider: VuaviaPurchaseProvider;

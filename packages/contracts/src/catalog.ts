@@ -56,7 +56,8 @@ export type CatalogProductDto = {
   deliveryType?: string | null;
   purchaseRequirements?: PurchaseRequirements | null;
 };
-export type CatalogSupplierId = 'sumistore' | 'canboso' | 'vuavia';
+/** Registry-backed supplier identity; do not narrow this to today's vendors. */
+export type CatalogSupplierId = import('./supplier-policy.js').SupplierId;
 export type CatalogSourceOfferDto = {
   offerId: string;
   supplierId: CatalogSupplierId;
@@ -118,6 +119,15 @@ export type SupplierSalesControlDto = {
 };
 /** @deprecated Use SupplierSalesControlDto. */
 export type CanbosoSalesControlDto = SupplierSalesControlDto & { supplierId: 'canboso' };
+/** Minimum durable snapshot shape required by a registry-backed supplier. */
+export type CatalogReadSnapshot = {
+  supplier_id: CatalogSupplierId;
+  fetched_at: string | null;
+  last_attempt_at: string | null;
+  is_stale: boolean;
+  error_code: string | null;
+  data: unknown;
+};
 export type CatalogSupplierSyncResult =
   | { supplierId: 'sumistore'; mode: 'RUN'; id: string; status: 'RUNNING' }
   | {
@@ -125,7 +135,8 @@ export type CatalogSupplierSyncResult =
       mode: 'SNAPSHOT';
       snapshot: import('./supplier-wallet.js').CanbosoReadSnapshot<unknown>;
     }
-  | { supplierId: 'vuavia'; mode: 'SNAPSHOT'; snapshot: import('./vuavia.js').VuaviaReadSnapshot };
+  | { supplierId: 'vuavia'; mode: 'SNAPSHOT'; snapshot: import('./vuavia.js').VuaviaReadSnapshot }
+  | { supplierId: CatalogSupplierId; mode: 'SNAPSHOT'; snapshot: CatalogReadSnapshot };
 export type CatalogWalletDto = {
   configured?: boolean;
   lastAttemptAt?: string | null;

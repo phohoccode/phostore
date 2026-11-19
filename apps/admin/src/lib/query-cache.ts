@@ -1,9 +1,10 @@
 /**
  * Memory Query Cache for PhoStore Client Rendering
- * 
+ *
  * Provides an in-memory cache with TTL for tab switching, pagination, and filter changes.
  * Eliminates empty-state flashes, duplicate fetches, and unnecessary skeleton remounts.
  */
+import type { CatalogSupplierId } from '@sumistore/contracts';
 
 export interface CacheEntry<T> {
   data: T;
@@ -94,7 +95,7 @@ export const checkoutPaymentCache = new MemoryQueryCache<any>(120_000, 20);
 export const SUPPLIER_SALES_CHANGED_EVENT = 'phostore:supplier-sales-changed';
 
 export function broadcastSupplierSalesChanged(
-  supplierId: 'sumistore' | 'canboso' | 'vuavia',
+  supplierId: CatalogSupplierId,
   enabled: boolean,
 ): void {
   if (typeof window === 'undefined') return;
@@ -107,4 +108,3 @@ export function broadcastSupplierSalesChanged(
   }
   window.dispatchEvent(new CustomEvent(SUPPLIER_SALES_CHANGED_EVENT, { detail: payload }));
 }
-

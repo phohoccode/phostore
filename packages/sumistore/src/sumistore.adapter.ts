@@ -16,6 +16,8 @@ export const SUMISTORE_CAPABILITIES: SupplierCapabilities = {
   orderLookup: 'unknown',
   idempotency: 'unverified',
   currency: 'VND',
+  operationalCurrency: 'VND',
+  idempotencyGuarantee: 'UNVERIFIED',
   retryAfter: true,
 };
 
@@ -50,8 +52,12 @@ export class SumistoreSupplierAdapter implements RegisteredSupplierAdapter {
   async getOrderHistory() {
     const value = await this.read(() => this.client.orders());
     if (Array.isArray(value)) return value;
-    if (typeof value === 'object' && value !== null && Array.isArray((value as {data?: unknown}).data))
-      return (value as {data: unknown[]}).data;
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      Array.isArray((value as { data?: unknown }).data)
+    )
+      return (value as { data: unknown[] }).data;
     throw new SupplierError(this.id, 'unsupported', 'sumistore_order_history_schema_unverified');
   }
   private async read<T>(operation: () => Promise<T>): Promise<T> {
@@ -61,8 +67,13 @@ export class SumistoreSupplierAdapter implements RegisteredSupplierAdapter {
       const legacy = error instanceof SupplierHttpError ? error.code : 'unavailable';
       const status = error instanceof SupplierHttpError ? error.status : 0;
       // Only bounded codes produced by our transport are retained; never body/message/header.
-      throw new SupplierError(this.id, supplierErrorCode(status, legacy.toUpperCase()),
-        undefined, error instanceof SupplierHttpError ? error.retryAfterMs : 0, legacy);
+      throw new SupplierError(
+        this.id,
+        supplierErrorCode(status, legacy.toUpperCase()),
+        undefined,
+        error instanceof SupplierHttpError ? error.retryAfterMs : 0,
+        legacy,
+      );
     }
   }
 }

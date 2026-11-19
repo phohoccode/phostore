@@ -19,6 +19,10 @@ export type SupplierCapabilities = Readonly<{
   orderLookup: 'supported' | 'unsupported' | 'unknown';
   idempotency: 'verified' | 'unverified' | 'unsupported';
   currency: string;
+  /** Currency accepted by the store's sellable catalog and wallet gate. */
+  operationalCurrency?: 'VND';
+  /** Explicit provider POST contract; internal keys do not imply provider support. */
+  idempotencyGuarantee?: 'VERIFIED' | 'UNVERIFIED' | 'UNSUPPORTED';
   retryAfter: boolean;
 }>;
 

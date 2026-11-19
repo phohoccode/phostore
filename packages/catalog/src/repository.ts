@@ -9,12 +9,14 @@ import {
   type CatalogProductDto,
   type CatalogSyncRunDto,
   type CatalogWalletDto,
+  type CatalogSupplierId,
 } from '@sumistore/contracts';
 import { z } from 'zod';
 import { CatalogError } from './sync.js';
 import { productImagePublicUrl } from './website-image-storage.js';
 import { randomUUID } from 'node:crypto';
 import { CatalogOffers } from './offers.js';
+import { SUPPLIER_ID_PATTERN } from '@sumistore/contracts';
 
 export const productPatchSchema = z
   .object({
@@ -42,11 +44,11 @@ export const listQuerySchema = z
     sort: z
       .enum(['default', 'price_desc', 'price_asc', 'profit_desc', 'stock_desc'])
       .default('default'),
-    supplierId: z.enum(['sumistore', 'canboso', 'vuavia']).optional(),
+    supplierId: z.string().regex(SUPPLIER_ID_PATTERN).optional(),
   })
   .strict();
 export const supplierFilterSchema = z
-  .object({ supplierId: z.enum(['sumistore', 'canboso', 'vuavia']).optional() })
+  .object({ supplierId: z.string().regex(SUPPLIER_ID_PATTERN).optional() })
   .strict();
 export const catalogScopeSchema = supplierFilterSchema.extend({
   search: z.string().max(200).default(''),
@@ -72,8 +74,10 @@ export const publicCatalogListQuerySchema = z
 type Row = QueryResultRow;
 const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
 const descriptionApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description'))`;
-const sourceJoin = `LEFT JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN LATERAL (SELECT o.*,sp.status AS supplier_status,CASE WHEN o.supplier_id='vuavia' THEN vp.enabled AND vp.currency_verified ELSE pc.enabled END AS purchase_control_enabled FROM supplier_offers o JOIN suppliers sp ON sp.id=o.supplier_id LEFT JOIN canboso_purchase_control pc ON pc.singleton LEFT JOIN vuavia_purchase_control vp ON vp.singleton WHERE o.id=s.supplier_offer_id LIMIT 1) so ON true LEFT JOIN suppliers supplier_gate ON supplier_gate.id=COALESCE(so.supplier_id,'sumistore')`;
-const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,COALESCE(p.supplier_product_id,so.external_product_id) AS supplier_product_id,COALESCE(p.name,so.title) AS supplier_name,COALESCE(p.description,so.description) AS supplier_description,COALESCE(p.cost_price_vnd,CASE WHEN (so.price_currency='VND' OR (so.supplier_id='vuavia' AND so.price_currency='UNVERIFIED')) AND so.price_amount=trunc(so.price_amount) AND so.price_amount BETWEEN 0 AND 9007199254740991 THEN so.price_amount::bigint END) AS cost_price_vnd,COALESCE(p.stock_qty,so.stock_count) AS stock_qty,COALESCE(p.stock_status,so.stock_status,'UNKNOWN') AS stock_status,(COALESCE(p.supplier_active,(so.enabled AND so.supplier_status='ENABLED' AND (so.supplier_id NOT IN ('canboso','vuavia') OR COALESCE(so.purchase_control_enabled,false)))) AND COALESCE(supplier_gate.status='ENABLED',true)) AS supplier_active,COALESCE(p.synced_at,so.last_synced_at) AS synced_at, p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,COALESCE(c.name,CASE WHEN so.supplier_id IN ('canboso','vuavia') THEN NULLIF(so.metadata->>'categoryName','') END) AS category_name,COALESCE(so.supplier_id,'sumistore') AS supplier_id,so.product_type,so.metadata->'purchaseRequirements' AS purchase_requirements,so.metadata->>'deliveryType' AS delivery_type FROM store_products s ${sourceJoin} LEFT JOIN categories c ON c.id=p.category_id OR (so.supplier_id IN ('canboso','vuavia') AND c.supplier_category_id=so.supplier_id||':'||(so.metadata->>'categoryId'))`;
+const sourceJoin = `JOIN catalog_supplier_projection source ON source.id=COALESCE(s.supplier_product_id,s.supplier_offer_id)
+ LEFT JOIN supplier_offers so ON so.id=s.supplier_offer_id
+ LEFT JOIN suppliers supplier_gate ON supplier_gate.id=source.supplier_id`;
+const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,source.supplier_product_id AS supplier_product_id,source.name AS supplier_name,source.description AS supplier_description,COALESCE(source.cost_price_vnd,CASE WHEN so.price_currency IN ('VND','UNVERIFIED') AND so.price_amount=trunc(so.price_amount) AND so.price_amount BETWEEN 0 AND 9007199254740991 THEN so.price_amount::bigint END) AS cost_price_vnd,source.stock_qty AS stock_qty,source.stock_status AS stock_status,(source.supplier_active AND COALESCE(supplier_gate.status='ENABLED',true)) AS supplier_active,source.synced_at AS synced_at,source.availability_status,source.availability_reason,source.availability_source,source.availability_checked_at,source.availability_stock_qty,c.id AS category_id,c.name AS category_name,source.supplier_id,source.product_type,source.purchase_requirements,so.metadata->>'deliveryType' AS delivery_type FROM store_products s ${sourceJoin} LEFT JOIN categories c ON c.id=source.category_id`;
 function safeMoney(value: unknown): number | null {
   if (value == null) return null;
   const number = Number(value);
@@ -261,13 +265,29 @@ export class CatalogRepository {
       purchaseRequirements: r.purchase_requirements ?? null,
     };
   }
+  /** Registry: supplier ids known to the store. The authority for fail-closed validation. */
+  async knownSupplierIds(): Promise<CatalogSupplierId[]> {
+    const rows = await this.pool.query(`SELECT id FROM suppliers ORDER BY id`);
+    return rows.rows.map((r) => String(r.id) as CatalogSupplierId);
+  }
+  /** True only when a well-formed id is registered. Unknown ids fail closed (no SumiStore fallback). */
+  async supplierKnown(id: CatalogSupplierId): Promise<boolean> {
+    const row = await this.pool.query(`SELECT 1 FROM suppliers WHERE id=$1`, [id]);
+    return row.rowCount !== null && row.rowCount > 0;
+  }
+  /** Reject any well-formed id that is not in the registry, fail-closed. */
+  async requireKnownSupplier(id: CatalogSupplierId): Promise<CatalogSupplierId> {
+    if (!(await this.supplierKnown(id))) throw new CatalogError('INVALID_SUPPLIER_ID', 400);
+    return id;
+  }
   async list(input: unknown) {
     const parsed = listQuerySchema.safeParse(input);
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
     const q = parsed.data;
+    if (q.supplierId) await this.requireKnownSupplier(q.supplierId);
     // Fetch bounded catalog rows for exact derived-status filtering; SQL still restricts search/category.
     const rows = await this.pool.query(
-      `${select} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR so.title ILIKE '%'||$1||'%' OR COALESCE(p.supplier_product_id,so.external_product_id) ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR COALESCE(so.supplier_id,'sumistore')=$3) ORDER BY s.sort_order,s.id LIMIT 10001`,
+      `${select} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3) ORDER BY s.sort_order,s.id LIMIT 10001`,
       [q.search, q.categoryId ?? null, q.supplierId ?? null],
     );
     if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
@@ -469,8 +489,9 @@ export class CatalogRepository {
     const parsed = catalogScopeSchema.safeParse(input);
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
     const q = parsed.data;
+    if (q.supplierId) await this.requireKnownSupplier(q.supplierId);
     const rows = await this.pool.query(
-      `${select} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR p.name ILIKE '%'||$1||'%' OR so.title ILIKE '%'||$1||'%' OR COALESCE(p.supplier_product_id,so.external_product_id) ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR COALESCE(so.supplier_id,'sumistore')=$3) ORDER BY s.id LIMIT 10001`,
+      `${select} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3) ORDER BY s.id LIMIT 10001`,
       [q.search, q.categoryId ?? null, q.supplierId ?? null],
     );
     if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
@@ -499,16 +520,14 @@ export class CatalogRepository {
   async categories(input: unknown = {}) {
     const parsed = supplierFilterSchema.safeParse(input);
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
+    if (parsed.data.supplierId) await this.requireKnownSupplier(parsed.data.supplierId);
     const r = await this.pool.query(
       `SELECT c.id,c.name,c.active,c.fetched_at,count(s.id)::integer AS product_count
-      FROM categories c LEFT JOIN supplier_products p ON p.category_id=c.id
-      LEFT JOIN supplier_offers o ON o.supplier_id IN ('canboso','vuavia')
-        AND c.supplier_category_id=o.supplier_id||':'||(o.metadata->>'categoryId')
-      LEFT JOIN store_products s ON s.supplier_product_id=p.id OR s.supplier_offer_id=o.id
-      WHERE ($1::text IS NULL OR
-        ($1='vuavia' AND c.supplier_category_id LIKE 'vuavia:%') OR
-        ($1='canboso' AND c.supplier_category_id LIKE 'canboso:%') OR
-        ($1='sumistore' AND c.supplier_category_id NOT LIKE 'vuavia:%' AND c.supplier_category_id NOT LIKE 'canboso:%'))
+      FROM categories c
+      LEFT JOIN catalog_supplier_projection source ON source.category_id=c.id
+      LEFT JOIN store_products s ON COALESCE(s.supplier_product_id,s.supplier_offer_id)=source.id
+      WHERE ($1::text IS NULL OR COALESCE(source.supplier_id,
+        CASE WHEN position(':' IN c.supplier_category_id)>0 THEN split_part(c.supplier_category_id,':',1) ELSE 'sumistore' END)=$1)
       GROUP BY c.id ORDER BY c.name,c.id`,
       [parsed.data.supplierId ?? null],
     );

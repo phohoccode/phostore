@@ -8,7 +8,12 @@ import {
   AdminSessionSecurityError,
 } from '@sumistore/admin-server';
 import type { CatalogSyncInput, CatalogProductPatch } from '@/lib/admin-data-provider';
-import type { AdminSettingsPatch, RefundAdminActionInput } from '@sumistore/contracts';
+import {
+  type AdminSettingsPatch,
+  type RefundAdminActionInput,
+  isSupplierId,
+  type CatalogSupplierId,
+} from '@sumistore/contracts';
 import {
   authenticateAndEstablishSession,
   getAdminSessionManager,
@@ -358,8 +363,8 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       path.length === 4 &&
       path[3] === 'sync'
     ) {
-      if (path[2] !== 'sumistore' && path[2] !== 'canboso' && path[2] !== 'vuavia')
-        return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
+      // Shape check only; the API enforces registry membership fail-closed.
+      if (!isSupplierId(path[2])) return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
       if (!(request.headers.get('content-type') || '').includes('application/json'))
         return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
       const body = await request.json().catch(() => null);
@@ -371,7 +376,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
         request.nextUrl.searchParams.size
       )
         return errorResponse(400, 'INVALID_BODY', requestId);
-      const result = await client.syncCatalogSupplier(path[2]);
+      const result = await client.syncCatalogSupplier(path[2] as CatalogSupplierId);
       invalidatePublicCatalogCache();
       return successResponse(result, requestId);
     }

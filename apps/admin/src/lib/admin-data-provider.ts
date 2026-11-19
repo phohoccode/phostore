@@ -132,6 +132,7 @@ export interface AdminDataProvider {
     queryOrOptions?: { supplierId?: CatalogSupplierId } | RequestOptions,
     options?: RequestOptions,
   ): Promise<CatalogCategory[]>;
+  getCatalogSupplierIds(): Promise<CatalogSupplierId[]>;
   getCatalogProducts(
     query?: {
       page?: number;
@@ -140,7 +141,7 @@ export interface AdminDataProvider {
       categoryId?: string;
       status?: string;
       sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
-      supplierId?: 'sumistore' | 'canboso' | 'vuavia';
+      supplierId?: CatalogSupplierId;
     },
     options?: RequestOptions,
   ): Promise<CatalogProductPage>;
@@ -152,6 +153,8 @@ export interface AdminDataProvider {
     query?: CatalogOfferQuery,
     options?: RequestOptions,
   ): Promise<CatalogSourceOfferPage>;
+  /** Registered supplier ids from the server-side registry; the admin UI enumerates these. */
+  getSupplierIds(options?: RequestOptions): Promise<CatalogSupplierId[]>;
   getCatalogSupplierHealth(
     supplierId: CatalogSupplierId,
     options?: RequestOptions,
@@ -436,6 +439,10 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     });
   }
 
+  async getCatalogSupplierIds(): Promise<CatalogSupplierId[]> {
+    return this.client.request<CatalogSupplierId[]>('catalog/suppliers');
+  }
+
   async getCatalogProducts(
     query?: {
       page?: number;
@@ -444,7 +451,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       categoryId?: string;
       status?: string;
       sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
-      supplierId?: 'sumistore' | 'canboso' | 'vuavia';
+      supplierId?: CatalogSupplierId;
     },
     options?: RequestOptions,
   ): Promise<CatalogProductPage> {
@@ -490,6 +497,11 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       signal: options?.signal,
     });
   }
+  async getSupplierIds(options?: RequestOptions): Promise<CatalogSupplierId[]> {
+    return this.client.request<CatalogSupplierId[]>('catalog/suppliers', {
+      signal: options?.signal,
+    });
+  }
   async getCatalogSupplierHealth(
     supplierId: CatalogSupplierId,
     options?: RequestOptions,
@@ -522,11 +534,18 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     options?: RequestOptions,
     approval?: import('@sumistore/contracts').VuaviaSalesApproval,
   ): Promise<import('@sumistore/contracts').SupplierSalesControlDto> {
-    return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/sales`, {
-      method: 'POST',
-      body: JSON.stringify({ action: enabled ? 'enable' : 'disable', ...(approval ? {approval} : {}) }),
-      signal: options?.signal,
-    }, supplierId === 'vuavia' ? 150_000 : undefined);
+    return this.client.request(
+      `catalog/suppliers/${encodeURIComponent(supplierId)}/sales`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          action: enabled ? 'enable' : 'disable',
+          ...(approval ? { approval } : {}),
+        }),
+        signal: options?.signal,
+      },
+      supplierId === 'vuavia' ? 150_000 : undefined,
+    );
   }
 
   async getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto> {
@@ -687,9 +706,12 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (query?.categoryId !== undefined) sp.set('categoryId', String(query.categoryId));
     if (query?.sort) sp.set('sort', query.sort);
     const qs = sp.toString() ? `?${sp.toString()}` : '';
-    return this.client.request<VuaviaPage<VuaviaProductMetadata>>(`suppliers/vuavia/products${qs}`, {
-      signal: options?.signal,
-    });
+    return this.client.request<VuaviaPage<VuaviaProductMetadata>>(
+      `suppliers/vuavia/products${qs}`,
+      {
+        signal: options?.signal,
+      },
+    );
   }
 
   async getVuaviaOrders(
