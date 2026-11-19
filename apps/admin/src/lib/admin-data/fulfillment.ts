@@ -1,3 +1,4 @@
+import type { FulfillmentQuery, ReconciliationQuery } from '@sumistore/contracts';
 import type {
   FulfillmentPage,
   FulfillmentDetail,
@@ -9,25 +10,14 @@ import type { RequestOptions } from './request-options';
 
 export interface FulfillmentDataProvider {
   getFulfillments(
-    query?: {
-      page?: number;
-      limit?: number;
-      status?: string;
-      search?: string;
-      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
-    },
+    query?: Omit<FulfillmentQuery, 'status'> & { status?: string },
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
   getFulfillment(id: string, options?: RequestOptions): Promise<FulfillmentDetail>;
   getFulfillmentHealth(options?: RequestOptions): Promise<FulfillmentHealth>;
   getFulfillmentMetrics(options?: RequestOptions): Promise<FulfillmentMetrics>;
   getFulfillmentReconciliation(
-    query?: {
-      page?: number;
-      limit?: number;
-      search?: string;
-      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
-    },
+    query?: Pick<ReconciliationQuery, 'page' | 'limit' | 'search' | 'channel'>,
     options?: RequestOptions,
   ): Promise<FulfillmentPage>;
   manualReviewFulfillment(id: string, options?: RequestOptions): Promise<{ review: boolean }>;

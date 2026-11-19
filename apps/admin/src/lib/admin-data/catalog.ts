@@ -1,4 +1,17 @@
 import type {
+  CatalogCategoryDto as CatalogCategory,
+  CatalogProductPage,
+  CatalogProductPatch,
+  CatalogSyncInput,
+  CatalogProductQuery,
+} from '@sumistore/contracts';
+export type {
+  CatalogCategoryDto as CatalogCategory,
+  CatalogProductPage,
+  CatalogProductPatch,
+  CatalogSyncInput,
+} from '@sumistore/contracts';
+import type {
   CatalogProductDto,
   CatalogProductImageDto,
   CatalogSyncRunDto,
@@ -12,36 +25,6 @@ import { catalogProductsQueryCache } from '../query-cache';
 import { errorFromResponse } from '../admin-feedback';
 import type { AdminQueryClient } from '../admin-query-client';
 import type { RequestOptions } from './request-options';
-export type CatalogCategory = {
-  id: string;
-  name: string;
-  active: boolean;
-  productCount: number;
-  lastSyncedAt: string | null;
-};
-
-export type CatalogProductPage = {
-  items: CatalogProductDto[];
-  page: number;
-  limit: number;
-  total: number;
-};
-
-export type CatalogProductPatch = {
-  version: number;
-  title?: string;
-  description?: string | null;
-  salePriceVnd?: number | null;
-  isPublished?: boolean;
-  sortOrder?: number;
-  minimumMarginBps?: number;
-};
-
-export type CatalogSyncInput =
-  | { kind: 'FULL' }
-  | { kind: 'BALANCE' }
-  | { kind: 'PRODUCT'; productId: string }
-  | { kind: 'PARTIAL'; search?: string; categoryId?: string; inStockOnly?: boolean };
 
 export interface CatalogDataProvider {
   getCatalogCategories(
@@ -50,15 +33,7 @@ export interface CatalogDataProvider {
   ): Promise<CatalogCategory[]>;
   getCatalogSupplierIds(): Promise<CatalogSupplierId[]>;
   getCatalogProducts(
-    query?: {
-      page?: number;
-      limit?: number;
-      search?: string;
-      categoryId?: string;
-      status?: string;
-      sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
-      supplierId?: CatalogSupplierId;
-    },
+    query?: Omit<CatalogProductQuery, 'status'> & { status?: string },
     options?: RequestOptions,
   ): Promise<CatalogProductPage>;
   getCatalogProductStats(

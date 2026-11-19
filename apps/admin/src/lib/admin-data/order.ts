@@ -1,3 +1,4 @@
+import type { AdminOrderListQuery, AdminOrderResolutionQuery } from '@sumistore/contracts';
 import type {
   AdminOrderPage,
   AdminOrderDetail,
@@ -9,31 +10,10 @@ import type { AdminQueryClient } from '../admin-query-client';
 import type { RequestOptions } from './request-options';
 
 export interface OrderDataProvider {
-  getOrders(
-    query?: {
-      publicCode?: string;
-      page?: number;
-      limit?: number;
-      status?: string;
-      search?: string;
-      from?: string;
-      to?: string;
-      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
-      dateField?: 'createdAt' | 'paidAt';
-      sort?: 'createdAt' | 'amountVnd';
-      direction?: 'asc' | 'desc';
-    },
-    options?: RequestOptions,
-  ): Promise<AdminOrderPage>;
+  getOrders(query?: AdminOrderListQuery, options?: RequestOptions): Promise<AdminOrderPage>;
   getOrder(id: string, options?: RequestOptions): Promise<AdminOrderDetail>;
   getOrderResolutions(
-    query?: {
-      status?: string;
-      page?: number;
-      limit?: number;
-      overdue?: boolean;
-      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
-    },
+    query?: AdminOrderResolutionQuery,
     options?: RequestOptions,
   ): Promise<{ items: AdminOrderResolutionDto[]; page: number; limit: number; total: number }>;
   getOrderResolution(id: string, options?: RequestOptions): Promise<AdminOrderResolutionDto>;

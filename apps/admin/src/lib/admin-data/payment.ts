@@ -1,3 +1,4 @@
+import type { PaymentQuery, ReconciliationQuery } from '@sumistore/contracts';
 import type {
   PaymentPage,
   PaymentMetrics,
@@ -9,31 +10,14 @@ import type { RequestOptions } from './request-options';
 
 export interface PaymentDataProvider {
   getPayments(
-    query?: {
-      page?: number;
-      limit?: number;
-      status?: string;
-      search?: string;
-      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
-      from?: string;
-      to?: string;
-      dateField?: 'createdAt' | 'paidAt';
-    },
+    query?: Omit<PaymentQuery, 'status'> & { status?: string },
     options?: RequestOptions,
   ): Promise<PaymentPage>;
   getPayment(id: string, options?: RequestOptions): Promise<AdminPaymentDetail>;
   getPaymentSummary(options?: RequestOptions): Promise<PaymentMetrics>;
   getPaymentHealth(options?: RequestOptions): Promise<PaymentHealth>;
   getPaymentReconciliation(
-    query?: {
-      page?: number;
-      limit?: number;
-      search?: string;
-      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
-      from?: string;
-      to?: string;
-      dateField?: 'createdAt' | 'paidAt';
-    },
+    query?: ReconciliationQuery,
     options?: RequestOptions,
   ): Promise<PaymentPage>;
 }

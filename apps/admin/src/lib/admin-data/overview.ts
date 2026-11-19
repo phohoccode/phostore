@@ -1,3 +1,4 @@
+import type { AdminOverviewQuery } from '@sumistore/contracts';
 import type { AdminOverviewDto } from '@sumistore/contracts';
 import type { AdminOverview } from '@/types/dashboard-view';
 import { isValidAdminBadgesDto } from '../admin-badges';
@@ -14,10 +15,7 @@ export interface OverviewDataProvider {
     options?: RequestOptions,
   ): Promise<import('@sumistore/contracts').OverviewTimeline>;
   getBadges(options?: RequestOptions): Promise<AdminBadgesDto>;
-  getOverview(
-    query?: { from?: string; to?: string },
-    options?: RequestOptions,
-  ): Promise<AdminOverview>;
+  getOverview(query?: AdminOverviewQuery, options?: RequestOptions): Promise<AdminOverview>;
 }
 
 export function createOverviewDataProvider(client: AdminQueryClient): OverviewDataProvider {

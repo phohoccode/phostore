@@ -1,3 +1,4 @@
+import type { AdminAnnouncementQuery } from '@sumistore/contracts';
 import type {
   AdminAnnouncementDto,
   AnnouncementInput,
@@ -13,13 +14,10 @@ import type { RequestOptions } from './request-options';
 
 export interface ContentDataProvider {
   getAnnouncements(
-    query?: {
-      page?: number;
-      limit?: number;
+    query?: Omit<AdminAnnouncementQuery, 'status' | 'kind' | 'placement'> & {
       status?: string;
       kind?: string;
       placement?: string;
-      search?: string;
     },
     options?: RequestOptions,
   ): Promise<AnnouncementPage>;

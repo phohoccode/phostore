@@ -64,3 +64,4 @@ export * from './supplier-wallet.js';
 export * from './vuavia.js';
 export * from './supplier-policy.js';
 export * from './supplier-admin-read.js';
+export * from './admin-api.js';

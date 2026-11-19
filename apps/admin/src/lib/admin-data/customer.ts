@@ -1,17 +1,11 @@
+import type { AdminCustomerListQuery } from '@sumistore/contracts';
 import type { AdminCustomerPage, AdminCustomerDetail } from '@sumistore/contracts';
 import type { AdminQueryClient } from '../admin-query-client';
 import type { RequestOptions } from './request-options';
 
 export interface CustomerDataProvider {
   getCustomers(
-    query?: {
-      page?: number;
-      limit?: number;
-      search?: string;
-      from?: string;
-      to?: string;
-      channel?: 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN';
-    },
+    query?: AdminCustomerListQuery,
     options?: RequestOptions,
   ): Promise<AdminCustomerPage>;
   getCustomer(id: string, options?: RequestOptions): Promise<AdminCustomerDetail>;

@@ -9,24 +9,27 @@ endpoint selection, query serialization or response projection.
 
 Each module in `apps/admin/src/lib/admin-data/` owns its interface and factory:
 
-| Module | Contract and behavior |
-| --- | --- |
-| `catalog.ts` | Products, categories, offers, versioned updates, binary website images and cache invalidation, sync runs |
-| `supplier.ts` | Supplier enumeration, health/sync/sales, bounded generic metadata reads |
-| `wallet.ts` | Existing operational wallet GET/refresh paths |
-| `canboso.ts`, `vuavia.ts` | Legacy typed supplier read/refresh methods and reconciliation compatibility |
-| `payment.ts` | Payment list/detail, metrics, health and reconciliation |
-| `fulfillment.ts` | Fulfillment reads and review/delivery mutations |
-| `order.ts` | Orders and revision/evidence-preserving resolution actions |
-| `customer.ts` | Customer list/detail |
-| `overview.ts` | Overview projection, live revenue and badge response guards |
-| `settings.ts` | Settings validation and bot content/commands |
-| `content.ts` | Announcements and discounts |
+| Module                    | Contract and behavior                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `catalog.ts`              | Products, categories, offers, versioned updates, binary website images and cache invalidation, sync runs |
+| `supplier.ts`             | Supplier enumeration, health/sync/sales, bounded generic metadata reads                                  |
+| `wallet.ts`               | Existing operational wallet GET/refresh paths                                                            |
+| `canboso.ts`, `vuavia.ts` | Legacy typed supplier read/refresh methods and reconciliation compatibility                              |
+| `payment.ts`              | Payment list/detail, metrics, health and reconciliation                                                  |
+| `fulfillment.ts`          | Fulfillment reads and review/delivery mutations                                                          |
+| `order.ts`                | Orders and revision/evidence-preserving resolution actions                                               |
+| `customer.ts`             | Customer list/detail                                                                                     |
+| `overview.ts`             | Overview projection, live revenue and badge response guards                                              |
+| `settings.ts`             | Settings validation and bot content/commands                                                             |
+| `content.ts`              | Announcements and discounts                                                                              |
 
 `contracts.ts` combines the domain interfaces into `AdminDataProvider` and re-exports
-existing public type names. Domain implementations receive parameter types from their
-interface through contextual typing; they do not maintain a second set of parameter
-signatures. CanBoSo product/order metadata now use `CanbosoReadResponse<unknown>`
+existing public type names. Wire request types now come from `packages/contracts/src/admin-api.ts`, shared with
+`@sumistore/admin-server`. Browser filter types retain UI-specific status strings and
+normalize sentinels such as `ALL` before sending requests. Catalog DTO aliases also
+re-export the common contracts. Domain implementations receive parameter types from
+their interface through contextual typing; they do not maintain a second set of
+parameter signatures. CanBoSo product/order metadata now use `CanbosoReadResponse<unknown>`
 instead of `any`; wire payloads stay unchanged.
 
 `compose.ts` combines statically checked domain providers. The facade's declared
