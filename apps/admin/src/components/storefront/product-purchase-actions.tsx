@@ -121,23 +121,14 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         },
         quantity,
       );
-      // Resolve best origin element: prefer visible gallery photo, fallback to add-to-cart button
-      const galleryImg = document.querySelector<HTMLElement>('[data-product-image="true"]');
-      let sourceEl: HTMLElement = addButtonRef.current!;
+      // Anchor the flight to the control that was activated; the thumbnail can still use the product image.
+      const sourceEl = addButtonRef.current;
       let activeImageSrc =
         (product as { imageUrl?: string; thumbnailUrl?: string }).imageUrl ||
         (product as { imageUrl?: string; thumbnailUrl?: string }).thumbnailUrl;
 
+      const galleryImg = document.querySelector<HTMLElement>('[data-product-image="true"]');
       if (galleryImg) {
-        const rect = galleryImg.getBoundingClientRect();
-        if (
-          rect.top >= -50 &&
-          rect.bottom <= window.innerHeight + 50 &&
-          rect.width > 0 &&
-          rect.height > 0
-        ) {
-          sourceEl = galleryImg;
-        }
         const imgTag = galleryImg.querySelector<HTMLImageElement>('img');
         if (imgTag?.currentSrc || imgTag?.src) {
           activeImageSrc = imgTag.currentSrc || imgTag.src;
