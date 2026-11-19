@@ -96,11 +96,7 @@ export function CheckoutCouponSection({
         >
           <Sparkles className="w-3 h-3" />
           <span>Ưu đãi hiện có</span>
-          {showPromotions ? (
-            <ChevronUp className="w-3 h-3" />
-          ) : (
-            <ChevronDown className="w-3 h-3" />
-          )}
+          {showPromotions ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
       </div>
 
@@ -151,20 +147,16 @@ export function CheckoutCouponSection({
                 placeholder="Nhập mã ưu đãi..."
                 aria-label="Nhập mã giảm giá"
                 aria-describedby={quoteError ? 'coupon-error-msg' : undefined}
-                className="w-full px-3 py-2 text-xs font-mono uppercase tracking-wider rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:opacity-50"
+                className="w-full px-3 py-2 text-xs font-mono min-h-10 uppercase tracking-wider rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 disabled:opacity-50"
               />
             </div>
 
             <button
               type="submit"
               disabled={!inputCode.trim() || isQuoting || disabled}
-              className="inline-flex min-h-[38px] items-center justify-center px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 dark:bg-brand-500 dark:hover:bg-brand-600 shadow-2xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              className="inline-flex min-h-10 items-center justify-center px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 dark:bg-brand-500 dark:hover:bg-brand-600 shadow-2xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
-              {isQuoting ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <span>Áp dụng</span>
-              )}
+              {isQuoting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Áp dụng</span>}
             </button>
           </div>
 
@@ -188,9 +180,7 @@ export function CheckoutCouponSection({
         <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 text-xs">
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             <span>Danh sách ưu đãi công khai</span>
-            {publicPromotions.length > 0 && (
-              <span>{publicPromotions.length} mã khả dụng</span>
-            )}
+            {publicPromotions.length > 0 && <span>{publicPromotions.length} mã khả dụng</span>}
           </div>
 
           {isLoadingPromos ? (
