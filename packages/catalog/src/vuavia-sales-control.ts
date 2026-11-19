@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import type { SupplierSalesControlDto, VuaviaSalesApproval } from '@sumistore/contracts';
+import { isVuaviaSalesApproval, type SupplierSalesControlDto, type VuaviaSalesApproval } from '@sumistore/contracts';
 import { CatalogError } from './sync-types.js';
 import { SupplierReadError } from './canboso-read.js';
 import { VuaviaReadService } from './vuavia-read.js';
@@ -12,13 +12,6 @@ const eligible = `o.last_synced_at >= now()-interval '60 seconds'
   AND o.price_amount<=9007199254740991 AND o.price_currency IN ('VND','UNVERIFIED')
   AND o.stock_status='IN_STOCK' AND COALESCE(o.stock_count,0)>0
   AND o.store_product_id IS NOT NULL AND o.metadata->>'deliveryType' IN ('AUTO','MANUAL')`;
-const approvalSchema = z
-  .object({
-    currency: z.literal('VND'),
-    confirmedNonIdempotentPurchase: z.literal(true),
-    verificationReference: z.string().trim().min(10).max(500),
-  })
-  .strict();
 const walletSchema = z.object({
   money: z.object({ currency: z.literal('VND'), amount: z.string().regex(/^[1-9][0-9]*$/) }),
 });
@@ -91,7 +84,9 @@ export class VuaviaSalesControl {
     if (!this.runtimePurchaseEnabled)
       throw new CatalogError('VUAVIA_PURCHASE_RUNTIME_DISABLED', 409);
     if (!this.read.isConfigured) throw new CatalogError('VUAVIA_NOT_CONFIGURED', 503);
-    const parsed = approval === undefined ? undefined : approvalSchema.safeParse(approval);
+    const parsed = approval === undefined ? undefined : isVuaviaSalesApproval(approval)
+      ? { success: true as const, data: { ...approval, verificationReference: approval.verificationReference.trim() } }
+      : { success: false as const };
     if (parsed && !parsed.success) throw new CatalogError('VUAVIA_INVALID_APPROVAL', 400);
     const before = (await this.pool.query('SELECT * FROM vuavia_purchase_control WHERE singleton'))
       .rows[0];

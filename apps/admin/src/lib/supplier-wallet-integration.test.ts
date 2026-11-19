@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { CatalogWalletDto, CanbosoWalletSnapshot } from '@sumistore/contracts';
-import {
-  toSumiStoreWalletViewModel,
-  toCanbosoWalletViewModel,
-} from './supplier-wallet';
+import { toSumiStoreWalletViewModel, toCanbosoWalletViewModel } from './supplier-wallet';
 import { formatCurrencyVnd } from './formatters';
 import { createWalletReadGate } from './wallet-read';
 import { errorFromResponse } from './admin-feedback';
@@ -24,7 +21,7 @@ test('1. SumiStore: handles balance 0, low balance, and custom configured thresh
 
   const vm = toSumiStoreWalletViewModel(customThresholdDto);
   assert.equal(vm.isPrimaryZero, true);
-  assert.equal(vm.primaryAmountFormatted, formatCurrencyVnd(0));
+  assert.equal(vm.primaryAmountFormatted, '0 ₫');
   assert.equal(vm.statusLabel, 'Hết số dư');
   assert.equal(vm.statusTone, 'danger');
   assert.equal(vm.threshold?.thresholdVnd, 500000);
@@ -63,14 +60,14 @@ test('3. CanBoSo: handles primary balance only without breakdown as valid comple
     configured: true,
     data: {
       supplierId: 'canboso',
-      money: { amount: '125.75', currency: 'USD' },
+      money: { amount: '125.75', currency: 'VND' },
       updatedAt: '2026-11-16T14:55:00.000Z',
     },
   };
 
   const vm = toCanbosoWalletViewModel(primaryOnlySnapshot);
   assert.equal(vm.hasData, true);
-  assert.equal(vm.primaryAmountFormatted, '125,75 USD');
+  assert.equal(vm.primaryAmountFormatted, '125,75 ₫');
   assert.equal(vm.statusLabel, 'Hoạt động');
   assert.equal(vm.statusTone, 'success');
   assert.equal(vm.assets.length, 0); // No extra assets
@@ -87,23 +84,18 @@ test('4. Decimal string precision: preserves > 53-bit integers and 18 decimal pl
     configured: true,
     data: {
       supplierId: 'canboso',
-      money: { amount: '9007199254740993.123456789123456789', currency: 'SPECIAL_TOKEN' },
-      balanceVnd: '0',
+      money: { amount: '9007199254740993.123456789123456789', currency: 'VND' },
       usdtBalance: '0.000000000000000001',
       updatedAt: null,
     },
   };
 
   const vm = toCanbosoWalletViewModel(extremeSnapshot);
-  assert.equal(
-    vm.primaryAmountFormatted,
-    '9.007.199.254.740.993,123456789123456789 SPECIAL_TOKEN',
-  );
-  assert.equal(vm.assets[0].displayValue, '0 ₫');
-  assert.equal(vm.assets[1].displayValue, '0,000000000000000001 USDT');
+  assert.equal(vm.primaryAmountFormatted, '9.007.199.254.740.993,123456789123456789 ₫');
+  assert.deepEqual(vm.assets, []);
 });
 
-test('5. CanBoSo: primary 0 does NOT mark entire wallet empty when other assets have positive balance', () => {
+test('5. CanBoSo: explicit VND balance determines operational state', () => {
   const zeroPrimarySnapshot: CanbosoWalletSnapshot = {
     supplier_id: 'canboso',
     fetched_at: '2026-11-16T15:00:00.000Z',
@@ -121,11 +113,9 @@ test('5. CanBoSo: primary 0 does NOT mark entire wallet empty when other assets 
   };
 
   const vm = toCanbosoWalletViewModel(zeroPrimarySnapshot);
-  assert.equal(vm.isPrimaryZero, true);
-  assert.equal(vm.primaryAmountFormatted, '0 USD');
-  assert.equal(vm.assets.length, 2);
-  assert.equal(vm.assets[0].displayValue, '1.000.000 ₫');
-  assert.equal(vm.assets[1].displayValue, '50,25 USDT');
+  assert.equal(vm.isPrimaryZero, false);
+  assert.equal(vm.primaryAmountFormatted, '1.000.000 ₫');
+  assert.deepEqual(vm.assets, []);
 });
 
 test('6. Stale retention: failed refresh preserves last-known good snapshot and labels stale', () => {
@@ -151,7 +141,7 @@ test('6. Stale retention: failed refresh preserves last-known good snapshot and 
   );
 
   assert.equal(vmAfterFailedRefresh.hasData, true);
-  assert.equal(vmAfterFailedRefresh.primaryAmountFormatted, '500,00 USD');
+  assert.equal(vmAfterFailedRefresh.primaryAmountFormatted, '12.000.000 ₫');
   assert.equal(vmAfterFailedRefresh.isStale, true);
   assert.equal(vmAfterFailedRefresh.statusLabel, 'Dữ liệu cũ');
   assert.equal(vmAfterFailedRefresh.statusTone, 'warning');

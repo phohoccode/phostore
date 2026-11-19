@@ -129,13 +129,7 @@ export type CatalogReadSnapshot = {
   data: unknown;
 };
 export type CatalogSupplierSyncResult =
-  | { supplierId: 'sumistore'; mode: 'RUN'; id: string; status: 'RUNNING' }
-  | {
-      supplierId: 'canboso';
-      mode: 'SNAPSHOT';
-      snapshot: import('./supplier-wallet.js').CanbosoReadSnapshot<unknown>;
-    }
-  | { supplierId: 'vuavia'; mode: 'SNAPSHOT'; snapshot: import('./vuavia.js').VuaviaReadSnapshot }
+  | { supplierId: CatalogSupplierId; mode: 'RUN'; id: string; status: 'RUNNING' }
   | { supplierId: CatalogSupplierId; mode: 'SNAPSHOT'; snapshot: CatalogReadSnapshot };
 export type CatalogWalletDto = {
   configured?: boolean;

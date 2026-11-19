@@ -7,12 +7,9 @@ import {
   AdminServerAuthError,
   AdminSessionSecurityError,
 } from '@sumistore/admin-server';
-import type { CatalogSyncInput, CatalogProductPatch } from '@/lib/admin-data-provider';
 import {
   type AdminSettingsPatch,
   type RefundAdminActionInput,
-  isSupplierId,
-  type CatalogSupplierId,
 } from '@sumistore/contracts';
 import {
   authenticateAndEstablishSession,
@@ -23,11 +20,14 @@ import {
   getSessionCsrfToken,
 } from '@/lib/server/session';
 import { getAuthenticatedServerClient } from '@/lib/server/client';
+import {
+  dispatchCatalogSupplierPost,
+  catalogProductPatch,
+  websiteImageMutation,
+} from '@/lib/server/admin-bff-catalog-mutation';
 import { dispatchAdminReadRoute } from '@/lib/server/admin-bff-read-handler';
 import {
   bodyTooLarge,
-  ADMIN_BFF_IMAGE_MAX_BODY_BYTES,
-  readBoundedAdminImage,
   getExpectedOrigin,
   hasBrowserAuthorization,
   invalidAdminPath,
@@ -286,24 +286,12 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
     });
 
     const { client, session } = await getAuthenticatedServerClient(request, requestId);
+    const domain = await dispatchCatalogSupplierPost({
+      request, path, key, requestId, client, session,
+      errorResponse, successResponse, invalidatePublicCatalogCache,
+    });
+    if (domain) return domain;
 
-    if (path[0] === 'suppliers' && path[1] === 'vuavia') {
-      if (request.method !== 'POST' || request.nextUrl.searchParams.size)
-        return errorResponse(400, 'INVALID_INPUT', requestId);
-      if (bodyTooLarge(request)) return errorResponse(413, 'BODY_TOO_LARGE', requestId);
-      if (key === 'suppliers/vuavia/refresh') {
-        const body = await request.json();
-        if (!body || Object.keys(body).some(name => name !== 'endpoint') || !['products', 'balance', 'orders'].includes(body.endpoint))
-          return errorResponse(400, 'INVALID_INPUT', requestId);
-        return successResponse(await client.refreshVuavia(body.endpoint), requestId);
-      }
-      if (path.length === 5 && path[2] === 'reconciliation' && path[4] === 'reference') {
-        if (session.role !== 'OWNER') return errorResponse(403, 'OWNER_REQUIRED', requestId);
-        if (!uuidPattern.test(path[3]!)) return errorResponse(400, 'INVALID_ID', requestId);
-        return successResponse(await client.bindVuaviaReference(path[3]!, await request.json()), requestId);
-      }
-      return errorResponse(404, 'ROUTE_NOT_FOUND', requestId);
-    }
 
     if (
       path[0] === 'discount-codes' &&
@@ -357,91 +345,6 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       );
     }
 
-    if (
-      path[0] === 'catalog' &&
-      path[1] === 'suppliers' &&
-      path.length === 4 &&
-      path[3] === 'sync'
-    ) {
-      // Shape check only; the API enforces registry membership fail-closed.
-      if (!isSupplierId(path[2])) return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
-      if (!(request.headers.get('content-type') || '').includes('application/json'))
-        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
-      const body = await request.json().catch(() => null);
-      if (
-        !body ||
-        typeof body !== 'object' ||
-        Array.isArray(body) ||
-        Object.keys(body).length ||
-        request.nextUrl.searchParams.size
-      )
-        return errorResponse(400, 'INVALID_BODY', requestId);
-      const result = await client.syncCatalogSupplier(path[2] as CatalogSupplierId);
-      invalidatePublicCatalogCache();
-      return successResponse(result, requestId);
-    }
-    if (
-      path[0] === 'catalog' &&
-      path[1] === 'suppliers' &&
-      isSupplierId(path[2]) &&
-      path.length === 4 &&
-      path[3] === 'sales'
-    ) {
-      if (!(request.headers.get('content-type') || '').includes('application/json'))
-        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
-      if (bodyTooLarge(request)) return errorResponse(413, 'BODY_TOO_LARGE', requestId);
-      const body = await request.json().catch(() => null);
-      if (
-        !body ||
-        typeof body !== 'object' ||
-        Array.isArray(body) ||
-        !('action' in body) ||
-        !['enable', 'disable'].includes((body as { action?: unknown }).action as string) ||
-        request.nextUrl.searchParams.size
-      )
-        return errorResponse(400, 'INVALID_SALES_ACTION', requestId);
-      const action = (body as {action:'enable'|'disable'}).action;
-      let approval: import('@sumistore/contracts').SupplierApproval | undefined;
-      if (path[2] === 'vuavia') {
-        if (action === 'enable' && session.role !== 'OWNER') return errorResponse(403,'OWNER_REQUIRED',requestId);
-        if (Object.keys(body).some(key => !['action','approval'].includes(key))) return errorResponse(400,'INVALID_SALES_ACTION',requestId);
-        if ('approval' in body) {
-          const candidate = body.approval;
-          if (action !== 'enable' || !candidate || typeof candidate !== 'object' || Array.isArray(candidate) ||
-            Object.keys(candidate).some(key => !['currency','confirmedNonIdempotentPurchase','verificationReference'].includes(key)) ||
-            candidate.currency !== 'VND' || candidate.confirmedNonIdempotentPurchase !== true ||
-            typeof candidate.verificationReference !== 'string' || candidate.verificationReference.trim().length<10 || candidate.verificationReference.trim().length>500)
-            return errorResponse(400,'VUAVIA_INVALID_APPROVAL',requestId);
-          approval = candidate;
-        }
-      }
-      const result = await client.setSupplierSalesEnabled(
-        path[2],
-        action === 'enable',
-        approval,
-      );
-      invalidatePublicCatalogCache();
-      return successResponse(result, requestId);
-    }
-    // POST /catalog/sync-runs
-    if (key === 'supplier/wallet/refresh') {
-      return successResponse(await client.refreshWallet(), requestId);
-    }
-    if (key === 'suppliers/canboso/refresh') {
-      const contentType = request.headers.get('content-type') || '';
-      if (!contentType.includes('application/json'))
-        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
-      const body = await request.json().catch(() => null);
-      if (!body || typeof body !== 'object' || !('endpoint' in body)) {
-        return errorResponse(400, 'INVALID_BODY', requestId);
-      }
-      const endpoint = (body as { endpoint: string }).endpoint;
-      if (!['products', 'balance', 'orders'].includes(endpoint)) {
-        return errorResponse(400, 'INVALID_ENDPOINT', requestId);
-      }
-      const data = await client.refreshCanboso(endpoint as 'products' | 'balance' | 'orders');
-      return successResponse(data, requestId);
-    }
     if (['bot-content/reset', 'bot-content/preview', 'bot-commands/sync'].includes(key)) {
       if (!(request.headers.get('content-type') || '').includes('application/json'))
         return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
@@ -452,23 +355,6 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
           : key === 'bot-content/preview'
             ? await client.previewBotContent(body)
             : await client.syncBotCommands(body);
-      return successResponse(data, requestId);
-    }
-    if (key === 'catalog/sync-runs') {
-      const contentType = request.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
-      }
-
-      const body = (await request.json().catch(() => ({}))) as CatalogSyncInput;
-      if (!body || typeof body !== 'object' || !('kind' in body)) {
-        return errorResponse(400, 'INVALID_SYNC_INPUT', requestId);
-      }
-      const data = await client.startCatalogSync(body);
-      // The sync runs asynchronously, but invalidating now prevents an old
-      // Next data snapshot from surviving the admin action. Public reads are
-      // no-store as a second line of defence while the run is in progress.
-      invalidatePublicCatalogCache();
       return successResponse(data, requestId);
     }
     // POST /fulfillment/:id/manual-review or /fulfillment/:id/retry-delivery (P15)
@@ -696,148 +582,24 @@ export async function PATCH(request: NextRequest, { params }: { params: { path: 
     }
   }
 
-  // PATCH /catalog/products/:id
-  if (path[0] === 'catalog' && path[1] === 'products' && path.length === 3) {
-    const id = path[2];
-    if (!uuidPattern.test(id)) return errorResponse(400, 'INVALID_PRODUCT_ID', requestId);
-
-    try {
-      const manager = getAdminSessionManager();
-      const cookieHeader = extractCookieHeader(request);
-      const csrfToken = request.headers.get('x-csrf-token');
-      const origin = request.headers.get('origin');
-      const expectedOrigin = getExpectedOrigin(request);
-
-      await manager.protectMutation({
-        cookieHeader,
-        csrfToken,
-        origin,
-        expectedOrigin,
-        method: 'PATCH',
-      });
-
-      const contentType = request.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
-      }
-
-      const body = (await request.json().catch(() => ({}))) as CatalogProductPatch;
-      if (!body || typeof body.version !== 'number' || body.version < 1) {
-        return errorResponse(400, 'INVALID_PRODUCT_PATCH_VERSION', requestId);
-      }
-
-      const { client, session } = await getAuthenticatedServerClient(request, requestId);
-      const data = await client.updateCatalogProduct(id, body);
-      invalidatePublicCatalogCache();
-      return successResponse(data, requestId);
-    } catch (err: unknown) {
-      if (
-        err instanceof AdminServerAuthError ||
-        (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))
-      ) {
-        return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
-      }
-      if (err instanceof AdminSessionSecurityError) {
-        return errorResponse(403, err.code, requestId);
-      }
-      if (err instanceof AdminServerApiError) {
-        return errorResponse(err.statusCode, err.code, requestId, {
-          reasonCodes: err.code === 'PUBLISH_VALIDATION_FAILED' ? err.reasonCodes : undefined,
-          retryAfterSeconds: err.retryAfterSeconds,
-        });
-      }
-      return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
-    }
-  }
+  if (path[0] === 'catalog')
+    return catalogProductPatch(request, path, requestId, {
+      errorResponse, successResponse, invalidatePublicCatalogCache,
+    });
 
   return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
-}
-
-async function websiteImageMutation(
-  request: NextRequest,
-  params: { path: string[] },
-  method: 'PUT' | 'DELETE',
-) {
-  const requestId = randomUUID();
-  const path = params.path;
-  if (hasBrowserAuthorization(request))
-    return errorResponse(400, 'BROWSER_AUTHORIZATION_PROHIBITED', requestId);
-  if (invalidAdminPath(path)) return errorResponse(400, 'INVALID_PATH_TRAVERSAL', requestId);
-  if (
-    path.length !== 4 ||
-    path[0] !== 'catalog' ||
-    path[1] !== 'products' ||
-    path[3] !== 'website-image' ||
-    !uuidPattern.test(path[2]!)
-  )
-    return errorResponse(404, 'ADMIN_ROUTE_NOT_FOUND', requestId);
-  if (bodyTooLarge(request, ADMIN_BFF_IMAGE_MAX_BODY_BYTES))
-    return errorResponse(413, 'PRODUCT_IMAGE_TOO_LARGE', requestId);
-  if (!validateExactOrigin(request)) return errorResponse(403, 'ORIGIN_INVALID', requestId);
-  try {
-    const manager = getAdminSessionManager();
-    await manager.protectMutation({
-      cookieHeader: extractCookieHeader(request),
-      csrfToken: request.headers.get('x-csrf-token'),
-      origin: request.headers.get('origin'),
-      expectedOrigin: getExpectedOrigin(request),
-      method,
-    });
-    const { client } = await getAuthenticatedServerClient(request, requestId);
-    const version = request.headers.get('if-match');
-    if (
-      !version ||
-      !/^"[1-9][0-9]{0,9}"$/.test(version) ||
-      Number(version.slice(1, -1)) > 2147483646
-    )
-      return errorResponse(400, 'PRODUCT_IMAGE_VERSION_REQUIRED', requestId);
-    let data;
-    if (method === 'PUT') {
-      const contentType = request.headers.get('content-type') || '';
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType))
-        return errorResponse(415, 'PRODUCT_IMAGE_INVALID_TYPE', requestId);
-      const bytes = await readBoundedAdminImage(request);
-      if (!bytes.length) return errorResponse(400, 'PRODUCT_IMAGE_INVALID', requestId);
-      data = await client.uploadCatalogProductImage(
-        path[2]!,
-        Number(version.slice(1, -1)),
-        bytes,
-        contentType,
-      );
-    } else {
-      const body = await readBoundedAdminImage(request, 0);
-      if (body.length) return errorResponse(400, 'PRODUCT_IMAGE_BODY_PROHIBITED', requestId);
-      data = await client.removeCatalogProductImage(path[2]!, Number(version.slice(1, -1)));
-    }
-    invalidatePublicCatalogCache();
-    return successResponse(data, requestId);
-  } catch (err: unknown) {
-    if (err instanceof Error && err.message === 'PRODUCT_IMAGE_TOO_LARGE')
-      return errorResponse(
-        method === 'PUT' ? 413 : 400,
-        method === 'PUT' ? 'PRODUCT_IMAGE_TOO_LARGE' : 'PRODUCT_IMAGE_BODY_PROHIBITED',
-        requestId,
-      );
-    if (
-      err instanceof AdminServerAuthError ||
-      (err instanceof AdminSessionSecurityError && err.code.startsWith('SESSION_'))
-    )
-      return errorResponse(401, 'ADMIN_AUTH_REQUIRED', requestId);
-    if (err instanceof AdminSessionSecurityError) return errorResponse(403, err.code, requestId);
-    if (err instanceof AdminServerApiError)
-      return errorResponse(err.statusCode, err.code, requestId, {
-        retryAfterSeconds: err.retryAfterSeconds,
-      });
-    return errorResponse(503, 'ADMIN_GATEWAY_ERROR', requestId);
-  }
 }
 
 export function PUT(request: NextRequest, context: { params: { path: string[] } }) {
   if (context.params.path[0] === 'discount-codes' && context.params.path.length === 2)
     return POST(request, context);
-  return websiteImageMutation(request, context.params, 'PUT');
+  return websiteImageMutation(request, context.params, 'PUT', {
+    errorResponse, successResponse, invalidatePublicCatalogCache,
+  });
 }
 
 export function DELETE(request: NextRequest, context: { params: { path: string[] } }) {
-  return websiteImageMutation(request, context.params, 'DELETE');
+  return websiteImageMutation(request, context.params, 'DELETE', {
+    errorResponse, successResponse, invalidatePublicCatalogCache,
+  });
 }

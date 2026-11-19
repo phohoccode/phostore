@@ -1,18 +1,20 @@
-import type { CatalogWalletDto, CanbosoWalletSnapshot, VuaviaReadSnapshot } from '@sumistore/contracts';
+import type {
+  CatalogWalletDto,
+  CanbosoWalletSnapshot,
+  VuaviaReadSnapshot,
+} from '@sumistore/contracts';
 import type { AdminWalletInfo } from '@/types/dashboard-view';
 import { friendlyError } from './admin-feedback';
 import { formatCurrencyVnd, formatDateTimeVi } from './formatters';
-import { formatDecimalAmount, formatCurrencyDecimal } from './decimal-formatter';
+import { formatCurrencyDecimal } from './decimal-formatter';
 
 export type SupplierWalletStatusTone = 'success' | 'warning' | 'danger' | 'neutral';
-
 export interface SupplierWalletAssetItem {
   key: string;
   label: string;
   displayValue: string;
   subLabel?: string;
 }
-
 export interface SupplierWalletThresholdInfo {
   thresholdVnd?: number;
   thresholdAmount?: number | string;
@@ -21,13 +23,11 @@ export interface SupplierWalletThresholdInfo {
   isBelowThreshold: boolean;
   explanation?: string;
 }
-
-export interface CanbosoWalletOptions {
-  thresholdVnd?: number;
-  thresholdUsdt?: number;
-  thresholdUsd?: number;
+export interface SupplierWalletOptions {
+  thresholdVnd?: number | null;
 }
-
+/** @deprecated Operational policy is VND only. */
+export type CanbosoWalletOptions = SupplierWalletOptions;
 export interface SupplierWalletViewModel {
   supplierId: 'sumistore' | 'canboso' | 'vuavia' | string;
   supplierName: string;
@@ -48,11 +48,7 @@ export interface SupplierWalletViewModel {
   supplierUpdatedAtFormatted: string | null;
   threshold: SupplierWalletThresholdInfo | null;
   assets: SupplierWalletAssetItem[];
-  usdRateInfo: {
-    rateFormatted: string;
-    label: string;
-    sourceNote: string;
-  } | null;
+  usdRateInfo: { rateFormatted: string; label: string; sourceNote: string } | null;
   errorCode: string | null;
   errorMessage: string | null;
   isAuthError: boolean;
@@ -62,10 +58,6 @@ export interface SupplierWalletViewModel {
   externalUrlLabel: string | null;
   disclaimer: string;
 }
-
-/**
- * Legacy projection maintained for backwards compatibility with existing consumers.
- */
 export function supplierWalletView(dto: CatalogWalletDto): AdminWalletInfo {
   return {
     supplierBalanceVnd: dto.supplierBalanceVnd,
@@ -88,677 +80,222 @@ export function supplierWalletView(dto: CatalogWalletDto): AdminWalletInfo {
     recentTransactions: [],
   };
 }
-
-/**
- * Normalized ViewModel for SumiStore Wallet.
- * Respects backend policy threshold, never hardcodes 100k, and supports null/stale retention.
- */
+export function walletThresholdVnd(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+function vndAmount(value: unknown): string | null {
+  if (typeof value === 'number' && (!Number.isSafeInteger(value) || value < 0)) return null;
+  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  const amount = String(value).trim();
+  return amount.length <= 128 && /^\d+(?:\.\d+)?$/.test(amount) ? amount : null;
+}
+type OperationalWallet = {
+  supplierId: string;
+  supplierName: string;
+  configured: boolean;
+  amount: unknown;
+  thresholdVnd?: number | null;
+  freshness: 'FRESH' | 'STALE' | 'UNKNOWN';
+  pending: boolean;
+  errorCode: string | null;
+  errorNote?: string | null;
+  authCodes: readonly string[];
+  rateCodes: readonly string[];
+  missingCode?: string;
+  fetchedAt?: string | null;
+  lastAttemptAt?: string | null;
+  updatedAt?: string | null;
+  refreshAvailableAt?: string | null;
+  externalUrl?: string | null;
+};
+/** Normalize first; all supplier states and thresholds use VND without FX conversions. */
+function operationalWallet(input: OperationalWallet): SupplierWalletViewModel {
+  const amount = input.configured ? vndAmount(input.amount) : null;
+  const hasData = amount !== null;
+  const zero = amount !== null && /^0+(?:\.0+)?$/.test(amount);
+  const thresholdVnd = walletThresholdVnd(input.thresholdVnd);
+  const below =
+    amount !== null &&
+    thresholdVnd !== null &&
+    BigInt(amount.split('.')[0]!) < BigInt(thresholdVnd);
+  const isAuthError = input.configured && input.authCodes.includes(input.errorCode ?? '');
+  const isRateLimited = input.configured && input.rateCodes.includes(input.errorCode ?? '');
+  const missing = input.errorCode === input.missingCode && !!input.missingCode;
+  const errorMessage = !input.configured
+    ? `Chưa cấu hình API Key ${input.supplierName} trên máy chủ.`
+    : isAuthError
+      ? 'Lỗi xác thực API Key đối tác trên máy chủ.'
+      : isRateLimited
+        ? 'Đối tác đang giới hạn tần suất. Hãy chờ rồi kiểm tra lại.'
+        : input.errorNote ||
+          (missing
+            ? null
+            : input.errorCode
+              ? friendlyError({ code: input.errorCode, statusCode: 502 })
+              : null);
+  const isStale =
+    input.configured &&
+    (input.freshness === 'STALE' || isAuthError || isRateLimited || (hasData && !!errorMessage));
+  let statusLabel: string;
+  let statusTone: SupplierWalletStatusTone;
+  if (!input.configured) {
+    statusLabel = 'Chưa cấu hình';
+    statusTone = 'neutral';
+  } else if (isAuthError) {
+    statusLabel = 'Lỗi xác thực';
+    statusTone = 'danger';
+  } else if (isRateLimited) {
+    statusLabel = 'Giới hạn tần suất';
+    statusTone = 'warning';
+  } else if (hasData && (errorMessage || isStale)) {
+    statusLabel = 'Dữ liệu cũ';
+    statusTone = 'warning';
+  } else if (errorMessage) {
+    statusLabel = 'Lỗi kết nối';
+    statusTone = 'danger';
+  } else if (!hasData) {
+    statusLabel = input.pending
+      ? 'Đang kiểm tra...'
+      : missing
+        ? 'Chưa có bản ghi'
+        : 'Chưa có số dư VND';
+    statusTone = 'neutral';
+  } else if (zero) {
+    statusLabel = 'Hết số dư';
+    statusTone = 'danger';
+  } else if (below) {
+    statusLabel = 'Sắp hết tiền';
+    statusTone = 'warning';
+  } else if (input.freshness !== 'FRESH') {
+    statusLabel = 'Chưa xác minh';
+    statusTone = 'neutral';
+  } else {
+    statusLabel = 'Hoạt động';
+    statusTone = 'success';
+  }
+  return {
+    supplierId: input.supplierId,
+    supplierName: input.supplierName,
+    supplierTitle: input.supplierName,
+    configured: input.configured,
+    hasData,
+    statusLabel,
+    statusTone,
+    statusDescription: errorMessage ?? undefined,
+    isStale,
+    primaryAmountFormatted: formatCurrencyDecimal(amount, 'VND'),
+    primaryAmountLabel: 'Số dư khả dụng',
+    primaryCurrency: 'VND',
+    isPrimaryZero: zero,
+    fetchedAtFormatted: input.fetchedAt ? formatDateTimeVi(input.fetchedAt) : null,
+    lastAttemptAtFormatted: input.lastAttemptAt ? formatDateTimeVi(input.lastAttemptAt) : null,
+    supplierUpdatedAtFormatted: input.updatedAt ? formatDateTimeVi(input.updatedAt) : null,
+    threshold:
+      thresholdVnd === null
+        ? null
+        : {
+            thresholdVnd,
+            thresholdCurrency: 'VND',
+            formattedThreshold: formatCurrencyVnd(thresholdVnd),
+            isBelowThreshold: below,
+          },
+    assets: [],
+    usdRateInfo: null,
+    errorCode: input.errorCode,
+    errorMessage,
+    isAuthError,
+    isRateLimited,
+    refreshAvailableAt: input.refreshAvailableAt ?? null,
+    externalUrl: input.externalUrl ?? null,
+    externalUrlLabel: input.externalUrl ? 'Nạp tiền đối tác' : null,
+    disclaimer: `Số dư ví ${input.supplierName} dùng đơn vị VND. Hiển thị số dư không thay đổi trạng thái bán hàng.`,
+  };
+}
 export function toSumiStoreWalletViewModel(
   dto: CatalogWalletDto | null,
   errorNote?: string | null,
 ): SupplierWalletViewModel {
-  const disclaimer =
-    'Số dư ví SumiStore được PhoStore sử dụng để tự động mua tài khoản số khi có đơn hàng từ Website hoặc Telegram Bot.';
-
-  if (!dto) {
-    return {
-      supplierId: 'sumistore',
-      supplierName: 'SumiStore',
-      supplierTitle: 'SumiStore',
-      configured: true,
-      hasData: false,
-      statusLabel: errorNote ? 'Lỗi kết nối' : 'Đang kiểm tra...',
-      statusTone: errorNote ? 'danger' : 'neutral',
-      statusDescription: errorNote ?? undefined,
-      isStale: false,
-      primaryAmountFormatted: null,
-      primaryAmountLabel: 'Số dư khả dụng',
-      isPrimaryZero: false,
-      fetchedAtFormatted: null,
-      lastAttemptAtFormatted: null,
-      supplierUpdatedAtFormatted: null,
-      threshold: null,
-      assets: [],
-      usdRateInfo: null,
-      errorCode: null,
-      errorMessage: errorNote ?? null,
-      isAuthError: false,
-      isRateLimited: false,
-      refreshAvailableAt: null,
-      externalUrl: 'https://sumistore.me',
-      externalUrlLabel: 'Nạp tiền đối tác',
-      disclaimer,
-    };
-  }
-
-  const isConfigured = dto.configured !== false;
-  if (!isConfigured) {
-    return {
-      supplierId: 'sumistore',
-      supplierName: 'SumiStore',
-      supplierTitle: 'SumiStore',
-      configured: false,
-      hasData: false,
-      statusLabel: 'Chưa cấu hình',
-      statusTone: 'neutral',
-      statusDescription: 'Chưa cấu hình thông tin xác thực SumiStore trên máy chủ',
-      isStale: false,
-      primaryAmountFormatted: null,
-      primaryAmountLabel: 'Số dư khả dụng',
-      isPrimaryZero: false,
-      fetchedAtFormatted: null,
-      lastAttemptAtFormatted: dto.lastAttemptAt ? formatDateTimeVi(dto.lastAttemptAt) : null,
-      supplierUpdatedAtFormatted: null,
-      threshold: null,
-      assets: [],
-      usdRateInfo: null,
-      errorCode: dto.lastErrorCode,
-      errorMessage: 'Chưa cấu hình API Key SumiStore trên máy chủ.',
-      isAuthError: false,
-      isRateLimited: false,
-      refreshAvailableAt: dto.refreshAvailableAt ?? null,
-      externalUrl: 'https://sumistore.me',
-      externalUrlLabel: 'Nạp tiền đối tác',
-      disclaimer,
-    };
-  }
-
-  const hasData = dto.supplierBalanceVnd !== null;
-  const isPrimaryZero = dto.supplierBalanceVnd === 0;
-  const thresholdVnd = dto.lowBalanceThresholdVnd;
-  const isBelowThreshold =
-    hasData &&
-    (dto.isLowBalance === true || (thresholdVnd > 0 && dto.supplierBalanceVnd! < thresholdVnd));
-
-  const effectiveError =
-    errorNote || (dto.lastErrorCode ? friendlyError({ code: dto.lastErrorCode, statusCode: 502 }) : null);
-
-  let statusLabel: string;
-  let statusTone: SupplierWalletStatusTone;
-  let isStale = false;
-
-  if (effectiveError) {
-    if (hasData) {
-      statusLabel = 'Dữ liệu cũ';
-      statusTone = 'warning';
-      isStale = true;
-    } else {
-      statusLabel = 'Lỗi kết nối';
-      statusTone = 'danger';
-    }
-  } else if (!hasData) {
-    statusLabel = 'Chưa có bản ghi';
-    statusTone = 'neutral';
-  } else if (isPrimaryZero) {
-    statusLabel = 'Hết số dư';
-    statusTone = 'danger';
-  } else if (isBelowThreshold) {
-    statusLabel = 'Sắp hết tiền';
-    statusTone = 'warning';
-  } else if (dto.freshness === 'FRESH') {
-    statusLabel = 'Hoạt động';
-    statusTone = 'success';
-  } else if (dto.freshness === 'STALE') {
-    statusLabel = 'Dữ liệu cũ';
-    statusTone = 'warning';
-    isStale = true;
-  } else {
-    statusLabel = 'Chưa xác minh';
-    statusTone = 'neutral';
-  }
-
-  const primaryAmountLabel = 'Số dư khả dụng';
-
-  return {
+  return operationalWallet({
     supplierId: 'sumistore',
     supplierName: 'SumiStore',
-    supplierTitle: 'SumiStore',
-    configured: true,
-    hasData,
-    statusLabel,
-    statusTone,
-    statusDescription: effectiveError ?? undefined,
-    isStale,
-    primaryAmountFormatted: hasData ? formatCurrencyVnd(dto.supplierBalanceVnd) : null,
-    primaryAmountLabel,
-    primaryCurrency: 'VND',
-    isPrimaryZero,
-    fetchedAtFormatted: dto.supplierBalanceCheckedAt ? formatDateTimeVi(dto.supplierBalanceCheckedAt) : null,
-    lastAttemptAtFormatted: dto.lastAttemptAt ? formatDateTimeVi(dto.lastAttemptAt) : null,
-    supplierUpdatedAtFormatted: null,
-    threshold: {
-      thresholdVnd,
-      formattedThreshold: formatCurrencyVnd(thresholdVnd),
-      isBelowThreshold,
-      explanation: isBelowThreshold
-        ? `Dưới ngưỡng an toàn ${formatCurrencyVnd(thresholdVnd)}`
-        : `Ngưỡng cảnh báo: ${formatCurrencyVnd(thresholdVnd)}`,
-    },
-    assets: [],
-    usdRateInfo: null,
-    errorCode: dto.lastErrorCode,
-    errorMessage: effectiveError,
-    isAuthError: dto.lastErrorCode === 'SUPPLIER_UNAUTHORIZED' || dto.lastErrorCode === 'SUPPLIER_HTTP_403',
-    isRateLimited: dto.lastErrorCode === 'WALLET_REFRESH_RATE_LIMITED' || dto.lastErrorCode === 'SUPPLIER_HTTP_429',
-    refreshAvailableAt: dto.refreshAvailableAt ?? null,
+    configured: dto?.configured !== false,
+    amount: dto?.supplierBalanceVnd,
+    thresholdVnd: dto?.lowBalanceThresholdVnd,
+    freshness: dto?.freshness ?? 'UNKNOWN',
+    pending: !dto,
+    errorCode: dto?.lastErrorCode ?? null,
+    errorNote,
+    authCodes: ['SUPPLIER_UNAUTHORIZED', 'SUPPLIER_HTTP_403'],
+    rateCodes: ['WALLET_REFRESH_RATE_LIMITED', 'SUPPLIER_HTTP_429'],
+    fetchedAt: dto?.supplierBalanceCheckedAt,
+    lastAttemptAt: dto?.lastAttemptAt,
+    refreshAvailableAt: dto?.refreshAvailableAt,
     externalUrl: 'https://sumistore.me',
-    externalUrlLabel: 'Nạp tiền đối tác',
-    disclaimer,
-  };
+  });
 }
-
-/**
- * Normalized ViewModel for CanBoSo Wallet.
- * Preserves extreme decimal string precision, handles multi-asset breakdown,
- * separates supplier 503 auth errors, and enforces NO synthetic conversions.
- */
 export function toCanbosoWalletViewModel(
   snapshot: CanbosoWalletSnapshot | null,
   errorNote?: string | null,
-  options?: CanbosoWalletOptions,
+  options?: SupplierWalletOptions,
 ): SupplierWalletViewModel {
-  const disclaimer =
-    'Số dư ví CanBoSo được PhoStore sử dụng để điều phối đơn hàng tự động từ Website và Telegram Bot.';
-
-  if (!snapshot) {
-    return {
-      supplierId: 'canboso',
-      supplierName: 'CanBoSo',
-      supplierSubtitle: 'Buyer API 2.2.0',
-      supplierTitle: 'CanBoSo',
-      configured: true,
-      hasData: false,
-      statusLabel: errorNote ? 'Lỗi kết nối' : 'Đang kiểm tra...',
-      statusTone: errorNote ? 'danger' : 'neutral',
-      statusDescription: errorNote ?? undefined,
-      isStale: false,
-      primaryAmountFormatted: null,
-      primaryAmountLabel: 'Số dư khả dụng',
-      isPrimaryZero: false,
-      fetchedAtFormatted: null,
-      lastAttemptAtFormatted: null,
-      supplierUpdatedAtFormatted: null,
-      threshold: null,
-      assets: [],
-      usdRateInfo: null,
-      errorCode: null,
-      errorMessage: errorNote ?? null,
-      isAuthError: false,
-      isRateLimited: false,
-      refreshAvailableAt: null,
-      externalUrl: null,
-      externalUrlLabel: null,
-      disclaimer,
-    };
-  }
-
-  const isConfigured = snapshot.configured !== false && snapshot.error_code !== 'CANBOSO_NOT_CONFIGURED';
-  if (!isConfigured) {
-    return {
-      supplierId: 'canboso',
-      supplierName: 'CanBoSo',
-      supplierSubtitle: 'Buyer API 2.2.0',
-      supplierTitle: 'CanBoSo',
-      configured: false,
-      hasData: false,
-      statusLabel: 'Chưa cấu hình',
-      statusTone: 'neutral',
-      statusDescription: 'Chưa cấu hình API Key đối tác CanBoSo trên máy chủ',
-      isStale: false,
-      primaryAmountFormatted: null,
-      primaryAmountLabel: 'Số dư khả dụng',
-      isPrimaryZero: false,
-      fetchedAtFormatted: null,
-      lastAttemptAtFormatted: snapshot.last_attempt_at ? formatDateTimeVi(snapshot.last_attempt_at) : null,
-      supplierUpdatedAtFormatted: null,
-      threshold: null,
-      assets: [],
-      usdRateInfo: null,
-      errorCode: snapshot.error_code,
-      errorMessage: 'Chưa cấu hình API Key đối tác CanBoSo trên máy chủ (`CANBOSO_API_KEY`).',
-      isAuthError: false,
-      isRateLimited: false,
-      refreshAvailableAt: snapshot.refresh_available_at ?? null,
-      externalUrl: null,
-      externalUrlLabel: null,
-      disclaimer,
-    };
-  }
-
-  const hasData = snapshot.data !== null && Boolean(snapshot.data.money?.amount);
-  const data = snapshot.data;
-
-  // Handle supplier auth errors (HTTP 503)
-  const isAuthError =
-    snapshot.error_code === 'CANBOSO_AUTH_FAILED' || snapshot.error_code === 'CANBOSO_FORBIDDEN';
-  const isRateLimited =
-    snapshot.error_code === 'CANBOSO_RATE_LIMITED' ||
-    snapshot.error_code === 'CANBOSO_REFRESH_COOLDOWN';
-
-  let effectiveError: string | null = null;
-  if (isAuthError) {
-    effectiveError =
-      'Lỗi xác thực API Key trên máy chủ (HTTP 503). Cần kiểm tra cấu hình máy chủ và khởi động lại runtime.';
-  } else if (isRateLimited) {
-    effectiveError =
-      'CanBoSo đang giới hạn tần suất (429). Hệ thống tự động chờ cooldown.';
-  } else if (snapshot.error_code === 'CANBOSO_SNAPSHOT_NOT_AVAILABLE') {
-    effectiveError = 'Chưa có snapshot số dư. Nhấn kiểm tra để đồng bộ lần đầu.';
-  } else if (snapshot.error_code) {
-    effectiveError = friendlyError({ code: snapshot.error_code, statusCode: 503 });
-  } else if (errorNote) {
-    effectiveError = errorNote;
-  }
-
-  // Format primary balance decimal string with complete precision
-  let primaryAmountFormatted: string | null = null;
-  let isPrimaryZero = false;
-  if (hasData && data?.money) {
-    primaryAmountFormatted = formatCurrencyDecimal(data.money.amount, data.money.currency);
-    isPrimaryZero = data.money.amount === '0' || data.money.amount === '0.0';
-  }
-
-  // Extract optional multi-asset breakdown (ONLY if present in snapshot!)
-  const assets: SupplierWalletAssetItem[] = [];
-  if (data?.balanceVnd != null) {
-    const vndFmt = formatDecimalAmount(data.balanceVnd);
-    if (vndFmt !== null) {
-      assets.push({
-        key: 'vnd',
-        label: 'VND',
-        displayValue: `${vndFmt} ₫`,
-      });
-    }
-  }
-  if (data?.balanceUsd != null) {
-    const usdFmt = formatDecimalAmount(data.balanceUsd);
-    if (usdFmt !== null) {
-      assets.push({
-        key: 'usd',
-        label: 'USD',
-        displayValue: `$${usdFmt}`,
-      });
-    }
-  }
-  if (data?.usdtBalance != null) {
-    const usdtFmt = formatDecimalAmount(data.usdtBalance);
-    if (usdtFmt !== null) {
-      assets.push({
-        key: 'usdt',
-        label: 'USDT',
-        displayValue: `${usdtFmt} USDT`,
-      });
-    }
-  }
-
-  // Threshold determination for CanBoSo based on primary currency or explicit VND/USDT balance
-  let threshold: SupplierWalletThresholdInfo | null = null;
-  const currUpper = data?.money?.currency ? data.money.currency.toUpperCase() : '';
-  const numAmount = data?.money?.amount ? Number(data.money.amount) : NaN;
-
-  const secVnd = data?.balanceVnd != null ? Number(data.balanceVnd) : NaN;
-  const secUsdt = data?.usdtBalance != null ? Number(data.usdtBalance) : NaN;
-  const secUsd = data?.balanceUsd != null ? Number(data.balanceUsd) : NaN;
-
-  if (currUpper === 'VND' || (currUpper === '' && Number.isFinite(secVnd))) {
-    const targetVnd = options?.thresholdVnd ?? 100_000;
-    const effectiveVnd = currUpper === 'VND' ? numAmount : secVnd;
-    const hasSufficientSecAsset =
-      (Number.isFinite(secUsdt) && secUsdt >= (options?.thresholdUsdt ?? 5)) ||
-      (Number.isFinite(secUsd) && secUsd >= (options?.thresholdUsd ?? 5));
-    const isBelow =
-      Number.isFinite(effectiveVnd) && effectiveVnd < targetVnd && !hasSufficientSecAsset;
-    threshold = {
-      thresholdVnd: targetVnd,
-      thresholdAmount: targetVnd,
-      thresholdCurrency: 'VND',
-      formattedThreshold: formatCurrencyVnd(targetVnd),
-      isBelowThreshold: isBelow,
-      explanation: isBelow
-        ? `Dưới ngưỡng an toàn ${formatCurrencyVnd(targetVnd)}`
-        : `Ngưỡng cảnh báo: ${formatCurrencyVnd(targetVnd)}`,
-    };
-  } else if (currUpper === 'USDT' || (currUpper === '' && Number.isFinite(secUsdt))) {
-    const targetUsdt = options?.thresholdUsdt ?? 5;
-    const effectiveUsdt = currUpper === 'USDT' ? numAmount : secUsdt;
-    const hasSufficientSecAsset =
-      (Number.isFinite(secVnd) && secVnd >= (options?.thresholdVnd ?? 100_000)) ||
-      (Number.isFinite(secUsd) && secUsd >= (options?.thresholdUsd ?? 5));
-    const isBelow =
-      Number.isFinite(effectiveUsdt) && effectiveUsdt < targetUsdt && !hasSufficientSecAsset;
-    threshold = {
-      thresholdAmount: targetUsdt,
-      thresholdCurrency: 'USDT',
-      formattedThreshold: `${targetUsdt} USDT`,
-      isBelowThreshold: isBelow,
-      explanation: isBelow
-        ? `Dưới ngưỡng an toàn ${targetUsdt} USDT`
-        : `Ngưỡng cảnh báo: ${targetUsdt} USDT`,
-    };
-  } else if (currUpper === 'USD') {
-    const targetUsd = options?.thresholdUsd ?? 5;
-    const hasSufficientSecAsset =
-      (Number.isFinite(secVnd) && secVnd >= (options?.thresholdVnd ?? 100_000)) ||
-      (Number.isFinite(secUsdt) && secUsdt >= (options?.thresholdUsdt ?? 5));
-    const isBelow = Number.isFinite(numAmount) && numAmount < targetUsd && !hasSufficientSecAsset;
-    threshold = {
-      thresholdAmount: targetUsd,
-      thresholdCurrency: 'USD',
-      formattedThreshold: `$${targetUsd}`,
-      isBelowThreshold: isBelow,
-      explanation: isBelow
-        ? `Dưới ngưỡng an toàn $${targetUsd}`
-        : `Ngưỡng cảnh báo: $${targetUsd}`,
-    };
-  }
-
-  let statusLabel: string;
-  let statusTone: SupplierWalletStatusTone;
-  let isStale = snapshot.is_stale;
-
-  if (isAuthError) {
-    statusLabel = 'Lỗi xác thực';
-    statusTone = 'danger';
-    isStale = true;
-  } else if (isRateLimited) {
-    statusLabel = 'Giới hạn tần suất';
-    statusTone = 'warning';
-    isStale = true;
-  } else if (!hasData) {
-    if (snapshot.error_code === 'CANBOSO_SNAPSHOT_NOT_AVAILABLE') {
-      statusLabel = 'Chưa có bản ghi';
-      statusTone = 'neutral';
-    } else if (effectiveError) {
-      statusLabel = 'Lỗi kết nối';
-      statusTone = 'danger';
-    } else {
-      statusLabel = 'Chưa có bản ghi';
-      statusTone = 'neutral';
-    }
-  } else if (effectiveError || isStale) {
-    statusLabel = 'Dữ liệu cũ';
-    statusTone = 'warning';
-    isStale = true;
-  } else if (
-    isPrimaryZero &&
-    (!assets.length ||
-      assets.every(
-        (a) =>
-          a.displayValue === '0 ₫' ||
-          a.displayValue === '$0' ||
-          a.displayValue.startsWith('0 ') ||
-          a.displayValue.startsWith('0,') ||
-          a.displayValue.startsWith('0.'),
-      ))
-  ) {
-    statusLabel = 'Hết số dư';
-    statusTone = 'danger';
-  } else if (threshold?.isBelowThreshold) {
-    statusLabel = 'Sắp hết tiền';
-    statusTone = 'warning';
-  } else {
-    statusLabel = 'Hoạt động';
-    statusTone = 'success';
-  }
-
-  // USD Rate Info (if supplied)
-  let usdRateInfo: SupplierWalletViewModel['usdRateInfo'] = null;
-  if (data?.usdRate != null) {
-    const rateFmt = formatDecimalAmount(data.usdRate);
-    if (rateFmt !== null) {
-      usdRateInfo = {
-        rateFormatted: `1 USD = ${rateFmt} ₫`,
-        label: 'Tỷ giá tham chiếu',
-        sourceNote: 'Tỷ giá nội bộ đối tác CanBoSo ghi nhận cho ví hợp nhất',
-      };
-    }
-  }
-
-  const primaryAmountLabel = 'Số dư khả dụng';
-
-  return {
+  const data = snapshot?.data;
+  return operationalWallet({
     supplierId: 'canboso',
     supplierName: 'CanBoSo',
-    supplierSubtitle: 'Buyer API 2.2.0',
-    supplierTitle: 'CanBoSo',
-    configured: true,
-    hasData,
-    statusLabel,
-    statusTone,
-    statusDescription: effectiveError ?? undefined,
-    isStale,
-    primaryAmountFormatted,
-    primaryAmountLabel,
-    primaryCurrency: data?.money?.currency,
-    isPrimaryZero,
-    fetchedAtFormatted: snapshot.fetched_at ? formatDateTimeVi(snapshot.fetched_at) : null,
-    lastAttemptAtFormatted: snapshot.last_attempt_at ? formatDateTimeVi(snapshot.last_attempt_at) : null,
-    supplierUpdatedAtFormatted: data?.updatedAt ? formatDateTimeVi(data.updatedAt) : null,
-    threshold,
-    assets,
-    usdRateInfo,
-    errorCode: snapshot.error_code,
-    errorMessage: effectiveError,
-    isAuthError,
-    isRateLimited,
-    refreshAvailableAt: snapshot.refresh_available_at ?? null,
-    externalUrl: null, // No verified top-up portal for CanBoSo!
-    externalUrlLabel: null,
-    disclaimer,
-  };
+    configured: snapshot?.configured !== false && snapshot?.error_code !== 'CANBOSO_NOT_CONFIGURED',
+    amount: data?.balanceVnd ?? (data?.money.currency === 'VND' ? data.money.amount : null),
+    thresholdVnd: options?.thresholdVnd,
+    freshness: snapshot?.is_stale ? 'STALE' : snapshot?.fetched_at ? 'FRESH' : 'UNKNOWN',
+    pending: !snapshot,
+    errorCode: snapshot?.error_code ?? null,
+    errorNote,
+    missingCode: 'CANBOSO_SNAPSHOT_NOT_AVAILABLE',
+    authCodes: ['CANBOSO_AUTH_FAILED', 'CANBOSO_FORBIDDEN'],
+    rateCodes: ['CANBOSO_RATE_LIMITED', 'CANBOSO_REFRESH_COOLDOWN'],
+    fetchedAt: snapshot?.fetched_at,
+    lastAttemptAt: snapshot?.last_attempt_at,
+    updatedAt: data?.updatedAt,
+    refreshAvailableAt: snapshot?.refresh_available_at,
+  });
 }
-
-/**
- * Normalized ViewModel for Vuavia Wallet.
- * Formats confirmed VND balances; preserves raw units from older backends,
- * handles snapshot nullability and auth/rate-limit error codes accurately.
- */
 export function toVuaviaWalletViewModel(
   snapshot: VuaviaReadSnapshot | null,
   errorNote?: string | null,
+  options?: SupplierWalletOptions,
 ): SupplierWalletViewModel {
-  let disclaimer =
-    'Số dư ví Vuavia dùng đơn vị VND. Việc hiển thị số dư không bật mua hàng tự động.';
-
-  if (!snapshot) {
-    return {
-      supplierId: 'vuavia',
-      supplierName: 'Vuavia',
-      supplierSubtitle: 'API v2',
-      supplierTitle: 'Vuavia',
-      configured: true,
-      hasData: false,
-      statusLabel: errorNote ? 'Lỗi kết nối' : 'Đang kiểm tra...',
-      statusTone: errorNote ? 'danger' : 'neutral',
-      statusDescription: errorNote ?? undefined,
-      isStale: false,
-      primaryAmountFormatted: null,
-      primaryAmountLabel: 'Số dư khả dụng',
-      isPrimaryZero: false,
-      fetchedAtFormatted: null,
-      lastAttemptAtFormatted: null,
-      supplierUpdatedAtFormatted: null,
-      threshold: null,
-      assets: [],
-      usdRateInfo: null,
-      errorCode: null,
-      errorMessage: errorNote ?? null,
-      isAuthError: false,
-      isRateLimited: false,
-      refreshAvailableAt: null,
-      externalUrl: null,
-      externalUrlLabel: null,
-      disclaimer,
-    };
-  }
-
-  const isConfigured = snapshot.configured !== false && snapshot.error_code !== 'VUAVIA_NOT_CONFIGURED';
-  if (!isConfigured) {
-    return {
-      supplierId: 'vuavia',
-      supplierName: 'Vuavia',
-      supplierSubtitle: 'API v2',
-      supplierTitle: 'Vuavia',
-      configured: false,
-      hasData: false,
-      statusLabel: 'Chưa cấu hình',
-      statusTone: 'neutral',
-      statusDescription: 'Chưa cấu hình API Key đối tác Vuavia trên máy chủ',
-      isStale: false,
-      primaryAmountFormatted: null,
-      primaryAmountLabel: 'Số dư khả dụng',
-      isPrimaryZero: false,
-      fetchedAtFormatted: null,
-      lastAttemptAtFormatted: snapshot.last_attempt_at ? formatDateTimeVi(snapshot.last_attempt_at) : null,
-      supplierUpdatedAtFormatted: null,
-      threshold: null,
-      assets: [],
-      usdRateInfo: null,
-      errorCode: snapshot.error_code,
-      errorMessage: 'Chưa cấu hình API Key đối tác Vuavia trên máy chủ (`VUAVIA_API_KEY`).',
-      isAuthError: false,
-      isRateLimited: false,
-      refreshAvailableAt: null,
-      externalUrl: null,
-      externalUrlLabel: null,
-      disclaimer,
-    };
-  }
-
-  const rawData = snapshot.data as {
-    money?: { amount: string; currency: string };
-    balance?: number | string;
+  const raw = snapshot?.data as {
+    money?: { currency?: string; amount?: unknown };
     updatedAt?: string | null;
   } | null;
-
-  let amountStr: string | null = null;
-  let rawCurrency = 'UNVERIFIED';
-  if (rawData?.money?.amount != null) {
-    amountStr = String(rawData.money.amount);
-    rawCurrency = rawData.money.currency || 'UNVERIFIED';
-  } else if (rawData?.balance != null) {
-    amountStr = String(rawData.balance);
-  }
-  if (rawCurrency === 'UNVERIFIED') {
-    disclaimer = 'Backend đang trả đơn vị chưa xác minh (UNVERIFIED). Cần cập nhật backend để hiển thị VND; không tự quy đổi số dư.';
-  }
-
-  const hasData = amountStr !== null;
-  const isPrimaryZero = amountStr === '0' || amountStr === '0.0';
-
-  const isAuthError =
-    snapshot.error_code === 'VUAVIA_AUTH_FAILED' ||
-    snapshot.error_code === 'VUAVIA_FORBIDDEN' ||
-    snapshot.error_code === 'SUPPLIER_UNAUTHORIZED' ||
-    snapshot.error_code === 'SUPPLIER_HTTP_403';
-  const isRateLimited =
-    snapshot.error_code === 'VUAVIA_RATE_LIMITED' ||
-    snapshot.error_code === 'VUAVIA_REFRESH_COOLDOWN' ||
-    snapshot.error_code === 'WALLET_REFRESH_RATE_LIMITED' ||
-    snapshot.error_code === 'SUPPLIER_HTTP_429';
-
-  let effectiveError: string | null = null;
-  if (isAuthError) {
-    effectiveError =
-      'Lỗi xác thực API Key trên máy chủ (HTTP 401/403). Cần kiểm tra cấu hình VUAVIA_API_KEY.';
-  } else if (isRateLimited) {
-    effectiveError =
-      'Vuavia đang giới hạn tần suất hoặc đang trong thời gian chờ cooldown.';
-  } else if (snapshot.error_code === 'VUAVIA_SNAPSHOT_NOT_AVAILABLE') {
-    effectiveError = 'Chưa có snapshot số dư. Nhấn kiểm tra để đồng bộ lần đầu.';
-  } else if (snapshot.error_code) {
-    effectiveError = friendlyError({ code: snapshot.error_code, statusCode: 502 });
-  } else if (errorNote) {
-    effectiveError = errorNote;
-  }
-
-  // Format only the currency explicitly supplied by the backend.
-  let primaryAmountFormatted: string | null = null;
-  if (hasData && amountStr !== null) {
-    const formattedNum = rawCurrency === 'VND'
-      ? formatCurrencyDecimal(amountStr, 'VND')
-      : formatDecimalAmount(amountStr);
-    primaryAmountFormatted = formattedNum ?? amountStr;
-  }
-
-  const assets: SupplierWalletAssetItem[] = [];
-  if (hasData && rawCurrency === 'VND') {
-    assets.push({ key: 'vnd-currency', label: 'Tiền tệ', displayValue: 'VND' });
-  }
-  if (hasData && rawCurrency === 'UNVERIFIED') {
-    assets.push({
-      key: 'unverified-currency',
-      label: 'Tiền tệ',
-      displayValue: 'Chưa xác minh (UNVERIFIED)',
-      subLabel: 'Không quy đổi gộp vào tổng VND',
-    });
-  }
-
-  let statusLabel: string;
-  let statusTone: SupplierWalletStatusTone;
-  let isStale = snapshot.is_stale;
-
-  if (isAuthError) {
-    statusLabel = 'Lỗi xác thực';
-    statusTone = 'danger';
-    isStale = true;
-  } else if (isRateLimited) {
-    statusLabel = 'Giới hạn tần suất';
-    statusTone = 'warning';
-    isStale = true;
-  } else if (!hasData) {
-    if (snapshot.error_code === 'VUAVIA_SNAPSHOT_NOT_AVAILABLE') {
-      statusLabel = 'Chưa có bản ghi';
-      statusTone = 'neutral';
-    } else if (effectiveError) {
-      statusLabel = 'Lỗi kết nối';
-      statusTone = 'danger';
-    } else {
-      statusLabel = 'Chưa có bản ghi';
-      statusTone = 'neutral';
-    }
-  } else if (effectiveError || isStale) {
-    statusLabel = 'Dữ liệu cũ';
-    statusTone = 'warning';
-    isStale = true;
-  } else if (isPrimaryZero) {
-    statusLabel = 'Hết số dư';
-    statusTone = 'danger';
-  } else {
-    statusLabel = 'Hoạt động';
-    statusTone = 'success';
-  }
-
-  return {
+  const attemptedAt = snapshot?.last_attempt_at ? Date.parse(snapshot.last_attempt_at) : NaN;
+  return operationalWallet({
     supplierId: 'vuavia',
     supplierName: 'Vuavia',
-    supplierSubtitle: 'API v2',
-    supplierTitle: 'Vuavia',
-    configured: true,
-    hasData,
-    statusLabel,
-    statusTone,
-    statusDescription: effectiveError ?? undefined,
-    isStale,
-    primaryAmountFormatted,
-    primaryAmountLabel: rawCurrency === 'VND' ? 'Số dư khả dụng (VND)' : 'Số dư khả dụng (đơn vị nguồn)',
-    primaryCurrency: rawCurrency === 'UNVERIFIED' ? 'Đơn vị nguồn' : rawCurrency,
-    isPrimaryZero,
-    fetchedAtFormatted: snapshot.fetched_at ? formatDateTimeVi(snapshot.fetched_at) : null,
-    lastAttemptAtFormatted: snapshot.last_attempt_at ? formatDateTimeVi(snapshot.last_attempt_at) : null,
-    supplierUpdatedAtFormatted: rawData?.updatedAt ? formatDateTimeVi(rawData.updatedAt) : null,
-    threshold: null,
-    assets,
-    usdRateInfo: null,
-    errorCode: snapshot.error_code,
-    errorMessage: effectiveError,
-    isAuthError,
-    isRateLimited,
-    refreshAvailableAt: snapshot.last_attempt_at && Number.isFinite(Date.parse(snapshot.last_attempt_at))
-      ? new Date(Date.parse(snapshot.last_attempt_at) + 60_000).toISOString()
+    configured: snapshot?.configured !== false && snapshot?.error_code !== 'VUAVIA_NOT_CONFIGURED',
+    amount: raw?.money?.currency === 'VND' ? raw.money.amount : null,
+    thresholdVnd: options?.thresholdVnd,
+    freshness: snapshot?.is_stale ? 'STALE' : snapshot?.fetched_at ? 'FRESH' : 'UNKNOWN',
+    pending: !snapshot,
+    errorCode: snapshot?.error_code ?? null,
+    errorNote,
+    missingCode: 'VUAVIA_SNAPSHOT_NOT_AVAILABLE',
+    authCodes: [
+      'VUAVIA_AUTH_FAILED',
+      'VUAVIA_FORBIDDEN',
+      'SUPPLIER_UNAUTHORIZED',
+      'SUPPLIER_HTTP_403',
+    ],
+    rateCodes: [
+      'VUAVIA_RATE_LIMITED',
+      'VUAVIA_REFRESH_COOLDOWN',
+      'WALLET_REFRESH_RATE_LIMITED',
+      'SUPPLIER_HTTP_429',
+    ],
+    fetchedAt: snapshot?.fetched_at,
+    lastAttemptAt: snapshot?.last_attempt_at,
+    updatedAt: raw?.updatedAt,
+    refreshAvailableAt: Number.isFinite(attemptedAt)
+      ? new Date(attemptedAt + 60000).toISOString()
       : null,
-    externalUrl: null,
-    externalUrlLabel: null,
-    disclaimer,
-  };
+  });
 }

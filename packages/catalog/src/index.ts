@@ -10,3 +10,4 @@ export * from './canboso-sales-control.js';
 export * from './supplier-sales-control.js';
 export * from './vuavia-read.js';
 export * from './vuavia-sales-control.js';
+export * from './supplier-operations.js';

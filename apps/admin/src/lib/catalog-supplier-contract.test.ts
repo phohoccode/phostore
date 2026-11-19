@@ -80,15 +80,19 @@ test('BFF reads preserve catalog scope and reject unknown, duplicate or invalid 
   assert.equal(requests[2]!.searchParams.get('imported'), 'false');
   await read('catalog/suppliers/canboso/health');
   assert.equal(requests[3]!.pathname, '/admin/catalog/suppliers/canboso/health');
+  assert.equal((await read('catalog/products?supplierId=fourth')).status, 200);
+  assert.equal(requests.at(-1)!.searchParams.get('supplierId'), 'fourth');
+  assert.equal((await read('catalog/suppliers/fourth/health')).status, 200);
+  assert.equal(requests.at(-1)!.pathname, '/admin/catalog/suppliers/fourth/health');
   const before = requests.length;
   for (const path of [
-    'catalog/products?supplierId=unknown',
+    'catalog/products?supplierId=..%2Funknown',
     'catalog/products?supplierId=canboso&supplierId=sumistore',
     'catalog/products?supplier=canboso',
     'catalog/offers?imported=yes',
     'catalog/suppliers/canboso/health?raw=true',
   ])
-    assert.equal((await read(path)).status, 400);
+    assert.equal((await read(path)).status, 400, path);
   assert.equal(requests.length, before);
 });
 
