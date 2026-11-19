@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminOrder } from '@/types/dashboard-view';
-import type { AdminDataProvider } from './admin-data-provider';
+import type { OrderDataProvider } from './admin-data/order';
 import { friendlyError } from './admin-feedback';
 import { orderView } from './order-view';
 import { ordersQueryCache, createQueryKey } from './query-cache';
@@ -10,7 +10,7 @@ import { useListRequest } from './use-list-query';
 
 export function useOrdersData(options: {
   enabled: boolean;
-  dataProvider: Pick<AdminDataProvider, 'getOrders'>;
+  dataProvider: Pick<OrderDataProvider, 'getOrders'>;
   handleAuthError: (error: unknown) => boolean;
   updateBadges: (value: { attentionCount: number }) => void;
   page: number;

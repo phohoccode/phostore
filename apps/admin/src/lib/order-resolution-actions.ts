@@ -3,10 +3,10 @@ import type {
   RefundAdminAction,
   RefundAdminActionInput,
 } from '@sumistore/contracts';
-import type { AdminDataProvider } from './admin-data-provider';
+import type { OrderDataProvider } from './admin-data/order';
 
 export interface ResolutionMutationOptions {
-  provider: Pick<AdminDataProvider, 'updateOrderResolution'>;
+  provider: Pick<OrderDataProvider, 'updateOrderResolution'>;
   resolution: AdminOrderResolutionDto;
   action: RefundAdminAction;
   input?: Omit<RefundAdminActionInput, 'revision'>;

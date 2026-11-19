@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminPayment, PaymentState, PaymentsSummary } from '@/types/dashboard-view';
-import type { AdminDataProvider } from './admin-data-provider';
+import type { PaymentDataProvider } from './admin-data/payment';
 import type { useAdminBadges } from './admin-badges-context';
 import { friendlyError } from './admin-feedback';
 import { mapPaymentsSummary, paymentView } from './order-view';
@@ -13,7 +13,7 @@ export type PaymentChannel = 'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE
 
 export function usePaymentsData(options: {
   dataProvider: Pick<
-    AdminDataProvider,
+    PaymentDataProvider,
     'getPayments' | 'getPaymentReconciliation' | 'getPaymentSummary' | 'getPaymentHealth'
   >;
   handleAuthError: (error: unknown) => boolean;

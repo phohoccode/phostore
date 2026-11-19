@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FulfillmentHealth, FulfillmentMetrics } from '@sumistore/contracts';
 import type { FulfillmentUiRow } from '@/types/dashboard-view';
-import type { AdminDataProvider } from './admin-data-provider';
+import type { FulfillmentDataProvider } from './admin-data/fulfillment';
 import { friendlyError } from './admin-feedback';
 import { fulfillmentView } from './order-view';
 import { fulfillmentQueryCache, createQueryKey } from './query-cache';
@@ -13,7 +13,7 @@ export type FulfillmentChannel = 'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEB
 
 export function useFulfillmentData(options: {
   dataProvider: Pick<
-    AdminDataProvider,
+    FulfillmentDataProvider,
     | 'getFulfillments'
     | 'getFulfillmentReconciliation'
     | 'getFulfillmentMetrics'

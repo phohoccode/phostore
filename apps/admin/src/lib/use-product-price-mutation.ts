@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminProduct } from '@/types/dashboard-view';
-import type { AdminDataProvider } from './admin-data-provider';
+import type { CatalogDataProvider } from './admin-data/catalog';
 import { friendlyError } from './admin-feedback';
 import type { ProductSaveInput } from '@/components/products/types';
 
@@ -21,7 +21,7 @@ export function useProductPriceMutation(options: {
   currentVersion: number;
   setCurrentVersion: (version: number) => void;
   isSaving: boolean;
-  dataProvider: Pick<AdminDataProvider, 'uploadCatalogProductImage' | 'removeCatalogProductImage'>;
+  dataProvider: Pick<CatalogDataProvider, 'uploadCatalogProductImage' | 'removeCatalogProductImage'>;
   onSave: (productId: string, data: ProductSaveInput) => Promise<void> | void;
   onImageUpdated?: (productId: string, newImageUrl: string | null, newVersion: number) => void;
 }) {

@@ -3,13 +3,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AdminProduct } from '@/types/dashboard-view';
 import type { ProductListProps } from '@/components/products/types';
-import type { AdminDataProvider } from './admin-data-provider';
+import type { CatalogDataProvider } from './admin-data/catalog';
 import type { useProductsData } from './use-products-data';
 import { productView } from './product-view';
 import { createProductSession } from './product-operation-guards';
 
 export function useProductDrawer(options: {
-  dataProvider: AdminDataProvider;
+  dataProvider: Pick<CatalogDataProvider, 'getCatalogProduct'>;
   handleAuthError: (error: unknown) => boolean;
   setProducts: ReturnType<typeof useProductsData>['setProducts'];
 }) {

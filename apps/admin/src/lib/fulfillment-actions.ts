@@ -2,7 +2,7 @@
 
 import React from 'react';
 import type { FulfillmentAllowedActions } from '@sumistore/contracts';
-import type { AdminDataProvider } from './admin-data-provider';
+import type { FulfillmentDataProvider } from './admin-data/fulfillment';
 import { friendlyError } from './admin-feedback';
 
 export type FulfillmentActionKind = 'retry-delivery' | 'manual-review';
@@ -45,7 +45,7 @@ export interface ExecuteFulfillmentActionOptions {
   action: FulfillmentActionKind;
   userRole: string | null | undefined;
   subject: FulfillmentActionSubject | null | undefined;
-  dataProvider: AdminDataProvider;
+  dataProvider: Pick<FulfillmentDataProvider, 'manualReviewFulfillment' | 'retryFulfillmentDelivery'>;
   handleAuthError: (err: unknown) => boolean;
   onSuccess: () => void | Promise<void>;
   onAfterRefresh?: () => Promise<void>;

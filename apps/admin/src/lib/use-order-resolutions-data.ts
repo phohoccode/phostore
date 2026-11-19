@@ -1,12 +1,12 @@
 'use client';
 import { useState, useRef, useCallback, useEffect } from 'react';
 import type { AdminOrderResolutionDto } from '@sumistore/contracts';
-import type { AdminDataProvider } from './admin-data-provider';
+import type { OrderDataProvider } from './admin-data/order';
 import { resolutionsQueryCache, createQueryKey } from './query-cache';
 import { useListRequest } from './use-list-query';
 import { friendlyError } from './admin-feedback';
 export function useOrderResolutionsData(options: {
-  dataProvider: Pick<AdminDataProvider, 'getOrderResolutions'>;
+  dataProvider: Pick<OrderDataProvider, 'getOrderResolutions'>;
   activeTab: 'orders' | 'resolutions';
   resolutionPage: number;
   limit: number;
