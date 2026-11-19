@@ -4,7 +4,8 @@ import type { PartnerPurchaseProvider, SupplierRegistry } from '@sumistore/sumis
 import type { PrivateDeliveryTransport } from './delivery.js';
 import type { Claim, FulfillmentOptions, TestFulfillmentOptions } from './fulfillment-types.js';
 import { FulfillmentRepository } from './fulfillment-repository.js';
-import { claimPurchase, processPurchase } from './fulfillment-purchase.js';
+import { claimPurchase } from './fulfillment-purchase.js';
+import { processPurchase } from './fulfillment-purchase-process.js';
 import { claimDelivery, processDelivery } from './fulfillment-delivery.js';
 import {
   reconcilePurchaseHistory,
@@ -86,3 +87,6 @@ export class TestFulfillmentEngine extends FulfillmentEngine {
     super(pool, provider, telegram, options);
   }
 }
+
+export * from './purchase-adapters.js';
+export { createDefaultPurchaseAdapters } from './purchase-adapter-defaults.js';

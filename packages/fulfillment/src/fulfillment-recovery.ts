@@ -241,7 +241,8 @@ export async function reconcilePurchaseEvidence(
       if (result.kind !== 'CONFIRMED' || result.httpStatus !== Number(row.http_status))
         throw new FulfillmentError('EVIDENCE_NOT_CONFIRMED');
       if (
-        repo.purchasePolicyFor(row.supplier_id).requiresReconciliation &&
+        (repo.purchaseAdapterFor(row.supplier_id).evidenceReference === 'REQUIRED' ||
+          row.supplier_order_code != null) &&
         row.supplier_order_code !== result.supplierOrderCode
       )
         throw new FulfillmentError('SUPPLIER_REFERENCE_MISMATCH');

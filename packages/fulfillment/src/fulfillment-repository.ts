@@ -10,10 +10,8 @@ import { decryptUtf8 } from '@sumistore/security';
 import {
   FakePartnerPurchaseProvider,
   type PartnerPurchaseProvider,
-  type PurchaseInput,
   SupplierRegistry,
   LEGACY_SUPPLIER_ID,
-  canbosoPurchaseInputFingerprint,
   supplierPurchasePolicy,
   type SupplierPurchasePolicy,
 } from '@sumistore/sumistore';
@@ -26,16 +24,20 @@ import { planArtifactDelivery, type DeliverySnapshot } from './zip-delivery.js';
 import { digest, FulfillmentError } from './read.js';
 import { assertIsolatedTestPool } from './boundary.js';
 
+import { createDefaultPurchaseAdapters } from './purchase-adapter-defaults.js';
+import type { SupplierPurchaseAdapters } from './purchase-adapters.js';
 import type { Claim, Row, FulfillmentOptions } from './fulfillment-types.js';
 
 /** Shared runtime guards, transaction boundaries and lease fencing. */
 export class FulfillmentRepository {
+  readonly purchaseAdapters: SupplierPurchaseAdapters;
   constructor(
     readonly pool: Pool,
     readonly provider: PartnerPurchaseProvider | SupplierRegistry,
     readonly telegram: PrivateDeliveryTransport,
     readonly options: FulfillmentOptions,
   ) {
+    this.purchaseAdapters = options.purchaseAdapters ?? createDefaultPurchaseAdapters();
     this.runtimeGate();
     if (
       options.mode === 'TEST' &&
@@ -153,10 +155,8 @@ export class FulfillmentRepository {
     }
   }
 
-  inputFingerprint(input: PurchaseInput, terms: Row | undefined) {
-    const key = terms?.version === 2 ? this.options.keyring[terms.inputs?.keyVersion] : undefined;
-    if (terms?.version === 2 && !key) throw new FulfillmentError('ENCRYPTION_KEY_UNAVAILABLE');
-    return canbosoPurchaseInputFingerprint(input, key);
+  purchaseAdapterFor(supplierId: string) {
+    return this.purchaseAdapters.require(supplierId);
   }
 
   async context(c: Pick<Pool, 'query'> = this.pool) {
@@ -273,7 +273,11 @@ export class FulfillmentRepository {
         this.purchasePolicyFor(claim.supplierId).supportsDurableIdempotencyKey &&
         (identity.idempotency_key !== claim.input.idempotencyKey ||
           identity.request_fingerprint !==
-            this.inputFingerprint(claim.input, identity.supplier_purchase_snapshot))
+            this.purchaseAdapterFor(claim.supplierId).fingerprint(
+              claim.input,
+              { ...identity, supplier_id: claim.supplierId },
+              this,
+            ))
       )
         throw new FulfillmentError('SUPPLIER_PAYLOAD_CONFLICT');
       if (

@@ -7,6 +7,7 @@ import {
 } from '@sumistore/contracts';
 import type { AdminBffMutationContext } from './admin-bff-context';
 import { bodyTooLarge } from './admin-bff-policy';
+import { readAdminJson } from './admin-bff-json';
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 /** Session, Origin and CSRF have already been checked by the main BFF wrapper. */
 export async function dispatchSupplierPost(
@@ -28,7 +29,7 @@ export async function dispatchSupplierPost(
       return errorResponse(400, 'INVALID_INPUT', requestId);
     if (bodyTooLarge(request)) return errorResponse(413, 'BODY_TOO_LARGE', requestId);
     if (key === 'suppliers/vuavia/refresh') {
-      const body = await request.json().catch(() => null);
+      const body = await readAdminJson(request);
       if (
         !body ||
         Object.keys(body).some((name) => name !== 'endpoint') ||
@@ -41,7 +42,7 @@ export async function dispatchSupplierPost(
       if (session.role !== 'OWNER') return errorResponse(403, 'OWNER_REQUIRED', requestId);
       if (!uuidPattern.test(path[3]!)) return errorResponse(400, 'INVALID_ID', requestId);
       return successResponse(
-        await client.bindVuaviaReference(path[3]!, await request.json()),
+        await client.bindVuaviaReference(path[3]!, await readAdminJson(request)),
         requestId,
       );
     }
@@ -53,7 +54,7 @@ export async function dispatchSupplierPost(
     if (!isSupplierId(path[2])) return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
     if (!(request.headers.get('content-type') || '').includes('application/json'))
       return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
-    const body = await request.json().catch(() => null);
+    const body = await readAdminJson(request);
     if (!isEmptySupplierRequest(body) || request.nextUrl.searchParams.size)
       return errorResponse(400, 'INVALID_BODY', requestId);
     const result = await client.syncCatalogSupplier(path[2]);
@@ -70,7 +71,7 @@ export async function dispatchSupplierPost(
     if (!(request.headers.get('content-type') || '').includes('application/json'))
       return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
     if (bodyTooLarge(request)) return errorResponse(413, 'BODY_TOO_LARGE', requestId);
-    const body = await request.json().catch(() => null);
+    const body = await readAdminJson(request);
     const parsed = parseSupplierSalesAction(body);
     if (!parsed || request.nextUrl.searchParams.size)
       return errorResponse(400, 'INVALID_SALES_ACTION', requestId);
@@ -90,13 +91,14 @@ export async function dispatchSupplierPost(
   }
   // POST /catalog/sync-runs
   if (key === 'supplier/wallet/refresh') {
+    await readAdminJson(request);
     return successResponse(await client.refreshWallet(), requestId);
   }
   if (key === 'suppliers/canboso/refresh') {
     const contentType = request.headers.get('content-type') || '';
     if (!contentType.includes('application/json'))
       return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
-    const body = await request.json().catch(() => null);
+    const body = await readAdminJson(request);
     if (!body || typeof body !== 'object' || !('endpoint' in body)) {
       return errorResponse(400, 'INVALID_BODY', requestId);
     }

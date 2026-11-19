@@ -7,7 +7,7 @@ import { parseEnv } from '@sumistore/config';
 import { createSupplierAdapter } from '@sumistore/sumistore';
 import { isolatedLivePaidFixture } from '@sumistore/fulfillment/testing';
 import { FulfillmentReadRepository, TelegramPrivateTransport } from '@sumistore/fulfillment';
-import { FulfillmentEngine } from '@sumistore/fulfillment';
+import { FulfillmentEngine, SupplierPurchaseAdapters } from '@sumistore/fulfillment';
 import { LivePartnerPurchaseProvider } from '@sumistore/sumistore';
 import { SupplierRegistry } from '@sumistore/sumistore';
 import { encryptUtf8 } from '@sumistore/security';
@@ -323,6 +323,23 @@ test('P01 disabling a source blocks a new dispatch without selecting a fallback 
     assert.equal(posts,0);
     assert.equal((await db.pool.query("SELECT last_error_code FROM worker_jobs WHERE kind='PURCHASE'")).rows[0]!.last_error_code,'SUPPLIER_DISABLED');
   } finally { await db.pool.query("UPDATE suppliers SET status='ENABLED' WHERE id='sumistore'"); }
+});
+
+test('a registered purchase provider without fulfillment capability cannot dispatch or fall back', async () => {
+  await isolatedLivePaidFixture(db.pool, 1);
+  const r = await runtime();
+  const engine = new FulfillmentEngine(db.pool, r.supplierRegistry, new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN!), {
+    enabled: true, mode: 'LIVE', fixtureTag: 'P08_LIVE', testOwnerIds: [],
+    currentKeyVersion: env.FULFILLMENT_ENCRYPTION_KEY_VERSION,
+    keyring: { [env.FULFILLMENT_ENCRYPTION_KEY_VERSION]: key },
+    customer: { callbackSecret: '', maxAgeSeconds: 60, minMarginBps: 0 },
+    purchaseAdapters: new SupplierPurchaseAdapters(),
+  });
+  assert.equal(await engine.claimPurchase(), null);
+  assert.equal(posts, 0);
+  assert.equal((await db.pool.query("SELECT last_error_code FROM worker_jobs WHERE kind='PURCHASE'")).rows[0]!.last_error_code,
+    'SUPPLIER_FULFILLMENT_CAPABILITY_UNAVAILABLE');
+  assert.equal((await db.pool.query('SELECT 1 FROM supplier_purchases')).rowCount, 0);
 });
 
 test('P01 canonical paid/pending supplier order is reconciled with no delivery or purchase retry', async () => {
@@ -1223,6 +1240,11 @@ test('evidence recovery accepts authenticated canonical escrow, retained keys, a
     `UPDATE purchase_attempts SET response_metadata=response_metadata || '{"evidenceFormat":"CANONICAL_V1"}'::jsonb WHERE supplier_purchase_id=$1`,
     [row.id],
   );
+  // Missing SumiStore references may be recovered from authenticated exact evidence;
+  // a known reference must always match, even for that capability.
+  await db.pool.query('UPDATE supplier_purchases SET supplier_order_code=$2 WHERE id=$1', [row.id, 'WRONG_KNOWN_REFERENCE']);
+  await assert.rejects(engine.reconcilePurchaseEvidence(f.orderId, 'test:rotated'), /SUPPLIER_REFERENCE_MISMATCH/);
+  await db.pool.query('UPDATE supplier_purchases SET supplier_order_code=NULL WHERE id=$1', [row.id]);
   await db.pool.query(
     'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2)',
     [fingerprint, f.orderId],

@@ -4,6 +4,7 @@ import type { PurchaseInput } from '@sumistore/sumistore';
 
 export type Row = QueryResultRow;
 export type FulfillmentOptions = {
+  purchaseAdapters?: import('./purchase-adapters.js').SupplierPurchaseAdapters;
   enabled: true;
   mode: 'TEST' | 'LIVE';
   fixtureTag: 'P05_SYNTHETIC_V1' | 'P08_LIVE';
