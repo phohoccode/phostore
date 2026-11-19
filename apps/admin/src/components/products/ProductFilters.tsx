@@ -27,7 +27,7 @@ export function ProductFilters(props: ProductFiltersProps) {
     onStatusChange,
   } = props;
   return (
-    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-subtle dark:shadow-slate-950/40 space-y-3">
+    <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         {/* Search Box */}
         <div className="relative flex-1">
@@ -39,7 +39,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             aria-label="Tìm sản phẩm"
             maxLength={200}
             placeholder="Tìm theo tên sản phẩm, gói dịch vụ..."
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 transition-colors"
+            className="w-full pl-9 pr-4 py-2 bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 shadow-2xs transition-colors"
           />
           {search && (
             <button
@@ -62,7 +62,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             value={selectedCategory}
             disabled={categoriesList.length === 0}
             onChange={(e) => onCategoryChange(e.target.value)}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer shadow-2xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <option value="ALL">
               {categoriesList.length === 0
@@ -86,7 +86,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             aria-label="Nguồn hàng"
             value={supplierFilter}
             onChange={(e) => onSupplierChange(e.target.value as SupplierFilter)}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer transition-colors"
+            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer shadow-2xs transition-colors"
           >
             <option value="ALL">Tất cả nguồn hàng</option>
             <option value="sumistore">SumiStore</option>
@@ -104,7 +104,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             aria-label="Sắp xếp"
             value={sortField}
             onChange={(e) => onSortChange(e.target.value as SortField)}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer transition-colors"
+            className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer shadow-2xs transition-colors"
           >
             <option value="default">Mặc định kho gốc</option>
             <option value="price_desc">Giá bán: Cao đến thấp</option>

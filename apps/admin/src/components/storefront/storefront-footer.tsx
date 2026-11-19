@@ -35,9 +35,14 @@ export function StorefrontFooter() {
                 priority
                 className="h-9 w-9 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
               />
-              <span className="text-base font-bold tracking-tight text-slate-900">
-                {legalConfig.brandName}
-              </span>
+              <div>
+                <span className="text-base font-bold tracking-tight text-slate-900 block leading-tight">
+                  {legalConfig.brandName}
+                </span>
+                <span className="text-[11px] text-slate-400 font-medium block">
+                  {legalConfig.tagline}
+                </span>
+              </div>
             </div>
 
             <p className="text-xs text-slate-500 leading-relaxed max-w-sm">

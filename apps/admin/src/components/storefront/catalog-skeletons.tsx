@@ -34,10 +34,10 @@ export function ProductCardSkeleton() {
 
         {/* Badges Skeleton */}
         <div className="absolute top-3 left-3 z-10">
-          <div className="h-5 w-20 rounded-md bg-slate-200/80 animate-pulse" />
+          <div className="h-5 w-20 rounded-full bg-slate-200/80 animate-pulse" />
         </div>
         <div className="absolute top-3 right-3 z-10">
-          <div className="h-5 w-18 rounded-md bg-slate-200/80 animate-pulse" />
+          <div className="h-5 w-18 rounded-full bg-slate-200/80 animate-pulse" />
         </div>
       </div>
 

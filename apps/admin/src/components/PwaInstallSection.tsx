@@ -46,7 +46,7 @@ export function PwaInstallSection() {
     <section
       id="pwa-install"
       aria-labelledby="pwa-install-heading"
-      className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden divide-y divide-slate-100 dark:divide-slate-800"
+      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden divide-y divide-slate-100 dark:divide-slate-800"
     >
       {updateAvailable && (
         <div className="p-4 sm:p-5 bg-brand-50/60 dark:bg-brand-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

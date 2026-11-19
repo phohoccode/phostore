@@ -279,7 +279,7 @@ export function BotMessagesSection({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500">
                   <div className="flex items-center gap-2">
                     {field.variables.length > 0 && (
-                      <span className="text-brand-700 bg-brand-50 border border-brand-200 dark:text-brand-300 dark:bg-brand-950/50 dark:border-brand-800 px-2 py-0.5 rounded-md text-[10px]">
+                      <span className="text-brand-700 bg-brand-50 border border-brand-200 dark:text-brand-300 dark:bg-brand-950/50 dark:border-brand-800 px-2 py-0.5 rounded-full text-[10px]">
                         Biến hỗ trợ:{' '}
                         <code className="font-mono font-semibold">
                           {field.variables.map((v) => `{${v}}`).join(', ')}

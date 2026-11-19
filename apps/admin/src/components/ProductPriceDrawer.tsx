@@ -343,18 +343,18 @@ export function ProductPriceDrawer({
                       </span>
                       <div className="flex flex-wrap gap-1.5">
                         {product.purchaseRequirements?.customerEmail && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                             <Mail aria-hidden="true" className="w-3 h-3" /> Email nhận hàng
                           </span>
                         )}
                         {product.purchaseRequirements?.slotMonths && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                             <Timer aria-hidden="true" className="w-3 h-3" /> Số tháng (
                             {product.purchaseRequirements.allowedMonths?.join(', ') || '1'}m)
                           </span>
                         )}
                         {product.purchaseRequirements?.customerAccounts && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                             <Users aria-hidden="true" className="w-3 h-3" /> Danh sách tài khoản
                           </span>
                         )}

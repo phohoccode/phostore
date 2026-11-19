@@ -42,6 +42,7 @@ interface OrdersTableProps {
   isLoading?: boolean;
   isFetching?: boolean;
   onSelectOrder: (order: AdminOrder) => void;
+  hideToolbar?: boolean;
   initialFilter?: string;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
@@ -62,6 +63,7 @@ export function OrdersTable({
   isLoading,
   isFetching = false,
   onSelectOrder,
+  hideToolbar = false,
   initialFilter = 'ALL',
   searchValue,
   onSearchChange,
@@ -179,138 +181,140 @@ export function OrdersTable({
   return (
     <div className="space-y-4">
       {/* Search and Filters Bar */}
-      <div className="space-y-2.5">
-        <div className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
-          {/* Search Input */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (onSearchChange) onSearchChange(value);
-                else setLocalSearch(value);
-              }}
-              placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
-              className="w-full h-9 pl-9 pr-8 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors shadow-subtle dark:shadow-slate-950/40"
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="Xóa tìm kiếm"
-                onClick={() => {
-                  if (onSearchChange) onSearchChange('');
-                  else setLocalSearch('');
-                }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Controls: Date Field Toggle & Full Status Select Dropdown */}
-          <div className="flex items-center gap-2 justify-between flex-wrap">
-            {onDateFieldChange && (
-              <div
-                role="radiogroup"
-                aria-label="Trường ngày lọc"
-                className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-xs shrink-0"
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={dateField === 'createdAt'}
-                  onClick={() => onDateFieldChange('createdAt')}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
-                    dateField === 'createdAt'
-                      ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-xs font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
-                  title="Lọc thời gian theo thời điểm tạo đơn"
-                >
-                  Ngày tạo
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={dateField === 'paidAt'}
-                  onClick={() => onDateFieldChange('paidAt')}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
-                    dateField === 'paidAt'
-                      ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-brand-300 shadow-xs font-semibold'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
-                  title="Lọc thời gian theo thời điểm xác nhận thanh toán (paidAt)"
-                >
-                  Ngày thanh toán
-                </button>
-              </div>
-            )}
-
-            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-              <select
-                aria-label="Lọc trạng thái đơn hàng"
-                value={statusFilter}
+      {!hideToolbar && (
+        <div className="space-y-2.5">
+          <div className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center justify-between">
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
                 onChange={(e) => {
                   const value = e.target.value;
-                  setStatusFilter(value);
-                  onStatusChange?.(value);
+                  if (onSearchChange) onSearchChange(value);
+                  else setLocalSearch(value);
                 }}
-                className="h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-subtle dark:shadow-slate-950/40"
-              >
-                {allStatusOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Lọc theo kênh bán"
-                value={activeChannelFilter}
-                onChange={(e) => {
-                  const value = e.target.value as ChannelFilterOption;
-                  setLocalChannelFilter(value);
-                  onChannelChange?.(value);
-                }}
-                className="h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-subtle dark:shadow-slate-950/40 cursor-pointer"
-              >
-                <option value="ALL">Tất cả kênh</option>
-                <option value="WEBSITE">Website PhoStore</option>
-                <option value="TELEGRAM_QR">Telegram Bot</option>
-                <option value="TELEGRAM_STARS">Telegram Stars</option>
-                <option value="UNKNOWN">Chưa xác định</option>
-              </select>
+                placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
+                className="w-full h-9 pl-9 pr-8 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors shadow-2xs"
+              />
+              {search && (
+                <button
+                  type="button"
+                  aria-label="Xóa tìm kiếm"
+                  onClick={() => {
+                    if (onSearchChange) onSearchChange('');
+                    else setLocalSearch('');
+                  }}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Controls: Date Field Toggle & Full Status Select Dropdown */}
+            <div className="flex items-center gap-2 justify-between flex-wrap">
+              {onDateFieldChange && (
+                <div
+                  role="radiogroup"
+                  aria-label="Trường ngày lọc"
+                  className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-xs shrink-0"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={dateField === 'createdAt'}
+                    onClick={() => onDateFieldChange('createdAt')}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                      dateField === 'createdAt'
+                        ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-xs font-semibold'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                    title="Lọc thời gian theo thời điểm tạo đơn"
+                  >
+                    Ngày tạo
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={dateField === 'paidAt'}
+                    onClick={() => onDateFieldChange('paidAt')}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                      dateField === 'paidAt'
+                        ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-brand-300 shadow-xs font-semibold'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                    title="Lọc thời gian theo thời điểm xác nhận thanh toán (paidAt)"
+                  >
+                    Ngày thanh toán
+                  </button>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                <select
+                  aria-label="Lọc trạng thái đơn hàng"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setStatusFilter(value);
+                    onStatusChange?.(value);
+                  }}
+                  className="h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-2xs"
+                >
+                  {allStatusOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Lọc theo kênh bán"
+                  value={activeChannelFilter}
+                  onChange={(e) => {
+                    const value = e.target.value as ChannelFilterOption;
+                    setLocalChannelFilter(value);
+                    onChannelChange?.(value);
+                  }}
+                  className="h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-2xs cursor-pointer"
+                >
+                  <option value="ALL">Tất cả kênh</option>
+                  <option value="WEBSITE">Website PhoStore</option>
+                  <option value="TELEGRAM_QR">Telegram Bot</option>
+                  <option value="TELEGRAM_STARS">Telegram Stars</option>
+                  <option value="UNKNOWN">Chưa xác định</option>
+                </select>
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* Quick Status Tab Pills */}
-        <div
-          role="group"
-          aria-label="Lọc nhanh trạng thái đơn hàng"
-          className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
-        >
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 mr-1 hidden sm:inline">
-            Trạng thái:
-          </span>
-          {filterTabs.map((tab) => (
-            <FilterChip
-              key={tab.key}
-              size="sm"
-              label={tab.label}
-              count={tab.badge !== undefined && tab.badge > 0 ? tab.badge : undefined}
-              countTone="warning"
-              selected={statusFilter === tab.key}
-              onClick={() => {
-                setStatusFilter(tab.key);
-                onStatusChange?.(tab.key);
-              }}
-            />
-          ))}
+          {/* Quick Status Tab Pills */}
+          <div
+            role="group"
+            aria-label="Lọc nhanh trạng thái đơn hàng"
+            className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+          >
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0 mr-1 hidden sm:inline">
+              Trạng thái:
+            </span>
+            {filterTabs.map((tab) => (
+              <FilterChip
+                key={tab.key}
+                size="sm"
+                label={tab.label}
+                count={tab.badge !== undefined && tab.badge > 0 ? tab.badge : undefined}
+                countTone="warning"
+                selected={statusFilter === tab.key}
+                onClick={() => {
+                  setStatusFilter(tab.key);
+                  onStatusChange?.(tab.key);
+                }}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Main Content: Desktop Table & Mobile Cards */}
       {isLoading && sortedOrders.length === 0 ? (
@@ -347,7 +351,7 @@ export function OrdersTable({
           className={`space-y-4 transition-opacity duration-200 ${isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}
         >
           {/* Desktop Table View */}
-          <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-subtle dark:shadow-slate-950/40 overflow-hidden">
+          <div className="hidden md:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
@@ -554,10 +558,10 @@ export function OrdersTable({
               <div
                 key={order.id}
                 onClick={() => onSelectOrder(order)}
-                className={`p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-subtle space-y-3 cursor-pointer active:scale-[0.99] transition-transform ${
+                className={`p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs space-y-3 cursor-pointer active:scale-[0.99] transition-transform ${
                   order.status === 'RECONCILING'
                     ? 'border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/20'
-                    : 'border-slate-200 dark:border-slate-800'
+                    : 'border-slate-200/80 dark:border-slate-800'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

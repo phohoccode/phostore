@@ -300,8 +300,9 @@ export default function WalletPage() {
     >
       <div className="space-y-6">
         <div>
+          <PageHeader title="Ví nhà cung cấp" subtitle="Theo dõi số dư và trạng thái đồng bộ" />
           <p className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
-            Ngưỡng an toàn:{' '}
+            Số dư khuyến nghị tối thiểu:{' '}
             <span className="font-medium text-slate-700 dark:text-slate-300 tabular-nums">
               {thresholdVnd === null
                 ? isSumiLoading
@@ -312,7 +313,6 @@ export default function WalletPage() {
                   : formatCurrencyVnd(thresholdVnd)}
             </span>
           </p>
-          <PageHeader title="Ví nhà cung cấp" subtitle="Theo dõi số dư và trạng thái đồng bộ" />
         </div>
 
         {/* 3-COLUMN COMPACT OVERVIEW GRID */}

@@ -36,21 +36,7 @@ import type {
   AnnouncementPlacement,
 } from '@sumistore/contracts';
 import { StatusBadge, inferBadgeToneFromClasses, CategoryBadge } from '@/components/Badge';
-
-function AdminAnnouncementsSkeleton() {
-  return (
-    <div
-      className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse"
-      aria-busy="true"
-      aria-label="Đang tải danh sách thông báo"
-    >
-      <div className="h-6 bg-slate-100 dark:bg-slate-800 rounded w-1/4" />
-      {[1, 2, 3, 4, 5].map((row) => (
-        <div key={row} className="h-10 bg-slate-100 dark:bg-slate-800 rounded w-full" />
-      ))}
-    </div>
-  );
-}
+import { AnnouncementsAdminTableSkeleton } from '@/components/LoadingSkeleton';
 
 const COMPUTED_STATE_BADGES: Record<
   AnnouncementComputedState,
@@ -270,7 +256,7 @@ export default function AnnouncementsAdminPage() {
         />
 
         {/* Search & Filter Toolbar */}
-        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs dark:bg-slate-900 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs dark:bg-slate-900 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-[240px] max-w-sm flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -349,7 +335,7 @@ export default function AnnouncementsAdminPage() {
 
         {/* Content Section */}
         {isLoading || isFetching ? (
-          <AdminAnnouncementsSkeleton />
+          <AnnouncementsAdminTableSkeleton rows={8} />
         ) : error ? (
           <ErrorState
             title="Không thể tải danh sách thông báo"
@@ -367,7 +353,7 @@ export default function AnnouncementsAdminPage() {
             }}
           />
         ) : (
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
@@ -415,7 +401,7 @@ export default function AnnouncementsAdminPage() {
                         {/* Phân loại */}
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${kindMeta.className}`}
+                            className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${kindMeta.className}`}
                           >
                             <KindIcon className="w-3 h-3" />
                             <span>{kindMeta.label}</span>

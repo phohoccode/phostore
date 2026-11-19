@@ -33,10 +33,10 @@ export function AnnouncementsListSkeleton({ showToolbar = true }: { showToolbar?
             {/* Meta Row: Badge + Date + Status */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <div className="h-5 w-20 rounded-md bg-slate-200" />
+                <div className="h-5 w-20 rounded-full bg-slate-200" />
                 <div className="h-4 w-28 rounded bg-slate-200/80" />
               </div>
-              <div className="h-5 w-16 rounded-md bg-slate-200" />
+              <div className="h-5 w-16 rounded-full bg-slate-200" />
             </div>
 
             {/* Title */}

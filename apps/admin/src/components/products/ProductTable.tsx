@@ -32,10 +32,10 @@ export function ProductTable({
   mutatingId,
 }: ProductListProps) {
   return (
-    <div className="hidden md:block rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-subtle dark:shadow-slate-950/40 overflow-hidden">
+    <div className="hidden md:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[700px] text-left text-xs">
-          <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
+          <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
             <tr>
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                 Tên sản phẩm

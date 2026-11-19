@@ -17,7 +17,7 @@ export function CustomerOrderSkeleton() {
             <span className="text-xs font-semibold text-slate-500">Mã đơn hàng:</span>
             <div className="h-5 w-32 bg-slate-200 rounded animate-pulse" />
           </div>
-          <div className="h-6 w-24 bg-slate-200 rounded-md animate-pulse" />
+          <div className="h-6 w-24 bg-slate-200 rounded-full animate-pulse" />
         </div>
 
         {/* 3 Step Track: Static step labels + pulsing step indicators */}

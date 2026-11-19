@@ -402,7 +402,7 @@ function OrdersContent() {
             <span>Tất cả đơn hàng</span>
             {!isLoading && (
               <span
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
                   activeTab === 'orders'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -426,7 +426,7 @@ function OrdersContent() {
             <span>Đơn cần xử lý & Hoàn tiền</span>
             {resolutionTotalCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
                   activeTab === 'resolutions'
                     ? 'bg-white/20 text-white'
                     : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
@@ -521,7 +521,7 @@ function OrdersContent() {
         {activeTab === 'resolutions' && (
           <div className="space-y-6 animate-fade-in">
             {/* Resolutions Controls: Status, Overdue filter, Refresh */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-subtle">
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
               <div className="flex flex-wrap items-center gap-2.5 flex-1">
                 <div className="flex items-center gap-1.5">
                   <select

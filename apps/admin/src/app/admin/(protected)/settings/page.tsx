@@ -416,7 +416,7 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Core Feature Flags Grid */}
-                <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
                   {/* Sales Maintenance */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
@@ -644,7 +644,7 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Theme Settings Card */}
-                <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3.5">
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs space-y-3.5">
                   <div className="space-y-1">
                     <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                       Giao diện

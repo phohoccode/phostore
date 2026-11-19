@@ -339,7 +339,7 @@ export function AccountOverview() {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
                         <div className="h-4 w-44 rounded bg-slate-200" />
-                        <div className="h-4 w-20 rounded-md bg-slate-200" />
+                        <div className="h-4 w-20 rounded-full bg-slate-200" />
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="h-3 w-16 rounded bg-slate-200" />

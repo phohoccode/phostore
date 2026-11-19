@@ -20,22 +20,8 @@ import { AdminConfirmDialog } from '@/components/AdminDialog';
 import { DiscountTable } from '@/components/discounts/discount-table';
 import { DiscountFormDrawer } from '@/components/discounts/discount-form-drawer';
 import { DiscountDetailDrawer } from '@/components/discounts/discount-detail-drawer';
+import { DiscountsTableSkeleton } from '@/components/LoadingSkeleton';
 import type { AdminDiscountCode } from '@sumistore/contracts';
-
-function AdminDiscountsSkeleton() {
-  return (
-    <div
-      className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-6 space-y-4 animate-pulse"
-      aria-busy="true"
-      aria-label="Đang tải danh sách mã giảm giá"
-    >
-      <div className="h-6 bg-slate-100 dark:bg-slate-800 rounded w-1/4" />
-      {[1, 2, 3, 4, 5].map((row) => (
-        <div key={row} className="h-10 bg-slate-100 dark:bg-slate-800 rounded w-full" />
-      ))}
-    </div>
-  );
-}
 
 export default function DiscountsAdminPage() {
   const { handleAuthError } = useAdminAuth();
@@ -213,7 +199,7 @@ export default function DiscountsAdminPage() {
         />
 
         {/* Search & Filter Toolbar */}
-        <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-xs dark:bg-slate-900 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs dark:bg-slate-900 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-[240px] max-w-sm flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -274,7 +260,7 @@ export default function DiscountsAdminPage() {
 
         {/* Content Section */}
         {isLoading || isFetching ? (
-          <AdminDiscountsSkeleton />
+          <DiscountsTableSkeleton rows={8} />
         ) : error ? (
           <ErrorState
             title="Không thể tải danh sách mã giảm giá"
@@ -292,7 +278,7 @@ export default function DiscountsAdminPage() {
             }}
           />
         ) : (
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
             <DiscountTable
               items={filteredItems}
               onViewDetail={(item) => {

@@ -70,9 +70,8 @@ test('StatusBadge, ActionBadge, CategoryBadge, and FilterChip enforce unified ge
     React.createElement(StatusBadgeComp, { tone: 'success' }, 'Đang bán'),
   );
   assert.match(statusHtml, /\bh-6\b/);
-  assert.match(statusHtml, /\bpx-2\b/);
-  assert.match(statusHtml, /\brounded-md\b/);
-  assert.ok(!statusHtml.includes('rounded-full'), 'StatusBadge must not render a pill or dot');
+  assert.match(statusHtml, /\bpx-2\.5\b/);
+  assert.match(statusHtml, /\brounded-full\b/);
   assert.ok(!statusHtml.includes('w-1.5 h-1.5'), 'StatusBadge must not render a status dot');
   assert.ok(!statusHtml.includes('animate-pulse'));
 
@@ -80,16 +79,16 @@ test('StatusBadge, ActionBadge, CategoryBadge, and FilterChip enforce unified ge
     React.createElement(ActionBadgeComp, { tone: 'warning', title: 'Cần đặt giá' }, 'Chưa đặt giá'),
   );
   assert.match(actionHtml, /\bh-6\b/);
-  assert.match(actionHtml, /\bpx-2\b/);
-  assert.match(actionHtml, /\brounded-md\b/);
+  assert.match(actionHtml, /\bpx-2\.5\b/);
+  assert.match(actionHtml, /\brounded-full\b/);
   assert.ok(!actionHtml.includes('w-1.5 h-1.5'), 'ActionBadge must not render a status dot');
 
   const categoryHtml = renderToStaticMarkup(
     React.createElement(CategoryBadge, { label: 'Microsoft 365' }),
   );
   assert.match(categoryHtml, /\bh-6\b/);
-  assert.match(categoryHtml, /\brounded-md\b/);
-  assert.ok(!categoryHtml.includes('rounded-full'), 'CategoryBadge must stay distinct from pill badges');
+  assert.match(categoryHtml, /\bpx-2\.5\b/);
+  assert.match(categoryHtml, /\brounded-full\b/);
   assert.ok(!categoryHtml.includes('w-1.5 h-1.5'));
   assert.match(categoryHtml, /title="Microsoft 365"/);
 

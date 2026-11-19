@@ -44,7 +44,7 @@ export const BADGE_TONE_STYLES: Record<BadgeTone, BadgeToneStyle> = {
 };
 
 export const BADGE_BASE_CLASS =
-  'inline-flex min-h-6 px-2 py-0.5 rounded-md text-xs font-medium leading-4 border items-center gap-1.5 whitespace-nowrap shrink-0 align-middle transition-colors';
+  'inline-flex min-h-6 px-2.5 py-0.5 rounded-full text-xs font-medium leading-4 border items-center gap-1.5 whitespace-nowrap shrink-0 align-middle transition-colors';
 
 export function inferBadgeToneFromClasses(classes: string | undefined): BadgeTone {
   if (!classes) return 'neutral';
@@ -139,7 +139,7 @@ export interface CategoryBadgeProps {
 }
 
 /**
- * Neutral taxonomy/category label (`rounded-md`, subtle slate border, no dot) distinct from status pills.
+ * Neutral taxonomy/category label (`rounded-full`, subtle slate border, no dot) distinct from status pills.
  */
 export function CategoryBadge({
   label,
@@ -150,7 +150,7 @@ export function CategoryBadge({
   return (
     <span
       title={title ?? label}
-      className={`inline-flex h-6 px-2.5 rounded-md text-[11px] font-medium leading-none border border-slate-200/90 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 items-center whitespace-nowrap shrink-0 align-middle ${maxWidthClass} ${className}`}
+      className={`inline-flex h-6 px-2.5 rounded-full text-[11px] font-medium leading-none border border-slate-200/90 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 items-center whitespace-nowrap shrink-0 align-middle ${maxWidthClass} ${className}`}
     >
       <span className="truncate">{label}</span>
     </span>
@@ -207,7 +207,7 @@ export function FilterChip({
       <span>{label}</span>
       {count !== undefined && count !== null && (
         <span
-          className={`inline-flex items-center justify-center h-[18px] min-w-[20px] px-1.5 rounded-md text-[10px] font-bold leading-none tabular-nums ${
+          className={`inline-flex items-center justify-center h-[18px] min-w-[20px] px-1.5 rounded-full text-[10px] font-bold leading-none tabular-nums ${
             selected ? 'bg-white text-slate-900' : FILTER_CHIP_COUNT_TONE[countTone]
           }`}
         >

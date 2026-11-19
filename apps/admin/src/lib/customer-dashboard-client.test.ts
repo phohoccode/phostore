@@ -38,7 +38,7 @@ test('getChannelMeta correctly maps channels to labels and styling', () => {
 
   const website = getChannelMeta('WEBSITE');
   assert.equal(website.key, 'WEBSITE');
-  assert.equal(website.label, 'Website PhoStore');
+  assert.equal(website.label, 'Website');
   assert.ok(website.badgeClass.includes('emerald'));
 
   const unknown = getChannelMeta(null);

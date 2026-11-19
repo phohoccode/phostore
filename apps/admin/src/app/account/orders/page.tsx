@@ -398,7 +398,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
                         <div className="h-4 w-48 rounded bg-slate-200" />
-                        <div className="h-5 w-24 rounded-md bg-slate-200" />
+                        <div className="h-5 w-24 rounded-full bg-slate-200" />
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="h-3 w-20 rounded bg-slate-200" />

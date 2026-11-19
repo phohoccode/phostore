@@ -322,12 +322,9 @@ export default function DashboardOverviewPage() {
               })()}
             </div>
 
-            {/* 1. Cần xử lý vận hành */}
-            <section
-              aria-label="Cần xử lý vận hành"
-              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5"
-            >
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            {/* 1. Cần xử lý vận hành (Flat Section, không lồng card) */}
+            <section aria-label="Cần xử lý vận hành" className="space-y-3">
+              <div className="flex items-center justify-between pb-1 border-b border-slate-200/60 dark:border-slate-800/80">
                 <div className="flex items-center gap-2">
                   <ShieldAlert className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
                   <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Cần xử lý vận hành</h3>
@@ -337,11 +334,11 @@ export default function DashboardOverviewPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* 1.1. Đã thanh toán, chưa giao */}
                 <Link
                   href="/admin/fulfillment"
-                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-brand-300 dark:hover:border-brand-500 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-brand-500/60 dark:hover:border-brand-500/60 shadow-2xs hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-brand-500"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -372,7 +369,7 @@ export default function DashboardOverviewPage() {
                 {/* 1.2. Chờ đối soát */}
                 <Link
                   href="/admin/fulfillment?status=RECONCILING"
-                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-amber-300 dark:hover:border-amber-500 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-500/60 dark:hover:border-amber-500/60 shadow-2xs hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-amber-500"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Chờ đối soát</span>
@@ -401,7 +398,7 @@ export default function DashboardOverviewPage() {
                 {/* 1.3. Sản phẩm nguồn tạm hết hàng */}
                 <Link
                   href="/admin/products?status=OUT_OF_STOCK"
-                  className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-slate-400"
+                  className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-600 shadow-2xs hover:shadow-xs transition-all group flex flex-col justify-between min-h-[96px] focus:outline-none focus:ring-2 focus:ring-slate-400"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Nguồn tạm hết hàng</span>
@@ -426,12 +423,9 @@ export default function DashboardOverviewPage() {
               </div>
             </section>
 
-            {/* 2. Doanh thu & Giá vốn hôm nay */}
-            <section
-              aria-label="Doanh thu & Giá vốn hôm nay"
-              className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 space-y-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+            {/* 2. Doanh thu & Giá vốn hôm nay (Flat Section, không lồng card) */}
+            <section aria-label="Doanh thu & Giá vốn hôm nay" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-200/60 dark:border-slate-800/80">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
                   <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -443,8 +437,8 @@ export default function DashboardOverviewPage() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-1">
-                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100/90 dark:border-slate-800 space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1 shadow-2xs">
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">Tổng thu khách trả</span>
                   <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {formatCurrencyVnd(overview.revenueVnd)}
@@ -452,7 +446,7 @@ export default function DashboardOverviewPage() {
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">Doanh thu thanh toán hợp lệ</p>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100/90 dark:border-slate-800 space-y-1">
+                <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-1 shadow-2xs">
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">Giá vốn ước tính</span>
                   <div className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {formatCurrencyVnd(overview.supplierCostVnd, 'Chưa xác định')}
@@ -460,7 +454,7 @@ export default function DashboardOverviewPage() {
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">Theo giá vốn khi đặt đơn</p>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800/60 space-y-1">
+                <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200/80 dark:border-emerald-900/50 space-y-1 shadow-2xs">
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">Lợi nhuận gộp ước tính</span>
                     {overview.grossProfitVnd !== null && overview.revenueVnd > 0 && (
@@ -488,7 +482,7 @@ export default function DashboardOverviewPage() {
               {/* Card A: Trạng thái Vận hành */}
               <section
                 aria-label="Trạng thái Vận hành"
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4"
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs p-4 sm:p-5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
@@ -501,7 +495,7 @@ export default function DashboardOverviewPage() {
 
                   <div className="space-y-2.5 text-xs">
                     {/* Worker Heartbeat */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 gap-2">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 gap-2">
                       <div className="min-w-0">
                         <span className="font-semibold text-slate-700 dark:text-slate-200 block">Tiến trình xử lý nền</span>
                         <span className="text-[11px] text-slate-400 dark:text-slate-500 block truncate">
@@ -530,7 +524,7 @@ export default function DashboardOverviewPage() {
                     </div>
 
                     {/* QR Payment Gateway */}
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 gap-2">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 gap-2">
                       <div className="min-w-0">
                         <span className="font-semibold text-slate-700 dark:text-slate-200 block">Cổng thanh toán QR</span>
                         <span className="text-[11px] text-slate-400 dark:text-slate-500 block truncate">
@@ -574,7 +568,7 @@ export default function DashboardOverviewPage() {
               {/* Card B: Ví nhà cung cấp */}
               <section
                 aria-label="Ví nhà cung cấp"
-                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4"
+                className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs p-4 sm:p-5 flex flex-col justify-between space-y-4"
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
@@ -600,7 +594,7 @@ export default function DashboardOverviewPage() {
                       supplierWallets.map((wallet) => (
                         <div
                           key={wallet.supplierId}
-                          className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 transition-colors gap-3"
+                          className="flex items-center justify-between p-3 rounded-xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 hover:border-slate-200 dark:hover:border-slate-700 transition-colors gap-3"
                         >
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex items-center gap-2">
@@ -650,7 +644,7 @@ export default function DashboardOverviewPage() {
                         </div>
                       ))
                     ) : (
-                      <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 gap-2">
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50/60 dark:bg-slate-800/40 gap-2">
                         <span className="text-slate-600 dark:text-slate-300 font-medium">Đối tác SumiStore</span>
                         <StatusBadge
                           tone={
@@ -687,16 +681,16 @@ export default function DashboardOverviewPage() {
             <RevenueTimeline />
 
             {/* Recent Orders Section */}
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-5 space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+            <section aria-label="Đơn hàng mới nhất" className="space-y-3">
+              <div className="flex items-center justify-between pb-1">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Đơn hàng mới nhất</h3>
-                  <p className="text-xs text-slate-400 dark:text-slate-500">5 đơn gần nhất</p>
+                  <h3 className="text-base font-semibold text-slate-800 dark:text-slate-100">Đơn hàng mới nhất</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">5 đơn gần nhất cần theo dõi</p>
                 </div>
 
                 <Link
                   href="/admin/orders"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition-colors"
                 >
                   <span>Xem toàn bộ đơn</span>
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -704,11 +698,13 @@ export default function DashboardOverviewPage() {
               </div>
 
               {recentOrders.length === 0 ? (
-                <EmptyState title="Chưa có đơn hàng." />
+                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8">
+                  <EmptyState title="Chưa có đơn hàng." />
+                </div>
               ) : (
-                <OrdersTable orders={recentOrders} onSelectOrder={handleSelectOrder} />
+                <OrdersTable orders={recentOrders} onSelectOrder={handleSelectOrder} hideToolbar />
               )}
-            </div>
+            </section>
           </>
         )}
 

@@ -53,7 +53,7 @@ export function OrderResolutionsTable({
   // Never render empty state while actively loading initial data
   if (!isLoading && items.length === 0) {
     return (
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-subtle dark:shadow-slate-950/40 p-8 text-center">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs p-8 text-center">
         <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-3">
           <Clock className="w-6 h-6" />
         </div>
@@ -66,7 +66,7 @@ export function OrderResolutionsTable({
   }
 
   return (
-    <div className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-subtle dark:shadow-slate-950/40 overflow-hidden transition-opacity duration-200 ${
+    <div className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden transition-opacity duration-200 ${
       isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
     }`}>
       {/* Desktop Table View */}

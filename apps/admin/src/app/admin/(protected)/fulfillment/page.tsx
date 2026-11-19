@@ -362,7 +362,7 @@ function FulfillmentContent() {
             </div>
 
             {/* Tabs, Search & Filter */}
-            <div className="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-subtle space-y-3 dark:bg-slate-900 dark:border-slate-800">
+            <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-3 dark:bg-slate-900 dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl dark:bg-slate-800">
                   <button
@@ -394,7 +394,7 @@ function FulfillmentContent() {
                     <ShieldAlert className="w-3.5 h-3.5" />
                     <span>Cần xử lý & Đối soát</span>
                     {metrics && metrics.reviewCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
                         {metrics.reviewCount}
                       </span>
                     )}
@@ -498,7 +498,7 @@ function FulfillmentContent() {
               />
             ) : (
               <div
-                className={`rounded-2xl bg-white border border-slate-200 shadow-subtle overflow-hidden transition-opacity duration-200 dark:bg-slate-900 dark:border-slate-800 ${
+                className={`rounded-2xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden transition-opacity duration-200 dark:bg-slate-900 dark:border-slate-800 ${
                   isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
                 }`}
               >

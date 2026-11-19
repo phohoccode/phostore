@@ -114,7 +114,7 @@ export function SupplierWalletCard({
       role="region"
       aria-labelledby={titleId}
       aria-busy={isRefreshing}
-      className={`min-w-0 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
+      className={`min-w-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
     >
       {/* 1. COMPACT HEADER */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -217,13 +217,13 @@ export function SupplierWalletCard({
 
 export function SupplierWalletCardSkeleton() {
   return (
-    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4 h-full flex flex-col justify-between animate-pulse">
+    <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4 h-full flex flex-col justify-between animate-pulse">
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />
           <div className="h-4 w-24 bg-slate-200 dark:bg-slate-800 rounded" />
         </div>
-        <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-md" />
+        <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-full" />
       </div>
 
       <div className="space-y-1.5 py-1">

@@ -23,7 +23,7 @@ export function PageHeaderSkeleton({
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <div className="h-7 w-48 max-w-full sm:w-56 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-            {hasBadge && <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-md shrink-0" />}
+            {hasBadge && <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />}
             <div className="hidden sm:block h-4 w-64 bg-slate-100 dark:bg-slate-800 rounded sm:border-l sm:border-slate-200 dark:border-slate-800 sm:pl-2.5" />
           </div>
           <div className="sm:hidden h-3.5 w-52 max-w-full bg-slate-100 dark:bg-slate-800 rounded mt-1" />
@@ -53,7 +53,7 @@ export function PageHeaderSkeleton({
  */
 export function KpiCardSkeleton() {
   return (
-    <div className="rounded-2xl p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-subtle">
+    <div className="rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="h-3 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -79,7 +79,7 @@ export function TablePaginationSkeleton({
   const containerClass =
     variant === 'attached'
       ? 'p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 flex flex-wrap items-center justify-between gap-2 text-xs'
-      : 'px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2 text-xs shadow-subtle';
+      : 'px-4 py-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs';
 
   return (
     <div className={containerClass}>
@@ -146,7 +146,7 @@ export function RevenueTimelineSkeleton({ includeWrapper = true }: { includeWrap
   }
 
   return (
-    <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-5">
+    <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs p-5">
       {body}
     </section>
   );
@@ -168,7 +168,7 @@ export function LoadingSkeletonCard() {
  */
 export function LoadingSkeletonTable({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-subtle overflow-hidden p-4 space-y-4">
+    <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden p-4 space-y-4">
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="h-5 w-40 bg-slate-200 dark:bg-slate-700 rounded animate-pulse" />
         <div className="h-8 w-32 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
@@ -182,7 +182,7 @@ export function LoadingSkeletonTable({ rows = 5 }: { rows?: number }) {
               <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
             </div>
           </div>
-          <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+          <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
           <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
           <div className="h-8 w-16 bg-slate-100 dark:bg-slate-800 rounded-lg" />
         </div>
@@ -210,93 +210,93 @@ export function DashboardLoadingSkeleton() {
         ))}
       </div>
 
-      {/* 1. Operational Alerts Card (Cần xử lý vận hành) */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
+      {/* 1. Cần xử lý vận hành (Flat Section, không lồng card) */}
+      <section aria-label="Cần xử lý vận hành" className="space-y-3">
+        <div className="flex items-center justify-between pb-1 border-b border-slate-200/60 dark:border-slate-800/80 gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
             <div className="h-4 w-32 sm:w-36 bg-slate-200 dark:bg-slate-700 rounded" />
           </div>
           <div className="h-3 w-28 sm:w-40 bg-slate-100 dark:bg-slate-800 rounded shrink-0 hidden sm:inline" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <div
               key={i}
-              className="p-3.5 sm:p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex flex-col justify-between min-h-[96px] gap-2"
+              className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs flex flex-col justify-between min-h-[96px] gap-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
               </div>
-              <div className="my-1 flex items-baseline justify-between gap-2">
+              <div className="my-1.5 flex items-baseline justify-between gap-2">
                 <div className="h-6 w-20 bg-slate-200 dark:bg-slate-700 rounded-md" />
-                <div className="h-4 w-14 bg-slate-100 dark:bg-slate-800 rounded-md shrink-0" />
+                <div className="h-4 w-14 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
               </div>
               <div className="h-3 w-40 max-w-full bg-slate-100 dark:bg-slate-800 rounded" />
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* 2. Financial Metrics (Doanh thu & Giá vốn hôm nay - Horizontal Section) */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+      {/* 2. Doanh thu & Giá vốn hôm nay (Flat Section, không lồng card) */}
+      <section aria-label="Doanh thu & Giá vốn hôm nay" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-200/60 dark:border-slate-800/80">
           <div className="flex items-center gap-2">
             <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
             <div className="h-4 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
           </div>
           <div className="h-3 w-72 max-w-full bg-slate-100 dark:bg-slate-800 rounded hidden sm:inline" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           {Array.from({ length: 3 }).map((_, i) => (
             <div
               key={i}
-              className={`p-3.5 rounded-xl border space-y-2 ${
+              className={`p-4 rounded-xl bg-white dark:bg-slate-900 border space-y-1 shadow-2xs ${
                 i === 2
-                  ? 'bg-emerald-50/60 border-emerald-100'
-                  : 'bg-slate-50/80 dark:bg-slate-800/60 border-slate-100/90 dark:border-slate-800'
+                  ? 'border-emerald-200/80 dark:border-emerald-900/50'
+                  : 'border-slate-200/80 dark:border-slate-800'
               }`}
             >
               <div
-                className={`h-3 w-28 rounded ${i === 2 ? 'bg-emerald-200/70' : 'bg-slate-200 dark:bg-slate-700'}`}
+                className={`h-3 w-28 rounded ${i === 2 ? 'bg-emerald-200/70 dark:bg-emerald-800/60' : 'bg-slate-200 dark:bg-slate-700'}`}
               />
               <div
-                className={`h-6 w-24 rounded ${i === 2 ? 'bg-emerald-300/60' : 'bg-slate-200 dark:bg-slate-700'}`}
+                className={`h-6 sm:h-7 w-24 rounded ${i === 2 ? 'bg-emerald-300/60 dark:bg-emerald-700/60' : 'bg-slate-200 dark:bg-slate-700'}`}
               />
               <div
                 className={`h-2.5 w-36 max-w-full rounded ${
-                  i === 2 ? 'bg-emerald-200/50' : 'bg-slate-100 dark:bg-slate-800'
+                  i === 2 ? 'bg-emerald-200/50 dark:bg-emerald-900/40' : 'bg-slate-100 dark:bg-slate-800'
                 }`}
               />
             </div>
           ))}
         </div>
-      </div>
+      </section>
 
-      {/* 3 & 4. Balanced 2-Column Grid: Trạng thái Vận hành & Ví Đối tác Nguồn */}
+      {/* 3 & 4. Balanced 2-Column Grid: Trạng thái Vận hành & Ví nhà cung cấp */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
         {/* Card A: Trạng thái Vận hành */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs p-4 sm:p-5 flex flex-col justify-between space-y-4">
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
                 <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md shrink-0" />
+              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
             </div>
             <div className="space-y-2.5">
               {Array.from({ length: 2 }).map((_, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 gap-2"
+                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 gap-2"
                 >
                   <div className="space-y-1">
                     <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
                     <div className="h-2.5 w-44 bg-slate-100 dark:bg-slate-800 rounded" />
                   </div>
-                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md shrink-0" />
+                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
                 </div>
               ))}
             </div>
@@ -306,8 +306,8 @@ export function DashboardLoadingSkeleton() {
           </div>
         </div>
 
-        {/* Card B: Ví Đối Tác Nguồn */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        {/* Card B: Ví nhà cung cấp */}
+        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs p-4 sm:p-5 flex flex-col justify-between space-y-4">
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 gap-2">
               <div className="flex items-center gap-2">
@@ -317,17 +317,17 @@ export function DashboardLoadingSkeleton() {
               <div className="h-3.5 w-20 bg-slate-100 dark:bg-slate-800 rounded shrink-0" />
             </div>
             <div className="space-y-2.5">
-              {Array.from({ length: 2 }).map((_, i) => (
+              {Array.from({ length: 3 }).map((_, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 gap-3"
+                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50/60 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800/80 gap-3"
                 >
                   <div className="space-y-1.5 flex-1 min-w-0">
                     <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
                     <div className="h-5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
                     <div className="h-2.5 w-32 bg-slate-100 dark:bg-slate-800 rounded" />
                   </div>
-                  <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-md shrink-0" />
+                  <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
                 </div>
               ))}
             </div>
@@ -341,9 +341,9 @@ export function DashboardLoadingSkeleton() {
       {/* Revenue Timeline Chart */}
       <RevenueTimelineSkeleton />
 
-      {/* Recent Orders Section */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle p-5 space-y-4">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
+      {/* Recent Orders Section (Flat Section, không lồng card) */}
+      <section aria-label="Đơn hàng mới nhất" className="space-y-3">
+        <div className="flex items-center justify-between pb-1">
           <div className="space-y-1">
             <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
             <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -351,7 +351,7 @@ export function DashboardLoadingSkeleton() {
           <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
         </div>
         <OrdersTableSkeleton rows={5} showPagination={false} />
-      </div>
+      </section>
     </div>
   );
 }
@@ -370,7 +370,7 @@ export function OrdersTableSkeleton({
   return (
     <div className="space-y-4 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải danh sách đơn hàng">
       {/* Desktop Table View */}
-      <div className="hidden md:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-subtle overflow-hidden">
+      <div className="hidden md:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[700px] text-left border-collapse">
             <thead>
@@ -405,7 +405,7 @@ export function OrdersTableSkeleton({
                     <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
-                    <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                    <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
                     <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -424,10 +424,10 @@ export function OrdersTableSkeleton({
       {/* Mobile Card Skeleton */}
       <div className="md:hidden space-y-3">
         {Array.from({ length: Math.min(rows, 5) }).map((_, i) => (
-          <div key={i} className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-subtle space-y-3">
+          <div key={i} className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
               <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
             </div>
             <div className="space-y-1">
               <div className="h-3.5 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -457,7 +457,7 @@ export function OrderResolutionsTableSkeleton({
 }) {
   return (
     <div
-      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-subtle overflow-hidden animate-pulse"
+      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden animate-pulse"
       role="status"
       aria-busy="true"
       aria-label="Đang tải đơn cần xử lý"
@@ -491,7 +491,7 @@ export function OrderResolutionsTableSkeleton({
                   <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                  <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-full" />
                 </td>
                 <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                   <div className="h-7 w-16 bg-slate-100 dark:bg-slate-800 rounded-xl ml-auto" />
@@ -508,7 +508,7 @@ export function OrderResolutionsTableSkeleton({
           <div key={i} className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
             </div>
             <div className="h-3.5 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
             <div className="flex items-center justify-between pt-2 border-t border-slate-50 dark:border-slate-800/60">
@@ -573,7 +573,7 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <div className="space-y-4 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải danh sách sản phẩm">
       {/* Desktop Table View */}
-      <div className="hidden md:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-subtle overflow-hidden">
+      <div className="hidden md:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[880px] text-left border-collapse">
             <thead>
@@ -608,10 +608,10 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
                     <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
-                    <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                    <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
-                    <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                    <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
                   </td>
                   <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-1.5">
@@ -631,13 +631,13 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
       {/* Mobile Card Skeleton */}
       <div className="grid grid-cols-1 gap-3 md:hidden">
         {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
-          <div key={i} className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-subtle space-y-3">
+          <div key={i} className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1.5 flex-1">
                 <div className="h-4 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
                 <div className="h-4 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-md shrink-0" />
+              <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <div className="space-y-1">
@@ -650,7 +650,7 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
               </div>
               <div className="space-y-1">
                 <div className="h-3 w-16 bg-slate-100 dark:bg-slate-800 rounded" />
-                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
               </div>
               <div className="space-y-1">
                 <div className="h-3 w-14 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -682,7 +682,7 @@ export function ProductsLoadingSkeleton() {
       </div>
 
       {/* Filter, Search Bar & 7 Status Tabs */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle space-y-3">
+      <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="h-9 flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
           <div className="flex items-center gap-2">
@@ -726,7 +726,7 @@ export function ProductsLoadingSkeleton() {
 export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <div
-      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle overflow-hidden animate-pulse"
+      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden animate-pulse"
       role="status"
       aria-busy="true"
       aria-label="Đang tải danh sách thanh toán"
@@ -760,7 +760,7 @@ export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
                   <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -789,7 +789,7 @@ export function PaymentsLoadingSkeleton() {
       </div>
 
       {/* Filters, Tabs & Search Container */}
-      <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle space-y-3">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl">
             <div className="h-8 w-24 bg-white dark:bg-slate-900 rounded-lg shadow-xs" />
@@ -819,7 +819,7 @@ export function PaymentsLoadingSkeleton() {
 export function FulfillmentTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <div
-      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle overflow-hidden animate-pulse"
+      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden animate-pulse"
       role="status"
       aria-busy="true"
       aria-label="Đang tải danh sách vận hành đơn"
@@ -850,10 +850,10 @@ export function FulfillmentTableSkeleton({ rows = 8 }: { rows?: number }) {
                   <div className="h-4 w-6 bg-slate-200 dark:bg-slate-700 rounded mx-auto" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                  <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-full" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -882,7 +882,7 @@ export function FulfillmentLoadingSkeleton() {
       </div>
 
       {/* Filters, Tabs & Search Container */}
-      <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle space-y-3">
+      <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl">
             <div className="h-8 w-36 bg-white dark:bg-slate-900 rounded-lg shadow-xs" />
@@ -910,7 +910,7 @@ export function FulfillmentLoadingSkeleton() {
  */
 export function CustomersSearchBarSkeleton() {
   return (
-    <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle flex flex-wrap items-center justify-between gap-3 animate-pulse">
+    <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs flex flex-wrap items-center justify-between gap-3 animate-pulse">
       <div className="h-9 min-w-[240px] max-w-md flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
       <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
     </div>
@@ -920,7 +920,7 @@ export function CustomersSearchBarSkeleton() {
 export function CustomersTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <div
-      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-subtle overflow-hidden animate-pulse"
+      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden animate-pulse"
       role="status"
       aria-busy="true"
       aria-label="Đang tải danh sách khách hàng"
@@ -944,7 +944,7 @@ export function CustomersTableSkeleton({ rows = 8 }: { rows?: number }) {
                   <div className="h-2.5 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
                 </td>
                 <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                   <div className="h-4 w-8 bg-slate-200 dark:bg-slate-700 rounded mx-auto" />
@@ -973,7 +973,7 @@ export function CustomersLoadingSkeleton({ rows = 8 }: { rows?: number }) {
         {Array.from({ length: 2 }).map((_, i) => (
           <div
             key={i}
-            className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs flex items-center justify-between"
+            className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center justify-between"
           >
             <div className="space-y-2">
               <div className="h-3.5 w-32 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -991,60 +991,260 @@ export function CustomersLoadingSkeleton({ rows = 8 }: { rows?: number }) {
 }
 
 /**
+ * 7. DISCOUNTS PAGE & TABLE SKELETON
+ * Matches `/admin/discounts` (Search & Filter toolbar + 9-column table + pagination)
+ */
+export function DiscountsTableSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div
+      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải danh sách mã giảm giá"
+    >
+      {/* Desktop Table View */}
+      <div className="hidden lg:block overflow-x-auto">
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              <th scope="col" className="py-3 px-4">Mã giảm giá</th>
+              <th scope="col" className="py-3 px-4">Mức giảm</th>
+              <th scope="col" className="py-3 px-4">Phạm vi áp dụng</th>
+              <th scope="col" className="py-3 px-4">Trạng thái</th>
+              <th scope="col" className="py-3 px-4">Chế độ</th>
+              <th scope="col" className="py-3 px-4">Thời hạn</th>
+              <th scope="col" className="py-3 px-4">Đã dùng / Giới hạn</th>
+              <th scope="col" className="py-3 px-4">Phiên bản</th>
+              <th scope="col" className="py-3 px-4 text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            {Array.from({ length: rows }).map((_, i) => (
+              <tr key={i}>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="h-3.5 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
+                </td>
+                <td className="py-3.5 px-4 whitespace-nowrap">
+                  <div className="h-3.5 w-8 bg-slate-100 dark:bg-slate-800 rounded" />
+                </td>
+                <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1.5 ml-auto">
+                    <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                    <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile/Tablet Stacked List */}
+      <div className="lg:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+          <div key={i} className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
+              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="h-3.5 w-32 bg-slate-100 dark:bg-slate-800 rounded" />
+              <div className="h-7 w-20 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <TablePaginationSkeleton variant="attached" />
+    </div>
+  );
+}
+
+export function DiscountsLoadingSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div className="space-y-5 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải mã giảm giá">
+      {/* Search & Filter Toolbar */}
+      <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs dark:bg-slate-900 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="h-9 min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="h-9 w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+          <div className="h-9 w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+          <div className="h-4 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
+        </div>
+      </div>
+
+      {/* Content Table */}
+      <DiscountsTableSkeleton rows={rows} />
+    </div>
+  );
+}
+
+/**
+ * 8. ANNOUNCEMENTS ADMIN PAGE & TABLE SKELETON
+ * Matches `/admin/announcements` (Search & Filter toolbar + 8-column table + pagination)
+ */
+export function AnnouncementsAdminTableSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div
+      className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải danh sách thông báo quản trị"
+    >
+      {/* Desktop Table View */}
+      <div className="hidden md:block overflow-x-auto">
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/60 text-[11px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+              <th scope="col" className="px-4 py-3">Tiêu đề & Nội dung</th>
+              <th scope="col" className="px-4 py-3">Phân loại</th>
+              <th scope="col" className="px-4 py-3">Vị trí</th>
+              <th scope="col" className="px-4 py-3">Trạng thái</th>
+              <th scope="col" className="px-4 py-3">Thứ tự</th>
+              <th scope="col" className="px-4 py-3">Thời gian</th>
+              <th scope="col" className="px-4 py-3">Bản sửa</th>
+              <th scope="col" className="px-4 py-3 text-right">Tác vụ</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700">
+            {Array.from({ length: rows }).map((_, i) => (
+              <tr key={i}>
+                <td className="px-4 py-3.5 max-w-[280px] space-y-1">
+                  <div className="h-4 w-48 bg-slate-200 dark:bg-slate-700 rounded" />
+                  <div className="h-3 w-56 bg-slate-100 dark:bg-slate-800 rounded" />
+                </td>
+                <td className="px-4 py-3.5 whitespace-nowrap">
+                  <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                </td>
+                <td className="px-4 py-3.5 whitespace-nowrap">
+                  <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                </td>
+                <td className="px-4 py-3.5 whitespace-nowrap">
+                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                </td>
+                <td className="px-4 py-3.5 whitespace-nowrap">
+                  <div className="h-3.5 w-6 bg-slate-200 dark:bg-slate-700 rounded" />
+                </td>
+                <td className="px-4 py-3.5 whitespace-nowrap space-y-1">
+                  <div className="h-3 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
+                  <div className="h-3 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
+                </td>
+                <td className="px-4 py-3.5 whitespace-nowrap">
+                  <div className="h-3.5 w-8 bg-slate-100 dark:bg-slate-800 rounded" />
+                </td>
+                <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                  <div className="inline-flex items-center gap-1.5 ml-auto">
+                    <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                    <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile Stacked Card View */}
+      <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        {Array.from({ length: Math.min(rows, 4) }).map((_, i) => (
+          <div key={i} className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="h-4 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
+              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+            </div>
+            <div className="h-3 w-full bg-slate-100 dark:bg-slate-800 rounded" />
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="h-7 w-20 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <TablePaginationSkeleton variant="attached" />
+    </div>
+  );
+}
+
+export function AnnouncementsAdminLoadingSkeleton({ rows = 8 }: { rows?: number }) {
+  return (
+    <div className="space-y-5 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải thông báo quản trị">
+      {/* Search & Filter Toolbar */}
+      <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs dark:bg-slate-900 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="h-9 min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="h-9 w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+          <div className="h-9 w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+          <div className="h-4 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
+        </div>
+      </div>
+
+      {/* Content Table */}
+      <AnnouncementsAdminTableSkeleton rows={rows} />
+    </div>
+  );
+}
+
+/**
  * 7. WALLET PAGE SKELETON
- * Matches Compact Modern SaaS Wallet Overview (2-column peer supplier cards)
+ * Matches 3-Column Compact Overview Grid (SumiStore, CanBoSo, Vuavia)
  */
 export function WalletLoadingSkeleton() {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6 items-start animate-pulse">
-      {/* Supplier Card 1 Skeleton (SumiStore) */}
-      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 shrink-0" />
-            <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
+    <div
+      className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6 items-stretch animate-pulse"
+      role="status"
+      aria-busy="true"
+      aria-label="Đang tải danh sách ví nhà cung cấp"
+    >
+      {Array.from({ length: 3 }).map((_, i) => (
+        <div
+          key={i}
+          className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4 h-full flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 shrink-0" />
+              <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
+            </div>
+            <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
           </div>
-          <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-md" />
-        </div>
 
-        <div className="space-y-1.5 py-1">
-          <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-8 w-44 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-        </div>
-
-        <div className="h-4 w-40 bg-slate-100 dark:bg-slate-800 rounded" />
-
-        <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between">
-          <div className="h-3 w-36 bg-slate-100 dark:bg-slate-800 rounded" />
-          <div className="h-8 w-24 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-        </div>
-      </div>
-
-      {/* Supplier Card 2 Skeleton (CanBoSo) */}
-      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 shrink-0" />
-            <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="space-y-1.5 py-1">
+            <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
+            <div className="h-8 w-44 bg-slate-200 dark:bg-slate-700 rounded-lg" />
           </div>
-          <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-md" />
-        </div>
 
-        <div className="space-y-1.5 py-1">
-          <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-8 w-44 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-        </div>
+          <div className="h-4 w-48 bg-slate-100 dark:bg-slate-800/60 rounded" />
 
-        <div className="flex gap-2">
-          <div className="h-6 w-20 bg-slate-100 dark:bg-slate-800 rounded-md" />
-          <div className="h-6 w-20 bg-slate-100 dark:bg-slate-800 rounded-md" />
+          <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between">
+            <div className="h-3 w-36 bg-slate-100 dark:bg-slate-800/60 rounded" />
+            <div className="h-8 w-24 bg-slate-200 dark:bg-slate-700 rounded-lg" />
+          </div>
         </div>
-
-        <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between">
-          <div className="h-3 w-36 bg-slate-100 dark:bg-slate-800 rounded" />
-          <div className="h-8 w-24 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-        </div>
-      </div>
+      ))}
     </div>
   );
 }
@@ -1098,7 +1298,7 @@ export function SettingsLoadingSkeleton() {
       </div>
 
       {/* Feature Flags Card */}
-      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
         {/* 5 toggle/status rows */}
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
@@ -1106,7 +1306,7 @@ export function SettingsLoadingSkeleton() {
               <div className="h-3.5 w-44 max-w-full bg-slate-200 dark:bg-slate-700 rounded" />
               <div className="h-3 w-full max-w-[16rem] bg-slate-100 dark:bg-slate-800 rounded" />
             </div>
-            <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-md shrink-0" />
+            <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
           </div>
         ))}
 
@@ -1142,8 +1342,30 @@ export function SettingsLoadingSkeleton() {
         <div className="h-9 w-28 bg-slate-200 dark:bg-slate-700 rounded-lg shrink-0" />
       </div>
 
+      {/* Theme Settings Card Skeleton */}
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs space-y-3.5">
+        <div className="space-y-1">
+          <div className="h-3 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="h-3 w-48 bg-slate-100 dark:bg-slate-800 rounded" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 flex items-center gap-3"
+            >
+              <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 shrink-0" />
+              <div className="space-y-1 flex-1">
+                <div className="h-3.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
+                <div className="h-2.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* PWA Install card placeholder */}
-      <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs p-4 sm:p-5 flex items-start gap-3">
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs p-4 sm:p-5 flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0" />
         <div className="space-y-1.5 flex-1 min-w-0">
           <div className="h-3.5 w-48 max-w-full bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1186,7 +1408,7 @@ export function DrawerHeaderSkeleton({ title }: { title?: string }) {
             ) : (
               <div className="h-5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
             )}
-            <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-md" />
+            <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1209,7 +1431,7 @@ export function DrawerCardSkeleton({
   columns?: number;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-subtle animate-pulse">
+    <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-2xs animate-pulse">
       {hasHeader && (
         <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2">
@@ -1299,7 +1521,7 @@ export function DrawerDetailLoadingSkeleton({
       {type === 'order' && (
         <>
           {/* Card 1: Product & Payment Summary */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
@@ -1328,7 +1550,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: Fulfillment & Delivery Status */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1336,11 +1558,11 @@ export function DrawerDetailLoadingSkeleton({
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1354,7 +1576,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 3: Customer Info */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-32 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1380,7 +1602,7 @@ export function DrawerDetailLoadingSkeleton({
       {type === 'resolution' && (
         <>
           {/* Card 1: Order Summary */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="space-y-1.5">
                 <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1401,7 +1623,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: Three-State Triple Grid */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="h-3.5 w-44 bg-slate-200 dark:bg-slate-700 rounded pb-1" />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {['Thanh toán', 'Mua nguồn', 'Giao hàng'].map((label, i) => (
@@ -1410,7 +1632,7 @@ export function DrawerDetailLoadingSkeleton({
                   className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2"
                 >
                   <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
-                  <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-md" />
+                  <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
                   <div className="h-2.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
                 </div>
               ))}
@@ -1418,13 +1640,13 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 3: Refund Request Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
                 <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
@@ -1451,7 +1673,7 @@ export function DrawerDetailLoadingSkeleton({
       {type === 'customer' && (
         <>
           {/* Card 1: Identity & Security Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-48 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1477,7 +1699,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: 3-Column Financial & Order Metrics */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1497,7 +1719,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 3: Recent Orders List */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
@@ -1517,7 +1739,7 @@ export function DrawerDetailLoadingSkeleton({
                   </div>
                   <div className="space-y-1 text-right">
                     <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
-                    <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded-md ml-auto" />
+                    <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded-full ml-auto" />
                   </div>
                 </div>
               ))}
@@ -1539,7 +1761,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: Primary Order & Fulfillment Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
@@ -1568,7 +1790,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 3: Delivery Package & Source Status */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1576,11 +1798,11 @@ export function DrawerDetailLoadingSkeleton({
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1602,7 +1824,7 @@ export function DrawerDetailLoadingSkeleton({
       {type === 'payment' && (
         <>
           {/* Card 1: Transaction Overview Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3.5 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
@@ -1631,7 +1853,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: Security & Verification Card */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-48 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1639,11 +1861,11 @@ export function DrawerDetailLoadingSkeleton({
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                 <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
               </div>
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                 <div className="h-3.5 w-32 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
+                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
               </div>
             </div>
           </div>
@@ -1668,7 +1890,7 @@ export function DrawerDetailLoadingSkeleton({
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
               <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-md" />
+              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
               <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1677,7 +1899,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: Price Input & Margin Projection */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="space-y-1.5">
               <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
               <div className="h-11 w-full bg-slate-100 dark:bg-slate-800 rounded-xl" />
@@ -1695,7 +1917,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 3: Custom Title & Description Inputs */}
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-subtle">
+          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3 bg-white dark:bg-slate-900 shadow-2xs">
             <div className="space-y-1.5">
               <div className="h-3.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
               <div className="h-10 w-full bg-slate-100 dark:bg-slate-800 rounded-xl" />
@@ -1712,10 +1934,11 @@ export function DrawerDetailLoadingSkeleton({
               <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
               <div className="h-2.5 w-40 bg-slate-100 dark:bg-slate-800 rounded" />
             </div>
-            <div className="w-12 h-6 bg-slate-200 dark:bg-slate-700 rounded-md" />
+            <div className="w-12 h-6 bg-slate-200 dark:bg-slate-700 rounded-full" />
           </div>
         </>
       )}
     </div>
   );
 }
+

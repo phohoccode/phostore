@@ -139,7 +139,7 @@ export function NotificationCenterPopover() {
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-900 text-sm">Thông báo</span>
               {unreadCenterCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
                   {unreadCenterCount} mới
                 </span>
               )}
