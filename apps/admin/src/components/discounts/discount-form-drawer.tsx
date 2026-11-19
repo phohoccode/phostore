@@ -24,11 +24,8 @@ import { useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
-import type {
-  AdminDiscountCode,
-  DiscountCodeInput,
-  CatalogProductDto,
-} from '@sumistore/contracts';
+import { SettingSwitch } from '@/components/SettingSwitch';
+import type { AdminDiscountCode, DiscountCodeInput, CatalogProductDto } from '@sumistore/contracts';
 import type { CatalogCategory } from '@/lib/admin-data-provider';
 import { formatVnd } from '@/lib/checkout-client';
 
@@ -291,9 +288,7 @@ export function DiscountFormDrawer({
             discountType,
             discountValue: Number(discountValue),
             maxDiscountVnd:
-              discountType === 'PERCENT' && maxDiscountVnd.trim()
-                ? Number(maxDiscountVnd)
-                : null,
+              discountType === 'PERCENT' && maxDiscountVnd.trim() ? Number(maxDiscountVnd) : null,
             minOrderVnd: Number(minOrderVnd) || 0,
             startsAt: isoStarts,
             expiresAt: isoExpires,
@@ -361,9 +356,7 @@ export function DiscountFormDrawer({
   };
 
   const toggleScopeId = (id: string) => {
-    setScopeIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    setScopeIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
 
   const filteredProducts = useMemo(() => {
@@ -477,7 +470,8 @@ export function DiscountFormDrawer({
                     <p className="leading-relaxed">
                       Mã này đã có <strong>{initialData?.usage.reserved}</strong> lượt đặt trước và{' '}
                       <strong>{initialData?.usage.redeemed}</strong> lượt thanh toán. Để bảo vệ tính
-                      nhất quán của đơn hàng, chỉ có thể bật/tắt kích hoạt và chuyển đổi chế độ hiển thị.
+                      nhất quán của đơn hàng, chỉ có thể bật/tắt kích hoạt và chuyển đổi chế độ hiển
+                      thị.
                     </p>
                   </div>
                 </div>
@@ -670,7 +664,9 @@ export function DiscountFormDrawer({
                     {errors.expiresAt && (
                       <p className="text-[11px] text-rose-600">{errors.expiresAt}</p>
                     )}
-                    <p className="text-[11px] text-slate-400">Để trống nếu mã có hiệu lực dài hạn</p>
+                    <p className="text-[11px] text-slate-400">
+                      Để trống nếu mã có hiệu lực dài hạn
+                    </p>
                   </div>
                 </div>
 
@@ -746,15 +742,12 @@ export function DiscountFormDrawer({
                         : 'Mã đang tạm tắt. Khách hàng không thể áp dụng mã này'}
                     </span>
                   </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isActive}
-                      onChange={(e) => setIsActive(e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
-                  </label>
+                  <SettingSwitch
+                    checked={isActive}
+                    onChange={() => setIsActive((current) => !current)}
+                    label="Bật tắt mã giảm giá"
+                    disabled={isRulesLocked}
+                  />
                 </div>
               </div>
 
@@ -815,8 +808,8 @@ export function DiscountFormDrawer({
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        {scope === 'PRODUCTS' ? 'Chọn sản phẩm' : 'Chọn danh mục'} ({scopeIds.length}{' '}
-                        đã chọn)
+                        {scope === 'PRODUCTS' ? 'Chọn sản phẩm' : 'Chọn danh mục'} (
+                        {scopeIds.length} đã chọn)
                       </span>
                       {scopeIds.length > 0 && !isRulesLocked && (
                         <button
@@ -843,7 +836,9 @@ export function DiscountFormDrawer({
                     </div>
 
                     {isLoadingCatalog ? (
-                      <p className="text-xs text-slate-400 py-3 text-center">Đang tải danh mục...</p>
+                      <p className="text-xs text-slate-400 py-3 text-center">
+                        Đang tải danh mục...
+                      </p>
                     ) : (
                       <div className="max-h-44 overflow-y-auto space-y-1 divide-y divide-slate-100 dark:divide-slate-800/60">
                         {scope === 'PRODUCTS' ? (
@@ -955,7 +950,9 @@ export function DiscountFormDrawer({
                   {errors.minOrderVnd && (
                     <p className="text-[11px] text-rose-600">{errors.minOrderVnd}</p>
                   )}
-                  <p className="text-[11px] text-slate-400">0 ₫ = không ràng buộc giá trị tối thiểu</p>
+                  <p className="text-[11px] text-slate-400">
+                    0 ₫ = không ràng buộc giá trị tối thiểu
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -1033,7 +1030,9 @@ export function DiscountFormDrawer({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors active:scale-95 disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{isSubmitting ? 'Đang lưu...' : isEditing ? 'Cập nhật mã' : 'Tạo mã mới'}</span>
+                  <span>
+                    {isSubmitting ? 'Đang lưu...' : isEditing ? 'Cập nhật mã' : 'Tạo mã mới'}
+                  </span>
                 </button>
               </div>
             </div>
