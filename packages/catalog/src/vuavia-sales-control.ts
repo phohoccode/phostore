@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { isVuaviaSalesApproval, type SupplierSalesControlDto, type VuaviaSalesApproval } from '@sumistore/contracts';
+import {
+  isVuaviaSalesApproval,
+  type SupplierApproval,
+  type SupplierSalesControlDto,
+} from '@sumistore/contracts';
 import { CatalogError } from './sync-types.js';
 import { SupplierReadError } from './canboso-read.js';
 import { VuaviaReadService } from './vuavia-read.js';
@@ -18,6 +22,8 @@ const walletSchema = z.object({
 
 /** Same operator switch as existing sources; never performs POST /orders. */
 export class VuaviaSalesControl {
+  readonly requiresOwnerApproval = true;
+
   constructor(
     private readonly pool: Pool,
     private readonly read: VuaviaReadService,
@@ -80,13 +86,19 @@ export class VuaviaSalesControl {
     }
   }
 
-  async enable(actor: string, approval?: VuaviaSalesApproval): Promise<SupplierSalesControlDto> {
+  async enable(actor: string, approval?: SupplierApproval): Promise<SupplierSalesControlDto> {
     if (!this.runtimePurchaseEnabled)
       throw new CatalogError('VUAVIA_PURCHASE_RUNTIME_DISABLED', 409);
     if (!this.read.isConfigured) throw new CatalogError('VUAVIA_NOT_CONFIGURED', 503);
-    const parsed = approval === undefined ? undefined : isVuaviaSalesApproval(approval)
-      ? { success: true as const, data: { ...approval, verificationReference: approval.verificationReference.trim() } }
-      : { success: false as const };
+    const parsed =
+      approval === undefined
+        ? undefined
+        : isVuaviaSalesApproval(approval)
+          ? {
+              success: true as const,
+              data: { ...approval, verificationReference: approval.verificationReference.trim() },
+            }
+          : { success: false as const };
     if (parsed && !parsed.success) throw new CatalogError('VUAVIA_INVALID_APPROVAL', 400);
     const before = (await this.pool.query('SELECT * FROM vuavia_purchase_control WHERE singleton'))
       .rows[0];
@@ -126,9 +138,11 @@ export class VuaviaSalesControl {
       if (snapshots.length !== 2) throw new CatalogError('VUAVIA_SNAPSHOT_NOT_READY', 409);
       const balanceData = snapshots.find((row) => row.endpoint === 'balance')?.data;
       // Legacy snapshots predate the owner's VND confirmation.
-      const lockedWallet = walletSchema.safeParse(balanceData?.money?.currency === 'UNVERIFIED'
-        ? { ...balanceData, money: { ...balanceData.money, currency: 'VND' } }
-        : balanceData);
+      const lockedWallet = walletSchema.safeParse(
+        balanceData?.money?.currency === 'UNVERIFIED'
+          ? { ...balanceData, money: { ...balanceData.money, currency: 'VND' } }
+          : balanceData,
+      );
       if (
         !lockedWallet.success ||
         BigInt(lockedWallet.data.money.amount) > BigInt(Number.MAX_SAFE_INTEGER)

@@ -189,9 +189,9 @@ test('CanBoSo sales route performs one authenticated activation action', async (
       endpoint === 'balance'
         ? { data: { money: { currency: 'VND', amount: '100000' } } }
         : { data: { items: [], total: 0, page: 1, limit: 50 } },
-  } as any;
+  } as unknown as CanbosoReadService;
   const sales = new CanbosoSalesControl(db.pool, read, true);
-  const supplierSales = new SupplierSalesControl(db.pool, sales, true, async () => 100000);
+  const supplierSales = new SupplierSalesControl([['canboso', sales]]);
   const app = createApi({
     logger: pino({ level: 'silent' }),
     catalog: { repository, supplierSales },

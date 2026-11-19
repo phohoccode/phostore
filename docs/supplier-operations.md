@@ -19,6 +19,16 @@ An adapter may implement:
   `requiresOwnerApproval: true` when activation requires an Owner; validate the
   provider-owned approval payload inside the sales adapter.
 
+`SupplierSalesControl` is also a supplier-neutral dispatcher. Its constructor accepts
+an iterable of `[supplierId, salesAdapter]` entries and registers no implicit sources;
+`register(id, salesAdapter)` can add another source explicitly. The current adapters
+are assembled in `packages/catalog/src/runtime.ts`. SumiStore's database transaction
+and balance gates live in `SumistoreSalesControl`; Vuavia owns both approval validation
+and its `requiresOwnerApproval` capability. A fourth source needs only an adapter and
+explicit composition, without changing the dispatcher or injecting legacy services.
+For an entirely new API source, register its sales capability in
+`SupplierOperationsRegistry` as described above as well.
+
 Unknown database IDs return `INVALID_SUPPLIER_ID`. Known suppliers missing a capability
 return HTTP 503 with `SUPPLIER_HEALTH_UNAVAILABLE`, `SUPPLIER_SYNC_UNAVAILABLE` or
 `SUPPLIER_SALES_CONTROL_UNAVAILABLE`. There is no default supplier adapter. Results

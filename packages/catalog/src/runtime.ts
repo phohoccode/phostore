@@ -16,6 +16,7 @@ import { CanbosoDatabaseQuota, CanbosoReadService } from './canboso-read.js';
 import { SupplierBalanceSync, type SupplierBalanceSource } from './supplier-balance-sync.js';
 import { CanbosoSalesControl } from './canboso-sales-control.js';
 import { SupplierSalesControl } from './supplier-sales-control.js';
+import { SumistoreSalesControl } from './sumistore-sales-control.js';
 import { VuaviaReadService } from './vuavia-read.js';
 import { VuaviaSalesControl } from './vuavia-sales-control.js';
 
@@ -114,17 +115,25 @@ export function createCatalogRuntime(
     canbosoRead,
     env.CANBOSO_PURCHASE_ENABLED === true && env.PURCHASE_RUNTIME_MODE === 'live',
   );
-  const supplierSales = new SupplierSalesControl(
-    pool,
-    canbosoSales,
-    env.PURCHASE_RUNTIME_MODE === 'live',
-    supplierClient ? () => supplierRegistry.catalog('sumistore').balance() : undefined,
-    new VuaviaSalesControl(
-      pool,
-      vuaviaRead,
-      env.PURCHASE_RUNTIME_MODE === 'live' && env.PAYMENT_RUNTIME_MODE === 'live',
-    ),
-  );
+  const supplierSales = new SupplierSalesControl([
+    [
+      'sumistore',
+      new SumistoreSalesControl(
+        pool,
+        env.PURCHASE_RUNTIME_MODE === 'live',
+        supplierClient ? () => supplierRegistry.catalog('sumistore').balance() : undefined,
+      ),
+    ],
+    ['canboso', canbosoSales],
+    [
+      'vuavia',
+      new VuaviaSalesControl(
+        pool,
+        vuaviaRead,
+        env.PURCHASE_RUNTIME_MODE === 'live' && env.PAYMENT_RUNTIME_MODE === 'live',
+      ),
+    ],
+  ]);
   return {
     pool,
     repository,

@@ -82,17 +82,17 @@ function runtime(enabled = true, configured = true) {
       },
     }),
   );
-  const sales = new SupplierSalesControl(
-    db.pool,
-    new CanbosoSalesControl(
-      db.pool,
-      new CanbosoReadService(db.pool, new SupplierRegistry(), false),
-      false,
-    ),
-    enabled,
-    undefined,
-    new VuaviaSalesControl(db.pool, read, enabled),
-  );
+  const sales = new SupplierSalesControl([
+    [
+      'canboso',
+      new CanbosoSalesControl(
+        db.pool,
+        new CanbosoReadService(db.pool, new SupplierRegistry(), false),
+        false,
+      ),
+    ],
+    ['vuavia', new VuaviaSalesControl(db.pool, read, enabled)],
+  ]);
   const app = createApi({
     logger: pino({ level: 'silent' }),
     catalog: {
@@ -246,7 +246,8 @@ test('disable needs no runtime, key or supplier request; re-enable reuses approv
       0,
     );
     // A rollout can reuse a fresh wallet snapshot from the older backend.
-    await db.pool.query(`UPDATE supplier_read_state SET data=jsonb_set(data,'{money,currency}','"UNVERIFIED"')
+    await db.pool
+      .query(`UPDATE supplier_read_state SET data=jsonb_set(data,'{money,currency}','"UNVERIFIED"')
       WHERE supplier_id='vuavia' AND endpoint='balance'`);
     const on = await first.app.inject({
       method: 'POST',
