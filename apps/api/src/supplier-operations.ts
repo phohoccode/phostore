@@ -1,5 +1,5 @@
 import { CatalogError, SupplierOperationsRegistry } from '@sumistore/catalog';
-import type { CatalogApi } from './catalog-routes.js';
+import type { CatalogApi } from './catalog-route-context.js';
 
 /** Composition boundary: vendor wiring lives here, never in HTTP dispatch. */
 export function createSupplierOperations(api: CatalogApi): SupplierOperationsRegistry {

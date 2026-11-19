@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
-import { CatalogRepository, CatalogSync } from '@sumistore/catalog';
+import { CatalogError, CatalogRepository, CatalogSync } from '@sumistore/catalog';
 import { createApi, LOG_REDACT_PATHS, type AdminIdentity } from './server.js';
 import { createSupabaseAdminVerifier } from './admin-auth.js';
 import type { FastifyRequest } from 'fastify';
@@ -19,6 +19,124 @@ after(async () => {
 const identity: AdminIdentity = { subject: randomUUID(), role: 'admin' };
 const repository = () =>
   new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 10000 });
+
+test('catalog guards and error handlers stay isolated from Admin and sibling routes', async (t) => {
+  const repo = repository();
+  const claim = t.mock.method(repo, 'claimPublicCatalogRequest', async () => null);
+  const release = t.mock.method(repo, 'releasePublicCatalogRequest', async () => {});
+  t.mock.method(repo, 'publicList', async () => {
+    throw new CatalogError('INVALID_QUERY', 400);
+  });
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    catalog: { repository: repo },
+    verifyAdmin: async (request) => {
+      if (request.headers.authorization === 'Bearer failure') throw new Error('PRIVATE_ERROR');
+      return request.headers.authorization ? identity : null;
+    },
+  });
+  app.get('/sibling-failure', async () => {
+    throw new Error('PRIVATE_ERROR');
+  });
+  try {
+    const limited = await app.inject({ url: '/catalog/products' });
+    assert.equal(limited.statusCode, 429);
+    assert.equal(limited.json().error.code, 'CATALOG_RATE_LIMITED');
+    assert.equal(limited.headers['retry-after'], '60');
+    assert.equal((await app.inject({ url: '/health' })).statusCode, 200);
+    const admin = await app.inject({
+      url: '/admin/catalog/suppliers',
+      headers: { authorization: 'Bearer admin' },
+    });
+    assert.equal(admin.statusCode, 200);
+    assert.equal((await app.inject({ url: '/admin/catalog/suppliers' })).statusCode, 401);
+    for (const options of [
+      { url: '/sibling-failure' },
+      { url: '/admin/status', headers: { authorization: 'Bearer failure' } },
+    ]) {
+      const failure = await app.inject(options);
+      assert.equal(failure.statusCode, 500);
+      assert.equal(failure.json().error, 'internal_error');
+      assert.doesNotMatch(failure.body, /PRIVATE_ERROR|CATALOG_INTERNAL_ERROR/);
+    }
+    assert.equal(claim.mock.callCount(), 1);
+    assert.equal(release.mock.callCount(), 0);
+
+    claim.mock.mockImplementation(async () => {
+      throw new Error('PRIVATE_DB_ERROR');
+    });
+    const unavailable = await app.inject({ url: '/catalog/products' });
+    assert.equal(unavailable.statusCode, 503);
+    assert.equal(unavailable.json().error.code, 'CATALOG_RATE_LIMIT_UNAVAILABLE');
+    assert.doesNotMatch(unavailable.body, /PRIVATE_DB_ERROR/);
+    assert.equal((await app.inject({ url: '/health' })).statusCode, 200);
+
+    claim.mock.mockImplementation(async () => randomUUID());
+    const invalid = await app.inject({ url: '/catalog/products' });
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(invalid.json().error.code, 'INVALID_QUERY');
+    assert.equal(invalid.headers['cache-control'], 'no-store');
+    assert.equal(release.mock.callCount(), 1);
+  } finally {
+    await app.close();
+  }
+});
+
+test(
+  'public catalog reserves capacity before awaiting DB and releases it after failures',
+  { timeout: 10000 },
+  async (t) => {
+    const repo = repository();
+    let unblock!: () => void;
+    let entered!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      unblock = resolve;
+    });
+    const full = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    let count = 0;
+    const claim = t.mock.method(repo, 'claimPublicCatalogRequest', async () => {
+      if (++count === 16) entered();
+      await gate;
+      return randomUUID();
+    });
+    const release = t.mock.method(repo, 'releasePublicCatalogRequest', async () => {
+      throw new Error('release unavailable');
+    });
+    t.mock.method(repo, 'publicList', async () => {
+      throw new CatalogError('INVALID_QUERY', 400);
+    });
+    const app = createApi({ logger: pino({ level: 'silent' }), catalog: { repository: repo } });
+    await app.ready();
+    const pending = Array.from({ length: 16 }, () =>
+      Promise.resolve(app.inject({ url: '/catalog/products' })),
+    );
+    try {
+      await full;
+      const overflow = await app.inject({ url: '/catalog/products' });
+      assert.equal(overflow.statusCode, 429);
+      assert.equal(claim.mock.callCount(), 16);
+      assert.equal((await app.inject({ url: '/health' })).statusCode, 200);
+      unblock();
+      for (const response of await Promise.all(pending)) assert.equal(response.statusCode, 400);
+      assert.equal(release.mock.callCount(), 16);
+      // Failed DB acquisition must also return local capacity; failed releases must not leak it.
+      claim.mock.mockImplementation(async () => {
+        throw new Error('DB unavailable');
+      });
+      for (let i = 0; i < 20; i++)
+        assert.equal((await app.inject({ url: '/catalog/products' })).statusCode, 503);
+      claim.mock.mockImplementation(async () => randomUUID());
+      assert.equal((await app.inject({ url: '/catalog/products' })).statusCode, 400);
+      assert.equal(release.mock.callCount(), 17);
+    } finally {
+      unblock();
+      await Promise.all(pending);
+      await app.close();
+    }
+  },
+);
 test('admin catalog read and write endpoints deny anonymous/spoofed access; public paths reveal no private values', async () => {
   const app = createApi({ catalog: { repository: repository() } });
   try {
@@ -366,10 +484,7 @@ test('public catalog exposes only approved sellable products and a customer-safe
   try {
     let response = await app.inject({ url: '/catalog/products?sort=price_asc&limit=10' });
     assert.equal(response.statusCode, 200);
-    assert.equal(
-      response.headers['cache-control'],
-      'no-store',
-    );
+    assert.equal(response.headers['cache-control'], 'no-store');
     const body = response.json().data;
     assert.equal(body.total, 1);
     assert.equal(body.items[0].slug, `product-${visible}`);
