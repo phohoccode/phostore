@@ -13,6 +13,8 @@ export type SupplierId = 'sumistore' | 'canboso' | (string & {});
 export type SupplierStatus = 'enabled' | 'disabled';
 /** Normalized purchase safety policy consumed by fulfillment, independent of a vendor API. */
 export type SupplierPurchasePolicy = Readonly<{
+  /** Explicit opt-in required before this adapter may dispatch a purchase. */
+  purchaseEnabled: boolean;
   /** Whether a purchase POST may ever be sent again after an uncertain result. */
   purchaseRetry: 'NEVER' | 'SAFE' | 'CONDITIONAL';
   /** An uncertain POST must be resolved through an exact reference/history lookup. */
@@ -23,6 +25,8 @@ export type SupplierPurchasePolicy = Readonly<{
   supportsDurableIdempotencyKey: boolean;
   /** Vendor contract level; internal keys never upgrade this value. */
   vendorIdempotency: 'VERIFIED' | 'UNVERIFIED' | 'UNSUPPORTED';
+  /** Stable operational code used when a supplier approval gate is closed. */
+  purchaseDisabledReason?: string;
 }>;
 export type SupplierCapabilities = Readonly<{
   pagination: boolean;
@@ -43,6 +47,7 @@ export type SupplierCapabilities = Readonly<{
 
 /** Conservative default for an adapter that has not declared purchase semantics. */
 export const UNSAFE_SUPPLIER_PURCHASE_POLICY: SupplierPurchasePolicy = {
+  purchaseEnabled: false,
   purchaseRetry: 'NEVER',
   requiresReconciliation: true,
   requiresApproval: true,

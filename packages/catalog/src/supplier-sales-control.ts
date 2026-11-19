@@ -1,5 +1,9 @@
 import type { Pool, PoolClient } from 'pg';
-import type { SupplierSalesControlDto, VuaviaSalesApproval } from '@sumistore/contracts';
+import type {
+  SupplierApproval,
+  SupplierSalesControlDto,
+  VuaviaSalesApproval,
+} from '@sumistore/contracts';
 import { CatalogError } from './sync-types.js';
 import { CanbosoSalesControl } from './canboso-sales-control.js';
 import { VuaviaSalesControl } from './vuavia-sales-control.js';
@@ -10,14 +14,14 @@ export type ManagedSupplierId = string;
 /** Common operator contract. Provider-specific gates stay inside each adapter. */
 export type SupplierSalesControlAdapter = {
   status(): Promise<SupplierSalesControlDto>;
-  enable(actor: string, approval?: VuaviaSalesApproval): Promise<SupplierSalesControlDto>;
+  enable(actor: string, approval?: SupplierApproval): Promise<SupplierSalesControlDto>;
   disable(actor: string): Promise<SupplierSalesControlDto>;
   requiresOwnerApproval?: boolean;
 };
 
 /** Shared operator switch for every supplier source. */
 export class SupplierSalesControl {
-  private readonly controls: ReadonlyMap<string, SupplierSalesControlAdapter>;
+  private readonly controls = new Map<string, SupplierSalesControlAdapter>();
 
   constructor(
     private readonly pool: Pool,
@@ -31,25 +35,30 @@ export class SupplierSalesControl {
       enable: (actor) => this.enableSumistore(actor),
       disable: (actor) => this.disableSumistore(actor),
     };
-    const controls = new Map<string, SupplierSalesControlAdapter>([
-      ['sumistore', sumistore],
-      [
-        'canboso',
-        {
-          status: () => this.canboso.status(),
-          enable: (actor) => this.canboso.enable(actor),
-          disable: (actor) => this.canboso.disable(actor),
-        },
-      ],
-    ]);
+    this.register('sumistore', sumistore);
+    this.register('canboso', {
+      status: () => this.canboso.status(),
+      enable: (actor) => this.canboso.enable(actor),
+      disable: (actor) => this.canboso.disable(actor),
+    });
     if (vuavia)
-      controls.set('vuavia', {
+      this.register('vuavia', {
         status: () => vuavia.status(),
-        enable: (actor, approval) => vuavia.enable(actor, approval),
+        enable: (actor, approval) =>
+          vuavia.enable(actor, approval as VuaviaSalesApproval | undefined),
         disable: (actor) => vuavia.disable(actor),
         requiresOwnerApproval: true,
       });
-    this.controls = controls;
+  }
+
+  /** Add a supplier implementation without changing the dispatch methods. */
+  register(supplierId: string, adapter: SupplierSalesControlAdapter): this {
+    if (!/^[a-z][a-z0-9_-]{1,63}$/.test(supplierId))
+      throw new CatalogError('INVALID_SUPPLIER_ID', 400);
+    if (this.controls.has(supplierId))
+      throw new CatalogError('SUPPLIER_SALES_CONTROL_ALREADY_REGISTERED', 409);
+    this.controls.set(supplierId, adapter);
+    return this;
   }
 
   supports(supplierId: string): boolean {
@@ -73,7 +82,7 @@ export class SupplierSalesControl {
   async enable(
     supplierId: string,
     actor: string,
-    approval?: VuaviaSalesApproval,
+    approval?: SupplierApproval,
   ): Promise<SupplierSalesControlDto> {
     return this.controlFor(supplierId).enable(actor, approval);
   }

@@ -109,6 +109,9 @@ async function canStartPurchase(
   )
     throw new FulfillmentError('PRODUCT_GUARD_CHANGED');
   repo.providerFor(r.supplier_id);
+  const purchasePolicy = repo.purchasePolicyFor(r.supplier_id);
+  if (!purchasePolicy.purchaseEnabled)
+    throw new FulfillmentError('SUPPLIER_PURCHASE_POLICY_UNDECLARED');
   const supplier = (await c.query('SELECT status FROM suppliers WHERE id=$1', [r.supplier_id]))
     .rows[0];
   if (supplier?.status !== 'ENABLED') throw new FulfillmentError('SUPPLIER_DISABLED');
@@ -124,10 +127,13 @@ async function canStartPurchase(
     ).rowCount;
     if (
       !gate ||
-      r.supplier_purchase_snapshot?.approved !== true ||
-      r.supplier_purchase_snapshot?.currency !== 'VND'
+      (purchasePolicy.requiresApproval &&
+        (r.supplier_purchase_snapshot?.approved !== true ||
+          r.supplier_purchase_snapshot?.currency !== 'VND'))
     )
-      throw new FulfillmentError('VUAVIA_PURCHASE_DISABLED');
+      throw new FulfillmentError(
+        purchasePolicy.purchaseDisabledReason ?? 'SUPPLIER_PURCHASE_DISABLED',
+      );
   }
   if (r.supplier_id === 'canboso') {
     const control = (await c.query('SELECT enabled FROM canboso_purchase_control WHERE singleton'))
@@ -320,6 +326,7 @@ export async function claimPurchase(
 export async function processPurchase(repo: FulfillmentRepository, claim: Claim) {
   await repo.context();
   const policy = repo.purchasePolicyFor(claim.supplierId);
+  if (!policy.purchaseEnabled) throw new FulfillmentError('SUPPLIER_PURCHASE_POLICY_UNDECLARED');
   const provider = repo.providerFor(claim.supplierId);
   // Check lease before the external boundary; durable STARTED means any crash is ambiguous.
   await repo.tx(async (c) => {

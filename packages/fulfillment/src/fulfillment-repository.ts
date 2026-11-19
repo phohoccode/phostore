@@ -104,6 +104,7 @@ export class FulfillmentRepository {
     }
     if (supplierId !== LEGACY_SUPPLIER_ID) throw new FulfillmentError('SUPPLIER_NOT_REGISTERED');
     return {
+      purchaseEnabled: true,
       purchaseRetry: 'NEVER',
       requiresReconciliation: true,
       requiresApproval: false,

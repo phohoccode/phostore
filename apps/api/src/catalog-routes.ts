@@ -187,12 +187,8 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
       .object({
         action: z.enum(['enable', 'disable']),
         approval: z
-          .object({
-            currency: z.literal('VND'),
-            confirmedNonIdempotentPurchase: z.literal(true),
-            verificationReference: z.string().trim().min(10).max(500),
-          })
-          .strict()
+          .record(z.unknown())
+          .refine((value) => JSON.stringify(value).length <= 2000, 'approval_too_large')
           .optional(),
       })
       .strict()

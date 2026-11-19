@@ -25,11 +25,13 @@ export class VuaviaSupplierAdapter implements RegisteredSupplierAdapter {
     idempotencyGuarantee: 'UNVERIFIED' as const,
     retryAfter: false,
     purchasePolicy: {
+      purchaseEnabled: true,
       purchaseRetry: 'NEVER',
       requiresReconciliation: true,
       requiresApproval: true,
       supportsDurableIdempotencyKey: false,
       vendorIdempotency: 'UNVERIFIED' as const,
+      purchaseDisabledReason: 'VUAVIA_PURCHASE_DISABLED',
     },
   } as const;
   readonly purchaseProvider: VuaviaPurchaseProvider;

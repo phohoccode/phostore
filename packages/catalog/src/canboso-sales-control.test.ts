@@ -4,6 +4,34 @@ import { isolatedTestDatabase } from '@sumistore/database';
 import { CanbosoSalesControl } from './canboso-sales-control.js';
 import { SupplierSalesControl } from './supplier-sales-control.js';
 
+test('supplier sales control accepts a registered adapter without route changes', async () => {
+  const dto = {
+    supplierId: 'other',
+    enabled: false,
+    runtimePurchaseEnabled: false,
+    supplierStatus: 'DISABLED' as const,
+    purchaseControlEnabled: false,
+    eligibleOfferCount: 0,
+    enabledOfferCount: 0,
+    publishedEligibleCount: 0,
+    checkedAt: new Date().toISOString(),
+    blockers: ['DISABLED'],
+  };
+  const fake = {
+    status: async () => dto,
+    enable: async () => dto,
+    disable: async () => dto,
+  };
+  const control = new SupplierSalesControl({} as any, fake as any, false);
+  control.register('other', fake);
+  assert.equal(control.supports('other'), true);
+  assert.deepEqual(await control.status('other'), dto);
+  await assert.rejects(
+    Promise.resolve().then(() => control.register('other', fake)),
+    /SUPPLIER_SALES_CONTROL_ALREADY_REGISTERED/,
+  );
+});
+
 test('CanBoSo sales action validates live readiness and activates eligible offers atomically', async () => {
   const db = await isolatedTestDatabase();
   const calls: string[] = [];

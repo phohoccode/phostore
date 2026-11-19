@@ -27,6 +27,7 @@ export const CANBOSO_CAPABILITIES = {
   idempotencyGuarantee: 'UNVERIFIED' as const,
   retryAfter: true,
   purchasePolicy: {
+    purchaseEnabled: true,
     purchaseRetry: 'NEVER',
     requiresReconciliation: true,
     requiresApproval: false,

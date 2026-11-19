@@ -20,6 +20,7 @@ export const SUMISTORE_CAPABILITIES: SupplierCapabilities = {
   idempotencyGuarantee: 'UNVERIFIED',
   retryAfter: true,
   purchasePolicy: {
+    purchaseEnabled: true,
     purchaseRetry: 'NEVER',
     requiresReconciliation: true,
     requiresApproval: false,
