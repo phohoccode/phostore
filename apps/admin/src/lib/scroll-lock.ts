@@ -11,6 +11,7 @@ import { useEffect } from 'react';
 
 let lockCount = 0;
 let previousBodyOverflow = '';
+let previousDocumentOverflow = '';
 
 export function lockBodyScroll(): () => void {
   if (typeof document === 'undefined') {
@@ -19,7 +20,9 @@ export function lockBodyScroll(): () => void {
 
   if (lockCount === 0) {
     previousBodyOverflow = document.body.style.overflow;
+    previousDocumentOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
   }
 
   lockCount++;
@@ -38,6 +41,7 @@ export function unlockBodyScroll(): void {
   lockCount = Math.max(0, lockCount - 1);
   if (lockCount === 0) {
     document.body.style.overflow = previousBodyOverflow;
+    document.documentElement.style.overflow = previousDocumentOverflow;
   }
 }
 
