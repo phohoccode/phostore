@@ -171,7 +171,7 @@ export interface AdminDataProvider {
     supplierId: CatalogSupplierId,
     enabled: boolean,
     options?: RequestOptions,
-    approval?: import('@sumistore/contracts').VuaviaSalesApproval,
+    approval?: import('@sumistore/contracts').SupplierApproval,
   ): Promise<import('@sumistore/contracts').SupplierSalesControlDto>;
   getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto>;
   updateCatalogProduct(
@@ -532,7 +532,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     supplierId: CatalogSupplierId,
     enabled: boolean,
     options?: RequestOptions,
-    approval?: import('@sumistore/contracts').VuaviaSalesApproval,
+    approval?: import('@sumistore/contracts').SupplierApproval,
   ): Promise<import('@sumistore/contracts').SupplierSalesControlDto> {
     return this.client.request(
       `catalog/suppliers/${encodeURIComponent(supplierId)}/sales`,

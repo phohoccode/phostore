@@ -492,7 +492,7 @@ export class AdminServerClient {
   async setSupplierSalesEnabled(
     supplierId: CatalogSupplierId,
     enabled: boolean,
-    approval?: import('@sumistore/contracts').VuaviaSalesApproval,
+    approval?: import('@sumistore/contracts').SupplierApproval,
   ): Promise<import('@sumistore/contracts').SupplierSalesControlDto> {
     return this.request(
       'POST',

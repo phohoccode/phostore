@@ -156,6 +156,8 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
         requestId: request.id,
       };
     }
+    if (supplierId !== 'sumistore')
+      throw new CatalogError('SUPPLIER_HEALTH_UNAVAILABLE', 503);
     const health = await api.repository.health();
     return {
       data: {

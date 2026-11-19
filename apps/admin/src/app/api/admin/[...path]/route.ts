@@ -383,7 +383,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
     if (
       path[0] === 'catalog' &&
       path[1] === 'suppliers' &&
-      (path[2] === 'canboso' || path[2] === 'sumistore' || path[2] === 'vuavia') &&
+      isSupplierId(path[2]) &&
       path.length === 4 &&
       path[3] === 'sales'
     ) {
@@ -401,7 +401,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       )
         return errorResponse(400, 'INVALID_SALES_ACTION', requestId);
       const action = (body as {action:'enable'|'disable'}).action;
-      let approval: import('@sumistore/contracts').VuaviaSalesApproval | undefined;
+      let approval: import('@sumistore/contracts').SupplierApproval | undefined;
       if (path[2] === 'vuavia') {
         if (action === 'enable' && session.role !== 'OWNER') return errorResponse(403,'OWNER_REQUIRED',requestId);
         if (Object.keys(body).some(key => !['action','approval'].includes(key))) return errorResponse(400,'INVALID_SALES_ACTION',requestId);
