@@ -12,7 +12,6 @@ function renderResolutionBadges(item: AdminOrderResolutionDto) {
       {isRefundRejected && (
         <RefundStatusBadge
           status="REJECTED"
-          showDot={false}
           labelOverride="Từ chối hoàn"
           toneOverride="neutral"
           title={

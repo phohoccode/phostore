@@ -129,7 +129,6 @@ export function SupplierWalletCard({
 
         <StatusBadge
           tone={viewModel.statusTone}
-          dot
           title={viewModel.statusDescription || viewModel.statusLabel}
         >
           {viewModel.statusLabel}
@@ -224,7 +223,7 @@ export function SupplierWalletCardSkeleton() {
           <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />
           <div className="h-4 w-24 bg-slate-200 dark:bg-slate-800 rounded" />
         </div>
-        <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-full" />
+        <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-md" />
       </div>
 
       <div className="space-y-1.5 py-1">

@@ -29,7 +29,6 @@ import {
 test('badge semantic tokens contain no default animate-pulse or line-through', () => {
   for (const [tone, style] of Object.entries(BADGE_TONE_STYLES)) {
     assert.ok(!style.container.includes('animate-pulse'), `${tone} container should not pulse`);
-    assert.ok(!style.dot.includes('animate-pulse'), `${tone} dot should not pulse`);
   }
 
   const metaDictionaries = [
@@ -45,7 +44,6 @@ test('badge semantic tokens contain no default animate-pulse or line-through', (
   for (const dict of metaDictionaries) {
     for (const [key, meta] of Object.entries(dict)) {
       assert.ok(!meta.badgeClass.includes('animate-pulse'), `${key} badgeClass must not pulse`);
-      assert.ok(!meta.dotClass.includes('animate-pulse'), `${key} dotClass must not pulse`);
       assert.ok(!meta.badgeClass.includes('line-through'), `${key} badgeClass must stay legible`);
     }
   }
@@ -69,20 +67,21 @@ test('StatusBadge, ActionBadge, CategoryBadge, and FilterChip enforce unified ge
   >;
 
   const statusHtml = renderToStaticMarkup(
-    React.createElement(StatusBadgeComp, { tone: 'success', dot: true }, 'Đang bán'),
+    React.createElement(StatusBadgeComp, { tone: 'success' }, 'Đang bán'),
   );
   assert.match(statusHtml, /\bh-6\b/);
-  assert.match(statusHtml, /\bpx-2\.5\b/);
-  assert.match(statusHtml, /\brounded-full\b/);
-  assert.match(statusHtml, /\bw-1\.5 h-1\.5 rounded-full\b/);
+  assert.match(statusHtml, /\bpx-2\b/);
+  assert.match(statusHtml, /\brounded-md\b/);
+  assert.ok(!statusHtml.includes('rounded-full'), 'StatusBadge must not render a pill or dot');
+  assert.ok(!statusHtml.includes('w-1.5 h-1.5'), 'StatusBadge must not render a status dot');
   assert.ok(!statusHtml.includes('animate-pulse'));
 
   const actionHtml = renderToStaticMarkup(
     React.createElement(ActionBadgeComp, { tone: 'warning', title: 'Cần đặt giá' }, 'Chưa đặt giá'),
   );
   assert.match(actionHtml, /\bh-6\b/);
-  assert.match(actionHtml, /\bpx-2\.5\b/);
-  assert.match(actionHtml, /\brounded-full\b/);
+  assert.match(actionHtml, /\bpx-2\b/);
+  assert.match(actionHtml, /\brounded-md\b/);
   assert.ok(!actionHtml.includes('w-1.5 h-1.5'), 'ActionBadge must not render a status dot');
 
   const categoryHtml = renderToStaticMarkup(
@@ -113,14 +112,14 @@ test('SupplierStockBadge and Resolution/Overdue badges render all product/admin 
   );
   assert.match(inStockHtml, /Còn hàng \(38\)/);
   assert.match(inStockHtml, /bg-emerald-50/);
-  assert.match(inStockHtml, /w-1\.5 h-1\.5 rounded-full/);
+  assert.ok(!inStockHtml.includes('w-1.5 h-1.5'), 'Stock badge must not render a status dot');
 
   const outOfStockHtml = renderToStaticMarkup(
     React.createElement(SupplierStockBadge, { status: 'OUT_OF_STOCK', availableStock: 0 }),
   );
   assert.match(outOfStockHtml, /Nguồn tạm hết hàng \(0\)/);
   assert.match(outOfStockHtml, /bg-rose-50/);
-  assert.match(outOfStockHtml, /w-1\.5 h-1\.5 rounded-full/);
+  assert.ok(!outOfStockHtml.includes('w-1.5 h-1.5'), 'Stock badge must not render a status dot');
 
   const staleHtml = renderToStaticMarkup(
     React.createElement(SupplierStockBadge, { stale: true, status: 'IN_STOCK', availableStock: 10 }),

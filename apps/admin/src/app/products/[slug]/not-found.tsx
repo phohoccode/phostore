@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { PackageSearch, Home, ShoppingBag, ShieldCheck } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { StatusBadge } from '@/components/Badge';
 
 export const metadata: Metadata = {
   title: 'Không tìm thấy sản phẩm | PhoStore',
@@ -24,11 +25,9 @@ export default function ProductNotFound() {
 
           {/* Heading & Explanation */}
           <div className="space-y-2.5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
-              <span>Lỗi 404</span>
-              <span>•</span>
-              <span>Sản phẩm không khả dụng</span>
-            </div>
+            <StatusBadge tone="neutral">
+              Lỗi 404 · Sản phẩm không khả dụng
+            </StatusBadge>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Không tìm thấy sản phẩm
             </h1>

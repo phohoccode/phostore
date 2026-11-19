@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
 import { TelegramLinkCard } from '@/components/customer-auth/telegram-link-card';
+import { StatusBadge } from '@/components/Badge';
 import {
   fetchCustomerConnections,
   type CustomerConnectionsData,
@@ -103,7 +104,7 @@ export default function AccountConnectionsPage() {
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
                         <div className="h-4 w-36 rounded bg-slate-200" />
-                        <div className="h-5 w-24 rounded-full bg-slate-200" />
+                        <div className="h-5 w-24 rounded-md bg-slate-200" />
                       </div>
                       <div className="h-3 w-64 rounded bg-slate-200" />
                     </div>
@@ -143,15 +144,13 @@ export default function AccountConnectionsPage() {
                         <div className="flex items-center gap-2">
                           <h4 className="text-sm font-bold text-slate-900">{meta.title}</h4>
                           {item.linked ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                              <CheckCircle2 className="h-3 w-3" />
+                            <StatusBadge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
                               Đã kết nối
-                            </span>
+                            </StatusBadge>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 border border-slate-200">
-                              <XCircle className="h-3 w-3 text-slate-400" />
+                            <StatusBadge tone="neutral" icon={<XCircle className="h-3 w-3 text-slate-400" />}>
                               Chưa liên kết
-                            </span>
+                            </StatusBadge>
                           )}
                         </div>
                         <p className="mt-0.5 text-xs text-slate-500">{meta.desc}</p>

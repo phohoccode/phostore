@@ -349,7 +349,6 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
   label: string;
   description: string;
   badgeClass: string;
-  dotClass: string;
   isPending: boolean;
   isPaid: boolean;
   isTerminal: boolean;
@@ -361,7 +360,6 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
         label: 'Chờ thanh toán',
         description: 'Vui lòng quét mã QR VietQR hoặc chuyển khoản đúng số tiền và nội dung.',
         badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
-        dotClass: 'bg-amber-500 animate-pulse',
         isPending: true,
         isPaid: false,
         isTerminal: false,
@@ -373,7 +371,6 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
         description:
           'Hệ thống đang kiểm tra giao dịch với ngân hàng. Vui lòng không thanh toán lại.',
         badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/80',
-        dotClass: 'bg-blue-500 animate-pulse',
         isPending: true,
         isPaid: false,
         isTerminal: false,
@@ -384,7 +381,6 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
         description:
           'Giao dịch đã được xác nhận thành công. Đơn hàng đang được hệ thống xử lý bàn giao.',
         badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-        dotClass: 'bg-emerald-500',
         isPending: false,
         isPaid: true,
         isTerminal: true,
@@ -395,7 +391,6 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
         description:
           'Giao dịch đang được nhân viên rà soát thủ công. Vui lòng liên hệ Telegram nếu cần hỗ trợ.',
         badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/80',
-        dotClass: 'bg-purple-500',
         isPending: false,
         isPaid: false,
         isTerminal: true,
@@ -406,7 +401,6 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
         description:
           'Mã QR thanh toán đã hết hạn (sau 15 phút). Vui lòng tạo đơn mới để thanh toán.',
         badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
-        dotClass: 'bg-slate-400',
         isPending: false,
         isPaid: false,
         isTerminal: true,
@@ -416,7 +410,6 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
         label: 'Đã hủy',
         description: 'Yêu cầu thanh toán này đã được hủy bỏ.',
         badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
-        dotClass: 'bg-slate-400',
         isPending: false,
         isPaid: false,
         isTerminal: true,
@@ -428,7 +421,6 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
         description:
           'Giao dịch không thành công. Vui lòng thử lại hoặc chọn hình thức hỗ trợ qua Telegram.',
         badgeClass: 'bg-red-50 text-red-700 border-red-200/80',
-        dotClass: 'bg-red-500',
         isPending: false,
         isPaid: false,
         isTerminal: true,

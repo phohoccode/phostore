@@ -28,6 +28,7 @@ import {
   checkoutPurchaseInputs,
 } from '@/lib/checkout-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
+import { CategoryBadge } from '@/components/Badge';
 
 export function CartView() {
   const router = useRouter();
@@ -342,9 +343,11 @@ export function CartView() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
-                            {item.categoryName || 'Sản phẩm số'}
-                          </span>
+                          <CategoryBadge
+                            label={item.categoryName || 'Sản phẩm số'}
+                            maxWidthClass="max-w-full"
+                            className="uppercase tracking-wider text-[10px]"
+                          />
                         </div>
                         <Link
                           href={`/products/${item.slug}`}
@@ -355,20 +358,26 @@ export function CartView() {
                         {item.purchaseInputs && (
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                             {item.purchaseInputs.customerEmail && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
-                                Email: {item.purchaseInputs.customerEmail}
-                              </span>
+                              <CategoryBadge
+                                label={`Email: ${item.purchaseInputs.customerEmail}`}
+                                maxWidthClass="max-w-full"
+                                className="font-mono text-[10px]"
+                              />
                             )}
                             {item.purchaseInputs.slotMonths && (
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
-                                {item.purchaseInputs.slotMonths} tháng
-                              </span>
+                              <CategoryBadge
+                                label={`${item.purchaseInputs.slotMonths} tháng`}
+                                maxWidthClass="max-w-full"
+                                className="text-[10px]"
+                              />
                             )}
                             {item.purchaseInputs.customerAccounts &&
                               item.purchaseInputs.customerAccounts.length > 0 && (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px]">
-                                  {item.purchaseInputs.customerAccounts.length} tài khoản
-                                </span>
+                                <CategoryBadge
+                                  label={`${item.purchaseInputs.customerAccounts.length} tài khoản`}
+                                  maxWidthClass="max-w-full"
+                                  className="text-[10px]"
+                                />
                               )}
                           </div>
                         )}

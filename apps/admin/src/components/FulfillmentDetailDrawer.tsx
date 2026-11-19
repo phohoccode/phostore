@@ -25,6 +25,7 @@ import {
   FULFILLMENT_DECISION_META,
 } from '@/lib/formatters';
 import { PurchaseStatusBadge, DeliveryStatusBadge, ChannelBadge } from './StatusBadge';
+import { CategoryBadge } from './Badge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { ModalDialog } from './ModalDialog';
 import { OperationalTimeline } from './OperationalTimeline';
@@ -251,9 +252,11 @@ export function FulfillmentDetailDrawer({
                       <Package className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                       Thông tin Sản phẩm & Vận hành
                     </span>
-                    <span className="text-xs font-mono font-bold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/40 px-2.5 py-1 rounded-lg border border-brand-200 dark:border-brand-800">
-                      {formatCurrencyVnd(fulfillment.amountVnd, '—')}
-                    </span>
+                    <CategoryBadge
+                      label={formatCurrencyVnd(fulfillment.amountVnd, '—')}
+                      className="font-mono font-bold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/40 border-brand-200 dark:border-brand-800"
+                      maxWidthClass="max-w-full"
+                    />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 text-xs">

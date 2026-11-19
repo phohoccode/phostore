@@ -434,7 +434,6 @@ function OrderResolutionSession({
                         ) : paymentStage ? (
                           <StatusBadge
                             tone={inferBadgeToneFromClasses(paymentStage.badgeClass)}
-                            dot
                             title={paymentStage.description}
                           >
                             {paymentStage.label}
@@ -446,8 +445,7 @@ function OrderResolutionSession({
                       {resolution.refundRequest?.status === 'REJECTED' && (
                         <RefundStatusBadge
                           status="REJECTED"
-                          showDot={false}
-                          labelOverride="Từ chối hoàn"
+                                                    labelOverride="Từ chối hoàn"
                           toneOverride="neutral"
                           title={
                             resolution.refundRequest.rejectionReason
@@ -459,7 +457,7 @@ function OrderResolutionSession({
                       {resolution.slaOverdue && <OverdueBadge />}
                     </>
                   ) : isLoading ? (
-                    <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded-full animate-pulse" />
+                    <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded-md animate-pulse" />
                   ) : null}
                 </div>
 
@@ -727,7 +725,6 @@ function OrderResolutionSession({
                         </div>
                         <StatusBadge
                           tone={inferBadgeToneFromClasses(stage.meta.badgeClass)}
-                          dot
                           title={stage.meta.description}
                           className="self-start sm:self-center"
                         >

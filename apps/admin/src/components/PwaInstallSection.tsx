@@ -14,6 +14,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { usePwa } from '@/lib/pwa-context';
+import { StatusBadge } from '@/components/Badge';
 
 export function PwaInstallSection() {
   const {
@@ -98,10 +99,12 @@ export function PwaInstallSection() {
             )}
 
             {installMode === 'installed' && (
-              <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>Đã cài đặt</span>
-              </span>
+              <StatusBadge
+                tone="success"
+                icon={<CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />}
+              >
+                Đã cài đặt
+              </StatusBadge>
             )}
           </div>
 

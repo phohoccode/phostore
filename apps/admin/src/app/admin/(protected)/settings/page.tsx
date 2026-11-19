@@ -325,7 +325,7 @@ export default function SettingsPage() {
           subtitle="Quản lý nhận đơn, thanh toán và việc cập nhật sản phẩm của cửa hàng"
           badge={
             activeTab === 'system' && flags ? (
-              <StatusBadge tone={flags.salesMaintenance ? 'warning' : 'success'} dot>
+              <StatusBadge tone={flags.salesMaintenance ? 'warning' : 'success'}>
                 {flags.salesMaintenance ? 'Đang tạm dừng nhận đơn' : 'Đang hoạt động'}
               </StatusBadge>
             ) : undefined

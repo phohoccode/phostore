@@ -51,26 +51,22 @@ export type { BadgeTone };
 
 interface OrderStatusBadgeProps {
   status: OrderStatus;
-  showDot?: boolean;
   className?: string;
 }
 
 export function OrderStatusBadge({
   status,
-  showDot = true,
   className = '',
 }: OrderStatusBadgeProps) {
   const meta = ORDER_STATUS_META[status] || {
     label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400',
     description: '',
   };
 
   return (
     <StatusBadge
       tone={inferBadgeToneFromClasses(meta.badgeClass)}
-      dot={showDot}
       title={meta.description}
       className={className}
     >
@@ -81,26 +77,22 @@ export function OrderStatusBadge({
 
 interface ProductStatusBadgeProps {
   status: ProductStatus;
-  showDot?: boolean;
   className?: string;
 }
 
 export function ProductStatusBadge({
   status,
-  showDot = true,
   className = '',
 }: ProductStatusBadgeProps) {
   const meta = PRODUCT_STATUS_META[status] || {
     label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400',
     description: '',
   };
 
   return (
     <StatusBadge
       tone={inferBadgeToneFromClasses(meta.badgeClass)}
-      dot={showDot}
       title={meta.description}
       className={className}
     >
@@ -111,22 +103,19 @@ export function ProductStatusBadge({
 
 interface BotHealthBadgeProps {
   status: BotHealth;
-  showDot?: boolean;
   className?: string;
 }
 
-export function BotHealthBadge({ status, showDot = true, className = '' }: BotHealthBadgeProps) {
+export function BotHealthBadge({ status, className = '' }: BotHealthBadgeProps) {
   const meta = BOT_HEALTH_META[status] || {
     label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400',
     description: '',
   };
 
   return (
     <StatusBadge
       tone={inferBadgeToneFromClasses(meta.badgeClass)}
-      dot={showDot}
       title={meta.description}
       className={className}
     >
@@ -149,7 +138,6 @@ export function PaymentStatusBadge({
   const meta = PAYMENT_STATE_META[status] || {
     label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400',
     description: '',
   };
 
@@ -222,7 +210,6 @@ export function PurchaseStatusBadge({
   const meta = PURCHASE_STATE_META[status] || {
     label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400',
     description: '',
   };
 
@@ -272,7 +259,6 @@ export function getContextualDeliveryMeta(
   const baseMeta = DELIVERY_STATE_META[status] || {
     label: 'Chưa xác định',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400',
     description: 'Chưa xác định trạng thái giao hàng',
   };
 
@@ -442,7 +428,7 @@ export function SupplierStockBadge({
       ? `Nguồn còn hàng${qtyText}. Cập nhật: ${formatDateTimeVi(checkedAt)}`
       : `Nguồn còn hàng${qtyText}`;
     return (
-      <StatusBadge tone="success" dot title={tooltip} className={className}>
+      <StatusBadge tone="success" title={tooltip} className={className}>
         Còn hàng{qtyText}
       </StatusBadge>
     );
@@ -454,7 +440,7 @@ export function SupplierStockBadge({
       ? `Nguồn tạm hết hàng. ${domainReasonLabel(reason)}`
       : 'Nguồn tạm hết hàng.';
     return (
-      <StatusBadge tone="danger" dot title={tooltip} className={className}>
+      <StatusBadge tone="danger" title={tooltip} className={className}>
         {label}
       </StatusBadge>
     );
@@ -465,7 +451,7 @@ export function SupplierStockBadge({
     ? `Chưa xác minh tồn kho nguồn. Lần thử: ${formatDateTimeVi(checkedAt)}`
     : 'Chưa xác minh tồn kho nguồn.';
   return (
-    <StatusBadge tone="neutral" dot title={tooltip} className={className}>
+    <StatusBadge tone="neutral" title={tooltip} className={className}>
       Chưa xác minh
     </StatusBadge>
   );
@@ -491,7 +477,6 @@ export function PaidUndeliveredBadge({ order, className = '' }: PaidUndeliveredB
   return (
     <StatusBadge
       tone={inferBadgeToneFromClasses(info.badgeClass)}
-      dot
       title={info.subtext}
       className={className}
     >
@@ -502,7 +487,6 @@ export function PaidUndeliveredBadge({ order, className = '' }: PaidUndeliveredB
 
 export interface ResolutionStatusBadgeProps {
   status: OrderResolutionState;
-  showDot?: boolean;
   className?: string;
 }
 
@@ -560,7 +544,6 @@ const RESOLUTION_STATE_META: Record<
 
 export function ResolutionStatusBadge({
   status,
-  showDot = true,
   className = '',
 }: ResolutionStatusBadgeProps) {
   const meta = RESOLUTION_STATE_META[status] || RESOLUTION_STATE_META.NONE;
@@ -574,7 +557,7 @@ export function ResolutionStatusBadge({
   }
 
   return (
-    <StatusBadge tone={meta.tone} dot={showDot} title={meta.description} className={className}>
+    <StatusBadge tone={meta.tone} title={meta.description} className={className}>
       {meta.label}
     </StatusBadge>
   );
@@ -594,7 +577,6 @@ export function OverdueBadge({ className = '' }: { className?: string }) {
 
 export interface RefundStatusBadgeProps {
   status: RefundRequestStatus;
-  showDot?: boolean;
   labelOverride?: string;
   toneOverride?: BadgeTone;
   isAction?: boolean;
@@ -612,7 +594,6 @@ const REFUND_STATUS_META: Record<RefundRequestStatus, { label: string; tone: Bad
 
 export function RefundStatusBadge({
   status,
-  showDot = true,
   labelOverride,
   toneOverride,
   isAction,
@@ -637,7 +618,7 @@ export function RefundStatusBadge({
   }
 
   return (
-    <StatusBadge tone={resolvedTone} dot={showDot} title={title} className={className}>
+    <StatusBadge tone={resolvedTone} title={title} className={className}>
       {resolvedLabel}
     </StatusBadge>
   );
@@ -678,14 +659,12 @@ export const CHANNEL_META: Record<AdminChannel, { label: string; shortLabel: str
 
 export interface ChannelBadgeProps {
   channel?: AdminChannel | string | null;
-  showDot?: boolean;
   short?: boolean;
   className?: string;
 }
 
 export function ChannelBadge({
   channel,
-  showDot = true,
   short = false,
   className = '',
 }: ChannelBadgeProps) {
@@ -695,7 +674,6 @@ export function ChannelBadge({
   return (
     <StatusBadge
       tone={meta.tone}
-      dot={showDot}
       title={meta.title}
       className={className}
     >
@@ -709,7 +687,6 @@ export interface SupplierBadgeProps {
   supplierName?: string | null;
   supplierTitle?: string | null;
   className?: string;
-  showDot?: boolean;
 }
 
 export function SupplierBadge({
@@ -717,7 +694,6 @@ export function SupplierBadge({
   supplierName,
   supplierTitle,
   className = '',
-  showDot = true,
 }: SupplierBadgeProps) {
   const normalizedId = (supplierId || '').toLowerCase().trim();
   const isCanboso = normalizedId === 'canboso';
@@ -732,7 +708,6 @@ export function SupplierBadge({
   return (
     <StatusBadge
       tone={tone}
-      dot={showDot}
       title={title}
       className={className}
     >

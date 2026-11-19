@@ -394,7 +394,7 @@ function FulfillmentContent() {
                     <ShieldAlert className="w-3.5 h-3.5" />
                     <span>Cần xử lý & Đối soát</span>
                     {metrics && metrics.reviewCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
                         {metrics.reviewCount}
                       </span>
                     )}

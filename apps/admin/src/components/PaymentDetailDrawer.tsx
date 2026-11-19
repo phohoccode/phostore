@@ -25,6 +25,7 @@ import {
   getPaymentReconciliationMeta,
 } from '@/lib/formatters';
 import { PaymentStatusBadge } from './StatusBadge';
+import { StatusBadge, inferBadgeToneFromClasses } from './Badge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { ModalDialog } from './ModalDialog';
 import { OperationalTimeline } from './OperationalTimeline';
@@ -358,21 +359,22 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                           </p>
                         </div>
                       </div>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                      <StatusBadge
+                        tone={inferBadgeToneFromClasses(
                           payment.signatureVerified === true
-                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                            ? 'bg-emerald-50'
                             : payment.signatureVerified === false
-                              ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                        }`}
+                              ? 'bg-rose-50'
+                              : 'bg-slate-100',
+                        )}
+                        className="shrink-0"
                       >
                         {payment.signatureVerified === true
                           ? 'Hợp lệ'
                           : payment.signatureVerified === false
                             ? 'Chưa xác thực'
                             : 'Chưa phát sinh'}
-                      </span>
+                      </StatusBadge>
                     </div>
 
                     <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
@@ -389,21 +391,22 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                           </p>
                         </div>
                       </div>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                      <StatusBadge
+                        tone={
                           payment.idempotentProcessed === true
-                            ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800'
+                            ? 'info'
                             : payment.idempotentProcessed === false
-                              ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700'
-                        }`}
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                        className="shrink-0"
                       >
                         {payment.idempotentProcessed === true
                           ? 'Đã ghi nhận'
                           : payment.idempotentProcessed === false
                             ? 'Đang chờ'
                             : 'Chưa phát sinh'}
-                      </span>
+                      </StatusBadge>
                     </div>
                   </div>
                 </div>

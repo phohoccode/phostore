@@ -3,12 +3,13 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Package, PackageCheck, ArrowRight, Tag } from 'lucide-react';
+import { Package, PackageCheck, ArrowRight } from 'lucide-react';
 import {
   type PublicCatalogProduct,
   formatVnd,
   getAvailabilityMeta,
 } from '@/lib/catalog-client';
+import { CategoryBadge, StatusBadge } from '@/components/Badge';
 
 interface ProductCardProps {
   product: PublicCatalogProduct;
@@ -59,34 +60,27 @@ export function ProductCard({ product }: ProductCardProps) {
 
         {/* Top-Left Category Tag */}
         <div className="absolute top-3 left-3 z-10 max-w-[60%]">
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/90 backdrop-blur-sm px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 border border-slate-200/80 shadow-2xs">
-            <Tag className="h-2.5 w-2.5 text-slate-400 shrink-0" />
-            <span className="truncate">{categoryName}</span>
-          </span>
+          <CategoryBadge
+            label={categoryName}
+            className="bg-white/95 dark:bg-slate-900/95"
+            maxWidthClass="max-w-full"
+          />
         </div>
 
         {/* Top-Right Availability Badge */}
         <div className="absolute top-3 right-3 z-10">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-semibold shadow-2xs backdrop-blur-sm border ${
+          <StatusBadge
+            tone={
               product.availability === 'AVAILABLE'
-                ? 'bg-emerald-50/95 text-emerald-700 border-emerald-200/80'
+                ? 'success'
                 : product.availability === 'OUT_OF_STOCK'
-                ? 'bg-slate-100/95 text-slate-500 border-slate-200/80'
-                : 'bg-amber-50/95 text-amber-700 border-amber-200/80'
-            }`}
+                  ? 'neutral'
+                  : 'warning'
+            }
+            className="bg-white/95 dark:bg-slate-900/95"
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                product.availability === 'AVAILABLE'
-                  ? 'bg-emerald-500 animate-pulse'
-                  : product.availability === 'OUT_OF_STOCK'
-                  ? 'bg-slate-400'
-                  : 'bg-amber-500'
-              }`}
-            />
-            <span>{availability.label}</span>
-          </span>
+            {availability.label}
+          </StatusBadge>
         </div>
       </Link>
 

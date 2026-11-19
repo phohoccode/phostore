@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { Compass, Home, ShoppingBag, ShieldCheck } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { StatusBadge } from '@/components/Badge';
 
 export const metadata: Metadata = {
   title: 'Trang không tồn tại (404) | PhoStore',
@@ -24,11 +25,7 @@ export default function GlobalNotFound() {
 
           {/* Heading & Explanation */}
           <div className="space-y-2.5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
-              <span>Lỗi 404</span>
-              <span>•</span>
-              <span>Trang không tồn tại</span>
-            </div>
+            <StatusBadge tone="neutral">Lỗi 404 · Trang không tồn tại</StatusBadge>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Không tìm thấy trang yêu cầu
             </h1>

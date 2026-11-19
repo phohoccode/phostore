@@ -11,7 +11,7 @@ export function BotContentLoadingSkeleton() {
           <div className="h-5 w-48 max-w-full bg-slate-200 dark:bg-slate-700 rounded-md" />
           <div className="h-3.5 w-80 max-w-full bg-slate-100 dark:bg-slate-800 rounded" />
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+            <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-md" />
             <div className="h-4 w-32 bg-slate-100 dark:bg-slate-800 rounded" />
           </div>
         </div>
@@ -41,7 +41,7 @@ export function BotContentLoadingSkeleton() {
               <div className="w-full md:w-56 shrink-0 space-y-1.5">
                 <div className="flex items-center gap-2">
                   <div className="h-7 w-24 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-                  <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-md" />
                 </div>
               </div>
               <div className="flex-1 h-9 bg-slate-50 border border-slate-200/80 rounded-xl dark:bg-slate-800 dark:border-slate-700" />

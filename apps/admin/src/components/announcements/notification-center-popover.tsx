@@ -15,6 +15,7 @@ import {
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
 import type { AnnouncementDto, AnnouncementKind } from '@sumistore/contracts';
 import { formatShortDateTimeVi } from '@/lib/formatters';
+import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
 
 const KIND_META: Record<
   AnnouncementKind,
@@ -138,7 +139,7 @@ export function NotificationCenterPopover() {
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-900 text-sm">Thông báo</span>
               {unreadCenterCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
                   {unreadCenterCount} mới
                 </span>
               )}
@@ -226,20 +227,14 @@ export function NotificationCenterPopover() {
                       !isRead ? 'bg-brand-50/20' : ''
                     }`}
                   >
-                    {/* Unread dot or icon */}
-                    <div className="mt-0.5 shrink-0">
-                      {!isRead ? (
-                        <span className="flex h-2 w-2 rounded-full bg-brand-500 mt-1" />
-                      ) : null  }
-                    </div>
-
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`text-[9px] uppercase font-bold tracking-wider px-1 py-0.2 rounded border ${meta.badgeClass}`}
+                        <StatusBadge
+                          tone={inferBadgeToneFromClasses(meta.badgeClass)}
+                          className="text-[10px] uppercase tracking-wider"
                         >
                           {meta.label}
-                        </span>
+                        </StatusBadge>
                         <span className="text-[10px] text-slate-400">
                           {formatShortDateTimeVi(item.publishedAt || item.startsAt)}
                         </span>

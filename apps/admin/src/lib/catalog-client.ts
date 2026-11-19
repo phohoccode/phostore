@@ -193,7 +193,6 @@ export function formatDateTime(isoString: string): string {
 export function getAvailabilityMeta(availability: PublicCatalogAvailability): {
   label: string;
   badgeClass: string;
-  dotClass: string;
   inStock: boolean;
 } {
   switch (availability) {
@@ -201,14 +200,12 @@ export function getAvailabilityMeta(availability: PublicCatalogAvailability): {
       return {
         label: 'Còn hàng',
         badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-        dotClass: 'bg-emerald-500',
         inStock: true,
       };
     case 'OUT_OF_STOCK':
       return {
         label: 'Tạm hết hàng',
         badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
-        dotClass: 'bg-slate-400',
         inStock: false,
       };
     case 'UNKNOWN':
@@ -216,7 +213,6 @@ export function getAvailabilityMeta(availability: PublicCatalogAvailability): {
       return {
         label: 'Kiểm tra khi đặt',
         badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
-        dotClass: 'bg-amber-500',
         inStock: false,
       };
   }

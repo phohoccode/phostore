@@ -22,6 +22,7 @@ import { AdminCustomer } from '@/types/dashboard-view';
 import type { AdminCustomerDetail, AdminOrderDto } from '@sumistore/contracts';
 import { formatCurrencyVnd, formatDateTimeVi, formatShortDateTimeVi } from '@/lib/formatters';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
+import { StatusBadge } from '@/components/Badge';
 
 interface CustomerDetailDrawerProps {
   customer: AdminCustomer | null;
@@ -101,12 +102,12 @@ export function CustomerDetailDrawer({
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Chi tiết khách hàng</h3>
-                    <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full">
-                      <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="whitespace-nowrap">
-                        {identityState === 'REDACTED' ? 'PII Đã ẩn' : 'ID đã che một phần'}
-                      </span>
-                    </span>
+                    <StatusBadge
+                      tone="success"
+                      icon={<ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />}
+                    >
+                      {identityState === 'REDACTED' ? 'PII Đã ẩn' : 'ID đã che một phần'}
+                    </StatusBadge>
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     <span className="font-mono text-slate-700 dark:text-slate-300 truncate max-w-[240px]">

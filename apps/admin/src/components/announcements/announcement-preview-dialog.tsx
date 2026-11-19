@@ -11,11 +11,13 @@ import {
   AlertCircle,
   ArrowRight,
   Bell,
+  Check,
 } from 'lucide-react';
 import type { AnnouncementKind, AnnouncementPlacement } from '@sumistore/contracts';
 import { Portal } from '../Portal';
 import { MarkdownContent } from '../MarkdownContent';
 import { useScrollLock } from '@/lib/scroll-lock';
+import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
 
 interface AnnouncementPreviewDialogProps {
   isOpen: boolean;
@@ -227,11 +229,7 @@ export function AnnouncementPreviewDialog({
                 >
                   <span>{label}</span>
                   {isConfigured && (
-                    <span
-                      className={`w-1.5 h-1.5 shrink-0 rounded-full ${
-                        activeTab === p ? 'bg-white' : 'bg-brand-500'
-                      }`}
-                    />
+                    <Check className={`h-3 w-3 shrink-0 ${activeTab === p ? 'text-white' : 'text-brand-500'}`} />
                   )}
                 </button>
               );
@@ -268,11 +266,12 @@ export function AnnouncementPreviewDialog({
                       {/* Left Badge */}
                       <div className="flex items-center gap-1.5 shrink-0 z-10">
                         <Icon className={`w-4 h-4 shrink-0 ${meta.barIcon}`} />
-                        <span
-                          className={`text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded border shadow-2xs ${meta.barBadge}`}
+                        <StatusBadge
+                          tone={inferBadgeToneFromClasses(meta.barBadge)}
+                          className="text-[10px] uppercase tracking-wider"
                         >
                           {meta.label}
-                        </span>
+                        </StatusBadge>
                       </div>
 
                       {/* Smooth Marquee Track */}
@@ -347,15 +346,15 @@ export function AnnouncementPreviewDialog({
                         <span className="text-[10px] text-brand-600 font-semibold">Đã xem tất cả</span>
                       </div>
 
-                      <div className="py-3 flex gap-2.5 items-start bg-brand-50/20 rounded-xl p-2 mt-2">
-                        <span className="w-2 h-2 rounded-full bg-brand-500 mt-1.5 shrink-0" />
+                      <div className="py-3 flex items-start bg-brand-50/20 rounded-xl p-2 mt-2">
                         <div className="flex-1 min-w-0 space-y-1">
                           <div className="flex items-center gap-1.5">
-                            <span
-                              className={`text-[8px] uppercase font-bold tracking-wider px-1 py-0.2 rounded border ${meta.centerBadge}`}
+                            <StatusBadge
+                              tone={inferBadgeToneFromClasses(meta.centerBadge)}
+                              className="text-[10px] uppercase tracking-wider"
                             >
                               {meta.label}
-                            </span>
+                            </StatusBadge>
                             <span className="text-[9px] text-slate-400">Vừa xong</span>
                           </div>
                           <h4 className="text-xs font-bold text-slate-900">{displayTitle}</h4>
@@ -382,11 +381,12 @@ export function AnnouncementPreviewDialog({
                     >
                       <div className="flex items-center gap-2">
                         <Icon className={`w-4 h-4 ${meta.modalIcon}`} />
-                        <span
-                          className={`text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded border ${meta.modalBadge}`}
+                        <StatusBadge
+                          tone={inferBadgeToneFromClasses(meta.modalBadge)}
+                          className="text-[10px] uppercase tracking-wider"
                         >
                           {meta.label}
-                        </span>
+                        </StatusBadge>
                       </div>
                       <button type="button" className="text-slate-400 hover:text-slate-600">
                         <X className="w-4 h-4" />

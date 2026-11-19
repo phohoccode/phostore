@@ -21,6 +21,7 @@ import { ErrorState } from '@/components/ErrorState';
 import { useNotifications } from '@/lib/notifications';
 import { useScrollLock } from '@/lib/scroll-lock';
 import Image from 'next/image';
+import { StatusBadge } from '@/components/Badge';
 
 function useSafeRouter() {
   try {
@@ -148,9 +149,7 @@ export function LoginForm() {
                 <span className="font-bold text-sm text-slate-900 dark:text-slate-100 tracking-tight">
                   PhoStore
                 </span>
-                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800/80 inline-flex items-center whitespace-nowrap shrink-0">
-                  Admin
-                </span>
+                <StatusBadge tone="brand">Admin</StatusBadge>
               </div>
               <p className="text-[10px] text-slate-400 dark:text-slate-500">
                 Hệ thống quản trị bán hàng

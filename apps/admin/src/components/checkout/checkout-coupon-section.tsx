@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { DiscountQuote, PublicDiscount } from '@sumistore/contracts';
 import { fetchPublicPromotions, formatVnd } from '@/lib/checkout-client';
+import { StatusBadge } from '@/components/Badge';
 
 interface CheckoutCouponSectionProps {
   appliedCode: DiscountQuote | null;
@@ -210,11 +211,11 @@ export function CheckoutCouponSection({
                         <span className="font-mono font-bold text-brand-600 dark:text-brand-400">
                           {promo.code}
                         </span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold">
+                        <StatusBadge tone="brand" className="text-[10px]">
                           {promo.discountType === 'PERCENT'
                             ? `Giảm ${promo.discountValue}%`
                             : `Giảm ${formatVnd(promo.discountValue)}`}
-                        </span>
+                        </StatusBadge>
                       </div>
                       {promo.minOrderVnd > 0 && (
                         <span className="text-[10px] text-slate-400 block mt-0.5">

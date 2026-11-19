@@ -382,53 +382,43 @@ export function formatDate(isoString: string): string {
  */
 export function getOrderStatusBadgeStyle(state: string): {
   badgeClass: string;
-  dotClass: string;
 } {
   switch (state) {
     case 'DELIVERED':
       return {
         badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-        dotClass: 'bg-emerald-500',
       };
     case 'PAID':
       return {
         badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/80',
-        dotClass: 'bg-blue-500',
       };
     case 'PROCESSING':
       return {
         badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
-        dotClass: 'bg-amber-500 animate-pulse',
       };
     case 'PENDING_PAYMENT':
       return {
         badgeClass: 'bg-orange-50 text-orange-700 border-orange-200/80',
-        dotClass: 'bg-orange-500',
       };
     case 'CANCELING':
       return {
         badgeClass: 'bg-rose-50 text-rose-700 border-rose-200/80',
-        dotClass: 'bg-rose-500',
       };
     case 'CANCELED':
       return {
         badgeClass: 'bg-slate-100 text-slate-600 border-slate-200/80',
-        dotClass: 'bg-slate-400',
       };
     case 'EXPIRED':
       return {
         badgeClass: 'bg-slate-100 text-slate-500 border-slate-200/80',
-        dotClass: 'bg-slate-400',
       };
     case 'ATTENTION':
       return {
         badgeClass: 'bg-red-50 text-red-700 border-red-200/80',
-        dotClass: 'bg-red-500',
       };
     default:
       return {
         badgeClass: 'bg-slate-50 text-slate-700 border-slate-200/80',
-        dotClass: 'bg-slate-400',
       };
   }
 }

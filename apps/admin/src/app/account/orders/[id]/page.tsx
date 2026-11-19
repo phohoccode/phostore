@@ -36,6 +36,7 @@ import {
   type CustomerOrderDelivery,
 } from '@/lib/customer-dashboard-client';
 import { OrderDetailSkeleton } from '@/components/customer-auth/account-skeletons';
+import { CategoryBadge, StatusBadge } from '@/components/Badge';
 import { AccountPaymentCard } from '@/components/customer-auth/account-payment-card';
 import { ProductDescription } from '@/components/storefront/product-description';
 
@@ -325,11 +326,7 @@ export default function OrderDetailPage() {
             </div>
 
             <div className="flex items-center gap-2 self-start sm:self-auto">
-              <span
-                className={`inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-medium border ${channelMeta.badgeClass}`}
-              >
-                {channelMeta.label}
-              </span>
+              <CategoryBadge label={channelMeta.label} />
             </div>
           </div>
         </div>
@@ -470,10 +467,9 @@ export default function OrderDetailPage() {
                   </p>
                 </div>
                 {isAvailable && (
-                  <span className="inline-flex whitespace-nowrap items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  <StatusBadge tone="success" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
                     Sẵn sàng tải
-                  </span>
+                  </StatusBadge>
                 )}
               </div>
 

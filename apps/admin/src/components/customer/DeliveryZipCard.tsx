@@ -5,6 +5,7 @@ import { Archive, Download, Loader2, AlertCircle, ShieldCheck, Clock } from 'luc
 import { CustomerOrderWebView } from '@sumistore/contracts';
 import { downloadCustomerLinkArtifact, fetchCustomerSession, triggerFileDownload, CustomerApiError } from '@/lib/customer/client';
 import { CUSTOMER_ERROR_MESSAGES } from '@/lib/customer/formatters';
+import { StatusBadge } from '@/components/Badge';
 
 interface DeliveryZipCardProps {
   order: CustomerOrderWebView;
@@ -107,10 +108,9 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
             Tải sản phẩm của bạn
           </h3>
         </div>
-        <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 text-[11px] font-medium text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-          <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-          <span>Sẵn sàng</span>
-        </span>
+        <StatusBadge tone="success" icon={<ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />}>
+          Sẵn sàng
+        </StatusBadge>
       </div>
 
       {/* File Info Row */}

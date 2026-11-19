@@ -104,7 +104,6 @@ export default function ProductsPage() {
                         ? 'success'
                         : 'neutral'
               }
-              dot={syncInfo.status !== 'running'}
               icon={isSyncing ? <RefreshCw className="w-3 h-3 animate-spin" /> : undefined}
               title={syncInfo.message || syncMeta.description}
             >

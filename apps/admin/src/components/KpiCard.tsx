@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { LucideIcon } from 'lucide-react';
+import { StatusBadge } from './Badge';
 
 interface KpiCardProps {
   title: string;
@@ -67,9 +68,7 @@ export function KpiCard({
               {value}
             </span>
             {badge && (
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 whitespace-nowrap shrink-0">
-                {badge}
-              </span>
+              <StatusBadge tone="warning" className="shrink-0">{badge}</StatusBadge>
             )}
           </div>
         </div>

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { StatusBadge } from '@/components/Badge';
 
 export const metadata: Metadata = {
   title: 'Trung tâm Chính sách & Quy chế hoạt động | PhoStore',
@@ -113,9 +114,7 @@ export default function PoliciesIndexPage() {
 
           {/* Header */}
           <div className="border-b border-slate-200/80 pb-6 space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1 text-[11px] font-semibold text-brand-700">
-              <span>Quy chế hoạt động sàn TMĐT</span>
-            </div>
+            <StatusBadge tone="brand">Quy chế hoạt động sàn TMĐT</StatusBadge>
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">
               Chính sách & Quy định giao dịch
             </h1>

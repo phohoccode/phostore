@@ -28,6 +28,7 @@ import { SettingSwitch } from '@/components/SettingSwitch';
 import type { AdminDiscountCode, DiscountCodeInput, CatalogProductDto } from '@sumistore/contracts';
 import type { CatalogCategory } from '@/lib/admin-data-provider';
 import { formatVnd } from '@/lib/checkout-client';
+import { StatusBadge } from '@/components/Badge';
 
 interface DiscountFormDrawerProps {
   isOpen: boolean;
@@ -402,9 +403,9 @@ export function DiscountFormDrawer({
                     <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                       {initialData ? `Chỉnh sửa mã: ${initialData.code}` : 'Tạo mã giảm giá mới'}
                     </h3>
-                    <span className="inline-flex whitespace-nowrap shrink-0 items-center gap-1 text-[11px] font-medium text-brand-800 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-800 px-2 py-0.5 rounded-full">
+                    <StatusBadge tone="brand">
                       {initialData ? `Phiên bản v${initialData.revision}` : 'Mã mới'}
-                    </span>
+                    </StatusBadge>
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                     {initialData ? (

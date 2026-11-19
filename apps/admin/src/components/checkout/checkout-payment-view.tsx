@@ -26,6 +26,7 @@ import {
 import { usePaymentStatus } from '@/lib/use-payment-status';
 import { useCart } from '@/lib/cart-context';
 import { formatVnd, formatDateTime, getPaymentStatusMeta } from '@/lib/checkout-client';
+import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
 
 interface CheckoutPaymentViewProps {
   token: string;
@@ -327,14 +328,12 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           </div>
 
           <div className="self-start sm:self-auto">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${statusMeta.badgeClass}`}
+            <StatusBadge
+              tone={inferBadgeToneFromClasses(statusMeta.badgeClass)}
+              className="font-semibold"
             >
-              <span
-                className={`h-2 w-2 rounded-full ${statusMeta.dotClass} ${isPending ? 'animate-ping' : ''}`}
-              />
               {statusMeta.label}
-            </span>
+            </StatusBadge>
           </div>
         </div>
       </div>

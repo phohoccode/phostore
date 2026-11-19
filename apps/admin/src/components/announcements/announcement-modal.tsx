@@ -15,6 +15,7 @@ import { useScrollLock } from '@/lib/scroll-lock';
 import { Portal } from '../Portal';
 import { MarkdownContent } from '../MarkdownContent';
 import type { AnnouncementKind } from '@sumistore/contracts';
+import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
 
 const MODAL_KIND_CONFIG: Record<
   AnnouncementKind,
@@ -162,11 +163,12 @@ export function AnnouncementModal() {
           >
             <div className="flex items-center gap-2">
               <Icon className={`w-5 h-5 shrink-0 ${config.iconClass}`} />
-              <span
-                className={`text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-md border ${config.badgeClass}`}
+              <StatusBadge
+                tone={inferBadgeToneFromClasses(config.badgeClass)}
+                className="uppercase tracking-wider"
               >
                 {config.label}
-              </span>
+              </StatusBadge>
             </div>
 
             <button

@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Send, Store } from 'lucide-react';
+import { StatusBadge } from '@/components/Badge';
 
 interface CustomerHeaderProps {
   telegramBotUrl?: string;
@@ -27,9 +28,9 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
               <span className="font-bold text-slate-900 text-sm tracking-tight">
                 PhoStore
               </span>
-              <span className="text-[10px] font-semibold tracking-wider uppercase px-1.5 py-0.2 rounded bg-brand-50 text-brand-700 border border-brand-200">
+              <StatusBadge tone="brand" className="text-[10px] uppercase tracking-wider">
                 Khách hàng
-              </span>
+              </StatusBadge>
             </div>
             <p className="text-[10px] text-slate-400">
               Chi tiết đơn mua hàng

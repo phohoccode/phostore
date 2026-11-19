@@ -20,6 +20,7 @@ import { HeroTypewriter } from '@/components/storefront/hero-typewriter';
 import { CatalogAutoRefresh } from '@/components/storefront/catalog-auto-refresh';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
 import type { PublicCatalogHome } from '@/lib/catalog-client';
+import { StatusBadge } from '@/components/Badge';
 
 // Catalog data comes from the runtime API, which is unavailable during image/CI builds.
 export const dynamic = 'force-dynamic';
@@ -54,10 +55,9 @@ export default async function CustomerHomePage() {
           <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-full pointer-events-none" />
 
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1 text-xs font-semibold text-brand-700 shadow-2xs">
-              <Sparkles className="h-3.5 w-3.5 text-brand-600" />
-              <span>Khám phá thế giới công nghệ số</span>
-            </div>
+            <StatusBadge tone="brand" icon={<Sparkles className="h-3.5 w-3.5 text-brand-600" />}>
+              Khám phá thế giới công nghệ số
+            </StatusBadge>
 
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
               {/* Screen reader & SEO announcement: full text in HTML SSR */}

@@ -324,7 +324,7 @@ function PaymentsContent() {
                   >
                     <span>Hộp thư Đối soát</span>
                     {summary && summary.reviewCount > 0 && (
-                      <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
                         {summary.reviewCount}
                       </span>
                     )}

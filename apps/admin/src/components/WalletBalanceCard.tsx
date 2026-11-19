@@ -27,7 +27,6 @@ export function WalletBalanceCard({
     BALANCE_FRESHNESS_META.unknown || {
       label: 'Chưa xác minh',
       badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-      dotClass: 'bg-slate-400',
       description: 'Chưa có thông tin cập nhật số dư đối tác',
     };
 
@@ -54,7 +53,6 @@ export function WalletBalanceCard({
               {/* Freshness Status Badge */}
               <StatusBadge
                 tone={inferBadgeToneFromClasses(meta.badgeClass)}
-                dot
                 title={meta.description}
               >
                 {meta.label}

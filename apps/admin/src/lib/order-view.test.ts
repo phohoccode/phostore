@@ -362,7 +362,6 @@ test('order stage & recovery mappers never expose raw backend enum codes', () =>
     assert.equal(formatOrderPaymentStateLabel(state), meta.label);
   }
   assert.equal(getOrderPaymentStageMeta('PAYMENT_RECONCILING').label, 'Đang đối soát thanh toán');
-  assert.match(getOrderPaymentStageMeta('PAYMENT_RECONCILING').dotClass, /amber/);
   assert.equal(getOrderPaymentStageMeta('UNKNOWN_CODE_XYZ').label, 'Chưa xác định');
 
   const rawPurchaseStates = [

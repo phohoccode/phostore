@@ -7,6 +7,7 @@ import {
   CUSTOMER_STATUS_META,
   formatIctDateTime,
 } from '@/lib/customer/formatters';
+import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
 
 interface OrderStatusBannerProps {
   order: CustomerOrderWebView;
@@ -17,7 +18,6 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
   const meta = CUSTOMER_STATUS_META[order.status] || {
     label: order.statusLabel || order.status,
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    dotClass: 'bg-slate-400',
     step: 1,
     stepDescription: 'Đang ghi nhận trạng thái đơn hàng.',
   };
@@ -76,12 +76,13 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
         </div>
 
         {/* Status Badge */}
-        <span
-          className={`inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${meta.badgeClass}`}
+        <StatusBadge
+          tone={inferBadgeToneFromClasses(meta.badgeClass)}
+          className="shrink-0"
+          title={meta.stepDescription}
         >
-          <span className={`w-2 h-2 rounded-full shrink-0 ${meta.dotClass}`} />
-          <span>{order.statusLabel || meta.label}</span>
-        </span>
+          {order.statusLabel || meta.label}
+        </StatusBadge>
       </div>
 
       {/* 3-Step Progress Track */}

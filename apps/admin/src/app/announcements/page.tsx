@@ -22,6 +22,7 @@ import { AnnouncementsListSkeleton } from '@/components/announcements/announceme
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
 import type { AnnouncementKind } from '@sumistore/contracts';
 import { formatShortDateTimeVi } from '@/lib/formatters';
+import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
 
 const KIND_META: Record<
   AnnouncementKind,
@@ -270,21 +271,16 @@ export default function AnnouncementsPage() {
                   }`}
                 >
                   <div className="space-y-2.5">
-                    {/* Header info: Kind badge + Unread dot + Published date */}
+                    {/* Header info: kind badge + published date */}
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-2">
-                        {!isRead && (
-                          <span
-                            className="w-2 h-2 rounded-full bg-brand-500 shrink-0"
-                            title="Chưa xem"
-                          />
-                        )}
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md border ${meta.badgeClass}`}
+                        <StatusBadge
+                          tone={inferBadgeToneFromClasses(meta.badgeClass)}
+                          icon={<Icon className="w-3 h-3" />}
+                          className="uppercase tracking-wider"
                         >
-                          <Icon className="w-3 h-3" />
-                          <span>{meta.label}</span>
-                        </span>
+                          {meta.label}
+                        </StatusBadge>
                         <span className="text-xs text-slate-400">
                           {formatShortDateTimeVi(item.publishedAt || item.startsAt)}
                         </span>
@@ -292,9 +288,7 @@ export default function AnnouncementsPage() {
 
                       <div className="flex items-center gap-2">
                         {!isRead ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md border border-brand-200">
-                            Chưa xem
-                          </span>
+                          <StatusBadge tone="brand">Chưa xem</StatusBadge>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                             <Check className="w-3.5 h-3.5 text-slate-400" />

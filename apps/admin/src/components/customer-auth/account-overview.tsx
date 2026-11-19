@@ -29,6 +29,7 @@ import {
 } from '@/lib/customer-dashboard-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { AccountOverviewSkeleton } from './account-skeletons';
+import { StatusBadge, inferBadgeToneFromClasses, CategoryBadge } from '@/components/Badge';
 
 export function AccountOverview() {
   const { session } = useCustomerAuth();
@@ -107,10 +108,9 @@ export function AccountOverview() {
                       ? session.email.split('@')[0]
                       : `Khách hàng #${customerIdShort}`}
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                  <CheckCircle2 className="h-3 w-3" />
+                <StatusBadge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
                   Đã xác thực
-                </span>
+                </StatusBadge>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 Mã khách hàng:{' '}
@@ -339,7 +339,7 @@ export function AccountOverview() {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
                         <div className="h-4 w-44 rounded bg-slate-200" />
-                        <div className="h-4 w-20 rounded-full bg-slate-200" />
+                        <div className="h-4 w-20 rounded-md bg-slate-200" />
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="h-3 w-16 rounded bg-slate-200" />
@@ -411,23 +411,16 @@ export function AccountOverview() {
                           >
                             {order.productTitle}
                           </Link>
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
-                          >
-                            <span className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`} />
+                          <StatusBadge tone={inferBadgeToneFromClasses(statusMeta.badgeClass)}>
                             {order.statusLabel}
-                          </span>
+                          </StatusBadge>
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                           <span className="font-mono text-slate-600">#{order.publicCode}</span>
                           <span className="text-slate-300">•</span>
                           <span>Số lượng: {order.quantity}</span>
                           <span className="text-slate-300">•</span>
-                          <span
-                            className={`inline-flex items-center rounded px-1.5 py-0.2 text-[10px] font-medium border ${channelMeta.badgeClass}`}
-                          >
-                            {channelMeta.label}
-                          </span>
+                          <CategoryBadge label={channelMeta.label} />
                           <span className="text-slate-300">•</span>
                           <span>{formatDateTime(order.createdAt)}</span>
                         </div>

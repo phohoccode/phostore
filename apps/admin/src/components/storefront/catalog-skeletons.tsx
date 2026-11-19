@@ -18,6 +18,7 @@ import {
   FileText,
   Calendar,
 } from 'lucide-react';
+import { StatusBadge } from '@/components/Badge';
 
 /**
  * Skeleton cho từng thẻ sản phẩm đơn lẻ (Đồng bộ 1:1 layout ProductCard)
@@ -33,10 +34,10 @@ export function ProductCardSkeleton() {
 
         {/* Badges Skeleton */}
         <div className="absolute top-3 left-3 z-10">
-          <div className="h-5 w-20 rounded-full bg-slate-200/80 animate-pulse" />
+          <div className="h-5 w-20 rounded-md bg-slate-200/80 animate-pulse" />
         </div>
         <div className="absolute top-3 right-3 z-10">
-          <div className="h-5 w-18 rounded-full bg-slate-200/80 animate-pulse" />
+          <div className="h-5 w-18 rounded-md bg-slate-200/80 animate-pulse" />
         </div>
       </div>
 
@@ -297,10 +298,9 @@ export function HomePageSkeleton() {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-full pointer-events-none" />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1 text-xs font-semibold text-brand-700 shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5 text-brand-600" />
-            <span>Khám phá thế giới công nghệ số</span>
-          </div>
+          <StatusBadge tone="brand" icon={<Sparkles className="h-3.5 w-3.5 text-brand-600" />}>
+            Khám phá thế giới công nghệ số
+          </StatusBadge>
 
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 max-w-3xl mx-auto leading-tight sm:leading-[1.15]">
             Tài khoản AI, Phần mềm & Công cụ số

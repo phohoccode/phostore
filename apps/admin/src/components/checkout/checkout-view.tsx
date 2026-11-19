@@ -33,6 +33,7 @@ import { checkoutPaymentCache } from '@/lib/query-cache';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { CheckoutCouponSection } from './checkout-coupon-section';
+import { CategoryBadge, StatusBadge } from '@/components/Badge';
 
 type CheckoutSubmitState = 'idle' | 'creating' | 'navigating';
 
@@ -467,9 +468,11 @@ export function CheckoutView() {
                   #{idx + 1}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
-                    {item.categoryName || 'Sản phẩm số'}
-                  </span>
+                  <CategoryBadge
+                    label={item.categoryName || 'Sản phẩm số'}
+                    maxWidthClass="max-w-full"
+                    className="uppercase tracking-wider text-[10px]"
+                  />
                   <h3 className="mt-1 text-sm sm:text-base font-bold text-slate-900 leading-snug">
                     {item.title}
                   </h3>
@@ -559,10 +562,13 @@ export function CheckoutView() {
               Kiểm tra thông tin chi tiết và khởi tạo cổng thanh toán tự động VietQR qua payOS.
             </p>
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600 self-start sm:self-auto">
-            <Clock className="h-3.5 w-3.5 text-slate-400" />
-            <span>Chưa tạo yêu cầu thanh toán</span>
-          </div>
+          <StatusBadge
+            tone="neutral"
+            icon={<Clock className="h-3.5 w-3.5 text-slate-400" />}
+            className="self-start sm:self-auto"
+          >
+            Chưa tạo yêu cầu thanh toán
+          </StatusBadge>
         </div>
       </div>
 
@@ -589,9 +595,11 @@ export function CheckoutView() {
                 <Package className="h-7 w-7" />
               </div>
               <div className="min-w-0 flex-1">
-                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600">
-                  {singleItem.categoryName || 'Sản phẩm số'}
-                </span>
+                <CategoryBadge
+                  label={singleItem.categoryName || 'Sản phẩm số'}
+                  maxWidthClass="max-w-full"
+                  className="uppercase tracking-wider text-[10px]"
+                />
                 <h2 className="mt-1 text-base sm:text-lg font-bold text-slate-900">
                   {singleItem.title}
                 </h2>
@@ -762,9 +770,7 @@ export function CheckoutView() {
                   <h4 className="text-sm font-bold text-slate-900">
                     Chuyển khoản VietQR tự động qua payOS
                   </h4>
-                  <span className="rounded-full whitespace-nowrap bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                    Miễn phí
-                  </span>
+                  <StatusBadge tone="success">Miễn phí</StatusBadge>
                 </div>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
                   Hệ thống tự động hiển thị mã QR VietQR chuẩn NAPAS 24/7. Bạn chỉ cần mở ứng dụng

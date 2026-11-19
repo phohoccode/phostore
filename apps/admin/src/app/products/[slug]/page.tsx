@@ -18,6 +18,8 @@ import { ProductDescription } from '@/components/storefront/product-description'
 import { ProductGallery } from '@/components/storefront/product-gallery';
 import { CatalogAutoRefresh } from '@/components/storefront/catalog-auto-refresh';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
+import { StatusBadge } from '@/components/Badge';
+import { ProductTypeBadge } from '@/components/StatusBadge';
 import {
   formatVnd,
   formatDateTime,
@@ -146,18 +148,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 <span className="text-xs font-semibold text-brand-600 uppercase tracking-wider">
                   {categoryName}
                 </span>
-                {product.productType && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border border-slate-200 text-slate-600">
-                    {product.productType === 'slot' ||
-                    product.productType === 'slot_chatgpt_business'
-                      ? 'Slot dùng chung'
-                      : product.productType === 'upgrade_account'
-                        ? 'Nâng cấp tài khoản'
-                        : product.productType === 'account'
-                          ? 'Tài khoản số'
-                          : product.productType}
-                  </span>
-                )}
+                {product.productType && <ProductTypeBadge productType={product.productType} />}
               </div>
 
               {/* Product Title (Natural word wrap, accessible typography) */}
@@ -179,20 +170,18 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 {/* Quantitative or qualitative stock indicator - aligned right on desktop, underneath on mobile */}
                 <div className="self-start sm:self-auto sm:text-right shrink-0">
                   {isOutOfStock ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500 border border-slate-200/80">
-                      <PackageX
-                        className="h-3.5 w-3.5 text-slate-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>Tạm hết hàng</span>
-                    </span>
+                    <StatusBadge
+                      tone="neutral"
+                      icon={<PackageX className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />}
+                    >
+                      Tạm hết hàng
+                    </StatusBadge>
                   ) : validStock !== null && validStock > 0 ? (
                     isLowStock ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 border border-amber-200/80">
-                        <PackageCheck
-                          className="h-3.5 w-3.5 text-amber-600 shrink-0"
-                          aria-hidden="true"
-                        />
+                      <StatusBadge
+                        tone="warning"
+                        icon={<PackageCheck className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />}
+                      >
                         <span>
                           Chỉ còn{' '}
                           <strong className="tabular-nums font-bold">
@@ -200,13 +189,12 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                           </strong>{' '}
                           sản phẩm
                         </span>
-                      </span>
+                      </StatusBadge>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50/80 px-2.5 py-1 text-xs font-semibold text-emerald-800 border border-emerald-200/70">
-                        <PackageCheck
-                          className="h-3.5 w-3.5 text-emerald-600 shrink-0"
-                          aria-hidden="true"
-                        />
+                      <StatusBadge
+                        tone="success"
+                        icon={<PackageCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />}
+                      >
                         <span>
                           Còn{' '}
                           <strong className="tabular-nums font-bold">
@@ -214,24 +202,12 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                           </strong>{' '}
                           sản phẩm
                         </span>
-                      </span>
+                      </StatusBadge>
                     )
                   ) : product.availability === 'AVAILABLE' ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100/80 px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200/60">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>Sẵn sàng bàn giao</span>
-                    </span>
+                    <StatusBadge tone="info">Sẵn sàng bàn giao</StatusBadge>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500 border border-slate-200/60">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0"
-                        aria-hidden="true"
-                      />
-                      <span>Đang cập nhật tồn kho</span>
-                    </span>
+                    <StatusBadge tone="neutral">Đang cập nhật tồn kho</StatusBadge>
                   )}
                 </div>
               </div>

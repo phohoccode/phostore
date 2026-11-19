@@ -26,6 +26,7 @@ import {
   OrderStatusBadge,
   PaidUndeliveredBadge,
   ChannelBadge,
+  StatusBadge,
   type AdminChannel,
 } from './StatusBadge';
 import { getPaidUndeliveredReason } from '@/lib/order-view';
@@ -566,9 +567,7 @@ export function OrdersTable({
                     </span>
                     <ChannelBadge channel={order.channel} short />
                     {order.paymentMode === 'TEST' && (
-                      <span className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-1 py-0.5 rounded border border-amber-200 dark:border-amber-800/60 whitespace-nowrap shrink-0">
-                        Kiểm thử
-                      </span>
+                      <StatusBadge tone="warning" className="shrink-0">Kiểm thử</StatusBadge>
                     )}
                   </div>
                   {getPaidUndeliveredReason(order) ? (

@@ -35,6 +35,7 @@ import type {
   AnnouncementKind,
   AnnouncementPlacement,
 } from '@sumistore/contracts';
+import { StatusBadge, inferBadgeToneFromClasses, CategoryBadge } from '@/components/Badge';
 
 function AdminAnnouncementsSkeleton() {
   return (
@@ -425,26 +426,21 @@ export default function AnnouncementsAdminPage() {
                         <td className="px-4 py-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-1 flex-wrap">
                             {item.placements.map((p) => (
-                              <span
+                              <CategoryBadge
                                 key={p}
-                                className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                              >
-                                {p === 'BAR' ? 'Bar' : p === 'CENTER' ? 'Center' : 'Modal'}
-                              </span>
+                                label={p === 'BAR' ? 'Bar' : p === 'CENTER' ? 'Center' : 'Modal'}
+                                maxWidthClass="max-w-full"
+                                className="text-[10px]"
+                              />
                             ))}
                           </div>
                         </td>
 
                         {/* Trạng thái computedState */}
                         <td className="px-4 py-3.5 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full border ${stateMeta.className}`}
-                          >
-                            {item.computedState === 'ACTIVE' && (
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            )}
-                            <span>{stateMeta.label}</span>
-                          </span>
+                          <StatusBadge tone={inferBadgeToneFromClasses(stateMeta.className)}>
+                            {stateMeta.label}
+                          </StatusBadge>
                         </td>
 
                         {/* Priority */}

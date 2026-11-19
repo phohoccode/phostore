@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { resetCustomerPassword, CustomerAuthError } from '@/lib/customer-auth-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
+import { StatusBadge } from '@/components/Badge';
 
 export function AccountSecurity() {
   const router = useRouter();
@@ -272,10 +273,9 @@ export function AccountSecurity() {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-slate-900">Bảo mật liên kết mạng xã hội</h3>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 className="h-3 w-3" />
+                  <StatusBadge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
                     Đang kích hoạt
-                  </span>
+                  </StatusBadge>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   Tài khoản của bạn được đăng nhập qua{' '}
@@ -337,10 +337,9 @@ export function AccountSecurity() {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-slate-900">Bảo mật bởi Google</h3>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 className="h-3 w-3" />
+                  <StatusBadge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
                     Đang kích hoạt
-                  </span>
+                  </StatusBadge>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   Tài khoản của bạn (
@@ -392,10 +391,9 @@ export function AccountSecurity() {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-sm font-bold text-slate-900">Bảo mật bởi Telegram</h3>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                    <CheckCircle2 className="h-3 w-3" />
+                  <StatusBadge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
                     Đang kích hoạt
-                  </span>
+                  </StatusBadge>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
                   Tài khoản được đăng nhập qua Telegram. Không cần mật khẩu PhoStore.

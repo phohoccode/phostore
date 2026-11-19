@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Filter,
 } from 'lucide-react';
+import { StatusBadge } from '@/components/Badge';
 
 /**
  * Skeleton cho trang Dashboard Tổng quan (/account)
@@ -38,10 +39,9 @@ export function AccountOverviewSkeleton() {
             <div>
               <div className="flex items-center gap-2">
                 <div className="h-5 w-36 rounded-md bg-slate-200 animate-pulse" />
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
-                  <CheckCircle2 className="h-3 w-3" />
+                <StatusBadge tone="success" icon={<CheckCircle2 className="h-3 w-3" />}>
                   Đã xác thực
-                </span>
+                </StatusBadge>
               </div>
               <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                 <span>Mã khách hàng:</span>
@@ -146,7 +146,7 @@ export function AccountOverviewSkeleton() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <div className="h-4 w-44 rounded bg-slate-200" />
-                    <div className="h-4 w-20 rounded-full bg-slate-200" />
+                    <div className="h-4 w-20 rounded-md bg-slate-200" />
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="h-3 w-16 rounded bg-slate-200" />
@@ -297,7 +297,7 @@ export function OrdersListSkeleton() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     <div className="h-4.5 w-52 rounded bg-slate-200" />
-                    <div className="h-5 w-24 rounded-full bg-slate-200" />
+                    <div className="h-5 w-24 rounded-md bg-slate-200" />
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="h-3.5 w-20 rounded bg-slate-200" />
@@ -353,7 +353,7 @@ export function OrderDetailSkeleton() {
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
               <div className="h-7 w-48 rounded-lg bg-slate-200 animate-pulse" />
-              <div className="h-6 w-24 rounded-full bg-slate-200 animate-pulse" />
+              <div className="h-6 w-24 rounded-md bg-slate-200 animate-pulse" />
             </div>
             <div className="h-3.5 w-36 rounded bg-slate-100 animate-pulse" />
           </div>
@@ -456,7 +456,7 @@ export function PurchasesSkeleton() {
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <div className="h-4.5 w-48 rounded bg-slate-200" />
-                  <div className="h-5 w-24 rounded-full bg-slate-200" />
+                  <div className="h-5 w-24 rounded-md bg-slate-200" />
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="h-3.5 w-24 rounded bg-slate-200" />
@@ -510,10 +510,13 @@ export function AccountSettingsSkeleton() {
               </span>
               <div className="h-5 w-48 rounded bg-slate-200 animate-pulse mt-1" />
             </div>
-            <span className="inline-flex items-center gap-1 self-start sm:self-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+            <StatusBadge
+              tone="success"
+              icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
+              className="self-start sm:self-center"
+            >
               Email đã xác thực
-            </span>
+            </StatusBadge>
           </div>
 
           {/* Account Created At */}
@@ -593,7 +596,7 @@ export function AccountConnectionsSkeleton() {
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-slate-900">Email & Mật khẩu</h4>
-                <div className="h-5 w-20 rounded-full bg-slate-200 animate-pulse" />
+                <div className="h-5 w-20 rounded-md bg-slate-200 animate-pulse" />
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 Xác thực tài khoản qua email và mật khẩu an toàn.
@@ -607,7 +610,7 @@ export function AccountConnectionsSkeleton() {
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-slate-900">Tài khoản Google</h4>
-                <div className="h-5 w-20 rounded-full bg-slate-200 animate-pulse" />
+                <div className="h-5 w-20 rounded-md bg-slate-200 animate-pulse" />
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 Đăng nhập nhanh một chạm sử dụng Google OAuth.
@@ -621,7 +624,7 @@ export function AccountConnectionsSkeleton() {
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-slate-900">Telegram OIDC</h4>
-                <div className="h-5 w-20 rounded-full bg-slate-200 animate-pulse" />
+                <div className="h-5 w-20 rounded-md bg-slate-200 animate-pulse" />
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 Xác thực đăng nhập web thông qua cổng Telegram OIDC.
@@ -635,7 +638,7 @@ export function AccountConnectionsSkeleton() {
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-sm font-bold text-slate-900">Telegram Bot PhoStore</h4>
-                <div className="h-5 w-20 rounded-full bg-slate-200 animate-pulse" />
+                <div className="h-5 w-20 rounded-md bg-slate-200 animate-pulse" />
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 Đồng bộ hóa đơn hàng trực tiếp với bot quản trị Telegram.

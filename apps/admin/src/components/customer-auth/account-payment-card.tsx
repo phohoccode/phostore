@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { CustomerOrderPayment } from '@sumistore/contracts';
 import { formatVnd, formatDateTime } from '@/lib/customer-dashboard-client';
+import { StatusBadge } from '@/components/Badge';
 
 interface AccountPaymentCardProps {
   payment: CustomerOrderPayment | null | undefined;
@@ -128,24 +129,19 @@ export function AccountPaymentCard({
             {formatVnd(effectiveAmount)}
           </span>
           {paid ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-              <CheckCircle2 className="h-3.5 w-3.5" />
+            <StatusBadge tone="success" icon={<CheckCircle2 className="h-3.5 w-3.5" />}>
               Đã thanh toán
-            </span>
+            </StatusBadge>
           ) : pending ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <StatusBadge tone="warning" icon={<Clock className="h-3.5 w-3.5" />}>
               Chờ thanh toán
-            </span>
+            </StatusBadge>
           ) : reconciling ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700 border border-purple-200">
-              <Clock className="h-3.5 w-3.5" />
+            <StatusBadge tone="purple" icon={<Clock className="h-3.5 w-3.5" />}>
               Đang đối soát
-            </span>
+            </StatusBadge>
           ) : expired || canceled ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 border border-slate-200">
-              {expired ? 'Đã hết hạn' : 'Đã hủy'}
-            </span>
+            <StatusBadge tone="neutral">{expired ? 'Đã hết hạn' : 'Đã hủy'}</StatusBadge>
           ) : null}
         </div>
         <p className="mt-1 text-[11px] text-slate-400">

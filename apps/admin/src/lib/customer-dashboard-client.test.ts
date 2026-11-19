@@ -45,7 +45,7 @@ test('getChannelMeta correctly maps channels to labels and styling', () => {
   assert.equal(unknown.label, 'Kênh khác');
 });
 
-test('getOrderStatusBadgeStyle provides distinct tones and pulsing indicators', () => {
+test('getOrderStatusBadgeStyle provides distinct semantic tones', () => {
   const delivered = getOrderStatusBadgeStyle('DELIVERED');
   assert.ok(delivered.badgeClass.includes('emerald'));
 
@@ -54,7 +54,6 @@ test('getOrderStatusBadgeStyle provides distinct tones and pulsing indicators', 
 
   const processing = getOrderStatusBadgeStyle('PROCESSING');
   assert.ok(processing.badgeClass.includes('amber'));
-  assert.ok(processing.dotClass.includes('animate-pulse'));
 
   const pending = getOrderStatusBadgeStyle('PENDING_PAYMENT');
   assert.ok(pending.badgeClass.includes('orange'));
@@ -215,6 +214,6 @@ test('Customer order consolidated status options cover all fulfillment states', 
   for (const state of allStates) {
     const style = getOrderStatusBadgeStyle(state);
     assert.ok(style.badgeClass, `Missing badgeClass for ${state}`);
-    assert.ok(style.dotClass, `Missing dotClass for ${state}`);
+    assert.ok(style.badgeClass, `Missing semantic badge style for ${state}`);
   }
 });

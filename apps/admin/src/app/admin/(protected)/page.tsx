@@ -18,7 +18,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
 import { RevenueTimeline } from '@/components/RevenueTimeline';
 import { OrdersTable } from '@/components/OrdersTable';
-import { BotHealthBadge, StatusBadge } from '@/components/StatusBadge';
+import { ActionBadge, BotHealthBadge, StatusBadge } from '@/components/StatusBadge';
 import { DashboardLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -357,9 +357,7 @@ export default function DashboardOverviewPage() {
                     </div>
                     {operationalAlerts.paidUndeliveredCount !== null &&
                       operationalAlerts.paidUndeliveredCount > 0 && (
-                        <span className="text-[10px] font-semibold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800 px-1.5 py-0.5 rounded-full shrink-0">
-                          Chờ giao
-                        </span>
+                        <ActionBadge tone="info" className="shrink-0">Chờ giao</ActionBadge>
                       )}
                   </div>
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
@@ -388,9 +386,7 @@ export default function DashboardOverviewPage() {
                     </div>
                     {operationalAlerts.reconcilingCount !== null &&
                       operationalAlerts.reconcilingCount > 0 && (
-                        <span className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-1.5 py-0.5 rounded-full shrink-0">
-                          Cần xử lý
-                        </span>
+                        <ActionBadge tone="warning" className="shrink-0">Cần xử lý</ActionBadge>
                       )}
                   </div>
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
@@ -417,9 +413,7 @@ export default function DashboardOverviewPage() {
                         ? 'Chưa xác minh'
                         : `${operationalAlerts.outOfStockCount} sản phẩm`}
                     </div>
-                    <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 rounded-full shrink-0">
-                      Theo dõi
-                    </span>
+                    <ActionBadge tone="neutral" className="shrink-0">Theo dõi</ActionBadge>
                   </div>
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
                     {operationalAlerts.outOfStockCount === null
@@ -470,9 +464,9 @@ export default function DashboardOverviewPage() {
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">Lợi nhuận gộp ước tính</span>
                     {overview.grossProfitVnd !== null && overview.revenueVnd > 0 && (
-                      <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-white/80 dark:bg-slate-800/80 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded">
+                      <StatusBadge tone="success" className="text-[10px]">
                         Biên lãi {Math.round((overview.grossProfitVnd / overview.revenueVnd) * 100)}%
-                      </span>
+                      </StatusBadge>
                     )}
                   </div>
                   <div className="text-lg sm:text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
@@ -515,7 +509,6 @@ export default function DashboardOverviewPage() {
                         </span>
                       </div>
                       <StatusBadge
-                        dot
                         tone={
                           overview.botHealth === 'ONLINE'
                             ? 'success'
@@ -545,7 +538,6 @@ export default function DashboardOverviewPage() {
                         </span>
                       </div>
                       <StatusBadge
-                        dot
                         tone={
                           paymentMode === 'LIVE'
                             ? 'success'
@@ -616,9 +608,7 @@ export default function DashboardOverviewPage() {
                                 {wallet.supplierName}
                               </span>
                               {wallet.isStale && (
-                                <span className="text-[10px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 px-1.5 py-0.2 rounded shrink-0">
-                                  Dữ liệu cũ
-                                </span>
+                                <ActionBadge tone="warning" className="shrink-0">Dữ liệu cũ</ActionBadge>
                               )}
                             </div>
 
@@ -654,7 +644,7 @@ export default function DashboardOverviewPage() {
                             ) : null}
                           </div>
 
-                          <StatusBadge dot tone={wallet.statusTone} className="shrink-0">
+                          <StatusBadge tone={wallet.statusTone} className="shrink-0">
                             {wallet.statusLabel}
                           </StatusBadge>
                         </div>
@@ -663,7 +653,6 @@ export default function DashboardOverviewPage() {
                       <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 gap-2">
                         <span className="text-slate-600 dark:text-slate-300 font-medium">Đối tác SumiStore</span>
                         <StatusBadge
-                          dot
                           tone={
                             supplierHealth === 'ONLINE'
                               ? 'success'

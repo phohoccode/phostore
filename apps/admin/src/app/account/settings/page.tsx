@@ -23,6 +23,7 @@ import {
 } from '@/lib/customer-dashboard-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { AccountSettingsSkeleton } from '@/components/customer-auth/account-skeletons';
+import { StatusBadge } from '@/components/Badge';
 
 export default function AccountSettingsPage() {
   const [profile, setProfile] = useState<CustomerProfileData | null>(null);
@@ -119,10 +120,13 @@ export default function AccountSettingsPage() {
                     </span>
                   </div>
                   {email && (
-                    <span className="inline-flex items-center gap-1 self-start sm:self-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    <StatusBadge
+                      tone="success"
+                      icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                      className="self-start sm:self-center"
+                    >
                       Email đã xác thực
-                    </span>
+                    </StatusBadge>
                   )}
                 </div>
 

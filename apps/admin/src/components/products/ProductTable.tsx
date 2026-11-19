@@ -204,7 +204,6 @@ export function ProductTable({
                       product.effectiveSellable === false ? (
                         <StatusBadge
                           tone="warning"
-                          dot
                           maxWidthClass="max-w-[210px]"
                           title={
                             product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
@@ -217,12 +216,12 @@ export function ProductTable({
                             : 'Đang bán (Tạm ngừng do nguồn)'}
                         </StatusBadge>
                       ) : (
-                        <StatusBadge tone="success" dot title="Đang mở bán trên bot">
+                        <StatusBadge tone="success" title="Đang mở bán trên bot">
                           Đang bán
                         </StatusBadge>
                       )
                     ) : (
-                      <StatusBadge tone="neutral" dot title="Chủ shop đã tắt bán">
+                      <StatusBadge tone="neutral" title="Chủ shop đã tắt bán">
                         Tắt bán
                       </StatusBadge>
                     )}

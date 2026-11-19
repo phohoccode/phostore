@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, Loader2, PackageCheck, Send, ShieldCheck } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer/CustomerHeader';
 import { CustomerErrorState } from '@/components/customer/CustomerErrorState';
+import { StatusBadge } from '@/components/Badge';
 import {
   CustomerApiError,
   customerRetryDelay,
@@ -149,10 +150,13 @@ export default function CustomerOrderOpenPage() {
             </div>
 
             {/* Privacy & Safety badge */}
-            <div className="inline-flex whitespace-nowrap shrink-0 items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-[11px] text-slate-500 mx-auto">
-              <ShieldCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-              <span>Kết nối bảo mật trực tiếp từ PhoStore</span>
-            </div>
+            <StatusBadge
+              tone="neutral"
+              icon={<ShieldCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" />}
+              className="mx-auto"
+            >
+              Kết nối bảo mật trực tiếp từ PhoStore
+            </StatusBadge>
 
             {/* Action Buttons */}
             <div className="space-y-3 pt-2">

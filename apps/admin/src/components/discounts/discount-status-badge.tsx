@@ -4,6 +4,7 @@ import React from 'react';
 import { Tag, Globe, Lock, CheckCircle2, Clock, PauseCircle, AlertTriangle } from 'lucide-react';
 import type { AdminDiscountCode } from '@sumistore/contracts';
 import { formatVnd } from '@/lib/checkout-client';
+import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
 
 export type DiscountComputedStatus = 'INACTIVE' | 'EXPIRED' | 'UPCOMING' | 'ACTIVE';
 
@@ -11,7 +12,6 @@ export function computeDiscountStatus(code: AdminDiscountCode): {
   status: DiscountComputedStatus;
   label: string;
   badgeClass: string;
-  dotClass: string;
   icon: React.ComponentType<{ className?: string }>;
 } {
   if (!code.isActive) {
@@ -20,7 +20,6 @@ export function computeDiscountStatus(code: AdminDiscountCode): {
       label: 'Tạm tắt',
       badgeClass:
         'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-      dotClass: 'bg-slate-400',
       icon: PauseCircle,
     };
   }
@@ -35,7 +34,6 @@ export function computeDiscountStatus(code: AdminDiscountCode): {
       label: 'Hết hạn',
       badgeClass:
         'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-      dotClass: 'bg-amber-500',
       icon: Clock,
     };
   }
@@ -46,7 +44,6 @@ export function computeDiscountStatus(code: AdminDiscountCode): {
       label: 'Chưa bắt đầu',
       badgeClass:
         'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
-      dotClass: 'bg-sky-500',
       icon: Clock,
     };
   }
@@ -56,7 +53,6 @@ export function computeDiscountStatus(code: AdminDiscountCode): {
     label: 'Đang hoạt động',
     badgeClass:
       'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-    dotClass: 'bg-emerald-500 animate-pulse',
     icon: CheckCircle2,
   };
 }
@@ -66,31 +62,29 @@ export function DiscountStatusBadge({ code }: { code: AdminDiscountCode }) {
   const Icon = meta.icon;
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${meta.badgeClass}`}
+    <StatusBadge
+      tone={inferBadgeToneFromClasses(meta.badgeClass)}
+      icon={<Icon className="w-3.5 h-3.5" />}
+      title={meta.label}
     >
-      <span className={`w-1.5 h-1.5 rounded-full ${meta.dotClass}`} aria-hidden="true" />
-      <Icon className="w-3.5 h-3.5" />
-      <span>{meta.label}</span>
-    </span>
+      {meta.label}
+    </StatusBadge>
   );
 }
 
 export function DiscountVisibilityBadge({ visibility }: { visibility: 'PUBLIC' | 'PRIVATE' }) {
   if (visibility === 'PUBLIC') {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
-        <Globe className="w-3 h-3" />
-        <span>Công khai</span>
-      </span>
+      <StatusBadge tone="info" icon={<Globe className="w-3 h-3" />}>
+        Công khai
+      </StatusBadge>
     );
   }
 
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
-      <Lock className="w-3 h-3" />
-      <span>Riêng tư</span>
-    </span>
+    <StatusBadge tone="neutral" icon={<Lock className="w-3 h-3" />}>
+      Riêng tư
+    </StatusBadge>
   );
 }
 

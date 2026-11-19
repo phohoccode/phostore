@@ -21,6 +21,7 @@ import {
   CustomerAuthError,
 } from '@/lib/customer-auth-client';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
+import { StatusBadge } from '@/components/Badge';
 
 export function TelegramLinkCard() {
   const { session, isLoading: isLoadingSession, refreshSession } = useCustomerAuth();
@@ -217,10 +218,13 @@ export function TelegramLinkCard() {
           <div className="space-y-4 rounded-xl border border-[#2AABEE]/30 bg-sky-50/50 p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-700">Mã liên kết một lần đã sẵn sàng</span>
-              <span className="inline-flex whitespace-nowrap items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-sky-700 border border-sky-200 shadow-xs">
-                <Clock className="h-3.5 w-3.5 text-sky-600" />
+              <StatusBadge
+                tone="info"
+                icon={<Clock className="h-3.5 w-3.5 text-sky-600" />}
+                className="bg-white"
+              >
                 Hết hạn sau: {formatCountdown(timeLeftSeconds)}
-              </span>
+              </StatusBadge>
             </div>
 
             <p className="text-xs text-slate-600 leading-relaxed">
