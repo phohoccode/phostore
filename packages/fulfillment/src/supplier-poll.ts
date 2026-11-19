@@ -7,11 +7,11 @@ export async function pollPendingSupplierOrders(repo: FulfillmentRepository) {
   await repo.context();
   if (repo.options.mode !== 'LIVE') return 0;
   await repo.pool
-    .query(`UPDATE supplier_purchases SET supplier_poll_enabled=false,last_error_code='VUAVIA_POLL_EXHAUSTED'
-    WHERE supplier_id='vuavia' AND state='RECONCILING' AND supplier_poll_enabled AND supplier_poll_count>=20`);
+    .query(`UPDATE supplier_purchases SET supplier_poll_enabled=false,last_error_code=CASE WHEN supplier_id='vuavia' THEN 'VUAVIA_POLL_EXHAUSTED' ELSE 'SUPPLIER_POLL_EXHAUSTED' END
+    WHERE state='RECONCILING' AND supplier_poll_enabled AND supplier_poll_count>=20`);
   const due = (
-    await repo.pool.query(`SELECT id FROM supplier_purchases WHERE supplier_id='vuavia'
-    AND state='RECONCILING' AND supplier_poll_enabled AND supplier_order_code IS NOT NULL
+    await repo.pool.query(`SELECT id FROM supplier_purchases WHERE
+    state='RECONCILING' AND supplier_poll_enabled AND supplier_order_code IS NOT NULL
     AND supplier_poll_count<20 AND supplier_next_poll_at<=clock_timestamp()
     ORDER BY supplier_next_poll_at,id LIMIT 5`)
   ).rows;
@@ -57,10 +57,12 @@ export async function pollPendingSupplierOrders(repo: FulfillmentRepository) {
           );
         });
       };
+      const sourceReason = (generic: string, legacy: string) =>
+        row.supplier_id === 'vuavia' ? legacy : generic;
       try {
-        const provider = repo.providerFor('vuavia');
+        const provider = repo.providerFor(row.supplier_id);
         if (!provider.lookupOrder) {
-          await stop('VUAVIA_LOOKUP_UNSUPPORTED');
+          await stop(sourceReason('SUPPLIER_LOOKUP_UNSUPPORTED', 'VUAVIA_LOOKUP_UNSUPPORTED'));
           continue;
         }
         const result = await provider.lookupOrder(
@@ -100,10 +102,16 @@ export async function pollPendingSupplierOrders(repo: FulfillmentRepository) {
           result.kind !== 'PENDING' ||
           result.supplierOrderCode !== row.supplier_order_code
         ) {
-          await stop(result.kind === 'CONFIRMED' ? 'VUAVIA_REFERENCE_MISMATCH' : result.reason);
-        } else if (row.supplier_poll_count >= 20) await stop('VUAVIA_PENDING_TOO_LONG');
+          await stop(
+            result.kind === 'CONFIRMED'
+              ? sourceReason('SUPPLIER_REFERENCE_MISMATCH', 'VUAVIA_REFERENCE_MISMATCH')
+              : result.reason,
+          );
+        } else if (row.supplier_poll_count >= 20)
+          await stop(sourceReason('SUPPLIER_PENDING_TOO_LONG', 'VUAVIA_PENDING_TOO_LONG'));
       } catch {
-        if (row.supplier_poll_count >= 20) await stop('VUAVIA_POLL_EXHAUSTED');
+        if (row.supplier_poll_count >= 20)
+          await stop(sourceReason('SUPPLIER_POLL_EXHAUSTED', 'VUAVIA_POLL_EXHAUSTED'));
       }
     } finally {
       let discard = false;

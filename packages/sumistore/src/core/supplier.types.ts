@@ -11,6 +11,19 @@ import type {
 
 export type SupplierId = 'sumistore' | 'canboso' | (string & {});
 export type SupplierStatus = 'enabled' | 'disabled';
+/** Normalized purchase safety policy consumed by fulfillment, independent of a vendor API. */
+export type SupplierPurchasePolicy = Readonly<{
+  /** Whether a purchase POST may ever be sent again after an uncertain result. */
+  purchaseRetry: 'NEVER' | 'SAFE' | 'CONDITIONAL';
+  /** An uncertain POST must be resolved through an exact reference/history lookup. */
+  requiresReconciliation: boolean;
+  /** The supplier requires an explicit operator approval before purchase. */
+  requiresApproval: boolean;
+  /** We persist an internal key before dispatching, even when the vendor does not dedupe it. */
+  supportsDurableIdempotencyKey: boolean;
+  /** Vendor contract level; internal keys never upgrade this value. */
+  vendorIdempotency: 'VERIFIED' | 'UNVERIFIED' | 'UNSUPPORTED';
+}>;
 export type SupplierCapabilities = Readonly<{
   pagination: boolean;
   stockSemantics: 'quantity' | 'boolean' | 'unknown';
@@ -24,7 +37,22 @@ export type SupplierCapabilities = Readonly<{
   /** Explicit provider POST contract; internal keys do not imply provider support. */
   idempotencyGuarantee?: 'VERIFIED' | 'UNVERIFIED' | 'UNSUPPORTED';
   retryAfter: boolean;
+  /** Optional for backwards-compatible third-party adapters; missing means fail closed. */
+  purchasePolicy?: SupplierPurchasePolicy;
 }>;
+
+/** Conservative default for an adapter that has not declared purchase semantics. */
+export const UNSAFE_SUPPLIER_PURCHASE_POLICY: SupplierPurchasePolicy = {
+  purchaseRetry: 'NEVER',
+  requiresReconciliation: true,
+  requiresApproval: true,
+  supportsDurableIdempotencyKey: false,
+  vendorIdempotency: 'UNSUPPORTED',
+};
+
+export function supplierPurchasePolicy(capabilities: SupplierCapabilities): SupplierPurchasePolicy {
+  return capabilities.purchasePolicy ?? UNSAFE_SUPPLIER_PURCHASE_POLICY;
+}
 
 export const LEGACY_SUPPLIER_ID = 'sumistore';
 export const SUPPLIER_CONTRACT_VERSION = 1;

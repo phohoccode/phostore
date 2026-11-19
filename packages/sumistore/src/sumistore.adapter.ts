@@ -19,6 +19,13 @@ export const SUMISTORE_CAPABILITIES: SupplierCapabilities = {
   operationalCurrency: 'VND',
   idempotencyGuarantee: 'UNVERIFIED',
   retryAfter: true,
+  purchasePolicy: {
+    purchaseRetry: 'NEVER',
+    requiresReconciliation: true,
+    requiresApproval: false,
+    supportsDurableIdempotencyKey: false,
+    vendorIdempotency: 'UNVERIFIED',
+  },
 };
 
 /** Canonical adapter that wraps the existing SumiStore client and parser. */

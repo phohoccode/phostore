@@ -26,7 +26,14 @@ export const CANBOSO_CAPABILITIES = {
   operationalCurrency: 'VND' as const,
   idempotencyGuarantee: 'UNVERIFIED' as const,
   retryAfter: true,
-};
+  purchasePolicy: {
+    purchaseRetry: 'NEVER',
+    requiresReconciliation: true,
+    requiresApproval: false,
+    supportsDurableIdempotencyKey: true,
+    vendorIdempotency: 'UNVERIFIED' as const,
+  },
+} as const;
 
 export class CanbosoSupplierAdapter implements RegisteredSupplierAdapter {
   readonly contractVersion = SUPPLIER_CONTRACT_VERSION;

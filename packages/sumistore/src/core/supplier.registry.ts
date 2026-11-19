@@ -39,6 +39,11 @@ export class SupplierRegistry {
       .map((adapter) => adapter.id);
   }
 
+  /** Resolve the declared operational contract without exposing an adapter implementation. */
+  capabilities(id: SupplierId) {
+    return this.require(id).capabilities;
+  }
+
   catalog(id: SupplierId): CatalogSource {
     this.require(id);
     return {

@@ -4,21 +4,85 @@ import { CatalogError } from './sync-types.js';
 import { CanbosoSalesControl } from './canboso-sales-control.js';
 import { VuaviaSalesControl } from './vuavia-sales-control.js';
 
-export type ManagedSupplierId = 'sumistore' | 'canboso' | 'vuavia';
+/** Runtime registered id; implementations are discovered through the map. */
+export type ManagedSupplierId = string;
+
+/** Common operator contract. Provider-specific gates stay inside each adapter. */
+export type SupplierSalesControlAdapter = {
+  status(): Promise<SupplierSalesControlDto>;
+  enable(actor: string, approval?: VuaviaSalesApproval): Promise<SupplierSalesControlDto>;
+  disable(actor: string): Promise<SupplierSalesControlDto>;
+  requiresOwnerApproval?: boolean;
+};
 
 /** Shared operator switch for every supplier source. */
 export class SupplierSalesControl {
+  private readonly controls: ReadonlyMap<string, SupplierSalesControlAdapter>;
+
   constructor(
     private readonly pool: Pool,
     private readonly canboso: CanbosoSalesControl,
     private readonly runtimePurchaseEnabled: boolean,
     private readonly refreshSumistoreBalance?: () => Promise<number>,
     private readonly vuavia?: VuaviaSalesControl,
-  ) {}
+  ) {
+    const sumistore: SupplierSalesControlAdapter = {
+      status: () => this.statusSumistore(),
+      enable: (actor) => this.enableSumistore(actor),
+      disable: (actor) => this.disableSumistore(actor),
+    };
+    const controls = new Map<string, SupplierSalesControlAdapter>([
+      ['sumistore', sumistore],
+      [
+        'canboso',
+        {
+          status: () => this.canboso.status(),
+          enable: (actor) => this.canboso.enable(actor),
+          disable: (actor) => this.canboso.disable(actor),
+        },
+      ],
+    ]);
+    if (vuavia)
+      controls.set('vuavia', {
+        status: () => vuavia.status(),
+        enable: (actor, approval) => vuavia.enable(actor, approval),
+        disable: (actor) => vuavia.disable(actor),
+        requiresOwnerApproval: true,
+      });
+    this.controls = controls;
+  }
 
-  async status(supplierId: ManagedSupplierId): Promise<SupplierSalesControlDto> {
-    if (supplierId === 'vuavia') return this.vuaviaControl().status();
-    if (supplierId === 'canboso') return this.canboso.status();
+  supports(supplierId: string): boolean {
+    return this.controls.has(supplierId);
+  }
+
+  requiresOwnerApproval(supplierId: string): boolean {
+    return this.controls.get(supplierId)?.requiresOwnerApproval === true;
+  }
+
+  private controlFor(supplierId: string): SupplierSalesControlAdapter {
+    const control = this.controls.get(supplierId);
+    if (!control) throw new CatalogError('SUPPLIER_SALES_CONTROL_UNAVAILABLE', 503);
+    return control;
+  }
+
+  async status(supplierId: string): Promise<SupplierSalesControlDto> {
+    return this.controlFor(supplierId).status();
+  }
+
+  async enable(
+    supplierId: string,
+    actor: string,
+    approval?: VuaviaSalesApproval,
+  ): Promise<SupplierSalesControlDto> {
+    return this.controlFor(supplierId).enable(actor, approval);
+  }
+
+  async disable(supplierId: string, actor: string): Promise<SupplierSalesControlDto> {
+    return this.controlFor(supplierId).disable(actor);
+  }
+
+  private async statusSumistore(): Promise<SupplierSalesControlDto> {
     const client = await this.pool.connect();
     try {
       const supplier = (await client.query("SELECT status FROM suppliers WHERE id='sumistore'"))
@@ -26,7 +90,7 @@ export class SupplierSalesControl {
       const counts = await this.countSumistoreOffers(client);
       const enabled = supplier?.status === 'ENABLED';
       return {
-        supplierId,
+        supplierId: 'sumistore',
         enabled,
         runtimePurchaseEnabled: this.runtimePurchaseEnabled,
         supplierStatus:
@@ -41,13 +105,7 @@ export class SupplierSalesControl {
     }
   }
 
-  async enable(
-    supplierId: ManagedSupplierId,
-    actor: string,
-    approval?: VuaviaSalesApproval,
-  ): Promise<SupplierSalesControlDto> {
-    if (supplierId === 'vuavia') return this.vuaviaControl().enable(actor, approval);
-    if (supplierId === 'canboso') return this.canboso.enable(actor);
+  private async enableSumistore(actor: string): Promise<SupplierSalesControlDto> {
     if (!this.runtimePurchaseEnabled)
       throw new CatalogError('SUMISTORE_PURCHASE_RUNTIME_DISABLED', 409);
     if (!this.refreshSumistoreBalance)
@@ -88,12 +146,10 @@ export class SupplierSalesControl {
     } finally {
       client.release();
     }
-    return this.status('sumistore');
+    return this.statusSumistore();
   }
 
-  async disable(supplierId: ManagedSupplierId, actor: string): Promise<SupplierSalesControlDto> {
-    if (supplierId === 'vuavia') return this.vuaviaControl().disable(actor);
-    if (supplierId === 'canboso') return this.canboso.disable(actor);
+  private async disableSumistore(actor: string): Promise<SupplierSalesControlDto> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -117,12 +173,7 @@ export class SupplierSalesControl {
     } finally {
       client.release();
     }
-    return this.status('sumistore');
-  }
-
-  private vuaviaControl() {
-    if (!this.vuavia) throw new CatalogError('SUPPLIER_SALES_CONTROL_UNAVAILABLE', 503);
-    return this.vuavia;
+    return this.statusSumistore();
   }
   private async countSumistoreOffers(client: PoolClient) {
     const row = (

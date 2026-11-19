@@ -240,8 +240,11 @@ export async function reconcilePurchaseEvidence(
             });
       if (result.kind !== 'CONFIRMED' || result.httpStatus !== Number(row.http_status))
         throw new FulfillmentError('EVIDENCE_NOT_CONFIRMED');
-      if (row.supplier_id === 'vuavia' && row.supplier_order_code !== result.supplierOrderCode)
-        throw new FulfillmentError('VUAVIA_REFERENCE_MISMATCH');
+      if (
+        repo.purchasePolicyFor(row.supplier_id).requiresReconciliation &&
+        row.supplier_order_code !== result.supplierOrderCode
+      )
+        throw new FulfillmentError('SUPPLIER_REFERENCE_MISMATCH');
       const parts = repo.liveParts(
         (await c.query('SELECT * FROM orders WHERE id=$1', [row.order_id])).rows[0]!,
         result.items,

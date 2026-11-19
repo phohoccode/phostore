@@ -113,12 +113,20 @@ async function canStartPurchase(
     .rows[0];
   if (supplier?.status !== 'ENABLED') throw new FulfillmentError('SUPPLIER_DISABLED');
   if (r.supplier_id === 'vuavia') {
-    const gate = (await c.query(`SELECT 1 FROM vuavia_purchase_control pc
+    const gate = (
+      await c.query(
+        `SELECT 1 FROM vuavia_purchase_control pc
       JOIN supplier_offers f ON f.id=$1 AND f.supplier_id='vuavia' AND f.external_product_id=$2
       WHERE pc.singleton AND pc.enabled AND pc.currency_verified AND f.enabled
         AND f.price_currency='VND' AND COALESCE(f.metadata->>'deliveryType','') IN ('AUTO','MANUAL')`,
-    [r.supplier_offer_id, r.supplier_product_snapshot])).rowCount;
-    if (!gate || r.supplier_purchase_snapshot?.approved !== true || r.supplier_purchase_snapshot?.currency !== 'VND')
+        [r.supplier_offer_id, r.supplier_product_snapshot],
+      )
+    ).rowCount;
+    if (
+      !gate ||
+      r.supplier_purchase_snapshot?.approved !== true ||
+      r.supplier_purchase_snapshot?.currency !== 'VND'
+    )
       throw new FulfillmentError('VUAVIA_PURCHASE_DISABLED');
   }
   if (r.supplier_id === 'canboso') {
@@ -192,11 +200,12 @@ export async function claimPurchase(
     }
     const ref = `${repo.options.mode === 'LIVE' ? 'SS' : 'P05'}_${String(o.id).replaceAll('-', '')}`,
       token = job?.leaseToken ?? randomUUID(),
-      // CanBoSo idempotency is generated once before the first POST and is
-      // persisted with the supplier intent. It is never regenerated on an
-      // ambiguous outcome; legacy SumiStore keeps its existing identity.
-      idempotencyKey =
-        o.supplier_id === 'canboso' ? `cb_${randomUUID().replaceAll('-', '')}` : null;
+      policy = repo.purchasePolicyFor(o.supplier_id),
+      // A durable key is generated once before the first POST. It is never
+      // regenerated on an ambiguous outcome and never treated as vendor dedupe.
+      idempotencyKey = policy.supportsDurableIdempotencyKey
+        ? `cb_${randomUUID().replaceAll('-', '')}`
+        : null;
     const requirements =
       o.supplier_id === 'canboso' ? o.supplier_purchase_snapshot?.purchaseRequirements : undefined;
     const input: PurchaseInput = {
@@ -247,7 +256,7 @@ export async function claimPurchase(
         ],
       )
     ).rows[0]!;
-    if (o.supplier_id === 'canboso') {
+    if (policy.supportsDurableIdempotencyKey) {
       const sealed = encryptUtf8(
         JSON.stringify({
           productId: input.productId,
@@ -310,10 +319,13 @@ export async function claimPurchase(
 
 export async function processPurchase(repo: FulfillmentRepository, claim: Claim) {
   await repo.context();
+  const policy = repo.purchasePolicyFor(claim.supplierId);
+  const provider = repo.providerFor(claim.supplierId);
   // Check lease before the external boundary; durable STARTED means any crash is ambiguous.
   await repo.tx(async (c) => {
     await repo.locked(c, claim);
-    repo.providerFor(claim.supplierId);
+    // Resolve the provider before opening the external boundary and keep the
+    // declared policy alongside the claim for all subsequent outcome handling.
     const supplier = (await c.query('SELECT status FROM suppliers WHERE id=$1', [claim.supplierId]))
       .rows[0];
     if (supplier?.status !== 'ENABLED') throw new FulfillmentError('SUPPLIER_DISABLED');
@@ -329,7 +341,7 @@ export async function processPurchase(repo: FulfillmentRepository, claim: Claim)
   });
   let response;
   try {
-    response = await repo.providerFor(claim.supplierId).purchase(claim.input);
+    response = await provider.purchase(claim.input);
   } catch {
     response = { kind: 'AMBIGUOUS' as const, httpStatus: null, reason: 'TRANSPORT_UNKNOWN' };
   }
@@ -375,10 +387,18 @@ export async function processPurchase(repo: FulfillmentRepository, claim: Claim)
             result.kind === 'CONFIRMED' ? 'CANONICAL_V1' : 'PROVIDER_RESPONSE',
           ],
         );
-        if (claim.supplierId === 'vuavia' && 'supplierOrderCode' in response && response.supplierOrderCode)
-          await c.query(`UPDATE supplier_purchases SET supplier_order_code=$2,
+        if (
+          policy.requiresReconciliation &&
+          provider.lookupOrder &&
+          'supplierOrderCode' in response &&
+          response.supplierOrderCode
+        )
+          await c.query(
+            `UPDATE supplier_purchases SET supplier_order_code=$2,
             supplier_poll_enabled=$3,supplier_next_poll_at=CASE WHEN $3 THEN clock_timestamp()+interval '30 seconds' ELSE NULL END
-            WHERE id=$1`, [claim.purchaseId, response.supplierOrderCode, response.kind === 'PENDING']);
+            WHERE id=$1`,
+            [claim.purchaseId, response.supplierOrderCode, response.kind === 'PENDING'],
+          );
       });
   }
   // No SQL transaction is open during purchase(). A failed commit is recovered as ambiguous.
@@ -478,9 +498,17 @@ export async function processPurchase(repo: FulfillmentRepository, claim: Claim)
       claim.orderId,
       next === 'FAILED' ? 'PURCHASE_FAILED' : next,
     ]);
-    if (claim.supplierId === 'vuavia' && response.kind === 'PENDING' && response.supplierOrderCode)
-      await c.query(`UPDATE supplier_purchases SET supplier_poll_enabled=true,
-        supplier_next_poll_at=clock_timestamp()+interval '30 seconds' WHERE id=$1`, [claim.purchaseId]);
+    if (
+      policy.requiresReconciliation &&
+      provider.lookupOrder &&
+      response.kind === 'PENDING' &&
+      response.supplierOrderCode
+    )
+      await c.query(
+        `UPDATE supplier_purchases SET supplier_poll_enabled=true,
+        supplier_next_poll_at=clock_timestamp()+interval '30 seconds' WHERE id=$1`,
+        [claim.purchaseId],
+      );
     await c.query(
       'UPDATE purchase_attempts SET outcome=$2,normalized_outcome=$3,http_status=$4,supplier_order_code=$5,finished_at=now(),response_metadata=response_metadata || $6::jsonb WHERE id=$1',
       [

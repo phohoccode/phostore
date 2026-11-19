@@ -27,6 +27,21 @@ operation key:
 An internal key must never be treated as proof that a supplier will deduplicate
 the request.
 
+## Sales control and fulfillment
+
+Admin sales actions resolve a registered `SupplierSalesControlAdapter` through
+one common contract (`status`, `enable`, `disable`). Supplier-specific gates
+remain inside the adapter, so adding a source does not require another route
+branch. An unknown or unregistered source fails closed.
+
+Each purchase adapter also declares a normalized `purchasePolicy` in its
+capabilities. The fulfillment engine uses it to decide whether a durable
+internal key is needed and whether an uncertain result must be reconciled.
+The current sources all use `purchaseRetry: NEVER`; a timeout or ambiguous
+POST is never automatically sent again. CanBoSo's durable key protects the
+internal operation identity only, while Vuavia's exact order reference is
+resolved by the read-only poller.
+
 ## Catalog projection
 
 `catalog_supplier_projection` is the common read projection for Admin catalog,

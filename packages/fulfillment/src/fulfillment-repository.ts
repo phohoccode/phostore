@@ -14,6 +14,8 @@ import {
   SupplierRegistry,
   LEGACY_SUPPLIER_ID,
   canbosoPurchaseInputFingerprint,
+  supplierPurchasePolicy,
+  type SupplierPurchasePolicy,
 } from '@sumistore/sumistore';
 import {
   InterceptedTelegramTransport,
@@ -93,6 +95,21 @@ export class FulfillmentRepository {
     // Compatibility for existing test/direct callers is explicitly SumiStore-only.
     if (supplierId !== LEGACY_SUPPLIER_ID) throw new FulfillmentError('SUPPLIER_NOT_REGISTERED');
     return this.provider;
+  }
+
+  /** Normalized supplier purchase policy. Unknown/legacy adapters remain conservative. */
+  purchasePolicyFor(supplierId: string): SupplierPurchasePolicy {
+    if (this.provider instanceof SupplierRegistry) {
+      return supplierPurchasePolicy(this.provider.capabilities(supplierId));
+    }
+    if (supplierId !== LEGACY_SUPPLIER_ID) throw new FulfillmentError('SUPPLIER_NOT_REGISTERED');
+    return {
+      purchaseRetry: 'NEVER',
+      requiresReconciliation: true,
+      requiresApproval: false,
+      supportsDurableIdempotencyKey: false,
+      vendorIdempotency: 'UNVERIFIED',
+    };
   }
 
   snapshotInputs(order: Row): PurchaseInputs {
@@ -252,7 +269,7 @@ export class FulfillmentRepository {
       throw new FulfillmentError('CLAIM_BINDING_MISMATCH');
     if (j.kind === 'PURCHASE') {
       if (
-        claim.supplierId === 'canboso' &&
+        this.purchasePolicyFor(claim.supplierId).supportsDurableIdempotencyKey &&
         (identity.idempotency_key !== claim.input.idempotencyKey ||
           identity.request_fingerprint !==
             this.inputFingerprint(claim.input, identity.supplier_purchase_snapshot))

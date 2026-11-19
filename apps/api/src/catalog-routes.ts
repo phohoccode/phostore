@@ -182,7 +182,7 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     if (request.headers.origin || request.headers['sec-fetch-site'] === 'cross-site')
       throw new CatalogError('ORIGIN_FORBIDDEN', 403);
     const supplierId = await supplier(request.params);
-    const managedId = managedSupplier(supplierId);
+    const managedId = api.supplierSales ? supplierId : managedSupplier(supplierId);
     const parsed = z
       .object({
         action: z.enum(['enable', 'disable']),
@@ -199,12 +199,19 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
       .safeParse(request.body);
     if (!parsed.success) throw new CatalogError('INVALID_SALES_ACTION', 400);
     if (Object.keys(request.query as object).length) throw new CatalogError('INVALID_QUERY', 400);
+    if (api.supplierSales && !api.supplierSales.supports(managedId))
+      throw new CatalogError('SUPPLIER_SALES_CONTROL_UNAVAILABLE', 503);
     if (!api.supplierSales && !(managedId === 'canboso' && api.canbosoSales))
       throw new CatalogError('SUPPLIER_SALES_CONTROL_UNAVAILABLE', 503);
     const { action, approval } = parsed.data;
-    if (approval && (action !== 'enable' || managedId !== 'vuavia'))
+    if (approval && action !== 'enable') throw new CatalogError('INVALID_SALES_ACTION', 400);
+    if (approval && api.supplierSales && !api.supplierSales.requiresOwnerApproval(managedId))
       throw new CatalogError('INVALID_SALES_ACTION', 400);
-    if (managedId === 'vuavia' && action === 'enable' && request.adminIdentity?.role !== 'owner')
+    if (
+      api.supplierSales?.requiresOwnerApproval(managedId) &&
+      action === 'enable' &&
+      request.adminIdentity?.role !== 'owner'
+    )
       throw new CatalogError('OWNER_REQUIRED', 403);
     return {
       data:
