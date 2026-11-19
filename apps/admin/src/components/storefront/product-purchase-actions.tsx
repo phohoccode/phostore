@@ -121,10 +121,30 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         },
         quantity,
       );
-      const imageSrc =
+      // Resolve best origin element: prefer visible gallery photo, fallback to add-to-cart button
+      const galleryImg = document.querySelector<HTMLElement>('[data-product-image="true"]');
+      let sourceEl: HTMLElement = addButtonRef.current!;
+      let activeImageSrc =
         (product as { imageUrl?: string; thumbnailUrl?: string }).imageUrl ||
         (product as { imageUrl?: string; thumbnailUrl?: string }).thumbnailUrl;
-      animate(addButtonRef.current, imageSrc);
+
+      if (galleryImg) {
+        const rect = galleryImg.getBoundingClientRect();
+        if (
+          rect.top >= -50 &&
+          rect.bottom <= window.innerHeight + 50 &&
+          rect.width > 0 &&
+          rect.height > 0
+        ) {
+          sourceEl = galleryImg;
+        }
+        const imgTag = galleryImg.querySelector<HTMLImageElement>('img');
+        if (imgTag?.currentSrc || imgTag?.src) {
+          activeImageSrc = imgTag.currentSrc || imgTag.src;
+        }
+      }
+
+      animate(sourceEl, activeImageSrc);
       setAddedToast(true);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       toastTimerRef.current = setTimeout(() => setAddedToast(false), 3000);

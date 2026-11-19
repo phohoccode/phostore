@@ -154,11 +154,12 @@ export function CustomerHeader() {
         <nav className="hidden items-center gap-1.5 sm:flex" aria-label="Điều hướng chính">
           {primaryNavItems.map((item) => {
             const Icon = item.icon;
+            const isCart = item.href === '/cart';
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                data-cart-target={item.href === '/cart' ? 'cart' : undefined}
+                data-cart-target={isCart ? 'cart' : undefined}
                 className={cn(
                   'relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition border',
                   item.isActive
@@ -168,10 +169,18 @@ export function CustomerHeader() {
                 )}
                 aria-current={item.isActive ? 'page' : undefined}
               >
-                <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                <span
+                  data-cart-icon={isCart ? 'true' : undefined}
+                  className="inline-flex items-center justify-center shrink-0"
+                >
+                  <Icon className="h-4 w-4" strokeWidth={1.75} />
+                </span>
                 <span>{item.label}</span>
                 {item.badge !== null && (
-                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+                  <span
+                    data-cart-badge={isCart ? 'true' : undefined}
+                    className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs"
+                  >
                     {item.badge}
                   </span>
                 )}
@@ -362,9 +371,14 @@ export function CustomerHeader() {
             className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 transition rounded-xl active:bg-slate-100"
             aria-label={`Giỏ hàng ${totalQuantity > 0 ? `(${totalQuantity} sản phẩm)` : ''}`}
           >
-            <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
+            <span data-cart-icon="true" className="inline-flex items-center justify-center">
+              <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
+            </span>
             {isLoaded && totalQuantity > 0 && (
-              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+              <span
+                data-cart-badge="true"
+                className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs"
+              >
                 {totalQuantity > 99 ? '99+' : totalQuantity}
               </span>
             )}
