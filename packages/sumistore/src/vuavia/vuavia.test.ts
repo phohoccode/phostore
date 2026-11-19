@@ -180,7 +180,7 @@ describe('Vuavia documented GET contracts', () => {
 });
 
 describe('Vuavia catalog pagination', () => {
-  it('fetches all pages and preserves unverified currency and source fields', async () => {
+  it('fetches all pages with confirmed VND prices and preserves source fields', async () => {
     const adapter = createVuaviaSupplierAdapter({
       apiKey,
       fetchImpl: async (url) => {
@@ -196,7 +196,7 @@ describe('Vuavia catalog pagination', () => {
     });
     const offers = await adapter.getOffers();
     expect(offers.map((offer) => offer.externalId)).toEqual(['1', '2']);
-    expect(offers[0]?.price.currency).toBe('UNVERIFIED');
+    expect(offers[0]?.price.currency).toBe('VND');
     expect(offers[0]?.metadata).toEqual({
       deliveryType: 'AUTO',
       categoryId: 5,

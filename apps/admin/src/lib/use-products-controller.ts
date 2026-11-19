@@ -36,6 +36,7 @@ export function useProductsController() {
     refreshBadges,
     fetchProducts: data.fetchProducts,
     refreshProductStats: data.refreshProductStats,
+    refreshCategories: data.refreshCategories,
   });
   const mutations = useProductMutations({
     products: data.products,

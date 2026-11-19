@@ -240,12 +240,11 @@ export function ProductPriceDrawer({
                       <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                         <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                         Giá vốn nhập từ{' '}
-                        {product.supplier?.title ||
-                          (product.supplierId === 'vuavia'
-                            ? 'Vuavia'
-                            : product.supplierId === 'canboso'
-                              ? 'CanBoSo'
-                              : 'SumiStore')}
+                        {product.supplierId === 'vuavia'
+                          ? 'Vuavia'
+                          : product.supplierId === 'canboso'
+                            ? 'CanBoSo'
+                            : 'SumiStore'}
                         :
                       </span>
                       <span className="font-bold text-slate-900 dark:text-slate-100">

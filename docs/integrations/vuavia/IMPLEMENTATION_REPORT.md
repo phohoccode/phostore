@@ -4,6 +4,8 @@ Ngày: 19/11/2026 (Asia/Saigon). Phạm vi: Fastify V1, PostgreSQL, supplier ada
 
 > Cập nhật sau triển khai: chủ dự án xác nhận đơn vị **số dư ví** Vuavia là VND. Adapter, snapshot API và thẻ ví đã sửa theo xác nhận này (mục 10). Các mô tả `UNVERIFIED` của ví ở các đợt kiểm thử trước là lịch sử; purchase control và giá offer vẫn giữ quy trình phê duyệt riêng.
 
+> Audit catalog tiếp theo (mục 11): giá nguồn được hiển thị VND độc lập quyền mua; đã bổ sung mapping danh mục, `deliveryType` và migration 0062. Migration này đã áp dụng lên DB local, chưa áp dụng production.
+
 ## 1. Trạng thái
 
 Đã triển khai client cho bốn endpoint GET; catalog phân trang → source offers → store drafts; purchase adapter một POST; AUTO/MANUAL qua fulfillment hiện hữu; polling GET theo reference bất biến; đối soát owner có audit; Admin API và BFF dùng phiên/RBAC/CSRF hiện hữu. API key chỉ có ở server. Key do chủ dự án cung cấp đã cấu hình vào `.env` local được Git ignore, không ghi giá trị trong báo cáo hoặc source.
@@ -212,3 +214,25 @@ Sau phê duyệt: `{"action":"enable"}`. Tắt: `{"action":"disable"}`. Body/que
 - Thông báo thẻ ví được xuống dòng và giới hạn trong chiều rộng thẻ, có vùng thông báo `aria-live`.
 - Kiểm tra: build API/dependencies, Admin typecheck, ESLint backend đã sửa PASS; Admin wallet/sales form/provider/BFF 13/13, Catalog 4/4 và API sales 7/7 PASS. DB chỉ dùng schema test cô lập, không gọi supplier thật.
 - Browser QA trên trang Wallet thực tế với provider fixtures riêng: 320/375/1280 px không overflow, light/dark mobile, phục hồi GET khi cooldown giữ trạng thái thành công. Log/ảnh trong `.qa-artifacts/vuavia/wallet-vnd-*` và `check-wallet-vnd.cjs`, không thuộc source runtime. Chưa deploy production hoặc bật mua thật.
+
+## 11. Audit giá vốn, danh mục và nhận diện nguồn
+
+### Nguyên nhân đã xác nhận
+
+- DB local có 857 offer Vuavia: 857 giá `UNVERIFIED`, 857 metadata có category nhưng 0 category đã ánh xạ. SQL Admin chỉ chuyển giá VND thành cost và chỉ join danh mục qua bảng legacy `supplier_products`; endpoint categories trả mảng rỗng cho Vuavia.
+- DTO thiếu `deliveryType` dù metadata đã có. Frontend dùng `any` nên typecheck không phát hiện field bị thiếu. `SupplierBadge` ưu tiên `supplier.title` (tên sản phẩm nguồn) hơn tên supplier. Query parser xóa category khi nguồn là Vuavia.
+- Đồng bộ không tải lại danh sách category; thông báo sync thành công và nút kiểm tra tồn kho từng hàng còn đi theo nhánh SumiStore với nguồn Vuavia.
+
+### Bản sửa
+
+- Adapter xác định VND cho giá nguồn, giữ nguyên amount. Giá integer trong safe range mới được đưa vào `supplierCostVnd`; decimal không bị làm tròn. Sync không bật offer hoặc publish dù giá đã là VND; mọi purchase approval/readiness gate vẫn giữ nguyên.
+- Materialize category với external key `vuavia:<categoryId>` và UUID nội bộ, upsert atomically cùng offers/drafts. Repository trả category/cost/deliveryType trong list, detail, stats; categories và bộ lọc Admin hỗ trợ Vuavia. SumiStore full sync không được deactivate namespace category của Vuavia.
+- Migration **0062** backfill category/nhãn VND từ dữ liệu hiện có và cập nhật projection dùng chung. Không sửa giá bán, tên Admin, version, freshness, publication hoặc purchase control. Không sửa checksum migration 0061. Category đã hoạt động qua projection cho storefront khi sản phẩm được duyệt và bật bán bằng workflow hiện hữu.
+- Contract `CatalogProductDto.deliveryType` typed, frontend bỏ `any`, nhãn nguồn dùng đúng Vuavia; URL giữ bộ lọc danh mục, sync tải lại categories, row stock refresh gọi đúng supplier.
+
+### Kiểm tra và local rollout
+
+- Build API/dependencies, Admin typecheck PASS; ESLint backend thay đổi PASS. Lệnh ESLint frontend bị root ignore `apps/admin`, không tính là lint PASS.
+- Supplier Vuavia 30/30, Catalog toàn package 59/59 (bao gồm upgrade 0061→0062, category isolation, rollback, giữ giá Admin và purchase gates), API Vuavia sales/integration 16/16, Admin query/contract/sync/pricing 14/14 PASS.
+- Browser QA headless trên trang Products thực với provider fixtures: giá 160.000 ₫, category Via, AUTO badge và Vuavia label; đồng bộ tải lại dropdown, category đi vào query/URL, mobile 375 px không overflow. Fixtures không nằm trong source runtime.
+- Đã chạy `pnpm db:migrate` bằng runner chỉ cho phép PostgreSQL local: 0061 đã có, chỉ 0062 được áp dụng mới. Kiểm tra repository local sau đó: **857 sản phẩm, 13 category, 0 thiếu cost/category/deliveryType, 0 published/effectiveSellable**. Không gọi POST supplier, không chạy migration production. Log/scripts/ảnh cục bộ trong `.qa-artifacts/vuavia/catalog-*`.

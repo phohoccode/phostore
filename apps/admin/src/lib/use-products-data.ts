@@ -40,32 +40,37 @@ export function useProductsData(options: ProductsDataOptions) {
   currentStatsKeyRef.current = scopeKey;
   const activeRequestSeqRef = useRef(0);
   const fetchProductsAbortRef = useRef<AbortController | null>(null);
+  const categoriesSeqRef = useRef(0);
+  const categorySupplierRef = useRef(supplierFilter);
+  categorySupplierRef.current = supplierFilter;
 
-  // Load categories only when supplierFilter changes
+  // Reload after sync as well as supplier changes; ignore previous scope's reads.
+  const refreshCategories = useCallback(async (signal?: AbortSignal) => {
+    const sequence = ++categoriesSeqRef.current;
+    const supplierParam = supplierFilter === 'ALL' ? undefined : supplierFilter;
+    try {
+      const cats = await dataProvider.getCatalogCategories(
+        supplierParam ? { supplierId: supplierParam } : undefined, { signal },
+      );
+      if (signal?.aborted || sequence !== categoriesSeqRef.current || categorySupplierRef.current !== supplierFilter) return;
+      setCategoriesList(cats);
+      setMetadataError(null);
+    } catch (err) {
+      if (signal?.aborted || sequence !== categoriesSeqRef.current || categorySupplierRef.current !== supplierFilter) return;
+      if (err instanceof Error && err.name === 'AbortError') return;
+      handleAuthError(err);
+      setMetadataError('Không thể tải danh mục phân loại. Tải lại trang để thử lại.');
+    }
+  }, [dataProvider, supplierFilter, handleAuthError]);
   useEffect(() => {
     if (!ready) return;
     setCategoriesList([]);
     const controller = new AbortController();
-    const supplierParam = supplierFilter === 'ALL' ? undefined : supplierFilter;
-    dataProvider
-      .getCatalogCategories(supplierParam ? { supplierId: supplierParam } : undefined, {
-        signal: controller.signal,
-      })
-      .then((cats) => {
-        if (controller.signal.aborted) return;
-        setCategoriesList(cats);
-        setMetadataError(null);
-      })
-      .catch((err) => {
-        if (err instanceof Error && err.name === 'AbortError') return;
-        handleAuthError(err);
-        setMetadataError('Không thể tải danh mục phân loại. Tải lại trang để thử lại.');
-      });
-
+    void refreshCategories(controller.signal);
     return () => {
       controller.abort();
     };
-  }, [dataProvider, supplierFilter, handleAuthError, ready]);
+  }, [refreshCategories, ready]);
 
   // Product stats depend only on scope: supplierFilter, debouncedSearch, selectedCategory (NO status)
   const refreshProductStats = useCallback(
@@ -247,6 +252,7 @@ export function useProductsData(options: ProductsDataOptions) {
     productsError,
     fetchProducts,
     refreshProductStats,
+    refreshCategories,
     scopedStats,
     tableLoading,
   };

@@ -29,7 +29,7 @@ export class CatalogOffers {
       SELECT o.id,o.supplier_id,o.external_product_id,COALESCE(p.name,o.title,o.external_product_id) AS title,
         COALESCE(p.description,o.description) AS description,COALESCE(o.product_type,'account') AS product_type,
         CASE WHEN o.supplier_id='sumistore' THEN p.cost_price_vnd::text ELSE o.price_amount::text END AS amount,
-        CASE WHEN o.supplier_id='sumistore' THEN 'VND' ELSE o.price_currency END AS currency,
+        CASE WHEN o.supplier_id='sumistore' OR (o.supplier_id='vuavia' AND o.price_currency='UNVERIFIED') THEN 'VND' ELSE o.price_currency END AS currency,
         COALESCE(p.stock_qty,o.stock_count) AS stock_count,COALESCE(p.stock_status,o.stock_status) AS stock_status,
         o.metadata->'purchaseRequirements' AS purchase_requirements,o.store_product_id,
         COALESCE(p.synced_at,o.last_synced_at) AS fetched_at,o.updated_at

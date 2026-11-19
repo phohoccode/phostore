@@ -28,6 +28,7 @@ export function useProductSync(options: {
   refreshBadges: ReturnType<typeof useAdminBadges>['refreshBadges'];
   fetchProducts: ReturnType<typeof useProductsData>['fetchProducts'];
   refreshProductStats: ReturnType<typeof useProductsData>['refreshProductStats'];
+  refreshCategories: ReturnType<typeof useProductsData>['refreshCategories'];
 }) {
   const {
     supplierFilter,
@@ -39,6 +40,7 @@ export function useProductSync(options: {
     refreshBadges,
     fetchProducts,
     refreshProductStats,
+    refreshCategories,
   } = options;
   const [syncInfo, setSyncInfo] = useState<CatalogSyncInfo>({
     status: 'idle',
@@ -130,13 +132,14 @@ export function useProductSync(options: {
     };
   }, [supplierFilter]);
 
-  const latestRefreshRef = useRef({ fetchProducts, refreshProductStats, refreshHealth });
-  latestRefreshRef.current = { fetchProducts, refreshProductStats, refreshHealth };
+  const latestRefreshRef = useRef({ fetchProducts, refreshProductStats, refreshHealth, refreshCategories });
+  latestRefreshRef.current = { fetchProducts, refreshProductStats, refreshHealth, refreshCategories };
   const refreshCurrentCatalog = async (signal?: AbortSignal) => {
     const latest = latestRefreshRef.current;
     await Promise.allSettled([
       latest.fetchProducts(signal),
       latest.refreshProductStats(signal),
+      latest.refreshCategories(signal),
       latest.refreshHealth(currentScopeRef.current, signal),
     ]);
     if (!signal?.aborted) void refreshBadges({ force: true });
@@ -178,7 +181,7 @@ export function useProductSync(options: {
       );
       const message = [
         succeeded.length
-          ? `Đã đồng bộ: ${succeeded.map((r) => (r.supplierId === 'canboso' ? 'CanBoSo' : 'SumiStore')).join(', ')}.`
+          ? `Đã đồng bộ: ${succeeded.map((r) => (r.supplierId === 'canboso' ? 'CanBoSo' : r.supplierId === 'vuavia' ? 'Vuavia' : 'SumiStore')).join(', ')}.`
           : '',
         ...errors,
       ]
@@ -214,7 +217,7 @@ export function useProductSync(options: {
     }
   };
 
-  // A CanBoSo row refreshes its snapshot; only SumiStore receives the legacy source ID.
+  // Native suppliers refresh their own snapshots; only SumiStore uses a legacy source ID.
   const handleCheckStock = async (productId: string) => {
     const product = products.find((p) => p.id === productId);
     if (!product || stockAbortRef.current || syncStartingRef.current) return;
@@ -222,10 +225,10 @@ export function useProductSync(options: {
     stockAbortRef.current = controller;
     setCheckingStockId(productId);
     try {
-      if (product.supplierId === 'canboso') {
+      if (product.supplierId === 'canboso' || product.supplierId === 'vuavia') {
         const [result] = await syncCatalogSuppliers({
           provider: dataProvider,
-          suppliers: ['canboso'],
+          suppliers: [product.supplierId],
           health: supplierHealthMap,
           signal: controller.signal,
           onProgress: () => {},

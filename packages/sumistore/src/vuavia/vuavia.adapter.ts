@@ -20,7 +20,7 @@ export class VuaviaSupplierAdapter implements RegisteredSupplierAdapter {
     fulfillment: 'mixed' as const,
     orderLookup: 'supported' as const,
     idempotency: 'unverified' as const,
-    currency: 'UNVERIFIED',
+    currency: 'VND',
     retryAfter: false,
   };
   readonly purchaseProvider: VuaviaPurchaseProvider;
@@ -40,7 +40,7 @@ export class VuaviaSupplierAdapter implements RegisteredSupplierAdapter {
       description: null,
       categoryId: product.categoryId == null ? null : String(product.categoryId),
       categoryName: product.categoryName ?? null,
-      costVnd: null,
+      costVnd: Number.isSafeInteger(product.price) ? product.price : null,
       stockCount: product.stockCount,
       stockStatus: product.stockCount ? 'IN_STOCK' : 'OUT_OF_STOCK',
       active: product.deliveryType === 'AUTO' || product.deliveryType === 'MANUAL',
@@ -92,7 +92,7 @@ export class VuaviaSupplierAdapter implements RegisteredSupplierAdapter {
           title: product.name,
           description: null,
           productType: 'opaque',
-          price: { amount: String(product.price), currency: 'UNVERIFIED' },
+          price: { amount: String(product.price), currency: 'VND' },
           stockCount: product.stockCount,
           stockStatus: product.stockCount ? 'IN_STOCK' : 'OUT_OF_STOCK',
           metadata: {

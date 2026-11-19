@@ -4,6 +4,7 @@ import { isolatedTestDatabase } from '@sumistore/database';
 import { createVuaviaSupplierAdapter } from '@sumistore/sumistore';
 import { VuaviaReadService } from './vuavia-read.js';
 import { CatalogRepository } from './repository.js';
+import { CatalogSyncPersistence } from './sync-persistence.js';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
@@ -79,7 +80,7 @@ test('atomic multipage upsert keeps supplier identity, Admin overrides, publicat
   assert.equal(products.length, 2);
   assert.equal(products[0]!.sale_price_vnd, null);
   assert.equal(products[0]!.sellable, false);
-  assert.equal(products[0]!.price_currency, 'UNVERIFIED');
+  assert.equal(products[0]!.price_currency, 'VND');
   const repository = new CatalogRepository(db.pool, {
     minMarginBps: 1000,
     maxAgeSeconds: 60,
@@ -113,6 +114,57 @@ test('atomic multipage upsert keeps supplier identity, Admin overrides, publicat
   );
   assert.equal((await repository.offers.list({ supplierId: 'vuavia' })).total, 2);
   assert.equal((await repository.list({ supplierId: 'vuavia' })).total, 2);
+  const view = await repository.detail(products[0]!.id);
+  assert.equal(view.supplierCostVnd, 1500);
+  assert.equal(view.categoryName, 'Category');
+  assert.equal(view.deliveryType, 'AUTO');
+  assert.equal(view.supplierId, 'vuavia');
+  assert.equal(view.effectiveSellable, false);
+  assert.ok(view.warnings.includes('SUPPLIER_UNAVAILABLE'));
+  const categories = await repository.categories({ supplierId: 'vuavia' });
+  assert.equal(categories.length, 1);
+  assert.equal(categories[0]!.name, 'Category');
+  assert.equal(categories[0]!.productCount, 2);
+  assert.equal(view.categoryId, categories[0]!.id);
+  assert.equal((await repository.list({ supplierId: 'vuavia', categoryId: view.categoryId })).total, 2);
+  assert.equal((await repository.stats({ supplierId: 'vuavia', categoryId: view.categoryId })).total, 2);
+  assert.deepEqual(await repository.categories({ supplierId: 'canboso' }), []);
+  assert.equal((await repository.publicList({})).total, 0);
+});
+
+test('supplier category IDs stay isolated across syncs and fractional VND is not rounded into cost', async () => {
+  const repository = new CatalogRepository(db.pool, { minMarginBps: 1000, maxAgeSeconds: 60, lowBalanceVnd: 1 });
+  await db.pool.query("INSERT INTO categories(supplier_category_id,name) VALUES('1','Sumi category')");
+  const sumi = await repository.categories({ supplierId: 'sumistore' });
+  assert.equal(sumi.length, 1);
+  assert.equal(sumi[0]!.name, 'Sumi category');
+  assert.notEqual(sumi[0]!.id, (await repository.categories({ supplierId: 'vuavia' }))[0]!.id);
+  // A full SumiStore sync must not deactivate another supplier's category.
+  await db.pool.query("INSERT INTO catalog_sync_runs(id,kind,status,actor_subject,completed_at) VALUES(gen_random_uuid(),'FULL','SUCCEEDED','test:owner',now())");
+  const run = (await db.pool.query("INSERT INTO catalog_sync_runs(id,kind,status,actor_subject) VALUES(gen_random_uuid(),'FULL','RUNNING','test:owner') RETURNING id")).rows[0]!.id;
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    await new CatalogSyncPersistence({ batchSize: 100, maxMissingBps: 10000 }).persist(client, run,
+      [{ externalId: '8', title: 'Sumi updated', description: null, costVnd: 500, stockCount: 2, stockStatus: 'IN_STOCK', active: true, categoryId: '1', categoryName: 'Sumi category' }],
+      [{ externalId: '1', name: 'Sumi category' }], 'FULL', new AbortController().signal);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK'); throw error;
+  } finally { client.release(); }
+  assert.equal((await repository.categories({ supplierId: 'vuavia' }))[0]!.active, true);
+  await age();
+  await service(async () => ok({ content: [source(8, 160000, 4), { ...source(9, 1.5), categoryId: null, categoryName: null, deliveryType: 'MANUAL' }], totalElements: 2, totalPages: 1, number: 0, size: 100 })).refresh('products');
+  const items = (await repository.list({ supplierId: 'vuavia' })).items;
+  const whole = items.find(p => p.supplier.externalId === '8')!;
+  const fraction = items.find(p => p.supplier.externalId === '9')!;
+  assert.equal(whole.supplierCostVnd, 160000);
+  assert.equal(whole.availableStock, 4);
+  assert.equal(whole.salePriceVnd, 5000);
+  assert.equal(fraction.supplierCostVnd, null);
+  assert.equal(fraction.categoryName, 'Chưa phân loại');
+  assert.equal(fraction.deliveryType, 'MANUAL');
+  assert.equal((await repository.list({ supplierId: 'vuavia', categoryId: whole.categoryId })).total, 1);
   assert.equal((await repository.publicList({})).total, 0);
 });
 test('a later page failure, duplicate IDs or draft insert failure cannot erase stock or commit a partial catalog', async () => {

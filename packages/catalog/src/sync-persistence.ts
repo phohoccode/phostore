@@ -151,7 +151,7 @@ export class CatalogSyncPersistence {
             )
           ).rowCount ?? 0;
         await client.query(
-          'UPDATE categories SET active=false WHERE supplier_category_id<>ALL($1::text[])',
+          "UPDATE categories SET active=false WHERE supplier_category_id NOT LIKE 'vuavia:%' AND supplier_category_id<>ALL($1::text[])",
           [[...categoryMap.keys()]],
         );
       }

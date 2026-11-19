@@ -45,3 +45,10 @@ test('catalog query parses vuavia supplier filter correctly', () => {
     'supplier=vuavia&search=via&status=ACTIVE&page=2',
   );
 });
+
+test('Vuavia category selection survives URL reload and back navigation', () => {
+  const query = '?supplier=vuavia&category=53c12657-8c82-4ef9-93b4-d5b4bdf9fc23&page=2';
+  const state = parseCatalogQuery(query);
+  assert.equal(state.category, '53c12657-8c82-4ef9-93b4-d5b4bdf9fc23');
+  assert.equal(serializeCatalogQuery(state), query.slice(1));
+});

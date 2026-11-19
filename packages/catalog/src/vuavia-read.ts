@@ -118,9 +118,22 @@ export class VuaviaReadService {
         await c.query('BEGIN');
         if (endpoint === 'products') {
           const offers = data as Awaited<ReturnType<VuaviaSupplierAdapter['getOffers']>>;
-          const control = (
-            await c.query('SELECT currency_verified FROM vuavia_purchase_control WHERE singleton')
-          ).rows[0];
+          const categories = new Map<string, string>();
+          for (const offer of offers) {
+            const id = offer.metadata?.categoryId;
+            const name = offer.metadata?.categoryName;
+            if (id != null && typeof name === 'string' && name.trim())
+              categories.set(String(id), name.trim());
+          }
+          if (categories.size) await c.query(
+            `INSERT INTO categories(supplier_category_id,name,active,fetched_at)
+            SELECT 'vuavia:'||x.id,x.name,true,clock_timestamp()
+            FROM jsonb_to_recordset($1::jsonb) AS x(id text,name text)
+            ORDER BY x.id
+            ON CONFLICT(supplier_category_id) DO UPDATE SET
+              name=excluded.name,fetched_at=excluded.fetched_at,updated_at=clock_timestamp()`,
+            [JSON.stringify([...categories].map(([id, name]) => ({ id, name })))],
+          );
           for (let offset = 0; offset < offers.length; offset += 100) {
             await c.query(
               `INSERT INTO supplier_offers(supplier_id,external_product_id,title,description,product_type,
@@ -138,7 +151,7 @@ export class VuaviaReadService {
                 stock_status=excluded.stock_status,metadata=excluded.metadata,last_synced_at=excluded.last_synced_at,updated_at=clock_timestamp()`,
               [
                 JSON.stringify(offers.slice(offset, offset + 100)),
-                control?.currency_verified ? 'VND' : 'UNVERIFIED',
+                'VND',
               ],
             );
           }

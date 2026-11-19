@@ -724,10 +724,8 @@ export function SupplierBadge({
   const isVuavia = normalizedId === 'vuavia';
   const isSumistore = normalizedId === 'sumistore' || (!normalizedId && !isCanboso && !isVuavia);
 
-  const label =
-    supplierTitle ||
-    supplierName ||
-    (isCanboso ? 'CanBoSo' : isVuavia ? 'Vuavia' : isSumistore ? 'SumiStore' : supplierId || 'Đối tác');
+  const label = isCanboso ? 'CanBoSo' : isVuavia ? 'Vuavia' : isSumistore ? 'SumiStore'
+    : supplierTitle || supplierName || supplierId || 'Đối tác';
   const tone: BadgeTone = isCanboso ? 'purple' : isVuavia ? 'brand' : isSumistore ? 'info' : 'neutral';
   const title = `Nguồn hàng: ${label}`;
 

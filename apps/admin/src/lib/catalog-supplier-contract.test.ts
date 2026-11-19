@@ -4,6 +4,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminServerClient } from '@sumistore/admin-server';
 import { LiveAdminDataProvider } from './admin-data-provider';
 import { dispatchAdminReadRoute } from './server/admin-bff-read-handler';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { SupplierBadge } from '../components/StatusBadge';
 
 test('provider forwards supplier scope, abort options, source ids and CSRF-protected mutations', async () => {
   const original = globalThis.fetch;
@@ -188,6 +191,7 @@ test('productView and provider support Vuavia supplier with deliveryType', async
     supplier: { externalId: '101', title: 'Vuavia API v2', description: null, active: true },
     supplierId: 'vuavia',
     productType: 'account',
+    deliveryType: 'AUTO',
   });
 
   assert.equal(vuaviaProduct.id, 'prod-vv-001');
@@ -195,4 +199,12 @@ test('productView and provider support Vuavia supplier with deliveryType', async
   assert.equal(vuaviaProduct.title, 'Via Facebook Ngoại Cổ');
   assert.equal(vuaviaProduct.availableStock, 25);
   assert.equal(vuaviaProduct.isPublished, true);
+  assert.equal(vuaviaProduct.deliveryType, 'AUTO');
+  assert.equal(vuaviaProduct.supplierCostVnd, 50000);
+  assert.equal(vuaviaProduct.categoryName, 'Tài khoản VIA');
+  const badge = renderToStaticMarkup(React.createElement(SupplierBadge, {
+    supplierId: vuaviaProduct.supplierId, supplierTitle: vuaviaProduct.supplier?.title,
+  }));
+  assert.match(badge, /Nguồn hàng: Vuavia/);
+  assert.doesNotMatch(badge, /Vuavia API v2/);
 });

@@ -73,7 +73,7 @@ type Row = QueryResultRow;
 const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
 const descriptionApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description'))`;
 const sourceJoin = `LEFT JOIN supplier_products p ON p.id=s.supplier_product_id LEFT JOIN LATERAL (SELECT o.*,sp.status AS supplier_status,CASE WHEN o.supplier_id='vuavia' THEN vp.enabled AND vp.currency_verified ELSE pc.enabled END AS purchase_control_enabled FROM supplier_offers o JOIN suppliers sp ON sp.id=o.supplier_id LEFT JOIN canboso_purchase_control pc ON pc.singleton LEFT JOIN vuavia_purchase_control vp ON vp.singleton WHERE o.id=s.supplier_offer_id LIMIT 1) so ON true LEFT JOIN suppliers supplier_gate ON supplier_gate.id=COALESCE(so.supplier_id,'sumistore')`;
-const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,COALESCE(p.supplier_product_id,so.external_product_id) AS supplier_product_id,COALESCE(p.name,so.title) AS supplier_name,COALESCE(p.description,so.description) AS supplier_description,COALESCE(p.cost_price_vnd,CASE WHEN so.price_currency='VND' AND so.price_amount=trunc(so.price_amount) AND so.price_amount BETWEEN 0 AND 9007199254740991 THEN so.price_amount::bigint END) AS cost_price_vnd,COALESCE(p.stock_qty,so.stock_count) AS stock_qty,COALESCE(p.stock_status,so.stock_status,'UNKNOWN') AS stock_status,(COALESCE(p.supplier_active,(so.enabled AND so.supplier_status='ENABLED' AND (so.supplier_id NOT IN ('canboso','vuavia') OR COALESCE(so.purchase_control_enabled,false)))) AND COALESCE(supplier_gate.status='ENABLED',true)) AS supplier_active,COALESCE(p.synced_at,so.last_synced_at) AS synced_at, p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,c.name AS category_name,COALESCE(so.supplier_id,'sumistore') AS supplier_id,so.product_type,so.metadata->'purchaseRequirements' AS purchase_requirements FROM store_products s ${sourceJoin} LEFT JOIN categories c ON c.id=p.category_id`;
+const select = `SELECT s.id,s.website_image_path,s.display_name,s.display_description,s.usage_instructions,s.warranty_policy,s.sale_price_vnd,s.sellable,s.margin_floor_bps,s.version,s.sort_order,s.reviewed_cost_price_vnd,s.overrides_updated_at,${titleApproved} AS title_approved,s.updated_at,COALESCE(p.supplier_product_id,so.external_product_id) AS supplier_product_id,COALESCE(p.name,so.title) AS supplier_name,COALESCE(p.description,so.description) AS supplier_description,COALESCE(p.cost_price_vnd,CASE WHEN (so.price_currency='VND' OR (so.supplier_id='vuavia' AND so.price_currency='UNVERIFIED')) AND so.price_amount=trunc(so.price_amount) AND so.price_amount BETWEEN 0 AND 9007199254740991 THEN so.price_amount::bigint END) AS cost_price_vnd,COALESCE(p.stock_qty,so.stock_count) AS stock_qty,COALESCE(p.stock_status,so.stock_status,'UNKNOWN') AS stock_status,(COALESCE(p.supplier_active,(so.enabled AND so.supplier_status='ENABLED' AND (so.supplier_id NOT IN ('canboso','vuavia') OR COALESCE(so.purchase_control_enabled,false)))) AND COALESCE(supplier_gate.status='ENABLED',true)) AS supplier_active,COALESCE(p.synced_at,so.last_synced_at) AS synced_at, p.availability_status,p.availability_reason,p.availability_source,p.availability_checked_at,p.availability_stock_qty,c.id AS category_id,COALESCE(c.name,CASE WHEN so.supplier_id='vuavia' THEN NULLIF(so.metadata->>'categoryName','') END) AS category_name,COALESCE(so.supplier_id,'sumistore') AS supplier_id,so.product_type,so.metadata->'purchaseRequirements' AS purchase_requirements,so.metadata->>'deliveryType' AS delivery_type FROM store_products s ${sourceJoin} LEFT JOIN categories c ON c.id=p.category_id OR (so.supplier_id='vuavia' AND c.supplier_category_id='vuavia:'||(so.metadata->>'categoryId'))`;
 function safeMoney(value: unknown): number | null {
   if (value == null) return null;
   const number = Number(value);
@@ -257,6 +257,7 @@ export class CatalogRepository {
       },
       supplierId: String(r.supplier_id || 'sumistore'),
       productType: r.product_type == null ? null : String(r.product_type),
+      deliveryType: r.delivery_type == null ? null : String(r.delivery_type),
       purchaseRequirements: r.purchase_requirements ?? null,
     };
   }
@@ -324,9 +325,9 @@ export class CatalogRepository {
     const r = await executor.query(
       `SELECT c.id,c.name,COUNT(s.id)::integer AS product_count
        FROM categories c
-       JOIN supplier_products p ON p.category_id=c.id
-       JOIN store_products s ON s.supplier_product_id=p.id
-       JOIN suppliers source_supplier ON source_supplier.id='sumistore'
+       JOIN catalog_supplier_projection p ON p.category_id=c.id
+       JOIN store_products s ON COALESCE(s.supplier_product_id,s.supplier_offer_id)=p.id
+       JOIN suppliers source_supplier ON source_supplier.id=p.supplier_id
        WHERE c.active=true AND s.sellable=true AND s.sale_price_vnd IS NOT NULL AND s.sale_price_vnd>0
          AND p.supplier_active=true AND source_supplier.status='ENABLED' AND ${titleApproved}
        GROUP BY c.id,c.name ORDER BY c.name,c.id`,
@@ -467,9 +468,18 @@ export class CatalogRepository {
   async categories(input: unknown = {}) {
     const parsed = supplierFilterSchema.safeParse(input);
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
-    if (parsed.data.supplierId && parsed.data.supplierId !== 'sumistore') return [];
+    if (parsed.data.supplierId === 'canboso') return [];
     const r = await this.pool.query(
-      'SELECT c.id,c.name,c.active,c.fetched_at,count(s.id)::integer AS product_count FROM categories c LEFT JOIN supplier_products p ON p.category_id=c.id LEFT JOIN store_products s ON s.supplier_product_id=p.id GROUP BY c.id ORDER BY c.name,c.id',
+      `SELECT c.id,c.name,c.active,c.fetched_at,count(s.id)::integer AS product_count
+      FROM categories c LEFT JOIN supplier_products p ON p.category_id=c.id
+      LEFT JOIN supplier_offers o ON o.supplier_id='vuavia'
+        AND c.supplier_category_id='vuavia:'||(o.metadata->>'categoryId')
+      LEFT JOIN store_products s ON s.supplier_product_id=p.id OR s.supplier_offer_id=o.id
+      WHERE ($1::text IS NULL OR
+        ($1='vuavia' AND c.supplier_category_id LIKE 'vuavia:%') OR
+        ($1='sumistore' AND c.supplier_category_id NOT LIKE 'vuavia:%'))
+      GROUP BY c.id ORDER BY c.name,c.id`,
+      [parsed.data.supplierId ?? null],
     );
     return r.rows.map((c) => ({
       id: c.id,

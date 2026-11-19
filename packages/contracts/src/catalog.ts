@@ -53,6 +53,7 @@ export type CatalogProductDto = {
   supplier: { externalId: string; title: string; description: string | null; active: boolean };
   supplierId?: string;
   productType?: string | null;
+  deliveryType?: string | null;
   purchaseRequirements?: PurchaseRequirements | null;
 };
 export type CatalogSupplierId = 'sumistore' | 'canboso' | 'vuavia';

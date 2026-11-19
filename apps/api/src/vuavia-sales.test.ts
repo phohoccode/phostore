@@ -182,7 +182,7 @@ test('owner activation verifies GET data, records hashed approval and enables on
     );
     assert.deepEqual(
       offers.map((r) => r.price_currency),
-      ['VND', 'VND', 'UNVERIFIED', 'UNVERIFIED'],
+      ['VND', 'VND', 'VND', 'VND'],
     );
     const drafts = (await db.pool.query('SELECT sellable,sale_price_vnd FROM store_products')).rows;
     assert.ok(drafts.every((r) => r.sellable === false && r.sale_price_vnd === null));
