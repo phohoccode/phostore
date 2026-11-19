@@ -115,6 +115,45 @@ test('managed migration plan never writes, checks history and serializes forward
   }
 });
 
+test('production migration boundaries apply pending files in reviewed steps', async () => {
+  const db = await isolatedTestDatabase(),
+    dir = await mkdtemp(join(tmpdir(), 'deploy-migration-boundary-'));
+  try {
+    await cp(migrationDirectory, dir, { recursive: true });
+    const first = '0066_step_one.sql';
+    const second = '0067_step_two.sql';
+    await writeFile(join(dir, first), 'BEGIN; CREATE TABLE migration_step_one(id int PRIMARY KEY); COMMIT;');
+    await writeFile(join(dir, second), 'BEGIN; CREATE TABLE migration_step_two(id int PRIMARY KEY); COMMIT;');
+    const directory = new URL('file:///' + dir.replaceAll('\\', '/').replace(/^\//, '') + '/');
+
+    assert.deepEqual(
+      (await migrationPlan(db.pool, db.schema, directory, { until: first })).pending,
+      [first],
+    );
+    assert.deepEqual(
+      (await applyMigrations(db.pool, db.schema, directory, { until: first })).applied,
+      [first],
+    );
+    assert.deepEqual(
+      (await migrationPlan(db.pool, db.schema, directory, { until: second })).pending,
+      [second],
+    );
+    assert.deepEqual(
+      (await applyMigrations(db.pool, db.schema, directory, { until: second })).applied,
+      [second],
+    );
+    const tables = (
+      await db.pool.query(
+        "SELECT to_regclass('migration_step_one') IS NOT NULL AS one, to_regclass('migration_step_two') IS NOT NULL AS two",
+      )
+    ).rows[0];
+    assert.deepEqual(tables, { one: true, two: true });
+  } finally {
+    await db.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('preflight is config-only by default; unsafe modes, wrong target and transaction pooler fail before network', () => {
   const secret = randomBytes(32).toString('base64');
   const env = {

@@ -5,7 +5,9 @@ let pool;
 try {
   const args = process.argv.slice(2), apply = args.includes('--apply');
   const value = name => args.find(a => a.startsWith(name + '='))?.slice(name.length + 1);
-  if (args.some(a => !['--apply','--backup-confirmed'].includes(a) && !/^--expected-(host|database)=/.test(a))) throw new Error('MIGRATION_ARGUMENT_INVALID');
+  if (args.some(a => !['--apply','--backup-confirmed'].includes(a) && !/^--expected-(host|database)=/.test(a) && !/^--until=/.test(a))) throw new Error('MIGRATION_ARGUMENT_INVALID');
+  const until = value('--until');
+  if (until && !/^[0-9]{4}_[a-z0-9_]+\.sql$/.test(until)) throw new Error('MIGRATION_BOUNDARY_INVALID');
   const {createRuntimePool,describeDatabase} = await runtimePackage('database');
   if (process.env.APP_ENV !== 'production') throw new Error('MIGRATION_PRODUCTION_ENV_REQUIRED');
   const target = describeDatabase(process.env.DATABASE_URL || '', 'production');
@@ -25,7 +27,8 @@ try {
     await identity.query('ROLLBACK').catch(()=>{});
     identity.release();
   }
-  const result = apply ? await applyMigrations(pool) : await migrationPlan(pool);
+  const options = until ? { until } : {};
+  const result = apply ? await applyMigrations(pool, 'public', undefined, options) : await migrationPlan(pool, 'public', undefined, options);
   console.log(JSON.stringify({service:'migration',mode:apply?'APPLY':'READ_ONLY_PLAN',...result}));
 } catch(e) { console.error(JSON.stringify({service:'migration',code:safeCode(e,'MIGRATION_FAILED')}));process.exitCode=1; }
 finally { await pool?.end(); }

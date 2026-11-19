@@ -2,6 +2,15 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 export const migrationDirectory = new URL('../supabase/migrations/', import.meta.url);
 const historical0026 = '1892268ea5909f0d712d9baa596ad4eb3eff8cc2e335b8f80e19ab5f53f606a0';
+function selectMigrations(migrations, options = {}) {
+  const until = options.until;
+  if (until === undefined) return migrations;
+  if (typeof until !== 'string' || !/^[0-9]{4}_[a-z0-9_]+\.sql$/.test(until))
+    throw new Error('MIGRATION_BOUNDARY_INVALID');
+  const boundary = migrations.findIndex((migration) => migration.version === until);
+  if (boundary < 0) throw new Error('MIGRATION_BOUNDARY_UNKNOWN');
+  return migrations.filter((migration) => migration.version <= until);
+}
 function identifier(schema) {
   if (!/^[a-z_][a-z0-9_]{0,62}$/.test(schema)) throw new Error('MIGRATION_SCHEMA_INVALID');
   return '"' + schema + '"';
@@ -67,13 +76,23 @@ export async function inspectMigrations(client, schema = 'public', directory = m
     pending: migrations.filter((m) => m.status === 'PENDING').map((m) => m.version),
   };
 }
-export async function migrationPlan(pool, schema = 'public', directory = migrationDirectory) {
+export async function migrationPlan(
+  pool,
+  schema = 'public',
+  directory = migrationDirectory,
+  options = {},
+) {
   const c = await pool.connect();
   try {
     await c.query('BEGIN READ ONLY');
     const result = await inspectMigrations(c, schema, directory);
     await c.query('COMMIT');
-    return result;
+    const selected = selectMigrations(result.migrations, options);
+    return {
+      ...result,
+      migrations: selected,
+      pending: selected.filter((m) => m.status === 'PENDING').map((m) => m.version),
+    };
   } catch (e) {
     await c.query('ROLLBACK').catch(() => {});
     throw e;
@@ -81,19 +100,25 @@ export async function migrationPlan(pool, schema = 'public', directory = migrati
     c.release();
   }
 }
-export async function applyMigrations(pool, schema = 'public', directory = migrationDirectory) {
+export async function applyMigrations(
+  pool,
+  schema = 'public',
+  directory = migrationDirectory,
+  options = {},
+) {
   const quoted = identifier(schema),
     c = await pool.connect();
   try {
     await c.query('SELECT pg_advisory_lock(73100001)');
     // Re-read under the same session lock. No reset, seed or checksum updates.
     const plan = await inspectMigrations(c, schema, directory);
+    const selected = selectMigrations(plan.migrations, options);
     await c.query(
       'CREATE TABLE IF NOT EXISTS ' +
         quoted +
         '.schema_migrations(version text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())',
     );
-    for (const m of plan.migrations.filter((m) => m.status === 'PENDING')) {
+    for (const m of selected.filter((m) => m.status === 'PENDING')) {
       const sql = await readFile(new URL(m.version, directory), 'utf8');
       await c.query('BEGIN');
       try {
@@ -109,7 +134,10 @@ export async function applyMigrations(pool, schema = 'public', directory = migra
         throw e;
       }
     }
-    return { applied: plan.pending };
+    return {
+      applied: selected.filter((m) => m.status === 'PENDING').map((m) => m.version),
+      remainingPending: plan.pending.filter((version) => !selected.some((m) => m.version === version)),
+    };
   } finally {
     await c.query('SELECT pg_advisory_unlock(73100001)').catch(() => {});
     c.release();
