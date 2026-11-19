@@ -14,6 +14,7 @@ import {
   type CanbosoReadService,
   type CanbosoSalesControl,
   type SupplierSalesControl,
+  type VuaviaReadService,
 } from '@sumistore/catalog';
 export type CatalogApi = {
   repository: CatalogRepository;
@@ -22,6 +23,7 @@ export type CatalogApi = {
   canbosoRead?: CanbosoReadService | undefined;
   canbosoSales?: CanbosoSalesControl | undefined;
   supplierSales?: SupplierSalesControl | undefined;
+  vuaviaRead?: VuaviaReadService | undefined;
 };
 const uuid = z.object({ id: z.string().uuid() });
 const trigger = z.discriminatedUnion('kind', [
@@ -96,7 +98,7 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
   }));
   const supplier = (params: unknown) => {
     const parsed = z
-      .object({ supplierId: z.enum(['sumistore', 'canboso']) })
+      .object({ supplierId: z.enum(['sumistore', 'canboso', 'vuavia']) })
       .strict()
       .safeParse(params);
     if (!parsed.success) throw new CatalogError('INVALID_SUPPLIER_ID', 400);
@@ -105,6 +107,16 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
   app.get('/catalog/suppliers/:supplierId/health', async (request) => {
     const supplierId = supplier(request.params);
     if (Object.keys(request.query as object).length) throw new CatalogError('INVALID_QUERY', 400);
+    if (supplierId === 'vuavia') {
+      if (!api.vuaviaRead) throw new CatalogError('VUAVIA_NOT_CONFIGURED', 503);
+      return {
+        data: {
+          ...(await api.vuaviaRead.catalogHealth()),
+          ...(api.supplierSales ? { sales: await api.supplierSales.status('vuavia') } : {}),
+        },
+        requestId: request.id,
+      };
+    }
     if (supplierId === 'canboso') {
       return {
         data: api.canbosoRead
@@ -154,22 +166,34 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     if (request.headers.origin || request.headers['sec-fetch-site'] === 'cross-site')
       throw new CatalogError('ORIGIN_FORBIDDEN', 403);
     const supplierId = supplier(request.params);
-    if (
-      !z
-        .object({ action: z.enum(['enable', 'disable']) })
-        .strict()
-        .safeParse(request.body).success
-    )
-      throw new CatalogError('INVALID_SALES_ACTION', 400);
+    const parsed = z
+      .object({
+        action: z.enum(['enable', 'disable']),
+        approval: z
+          .object({
+            currency: z.literal('VND'),
+            confirmedNonIdempotentPurchase: z.literal(true),
+            verificationReference: z.string().trim().min(10).max(500),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .safeParse(request.body);
+    if (!parsed.success) throw new CatalogError('INVALID_SALES_ACTION', 400);
     if (Object.keys(request.query as object).length) throw new CatalogError('INVALID_QUERY', 400);
     if (!api.supplierSales && !(supplierId === 'canboso' && api.canbosoSales))
       throw new CatalogError('SUPPLIER_SALES_CONTROL_UNAVAILABLE', 503);
-    const action = (request.body as { action: 'enable' | 'disable' }).action;
+    const { action, approval } = parsed.data;
+    if (approval && (action !== 'enable' || supplierId !== 'vuavia'))
+      throw new CatalogError('INVALID_SALES_ACTION', 400);
+    if (supplierId === 'vuavia' && action === 'enable' && request.adminIdentity?.role !== 'owner')
+      throw new CatalogError('OWNER_REQUIRED', 403);
     return {
       data:
         action === 'enable'
           ? await (api.supplierSales
-              ? api.supplierSales.enable(supplierId, request.adminIdentity!.subject)
+              ? api.supplierSales.enable(supplierId, request.adminIdentity!.subject, approval)
               : api.canbosoSales!.enable(request.adminIdentity!.subject))
           : await (api.supplierSales
               ? api.supplierSales.disable(supplierId, request.adminIdentity!.subject)
@@ -187,6 +211,17 @@ export function registerCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
     )
       throw new CatalogError('INVALID_SYNC_REQUEST', 400);
     reply.header('cache-control', 'no-store');
+    if (supplierId === 'vuavia') {
+      if (!api.vuaviaRead) throw new CatalogError('VUAVIA_NOT_CONFIGURED', 503);
+      return {
+        data: {
+          supplierId,
+          mode: 'SNAPSHOT',
+          snapshot: await api.vuaviaRead.refresh('products', request.adminIdentity!.subject),
+        },
+        requestId: request.id,
+      };
+    }
     if (supplierId === 'canboso') {
       if (!api.canbosoRead) throw new CatalogError('CANBOSO_NOT_CONFIGURED', 503);
       return {

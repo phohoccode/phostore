@@ -5,7 +5,7 @@ import { CatalogError } from './sync.js';
 
 export const offerQuerySchema = z
   .object({
-    supplierId: z.enum(['sumistore', 'canboso']).optional(),
+    supplierId: z.enum(['sumistore', 'canboso', 'vuavia']).optional(),
     search: z.string().max(200).default(''),
     imported: z.enum(['true', 'false']).optional(),
     page: z.coerce.number().int().min(1).max(100000).default(1),

@@ -112,6 +112,15 @@ async function canStartPurchase(
   const supplier = (await c.query('SELECT status FROM suppliers WHERE id=$1', [r.supplier_id]))
     .rows[0];
   if (supplier?.status !== 'ENABLED') throw new FulfillmentError('SUPPLIER_DISABLED');
+  if (r.supplier_id === 'vuavia') {
+    const gate = (await c.query(`SELECT 1 FROM vuavia_purchase_control pc
+      JOIN supplier_offers f ON f.id=$1 AND f.supplier_id='vuavia' AND f.external_product_id=$2
+      WHERE pc.singleton AND pc.enabled AND pc.currency_verified AND f.enabled
+        AND f.price_currency='VND' AND COALESCE(f.metadata->>'deliveryType','') IN ('AUTO','MANUAL')`,
+    [r.supplier_offer_id, r.supplier_product_snapshot])).rowCount;
+    if (!gate || r.supplier_purchase_snapshot?.approved !== true || r.supplier_purchase_snapshot?.currency !== 'VND')
+      throw new FulfillmentError('VUAVIA_PURCHASE_DISABLED');
+  }
   if (r.supplier_id === 'canboso') {
     const control = (await c.query('SELECT enabled FROM canboso_purchase_control WHERE singleton'))
       .rows[0];
@@ -366,6 +375,10 @@ export async function processPurchase(repo: FulfillmentRepository, claim: Claim)
             result.kind === 'CONFIRMED' ? 'CANONICAL_V1' : 'PROVIDER_RESPONSE',
           ],
         );
+        if (claim.supplierId === 'vuavia' && 'supplierOrderCode' in response && response.supplierOrderCode)
+          await c.query(`UPDATE supplier_purchases SET supplier_order_code=$2,
+            supplier_poll_enabled=$3,supplier_next_poll_at=CASE WHEN $3 THEN clock_timestamp()+interval '30 seconds' ELSE NULL END
+            WHERE id=$1`, [claim.purchaseId, response.supplierOrderCode, response.kind === 'PENDING']);
       });
   }
   // No SQL transaction is open during purchase(). A failed commit is recovered as ambiguous.
@@ -457,11 +470,7 @@ export async function processPurchase(repo: FulfillmentRepository, claim: Claim)
       [
         claim.purchaseId,
         next,
-        confirmed
-          ? result.supplierOrderCode
-          : response.kind === 'PENDING'
-            ? (response.supplierOrderCode ?? null)
-            : null,
+        'supplierOrderCode' in response ? (response.supplierOrderCode ?? null) : null,
         reason,
       ],
     );
@@ -469,6 +478,9 @@ export async function processPurchase(repo: FulfillmentRepository, claim: Claim)
       claim.orderId,
       next === 'FAILED' ? 'PURCHASE_FAILED' : next,
     ]);
+    if (claim.supplierId === 'vuavia' && response.kind === 'PENDING' && response.supplierOrderCode)
+      await c.query(`UPDATE supplier_purchases SET supplier_poll_enabled=true,
+        supplier_next_poll_at=clock_timestamp()+interval '30 seconds' WHERE id=$1`, [claim.purchaseId]);
     await c.query(
       'UPDATE purchase_attempts SET outcome=$2,normalized_outcome=$3,http_status=$4,supplier_order_code=$5,finished_at=now(),response_metadata=response_metadata || $6::jsonb WHERE id=$1',
       [

@@ -160,3 +160,39 @@ test('productView correctly preserves multi-supplier attributes, instructions, a
   assert.equal(canbosoNew.availableStock, null);
   assert.equal(canbosoNew.supplierCostVnd, 12000);
 });
+
+test('productView and provider support Vuavia supplier with deliveryType', async () => {
+  const { productView } = await import('./product-view');
+
+  const vuaviaProduct = productView({
+    id: 'prod-vv-001',
+    title: 'Via Facebook Ngoại Cổ',
+    description: 'Sản phẩm từ đối tác Vuavia',
+    categoryId: null,
+    categoryName: 'Tài khoản VIA',
+    salePriceVnd: 85000,
+    supplierCostVnd: 50000,
+    availableStock: 25,
+    stockStatus: 'IN_STOCK',
+    status: 'ACTIVE',
+    isPublished: true,
+    effectiveSellable: true,
+    lastSyncedAt: '2026-11-19T10:00:00Z',
+    updatedAt: '2026-11-19T10:00:00Z',
+    version: 1,
+    sortOrder: 0,
+    marginVnd: 35000,
+    marginBps: 4117,
+    minimumMarginBps: 1500,
+    warnings: [],
+    supplier: { externalId: '101', title: 'Vuavia API v2', description: null, active: true },
+    supplierId: 'vuavia',
+    productType: 'account',
+  });
+
+  assert.equal(vuaviaProduct.id, 'prod-vv-001');
+  assert.equal(vuaviaProduct.supplierId, 'vuavia');
+  assert.equal(vuaviaProduct.title, 'Via Facebook Ngoại Cổ');
+  assert.equal(vuaviaProduct.availableStock, 25);
+  assert.equal(vuaviaProduct.isPublished, true);
+});

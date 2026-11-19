@@ -71,6 +71,7 @@ export interface AdminProduct {
   supplier?: { externalId: string; title: string; description: string | null; active: boolean; id?: string };
   supplierId?: string;
   productType?: string;
+  deliveryType?: 'AUTO' | 'MANUAL' | string;
   purchaseRequirements?: any;
   usageInstructions?: string | null;
   warrantyPolicy?: string | null;

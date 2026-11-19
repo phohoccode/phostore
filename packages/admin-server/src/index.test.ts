@@ -11,6 +11,37 @@ import {
 
 const token = 'synthetic.session.token_for_server_tests';
 const session = { getAccessToken: async () => token };
+test('Vuavia sales SDK forwards explicit approval and never retries the sales mutation',async()=>{
+  let calls=0;
+  const approval={currency:'VND' as const,confirmedNonIdempotentPurchase:true as const,verificationReference:'Supplier ticket TEST-VND'};
+  const client=createAdminServerClient({apiOrigin:'http://127.0.0.1:3001',session,maxGetRetries:2,
+    fetchImpl:async(url,init)=>{
+      calls++;assert.equal(new URL(String(url)).pathname,'/admin/catalog/suppliers/vuavia/sales');
+      assert.equal(init?.method,'POST');assert.deepEqual(JSON.parse(String(init?.body)),{action:'enable',approval});
+      return response({error:{code:'UPSTREAM_UNAVAILABLE'}},503);
+    },
+  });
+  await assert.rejects(client.setSupplierSalesEnabled('vuavia',true,approval),/UPSTREAM_UNAVAILABLE/);
+  assert.equal(calls,1);
+});
+test('Vuavia server SDK uses inherited bearer auth and metadata paths; mutations never retry', async () => {
+  const calls: Array<{ path: string; method: string }> = [];
+  const client = createAdminServerClient({ apiOrigin: 'http://127.0.0.1:3001', session, maxGetRetries: 2,
+    fetchImpl: async (url, init) => {
+      assert.equal(new Headers(init?.headers).get('authorization'), `Bearer ${token}`);
+      assert.equal(new Headers(init?.headers).has('X-Api-Key'), false);
+      calls.push({ path: new URL(String(url)).pathname, method: init!.method! });
+      return response({ data: {} });
+    } });
+  await client.getVuaviaStatus(); await client.getVuaviaBalance(); await client.getVuaviaProducts({ page: 0, size: 20 });
+  await client.getVuaviaOrders(); await client.getVuaviaOrder(101); await client.getVuaviaReconciliation();
+  await client.refreshVuavia('products');
+  await client.bindVuaviaReference('00000000-0000-4000-8000-000000000001', { externalOrderId: 101, verificationReference: 'TEST supplier confirmation', confirmedWithSupplier: true });
+  assert.equal(calls.length, 8);
+  assert.equal(calls.filter(call => call.method === 'POST').length, 2);
+  assert.ok(calls.every(call => call.path.startsWith('/admin/suppliers/vuavia/')));
+  await assert.rejects(client.getVuaviaOrder(0), /INVALID_ORDER_ID/);
+});
 test('BFF telemetry covers body consumption and retry using the same redacted correlation ID', async () => {
   const logs: string[] = [];
   const originalInfo = console.info;

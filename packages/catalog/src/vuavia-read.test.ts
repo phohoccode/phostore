@@ -1,0 +1,190 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { isolatedTestDatabase } from '@sumistore/database';
+import { createVuaviaSupplierAdapter } from '@sumistore/sumistore';
+import { VuaviaReadService } from './vuavia-read.js';
+import { CatalogRepository } from './repository.js';
+
+let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
+before(async () => {
+  db = await isolatedTestDatabase();
+});
+after(async () => {
+  await db?.close();
+});
+const source = (id: number, price = 1000, stockCount = 5) => ({
+  id,
+  name: `Source ${id}`,
+  price,
+  stockCount,
+  deliveryType: 'AUTO',
+  categoryId: 1,
+  categoryName: 'Category',
+});
+const ok = (data: unknown) => new Response(JSON.stringify({ success: true, data }));
+async function age() {
+  await db.pool.query(
+    "UPDATE supplier_read_state SET last_attempt_at=now()-interval '2 minutes',fetched_at=now()-interval '2 minutes' WHERE supplier_id='vuavia'",
+  );
+}
+function service(fetchImpl: typeof fetch) {
+  return new VuaviaReadService(
+    db.pool,
+    createVuaviaSupplierAdapter({ apiKey: 'fixture-only', fetchImpl, maxRetries: 0 }),
+  );
+}
+
+test('migration defaults disabled, independently gates currency and offers, hides drafts from customers', async () => {
+  const row = (
+    await db.pool.query(
+      "SELECT s.status,pc.* FROM suppliers s CROSS JOIN vuavia_purchase_control pc WHERE s.id='vuavia'",
+    )
+  ).rows[0]!;
+  assert.equal(row.status, 'DISABLED');
+  assert.equal(row.enabled, false);
+  assert.equal(row.currency_verified, false);
+  await assert.rejects(
+    db.pool.query('UPDATE vuavia_purchase_control SET enabled=true'),
+    /check constraint/,
+  );
+  await assert.rejects(
+    db.pool.query(
+      "INSERT INTO supplier_offers(supplier_id,external_product_id,enabled) VALUES('vuavia','999',true)",
+    ),
+    /VUAVIA_OFFER_NOT_APPROVED/,
+  );
+});
+test('atomic multipage upsert keeps supplier identity, Admin overrides, publication and prices intact', async () => {
+  await db.pool.query(
+    "INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status) VALUES('8','Sumi collision',500,2,'IN_STOCK')",
+  );
+  let price = 1000,
+    stock = 5;
+  const read = service(async (url) => {
+    const page = Number(new URL(String(url)).searchParams.get('page'));
+    return ok({
+      content: [source(page ? 9 : 8, price, stock)],
+      totalElements: 2,
+      totalPages: 2,
+      number: page,
+      size: 100,
+    });
+  });
+  await read.refresh('products', 'test:owner');
+  const products = (
+    await db.pool.query(
+      "SELECT s.*,o.external_product_id,o.price_currency FROM store_products s JOIN supplier_offers o ON o.id=s.supplier_offer_id WHERE o.supplier_id='vuavia' ORDER BY o.external_product_id",
+    )
+  ).rows;
+  assert.equal(products.length, 2);
+  assert.equal(products[0]!.sale_price_vnd, null);
+  assert.equal(products[0]!.sellable, false);
+  assert.equal(products[0]!.price_currency, 'UNVERIFIED');
+  const repository = new CatalogRepository(db.pool, {
+    minMarginBps: 1000,
+    maxAgeSeconds: 60,
+    lowBalanceVnd: 1,
+  });
+  await repository.update(
+    products[0]!.id,
+    { version: 1, title: 'Admin title', description: 'Admin description', salePriceVnd: 5000 },
+    'test:admin',
+  );
+  await age();
+  price = 1500;
+  stock = 3;
+  await read.refresh('products');
+  const updated = (
+    await db.pool.query(
+      'SELECT s.*,o.price_amount,o.stock_count FROM store_products s JOIN supplier_offers o ON o.id=s.supplier_offer_id WHERE s.id=$1',
+      [products[0]!.id],
+    )
+  ).rows[0]!;
+  assert.equal(updated.display_name, 'Admin title');
+  assert.equal(updated.display_description, 'Admin description');
+  assert.equal(updated.sale_price_vnd, '5000');
+  assert.equal(Number(updated.price_amount), 1500);
+  assert.equal(updated.stock_count, 3);
+  assert.equal(updated.sellable, false);
+  assert.equal(
+    (await db.pool.query("SELECT name FROM supplier_products WHERE supplier_product_id='8'"))
+      .rows[0]!.name,
+    'Sumi collision',
+  );
+  assert.equal((await repository.offers.list({ supplierId: 'vuavia' })).total, 2);
+  assert.equal((await repository.list({ supplierId: 'vuavia' })).total, 2);
+  assert.equal((await repository.publicList({})).total, 0);
+});
+test('a later page failure, duplicate IDs or draft insert failure cannot erase stock or commit a partial catalog', async () => {
+  for (const outcome of ['network', 'duplicate', 'database']) {
+    await age();
+    const previous = (
+      await db.pool.query(
+        "SELECT external_product_id,price_amount,stock_count,last_synced_at FROM supplier_offers WHERE supplier_id='vuavia' ORDER BY external_product_id",
+      )
+    ).rows;
+    if (outcome === 'database')
+      await db.pool
+        .query(`CREATE FUNCTION reject_vuavia_draft() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'TEST_FAIL'; END $$;
+      CREATE TRIGGER reject_vuavia_draft BEFORE INSERT ON store_products FOR EACH ROW EXECUTE FUNCTION reject_vuavia_draft()`);
+    try {
+      const read = service(async (url) => {
+        const page = Number(new URL(String(url)).searchParams.get('page'));
+        if (page && outcome === 'network') throw new Error('connection reset');
+        return ok({
+          content: [source(outcome === 'duplicate' ? 8 : page ? 10 : 8, 3000, 0)],
+          totalElements: 2,
+          totalPages: 2,
+          number: page,
+          size: 100,
+        });
+      });
+      await assert.rejects(read.refresh('products'));
+      assert.deepEqual(
+        (
+          await db.pool.query(
+            "SELECT external_product_id,price_amount,stock_count,last_synced_at FROM supplier_offers WHERE supplier_id='vuavia' ORDER BY external_product_id",
+          )
+        ).rows,
+        previous,
+      );
+      assert.equal((await read.snapshot('products')).is_stale, true);
+    } finally {
+      if (outcome === 'database')
+        await db.pool.query(
+          'DROP TRIGGER reject_vuavia_draft ON store_products; DROP FUNCTION reject_vuavia_draft()',
+        );
+    }
+  }
+});
+test('balance raw units are explicit and never written as VND; detail/history cannot expose delivery payload', async () => {
+  await age();
+  const data = {
+    id: 1,
+    status: 'DELIVERED',
+    quantity: 1,
+    totalAmount: 10,
+    createdAt: '2024-01-15T10:30:00Z',
+    deliveredItems: ['private-account|private-password'],
+    deliveryNote: 'private-note',
+    apiKey: 'echo-secret',
+  };
+  const read = service(async (url) =>
+    ok(
+      String(url).includes('/wallet/')
+        ? { balance: 10.5 }
+        : String(url).endsWith('/orders/1')
+          ? data
+          : { content: [data], totalElements: 1, totalPages: 1, number: 0 },
+    ),
+  );
+  const balance = await read.refresh('balance');
+  assert.equal((balance.data as { money: { currency: string } }).money.currency, 'UNVERIFIED');
+  const detail = await read.order(1),
+    history = await read.listOrders({});
+  assert.equal(detail.deliveredCount, 1);
+  assert.doesNotMatch(
+    JSON.stringify({ detail, history }),
+    /private-account|private-password|private-note|echo-secret|deliveredItems/,
+  );
+});

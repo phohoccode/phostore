@@ -94,7 +94,7 @@ export const checkoutPaymentCache = new MemoryQueryCache<any>(120_000, 20);
 export const SUPPLIER_SALES_CHANGED_EVENT = 'phostore:supplier-sales-changed';
 
 export function broadcastSupplierSalesChanged(
-  supplierId: 'sumistore' | 'canboso',
+  supplierId: 'sumistore' | 'canboso' | 'vuavia',
   enabled: boolean,
 ): void {
   if (typeof window === 'undefined') return;

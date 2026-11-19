@@ -2,7 +2,13 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { claimJob, completeJob, isolatedTestDatabase } from '@sumistore/database';
 import type { CatalogCategory, CatalogProduct, CatalogSource } from '@sumistore/sumistore';
-import { CatalogSync, CatalogRepository, type SyncPolicy } from '@sumistore/catalog';
+import {
+  CatalogSync,
+  CatalogRepository,
+  VuaviaReadService,
+  type SyncPolicy,
+} from '@sumistore/catalog';
+import { createVuaviaSupplierAdapter } from '@sumistore/sumistore';
 import { catalogJobHandler, createCatalogScheduler } from './catalog-scheduler.js';
 
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
@@ -45,6 +51,74 @@ const source: CatalogSource = {
     return 100;
   },
 };
+
+test('slow Vuavia pagination cannot block legacy scheduling; shutdown drains its read task', async () => {
+  let release!: () => void;
+  let entered!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const started = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let reads = 0;
+  const vuaviaRead = new VuaviaReadService(
+    db.pool,
+    createVuaviaSupplierAdapter({
+      apiKey: 'scheduler-fixture-only',
+      fetchImpl: async (url) => {
+        reads++;
+        entered();
+        await gate;
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: String(url).includes('/products')
+              ? { content: [], number: 0, size: 100, totalPages: 0, totalElements: 0 }
+              : { balance: 0 },
+          }),
+        );
+      },
+    }),
+  );
+  await db.pool.query(
+    "UPDATE settings SET value='{\"seconds\":0}' WHERE key='catalog_sync_interval_seconds'",
+  );
+  const scheduler = createCatalogScheduler({
+    pool: db.pool,
+    sync: undefined,
+    vuaviaRead,
+    repository: new CatalogRepository(db.pool, {
+      minMarginBps: 1000,
+      maxAgeSeconds: 3600,
+      lowBalanceVnd: 1,
+    }),
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('LEGACY_SCHEDULER_BLOCKED')), 3000);
+    });
+    await Promise.race([Promise.all([scheduler.tick(), started]), deadline]);
+    assert.equal(reads, 1);
+    assert.equal(
+      (
+        await db.pool.query(
+          "SELECT value->>'status' status FROM settings WHERE key='catalog_sync_scheduler'",
+        )
+      ).rows[0].status,
+      'DISABLED',
+    );
+    await scheduler.tick();
+    assert.equal(reads, 1);
+  } finally {
+    clearTimeout(timer);
+    release();
+    await scheduler.stop();
+  }
+  assert.equal(reads, 2);
+  assert.equal((await vuaviaRead.snapshot('products')).error_code, null);
+});
 
 test('enabled scheduler enqueues one startup job, preserves trigger and disables cleanly', async () => {
   await db.pool.query(

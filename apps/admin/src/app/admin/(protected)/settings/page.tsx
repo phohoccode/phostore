@@ -9,7 +9,13 @@ import { SettingsLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
 import { formatShortDateTimeVi } from '@/lib/formatters';
-import type { AdminSettingsDto, SupplierSalesControlDto } from '@sumistore/contracts';
+import type {
+  AdminSettingsDto,
+  CatalogSupplierId,
+  SupplierSalesControlDto,
+  VuaviaSalesApproval,
+} from '@sumistore/contracts';
+import { VuaviaSalesApprovalDialog } from '@/components/VuaviaSalesApprovalDialog';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useNotifications } from '@/lib/notifications';
@@ -27,7 +33,7 @@ type EditableSettings = {
 };
 
 export default function SettingsPage() {
-  const { handleAuthError } = useAdminAuth();
+  const { handleAuthError, user } = useAdminAuth();
   const dataProvider = useAdminDataProvider();
   const { refreshBadges } = useAdminBadges();
   const notifications = useNotifications();
@@ -44,11 +50,14 @@ export default function SettingsPage() {
   const [botPollingEnabled, setBotPollingEnabled] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [supplierSales, setSupplierSales] = useState<
-    Partial<Record<'sumistore' | 'canboso', SupplierSalesControlDto>>
+    Partial<Record<CatalogSupplierId, SupplierSalesControlDto>>
   >({});
-  const [supplierSalesMutating, setSupplierSalesMutating] = useState<
-    'sumistore' | 'canboso' | null
-  >(null);
+  const [supplierSalesMutating, setSupplierSalesMutating] = useState<CatalogSupplierId | null>(
+    null,
+  );
+  const [vuaviaApprovalOpen, setVuaviaApprovalOpen] = useState(false);
+  const [vuaviaApprovalError, setVuaviaApprovalError] = useState<string | null>(null);
+  const supplierSalesLock = React.useRef(false);
   const saveLock = React.useRef(false);
 
   // Sync tab with URL search parameter if present
@@ -82,12 +91,16 @@ export default function SettingsPage() {
         const health = await Promise.allSettled([
           dataProvider.getCatalogSupplierHealth('sumistore', { signal }),
           dataProvider.getCatalogSupplierHealth('canboso', { signal }),
+          dataProvider.getCatalogSupplierHealth('vuavia', { signal }),
         ]);
         if (signal?.aborted) return;
         setSupplierSales({
           sumistore: health[0].status === 'fulfilled' ? health[0].value.sales : undefined,
           canboso: health[1].status === 'fulfilled' ? health[1].value.sales : undefined,
+          vuavia: health[2].status === 'fulfilled' ? health[2].value.sales : undefined,
         });
+        if (health[2].status === 'fulfilled' && health[2].value.sales?.enabled)
+          setVuaviaApprovalOpen(false);
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -211,9 +224,17 @@ export default function SettingsPage() {
     </button>
   );
 
-  const toggleSupplierSales = async (supplierId: 'sumistore' | 'canboso') => {
+  const toggleSupplierSales = async (
+    supplierId: CatalogSupplierId,
+    approval?: VuaviaSalesApproval,
+  ) => {
     const current = supplierSales[supplierId];
-    if (!current || supplierSalesMutating) return;
+    if (!current || supplierSalesLock.current) return;
+    if (supplierId === 'vuavia' && !current.enabled && current.approvalRequired && !approval) {
+      setVuaviaApprovalError(null);
+      setVuaviaApprovalOpen(true);
+      return;
+    }
     if (!current.enabled && !current.runtimePurchaseEnabled) {
       notifications.error(
         { code: `${supplierId.toUpperCase()}_PURCHASE_RUNTIME_DISABLED` },
@@ -221,26 +242,38 @@ export default function SettingsPage() {
       );
       return;
     }
+    supplierSalesLock.current = true;
+    if (supplierId === 'vuavia') setVuaviaApprovalError(null);
     setSupplierSalesMutating(supplierId);
     try {
-      const updated = await dataProvider.setSupplierSalesEnabled(supplierId, !current.enabled);
+      const updated = await dataProvider.setSupplierSalesEnabled(
+        supplierId,
+        !current.enabled,
+        undefined,
+        approval,
+      );
       setSupplierSales((previous) => ({ ...previous, [supplierId]: updated }));
       broadcastSupplierSalesChanged(supplierId, updated.enabled);
       notifications.success('supplierSales');
+      if (supplierId === 'vuavia') setVuaviaApprovalOpen(false);
       await refreshBadges({ force: true });
     } catch (err) {
       if (!handleAuthError(err)) notifications.error(err, 'supplierSales');
+      if (supplierId === 'vuavia') setVuaviaApprovalError(friendlyError(err));
+      if (supplierId === 'vuavia') await fetchSettings();
     } finally {
+      supplierSalesLock.current = false;
       setSupplierSalesMutating(null);
     }
   };
 
-  const renderSupplierSwitch = (supplierId: 'sumistore' | 'canboso', label: string) => {
+  const renderSupplierSwitch = (supplierId: CatalogSupplierId, label: string) => {
     const status = supplierSales[supplierId];
     const disabled =
       !status ||
       supplierSalesMutating !== null ||
       isSaving ||
+      (supplierId === 'vuavia' && !status.enabled && user?.role !== 'OWNER') ||
       (!status.enabled && !status.runtimePurchaseEnabled);
     return (
       <div className="flex items-center justify-end gap-3 shrink-0">
@@ -255,11 +288,14 @@ export default function SettingsPage() {
           type="button"
           role="switch"
           aria-checked={Boolean(status?.enabled)}
+          aria-busy={supplierSalesMutating === supplierId}
           aria-label={`Bật tắt bán ${label}`}
           title={
-            !status?.runtimePurchaseEnabled && !status?.enabled
-              ? 'Tính năng nhập hàng chưa được bật'
-              : undefined
+            supplierId === 'vuavia' && !status?.enabled && user?.role !== 'OWNER'
+              ? 'Chỉ chủ cửa hàng được bật nguồn Vuavia'
+              : !status?.runtimePurchaseEnabled && !status?.enabled
+                ? 'Tính năng nhập hàng chưa được bật'
+                : undefined
           }
           onClick={() => void toggleSupplierSales(supplierId)}
           disabled={disabled}
@@ -460,6 +496,22 @@ export default function SettingsPage() {
                   </div>
 
                   {/* payOS Live Enabled */}
+                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Bán nguồn Vuavia
+                        </span>
+                        <StatusBadge tone="info">Bot + Website</StatusBadge>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Bật hoặc tắt bán Vuavia cho cả hai kênh. Lần đầu cần chủ cửa hàng xác nhận
+                        đơn vị tiền và phê duyệt mua thật. Sản phẩm vẫn dùng giá bán và trạng thái
+                        đăng do bạn thiết lập.
+                      </p>
+                    </div>
+                    {renderSupplierSwitch('vuavia', 'Vuavia')}
+                  </div>
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -516,7 +568,7 @@ export default function SettingsPage() {
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Lịch cập nhật giá và tồn kho SumiStore dùng chung cho hai kênh. Tự nhận thay
                         đổi sau khoảng 10 giây. CanBoSo cập nhật riêng khoảng 60 giây/lần, kể cả khi
-                        tắt tự động SumiStore.
+                        tắt tự động SumiStore. Vuavia cũng cập nhật riêng khoảng 60 giây/lần.
                       </p>
                     </div>
                     <select
@@ -675,6 +727,14 @@ export default function SettingsPage() {
           </>
         )}
       </div>
+      {vuaviaApprovalOpen && (
+        <VuaviaSalesApprovalDialog
+          error={vuaviaApprovalError}
+          busy={supplierSalesMutating === 'vuavia'}
+          onClose={() => setVuaviaApprovalOpen(false)}
+          onApprove={(approval) => toggleSupplierSales('vuavia', approval)}
+        />
+      )}
     </AdminShell>
   );
 }

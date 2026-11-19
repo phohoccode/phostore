@@ -132,6 +132,7 @@ const app = createApi({
       }
     : undefined,
   ...(catalog?.canbosoRead ? { canbosoRead: catalog.canbosoRead } : {}),
+  ...(catalog?.vuaviaRead ? { vuaviaRead: catalog.vuaviaRead } : {}),
   ...(catalog
     ? {
         verifyAdmin: createSupabaseAdminVerifier({

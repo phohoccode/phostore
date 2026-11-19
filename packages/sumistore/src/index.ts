@@ -374,6 +374,10 @@ export * from './canboso/canboso.schema.js';
 export * from './canboso/canboso.contract.js';
 export * from './canboso/canboso.adapter.js';
 export * from './canboso/canboso.purchase.js';
+export * from './vuavia/vuavia.schema.js';
+export * from './vuavia/vuavia.client.js';
+export * from './vuavia/vuavia.adapter.js';
+export * from './vuavia/vuavia.purchase.js';
 export async function purchaseDisabled(_request: SupplierPurchaseRequest): Promise<never> {
   throw new Error('SUPPLIER_PURCHASE_NOT_CONFIGURED');
 }

@@ -134,6 +134,7 @@ try {
     sync: catalogRuntime.sync,
     repository: catalogRuntime.repository,
     canbosoRead: catalogRuntime.canbosoRead,
+    vuaviaRead: catalogRuntime.vuaviaRead,
     balanceSync: catalogRuntime.balanceSync,
     intervalSeconds: env.CATALOG_SYNC_INTERVAL_SECONDS,
   });

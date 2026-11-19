@@ -10,6 +10,7 @@ import {
 import {
   toSumiStoreWalletViewModel,
   toCanbosoWalletViewModel,
+  toVuaviaWalletViewModel,
   type SupplierWalletViewModel,
 } from '@/lib/supplier-wallet';
 import { friendlyError } from '@/lib/admin-feedback';
@@ -17,7 +18,7 @@ import { AdminApiError } from '@/lib/admin-errors';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { createWalletReadGate } from '@/lib/wallet-read';
-import type { CatalogWalletDto, CanbosoWalletSnapshot } from '@sumistore/contracts';
+import type { CatalogWalletDto, CanbosoWalletSnapshot, VuaviaReadSnapshot } from '@sumistore/contracts';
 
 const WALLET_SNAPSHOT_POLL_MS = 60_000;
 
@@ -43,6 +44,15 @@ export default function WalletPage() {
   const [canbosoCooldown, setCanbosoCooldown] = useState<string | null>(null);
   const canbosoRefreshPending = useRef(false);
   const canbosoGate = useRef(createWalletReadGate()).current;
+
+  // Vuavia Independent State
+  const [vuaviaSnapshot, setVuaviaSnapshot] = useState<VuaviaReadSnapshot | null>(null);
+  const [isVuaviaLoading, setIsVuaviaLoading] = useState(true);
+  const [isVuaviaRefreshing, setIsVuaviaRefreshing] = useState(false);
+  const [vuaviaError, setVuaviaError] = useState<string | null>(null);
+  const [vuaviaCooldown, setVuaviaCooldown] = useState<string | null>(null);
+  const vuaviaRefreshPending = useRef(false);
+  const vuaviaGate = useRef(createWalletReadGate()).current;
 
   // Read SumiStore snapshot
   const readSumiStore = useCallback(
@@ -166,6 +176,61 @@ export default function WalletPage() {
     }
   };
 
+  // Read Vuavia snapshot
+  const readVuavia = useCallback(
+    async (signal?: AbortSignal, background = false) => {
+      const sequence = vuaviaGate.start(background);
+      if (sequence === null) return;
+      if (!background) {
+        setIsVuaviaLoading(true);
+        setVuaviaError(null);
+      }
+      try {
+        const res = await dataProvider.getVuaviaBalance({ signal });
+        if (signal?.aborted || !vuaviaGate.isCurrent(sequence)) return;
+        const snapshot = res.snapshot;
+        setVuaviaSnapshot(snapshot);
+        setVuaviaError(null);
+      } catch (err: unknown) {
+        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
+        if (!vuaviaGate.isCurrent(sequence)) return;
+        if (handleAuthError(err)) return;
+        if (!background) {
+          setVuaviaError(friendlyError(err));
+        }
+      } finally {
+        vuaviaGate.finish(sequence);
+        if (!background) setIsVuaviaLoading(false);
+      }
+    },
+    [dataProvider, handleAuthError, vuaviaGate],
+  );
+
+  // Manual Refresh Vuavia
+  const refreshVuavia = async () => {
+    if (vuaviaRefreshPending.current) return;
+    vuaviaRefreshPending.current = true;
+    setIsVuaviaRefreshing(true);
+    const foregroundSeq = vuaviaGate.start(false);
+    try {
+      const res = await dataProvider.refreshVuavia('balance');
+      const snapshot = res.snapshot;
+      setVuaviaSnapshot(snapshot);
+      setVuaviaError(null);
+    } catch (err: unknown) {
+      if (handleAuthError(err)) return;
+      const message = friendlyError(err);
+      if (err instanceof AdminApiError && err.retryAfterSeconds && err.retryAfterSeconds > 0) {
+        setVuaviaCooldown(new Date(Date.now() + err.retryAfterSeconds * 1000).toISOString());
+      }
+      setVuaviaError(message);
+    } finally {
+      if (foregroundSeq !== null) vuaviaGate.finish(foregroundSeq);
+      vuaviaRefreshPending.current = false;
+      setIsVuaviaRefreshing(false);
+    }
+  };
+
   // Periodic Snapshot Polling (Snapshot GET only, never POST)
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -173,17 +238,19 @@ export default function WalletPage() {
 
     void readSumiStore(controller.signal);
     void readCanboso(controller.signal);
+    void readVuavia(controller.signal);
 
     const timer = window.setInterval(() => {
       void readSumiStore(controller.signal, true);
       void readCanboso(controller.signal, true);
+      void readVuavia(controller.signal, true);
     }, WALLET_SNAPSHOT_POLL_MS);
 
     return () => {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [readSumiStore, readCanboso, status]);
+  }, [readSumiStore, readCanboso, readVuavia, status]);
 
   // Construct ViewModels
   const sumiViewModel: SupplierWalletViewModel = toSumiStoreWalletViewModel(
@@ -202,10 +269,18 @@ export default function WalletPage() {
     canbosoViewModel.refreshAvailableAt = canbosoCooldown;
   }
 
+  const vuaviaViewModel: SupplierWalletViewModel = toVuaviaWalletViewModel(
+    vuaviaSnapshot,
+    vuaviaError,
+  );
+  if (vuaviaCooldown) {
+    vuaviaViewModel.refreshAvailableAt = vuaviaCooldown;
+  }
+
   return (
     <AdminShell
       title="Ví nhà cung cấp"
-      isLoading={isSumiLoading && isCanbosoLoading}
+      isLoading={isSumiLoading && isCanbosoLoading && isVuaviaLoading}
     >
       <div className="space-y-6">
         <PageHeader
@@ -213,8 +288,8 @@ export default function WalletPage() {
           subtitle="Theo dõi số dư và trạng thái đồng bộ"
         />
 
-        {/* 2-COLUMN COMPACT OVERVIEW GRID */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 lg:gap-6 items-stretch">
+        {/* 3-COLUMN COMPACT OVERVIEW GRID */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6 items-stretch">
           {/* 1. SumiStore Wallet Card */}
           {isSumiLoading ? (
             <SupplierWalletCardSkeleton />
@@ -234,6 +309,17 @@ export default function WalletPage() {
               viewModel={canbosoViewModel}
               isRefreshing={isCanbosoRefreshing}
               onRefresh={refreshCanboso}
+            />
+          )}
+
+          {/* 3. Vuavia Wallet Card */}
+          {isVuaviaLoading ? (
+            <SupplierWalletCardSkeleton />
+          ) : (
+            <SupplierWalletCard
+              viewModel={vuaviaViewModel}
+              isRefreshing={isVuaviaRefreshing}
+              onRefresh={refreshVuavia}
             />
           )}
         </div>

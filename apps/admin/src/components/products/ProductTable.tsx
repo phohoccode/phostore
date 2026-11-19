@@ -9,6 +9,7 @@ import {
   SupplierStockBadge,
   SupplierBadge,
   ProductTypeBadge,
+  DeliveryTypeBadge,
 } from '@/components/StatusBadge';
 import { TablePagination } from '@/components/TablePagination';
 import { formatCurrencyVnd } from '@/lib/formatters';
@@ -94,6 +95,9 @@ export function ProductTable({
                         />
                         {product.productType && (
                           <ProductTypeBadge productType={product.productType} />
+                        )}
+                        {product.deliveryType && (
+                          <DeliveryTypeBadge deliveryType={product.deliveryType} />
                         )}
                       </div>
                       {product.customTitle && product.customTitle !== product.title && (

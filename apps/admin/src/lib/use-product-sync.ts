@@ -66,7 +66,7 @@ export function useProductSync(options: {
     async (targetSupplier: SupplierFilter = currentScopeRef.current, signal?: AbortSignal) => {
       const seq = ++healthSeqRef.current;
       const suppliers: CatalogSupplierId[] =
-        targetSupplier === 'ALL' ? ['sumistore', 'canboso'] : [targetSupplier];
+        targetSupplier === 'ALL' ? ['sumistore', 'canboso', 'vuavia'] : [targetSupplier];
       const results = await Promise.allSettled(
         suppliers.map((id) => dataProvider.getCatalogSupplierHealth(id, { signal })),
       );
@@ -151,7 +151,7 @@ export function useProductSync(options: {
     syncAbortRef.current = controller;
     const toastId = notifications.pending('catalogSync', 'Đang đồng bộ nguồn hàng...');
     const suppliers: CatalogSupplierId[] =
-      supplierFilter === 'ALL' ? ['sumistore', 'canboso'] : [supplierFilter];
+      supplierFilter === 'ALL' ? ['sumistore', 'canboso', 'vuavia'] : [supplierFilter];
     try {
       const results = await syncCatalogSuppliers({
         provider: dataProvider,
@@ -163,7 +163,7 @@ export function useProductSync(options: {
           setSyncInfo((prev) => ({
             ...prev,
             status: 'running',
-            message: `${id === 'canboso' ? 'CanBoSo' : 'SumiStore'}: Trang ${run.pages}, ${run.productsSeen} sản phẩm.`,
+            message: `${id === 'canboso' ? 'CanBoSo' : id === 'vuavia' ? 'Vuavia' : 'SumiStore'}: Trang ${run.pages}, ${run.productsSeen} sản phẩm.`,
           }));
         },
       });
@@ -173,7 +173,7 @@ export function useProductSync(options: {
         r.ok
           ? []
           : [
-              `${r.supplierId === 'canboso' ? 'CanBoSo' : 'SumiStore'}: ${friendlyError(r.error, 'catalogSync')}`,
+              `${r.supplierId === 'canboso' ? 'CanBoSo' : r.supplierId === 'vuavia' ? 'Vuavia' : 'SumiStore'}: ${friendlyError(r.error, 'catalogSync')}`,
             ],
       );
       const message = [

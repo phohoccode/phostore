@@ -1,7 +1,13 @@
 import type { FulfillmentRepository } from './fulfillment-repository.js';
-import { FulfillmentError } from './read.js';
+import { digest, FulfillmentError } from './read.js';
 import { encryptUtf8, decryptUtf8 } from '@sumistore/security';
 import { normalizeCanonicalPurchase, type PurchaseInput } from '@sumistore/sumistore';
+
+function recoveryOwnerMatches(row: Record<string, unknown>) {
+  return row.sales_channel === 'WEBSITE'
+    ? row.owner_telegram_snapshot === `web:${digest(String(row.customer_id)).slice(0, 48)}`
+    : row.owner_telegram_snapshot === row.telegram_user_id;
+}
 
 /** Read-only supplier lookup; escrow evidence before recovering without a new purchase POST. */
 export async function reconcilePurchaseHistory(
@@ -20,7 +26,7 @@ export async function reconcilePurchaseHistory(
     throw new FulfillmentError('HISTORY_RECOVERY_INVALID');
   const row = (
     await repo.pool.query(
-      `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,a.id AS attempt_id,a.dispatch_started_at,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
+      `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,a.id AS attempt_id,a.dispatch_started_at,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.sales_channel,o.customer_id,s.supplier_order_code,o.payment_state,o.refund_state,c.telegram_user_id
          FROM worker_jobs j
          JOIN supplier_purchases s ON s.order_id=j.aggregate_id
          JOIN purchase_attempts a ON a.supplier_purchase_id=s.id AND a.outcome='UNKNOWN'
@@ -60,7 +66,7 @@ export async function reconcilePurchaseHistory(
     row.payment_state !== 'PAID' ||
     row.refund_state !== 'NONE' ||
     row.owner_telegram_snapshot !== row.customer_owner_snapshot ||
-    row.owner_telegram_snapshot !== row.telegram_user_id
+    !recoveryOwnerMatches(row)
   )
     throw new FulfillmentError('HISTORY_RECOVERY_INELIGIBLE');
   const input: PurchaseInput = {
@@ -144,7 +150,7 @@ export async function reconcilePurchaseEvidence(
   return repo.tx(async (c) => {
     const rows = (
       await c.query(
-        `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,s.mode,a.id AS attempt_id,a.http_status,a.response_metadata,a.evidence_ciphertext,a.evidence_nonce,a.evidence_auth_tag,a.evidence_key_version,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.payment_state,o.refund_state,c.telegram_user_id
+        `SELECT j.id AS job_id,j.payload,s.id AS purchase_id,s.order_id,s.supplier_id,s.supplier_product_id,s.partner_ref,s.quantity,s.unit_price_snapshot_vnd,s.customer_owner_snapshot,s.state AS purchase_state,s.mode,a.id AS attempt_id,a.http_status,a.response_metadata,a.evidence_ciphertext,a.evidence_nonce,a.evidence_auth_tag,a.evidence_key_version,o.public_code,o.product_title_snapshot,o.owner_telegram_snapshot,o.sales_channel,o.customer_id,s.supplier_order_code,o.payment_state,o.refund_state,c.telegram_user_id
            FROM worker_jobs j
            JOIN supplier_purchases s ON s.order_id=j.aggregate_id
            JOIN purchase_attempts a ON a.supplier_purchase_id=s.id AND a.outcome='UNKNOWN'
@@ -185,7 +191,7 @@ export async function reconcilePurchaseEvidence(
         row.payment_state !== 'PAID' ||
         row.refund_state !== 'NONE' ||
         row.owner_telegram_snapshot !== row.customer_owner_snapshot ||
-        row.owner_telegram_snapshot !== row.telegram_user_id ||
+        !recoveryOwnerMatches(row) ||
         !row.evidence_key_version ||
         !repo.options.keyring[row.evidence_key_version]
       )
@@ -234,6 +240,8 @@ export async function reconcilePurchaseEvidence(
             });
       if (result.kind !== 'CONFIRMED' || result.httpStatus !== Number(row.http_status))
         throw new FulfillmentError('EVIDENCE_NOT_CONFIRMED');
+      if (row.supplier_id === 'vuavia' && row.supplier_order_code !== result.supplierOrderCode)
+        throw new FulfillmentError('VUAVIA_REFERENCE_MISMATCH');
       const parts = repo.liveParts(
         (await c.query('SELECT * FROM orders WHERE id=$1', [row.order_id])).rows[0]!,
         result.items,

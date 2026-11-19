@@ -7,6 +7,7 @@ import {
   type SyncInput,
   type CanbosoReadService,
   type SupplierBalanceSync,
+  type VuaviaReadService,
 } from '@sumistore/catalog';
 
 // One minute remains unavailable until the supplier's quota is verified.
@@ -21,6 +22,7 @@ export type SchedulerOptions = {
   canbosoRead?: CanbosoReadService;
   /** Refreshes all enabled supplier balances registered by the catalog runtime. */
   balanceSync?: SupplierBalanceSync;
+  vuaviaRead?: VuaviaReadService;
   now?: () => number;
 };
 
@@ -33,6 +35,8 @@ export function createCatalogScheduler(options: SchedulerOptions) {
   let lifetime: Promise<void> | undefined;
   let nextCanbosoReadAt = 0;
   let nextMultiSupplierBalanceAt = 0;
+  let nextVuaviaReadAt = 0;
+  let vuaviaRefresh: Promise<void> | undefined;
   async function tick() {
     if (stopped) return;
     const client = await options.pool.connect();
@@ -45,6 +49,30 @@ export function createCatalogScheduler(options: SchedulerOptions) {
       ).rows[0].locked as boolean;
       if (!locked) return;
       const now = options.now?.() ?? Date.now();
+      if (options.vuaviaRead?.isConfigured && !vuaviaRefresh && now >= nextVuaviaReadAt) {
+        nextVuaviaReadAt = now + 60_000;
+        const service = options.vuaviaRead;
+        // Full pagination may take 120s. Its own DB lock/cooldown protects refreshes;
+        // do not hold up existing suppliers or their durable scheduling work.
+        vuaviaRefresh = (async () => {
+          for (const endpoint of ['products', 'balance'] as const) {
+            try {
+              await service.refresh(endpoint);
+            } catch {
+              console.warn(
+                JSON.stringify({
+                  service: 'catalog-scheduler',
+                  supplierId: 'vuavia',
+                  endpoint,
+                  code: 'VUAVIA_REFRESH_FAILED',
+                }),
+              );
+            }
+          }
+        })().finally(() => {
+          vuaviaRefresh = undefined;
+        });
+      }
       if (options.canbosoRead && now >= nextCanbosoReadAt) {
         // CanBoSo products/balance are snapshot reads with a 60-second TTL.
         // Keep this independent from the legacy SumiStore catalog cadence,
@@ -273,6 +301,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
       stopped = true;
       await task?.destroy();
       await active;
+      await vuaviaRefresh;
       finish?.();
     },
   };

@@ -282,6 +282,24 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
 
     const { client, session } = await getAuthenticatedServerClient(request, requestId);
 
+    if (path[0] === 'suppliers' && path[1] === 'vuavia') {
+      if (request.method !== 'POST' || request.nextUrl.searchParams.size)
+        return errorResponse(400, 'INVALID_INPUT', requestId);
+      if (bodyTooLarge(request)) return errorResponse(413, 'BODY_TOO_LARGE', requestId);
+      if (key === 'suppliers/vuavia/refresh') {
+        const body = await request.json();
+        if (!body || Object.keys(body).some(name => name !== 'endpoint') || !['products', 'balance', 'orders'].includes(body.endpoint))
+          return errorResponse(400, 'INVALID_INPUT', requestId);
+        return successResponse(await client.refreshVuavia(body.endpoint), requestId);
+      }
+      if (path.length === 5 && path[2] === 'reconciliation' && path[4] === 'reference') {
+        if (session.role !== 'OWNER') return errorResponse(403, 'OWNER_REQUIRED', requestId);
+        if (!uuidPattern.test(path[3]!)) return errorResponse(400, 'INVALID_ID', requestId);
+        return successResponse(await client.bindVuaviaReference(path[3]!, await request.json()), requestId);
+      }
+      return errorResponse(404, 'ROUTE_NOT_FOUND', requestId);
+    }
+
     if (
       path[0] === 'discount-codes' &&
       ((request.method === 'POST' && path.length === 1) ||
@@ -340,7 +358,7 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
       path.length === 4 &&
       path[3] === 'sync'
     ) {
-      if (path[2] !== 'sumistore' && path[2] !== 'canboso')
+      if (path[2] !== 'sumistore' && path[2] !== 'canboso' && path[2] !== 'vuavia')
         return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
       if (!(request.headers.get('content-type') || '').includes('application/json'))
         return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
@@ -360,12 +378,13 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
     if (
       path[0] === 'catalog' &&
       path[1] === 'suppliers' &&
-      (path[2] === 'canboso' || path[2] === 'sumistore') &&
+      (path[2] === 'canboso' || path[2] === 'sumistore' || path[2] === 'vuavia') &&
       path.length === 4 &&
       path[3] === 'sales'
     ) {
       if (!(request.headers.get('content-type') || '').includes('application/json'))
         return errorResponse(400, 'INVALID_CONTENT_TYPE', requestId);
+      if (bodyTooLarge(request)) return errorResponse(413, 'BODY_TOO_LARGE', requestId);
       const body = await request.json().catch(() => null);
       if (
         !body ||
@@ -376,9 +395,25 @@ export async function POST(request: NextRequest, { params }: { params: { path: s
         request.nextUrl.searchParams.size
       )
         return errorResponse(400, 'INVALID_SALES_ACTION', requestId);
+      const action = (body as {action:'enable'|'disable'}).action;
+      let approval: import('@sumistore/contracts').VuaviaSalesApproval | undefined;
+      if (path[2] === 'vuavia') {
+        if (action === 'enable' && session.role !== 'OWNER') return errorResponse(403,'OWNER_REQUIRED',requestId);
+        if (Object.keys(body).some(key => !['action','approval'].includes(key))) return errorResponse(400,'INVALID_SALES_ACTION',requestId);
+        if ('approval' in body) {
+          const candidate = body.approval;
+          if (action !== 'enable' || !candidate || typeof candidate !== 'object' || Array.isArray(candidate) ||
+            Object.keys(candidate).some(key => !['currency','confirmedNonIdempotentPurchase','verificationReference'].includes(key)) ||
+            candidate.currency !== 'VND' || candidate.confirmedNonIdempotentPurchase !== true ||
+            typeof candidate.verificationReference !== 'string' || candidate.verificationReference.trim().length<10 || candidate.verificationReference.trim().length>500)
+            return errorResponse(400,'VUAVIA_INVALID_APPROVAL',requestId);
+          approval = candidate;
+        }
+      }
       const result = await client.setSupplierSalesEnabled(
         path[2],
-        (body as { action: 'enable' | 'disable' }).action === 'enable',
+        action === 'enable',
+        approval,
       );
       invalidatePublicCatalogCache();
       return successResponse(result, requestId);

@@ -24,6 +24,33 @@ export async function dispatchAdminReadRoute(input: {
 }): Promise<NextResponse> {
   const { request, path, key, requestId, client, errorResponse, successResponse } = input;
   const searchParams = request.nextUrl.searchParams;
+  if (path[0] === 'suppliers' && path[1] === 'vuavia') {
+    const endpoint = path[2];
+    const allowedVuavia = endpoint === 'products' ? ['page', 'size', 'q', 'categoryId', 'sort']
+      : ['orders', 'reconciliation'].includes(endpoint) && path.length === 3 ? ['page', 'size'] : [];
+    if ([...searchParams.keys()].some(name => !allowedVuavia.includes(name) || searchParams.getAll(name).length !== 1))
+      return errorResponse(400, 'INVALID_QUERY', requestId);
+    const page = searchParams.has('page') ? Number(searchParams.get('page')) : undefined;
+    const size = searchParams.has('size') ? Number(searchParams.get('size')) : undefined;
+    if ((page !== undefined && (!Number.isInteger(page) || page < 0 || page > 9999)) ||
+      (size !== undefined && (!Number.isInteger(size) || size < 1 || size > 100)))
+      return errorResponse(400, 'INVALID_QUERY', requestId);
+    const query = { ...(page === undefined ? {} : { page }), ...(size === undefined ? {} : { size }) };
+    if (endpoint === 'status' && path.length === 3) return successResponse(await client.getVuaviaStatus(), requestId);
+    if (endpoint === 'balance' && path.length === 3) return successResponse(await client.getVuaviaBalance(), requestId);
+    if (endpoint === 'products' && path.length === 3) {
+      const sort = searchParams.get('sort');
+      if (sort !== null && !['newest', 'price_asc', 'price_desc'].includes(sort)) return errorResponse(400, 'INVALID_QUERY', requestId);
+      return successResponse(await client.getVuaviaProducts({ ...query,
+        ...(searchParams.has('q') ? { q: searchParams.get('q')! } : {}),
+        ...(searchParams.has('categoryId') ? { categoryId: Number(searchParams.get('categoryId')) } : {}),
+        ...(sort ? { sort: sort as 'newest' | 'price_asc' | 'price_desc' } : {}) }), requestId);
+    }
+    if (endpoint === 'orders' && path.length === 3) return successResponse(await client.getVuaviaOrders(query), requestId);
+    if (endpoint === 'orders' && path.length === 4) return successResponse(await client.getVuaviaOrder(Number(path[3])), requestId);
+    if (endpoint === 'reconciliation' && path.length === 3) return successResponse(await client.getVuaviaReconciliation(query), requestId);
+    return errorResponse(404, 'ROUTE_NOT_FOUND', requestId);
+  }
   if (key === 'discount-codes') {
     if (searchParams.has('active') && !['true', 'false'].includes(searchParams.get('active')!))
       return errorResponse(400, 'INVALID_QUERY', requestId);
@@ -89,7 +116,7 @@ export async function dispatchAdminReadRoute(input: {
   )
     return errorResponse(400, 'INVALID_QUERY', requestId);
   const supplierId = searchParams.get('supplierId');
-  if (allowed && supplierId !== null && !['sumistore', 'canboso'].includes(supplierId))
+  if (allowed && supplierId !== null && !['sumistore', 'canboso', 'vuavia'].includes(supplierId))
     return errorResponse(400, 'INVALID_QUERY', requestId);
   if (
     key === 'catalog/offers' &&
@@ -101,7 +128,7 @@ export async function dispatchAdminReadRoute(input: {
   if (key === 'catalog/categories') {
     const data = await client.getCatalogCategories({
       supplierId: (searchParams.get('supplierId') || undefined) as
-        'sumistore' | 'canboso' | undefined,
+        'sumistore' | 'canboso' | 'vuavia' | undefined,
     });
     return successResponse(data, requestId);
   }
@@ -109,7 +136,7 @@ export async function dispatchAdminReadRoute(input: {
   if (key === 'catalog/offers') {
     const data = await client.getCatalogOffers({
       supplierId: (searchParams.get('supplierId') || undefined) as
-        'sumistore' | 'canboso' | undefined,
+        'sumistore' | 'canboso' | 'vuavia' | undefined,
       search: searchParams.get('search') || undefined,
       imported: (searchParams.get('imported') || undefined) as 'true' | 'false' | undefined,
       page: searchParams.get('page') ? Number(searchParams.get('page')) : undefined,
@@ -123,7 +150,7 @@ export async function dispatchAdminReadRoute(input: {
     path.length === 4 &&
     path[3] === 'health'
   ) {
-    if (path[2] !== 'sumistore' && path[2] !== 'canboso')
+    if (path[2] !== 'sumistore' && path[2] !== 'canboso' && path[2] !== 'vuavia')
       return errorResponse(400, 'INVALID_SUPPLIER_ID', requestId);
     return successResponse(await client.getCatalogSupplierHealth(path[2]), requestId);
   }
@@ -136,7 +163,7 @@ export async function dispatchAdminReadRoute(input: {
     const status = searchParams.get('status') as any;
     const sort = searchParams.get('sort') as any;
     const supplierId = (searchParams.get('supplierId') || undefined) as
-      'sumistore' | 'canboso' | undefined;
+      'sumistore' | 'canboso' | 'vuavia' | undefined;
 
     const data = await client.getCatalogProducts({
       page,
@@ -152,7 +179,7 @@ export async function dispatchAdminReadRoute(input: {
 
   if (key === 'catalog/products/stats') {
     const supplierId = (searchParams.get('supplierId') || undefined) as
-      'sumistore' | 'canboso' | undefined;
+      'sumistore' | 'canboso' | 'vuavia' | undefined;
     const data = await client.getCatalogProductStats({
       supplierId,
       search: searchParams.get('search') || undefined,

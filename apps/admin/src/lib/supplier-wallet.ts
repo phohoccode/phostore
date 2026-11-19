@@ -1,4 +1,4 @@
-import type { CatalogWalletDto, CanbosoWalletSnapshot } from '@sumistore/contracts';
+import type { CatalogWalletDto, CanbosoWalletSnapshot, VuaviaReadSnapshot } from '@sumistore/contracts';
 import type { AdminWalletInfo } from '@/types/dashboard-view';
 import { friendlyError } from './admin-feedback';
 import { formatCurrencyVnd, formatDateTimeVi } from './formatters';
@@ -29,7 +29,7 @@ export interface CanbosoWalletOptions {
 }
 
 export interface SupplierWalletViewModel {
-  supplierId: 'sumistore' | 'canboso' | string;
+  supplierId: 'sumistore' | 'canboso' | 'vuavia' | string;
   supplierName: string;
   supplierSubtitle?: string;
   supplierTitle: string;
@@ -543,6 +543,211 @@ export function toCanbosoWalletViewModel(
     isRateLimited,
     refreshAvailableAt: snapshot.refresh_available_at ?? null,
     externalUrl: null, // No verified top-up portal for CanBoSo!
+    externalUrlLabel: null,
+    disclaimer,
+  };
+}
+
+/**
+ * Normalized ViewModel for Vuavia Wallet.
+ * Preserves raw units, NEVER synthetically appends VND or ₫ to unverified currency,
+ * handles snapshot nullability and auth/rate-limit error codes accurately.
+ */
+export function toVuaviaWalletViewModel(
+  snapshot: VuaviaReadSnapshot | null,
+  errorNote?: string | null,
+): SupplierWalletViewModel {
+  const disclaimer =
+    'Số dư ví Vuavia được PhoStore sử dụng để điều phối mua hàng tự động qua API. Đơn vị tiền tệ chưa được backend xác nhận (UNVERIFIED) nên không quy đổi gộp vào tổng VND.';
+
+  if (!snapshot) {
+    return {
+      supplierId: 'vuavia',
+      supplierName: 'Vuavia',
+      supplierSubtitle: 'API v2',
+      supplierTitle: 'Vuavia',
+      configured: true,
+      hasData: false,
+      statusLabel: errorNote ? 'Lỗi kết nối' : 'Đang kiểm tra...',
+      statusTone: errorNote ? 'danger' : 'neutral',
+      statusDescription: errorNote ?? undefined,
+      isStale: false,
+      primaryAmountFormatted: null,
+      primaryAmountLabel: 'Số dư khả dụng',
+      isPrimaryZero: false,
+      fetchedAtFormatted: null,
+      lastAttemptAtFormatted: null,
+      supplierUpdatedAtFormatted: null,
+      threshold: null,
+      assets: [],
+      usdRateInfo: null,
+      errorCode: null,
+      errorMessage: errorNote ?? null,
+      isAuthError: false,
+      isRateLimited: false,
+      refreshAvailableAt: null,
+      externalUrl: null,
+      externalUrlLabel: null,
+      disclaimer,
+    };
+  }
+
+  const isConfigured = snapshot.configured !== false && snapshot.error_code !== 'VUAVIA_NOT_CONFIGURED';
+  if (!isConfigured) {
+    return {
+      supplierId: 'vuavia',
+      supplierName: 'Vuavia',
+      supplierSubtitle: 'API v2',
+      supplierTitle: 'Vuavia',
+      configured: false,
+      hasData: false,
+      statusLabel: 'Chưa cấu hình',
+      statusTone: 'neutral',
+      statusDescription: 'Chưa cấu hình API Key đối tác Vuavia trên máy chủ',
+      isStale: false,
+      primaryAmountFormatted: null,
+      primaryAmountLabel: 'Số dư khả dụng',
+      isPrimaryZero: false,
+      fetchedAtFormatted: null,
+      lastAttemptAtFormatted: snapshot.last_attempt_at ? formatDateTimeVi(snapshot.last_attempt_at) : null,
+      supplierUpdatedAtFormatted: null,
+      threshold: null,
+      assets: [],
+      usdRateInfo: null,
+      errorCode: snapshot.error_code,
+      errorMessage: 'Chưa cấu hình API Key đối tác Vuavia trên máy chủ (`VUAVIA_API_KEY`).',
+      isAuthError: false,
+      isRateLimited: false,
+      refreshAvailableAt: null,
+      externalUrl: null,
+      externalUrlLabel: null,
+      disclaimer,
+    };
+  }
+
+  const rawData = snapshot.data as {
+    money?: { amount: string; currency: string };
+    balance?: number | string;
+    updatedAt?: string | null;
+  } | null;
+
+  let amountStr: string | null = null;
+  let rawCurrency = 'UNVERIFIED';
+  if (rawData?.money?.amount != null) {
+    amountStr = String(rawData.money.amount);
+    rawCurrency = rawData.money.currency || 'UNVERIFIED';
+  } else if (rawData?.balance != null) {
+    amountStr = String(rawData.balance);
+  }
+
+  const hasData = amountStr !== null;
+  const isPrimaryZero = amountStr === '0' || amountStr === '0.0';
+
+  const isAuthError =
+    snapshot.error_code === 'VUAVIA_AUTH_FAILED' ||
+    snapshot.error_code === 'VUAVIA_FORBIDDEN' ||
+    snapshot.error_code === 'SUPPLIER_UNAUTHORIZED' ||
+    snapshot.error_code === 'SUPPLIER_HTTP_403';
+  const isRateLimited =
+    snapshot.error_code === 'VUAVIA_RATE_LIMITED' ||
+    snapshot.error_code === 'VUAVIA_REFRESH_COOLDOWN' ||
+    snapshot.error_code === 'WALLET_REFRESH_RATE_LIMITED' ||
+    snapshot.error_code === 'SUPPLIER_HTTP_429';
+
+  let effectiveError: string | null = null;
+  if (isAuthError) {
+    effectiveError =
+      'Lỗi xác thực API Key trên máy chủ (HTTP 401/403). Cần kiểm tra cấu hình VUAVIA_API_KEY.';
+  } else if (isRateLimited) {
+    effectiveError =
+      'Vuavia đang giới hạn tần suất hoặc đang trong thời gian chờ cooldown.';
+  } else if (snapshot.error_code === 'VUAVIA_SNAPSHOT_NOT_AVAILABLE') {
+    effectiveError = 'Chưa có snapshot số dư. Nhấn kiểm tra để đồng bộ lần đầu.';
+  } else if (snapshot.error_code) {
+    effectiveError = friendlyError({ code: snapshot.error_code, statusCode: 502 });
+  } else if (errorNote) {
+    effectiveError = errorNote;
+  }
+
+  // Format primary balance string WITHOUT VND/₫
+  let primaryAmountFormatted: string | null = null;
+  if (hasData && amountStr !== null) {
+    const formattedNum = formatDecimalAmount(amountStr);
+    primaryAmountFormatted = formattedNum ?? amountStr;
+  }
+
+  const assets: SupplierWalletAssetItem[] = [];
+  if (hasData && rawCurrency === 'UNVERIFIED') {
+    assets.push({
+      key: 'unverified-currency',
+      label: 'Tiền tệ',
+      displayValue: 'Chưa xác minh (UNVERIFIED)',
+      subLabel: 'Không quy đổi gộp vào tổng VND',
+    });
+  }
+
+  let statusLabel: string;
+  let statusTone: SupplierWalletStatusTone;
+  let isStale = snapshot.is_stale;
+
+  if (isAuthError) {
+    statusLabel = 'Lỗi xác thực';
+    statusTone = 'danger';
+    isStale = true;
+  } else if (isRateLimited) {
+    statusLabel = 'Giới hạn tần suất';
+    statusTone = 'warning';
+    isStale = true;
+  } else if (!hasData) {
+    if (snapshot.error_code === 'VUAVIA_SNAPSHOT_NOT_AVAILABLE') {
+      statusLabel = 'Chưa có bản ghi';
+      statusTone = 'neutral';
+    } else if (effectiveError) {
+      statusLabel = 'Lỗi kết nối';
+      statusTone = 'danger';
+    } else {
+      statusLabel = 'Chưa có bản ghi';
+      statusTone = 'neutral';
+    }
+  } else if (effectiveError || isStale) {
+    statusLabel = 'Dữ liệu cũ';
+    statusTone = 'warning';
+    isStale = true;
+  } else if (isPrimaryZero) {
+    statusLabel = 'Hết số dư';
+    statusTone = 'danger';
+  } else {
+    statusLabel = 'Hoạt động';
+    statusTone = 'success';
+  }
+
+  return {
+    supplierId: 'vuavia',
+    supplierName: 'Vuavia',
+    supplierSubtitle: 'API v2',
+    supplierTitle: 'Vuavia',
+    configured: true,
+    hasData,
+    statusLabel,
+    statusTone,
+    statusDescription: effectiveError ?? undefined,
+    isStale,
+    primaryAmountFormatted,
+    primaryAmountLabel: 'Số dư khả dụng (đơn vị nguồn)',
+    primaryCurrency: rawCurrency === 'UNVERIFIED' ? 'Đơn vị nguồn' : rawCurrency,
+    isPrimaryZero,
+    fetchedAtFormatted: snapshot.fetched_at ? formatDateTimeVi(snapshot.fetched_at) : null,
+    lastAttemptAtFormatted: snapshot.last_attempt_at ? formatDateTimeVi(snapshot.last_attempt_at) : null,
+    supplierUpdatedAtFormatted: rawData?.updatedAt ? formatDateTimeVi(rawData.updatedAt) : null,
+    threshold: null,
+    assets,
+    usdRateInfo: null,
+    errorCode: snapshot.error_code,
+    errorMessage: effectiveError,
+    isAuthError,
+    isRateLimited,
+    refreshAvailableAt: null,
+    externalUrl: null,
     externalUrlLabel: null,
     disclaimer,
   };

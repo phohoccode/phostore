@@ -10,7 +10,7 @@ import { CustomerPricingPolicy, equal, money, signedToken } from './customer-pri
 // P02 copies source text on initial sync. Only explicit admin text edits approve it for customers.
 export const titleApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title')`;
 export const descriptionApproved = `EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description')`;
-export const safeProductSql = `SELECT s.id,s.version,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.supplier_product_id,p.cost_price_vnd,p.stock_qty,p.stock_status,(p.supplier_active AND source_supplier.status='ENABLED') AS supplier_active,p.synced_at,p.availability_status,p.availability_checked_at,p.category_id,c.name AS category_name FROM store_products s JOIN supplier_products p ON p.id=s.supplier_product_id JOIN suppliers source_supplier ON source_supplier.id='sumistore' LEFT JOIN categories c ON c.id=p.category_id`;
+export const safeProductSql = `SELECT s.id,s.version,s.display_name,CASE WHEN ${descriptionApproved} THEN s.display_description END AS display_description,${titleApproved} AS title_approved,s.sale_price_vnd,s.sellable,s.overrides_updated_at,s.margin_floor_bps,s.reviewed_cost_price_vnd,s.sort_order,p.supplier_product_id,p.cost_price_vnd,p.stock_qty,p.stock_status,(p.supplier_active AND source_supplier.status='ENABLED') AS supplier_active,p.synced_at,p.availability_status,p.availability_checked_at,p.category_id,c.name AS category_name FROM store_products s JOIN catalog_supplier_projection p ON p.id=COALESCE(s.supplier_product_id,s.supplier_offer_id) AND p.supplier_id IN ('sumistore','vuavia') JOIN suppliers source_supplier ON source_supplier.id=p.supplier_id LEFT JOIN categories c ON c.id=p.category_id`;
 const safeProductBody = safeProductSql.slice('SELECT '.length);
 
 export class CustomerCatalog {
@@ -59,8 +59,8 @@ export class CustomerCatalog {
     const rows = await this.pool.query(
       `SELECT p.category_id AS id, c.name, COUNT(*)::int AS product_count
        FROM store_products s
-       JOIN supplier_products p ON p.id=s.supplier_product_id
-       JOIN suppliers source_supplier ON source_supplier.id='sumistore'
+       JOIN catalog_supplier_projection p ON p.id=COALESCE(s.supplier_product_id,s.supplier_offer_id) AND p.supplier_id IN ('sumistore','vuavia')
+       JOIN suppliers source_supplier ON source_supplier.id=p.supplier_id
        JOIN categories c ON c.id=p.category_id
        WHERE ${eligible.where}
        GROUP BY p.category_id,c.id,c.name
@@ -182,22 +182,24 @@ export class CustomerCatalog {
       ? (
           await this.pool.query(
             `SELECT s.*,${titleApproved} AS title_approved,o.id AS offer_id,o.external_product_id,
-        o.product_type,o.metadata,o.price_amount AS cost_price_vnd,o.price_currency,
+        o.supplier_id,o.product_type,o.metadata,o.price_amount AS cost_price_vnd,o.price_currency,
         o.stock_count AS stock_qty,o.stock_status,o.last_synced_at AS synced_at,
-        (o.enabled AND sp.status='ENABLED' AND pc.enabled) AS supplier_active
+        projected.supplier_active AS supplier_active
        FROM store_products s JOIN supplier_offers o ON o.id=s.supplier_offer_id AND o.store_product_id=s.id
-       JOIN suppliers sp ON sp.id=o.supplier_id JOIN canboso_purchase_control pc ON pc.singleton
-       WHERE s.id=$1 AND o.supplier_id='canboso'${lock ? ' FOR UPDATE OF s,o' : ''}`,
+       JOIN catalog_supplier_projection projected ON projected.id=o.id
+       WHERE s.id=$1 AND o.supplier_id IN ('canboso','vuavia')${lock ? ' FOR UPDATE OF s,o' : ''}`,
             [candidate.id],
           )
         ).rows[0]
       : undefined;
     if (native) {
-      if (native.price_currency !== 'VND' || !this.pricing.can(native, !lock)) return null;
+      if (native.price_currency !== 'VND' || !this.pricing.can(native, !lock) ||
+        (native.supplier_id === 'vuavia' && (Date.now() - new Date(native.synced_at).getTime() > 60000 ||
+          Date.now() - new Date(native.synced_at).getTime() < -5000))) return null;
       return {
         shopId: String(native.id),
         supplierProductId: String(native.external_product_id),
-        supplierId: 'canboso',
+        supplierId: String(native.supplier_id),
         supplierOfferId: String(native.offer_id),
         productType: String(native.product_type || 'unknown'),
         purchaseRequirements: native.metadata?.purchaseRequirements || {},
@@ -208,8 +210,10 @@ export class CustomerCatalog {
         stockQty: Number(native.stock_qty),
       };
     }
+    if (lock) await this.pool.query(`SELECT s.id FROM store_products s
+      JOIN supplier_products p ON p.id=s.supplier_product_id WHERE s.id=$1 FOR UPDATE OF s,p`, [candidate.id]);
     const locked = await this.pool.query(
-      `${safeProductSql} WHERE s.id=$1${lock ? ' FOR UPDATE OF s,p' : ''}`,
+      `${safeProductSql} WHERE s.id=$1${lock ? ' FOR UPDATE OF s' : ''}`,
       [candidate.id],
     );
     const row = locked.rows[0];

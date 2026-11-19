@@ -6,6 +6,7 @@ import {
   SumistoreSupplierAdapter,
   createCanbosoSupplierAdapter,
   LEGACY_SUPPLIER_ID,
+  createVuaviaSupplierAdapter,
 } from '@sumistore/sumistore';
 import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
@@ -15,6 +16,8 @@ import { CanbosoDatabaseQuota, CanbosoReadService } from './canboso-read.js';
 import { SupplierBalanceSync, type SupplierBalanceSource } from './supplier-balance-sync.js';
 import { CanbosoSalesControl } from './canboso-sales-control.js';
 import { SupplierSalesControl } from './supplier-sales-control.js';
+import { VuaviaReadService } from './vuavia-read.js';
+import { VuaviaSalesControl } from './vuavia-sales-control.js';
 
 export function createCatalogRuntime(
   input: NodeJS.ProcessEnv = process.env,
@@ -35,6 +38,9 @@ export function createCatalogRuntime(
   let sync: CatalogSync | undefined;
   let supplierClient: ReturnType<typeof createSupplierAdapter> | undefined;
   const supplierRegistry = new SupplierRegistry();
+  const vuaviaAdapter = createVuaviaSupplierAdapter({ apiKey: env.VUAVIA_API_KEY });
+  supplierRegistry.register(vuaviaAdapter);
+  const vuaviaRead = new VuaviaReadService(pool, vuaviaAdapter);
   const canbosoReadAdapter = createCanbosoSupplierAdapter({
     buyerKey: env.CANBOSO_BUYER_API_KEY,
     readOnlyEnabled: env.CANBOSO_READ_ONLY_ENABLED,
@@ -70,6 +76,8 @@ export function createCatalogRuntime(
   }
   const balanceSources: SupplierBalanceSource[] = [];
   for (const supplierId of supplierRegistry.enabledIds()) {
+    // VuaVia has no verified VND wallet contract yet; never mix its raw units into totals.
+    if (supplierId === 'vuavia') continue;
     if (supplierId === 'canboso') {
       balanceSources.push({
         supplierId,
@@ -111,6 +119,11 @@ export function createCatalogRuntime(
     canbosoSales,
     env.PURCHASE_RUNTIME_MODE === 'live',
     supplierClient ? () => supplierRegistry.catalog('sumistore').balance() : undefined,
+    new VuaviaSalesControl(
+      pool,
+      vuaviaRead,
+      env.PURCHASE_RUNTIME_MODE === 'live' && env.PAYMENT_RUNTIME_MODE === 'live',
+    ),
   );
   return {
     pool,
@@ -119,6 +132,7 @@ export function createCatalogRuntime(
     sync,
     supplierClient,
     supplierRegistry,
+    vuaviaRead,
     canbosoReadAdapter,
     canbosoRead,
     balanceSync,

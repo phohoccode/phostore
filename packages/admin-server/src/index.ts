@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import type { VuaviaStatus, VuaviaReadSnapshot, VuaviaPage, VuaviaProductMetadata, VuaviaOrderMetadata,
+  VuaviaProductsQuery, VuaviaReconciliation, VuaviaBindReference } from '@sumistore/contracts';
 import type {
   AdminPaymentDetail,
   AdminCustomerDetail,
@@ -89,7 +91,7 @@ export type CatalogProductQuery = {
   categoryId?: string;
   status?: CatalogProductDto['status'] | 'IN_STOCK' | 'UNPRICED' | 'ATTENTION';
   sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
-  supplierId?: 'sumistore' | 'canboso';
+  supplierId?: CatalogSupplierId;
 };
 export type CatalogProductPatch = {
   version: number;
@@ -452,19 +454,19 @@ export class AdminServerClient {
     return this.get(`/admin/catalog/offers${queryString(input)}`);
   }
   async getCatalogSupplierHealth(supplierId: CatalogSupplierId): Promise<CatalogSupplierHealth> {
-    if (supplierId !== 'sumistore' && supplierId !== 'canboso')
+    if (supplierId !== 'sumistore' && supplierId !== 'canboso' && supplierId !== 'vuavia')
       throw new AdminServerApiError('INVALID_SUPPLIER_ID', 400, null);
     return this.get(`/admin/catalog/suppliers/${supplierId}/health`);
   }
   async syncCatalogSupplier(supplierId: CatalogSupplierId): Promise<CatalogSupplierSyncResult> {
-    if (supplierId !== 'sumistore' && supplierId !== 'canboso')
+    if (supplierId !== 'sumistore' && supplierId !== 'canboso' && supplierId !== 'vuavia')
       throw new AdminServerApiError('INVALID_SUPPLIER_ID', 400, null);
     return this.request(
       'POST',
       `/admin/catalog/suppliers/${supplierId}/sync`,
       undefined,
       {},
-      30000,
+      supplierId === 'vuavia' ? 125000 : 30000,
     );
   }
   async setCanbosoSalesEnabled(
@@ -475,15 +477,16 @@ export class AdminServerClient {
     >;
   }
   async setSupplierSalesEnabled(
-    supplierId: 'sumistore' | 'canboso',
+    supplierId: CatalogSupplierId,
     enabled: boolean,
+    approval?: import('@sumistore/contracts').VuaviaSalesApproval,
   ): Promise<import('@sumistore/contracts').SupplierSalesControlDto> {
     return this.request(
       'POST',
       `/admin/catalog/suppliers/${supplierId}/sales`,
       undefined,
-      { action: enabled ? 'enable' : 'disable' },
-      30000,
+      { action: enabled ? 'enable' : 'disable', ...(approval ? {approval} : {}) },
+      supplierId === 'vuavia' ? 145000 : 30000,
     );
   }
   async getCatalogProducts(input: CatalogProductQuery = {}): Promise<CatalogProductPage> {
@@ -553,6 +556,28 @@ export class AdminServerClient {
   }
   async getCanbosoProducts(input: { page?: number; limit?: number } = {}): Promise<any> {
     return this.get(`/admin/suppliers/canboso/products${queryString(input)}`);
+  }
+  getVuaviaStatus(): Promise<VuaviaStatus> { return this.get('/admin/suppliers/vuavia/status'); }
+  getVuaviaBalance(): Promise<{ snapshot: VuaviaReadSnapshot }> { return this.get('/admin/suppliers/vuavia/balance'); }
+  getVuaviaProducts(input: VuaviaProductsQuery = {}): Promise<VuaviaPage<VuaviaProductMetadata>> {
+    return this.get(`/admin/suppliers/vuavia/products${queryString(input)}`);
+  }
+  getVuaviaOrders(input: { page?: number; size?: number } = {}): Promise<VuaviaPage<VuaviaOrderMetadata>> {
+    return this.get(`/admin/suppliers/vuavia/orders${queryString(input)}`);
+  }
+  async getVuaviaOrder(id: number): Promise<VuaviaOrderMetadata> {
+    if (!Number.isSafeInteger(id) || id < 1) throw new AdminServerApiError('INVALID_ORDER_ID', 400, null);
+    return this.get(`/admin/suppliers/vuavia/orders/${id}`);
+  }
+  getVuaviaReconciliation(input: { page?: number; size?: number } = {}): Promise<VuaviaReconciliation[]> {
+    return this.get(`/admin/suppliers/vuavia/reconciliation${queryString(input)}`);
+  }
+  refreshVuavia(endpoint: 'products' | 'balance' | 'orders'): Promise<{ snapshot: VuaviaReadSnapshot }> {
+    return this.request('POST', '/admin/suppliers/vuavia/refresh', undefined, { endpoint }, 125000);
+  }
+  async bindVuaviaReference(orderId: string, input: VuaviaBindReference): Promise<{ orderId: string; supplierOrderId: string; supplierPosts: 0 }> {
+    if (!/^[a-f0-9-]{36}$/i.test(orderId)) throw new AdminServerApiError('INVALID_ORDER_ID', 400, null);
+    return this.request('POST', `/admin/suppliers/vuavia/reconciliation/${orderId}/reference`, undefined, input);
   }
   async getCanbosoBalance(): Promise<CanbosoWalletResponse> {
     return this.get('/admin/suppliers/canboso/balance');

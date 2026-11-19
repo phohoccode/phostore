@@ -206,6 +206,16 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
     return 'SumiStore chưa có dữ liệu đủ điều kiện để bật bán.';
   if (e.code === 'SUPPLIER_SALES_CONTROL_UNAVAILABLE')
     return 'Không thể kiểm tra công tắc bán nguồn hàng trên backend.';
+  if (e.code === 'VUAVIA_PURCHASE_RUNTIME_DISABLED')
+    return 'Chưa bật thanh toán và nhập hàng thật trên server. Hãy áp dụng cấu hình rồi thử lại.';
+  if (e.code === 'VUAVIA_APPROVAL_REQUIRED' || e.code === 'VUAVIA_INVALID_APPROVAL')
+    return 'Chủ cửa hàng cần xác nhận đơn vị VND và phê duyệt mua thật trước khi bật Vuavia.';
+  if (e.code === 'VUAVIA_NOT_CONFIGURED') return 'Chưa cấu hình kết nối Vuavia trên server.';
+  if (e.code === 'VUAVIA_WORKER_NOT_READY') return 'Worker nhập hàng chưa sẵn sàng. Hãy kiểm tra dịch vụ rồi thử lại.';
+  if (e.code === 'VUAVIA_BALANCE_NOT_READY') return 'Ví Vuavia cần có số dư VND nguyên lớn hơn 0 trước khi bật bán.';
+  if (e.code === 'VUAVIA_NO_ELIGIBLE_OFFERS') return 'Chưa có sản phẩm Vuavia đủ điều kiện về giá, tồn kho và kiểu giao hàng.';
+  if (e.code === 'VUAVIA_SNAPSHOT_NOT_READY' || e.code === 'VUAVIA_REFRESH_COOLDOWN' || e.code === 'VUAVIA_REFRESH_IN_PROGRESS')
+    return 'Dữ liệu Vuavia đang cập nhật hoặc chưa đủ mới. Chờ khoảng một phút rồi thử lại.';
   if (e.code === 'SUPPLIER_UNAUTHORIZED' || e.code === 'SUPPLIER_HTTP_403')
     return 'Nhà cung cấp từ chối truy cập. Hãy kiểm tra cấu hình kết nối và thử lại.';
   if (e.code === 'WALLET_REFRESH_RATE_LIMITED')

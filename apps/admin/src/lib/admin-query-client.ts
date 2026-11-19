@@ -22,7 +22,7 @@ export class AdminQueryClient {
     this.timeoutMs = options.timeoutMs ?? 30_000;
   }
 
-  async request<T>(subPath: string, options: RequestInit = {}): Promise<T> {
+  async request<T>(subPath: string, options: RequestInit = {}, timeoutMs = this.timeoutMs): Promise<T> {
     const headers = new Headers(options.headers || {});
     if (!headers.has('content-type') && !(options.body instanceof Blob)) {
       headers.set('content-type', 'application/json');
@@ -41,7 +41,7 @@ export class AdminQueryClient {
     const timeoutHandle = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, this.timeoutMs);
+    }, timeoutMs);
     const abortRequest = () => controller.abort();
     options.signal?.addEventListener('abort', abortRequest, { once: true });
     if (options.signal?.aborted) abortRequest();

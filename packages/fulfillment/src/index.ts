@@ -12,6 +12,7 @@ import {
   recover,
 } from './fulfillment-recovery.js';
 import { FulfillmentError } from './read.js';
+import { pollPendingSupplierOrders } from './supplier-poll.js';
 export type { FulfillmentOptions, TestFulfillmentOptions } from './fulfillment-types.js';
 export * from './zip-delivery.js';
 export * from './delivery.js';
@@ -50,6 +51,9 @@ export class FulfillmentEngine {
   }
   recover() {
     return recover(this.repository);
+  }
+  pollPendingSupplierOrders() {
+    return pollPendingSupplierOrders(this.repository);
   }
   heartbeat(claim: Claim) {
     return this.repository.heartbeat(claim);

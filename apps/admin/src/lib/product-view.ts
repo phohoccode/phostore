@@ -43,6 +43,7 @@ export function productView(item: CatalogProductDto): AdminProduct {
     supplier: item.supplier,
     supplierId: item.supplierId ?? 'sumistore',
     productType: item.productType ?? 'normal',
+    deliveryType: (item as any).deliveryType ?? ((item.supplier as any)?.deliveryType ?? undefined),
     purchaseRequirements: item.purchaseRequirements ?? null,
     usageInstructions: item.usageInstructions ?? null,
     warrantyPolicy: item.warrantyPolicy ?? null,

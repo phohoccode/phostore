@@ -55,7 +55,7 @@ export type CatalogProductDto = {
   productType?: string | null;
   purchaseRequirements?: PurchaseRequirements | null;
 };
-export type CatalogSupplierId = 'sumistore' | 'canboso';
+export type CatalogSupplierId = 'sumistore' | 'canboso' | 'vuavia';
 export type CatalogSourceOfferDto = {
   offerId: string;
   supplierId: CatalogSupplierId;
@@ -102,7 +102,7 @@ export type CatalogSupplierHealth = {
   sales?: SupplierSalesControlDto;
 };
 export type SupplierSalesControlDto = {
-  supplierId: 'sumistore' | 'canboso';
+  supplierId: CatalogSupplierId;
   enabled: boolean;
   runtimePurchaseEnabled: boolean;
   supplierStatus: 'ENABLED' | 'DISABLED' | 'MISSING';
@@ -112,6 +112,8 @@ export type SupplierSalesControlDto = {
   publishedEligibleCount: number;
   checkedAt: string;
   blockers: string[];
+  /** Present for Vuavia; initial activation requires the owner's attestation. */
+  approvalRequired?: boolean;
 };
 /** @deprecated Use SupplierSalesControlDto. */
 export type CanbosoSalesControlDto = SupplierSalesControlDto & { supplierId: 'canboso' };
@@ -121,7 +123,8 @@ export type CatalogSupplierSyncResult =
       supplierId: 'canboso';
       mode: 'SNAPSHOT';
       snapshot: import('./supplier-wallet.js').CanbosoReadSnapshot<unknown>;
-    };
+    }
+  | { supplierId: 'vuavia'; mode: 'SNAPSHOT'; snapshot: import('./vuavia.js').VuaviaReadSnapshot };
 export type CatalogWalletDto = {
   configured?: boolean;
   lastAttemptAt?: string | null;

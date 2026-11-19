@@ -88,6 +88,7 @@ export type PurchaseResult =
       kind: 'DEFINITIVE_FAILURE' | 'AMBIGUOUS';
       httpStatus: number | null;
       reason: string;
+      supplierOrderCode?: string;
       evidence?: unknown;
     }
   | {
@@ -105,4 +106,6 @@ export interface PartnerPurchaseProvider {
   findHistoricalPurchase(value: string | PurchaseInput): Promise<HistoricalPurchaseResult>;
   /** Only decode provider evidence using the adapter that created the purchase. */
   normalizeEvidence?(input: PurchaseInput, status: number, body: unknown): PurchaseResult;
+  /** Exact immutable supplier reference only; never fuzzy-match order history. */
+  lookupOrder?(input: PurchaseInput, supplierOrderCode: string): Promise<PurchaseResult>;
 }

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { CatalogWalletDto, CanbosoWalletSnapshot } from '@sumistore/contracts';
+import type { CatalogWalletDto, CanbosoWalletSnapshot, VuaviaReadSnapshot } from '@sumistore/contracts';
 import {
   toSumiStoreWalletViewModel,
   toCanbosoWalletViewModel,
+  toVuaviaWalletViewModel,
   supplierWalletView,
 } from './supplier-wallet';
 import { formatCurrencyVnd } from './formatters';
@@ -255,4 +256,125 @@ test('supplierWalletView legacy projection maintains contract compatibility', ()
   assert.equal(legacy.supplierBalanceVnd, 150000);
   assert.equal(legacy.lowBalanceThresholdVnd, 100000);
   assert.equal(legacy.balanceFreshness, 'fresh');
+});
+
+test('toVuaviaWalletViewModel handles normal balance with unverified currency correctly', () => {
+  const snapshot: VuaviaReadSnapshot = {
+    supplier_id: 'vuavia',
+    configured: true,
+    fetched_at: '2026-11-19T10:00:00.000Z',
+    last_attempt_at: '2026-11-19T10:00:00.000Z',
+    is_stale: false,
+    error_code: null,
+    data: {
+      supplierId: 'vuavia',
+      money: { amount: '1500000', currency: 'UNVERIFIED' },
+      updatedAt: null,
+    },
+  };
+
+  const vm = toVuaviaWalletViewModel(snapshot);
+  assert.equal(vm.supplierId, 'vuavia');
+  assert.equal(vm.supplierName, 'Vuavia');
+  assert.equal(vm.configured, true);
+  assert.equal(vm.hasData, true);
+  assert.equal(vm.statusLabel, 'Hoạt động');
+  assert.equal(vm.statusTone, 'success');
+  // Raw unit formatted WITHOUT VND or ₫ symbol
+  assert.equal(vm.primaryAmountFormatted, '1.500.000');
+  assert.equal(vm.primaryAmountFormatted?.includes('₫'), false);
+  assert.equal(vm.primaryAmountFormatted?.includes('VND'), false);
+  assert.equal(vm.isPrimaryZero, false);
+  assert.equal(vm.assets.length, 1);
+  assert.equal(vm.assets[0].key, 'unverified-currency');
+  assert.ok(vm.disclaimer.includes('UNVERIFIED'));
+});
+
+test('toVuaviaWalletViewModel handles zero balance and unconfigured state', () => {
+  const zeroSnapshot: VuaviaReadSnapshot = {
+    supplier_id: 'vuavia',
+    configured: true,
+    fetched_at: '2026-11-19T10:00:00.000Z',
+    last_attempt_at: '2026-11-19T10:00:00.000Z',
+    is_stale: false,
+    error_code: null,
+    data: {
+      supplierId: 'vuavia',
+      money: { amount: '0', currency: 'UNVERIFIED' },
+      updatedAt: null,
+    },
+  };
+  const zeroVm = toVuaviaWalletViewModel(zeroSnapshot);
+  assert.equal(zeroVm.hasData, true);
+  assert.equal(zeroVm.isPrimaryZero, true);
+  assert.equal(zeroVm.statusLabel, 'Hết số dư');
+  assert.equal(zeroVm.statusTone, 'danger');
+
+  // Unconfigured state
+  const unconfiguredSnapshot: VuaviaReadSnapshot = {
+    supplier_id: 'vuavia',
+    configured: false,
+    fetched_at: null,
+    last_attempt_at: null,
+    is_stale: false,
+    error_code: 'VUAVIA_NOT_CONFIGURED',
+    data: null,
+  };
+  const unconfiguredVm = toVuaviaWalletViewModel(unconfiguredSnapshot);
+  assert.equal(unconfiguredVm.configured, false);
+  assert.equal(unconfiguredVm.statusLabel, 'Chưa cấu hình');
+  assert.equal(unconfiguredVm.statusTone, 'neutral');
+});
+
+test('toVuaviaWalletViewModel handles auth errors, rate limits and stale retention', () => {
+  // Auth error
+  const authErrSnapshot: VuaviaReadSnapshot = {
+    supplier_id: 'vuavia',
+    configured: true,
+    fetched_at: null,
+    last_attempt_at: '2026-11-19T10:00:00.000Z',
+    is_stale: true,
+    error_code: 'VUAVIA_AUTH_FAILED',
+    data: null,
+  };
+  const authVm = toVuaviaWalletViewModel(authErrSnapshot);
+  assert.equal(authVm.isAuthError, true);
+  assert.equal(authVm.statusLabel, 'Lỗi xác thực');
+  assert.equal(authVm.statusTone, 'danger');
+
+  // Rate limit
+  const rateLimitSnapshot: VuaviaReadSnapshot = {
+    supplier_id: 'vuavia',
+    configured: true,
+    fetched_at: null,
+    last_attempt_at: '2026-11-19T10:00:00.000Z',
+    is_stale: true,
+    error_code: 'VUAVIA_RATE_LIMITED',
+    data: null,
+  };
+  const rateVm = toVuaviaWalletViewModel(rateLimitSnapshot);
+  assert.equal(rateVm.isRateLimited, true);
+  assert.equal(rateVm.statusLabel, 'Giới hạn tần suất');
+  assert.equal(rateVm.statusTone, 'warning');
+
+  // Stale retention with prior data
+  const staleSnapshot: VuaviaReadSnapshot = {
+    supplier_id: 'vuavia',
+    configured: true,
+    fetched_at: '2026-11-19T09:00:00.000Z',
+    last_attempt_at: '2026-11-19T10:00:00.000Z',
+    is_stale: true,
+    error_code: 'SUPPLIER_TIMEOUT',
+    data: {
+      supplierId: 'vuavia',
+      money: { amount: '750000', currency: 'UNVERIFIED' },
+      updatedAt: null,
+    },
+  };
+  const staleVm = toVuaviaWalletViewModel(staleSnapshot);
+  assert.equal(staleVm.hasData, true);
+  assert.equal(staleVm.isStale, true);
+  assert.equal(staleVm.statusLabel, 'Dữ liệu cũ');
+  assert.equal(staleVm.statusTone, 'warning');
+  assert.equal(staleVm.primaryAmountFormatted, '750.000');
 });

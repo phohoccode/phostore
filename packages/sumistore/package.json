@@ -16,7 +16,8 @@
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint src",
     "test": "vitest run --passWithNoTests",
-    "live:read-only": "tsx src/live-read-only.ts"
+    "live:read-only": "tsx src/live-read-only.ts",
+    "vuavia:read-only": "tsx src/vuavia/live-read-only.ts"
   },
   "dependencies": {
     "@sumistore/config": "workspace:*",

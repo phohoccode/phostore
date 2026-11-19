@@ -721,16 +721,47 @@ export function SupplierBadge({
 }: SupplierBadgeProps) {
   const normalizedId = (supplierId || '').toLowerCase().trim();
   const isCanboso = normalizedId === 'canboso';
-  const isSumistore = normalizedId === 'sumistore' || !normalizedId;
+  const isVuavia = normalizedId === 'vuavia';
+  const isSumistore = normalizedId === 'sumistore' || (!normalizedId && !isCanboso && !isVuavia);
 
-  const label = supplierTitle || supplierName || (isCanboso ? 'CanBoSo' : isSumistore ? 'SumiStore' : supplierId || 'Đối tác');
-  const tone: BadgeTone = isCanboso ? 'purple' : isSumistore ? 'info' : 'neutral';
+  const label =
+    supplierTitle ||
+    supplierName ||
+    (isCanboso ? 'CanBoSo' : isVuavia ? 'Vuavia' : isSumistore ? 'SumiStore' : supplierId || 'Đối tác');
+  const tone: BadgeTone = isCanboso ? 'purple' : isVuavia ? 'brand' : isSumistore ? 'info' : 'neutral';
   const title = `Nguồn hàng: ${label}`;
 
   return (
     <StatusBadge
       tone={tone}
       dot={showDot}
+      title={title}
+      className={className}
+    >
+      {label}
+    </StatusBadge>
+  );
+}
+
+export interface DeliveryTypeBadgeProps {
+  deliveryType?: 'AUTO' | 'MANUAL' | string | null;
+  className?: string;
+}
+
+export function DeliveryTypeBadge({
+  deliveryType,
+  className = '',
+}: DeliveryTypeBadgeProps) {
+  if (!deliveryType) return null;
+  const normalized = deliveryType.toUpperCase().trim();
+  const isAuto = normalized === 'AUTO';
+  const label = isAuto ? 'Giao tự động' : normalized === 'MANUAL' ? 'Giao thủ công' : deliveryType;
+  const tone: BadgeTone = isAuto ? 'success' : 'warning';
+  const title = `Hình thức giao hàng nguồn: ${deliveryType} (${label})`;
+
+  return (
+    <StatusBadge
+      tone={tone}
       title={title}
       className={className}
     >

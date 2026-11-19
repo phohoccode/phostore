@@ -25,13 +25,19 @@ export async function syncCatalogSuppliers(options: {
             503,
             supplierId === 'canboso'
               ? 'CANBOSO_NOT_CONFIGURED'
-              : 'SUPPLIER_CONFIG_OR_CONSENT_MISSING',
+              : supplierId === 'vuavia'
+                ? 'VUAVIA_NOT_CONFIGURED'
+                : 'SUPPLIER_CONFIG_OR_CONSENT_MISSING',
           );
         if (health?.refreshAvailableAt && Date.parse(health.refreshAvailableAt) > Date.now()) {
           throw new AdminApiError(
             '',
             429,
-            supplierId === 'canboso' ? 'CANBOSO_REFRESH_COOLDOWN' : 'SYNC_COOLDOWN',
+            supplierId === 'canboso'
+              ? 'CANBOSO_REFRESH_COOLDOWN'
+              : supplierId === 'vuavia'
+                ? 'VUAVIA_REFRESH_COOLDOWN'
+                : 'SYNC_COOLDOWN',
           );
         }
         const result = await options.provider.syncCatalogSupplier(supplierId, {
@@ -53,7 +59,10 @@ export async function syncCatalogSuppliers(options: {
           throw new AdminApiError(
             '',
             422,
-            result.snapshot.error_code ?? 'CANBOSO_SNAPSHOT_NOT_AVAILABLE',
+            result.snapshot.error_code ??
+              (supplierId === 'vuavia'
+                ? 'VUAVIA_SNAPSHOT_NOT_AVAILABLE'
+                : 'CANBOSO_SNAPSHOT_NOT_AVAILABLE'),
           );
         }
         return { supplierId, ok: true as const };

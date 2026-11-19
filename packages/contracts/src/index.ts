@@ -61,3 +61,4 @@ export * from './discounts.js';
 export * from './bot-content.js';
 export * from './bot-ui.js';
 export * from './supplier-wallet.js';
+export * from './vuavia.js';

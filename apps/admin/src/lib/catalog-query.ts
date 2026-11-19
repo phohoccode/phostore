@@ -1,4 +1,4 @@
-export type SupplierFilter = 'ALL' | 'sumistore' | 'canboso';
+export type SupplierFilter = 'ALL' | 'sumistore' | 'canboso' | 'vuavia';
 export type FilterTab =
   'ALL' | 'ACTIVE' | 'DISABLED' | 'IN_STOCK' | 'OUT_OF_STOCK' | 'UNPRICED' | 'ATTENTION';
 export type SortField = 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
@@ -32,9 +32,9 @@ export function parseCatalogQuery(query: string): CatalogQueryState {
   const status = p.get('status') ?? '';
   const sort = p.get('sort') ?? '';
   return {
-    supplier: supplier === 'sumistore' || supplier === 'canboso' ? supplier : 'ALL',
+    supplier: supplier === 'sumistore' || supplier === 'canboso' || supplier === 'vuavia' ? supplier : 'ALL',
     search: (p.get('search') ?? '').slice(0, 200),
-    category: supplier === 'canboso' ? 'ALL' : p.get('category') || 'ALL',
+    category: supplier === 'canboso' || supplier === 'vuavia' ? 'ALL' : p.get('category') || 'ALL',
     status: ['ACTIVE', 'DISABLED', 'IN_STOCK', 'OUT_OF_STOCK', 'UNPRICED', 'ATTENTION'].includes(
       status,
     )

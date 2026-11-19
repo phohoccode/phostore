@@ -46,6 +46,14 @@ import type {
   AdminDiscountCode,
   DiscountListQuery,
   DiscountPage,
+  VuaviaStatus,
+  VuaviaReadSnapshot,
+  VuaviaPage,
+  VuaviaProductMetadata,
+  VuaviaOrderMetadata,
+  VuaviaProductsQuery,
+  VuaviaReconciliation,
+  VuaviaBindReference,
 } from '@sumistore/contracts';
 
 import type { AdminOverview } from '@/types/dashboard-view';
@@ -132,7 +140,7 @@ export interface AdminDataProvider {
       categoryId?: string;
       status?: string;
       sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
-      supplierId?: 'sumistore' | 'canboso';
+      supplierId?: 'sumistore' | 'canboso' | 'vuavia';
     },
     options?: RequestOptions,
   ): Promise<CatalogProductPage>;
@@ -160,6 +168,7 @@ export interface AdminDataProvider {
     supplierId: CatalogSupplierId,
     enabled: boolean,
     options?: RequestOptions,
+    approval?: import('@sumistore/contracts').VuaviaSalesApproval,
   ): Promise<import('@sumistore/contracts').SupplierSalesControlDto>;
   getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto>;
   updateCatalogProduct(
@@ -194,6 +203,30 @@ export interface AdminDataProvider {
     endpoint: 'products' | 'balance' | 'orders',
     options?: RequestOptions,
   ): Promise<import('@sumistore/contracts').CanbosoReadResponse>;
+  getVuaviaStatus(options?: RequestOptions): Promise<VuaviaStatus>;
+  getVuaviaBalance(options?: RequestOptions): Promise<{ snapshot: VuaviaReadSnapshot }>;
+  getVuaviaProducts(
+    query?: VuaviaProductsQuery,
+    options?: RequestOptions,
+  ): Promise<VuaviaPage<VuaviaProductMetadata>>;
+  getVuaviaOrders(
+    query?: { page?: number; size?: number },
+    options?: RequestOptions,
+  ): Promise<VuaviaPage<VuaviaOrderMetadata>>;
+  getVuaviaOrder(id: number, options?: RequestOptions): Promise<VuaviaOrderMetadata>;
+  getVuaviaReconciliation(
+    query?: { page?: number; size?: number },
+    options?: RequestOptions,
+  ): Promise<VuaviaReconciliation[]>;
+  refreshVuavia(
+    endpoint: 'products' | 'balance' | 'orders',
+    options?: RequestOptions,
+  ): Promise<{ snapshot: VuaviaReadSnapshot }>;
+  bindVuaviaReference(
+    orderId: string,
+    input: VuaviaBindReference,
+    options?: RequestOptions,
+  ): Promise<{ orderId: string; supplierOrderId: string; supplierPosts: 0 }>;
   getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto>;
   getCatalogSyncRuns(options?: RequestOptions): Promise<CatalogSyncRunDto[]>;
   triggerCatalogSync(
@@ -411,7 +444,7 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       categoryId?: string;
       status?: string;
       sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
-      supplierId?: 'sumistore' | 'canboso';
+      supplierId?: 'sumistore' | 'canboso' | 'vuavia';
     },
     options?: RequestOptions,
   ): Promise<CatalogProductPage> {
@@ -487,12 +520,13 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     supplierId: CatalogSupplierId,
     enabled: boolean,
     options?: RequestOptions,
+    approval?: import('@sumistore/contracts').VuaviaSalesApproval,
   ): Promise<import('@sumistore/contracts').SupplierSalesControlDto> {
     return this.client.request(`catalog/suppliers/${encodeURIComponent(supplierId)}/sales`, {
       method: 'POST',
-      body: JSON.stringify({ action: enabled ? 'enable' : 'disable' }),
+      body: JSON.stringify({ action: enabled ? 'enable' : 'disable', ...(approval ? {approval} : {}) }),
       signal: options?.signal,
-    });
+    }, supplierId === 'vuavia' ? 150_000 : undefined);
   }
 
   async getCatalogProduct(id: string, options?: RequestOptions): Promise<CatalogProductDto> {
@@ -628,6 +662,92 @@ export class LiveAdminDataProvider implements AdminDataProvider {
     if (endpoint === 'balance' && !isCanbosoWalletResponse(response))
       throw errorFromResponse({ code: 'MALFORMED_RESPONSE' }, 502);
     return response;
+  }
+
+  async getVuaviaStatus(options?: RequestOptions): Promise<VuaviaStatus> {
+    return this.client.request<VuaviaStatus>('suppliers/vuavia/status', {
+      signal: options?.signal,
+    });
+  }
+
+  async getVuaviaBalance(options?: RequestOptions): Promise<{ snapshot: VuaviaReadSnapshot }> {
+    return this.client.request<{ snapshot: VuaviaReadSnapshot }>('suppliers/vuavia/balance', {
+      signal: options?.signal,
+    });
+  }
+
+  async getVuaviaProducts(
+    query?: VuaviaProductsQuery,
+    options?: RequestOptions,
+  ): Promise<VuaviaPage<VuaviaProductMetadata>> {
+    const sp = new URLSearchParams();
+    if (query?.page !== undefined) sp.set('page', String(query.page));
+    if (query?.size !== undefined) sp.set('size', String(query.size));
+    if (query?.q) sp.set('q', query.q);
+    if (query?.categoryId !== undefined) sp.set('categoryId', String(query.categoryId));
+    if (query?.sort) sp.set('sort', query.sort);
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.client.request<VuaviaPage<VuaviaProductMetadata>>(`suppliers/vuavia/products${qs}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async getVuaviaOrders(
+    query?: { page?: number; size?: number },
+    options?: RequestOptions,
+  ): Promise<VuaviaPage<VuaviaOrderMetadata>> {
+    const sp = new URLSearchParams();
+    if (query?.page !== undefined) sp.set('page', String(query.page));
+    if (query?.size !== undefined) sp.set('size', String(query.size));
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.client.request<VuaviaPage<VuaviaOrderMetadata>>(`suppliers/vuavia/orders${qs}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async getVuaviaOrder(id: number, options?: RequestOptions): Promise<VuaviaOrderMetadata> {
+    return this.client.request<VuaviaOrderMetadata>(`suppliers/vuavia/orders/${id}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async getVuaviaReconciliation(
+    query?: { page?: number; size?: number },
+    options?: RequestOptions,
+  ): Promise<VuaviaReconciliation[]> {
+    const sp = new URLSearchParams();
+    if (query?.page !== undefined) sp.set('page', String(query.page));
+    if (query?.size !== undefined) sp.set('size', String(query.size));
+    const qs = sp.toString() ? `?${sp.toString()}` : '';
+    return this.client.request<VuaviaReconciliation[]>(`suppliers/vuavia/reconciliation${qs}`, {
+      signal: options?.signal,
+    });
+  }
+
+  async refreshVuavia(
+    endpoint: 'products' | 'balance' | 'orders',
+    options?: RequestOptions,
+  ): Promise<{ snapshot: VuaviaReadSnapshot }> {
+    return this.client.request<{ snapshot: VuaviaReadSnapshot }>('suppliers/vuavia/refresh', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint }),
+      signal: options?.signal,
+    });
+  }
+
+  async bindVuaviaReference(
+    orderId: string,
+    input: VuaviaBindReference,
+    options?: RequestOptions,
+  ): Promise<{ orderId: string; supplierOrderId: string; supplierPosts: 0 }> {
+    return this.client.request<{ orderId: string; supplierOrderId: string; supplierPosts: 0 }>(
+      `suppliers/vuavia/reconciliation/${orderId}/reference`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+        signal: options?.signal,
+      },
+    );
   }
 
   async getCatalogSyncRun(id: string, options?: RequestOptions): Promise<CatalogSyncRunDto> {

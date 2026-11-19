@@ -23,7 +23,7 @@ import {
 import { AdminProduct } from '@/types/dashboard-view';
 import { useAdminDataProvider } from '@/lib/auth-context';
 import { formatCurrencyVnd, formatDateTimeVi } from '@/lib/formatters';
-import { SupplierStockBadge, SupplierBadge, ProductTypeBadge } from './StatusBadge';
+import { SupplierStockBadge, SupplierBadge, ProductTypeBadge, DeliveryTypeBadge } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
 import { Portal } from './Portal';
 import { useScrollLock } from '@/lib/scroll-lock';
@@ -241,7 +241,11 @@ export function ProductPriceDrawer({
                         <Lock className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                         Giá vốn nhập từ{' '}
                         {product.supplier?.title ||
-                          (product.supplierId === 'canboso' ? 'CanBoSo' : 'SumiStore')}
+                          (product.supplierId === 'vuavia'
+                            ? 'Vuavia'
+                            : product.supplierId === 'canboso'
+                              ? 'CanBoSo'
+                              : 'SumiStore')}
                         :
                       </span>
                       <span className="font-bold text-slate-900 dark:text-slate-100">
@@ -323,6 +327,16 @@ export function ProductPriceDrawer({
                           {product.supplier?.externalId || '—'}
                         </span>
                       </div>
+                      {product.deliveryType && (
+                        <div className="col-span-2 pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                          <span className="text-slate-400 dark:text-slate-500 text-[11px] block">
+                            Hình thức giao nguồn:
+                          </span>
+                          <div className="mt-0.5">
+                            <DeliveryTypeBadge deliveryType={product.deliveryType} />
+                          </div>
+                        </div>
+                      )}
                     </div>
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
                       <span className="text-slate-400 dark:text-slate-500 text-[11px] block mb-1">
@@ -349,7 +363,9 @@ export function ProductPriceDrawer({
                           !product.purchaseRequirements?.slotMonths &&
                           !product.purchaseRequirements?.customerAccounts && (
                             <span className="text-[11px] text-slate-500 dark:text-slate-400 italic">
-                              Không yêu cầu thông tin phụ (Giao hàng tự động)
+                              {product.supplierId === 'vuavia'
+                                ? 'Sản phẩm tiêu chuẩn, không yêu cầu thông tin phụ trợ'
+                                : 'Không yêu cầu thông tin phụ (Giao hàng tự động)'}
                             </span>
                           )}
                       </div>

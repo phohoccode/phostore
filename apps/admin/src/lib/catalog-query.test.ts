@@ -32,3 +32,16 @@ test('catalog query rejects invalid values and keeps supplier changes category-s
   assert.equal(state.limit, 25);
   assert.equal(state.category, 'cat-1');
 });
+
+test('catalog query parses vuavia supplier filter correctly', () => {
+  const state = parseCatalogQuery('?supplier=vuavia&search=via&status=ACTIVE&page=2');
+  assert.equal(state.supplier, 'vuavia');
+  assert.equal(state.search, 'via');
+  assert.equal(state.category, 'ALL');
+  assert.equal(state.status, 'ACTIVE');
+  assert.equal(state.page, 2);
+  assert.equal(
+    serializeCatalogQuery(state),
+    'supplier=vuavia&search=via&status=ACTIVE&page=2',
+  );
+});

@@ -1,9 +1,10 @@
 import type { Pool, PoolClient } from 'pg';
-import type { SupplierSalesControlDto } from '@sumistore/contracts';
+import type { SupplierSalesControlDto, VuaviaSalesApproval } from '@sumistore/contracts';
 import { CatalogError } from './sync-types.js';
 import { CanbosoSalesControl } from './canboso-sales-control.js';
+import { VuaviaSalesControl } from './vuavia-sales-control.js';
 
-export type ManagedSupplierId = 'sumistore' | 'canboso';
+export type ManagedSupplierId = 'sumistore' | 'canboso' | 'vuavia';
 
 /** Shared operator switch for every supplier source. */
 export class SupplierSalesControl {
@@ -12,9 +13,11 @@ export class SupplierSalesControl {
     private readonly canboso: CanbosoSalesControl,
     private readonly runtimePurchaseEnabled: boolean,
     private readonly refreshSumistoreBalance?: () => Promise<number>,
+    private readonly vuavia?: VuaviaSalesControl,
   ) {}
 
   async status(supplierId: ManagedSupplierId): Promise<SupplierSalesControlDto> {
+    if (supplierId === 'vuavia') return this.vuaviaControl().status();
     if (supplierId === 'canboso') return this.canboso.status();
     const client = await this.pool.connect();
     try {
@@ -38,7 +41,12 @@ export class SupplierSalesControl {
     }
   }
 
-  async enable(supplierId: ManagedSupplierId, actor: string): Promise<SupplierSalesControlDto> {
+  async enable(
+    supplierId: ManagedSupplierId,
+    actor: string,
+    approval?: VuaviaSalesApproval,
+  ): Promise<SupplierSalesControlDto> {
+    if (supplierId === 'vuavia') return this.vuaviaControl().enable(actor, approval);
     if (supplierId === 'canboso') return this.canboso.enable(actor);
     if (!this.runtimePurchaseEnabled)
       throw new CatalogError('SUMISTORE_PURCHASE_RUNTIME_DISABLED', 409);
@@ -84,6 +92,7 @@ export class SupplierSalesControl {
   }
 
   async disable(supplierId: ManagedSupplierId, actor: string): Promise<SupplierSalesControlDto> {
+    if (supplierId === 'vuavia') return this.vuaviaControl().disable(actor);
     if (supplierId === 'canboso') return this.canboso.disable(actor);
     const client = await this.pool.connect();
     try {
@@ -111,6 +120,10 @@ export class SupplierSalesControl {
     return this.status('sumistore');
   }
 
+  private vuaviaControl() {
+    if (!this.vuavia) throw new CatalogError('SUPPLIER_SALES_CONTROL_UNAVAILABLE', 503);
+    return this.vuavia;
+  }
   private async countSumistoreOffers(client: PoolClient) {
     const row = (
       await client.query(

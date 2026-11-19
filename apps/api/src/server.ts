@@ -18,7 +18,7 @@ import type { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import type { AdminReadRepository } from './admin-read-model.js';
 import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
 import type { OrderResolutionService } from './order-resolution.js';
-import type { CanbosoReadService } from '@sumistore/catalog';
+import type { CanbosoReadService, VuaviaReadService } from '@sumistore/catalog';
 import { registerHealthRoutes } from './health-routes.js';
 import { registerAdminRoutes } from './admin-routes.js';
 import { registerCustomerRoutes } from './customer-routes.js';
@@ -65,6 +65,7 @@ export type ApiOptions = {
   databasePool?: Pick<Pool, 'query' | 'connect'>;
   customerDashboard?: CustomerDashboard;
   canbosoRead?: CanbosoReadService;
+  vuaviaRead?: VuaviaReadService;
   announcements?: AnnouncementService;
   discounts?: DiscountService;
 };
@@ -73,6 +74,8 @@ export const LOG_REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',
   'req.headers["x-partner-api-key"]',
+  'req.headers["x-api-key"]',
+  'deliveredItems',
   'req.headers["x-telegram-bot-api-secret-token"]',
   'body',
   'req.body',

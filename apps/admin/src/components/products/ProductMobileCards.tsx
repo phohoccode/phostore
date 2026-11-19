@@ -9,6 +9,7 @@ import {
   SupplierStockBadge,
   SupplierBadge,
   ProductTypeBadge,
+  DeliveryTypeBadge,
 } from '@/components/StatusBadge';
 import { TablePagination } from '@/components/TablePagination';
 import { formatCurrencyVnd } from '@/lib/formatters';
@@ -55,6 +56,7 @@ export function ProductMobileCards({
                     supplierTitle={product.supplier?.title}
                   />
                   {product.productType && <ProductTypeBadge productType={product.productType} />}
+                  {product.deliveryType && <DeliveryTypeBadge deliveryType={product.deliveryType} />}
                 </div>
                 <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug break-all">
                   {product.title}

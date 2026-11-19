@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react';
 import { FilterChip } from '@/components/StatusBadge';
-import type { FilterTab, SortField } from '@/lib/catalog-query';
+import type { FilterTab, SortField, SupplierFilter } from '@/lib/catalog-query';
 import type { BadgeTone } from '@/components/Badge';
 
 import type { ProductFiltersProps } from './types';
@@ -85,12 +85,13 @@ export function ProductFilters(props: ProductFiltersProps) {
           <select
             aria-label="Nguồn hàng"
             value={supplierFilter}
-            onChange={(e) => onSupplierChange(e.target.value as 'ALL' | 'sumistore' | 'canboso')}
+            onChange={(e) => onSupplierChange(e.target.value as SupplierFilter)}
             className="min-w-0 flex-1 sm:flex-none max-w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 cursor-pointer transition-colors"
           >
             <option value="ALL">Tất cả nguồn hàng</option>
             <option value="sumistore">SumiStore</option>
             <option value="canboso">CanBoSo</option>
+            <option value="vuavia">Vuavia</option>
           </select>
         </div>
 
