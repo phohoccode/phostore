@@ -635,19 +635,19 @@ export const CHANNEL_META: Record<AdminChannel, { label: string; shortLabel: str
     label: 'Website',
     shortLabel: 'Website',
     tone: 'success',
-    title: 'Kênh Website (payOS VietQR)',
+    title: 'Website',
   },
   TELEGRAM_QR: {
     label: 'Telegram Bot',
     shortLabel: 'Telegram QR',
     tone: 'info',
-    title: 'Kênh Telegram Bot (payOS VietQR)',
+    title: 'Telegram Bot',
   },
   TELEGRAM_STARS: {
     label: 'Telegram Stars',
     shortLabel: 'Stars',
     tone: 'warning',
-    title: 'Kênh Telegram Stars',
+    title: 'Telegram Stars',
   },
   UNKNOWN: {
     label: 'Chưa xác định',
