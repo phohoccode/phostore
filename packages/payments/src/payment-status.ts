@@ -41,7 +41,7 @@ export async function status(
 }
 
 export async function websiteStatus(repo: PaymentRepository, token: string): Promise<PaymentView> {
-  if (!repo.publicWebsiteCheckoutEnabled)
+  if (!repo.publicWebsitePaymentEnabled)
     throw new PaymentError('WEBSITE_CHECKOUT_UNAVAILABLE', 503);
   if (!/^[A-Za-z0-9_-]{24}$/.test(token)) throw new PaymentError('PAYMENT_NOT_FOUND', 404);
   await expireDue(repo);
@@ -65,7 +65,7 @@ export async function websiteStatusForCustomerOrder(
   publicCode: string,
   customerId: string,
 ): Promise<PaymentView> {
-  if (!repo.publicWebsiteCheckoutEnabled)
+  if (!repo.publicWebsitePaymentEnabled)
     throw new PaymentError('WEBSITE_CHECKOUT_UNAVAILABLE', 503);
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(publicCode) || !/^[0-9a-f-]{36}$/i.test(customerId))
     throw new PaymentError('PAYMENT_NOT_FOUND', 404);

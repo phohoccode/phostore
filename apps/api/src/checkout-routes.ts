@@ -92,7 +92,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
     }
   });
   app.get('/checkout/:token', async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!options.payments?.publicWebsiteCheckoutEnabled)
+    if (!options.payments?.publicWebsitePaymentEnabled)
       return reply.code(503).send({ error: 'website_checkout_unavailable', requestId: request.id });
     const parsed = z
       .object({ token: z.string().regex(/^[A-Za-z0-9_-]{24}$/) })

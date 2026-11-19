@@ -61,9 +61,11 @@ export function CheckoutView() {
   const couponCode = React.useRef<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const couponToastId = React.useRef<string | null>(null);
+  const submitToastId = React.useRef<string | null>(null);
 
   useEffect(() => () => {
     if (couponToastId.current) notifications.dismiss(couponToastId.current);
+    if (submitToastId.current) notifications.dismiss(submitToastId.current);
   }, [notifications]);
 
   const [submitState, setSubmitState] = useState<CheckoutSubmitState>('idle');
@@ -276,6 +278,7 @@ export function CheckoutView() {
 
     const targetItem = checkoutItem;
     setSubmitState('creating');
+    if (submitToastId.current) notifications.dismiss(submitToastId.current);
     setSubmitError(null);
     setSubmitErrorCode(null);
 
@@ -321,6 +324,14 @@ export function CheckoutView() {
       const formatted = formatCheckoutError(err);
       setSubmitError(formatted.message);
       setSubmitErrorCode(formatted.code || null);
+      submitToastId.current = notifications.notify({
+        kind: 'error',
+        title:
+          formatted.code === 'SALES_MAINTENANCE'
+            ? 'Cửa hàng tạm dừng nhận đơn'
+            : 'Không thể tạo thanh toán',
+        description: formatted.message,
+      });
       setSubmitState('idle');
       submitLock.current = false;
       if (formatted.code === 'QUOTE_CHANGED' || (formatted.code && formatted.code.startsWith('DISCOUNT_')))
@@ -836,7 +847,11 @@ export function CheckoutView() {
               <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-                  <span>Không thể tạo cổng thanh toán</span>
+                  <span>
+                    {submitErrorCode === 'SALES_MAINTENANCE'
+                      ? 'Cửa hàng tạm dừng nhận đơn'
+                      : 'Không thể tạo cổng thanh toán'}
+                  </span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-rose-700">{submitError}</p>
               </div>

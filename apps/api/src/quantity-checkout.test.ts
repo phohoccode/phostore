@@ -184,6 +184,58 @@ test('website quantity checkout uses the existing signed payOS adapter, immutabl
         /PRIVATE_SUPPLIER|checksum|apiKey|supplierProduct|owner_telegram/,
       );
     }
+    // Pausing new purchases must not strand an existing website payment.
+    const purchasesPaused = new PaymentEngine(
+      db.pool,
+      new LiveQrPayosAdapter(sdk, { timeoutMs: 1000, maxRetries: 0 }),
+      {
+        enabled: true,
+        mode: 'LIVE',
+        channel: 'WEBSITE',
+        purchaseRuntimeEnabled: false,
+        testMode: false,
+        botTestMode: false,
+        testUserIds: [],
+        returnUrl: 'https://shop.example/payment/return',
+        cancelUrl: 'https://shop.example/payment/cancel',
+        customer,
+        now: () => now,
+      },
+    );
+    const existingView = views[0]!;
+    const existingOwner = checkoutOwners.get('website-quantity-1')!;
+    assert.equal((await purchasesPaused.websiteStatus(existingView.token)).status, 'PENDING');
+    assert.equal(
+      (await purchasesPaused.websiteStatusForCustomer(existingView.token, existingOwner)).token,
+      existingView.token,
+    );
+    assert.equal(
+      (await purchasesPaused.websiteStatusForCustomerOrder(existingView.publicCode, existingOwner)).token,
+      existingView.token,
+    );
+    await assert.rejects(
+      purchasesPaused.websiteStatusForCustomer(existingView.token, websiteOwner),
+      /PAYMENT_NOT_FOUND/,
+    );
+    const pausedApp = createApi({
+      logger: pino({ level: 'silent' }),
+      payments: purchasesPaused,
+      verifyCustomer: async () => ({ customerId: existingOwner, subject: 'paused-purchases', email: null }),
+    });
+    try {
+      assert.equal((await pausedApp.inject({ url: `/checkout/${existingView.token}` })).statusCode, 200);
+      assert.equal((await pausedApp.inject({
+        method: 'POST', url: '/checkout/quote',
+        payload: { items: [{ productId: shop, quantity: 1 }] },
+      })).statusCode, 503);
+      assert.equal((await pausedApp.inject({
+        method: 'POST', url: '/checkout',
+        payload: { productId: shop, idempotencyKey: 'paused-new-checkout', quantity: 1 },
+      })).statusCode, 503);
+      assert.equal(requests.length, 5, 'read-only status must not create payment links');
+    } finally {
+      await pausedApp.close();
+    }
     const repeated = await Promise.all(
       Array.from({ length: 20 }, () => checkout('website-quantity-3', 3)),
     );

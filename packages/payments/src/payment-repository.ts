@@ -70,13 +70,13 @@ export class PaymentRepository {
     return this.mode();
   }
 
+  get publicWebsitePaymentEnabled() {
+    // Existing payments remain accessible when only new purchases are paused.
+    return this.enabled && this.mode() === 'LIVE' && this.channel() === 'WEBSITE';
+  }
+
   get publicWebsiteCheckoutEnabled() {
-    return (
-      this.enabled &&
-      this.options.purchaseRuntimeEnabled !== false &&
-      this.mode() === 'LIVE' &&
-      this.channel() === 'WEBSITE'
-    );
+    return this.publicWebsitePaymentEnabled && this.options.purchaseRuntimeEnabled !== false;
   }
 
   mode(): 'TEST' | 'LIVE' {

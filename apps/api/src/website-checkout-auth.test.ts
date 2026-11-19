@@ -13,6 +13,7 @@ test('website checkout fails closed when its customer verifier is not configured
     logger: pino({ level: 'silent' }),
     payments: {
       publicWebsiteCheckoutEnabled: true,
+      publicWebsitePaymentEnabled: true,
       checkout: async () => {
         called = true;
       },
@@ -56,6 +57,7 @@ test('website checkout routes require verified customer ownership and pass serve
   const payments = {
     enabled: true,
     publicWebsiteCheckoutEnabled: true,
+    publicWebsitePaymentEnabled: true,
     async websiteQuote(customerId: string) {
       calls.push({ operation: 'quote', customerId });
       return {

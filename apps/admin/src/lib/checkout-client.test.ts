@@ -217,6 +217,32 @@ test('createCheckout posts single SKU payload to /api/checkout', async () => {
   }
 });
 
+test('checkout preserves maintenance codes from string and object error responses', async () => {
+  const originalFetch = global.fetch;
+  try {
+    for (const error of ['SALES_MAINTENANCE', { code: 'SALES_MAINTENANCE' }]) {
+      global.fetch = async () => Response.json({ error, requestId: 'fixture-request' }, { status: 503 });
+      await assert.rejects(
+        createCheckout({ productId: 'prod-002', quantity: 1, idempotencyKey: 'maintenance-test' }),
+        (cause: unknown) => {
+          assert.ok(cause instanceof CheckoutApiError);
+          assert.equal(cause.code, 'SALES_MAINTENANCE');
+          assert.equal(cause.status, 503);
+          assert.equal(cause.message, 'Cửa hàng đang tạm dừng nhận đơn mới. Vui lòng thử lại sau.');
+          return true;
+        },
+      );
+    }
+    global.fetch = async () => Response.json({ error: {} }, { status: 503 });
+    await assert.rejects(
+      createCheckout({ productId: 'prod-002', quantity: 1, idempotencyKey: 'server-test' }),
+      { code: 'HTTP_503', message: 'Máy chủ thanh toán đang gặp sự cố. Vui lòng thử lại sau.' },
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('fetchCheckoutStatus fetches payment status by token', async () => {
   const originalFetch = global.fetch;
   let requestedUrl = '';

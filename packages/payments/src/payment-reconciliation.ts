@@ -189,7 +189,7 @@ export async function websiteStatusForCustomer(
   token: string,
   customerId: string,
 ): Promise<PaymentView> {
-  if (!repo.publicWebsiteCheckoutEnabled)
+  if (!repo.publicWebsitePaymentEnabled)
     throw new PaymentError('WEBSITE_CHECKOUT_UNAVAILABLE', 503);
   customerId = customerId.toLowerCase();
   if (!/^[A-Za-z0-9_-]{24}$/.test(token) || !/^[0-9a-f-]{36}$/i.test(customerId))

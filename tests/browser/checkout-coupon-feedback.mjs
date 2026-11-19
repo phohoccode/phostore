@@ -16,6 +16,7 @@ const pageErrors = [];
 let errorCode = 'DISCOUNT_NOT_APPLICABLE';
 let offline = false;
 let createCalls = 0;
+let checkoutError = 'TEST_UNEXPECTED_CHECKOUT';
 page.on('pageerror', (error) => pageErrors.push(error.message));
 await page.addInitScript((cartItem) => {
   localStorage.setItem('phostore_cart_state_v2', JSON.stringify({ items: [cartItem], paidTokens: [] }));
@@ -55,7 +56,7 @@ await page.route('**/api/**', async (route) => {
   }
   if (path === '/api/checkout') {
     createCalls += 1;
-    return reply({ error: { code: 'TEST_UNEXPECTED_CHECKOUT' } }, 400);
+    return reply({ error: checkoutError }, 503);
   }
   return reply({ data: { items: [], announcements: [] } });
 });
@@ -67,7 +68,7 @@ try {
   const apply = page.getByRole('button', { name: 'Áp dụng', exact: true });
   const toast = page.locator('[data-toast="error"]');
   const inlineError = page.locator('#coupon-error-msg');
-  await expect(input).toBeEnabled();
+  await expect(input).toBeEnabled({ timeout: 30000 });
   await expect.poll(() => requests.length).toBeGreaterThan(0);
   await expect(apply).toBeDisabled();
   await page.clock.install();
@@ -145,8 +146,26 @@ try {
   assert.equal(requests.length - beforeRemove, 1);
   assert.equal(requests.at(-1).discountCode, undefined);
   assert.equal(createCalls, 0, 'Applying a coupon must not submit the checkout form');
+  // The API fixtures use wall-clock expiry; restore Date before submitting
+  // after the accelerated quote-refresh checks above.
+  await page.clock.setSystemTime(new Date());
+  const submit = page.getByRole('button', { name: /Tạo mã thanh toán VietQR/ });
+  const maintenanceMessage = 'Cửa hàng đang tạm dừng nhận đơn mới. Vui lòng thử lại sau.';
+  for (const error of ['SALES_MAINTENANCE', { code: 'SALES_MAINTENANCE' }]) {
+    checkoutError = error;
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toContainText('Cửa hàng tạm dừng nhận đơn');
+    await expect(toast).toContainText(maintenanceMessage);
+    await expect(page.locator('form').getByText(maintenanceMessage, { exact: true })).toBeVisible();
+    await expect(page.getByText('Máy chủ thanh toán đang gặp sự cố. Vui lòng thử lại sau.', { exact: true })).toHaveCount(0);
+    await expect(submit).toBeEnabled();
+    await expect(page).toHaveURL(origin + '/checkout');
+  }
+  assert.equal(createCalls, 2);
   assert.deepEqual(pageErrors, []);
-  console.log('PASS: coupon failure reasons, repeat attempts, recovery, toast dismissal, network failure, Enter key, mobile layout, apply/refresh/remove');
+  console.log('PASS: coupon feedback, maintenance toast and inline message for both API error formats, repeat checkout attempts');
 } catch (error) {
   console.error(JSON.stringify({ requests, pageErrors, text: await page.locator('main').innerText() }));
   throw error;

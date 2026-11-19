@@ -48,6 +48,9 @@ export class PaymentEngine {
   get publicWebsiteCheckoutEnabled() {
     return this.repository.publicWebsiteCheckoutEnabled;
   }
+  get publicWebsitePaymentEnabled() {
+    return this.repository.publicWebsitePaymentEnabled;
+  }
   checkout(
     productToken: string,
     user: string,

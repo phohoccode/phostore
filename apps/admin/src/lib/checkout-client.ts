@@ -124,12 +124,15 @@ async function requestCheckout<T>(
 
   const json = (await response.json().catch(() => null)) as {
     data?: T;
-    error?: { code?: string; message?: string };
+    error?: string | { code?: string; message?: string };
   } | null;
 
   if (!response.ok || !json || json.error) {
-    const code = json?.error?.code || `HTTP_${response.status}`;
-    const message = json?.error?.message || getCheckoutErrorMessage(code, response.status);
+    const apiError = json?.error;
+    const code = (typeof apiError === 'string' ? apiError : apiError?.code) || `HTTP_${response.status}`;
+    const message =
+      (typeof apiError === 'object' ? apiError?.message : undefined) ||
+      getCheckoutErrorMessage(code, response.status);
     throw new CheckoutApiError(code, response.status, message);
   }
 
@@ -236,6 +239,10 @@ export async function fetchPublicPromotions(
  */
 export function getCheckoutErrorMessage(code: string, status?: number): string {
   switch (code) {
+    case 'SALES_MAINTENANCE':
+      return 'Cửa hàng đang tạm dừng nhận đơn mới. Vui lòng thử lại sau.';
+    case 'PURCHASE_RUNTIME_DISABLED':
+      return 'Cửa hàng đang tạm dừng nhập hàng và tạo đơn mới. Bạn vẫn có thể kiểm tra đơn đã tạo.';
     case 'CUSTOMER_AUTH_REQUIRED':
       return 'Vui lòng đăng nhập tài khoản để tiếp tục thanh toán.';
     case 'CUSTOMER_PERMISSION_DENIED':

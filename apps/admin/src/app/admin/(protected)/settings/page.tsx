@@ -151,14 +151,26 @@ export default function SettingsPage() {
     setPurchaseEnabled(next.purchaseEnabled);
     setBotPollingEnabled(next.botPollingEnabled);
     try {
-      const updated = await dataProvider.updateSettings(next);
+      const updated = await dataProvider.updateSettings({
+        salesMaintenance: next.salesMaintenance,
+        ...patch,
+      });
       setSettings(updated);
       setSalesMaintenance(Boolean(updated.values?.salesMaintenance));
       setCatalogInterval(updated.values?.catalogSyncIntervalSeconds ?? 0);
       setPaymentEnabled(updated.values?.paymentRuntimeMode !== 'disabled');
       setPurchaseEnabled(updated.values?.purchaseRuntimeMode !== 'disabled');
       setBotPollingEnabled(Boolean(updated.values?.botPollingEnabled));
-      notifications.success('settingsSave');
+      if (patch.paymentEnabled !== undefined || patch.purchaseEnabled !== undefined) {
+        notifications.warning(
+          'Đã lưu cấu hình, chờ áp dụng',
+          patch.purchaseEnabled !== undefined
+            ? 'Khởi động lại API, Bot và Worker để áp dụng cấu hình nhập hàng cho Telegram và website.'
+            : 'Khởi động lại API và Bot để áp dụng cấu hình thanh toán cho Telegram và website.',
+        );
+      } else {
+        notifications.success('settingsSave');
+      }
     } catch (err) {
       setSalesMaintenance(previous.salesMaintenance);
       setCatalogInterval(previous.catalogSyncIntervalSeconds);
@@ -231,7 +243,7 @@ export default function SettingsPage() {
       isSaving ||
       (!status.enabled && !status.runtimePurchaseEnabled);
     return (
-      <div className="flex items-center gap-3 shrink-0">
+      <div className="flex items-center justify-end gap-3 shrink-0">
         <span className="text-[11px] text-slate-500 dark:text-slate-400">
           {status
             ? status.enabled
@@ -278,7 +290,7 @@ export default function SettingsPage() {
           badge={
             activeTab === 'system' && flags ? (
               <StatusBadge tone={flags.salesMaintenance ? 'warning' : 'success'} dot>
-                {flags.salesMaintenance ? 'Đang bảo trì bán hàng' : 'Bán hàng hoạt động'}
+                {flags.salesMaintenance ? 'Đang tạm dừng nhận đơn' : 'Đang hoạt động'}
               </StatusBadge>
             ) : undefined
           }
@@ -346,57 +358,41 @@ export default function SettingsPage() {
               />
             )}
 
-            {/* Read-Only Operational Settings Display */}
+            {/* Saved operational settings and their application scope */}
             {!isLoading && !error && flags && (
               <div className="space-y-5">
                 {/* Notice */}
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-3">
                   <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">Cách áp dụng</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Các mục bên dưới đang dùng cấu hình hiện tại của cửa hàng. Bạn có thể bật hoặc
-                      tắt trực tiếp; nếu chưa từng chỉnh, hệ thống sẽ dùng thiết lập mặc định.
+                    <p className="font-semibold text-slate-800 dark:text-slate-200">
+                      Cấu hình đã lưu
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Thay đổi về Bot, thanh toán hoặc nhập hàng có thể cần khởi động lại dịch vụ để
-                      áp dụng đầy đủ.
+                      Các công tắc thể hiện thiết lập đã lưu, không xác nhận trạng thái dịch vụ đang
+                      chạy. Nếu chưa từng chỉnh, hệ thống dùng thiết lập mặc định.
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      Thanh toán áp dụng sau khi khởi động lại API và Bot; nhập hàng cần khởi động
+                      lại API, Bot và Worker. Phạm vi và thời điểm áp dụng được ghi ở từng mục.
                     </p>
                   </div>
                 </div>
 
                 {/* Core Feature Flags Grid */}
                 <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-                  {/* Sales Enabled */}
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Nhận đơn trên Telegram
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép khách xem sản phẩm, tạo đơn và thanh toán qua Telegram.
-                      </p>
-                    </div>
-                    {renderSettingSwitch(
-                      paymentEnabled,
-                      () => void persistSettings({ paymentEnabled: !paymentEnabled }),
-                      'Bật tắt nhận đơn trên Telegram',
-                      isSaving,
-                    )}
-                  </div>
-
                   {/* Sales Maintenance */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           Tạm dừng nhận đơn
                         </span>
+                        <StatusBadge tone="info">Bot + Website</StatusBadge>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Tạm thời không nhận đơn mới từ khách hàng.
+                        Áp dụng ngay cho đơn mới trên Telegram và website. Không hủy đơn đã tạo;
+                        khách vẫn xem được sản phẩm và tra cứu đơn cũ.
                       </p>
                     </div>
 
@@ -411,13 +407,16 @@ export default function SettingsPage() {
                   {/* Live Purchase Enabled */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           Nhập hàng khi có đơn
                         </span>
+                        <StatusBadge tone="info">Bot + Website</StatusBadge>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép hệ thống mua sản phẩm từ nhà cung cấp để giao cho khách.
+                        Cho phép mua hàng từ nhà cung cấp và tạo đơn mới. Khi tắt, đơn cũ vẫn tra
+                        cứu được; việc mua và giao hàng tự động tạm dừng sau khi khởi động lại API,
+                        Bot và Worker.
                       </p>
                     </div>
                     {renderSettingSwitch(
@@ -428,26 +427,33 @@ export default function SettingsPage() {
                     )}
                   </div>
 
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-0.5">
-                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                        Bán nguồn SumiStore
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Bán nguồn SumiStore
+                        </span>
+                        <StatusBadge tone="info">Bot + Website</StatusBadge>
+                      </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép bán các sản phẩm lấy từ SumiStore.
+                        Bật hoặc tắt nguồn SumiStore cho cả hai kênh. Áp dụng ở lần tải sản phẩm
+                        hoặc kiểm tra đặt hàng tiếp theo.
                       </p>
                     </div>
                     {renderSupplierSwitch('sumistore', 'SumiStore')}
                   </div>
 
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-0.5">
-                      <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                        Bán nguồn CanBoSo
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                          Bán nguồn CanBoSo
+                        </span>
+                        <StatusBadge tone="info">Bot + Website</StatusBadge>
+                      </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép bán các sản phẩm lấy từ CanBoSo; hệ thống sẽ kiểm tra điều kiện
-                        trước khi mở.
+                        Bật hoặc tắt nguồn CanBoSo cho cả hai kênh. Kiểm tra điều kiện trước khi mở;
+                        áp dụng ở lần tải sản phẩm hoặc kiểm tra đặt hàng tiếp theo.
                       </p>
                     </div>
                     {renderSupplierSwitch('canboso', 'CanBoSo')}
@@ -456,13 +462,15 @@ export default function SettingsPage() {
                   {/* payOS Live Enabled */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           Thanh toán trực tuyến
                         </span>
+                        <StatusBadge tone="info">Bot + Website</StatusBadge>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép khách thanh toán online cho đơn hàng.
+                        Điều khiển thanh toán payOS chung cho Telegram và website. Cấu hình đã lưu
+                        áp dụng sau khi khởi động lại API và Bot.
                       </p>
                     </div>
                     {renderSettingSwitch(
@@ -476,13 +484,16 @@ export default function SettingsPage() {
                   {/* Bot Polling */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                           Nhận tin nhắn Telegram
                         </span>
+                        <StatusBadge tone="info">Chỉ Bot Telegram</StatusBadge>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép Bot nhận và xử lý tin nhắn của khách.
+                        Cho phép Bot nhận tin nhắn và nút bấm của khách. Áp dụng ở vòng nhận tin
+                        tiếp theo; website không bị ảnh hưởng. Dịch vụ Bot phải được bật nhận tin
+                        trong cấu hình triển khai.
                       </p>
                     </div>
                     {renderSettingSwitch(
@@ -494,19 +505,22 @@ export default function SettingsPage() {
                   </div>
 
                   {/* Timing & Freshness Parameters */}
-                  <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
+                  <div className="p-4 sm:p-4.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          Tần suất cập nhật sản phẩm
+                          Tần suất cập nhật SumiStore
                         </span>
+                        <StatusBadge tone="info">Bot + Website</StatusBadge>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Bao lâu hệ thống cập nhật giá và số lượng còn lại từ nhà cung cấp.
+                        Lịch cập nhật giá và tồn kho SumiStore dùng chung cho hai kênh. Tự nhận thay
+                        đổi sau khoảng 10 giây. CanBoSo cập nhật riêng khoảng 60 giây/lần, kể cả khi
+                        tắt tự động SumiStore.
                       </p>
                     </div>
                     <select
-                      aria-label="Tần suất cập nhật sản phẩm"
+                      aria-label="Tần suất cập nhật SumiStore"
                       value={catalogInterval}
                       onChange={(event) =>
                         void persistSettings({
@@ -516,7 +530,7 @@ export default function SettingsPage() {
                       disabled={isSaving}
                       className="h-9 font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
                     >
-                      <option value={0}>Tắt tự động</option>
+                      <option value={0}>Tắt tự động SumiStore</option>
                       <option value={300}>Mỗi 5 phút</option>
                       <option value={600}>Mỗi 10 phút</option>
                       <option value={900}>Mỗi 15 phút</option>
