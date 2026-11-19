@@ -41,6 +41,35 @@ approval objects are forwarded intact; provider-specific approval validation and
 Owner activation gates remain enforced by the backend. Vuavia also retains its
 existing Owner and approval checks in the supplier BFF domain.
 
+### Read dispatch and new supplier metadata
+
+`admin-bff-read-handler.ts` only dispatches supplier, catalog, content, payment,
+fulfillment, order/customer and overview/settings read domains. Each domain owns its
+query allowlist. Unknown and duplicate query keys return `INVALID_QUERY` before
+upstream I/O. Session/header/path checks stay in `admin-bff-gateway.ts`; mutation
+Origin/CSRF/Owner rules are unchanged.
+
+`supplierAdminReadPath` in contracts is shared by the browser provider, BFF and
+server SDK. It permits only `GET suppliers/:id/{status,balance,products,orders,reconciliation}`
+and numeric `orders/:id` metadata reads. It cannot proxy arbitrary URLs, delivery
+endpoints, refresh or reconciliation mutations. New integrations must return curated
+Admin metadata without supplier credentials or delivery contents.
+
+A new source following these API paths and standard pagination (`page` 1–100,
+`limit` 1–100) needs no supplier-specific BFF dispatch. Vuavia's existing zero-based
+`page`/`size` and product filters are retained in a legacy contract profile. Different
+wire conventions require a contract profile or normalization at the API boundary.
+`LiveAdminDataProvider.getSupplierRead` returns `unknown`; callers must validate the
+source response schema before display. Existing typed source methods stay compatible.
+
+This is a transport extension, not automatic supplier onboarding: the API still owns
+registry membership, implemented endpoints, capability checks and response schemas.
+An unavailable read remains the API's error; BFF does not fabricate a response or
+fallback to another supplier. Existing SumiStore wallet/catalog paths remain valid.
+`admin-bff-read-contract.test.ts` exercises a fourth supplier through the real session
+gateway with a local HTTP fixture; existing badge and mutation gate tests cover the
+preserved auth/error behavior.
+
 ## Operational VND wallets
 
 `supplier-wallet.ts` normalizes each source before evaluating one common status and

@@ -1,7 +1,9 @@
 'use client';
 
-import { isCanbosoWalletResponse } from '@sumistore/contracts';
+import { isCanbosoWalletResponse, supplierAdminReadPath } from '@sumistore/contracts';
 import type {
+  SupplierAdminReadEndpoint,
+  SupplierAdminReadQuery,
   CatalogProductDto,
   CatalogProductImageDto,
   CatalogWalletDto,
@@ -192,6 +194,14 @@ export interface AdminDataProvider {
   ): Promise<CatalogProductImageDto>;
   getSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
   refreshSupplierWallet(options?: RequestOptions): Promise<CatalogWalletDto>;
+  /** Finite metadata reads for registered suppliers; response schemas remain domain-specific. */
+  getSupplierRead(
+    supplierId: CatalogSupplierId,
+    endpoint: SupplierAdminReadEndpoint,
+    query?: SupplierAdminReadQuery,
+    options?: RequestOptions,
+    orderId?: number,
+  ): Promise<unknown>;
   getCanbosoProducts(
     query?: { page?: number; limit?: number },
     options?: RequestOptions,
@@ -625,6 +635,26 @@ export class LiveAdminDataProvider implements AdminDataProvider {
       body: '{}',
       signal: options?.signal,
     });
+  }
+
+  async getSupplierRead(
+    supplierId: CatalogSupplierId,
+    endpoint: SupplierAdminReadEndpoint,
+    query: SupplierAdminReadQuery = {},
+    options?: RequestOptions,
+    orderId?: number,
+  ): Promise<unknown> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined) params.set(key, String(value));
+    const result = supplierAdminReadPath(
+      supplierId,
+      endpoint,
+      params,
+      orderId === undefined ? undefined : String(orderId),
+    );
+    if ('error' in result) throw errorFromResponse({ code: result.error }, result.status);
+    return this.client.request(result.path, { signal: options?.signal });
   }
 
   async getCanbosoProducts(

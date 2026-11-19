@@ -33,6 +33,7 @@ import type {
   CatalogSupplierHealth,
   CatalogSupplierSyncResult,
   CanbosoWalletResponse,
+  CanbosoReadResponse,
   FulfillmentDetail,
   FulfillmentHealth,
   FulfillmentMetrics,
@@ -49,7 +50,12 @@ import type {
   AnnouncementPatch,
   AnnouncementPage,
 } from '@sumistore/contracts';
-import { isSupplierId } from '@sumistore/contracts';
+import {
+  isSupplierId,
+  supplierAdminReadPath,
+  type SupplierAdminReadEndpoint,
+  type SupplierAdminReadQuery,
+} from '@sumistore/contracts';
 import {
   createPerformanceTrace,
   measurePerformancePhase,
@@ -567,8 +573,29 @@ export class AdminServerClient {
   async refreshWallet(): Promise<CatalogWalletDto> {
     return this.request('POST', '/admin/supplier/wallet/refresh', undefined, {}, 30000);
   }
-  async getCanbosoProducts(input: { page?: number; limit?: number } = {}): Promise<any> {
+  async getCanbosoProducts(
+    input: { page?: number; limit?: number } = {},
+  ): Promise<CanbosoReadResponse> {
     return this.get(`/admin/suppliers/canboso/products${queryString(input)}`);
+  }
+  /** Read metadata for any supplier implementing the finite shared read contract. */
+  async getSupplierRead<T = unknown>(
+    supplierId: CatalogSupplierId,
+    endpoint: SupplierAdminReadEndpoint,
+    input: SupplierAdminReadQuery = {},
+    orderId?: number,
+  ): Promise<T> {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(input))
+      if (value !== undefined) query.set(key, String(value));
+    const result = supplierAdminReadPath(
+      supplierId,
+      endpoint,
+      query,
+      orderId === undefined ? undefined : String(orderId),
+    );
+    if ('error' in result) throw new AdminServerApiError(result.error, result.status, null);
+    return this.get(`/admin/${result.path}`);
   }
   getVuaviaStatus(): Promise<VuaviaStatus> {
     return this.get('/admin/suppliers/vuavia/status');
@@ -615,7 +642,9 @@ export class AdminServerClient {
   async getCanbosoBalance(): Promise<CanbosoWalletResponse> {
     return this.get('/admin/suppliers/canboso/balance');
   }
-  async getCanbosoOrders(input: { page?: number; limit?: number } = {}): Promise<any> {
+  async getCanbosoOrders(
+    input: { page?: number; limit?: number } = {},
+  ): Promise<CanbosoReadResponse> {
     return this.get(`/admin/suppliers/canboso/orders${queryString(input)}`);
   }
   async refreshCanboso(endpoint: 'balance'): Promise<CanbosoWalletResponse>;

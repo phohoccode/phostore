@@ -1,6 +1,7 @@
+import type { CatalogProductStatus } from '@sumistore/contracts';
 import type { NextResponse } from 'next/server';
 import type { AdminBffContext } from './admin-bff-context';
-const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import { hasOnlyQueryKeys, uuidPattern } from './admin-bff-read-query';
 import { isSupplierId, type CatalogSupplierId } from '@sumistore/contracts';
 export async function dispatchCatalogRead(input: AdminBffContext): Promise<NextResponse | null> {
   const { request, path, key, requestId, client, errorResponse, successResponse } = input;
@@ -13,13 +14,8 @@ export async function dispatchCatalogRead(input: AdminBffContext): Promise<NextR
     'catalog/categories': ['supplierId'],
     'catalog/offers': ['supplierId', 'search', 'imported', 'page', 'limit'],
   };
-  const allowed = catalogQueryKeys[key] ?? (key.startsWith('catalog/suppliers/') ? [] : undefined);
-  if (
-    allowed &&
-    [...searchParams.keys()].some(
-      (name) => !allowed.includes(name) || searchParams.getAll(name).length !== 1,
-    )
-  )
+  const allowed = catalogQueryKeys[key] ?? [];
+  if (!hasOnlyQueryKeys(searchParams, allowed))
     return errorResponse(400, 'INVALID_QUERY', requestId);
   const supplierId = searchParams.get('supplierId');
   // Format only: backend registry remains authoritative for membership.
@@ -71,8 +67,10 @@ export async function dispatchCatalogRead(input: AdminBffContext): Promise<NextR
     const limit = searchParams.get('limit') ? Number(searchParams.get('limit')) : undefined;
     const search = searchParams.get('search') || undefined;
     const categoryId = searchParams.get('categoryId') || undefined;
-    const status = searchParams.get('status') as any;
-    const sort = searchParams.get('sort') as any;
+    const status = searchParams.get('status') as
+      CatalogProductStatus | 'IN_STOCK' | 'UNPRICED' | 'ATTENTION' | undefined;
+    const sort = searchParams.get('sort') as
+      'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc' | undefined;
     const supplierId = (searchParams.get('supplierId') || undefined) as
       CatalogSupplierId | undefined;
 
