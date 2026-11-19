@@ -1,17 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type {
-  CatalogWalletDto,
-  CanbosoWalletSnapshot,
-  VuaviaReadSnapshot,
-} from '@sumistore/contracts';
-import {
-  toSumiStoreWalletViewModel,
-  toCanbosoWalletViewModel,
-  toVuaviaWalletViewModel,
-  supplierWalletView,
-} from './supplier-wallet';
-import { formatCurrencyVnd } from './formatters';
+import type { CatalogWalletDto } from '@sumistore/contracts';
+import { toSumiStoreWalletViewModel } from './supplier-wallet';
 
 test('toSumiStoreWalletViewModel handles standard, zero and custom threshold correctly', () => {
   const normalDto: CatalogWalletDto = {
@@ -73,21 +63,4 @@ test('toSumiStoreWalletViewModel handles standard, zero and custom threshold cor
   assert.equal(staleVm.statusTone, 'warning');
   assert.notEqual(staleVm.primaryAmountFormatted, null);
   assert.ok(staleVm.errorMessage);
-});
-
-test('supplierWalletView legacy projection maintains contract compatibility', () => {
-  const dto: CatalogWalletDto = {
-    configured: true,
-    supplierBalanceVnd: 150000,
-    supplierBalanceCheckedAt: '2026-11-16T10:00:00.000Z',
-    lowBalanceThresholdVnd: 100000,
-    isLowBalance: false,
-    freshness: 'FRESH',
-    lastErrorCode: null,
-    recentTransactions: [],
-  };
-  const legacy = supplierWalletView(dto);
-  assert.equal(legacy.supplierBalanceVnd, 150000);
-  assert.equal(legacy.lowBalanceThresholdVnd, 100000);
-  assert.equal(legacy.balanceFreshness, 'fresh');
 });

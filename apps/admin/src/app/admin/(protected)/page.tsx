@@ -69,6 +69,12 @@ export default function DashboardOverviewPage() {
       setIsLoading(true);
       setError(null);
       try {
+        const walletErrors: { sumi?: string; canboso?: string; vuavia?: string } = {};
+        const walletFailed = (source: keyof typeof walletErrors) => (error: unknown) => {
+          if (isAbortError(error)) throw error;
+          walletErrors[source] = friendlyError(error);
+          return null;
+        };
         const [
           overviewData,
           ordersPage,
@@ -87,9 +93,9 @@ export default function DashboardOverviewPage() {
           ]),
           dataProvider.getFulfillmentHealth({ signal }).catch(() => null),
           dataProvider.getCatalogProductStats({ signal }).catch(() => null),
-          dataProvider.getCanbosoBalance({ signal }).catch(() => null),
-          dataProvider.getSupplierWallet({ signal }).catch(() => null),
-          dataProvider.getVuaviaBalance({ signal }).catch(() => null),
+          dataProvider.getCanbosoBalance({ signal }).catch(walletFailed('canboso')),
+          dataProvider.getSupplierWallet({ signal }).catch(walletFailed('sumi')),
+          dataProvider.getVuaviaBalance({ signal }).catch(walletFailed('vuavia')),
         ]);
 
         if (signal?.aborted) return;
@@ -100,6 +106,7 @@ export default function DashboardOverviewPage() {
           sumi: sumiWalletRes,
           canboso: canbosoBalanceRes?.snapshot ?? null,
           vuavia: vuaviaBalanceRes?.snapshot ?? null,
+          errors: walletErrors,
         });
         const loadedWallets = [walletViews.sumi, walletViews.canboso, walletViews.vuavia];
         setSupplierWallets(loadedWallets);
@@ -259,10 +266,7 @@ export default function DashboardOverviewPage() {
               {/* Tầng 1: Sức khỏe Ví Đối tác */}
               {(() => {
                 const activeWallets = supplierWallets.filter((w) => w.configured);
-                const readyWallets = activeWallets.filter(
-                  (w) =>
-                    !w.threshold?.isBelowThreshold && !w.isPrimaryZero && w.statusTone !== 'danger',
-                );
+                const readyWallets = activeWallets.filter((w) => w.isReady);
                 const lowBalanceWallets = activeWallets.filter(
                   (w) => w.threshold?.isBelowThreshold || w.isPrimaryZero,
                 );
@@ -282,9 +286,11 @@ export default function DashboardOverviewPage() {
                   ? `${lowBalanceWallets.map((w) => w.supplierName).join(', ')} sắp hết tiền`
                   : hasError
                     ? `${errorWallets.map((w) => w.supplierName).join(', ')} lỗi kết nối`
-                    : overview.supplierBalanceCheckedAt
-                      ? `Cập nhật: ${formatShortDateTimeVi(overview.supplierBalanceCheckedAt)}`
-                      : 'Tất cả nguồn đủ hạn mức';
+                    : !allReady
+                      ? 'Có nguồn chưa cập nhật số dư'
+                      : overview.supplierBalanceCheckedAt
+                        ? `Cập nhật: ${formatShortDateTimeVi(overview.supplierBalanceCheckedAt)}`
+                        : 'Tất cả nguồn đủ hạn mức';
 
                 const kpiVariant = hasError
                   ? 'danger'

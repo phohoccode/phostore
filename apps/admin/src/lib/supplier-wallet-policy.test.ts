@@ -9,6 +9,7 @@ import {
   toSumiStoreWalletViewModel,
   toCanbosoWalletViewModel,
   toVuaviaWalletViewModel,
+  createSupplierWalletViewModel,
 } from './supplier-wallet';
 
 const at = '2026-11-20T01:00:00Z';
@@ -70,6 +71,12 @@ test('all three wallets share VND status, threshold boundary and stale/error pre
   for (const build of adapters) {
     assert.equal(build('50000').statusLabel, 'Sắp hết tiền');
     assert.equal(build('100000').statusLabel, 'Hoạt động');
+    assert.equal(build('100000').isReady, true);
+    assert.equal(build('100000', true).isReady, false);
+    assert.equal(build('100000', false, 'SUPPLIER_TIMEOUT').isReady, false);
+    assert.equal(build('100000', false, null, false).isReady, false);
+    assert.equal(build('0').isReady, false);
+    assert.equal(build('50000').isReady, false);
     assert.equal(build('0').statusLabel, 'Hết số dư');
     assert.equal(build('0', true).statusLabel, 'Dữ liệu cũ');
     const failed = build('50000', false, 'SUPPLIER_TIMEOUT');
@@ -80,12 +87,91 @@ test('all three wallets share VND status, threshold boundary and stale/error pre
     assert.equal(disabled.statusLabel, 'Chưa cấu hình');
     assert.equal(disabled.primaryAmountFormatted, null);
     assert.equal(disabled.hasData, false);
-    assert.deepEqual(build('50000').assets, []);
-    assert.equal(build('50000').usdRateInfo, null);
   }
 });
 
+test('missing or malformed freshness cannot become ready and invalid cooldowns stay unavailable', () => {
+  for (const fetchedAt of [null, '', 'PRIVATE_INVALID_TIMESTAMP']) {
+    for (const view of [
+      toCanbosoWalletViewModel({ ...canboso(), fetched_at: fetchedAt }),
+      toVuaviaWalletViewModel({ ...vuavia(), fetched_at: fetchedAt }),
+      toSumiStoreWalletViewModel({
+        supplierBalanceVnd: 50000,
+        supplierBalanceCheckedAt: fetchedAt,
+        lowBalanceThresholdVnd: 0,
+        freshness: 'FRESH',
+        isLowBalance: false,
+        lastErrorCode: null,
+        recentTransactions: [],
+      }),
+    ]) {
+      assert.equal(view.isReady, false);
+      assert.equal(view.statusLabel, 'Chưa cập nhật');
+      assert.equal(view.fetchedAtFormatted, null);
+    }
+  }
+  assert.equal(
+    toCanbosoWalletViewModel({ ...canboso(), refresh_available_at: 'invalid' }).refreshAvailableAt,
+    null,
+  );
+  for (const last_attempt_at of ['invalid', '+275760-09-13T00:00:00.000Z'])
+    assert.equal(
+      toVuaviaWalletViewModel({ ...vuavia(), last_attempt_at }).refreshAvailableAt,
+      null,
+    );
+  for (const data of [
+    null,
+    [],
+    '50000',
+    { balance: 50000 },
+    { money: [] },
+    { money: { currency: 'VND', amount: {} } },
+  ]) {
+    const view = toVuaviaWalletViewModel({ ...vuavia(), data });
+    assert.equal(view.hasData, false);
+    assert.equal(view.isReady, false);
+  }
+});
+
+test('a fourth supplier uses the same VND policy without adding branches to the model', () => {
+  const input = {
+    supplierId: 'fourth',
+    supplierName: 'Fourth',
+    configured: true,
+    amountVnd: '100000.0001',
+    thresholdVnd: 100000,
+    freshness: 'FRESH' as const,
+    pending: false,
+    errorCode: null,
+    errorKind: null,
+    fetchedAt: at,
+  };
+  const ready = createSupplierWalletViewModel(input);
+  assert.equal(ready.isReady, true);
+  assert.equal(ready.primaryAmountFormatted, '100.000,0001 ₫');
+  assert.equal('assets' in ready, false);
+  assert.equal('usdRateInfo' in ready, false);
+  const failed = createSupplierWalletViewModel({
+    ...input,
+    errorCode: 'FOURTH_TIMEOUT',
+    errorKind: 'failure',
+  });
+  assert.equal(failed.primaryAmountFormatted, ready.primaryAmountFormatted);
+  assert.equal(failed.statusLabel, 'Dữ liệu cũ');
+  assert.equal(failed.isReady, false);
+});
+
 test('USD/USDT never offset VND; unknown denominations stay unavailable; raw data stays intact', () => {
+  for (const currency of ['USD', 'USDT', 'UNVERIFIED']) {
+    for (const view of [
+      toCanbosoWalletViewModel(canboso('50000', currency)),
+      toVuaviaWalletViewModel(vuavia('50000', currency)),
+    ]) {
+      assert.equal(view.hasData, false);
+      assert.equal(view.primaryAmountFormatted, null);
+      assert.equal(view.isReady, false);
+    }
+  }
   const snapshot = canboso('9000', 'USD');
   const raw = {
     ...snapshot,
@@ -167,7 +253,7 @@ test('authentication, rate limit, unknown freshness and cooldown remain distinct
   );
   assert.equal(
     toVuaviaWalletViewModel({ ...vuavia(), fetched_at: null }).statusLabel,
-    'Chưa xác minh',
+    'Chưa cập nhật',
   );
   assert.equal(toVuaviaWalletViewModel(vuavia()).refreshAvailableAt, '2026-11-20T01:01:00.000Z');
   assert.equal(toVuaviaWalletViewModel(null).statusLabel, 'Đang kiểm tra...');

@@ -9,6 +9,7 @@ import type {
 } from '@sumistore/contracts';
 import { supplierWalletsVnd } from './supplier-wallet-vnd';
 import { SupplierWalletCard } from '../components/wallet/SupplierWalletCard';
+import { WalletBalanceCard } from '../components/WalletBalanceCard';
 
 const sumi: CatalogWalletDto = {
   configured: true,
@@ -59,6 +60,26 @@ test('all wallet cards share server threshold and display actual VND balance onl
     assert.doesNotMatch(html, /Tài sản|Ngưỡng|ngưỡng|USD|USDT|API v|Buyer API|Thử:/);
     assert.match(html, /Số dư khả dụng/);
   }
+});
+
+test('legacy wallet card delegates to the shared VND UI and retains last known zero on failure', () => {
+  const html = renderToStaticMarkup(
+    React.createElement(WalletBalanceCard, {
+      wallet: {
+        supplierBalanceVnd: null,
+        supplierBalanceCheckedAt: sumi.supplierBalanceCheckedAt,
+        lastKnownGoodBalanceVnd: 0,
+        lowBalanceThresholdVnd: 250000,
+        isLowBalance: null,
+        balanceFreshness: 'error',
+        recentTransactions: [],
+      },
+    }),
+  );
+  assert.match(html, /0 ₫/);
+  assert.match(html, /Dữ liệu cũ/);
+  assert.match(html, /Số dư khả dụng/);
+  assert.doesNotMatch(html, /Tài sản|Ngưỡng|ngưỡng|USD|USDT|Chưa xác minh/);
 });
 
 test('VND projection preserves zero, decimal precision and does not fabricate FX equivalents', () => {

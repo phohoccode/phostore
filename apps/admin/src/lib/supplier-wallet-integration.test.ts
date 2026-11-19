@@ -46,7 +46,6 @@ test('2. CanBoSo: handles missing snapshot without fabricating data or healthy b
   assert.equal(vm.statusLabel, 'Chưa có bản ghi');
   assert.equal(vm.statusTone, 'neutral');
   assert.notEqual(vm.statusTone, 'success');
-  assert.equal(vm.assets.length, 0);
   assert.equal(vm.threshold, null);
 });
 
@@ -70,8 +69,6 @@ test('3. CanBoSo: handles primary balance only without breakdown as valid comple
   assert.equal(vm.primaryAmountFormatted, '125,75 ₫');
   assert.equal(vm.statusLabel, 'Hoạt động');
   assert.equal(vm.statusTone, 'success');
-  assert.equal(vm.assets.length, 0); // No extra assets
-  assert.equal(vm.usdRateInfo, null); // No USD rate
 });
 
 test('4. Decimal string precision: preserves > 53-bit integers and 18 decimal places verbatim', () => {
@@ -92,7 +89,6 @@ test('4. Decimal string precision: preserves > 53-bit integers and 18 decimal pl
 
   const vm = toCanbosoWalletViewModel(extremeSnapshot);
   assert.equal(vm.primaryAmountFormatted, '9.007.199.254.740.993,123456789123456789 ₫');
-  assert.deepEqual(vm.assets, []);
 });
 
 test('5. CanBoSo: explicit VND balance determines operational state', () => {
@@ -115,7 +111,6 @@ test('5. CanBoSo: explicit VND balance determines operational state', () => {
   const vm = toCanbosoWalletViewModel(zeroPrimarySnapshot);
   assert.equal(vm.isPrimaryZero, false);
   assert.equal(vm.primaryAmountFormatted, '1.000.000 ₫');
-  assert.deepEqual(vm.assets, []);
 });
 
 test('6. Stale retention: failed refresh preserves last-known good snapshot and labels stale', () => {
