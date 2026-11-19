@@ -21,6 +21,8 @@ export function useNotifications() {
   const store = useStore();
   return useMemo(
     () => ({
+      notify: (content: Pick<Notification, 'kind' | 'title' | 'description'>) =>
+        store.push(content),
       pending: (action: AdminActionKey, description?: string, dedupeKey: string = action) =>
         store.push({ kind: 'info', title: 'Đang xử lý', description, pending: true, dedupeKey }),
       success: (action: AdminActionKey, context?: string, id?: string) => {
@@ -46,10 +48,11 @@ export function useNotifications() {
     [store],
   );
 }
-export function AdminNotificationsProvider({ children }: { children: React.ReactNode }) {
+export function NotificationsProvider({ children }: { children: React.ReactNode }) {
   const [store] = useState(() => new NotificationStore());
   return <NotificationContext.Provider value={store}>{children}</NotificationContext.Provider>;
 }
+export const AdminNotificationsProvider = NotificationsProvider;
 export function Toast({ item }: { item: Notification }) {
   const store = useStore();
   useEffect(() => {
@@ -92,7 +95,7 @@ export function Toast({ item }: { item: Notification }) {
     </div>
   );
 }
-export function AdminToaster() {
+export function Toaster() {
   const store = useStore();
   const items = useSyncExternalStore(store.subscribe, store.getSnapshot, () => emptyNotifications);
   return (
@@ -117,3 +120,4 @@ export function AdminToaster() {
     </section>
   );
 }
+export const AdminToaster = Toaster;

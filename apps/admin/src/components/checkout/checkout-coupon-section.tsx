@@ -65,7 +65,7 @@ export function CheckoutCouponSection({
     }
   };
 
-  const handleApply = (e: React.FormEvent) => {
+  const handleApply = (e: React.SyntheticEvent) => {
     e.preventDefault();
     const trimmed = inputCode.trim().toUpperCase();
     if (!trimmed || isQuoting || disabled) return;
@@ -135,7 +135,7 @@ export function CheckoutCouponSection({
         </div>
       ) : (
         /* Coupon Input Form */
-        <form onSubmit={handleApply} className="space-y-2">
+        <div className="space-y-2">
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <input
@@ -144,6 +144,9 @@ export function CheckoutCouponSection({
                 disabled={isQuoting || disabled}
                 value={inputCode}
                 onChange={(e) => setInputCode(e.target.value.toUpperCase())}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleApply(e);
+                }}
                 placeholder="Nhập mã ưu đãi..."
                 aria-label="Nhập mã giảm giá"
                 aria-describedby={quoteError ? 'coupon-error-msg' : undefined}
@@ -152,7 +155,8 @@ export function CheckoutCouponSection({
             </div>
 
             <button
-              type="submit"
+              type="button"
+              onClick={handleApply}
               disabled={!inputCode.trim() || isQuoting || disabled}
               className="inline-flex min-h-10 items-center justify-center px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 dark:bg-brand-500 dark:hover:bg-brand-600 shadow-2xs transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
@@ -172,7 +176,7 @@ export function CheckoutCouponSection({
               <span>{quoteError}</span>
             </div>
           )}
-        </form>
+        </div>
       )}
 
       {/* Public Promotions Drawer / Dropdown */}

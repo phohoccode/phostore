@@ -31,6 +31,7 @@ import {
 } from '@/lib/checkout-client';
 import { checkoutPaymentCache } from '@/lib/query-cache';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
+import { useNotifications } from '@/lib/notifications';
 import { CheckoutCouponSection } from './checkout-coupon-section';
 
 type CheckoutSubmitState = 'idle' | 'creating' | 'navigating';
@@ -38,6 +39,7 @@ type CheckoutSubmitState = 'idle' | 'creating' | 'navigating';
 export function CheckoutView() {
   const router = useRouter();
   const formId = useId();
+  const notifications = useNotifications();
   const {
     items,
     checkoutDraft,
@@ -54,8 +56,15 @@ export function CheckoutView() {
   const [quote, setQuote] = useState<CartQuoteData | null>(null);
   const [isQuoting, setIsQuoting] = useState<boolean>(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
-  const [couponCode, setCouponCode] = useState<string | null>(null);
+  // Keep the latest code without changing loadCheckoutQuote's identity and
+  // retriggering the automatic quote effect on every apply/remove/failure.
+  const couponCode = React.useRef<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const couponToastId = React.useRef<string | null>(null);
+
+  useEffect(() => () => {
+    if (couponToastId.current) notifications.dismiss(couponToastId.current);
+  }, [notifications]);
 
   const [submitState, setSubmitState] = useState<CheckoutSubmitState>('idle');
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -90,14 +99,13 @@ export function CheckoutView() {
 
       setIsQuoting(true);
       setQuoteError(null);
-      setCouponError(null);
       const requestId = ++quoteRequestId.current;
       quoteAbort.current?.abort();
       const controller = new AbortController();
       quoteAbort.current = controller;
 
       const effectiveCoupon =
-        customCouponCode !== undefined ? customCouponCode : couponCode;
+        customCouponCode !== undefined ? customCouponCode : couponCode.current;
 
       try {
         const quotePayload = currentItems.map((item) => ({
@@ -129,18 +137,30 @@ export function CheckoutView() {
         if (requestId !== quoteRequestId.current) return;
         setQuote(quoteData);
         if (quoteData.appliedCode) {
-          setCouponCode(quoteData.appliedCode.code);
+          couponCode.current = quoteData.appliedCode.code;
         } else if (effectiveCoupon) {
-          setCouponCode(null);
+          couponCode.current = null;
         }
         const line = quoteData.lines[0];
         if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
       } catch (err: unknown) {
         const formatted = formatCheckoutError(err);
         if (requestId === quoteRequestId.current && !controller.signal.aborted) {
-          if (formatted.code && formatted.code.startsWith('DISCOUNT_')) {
+          if (effectiveCoupon) {
             setCouponError(formatted.message);
-            setCouponCode(null);
+            if (couponToastId.current) notifications.dismiss(couponToastId.current);
+            couponToastId.current = notifications.notify({
+              kind: 'error',
+              title: 'Không thể áp dụng mã giảm giá',
+              description: formatted.message,
+            });
+          }
+          if (
+            formatted.code?.startsWith('DISCOUNT_') ||
+            formatted.code === 'DISCOUNTS_UNAVAILABLE' ||
+            formatted.code === 'MULTI_ITEM_DISCOUNT_UNSUPPORTED'
+          ) {
+            couponCode.current = null;
             // Re-fetch base quote without coupon so customer can continue
             try {
               const basePayload = currentItems.map((item) => ({
@@ -165,13 +185,16 @@ export function CheckoutView() {
                 controller.signal,
                 csrfToken,
               );
-              if (requestId === quoteRequestId.current) {
+              if (requestId === quoteRequestId.current && !controller.signal.aborted) {
                 setQuote(baseQuote);
                 const line = baseQuote.lines[0];
                 if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
               }
-            } catch {
-              setQuote(null);
+            } catch (baseError: unknown) {
+              if (requestId === quoteRequestId.current && !controller.signal.aborted) {
+                setQuoteError(formatCheckoutError(baseError).message);
+                setQuote(null);
+              }
             }
           } else {
             setQuoteError(formatted.message);
@@ -182,19 +205,21 @@ export function CheckoutView() {
         if (requestId === quoteRequestId.current) setIsQuoting(false);
       }
     },
-    [setCheckoutQuoteSnapshot, couponCode],
+    [setCheckoutQuoteSnapshot, notifications],
   );
 
   const handleApplyCoupon = (codeToApply: string) => {
-    setCouponCode(codeToApply);
+    setCouponError(null);
+    if (couponToastId.current) notifications.dismiss(couponToastId.current);
     if (checkoutItem) {
       void loadCheckoutQuote([checkoutItem], session?.csrfToken, codeToApply);
     }
   };
 
   const handleRemoveCoupon = () => {
-    setCouponCode(null);
+    couponCode.current = null;
     setCouponError(null);
+    if (couponToastId.current) notifications.dismiss(couponToastId.current);
     if (checkoutItem) {
       void loadCheckoutQuote([checkoutItem], session?.csrfToken, null);
     }
@@ -221,12 +246,12 @@ export function CheckoutView() {
     if (!quote || !checkoutItem || submitState !== 'idle') return;
     const timer = setTimeout(
       () => {
-        void loadCheckoutQuote([checkoutItem], session?.csrfToken, couponCode);
+        void loadCheckoutQuote([checkoutItem], session?.csrfToken, couponCode.current);
       },
       Math.max(1000, Date.parse(quote.expiresAt) - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [quote, checkoutItem, submitState, session?.csrfToken, loadCheckoutQuote, couponCode]);
+  }, [quote, checkoutItem, submitState, session?.csrfToken, loadCheckoutQuote]);
 
   // Handle single item selection if multi-SKU is present
   const handleSelectSingleSKU = (productId: string) => {
@@ -299,7 +324,7 @@ export function CheckoutView() {
       setSubmitState('idle');
       submitLock.current = false;
       if (formatted.code === 'QUOTE_CHANGED' || (formatted.code && formatted.code.startsWith('DISCOUNT_')))
-        void loadCheckoutQuote([targetItem], session?.csrfToken, couponCode);
+        void loadCheckoutQuote([targetItem], session?.csrfToken, couponCode.current);
     }
   };
 
