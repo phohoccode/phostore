@@ -30,11 +30,16 @@ export class CanbosoSupplierAdapter implements RegisteredSupplierAdapter {
   readonly contractVersion = SUPPLIER_CONTRACT_VERSION;
   readonly id = 'canboso' as const;
   get status() {
-    return this.client.configured || this.purchaseProvider ? ('enabled' as const) : ('disabled' as const);
+    return this.client.configured || this.purchaseProvider
+      ? ('enabled' as const)
+      : ('disabled' as const);
   }
   readonly capabilities = CANBOSO_CAPABILITIES;
   readonly purchaseProvider?: CanbosoPurchaseProvider;
-  constructor(readonly client: CanbosoReadClient, purchaseEnabled = false) {
+  constructor(
+    readonly client: CanbosoReadClient,
+    purchaseEnabled = false,
+  ) {
     if (purchaseEnabled && client.purchaseConfigured)
       this.purchaseProvider = new CanbosoPurchaseProvider({
         buyerKey: client.buyerKey,
@@ -42,7 +47,7 @@ export class CanbosoSupplierAdapter implements RegisteredSupplierAdapter {
         timeoutMs: client.requestTimeoutMs,
         maxBodyBytes: client.requestMaxBodyBytes,
         run: (call, signal) => client.runQuota(call, signal),
-        penalize: milliseconds => client.penalizeQuota(milliseconds),
+        penalize: (milliseconds) => client.penalizeQuota(milliseconds),
         ...(client.fetchImpl ? { fetchImpl: client.fetchImpl } : {}),
       });
   }
@@ -51,12 +56,16 @@ export class CanbosoSupplierAdapter implements RegisteredSupplierAdapter {
       product.price.currency === 'VND' && !product.price.amount.includes('.')
         ? Number(product.price.amount)
         : null;
+    const categoryId =
+      typeof product.metadata.categoryId === 'string' ? product.metadata.categoryId : null;
+    const categoryName =
+      typeof product.metadata.categoryName === 'string' ? product.metadata.categoryName : null;
     return {
       externalId: product.externalId,
       title: product.title,
       description: product.description,
-      categoryId: null,
-      categoryName: null,
+      categoryId,
+      categoryName,
       costVnd: Number.isSafeInteger(v) ? v : null,
       stockCount: product.stockCount,
       stockStatus: product.stockStatus,

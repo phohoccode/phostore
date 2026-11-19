@@ -1,8 +1,16 @@
 import { createHash } from 'node:crypto';
 import type { CatalogCategory, CatalogProduct } from '@sumistore/sumistore';
-import { CatalogError, type CatalogTransaction, type SyncPolicy, type SyncInput } from './sync-types.js';
+import {
+  CatalogError,
+  type CatalogTransaction,
+  type SyncPolicy,
+  type SyncInput,
+} from './sync-types.js';
 
-function catalogLog(event: string, fields: Record<string, string | number | boolean | null | undefined>): void {
+function catalogLog(
+  event: string,
+  fields: Record<string, string | number | boolean | null | undefined>,
+): void {
   console.info(JSON.stringify({ service: 'catalog-sync', event, ...fields }));
 }
 
@@ -151,7 +159,7 @@ export class CatalogSyncPersistence {
             )
           ).rowCount ?? 0;
         await client.query(
-          "UPDATE categories SET active=false WHERE supplier_category_id NOT LIKE 'vuavia:%' AND supplier_category_id<>ALL($1::text[])",
+          "UPDATE categories SET active=false WHERE supplier_category_id NOT LIKE 'vuavia:%' AND supplier_category_id NOT LIKE 'canboso:%' AND supplier_category_id<>ALL($1::text[])",
           [[...categoryMap.keys()]],
         );
       }

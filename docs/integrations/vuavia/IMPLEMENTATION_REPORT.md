@@ -242,3 +242,9 @@ Sau phê duyệt: `{"action":"enable"}`. Tắt: `{"action":"disable"}`. Body/que
 - Dashboard `/admin` đọc snapshot ví của cả SumiStore, CanBoSo và Vuavia, sau đó dùng chung projection VND với trang `/admin/wallet`. CanBoSo chỉ lấy `balanceVnd`; Vuavia chỉ lấy `money.amount` khi `currency='VND'`; không quy đổi USD/USDT.
 - Thẻ tổng quan hiển thị đủ ba nguồn, một dòng `Ngưỡng an toàn` dùng policy từ server, và bỏ các nhãn tài sản/đơn vị ngoại tệ lặp trong từng hàng. Khi snapshot không có hoặc policy chưa tải được, giao diện giữ trạng thái chưa xác minh thay vì tự tạo số liệu.
 - Đã kiểm tra Admin typecheck, 13 test view model/integration ví và browser QA trang ví VND-only (desktop/mobile, không overflow). Chưa gọi POST mua Vuavia, chưa chạy migration production.
+
+## 13. Audit danh mục CanBoSo
+
+- Response CanBoSo thực tế có `products`, `price`, `availability`, `productType` và `emoji`, nhưng không có `categoryId`, `categoryName` hoặc endpoint categories. Adapter cũ gán category `null`; repository còn trả rỗng cố định cho `supplierId=canboso` và SQL native offer chưa join bảng `categories`.
+- Đã dùng `emoji` làm grouping ổn định `emoji:<slug>` trong metadata, materialize namespace `canboso:` và nối vào Admin list/detail/stats/category filter. Đây là nhóm suy ra từ metadata nguồn, không tuyên bố là category chính thức của CanBoSo.
+- Migration local bổ sung là `0063_canboso_catalog_categories.sql`; không tự chạy production. Kiểm thử CanBoSo contract 23/23, catalog/database category path PASS; DB local hiện có 205 offer, 50 nhóm CanBoSo và list trả đúng `categoryId/categoryName`.

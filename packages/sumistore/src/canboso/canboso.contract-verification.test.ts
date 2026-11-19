@@ -124,6 +124,15 @@ describe('P02.1 raw contract evidence', () => {
       expect(result.stockCount).toBe(available === 0 ? 0 : null);
     },
   );
+  it('derives a stable namespaced category from CanBoSo emoji metadata', () => {
+    const result = normalizeCanbosoProducts({
+      products: [{ ...product, emoji: 'microsoft_office_365' }],
+    })[0]!;
+    expect(result.metadata).toMatchObject({
+      categoryId: 'emoji:microsoft_office_365',
+      categoryName: 'Microsoft Office 365',
+    });
+  });
   it('accepts absent stock/partial requirements but rejects duplicate IDs, unsafe amounts and unsupported storage currencies', () => {
     const { availability: _availability, ...withoutStock } = product;
     const result = normalizeCanbosoProducts({

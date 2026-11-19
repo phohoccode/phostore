@@ -16,6 +16,12 @@ The adapter is read-only and keeps supplier data separate from supplier_products
 
 Sensitive delivery.accounts is represented only as deliveryPresent in the pure purchase contract normalizer and then discarded. P02 stores no raw CanBoSo response.
 
+## Category audit
+
+The documented CanBoSo `GET /api/v2/telegram-buyer/products` response contains no `categoryId`, `categoryName`, or categories endpoint. It does provide a stable `emoji` grouping value (for example `grok`, `cursor`, and `microsoft_office_365`). The previous adapter discarded that grouping by setting both normalized category fields to `null`; the repository also returned an empty category list for `canboso` and did not join native offers to `categories`.
+
+The read adapter now stores a deterministic `emoji:<slug>` category key and a display label in offer metadata. The catalog read path materializes those values under the `canboso:` namespace, joins them for Admin product rows, and exposes their counts through `/admin/catalog/categories?supplierId=canboso`. This is an inferred source grouping, not a category contract published by CanBoSo; products without a usable `emoji` remain `Chưa phân loại`.
+
 ## Redacted examples
 
     {"supplierId":"canboso","externalId":"slot_chatgpt_business","productType":"slot","price":{"amount":"18.259259","currency":"USD"},"stockStatus":"UNKNOWN"}

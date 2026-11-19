@@ -263,6 +263,41 @@ export class CanbosoReadService {
               [JSON.stringify(offers.slice(offset, offset + 100))],
             );
           }
+          // CanBoSo has no categories endpoint. The normalized emoji grouping is
+          // persisted as a namespaced category so Admin filtering remains useful
+          // without colliding with SumiStore or another native supplier.
+          const categoryKeys = [
+            ...new Set(
+              offers.flatMap((offer) => {
+                const id = offer.metadata.categoryId;
+                const name = offer.metadata.categoryName;
+                return typeof id === 'string' && typeof name === 'string' && name.trim()
+                  ? [`canboso:${id}`]
+                  : [];
+              }),
+            ),
+          ];
+          await c.query(
+            `WITH input AS (
+               SELECT DISTINCT
+                 'canboso:' || NULLIF(x->'metadata'->>'categoryId','') AS supplier_category_id,
+                 NULLIF(trim(x->'metadata'->>'categoryName'),'') AS name
+               FROM jsonb_array_elements($1::jsonb) x
+             )
+             INSERT INTO categories(supplier_category_id,name,active,fetched_at)
+             SELECT supplier_category_id,name,true,clock_timestamp()
+             FROM input
+             WHERE supplier_category_id IS NOT NULL AND name IS NOT NULL
+             ON CONFLICT(supplier_category_id) DO UPDATE SET
+               name=excluded.name,active=true,fetched_at=excluded.fetched_at`,
+            [JSON.stringify(offers)],
+          );
+          await c.query(
+            `UPDATE categories SET active=false,fetched_at=clock_timestamp()
+             WHERE supplier_category_id LIKE 'canboso:%'
+               AND NOT (supplier_category_id = ANY($1::text[]))`,
+            [categoryKeys],
+          );
           // Match SumiStore: every observed source product enters the shop catalog
           // automatically, unpublished and unpriced. Existing admin overrides are immutable here.
           await c.query(

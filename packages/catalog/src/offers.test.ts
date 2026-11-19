@@ -28,6 +28,10 @@ test('CanBoSo refresh follows SumiStore: it creates unpublished store drafts and
     stockStatus: 'IN_STOCK',
     metadata: {},
   }));
+  offers[0] = {
+    ...offers[0]!,
+    metadata: { categoryId: 'emoji:grok', categoryName: 'Grok' },
+  };
   offers[0] = { ...offers[0]!, price: { amount: '1.123456789012345678', currency: 'USD' } };
   offers[1] = { ...offers[1]!, price: { amount: '1000.5', currency: 'VND' } };
   offers[2] = {
@@ -95,7 +99,13 @@ test('CanBoSo refresh follows SumiStore: it creates unpublished store drafts and
     assert.equal((await repo.list({ supplierId: 'canboso', search: 'same-26' })).total, 1);
     assert.equal((await repo.stats({ supplierId: 'canboso', search: 'same-26' })).total, 1);
     assert.equal((await repo.offers.list({ supplierId: 'canboso', imported: 'false' })).total, 0);
-    assert.deepEqual(await repo.categories({ supplierId: 'canboso' }), []);
+    const canbosoCategories = await repo.categories({ supplierId: 'canboso' });
+    assert.deepEqual(
+      canbosoCategories.map(({ name, productCount }) => ({ name, productCount })),
+      [{ name: 'Grok', productCount: 1 }],
+    );
+    const grok = canbosoCategories[0]!;
+    assert.equal((await repo.list({ supplierId: 'canboso', categoryId: grok.id })).total, 1);
     const firstId = source.items[0]!.storeProductId!;
     const edited = await repo.update(
       firstId,

@@ -50,6 +50,51 @@ export const canbosoRequirementsSchema = z.object({
   allowedMonths: z.array(integer.positive()).max(32).optional(),
 });
 const requirements = canbosoRequirementsSchema;
+
+const CANBOSO_CATEGORY_LABELS: Record<string, string> = {
+  apigpt: 'API GPT',
+  capcut: 'CapCut',
+  chatgpt: 'ChatGPT',
+  claude: 'Claude',
+  deepseek: 'DeepSeek',
+  elevenlabs: 'ElevenLabs',
+  gmail: 'Gmail',
+  higgfield: 'Higgfield',
+  hma_vpn: 'HMA VPN',
+  kling: 'Kling',
+  microsoft_office_365: 'Microsoft Office 365',
+  minimax: 'MiniMax',
+  muse_ai: 'Muse AI',
+  nordvpn: 'NordVPN',
+  openart: 'OpenArt',
+  purevpn: 'PureVPN',
+  qwen: 'Qwen',
+  surfshark: 'Surfshark',
+  windows: 'Windows',
+  zoom: 'Zoom',
+};
+
+/** CanBoSo does not publish category fields; emoji is its stable product grouping field. */
+export function canbosoCategoryFromEmoji(
+  value: string | undefined,
+): { id: string; name: string } | null {
+  const slug = value
+    ?.trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 80);
+  if (!slug) return null;
+  const name =
+    CANBOSO_CATEGORY_LABELS[slug] ??
+    slug
+      .split('_')
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ');
+  return { id: `emoji:${slug}`, name };
+}
+
 export const canbosoProductsSchema = z.object({
   success: z.literal(true).optional(),
   lang: z.string().max(16).optional(),
@@ -175,6 +220,7 @@ export function normalizeCanbosoProducts(value: unknown): SupplierOfferSnapshot[
     throw new CanbosoError('INVALID_RESPONSE', 'canboso_duplicate_product_id');
   return p.products.map((x) => {
     const available = x.availability?.available;
+    const category = canbosoCategoryFromEmoji(x.emoji);
     return {
       supplierId: 'canboso',
       externalId: x.productId,
@@ -192,6 +238,7 @@ export function normalizeCanbosoProducts(value: unknown): SupplierOfferSnapshot[
         ...(safeCanbosoImage(x.image) ? { image: safeCanbosoImage(x.image) } : {}),
         purchaseSupported: CANBOSO_KNOWN_PRODUCT_TYPES.some((type) => type === x.productType),
         ...(x.emoji ? { emoji: x.emoji } : {}),
+        ...(category ? { categoryId: category.id, categoryName: category.name } : {}),
         ...(x.availability?.sold !== undefined ? { sold: x.availability.sold } : {}),
         promotions: x.promotions,
         ...(x.purchaseRequirements ? { purchaseRequirements: x.purchaseRequirements } : {}),
