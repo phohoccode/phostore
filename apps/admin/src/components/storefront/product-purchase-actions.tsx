@@ -12,7 +12,6 @@ import {
   validatePurchaseInputs,
   type PurchaseInputs,
 } from './product-purchase-requirements';
-import { useFlyToCart } from './fly-to-cart';
 
 interface ProductPurchaseActionsProps {
   product: PublicCatalogProduct;
@@ -21,8 +20,6 @@ interface ProductPurchaseActionsProps {
 export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps) {
   const router = useRouter();
   const { addItem, selectItemForCheckout } = useCart();
-  const { animate } = useFlyToCart();
-  const addButtonRef = useRef<HTMLButtonElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [addedToast, setAddedToast] = useState<boolean>(false);
   const [isAdding, setIsAdding] = useState<boolean>(false);
@@ -121,21 +118,6 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         },
         quantity,
       );
-      // Anchor the flight to the control that was activated; the thumbnail can still use the product image.
-      const sourceEl = addButtonRef.current;
-      let activeImageSrc =
-        (product as { imageUrl?: string; thumbnailUrl?: string }).imageUrl ||
-        (product as { imageUrl?: string; thumbnailUrl?: string }).thumbnailUrl;
-
-      const galleryImg = document.querySelector<HTMLElement>('[data-product-image="true"]');
-      if (galleryImg) {
-        const imgTag = galleryImg.querySelector<HTMLImageElement>('img');
-        if (imgTag?.currentSrc || imgTag?.src) {
-          activeImageSrc = imgTag.currentSrc || imgTag.src;
-        }
-      }
-
-      animate(sourceEl, activeImageSrc);
       setAddedToast(true);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       toastTimerRef.current = setTimeout(() => setAddedToast(false), 3000);
@@ -272,7 +254,6 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           {/* Add To Cart (Secondary action) */}
           <button
             type="button"
-            ref={addButtonRef}
             onClick={handleAddToCart}
             disabled={isUnknown || isSubmitting || isAdding}
             title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}

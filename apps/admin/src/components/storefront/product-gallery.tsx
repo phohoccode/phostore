@@ -10,7 +10,11 @@ export interface ProductGalleryProps {
   categoryName?: string;
 }
 
-export function ProductGallery({ images, title, categoryName = 'Sản phẩm số' }: ProductGalleryProps) {
+export function ProductGallery({
+  images,
+  title,
+  categoryName = 'Sản phẩm số',
+}: ProductGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
 
   const validImages = (images || []).filter(Boolean);
@@ -20,10 +24,7 @@ export function ProductGallery({ images, title, categoryName = 'Sản phẩm s�
   if (validImages.length === 0) {
     return (
       <div className="w-full">
-        <div
-          data-product-image="true"
-          className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200/80 flex items-center justify-center shadow-2xs"
-        >
+        <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200/80 flex items-center justify-center shadow-2xs">
           <div className="flex flex-col items-center justify-center text-slate-400 select-none p-6 text-center">
             <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-white border border-slate-200/80 text-brand-600 mb-3 shadow-2xs">
               <Package className="h-6 w-6 sm:h-7 sm:w-7 text-slate-600" />
@@ -31,9 +32,7 @@ export function ProductGallery({ images, title, categoryName = 'Sản phẩm s�
             <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
               {categoryName}
             </span>
-            <span className="text-xs text-slate-400 mt-1">
-              Bản quyền số bàn giao tự động
-            </span>
+            <span className="text-xs text-slate-400 mt-1">Bản quyền số bàn giao tự động</span>
           </div>
         </div>
       </div>
@@ -43,10 +42,7 @@ export function ProductGallery({ images, title, categoryName = 'Sản phẩm s�
   return (
     <div className="w-full space-y-3">
       {/* Primary Display Container: Strict 16:10 Aspect Ratio with object-contain */}
-      <div
-        data-product-image="true"
-        className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200/80 flex items-center justify-center p-2 sm:p-3 shadow-2xs"
-      >
+      <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200/80 flex items-center justify-center p-2 sm:p-3 shadow-2xs">
         <Image
           src={activeImage}
           alt={title}
