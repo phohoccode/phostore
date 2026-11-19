@@ -2,6 +2,8 @@
 
 Ngày: 19/11/2026 (Asia/Saigon). Phạm vi: Fastify V1, PostgreSQL, supplier adapter, Worker, API/BFF. Theo yêu cầu tiếp theo của chủ dự án, bổ sung công tắc Vuavia tại Cài đặt Admin và phê duyệt lần đầu; không thiết kế lại UI hoặc tạo ứng dụng mới.
 
+> Cập nhật sau triển khai: chủ dự án xác nhận đơn vị **số dư ví** Vuavia là VND. Adapter, snapshot API và thẻ ví đã sửa theo xác nhận này (mục 10). Các mô tả `UNVERIFIED` của ví ở các đợt kiểm thử trước là lịch sử; purchase control và giá offer vẫn giữ quy trình phê duyệt riêng.
+
 ## 1. Trạng thái
 
 Đã triển khai client cho bốn endpoint GET; catalog phân trang → source offers → store drafts; purchase adapter một POST; AUTO/MANUAL qua fulfillment hiện hữu; polling GET theo reference bất biến; đối soát owner có audit; Admin API và BFF dùng phiên/RBAC/CSRF hiện hữu. API key chỉ có ở server. Key do chủ dự án cung cấp đã cấu hình vào `.env` local được Git ignore, không ghi giá trị trong báo cáo hoặc source.
@@ -200,3 +202,13 @@ Sau phê duyệt: `{"action":"enable"}`. Tắt: `{"action":"disable"}`. Body/que
 - Browser QA headless trên component/trang Settings thực tế với auth/provider fixtures riêng trong `.qa-artifacts/vuavia`: desktop 1280×900, mobile 375×667 light/dark, landscape 667×375; PASS. Kiểm tra disabled submit, Escape/focus restoration, enable→disable đúng 2 mutations, không overflow ngang hoặc nút submit bị khuất khi cuộn. Không sửa runtime thành mock.
 - Log: `sales-regression-*.log`, `sales-admin-test.log`, `sales-ui-checks.json`, `sales-typecheck.log`, `sales-build.log`. Chưa deploy/restart dịch vụ, chưa áp migration lên public/production, chưa phê duyệt hoặc bật mua thật.
 - Rà soát trước commit: Admin typecheck và 19/19 test của catalog query, supplier contract, wallet view model, sales form/provider/BFF PASS trên source cuối; `git diff --check` PASS. Đã cập nhật các báo cáo UI cũ để phản ánh công tắc đã triển khai.
+
+## 10. Xác nhận VND cho số dư ví và sửa hiển thị
+
+- Chủ dự án xác nhận đã kiểm tra API Vuavia: số dư ví dùng VND. `getWallet()` trả `money.currency='VND'`; GET snapshot chuyển nhãn ví cũ `UNVERIFIED` thành VND, giữ nguyên amount, timestamps, error và freshness, không cần migration dữ liệu.
+- Thẻ ví định dạng `1.500.000 ₫`, đơn vị VND; số dư bằng 0 vẫn hiển thị `0 ₫`. Backend cũ còn trả `UNVERIFIED` vẫn có fallback hiển thị nguyên đơn vị, không tự quy đổi phía browser.
+- Không sửa `vuavia_purchase_control`, giá offer, publication hoặc quyền mua thật. Sales readiness đọc được cả snapshot VND mới và snapshot ví cũ khi đang rollout; các điều kiện Owner approval, integer positive wallet, runtime và Worker vẫn bắt buộc.
+- Suy ra thời điểm được làm mới từ `last_attempt_at` + 60s. Khi bị `VUAVIA_REFRESH_COOLDOWN` hoặc `VUAVIA_REFRESH_IN_PROGRESS`, UI tải lại snapshot thay vì gắn lỗi lên dữ liệu vừa lấy thành công. Snapshot thực sự cũ hoặc lỗi vẫn được cảnh báo.
+- Thông báo thẻ ví được xuống dòng và giới hạn trong chiều rộng thẻ, có vùng thông báo `aria-live`.
+- Kiểm tra: build API/dependencies, Admin typecheck, ESLint backend đã sửa PASS; Admin wallet/sales form/provider/BFF 13/13, Catalog 4/4 và API sales 7/7 PASS. DB chỉ dùng schema test cô lập, không gọi supplier thật.
+- Browser QA trên trang Wallet thực tế với provider fixtures riêng: 320/375/1280 px không overflow, light/dark mobile, phục hồi GET khi cooldown giữ trạng thái thành công. Log/ảnh trong `.qa-artifacts/vuavia/wallet-vnd-*` và `check-wallet-vnd.cjs`, không thuộc source runtime. Chưa deploy production hoặc bật mua thật.

@@ -80,7 +80,7 @@ export function SupplierWalletCard({
   const isCanboso = viewModel.supplierId === 'canboso';
   const titleId = `wallet-card-title-${viewModel.supplierId}`;
 
-  // At most 1 line status / warning directly below the balance
+  // Keep the full warning readable at narrow card widths.
   const alertLine = (() => {
     if (viewModel.isAuthError) {
       return {
@@ -125,7 +125,7 @@ export function SupplierWalletCard({
       role="region"
       aria-labelledby={titleId}
       aria-busy={isRefreshing}
-      className={`rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
+      className={`min-w-0 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
     >
       {/* 1. COMPACT HEADER */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -160,11 +160,11 @@ export function SupplierWalletCard({
           )}
         </div>
 
-        {/* At most 1 line status / warning directly below balance with fixed min-height for alignment */}
-        <div className="min-h-[20px] flex items-center">
+        {/* Preserve alignment while allowing the full warning to wrap. */}
+        <div className="min-h-[20px] min-w-0 flex items-center" aria-live="polite">
           {alertLine && (
             <p
-              className={`text-xs flex items-center gap-1.5 ${
+              className={`min-w-0 text-xs flex items-start gap-1.5 ${
                 alertLine.tone === 'danger'
                   ? 'text-rose-700 dark:text-rose-400 font-medium'
                   : alertLine.tone === 'warning'
@@ -173,7 +173,7 @@ export function SupplierWalletCard({
               }`}
             >
               {alertLine.icon}
-              <span className="truncate">{alertLine.text}</span>
+              <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{alertLine.text}</span>
             </p>
           )}
         </div>

@@ -223,6 +223,21 @@ export default function WalletPage() {
       if (err instanceof AdminApiError && err.retryAfterSeconds && err.retryAfterSeconds > 0) {
         setVuaviaCooldown(new Date(Date.now() + err.retryAfterSeconds * 1000).toISOString());
       }
+      if (err instanceof AdminApiError &&
+        (err.code === 'VUAVIA_REFRESH_COOLDOWN' || err.code === 'VUAVIA_REFRESH_IN_PROGRESS')) {
+        // Another reader may just have refreshed the wallet. A refresh conflict
+        // does not invalidate a successful snapshot or its balance.
+        try {
+          const res = await dataProvider.getVuaviaBalance();
+          setVuaviaSnapshot(res.snapshot);
+          setVuaviaError(null);
+          return;
+        } catch (readError) {
+          if (handleAuthError(readError)) return;
+          setVuaviaError(friendlyError(readError));
+          return;
+        }
+      }
       setVuaviaError(message);
     } finally {
       if (foregroundSeq !== null) vuaviaGate.finish(foregroundSeq);

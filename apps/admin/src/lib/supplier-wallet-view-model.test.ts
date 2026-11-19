@@ -326,6 +326,30 @@ test('toVuaviaWalletViewModel handles zero balance and unconfigured state', () =
   assert.equal(unconfiguredVm.statusTone, 'neutral');
 });
 
+test('Vuavia confirmed VND formats balance, zero and stale amounts and exposes refresh cooldown', () => {
+  const snapshot: VuaviaReadSnapshot = {
+    supplier_id: 'vuavia', configured: true,
+    fetched_at: '2026-11-19T10:00:01.000Z',
+    last_attempt_at: '2026-11-19T10:00:00.000Z',
+    is_stale: false, error_code: null,
+    data: { money: { amount: '1500000', currency: 'VND' } },
+  };
+  const vm = toVuaviaWalletViewModel(snapshot);
+  assert.equal(vm.primaryAmountFormatted, '1.500.000 ₫');
+  assert.equal(vm.primaryCurrency, 'VND');
+  assert.equal(vm.primaryAmountLabel, 'Số dư khả dụng (VND)');
+  assert.equal(vm.assets[0].displayValue, 'VND');
+  assert.equal(vm.statusLabel, 'Hoạt động');
+  assert.doesNotMatch(vm.disclaimer, /UNVERIFIED/);
+  assert.equal(vm.refreshAvailableAt, '2026-11-19T10:01:00.000Z');
+  const zero = toVuaviaWalletViewModel({ ...snapshot, data: { money: { amount: '0', currency: 'VND' } } });
+  assert.equal(zero.primaryAmountFormatted, '0 ₫');
+  assert.equal(zero.statusLabel, 'Hết số dư');
+  const stale = toVuaviaWalletViewModel({ ...snapshot, is_stale: true, error_code: 'VUAVIA_TIMEOUT' });
+  assert.equal(stale.primaryAmountFormatted, '1.500.000 ₫');
+  assert.equal(stale.statusLabel, 'Dữ liệu cũ');
+});
+
 test('toVuaviaWalletViewModel handles auth errors, rate limits and stale retention', () => {
   // Auth error
   const authErrSnapshot: VuaviaReadSnapshot = {

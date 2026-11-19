@@ -20,7 +20,7 @@ const approvalSchema = z
   })
   .strict();
 const walletSchema = z.object({
-  money: z.object({ currency: z.literal('UNVERIFIED'), amount: z.string().regex(/^[1-9][0-9]*$/) }),
+  money: z.object({ currency: z.literal('VND'), amount: z.string().regex(/^[1-9][0-9]*$/) }),
 });
 
 /** Same operator switch as existing sources; never performs POST /orders. */
@@ -129,9 +129,11 @@ export class VuaviaSalesControl {
         FOR SHARE`)
       ).rows;
       if (snapshots.length !== 2) throw new CatalogError('VUAVIA_SNAPSHOT_NOT_READY', 409);
-      const lockedWallet = walletSchema.safeParse(
-        snapshots.find((row) => row.endpoint === 'balance')?.data,
-      );
+      const balanceData = snapshots.find((row) => row.endpoint === 'balance')?.data;
+      // Legacy snapshots predate the owner's VND confirmation.
+      const lockedWallet = walletSchema.safeParse(balanceData?.money?.currency === 'UNVERIFIED'
+        ? { ...balanceData, money: { ...balanceData.money, currency: 'VND' } }
+        : balanceData);
       if (
         !lockedWallet.success ||
         BigInt(lockedWallet.data.money.amount) > BigInt(Number.MAX_SAFE_INTEGER)

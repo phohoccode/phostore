@@ -157,7 +157,7 @@ test('a later page failure, duplicate IDs or draft insert failure cannot erase s
     }
   }
 });
-test('balance raw units are explicit and never written as VND; detail/history cannot expose delivery payload', async () => {
+test('wallet VND confirmation preserves amount and purchase gates; detail/history cannot expose delivery payload', async () => {
   await age();
   const data = {
     id: 1,
@@ -179,7 +179,18 @@ test('balance raw units are explicit and never written as VND; detail/history ca
     ),
   );
   const balance = await read.refresh('balance');
-  assert.equal((balance.data as { money: { currency: string } }).money.currency, 'UNVERIFIED');
+  assert.deepEqual(balance.data.money, { amount: '10.5', currency: 'VND' });
+  // Existing cached balances need no supplier call or data migration to show VND.
+  await db.pool.query(`UPDATE supplier_read_state SET data=jsonb_set(data,'{money,currency}','"UNVERIFIED"')
+    WHERE supplier_id='vuavia' AND endpoint='balance'`);
+  const cached = await read.snapshot('balance');
+  assert.deepEqual(cached.data.money, { amount: '10.5', currency: 'VND' });
+  assert.deepEqual(cached.fetched_at, balance.fetched_at);
+  assert.deepEqual(cached.last_attempt_at, balance.last_attempt_at);
+  assert.equal(cached.is_stale, false);
+  const control = (await db.pool.query('SELECT * FROM vuavia_purchase_control WHERE singleton')).rows[0];
+  assert.equal(control.enabled, false);
+  assert.equal(control.currency_verified, false);
   const detail = await read.order(1),
     history = await read.listOrders({});
   assert.equal(detail.deliveredCount, 1);

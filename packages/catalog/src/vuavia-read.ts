@@ -60,6 +60,12 @@ export class VuaviaReadService {
         [endpoint],
       )
     ).rows[0];
+    // Relabel existing wallet snapshots without changing the amount, freshness or
+    // purchase approval. The owner confirmed the wallet denomination as VND.
+    const data = row?.data ?? null;
+    const walletData = endpoint === 'balance' && data?.money?.currency === 'UNVERIFIED'
+      ? { ...data, money: { ...data.money, currency: 'VND' } }
+      : data;
     return {
       supplier_id: 'vuavia',
       configured: this.isConfigured,
@@ -71,7 +77,7 @@ export class VuaviaReadService {
         !!row.error_code ||
         Date.now() - new Date(row.fetched_at).getTime() > 60000,
       error_code: !this.isConfigured ? 'VUAVIA_NOT_CONFIGURED' : (row?.error_code ?? null),
-      data: row?.data ?? null,
+      data: walletData,
     };
   }
   async refresh(endpoint: 'products' | 'balance' | 'orders', actor = 'system:catalog-scheduler') {

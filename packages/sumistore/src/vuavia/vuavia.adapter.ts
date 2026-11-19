@@ -113,7 +113,9 @@ export class VuaviaSupplierAdapter implements RegisteredSupplierAdapter {
     const data = await this.client.getWalletBalance(signal);
     return {
       supplierId: this.id,
-      money: { amount: String(data.balance), currency: 'UNVERIFIED' },
+      // Wallet denomination confirmed as VND by the project owner.
+      // Purchase approval remains an independent database gate.
+      money: { amount: String(data.balance), currency: 'VND' },
       updatedAt: null,
     };
   }

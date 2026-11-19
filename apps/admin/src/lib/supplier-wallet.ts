@@ -550,15 +550,15 @@ export function toCanbosoWalletViewModel(
 
 /**
  * Normalized ViewModel for Vuavia Wallet.
- * Preserves raw units, NEVER synthetically appends VND or ₫ to unverified currency,
+ * Formats confirmed VND balances; preserves raw units from older backends,
  * handles snapshot nullability and auth/rate-limit error codes accurately.
  */
 export function toVuaviaWalletViewModel(
   snapshot: VuaviaReadSnapshot | null,
   errorNote?: string | null,
 ): SupplierWalletViewModel {
-  const disclaimer =
-    'Số dư ví Vuavia được PhoStore sử dụng để điều phối mua hàng tự động qua API. Đơn vị tiền tệ chưa được backend xác nhận (UNVERIFIED) nên không quy đổi gộp vào tổng VND.';
+  let disclaimer =
+    'Số dư ví Vuavia dùng đơn vị VND. Việc hiển thị số dư không bật mua hàng tự động.';
 
   if (!snapshot) {
     return {
@@ -639,6 +639,9 @@ export function toVuaviaWalletViewModel(
   } else if (rawData?.balance != null) {
     amountStr = String(rawData.balance);
   }
+  if (rawCurrency === 'UNVERIFIED') {
+    disclaimer = 'Backend đang trả đơn vị chưa xác minh (UNVERIFIED). Cần cập nhật backend để hiển thị VND; không tự quy đổi số dư.';
+  }
 
   const hasData = amountStr !== null;
   const isPrimaryZero = amountStr === '0' || amountStr === '0.0';
@@ -669,14 +672,19 @@ export function toVuaviaWalletViewModel(
     effectiveError = errorNote;
   }
 
-  // Format primary balance string WITHOUT VND/₫
+  // Format only the currency explicitly supplied by the backend.
   let primaryAmountFormatted: string | null = null;
   if (hasData && amountStr !== null) {
-    const formattedNum = formatDecimalAmount(amountStr);
+    const formattedNum = rawCurrency === 'VND'
+      ? formatCurrencyDecimal(amountStr, 'VND')
+      : formatDecimalAmount(amountStr);
     primaryAmountFormatted = formattedNum ?? amountStr;
   }
 
   const assets: SupplierWalletAssetItem[] = [];
+  if (hasData && rawCurrency === 'VND') {
+    assets.push({ key: 'vnd-currency', label: 'Tiền tệ', displayValue: 'VND' });
+  }
   if (hasData && rawCurrency === 'UNVERIFIED') {
     assets.push({
       key: 'unverified-currency',
@@ -733,7 +741,7 @@ export function toVuaviaWalletViewModel(
     statusDescription: effectiveError ?? undefined,
     isStale,
     primaryAmountFormatted,
-    primaryAmountLabel: 'Số dư khả dụng (đơn vị nguồn)',
+    primaryAmountLabel: rawCurrency === 'VND' ? 'Số dư khả dụng (VND)' : 'Số dư khả dụng (đơn vị nguồn)',
     primaryCurrency: rawCurrency === 'UNVERIFIED' ? 'Đơn vị nguồn' : rawCurrency,
     isPrimaryZero,
     fetchedAtFormatted: snapshot.fetched_at ? formatDateTimeVi(snapshot.fetched_at) : null,
@@ -746,7 +754,9 @@ export function toVuaviaWalletViewModel(
     errorMessage: effectiveError,
     isAuthError,
     isRateLimited,
-    refreshAvailableAt: null,
+    refreshAvailableAt: snapshot.last_attempt_at && Number.isFinite(Date.parse(snapshot.last_attempt_at))
+      ? new Date(Date.parse(snapshot.last_attempt_at) + 60_000).toISOString()
+      : null,
     externalUrl: null,
     externalUrlLabel: null,
     disclaimer,
