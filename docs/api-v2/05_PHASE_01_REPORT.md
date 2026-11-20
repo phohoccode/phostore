@@ -40,7 +40,17 @@ Không sửa: `apps/api`, Admin/UI, Worker/Bot, packages dùng chung, migration/
 | Secrets/log/error                         | kiểm thử credential fixtures, malformed query/requestId và config fail PASS |
 | Production side effects                   | Không thực hiện                                                             |
 
-Lệnh chính: `pnpm install --frozen-lockfile`, V1 build/test trước và sau, `pnpm --filter @sumistore/api-v2 build/typecheck/lint/test`, `verify:v1`, `docker build -f apps/api-v2/Dockerfile`, local Compose config và Docker smoke. Kết quả Docker/V1 post-change smoke được chốt từ log trước khi kết thúc công việc; xem phần cập nhật nghiệm thu cuối trong tài liệu này.
+Lệnh chính: `pnpm install --frozen-lockfile`, V1 build/test trước và sau, `pnpm --filter @sumistore/api-v2 build/typecheck/lint/test`, `verify:v1`, `docker build -f apps/api-v2/Dockerfile`, local Compose config và Docker smoke.
+
+Nghiệm thu cuối:
+
+- V1 sau khi thêm V2: build PASS, **133/133 tests PASS**, `node tests/smoke.mjs` PASS cho11 GET, gồm health/readiness và Admin denial.
+- V2 final: **11/11 tests PASS**, lint PASS, workspace typecheck (18 projects) PASS; frozen install PASS.
+- V2 route tree thực tế chỉ có `/api/v2/health` và `/api/v2/ready` (GET/HEAD). Không mount business module.
+- Docker `phostore-api-v2:phase01-final` build PASS. Smoke với network `none`, non-root UID100, read-only rootfs, caps ALL dropped, no-new-privileges: health200, ready503 không DB, route V1 trên V2 trả404. Restart riêng container PASS; container test đã được xóa sau kiểm thử.
+- Local Compose config hợp lệ; không có V1 `depends_on` hoặc production override.
+- `pnpm audit` toàn workspace:0 advisory. Verifier xác nhận toàn bộ source/deploy V1 và mọi entry locked importer/package/snapshot cũ giữ nguyên.
+- Không có baseline test failure. Có warning install `esbuild` build script bị pnpm bỏ qua từ dependency graph sẵn có; build/test đã chạy thành công, không bật script approval toàn workspace.
 
 Logs raw nằm trong `.qa-artifacts/api-v2/` ignored, không commit secret hoặc database URL.
 
