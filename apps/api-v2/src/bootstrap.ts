@@ -1,0 +1,92 @@
+import 'reflect-metadata';
+import { randomUUID } from 'node:crypto';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import rateLimit from '@fastify/rate-limit';
+import type { DestinationStream } from 'pino';
+import type { IncomingMessage } from 'node:http';
+import { LogController } from 'fastify';
+import { AppModule } from './app.module.js';
+import { parseApiV2Config } from './common/config/config.js';
+import { ApiV2ExceptionFilter, errorEnvelope } from './common/filters/http-errors.js';
+import { createV2Logger, NestV2Logger } from './common/logging/logger.js';
+import { HttpShapeValidationPipe } from './common/pipes/validation.js';
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/** Importing this module does not start a listener, connect a DB or load V1 runtimes. */
+export async function createApiV2(
+  input: NodeJS.ProcessEnv = process.env,
+  destination?: DestinationStream,
+) {
+  const config = parseApiV2Config(input);
+  const logger = createV2Logger(config, destination);
+  const adapter = new FastifyAdapter({
+    loggerInstance: logger,
+    logController: new LogController({ disableRequestLogging: true }),
+    bodyLimit: 65_536,
+    requestTimeout: 10_000,
+    connectionTimeout: 10_000,
+    keepAliveTimeout: 5000,
+    forceCloseConnections: true,
+    trustProxy: false,
+    requestIdHeader: false,
+    genReqId: (request: IncomingMessage) => {
+      const supplied = request.headers['x-request-id'];
+      return typeof supplied === 'string' && uuid.test(supplied)
+        ? supplied.toLowerCase()
+        : randomUUID();
+    },
+  });
+  const server = adapter.getInstance();
+  server.addHook('onRequest', async (request, reply) => {
+    reply.header('x-request-id', request.id);
+    reply.header('cache-control', 'no-store');
+    reply.header('x-content-type-options', 'nosniff');
+    if (
+      request.url.split('?')[0]?.startsWith('/api/v2') &&
+      !['GET', 'HEAD'].includes(request.method)
+    )
+      return reply.header('allow', 'GET, HEAD').code(405).send(errorEnvelope(405, request.id));
+    const length = Number(request.headers['content-length'] ?? 0);
+    if (length > 65_536) return reply.code(413).send(errorEnvelope(413, request.id));
+    if (length > 0 || request.headers['transfer-encoding'])
+      return reply.code(400).send(errorEnvelope(400, request.id));
+  });
+  server.addHook('onResponse', async (request, reply) => {
+    logger.info({
+      event: 'request.completed',
+      requestId: request.id,
+      method: request.method,
+      route: request.routeOptions.url ?? 'unmatched',
+      statusCode: reply.statusCode,
+      durationMs: Math.round(reply.elapsedTime * 100) / 100,
+    });
+  });
+  await server.register(rateLimit, {
+    global: true,
+    max: config.API_V2_RATE_LIMIT_MAX,
+    timeWindow: 60_000,
+    cache: 2048,
+    keyGenerator: (request) => request.ip,
+  });
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule.register(config),
+    adapter,
+    {
+      logger: new NestV2Logger(logger),
+      abortOnError: false,
+    },
+  );
+  try {
+    app.setGlobalPrefix('api/v2');
+    app.useGlobalPipes(new HttpShapeValidationPipe());
+    app.useGlobalFilters(new ApiV2ExceptionFilter());
+    await app.init();
+    await server.ready();
+    return { app, config, logger };
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}

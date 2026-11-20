@@ -1,0 +1,32 @@
+# Standalone project; never merge into production Compose without a separate approval.
+name: phostore-api-v2-local
+services:
+  api-v2:
+    image: phostore-api-v2:local
+    build:
+      context: ../..
+      dockerfile: apps/api-v2/Dockerfile
+    environment:
+      APP_ENV: development
+      API_V2_HOST: 0.0.0.0
+      API_V2_PORT: '3002'
+      API_V2_LOG_LEVEL: info
+      API_V2_DB_POOL_MAX: '3'
+      API_V2_DB_TIMEOUT_MS: '1500'
+      API_V2_RATE_LIMIT_MAX: '120'
+      # health works without DB; host.docker.internal is supported by the shared pool validator.
+      DATABASE_URL: ${API_V2_LOCAL_DATABASE_URL:-}
+    ports: ['127.0.0.1:13002:3002']
+    extra_hosts: ['host.docker.internal:host-gateway']
+    init: true
+    read_only: true
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=32m']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options: { max-size: '5m', max-file: '2' }

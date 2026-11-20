@@ -1,0 +1,38 @@
+{
+  "name": "@sumistore/api-v2",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.1 <23"
+  },
+  "scripts": {
+    "build": "tsc -b --pretty false",
+    "typecheck": "tsc -b --pretty false",
+    "lint": "eslint src test",
+    "dev": "tsx watch src/main.ts",
+    "start": "node dist/main.js",
+    "test": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/*.test.mjs",
+    "test:unit": "pnpm run build && node --test test/unit.test.mjs",
+    "test:integration": "pnpm run build && node --test test/database.test.mjs",
+    "test:e2e": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/http.test.mjs test/isolation.test.mjs",
+    "verify:v1": "node test/verify-v1-preserved.mjs"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "11.2.2",
+    "@nestjs/common": "12.6.0",
+    "@nestjs/core": "12.6.0",
+    "@nestjs/platform-fastify": "12.6.0",
+    "@sumistore/database": "workspace:*",
+    "fastify": "5.12.8",
+    "pino": "9.14.0",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.7",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.19.2"
+  }
+}

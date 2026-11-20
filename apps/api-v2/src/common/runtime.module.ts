@@ -1,0 +1,15 @@
+import { Global, Module, type DynamicModule } from '@nestjs/common';
+import { API_V2_CONFIG, type ApiV2Config } from './config/config.js';
+import { DatabaseService } from './database/database.service.js';
+
+@Global()
+@Module({})
+export class RuntimeModule {
+  static register(config: ApiV2Config): DynamicModule {
+    return {
+      module: RuntimeModule,
+      providers: [{ provide: API_V2_CONFIG, useValue: config }, DatabaseService],
+      exports: [API_V2_CONFIG, DatabaseService],
+    };
+  }
+}

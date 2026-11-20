@@ -1,0 +1,16 @@
+# Roadmap API V2 — phê duyệt từng phase
+
+| Phase          | Phạm vi                                                                                                       | Điều kiện nghiệm thu / gate                                                                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0              | Audit V1, route/dependency/runtime map, thiết kế                                                              | Có facts/source references, không collision `/api/v2`                                                                                                       |
+| 1 — lần này    | Nest/Fastify app độc lập, config/logger/errors/validation/read-only DB, health/ready, tests/local Docker/docs | V1 source/deploy/schema/consumer nguyên vẹn; V1 baseline pass; V2 build/typecheck/lint/unit/e2e/DB test pass; app lifecycle độc lập; không live side effect |
+| 2 — chưa duyệt | Read-only supplier/catalog/stock/wallet                                                                       | Chọn module ít rủi ro, real DB DTO, Admin verification/membership thật cho wallet; query bounds, VND integer, không supplier refresh ngầm                   |
+| 3 — chưa duyệt | Admin CRUD cụ thể                                                                                             | Transaction, revision/CAS, audit; xác định quyền ghi chung bảng, CSRF/origin theo boundary, không dual-write                                                |
+| 4 — chưa duyệt | Orders read-only                                                                                              | Ownership/role, pagination, không lộ delivery credentials/cost/token                                                                                        |
+| 5 — chưa duyệt | Checkout/order create                                                                                         | Order ownership V1/V2, locking/idempotency/immutable amount/rollback, không cùng xử lý order                                                                |
+| 6 — chưa duyệt | Payment/webhook                                                                                               | Default live OFF; một chủ sở hữu/event, raw-body signature, inbox/outbox/reconciliation, routing và approval riêng                                          |
+| 7 — chưa duyệt | Supplier purchase/fulfillment                                                                                 | Default job thật OFF; order/queue ownership, chống mua trùng, unknown outcome, retry policy, durable evidence                                               |
+
+Luôn giữ V1. Có feature tương đương không đồng nghĩa đổi client hay xóa route/service V1. Thay UI/BFF/Bot consumer, live traffic và production deploy là các quyết định riêng.
+
+Lần chạy này dừng sau Phase1. Không tạo các module nghiệp vụ roadmap, mock runtime, demo counters hoặc migration speculative.

@@ -7,6 +7,11 @@
     "node": ">=22.13.1 <23"
   },
   "scripts": {
+    "dev:api-v2": "pnpm --filter @sumistore/api-v2 dev",
+    "build:api-v2": "pnpm --filter @sumistore/api-v2 build",
+    "start:api-v2": "pnpm --filter @sumistore/api-v2 start",
+    "test:api-v2": "pnpm --filter @sumistore/api-v2 test",
+    "verify:api-v2-isolation": "pnpm --filter @sumistore/api-v2 verify:v1",
     "demo:p05": "pnpm --filter @sumistore/worker exec tsx src/p05-demo.ts",
     "catalog:sync:local": "pnpm --filter @sumistore/catalog sync:local",
     "catalog:schedule:local": "pnpm --filter @sumistore/catalog schedule:local",

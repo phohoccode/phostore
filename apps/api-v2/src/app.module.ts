@@ -1,0 +1,11 @@
+import { Module, type DynamicModule } from '@nestjs/common';
+import type { ApiV2Config } from './common/config/config.js';
+import { RuntimeModule } from './common/runtime.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+
+@Module({})
+export class AppModule {
+  static register(config: ApiV2Config): DynamicModule {
+    return { module: AppModule, imports: [RuntimeModule.register(config), HealthModule] };
+  }
+}
