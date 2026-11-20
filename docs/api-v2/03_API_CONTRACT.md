@@ -1,4 +1,4 @@
-# API V2 contract — Phase 1–5
+# API V2 contract — Phase 1–6
 
 Đây là contract mới của Nest V2, không áp dụng ngược lên V1.
 
@@ -87,5 +87,17 @@ Quote trả `200` với `data={quoteToken,product:{id,title,version},quantity,un
 Create và replay trả `201` với snapshot intent: `{id,owner,state,product,quantity,unitPriceVnd,totalVnd,currency,payment:{enabled:false,reason:PAYMENT_UNAVAILABLE},stockReserved:false,createdAt,quoteExpiresAt}`. Detail trả cùng DTO với200. Một key được namespace theo subject; replay phải gửi nguyên quoteToken ban đầu, kể cả khi quote đã hết hạn hoặc catalog đã đổi. Đổi quote nhưng giữ key trả409. Khi secret được rotate, quote ký bằng secret cũ không còn được chấp nhận; detail bằng ID vẫn đọc được. Chưa có keyring/rotation grace period.
 
 Các lỗi checkout an toàn: `409 QUOTE_INVALID|QUOTE_EXPIRED|PRODUCT_UNAVAILABLE|QUOTE_STALE|IDEMPOTENCY_CONFLICT|CHECKOUT_RETRY_REQUIRED`. Khi cờ tắt, create trả405 trước parser; quote thiếu signing config hoặc DB/auth/grants lỗi trả503. Chỉ hai POST chính xác được allowlist; cùng boundary JSON Bearer/no Origin-cookie-fetch-site/query/body limit như mutation Admin. Pool checkout tối đa2 connections, admission4; giao dịch DB có tối đa2 retry nội bộ, lỗi commit mơ hồ trả503. Client có thể gửi lại cùng key/token để tìm snapshot đã commit; không tạo key mới khi chưa biết kết quả.
+
+## Phase 6 — payment evidence và reconciliation, live OFF
+
+- `POST /api/v2/customer/checkout/intents/:id/payment`: body `{}`, customer sở hữu intent. Reserve payment theo intent, kiểm tra lại giá/version/binding/tồn kho, tạo V2 payment và outbox CREATE_LINK đang BLOCKED. Trả202 kể cả replay, không trả QR hay link.
+- `GET /api/v2/customer/payments/:id`: customer sở hữu; khác customer hoặc không tồn tại đều404.
+- `GET /api/v2/admin/payments/:id`: verified Admin/Owner. DTO giống customer: id, checkoutIntentId, owner, status, amountVnd, currency, needsReview, expiresAt, createdAt; `paymentInstructionsAvailable=false`, `fulfillmentEnabled=false`.
+- `POST /api/v2/payment/webhooks/payos`: không bearer; yêu cầu JSON, không Origin/cookie/Sec-Fetch-Site/query/encoding. Raw body tối đa64KiB được giữ trước parser; SDK PayOS xác minh phần data gốc. Envelope code/success không quyết định kết quả. Chỉ trả `{code:'00',desc:'success'}` sau khi đã có durable evidence và xử lý thành công/quarantine.
+- `POST /api/v2/admin/payments/:id/reconcile`: body `{}`, OWNER-only. Chỉ xử lý tối đa20 evidence đã verified chưa xử lý, không gọi PayOS GET hoặc tự xác nhận tiền.
+
+Các bảng V2 tách biệt với V1. Payment snapshot bất biến, trạng thái PAID không bị downgrade. Amount/currency/merchant/link/description mismatch, receipt reuse/additional hoặc late/closed chuyển review. Unknown order được quarantine terminal trong inbox. Inbox được commit trước transaction state/audit/outbox; nếu transaction xử lý thất bại thì trả503 và evidence chờ retry qua webhook hoặc reconcile. Replay normalize theo data; raw-body hash giữ lần nhận đầu. Outbox chỉ lưu operation, dispatch_state luôn BLOCKED và không có consumer.
+
+Cả env và durable runtime control phải cho phép V2 merchant riêng; fingerprint xuất hiện trong payment_intents V1 sẽ bị từ chối. Runtime role không cấp approval hoặc bind provider link. Vì Phase6 chưa phát hành link, state PENDING/PAID chỉ có thể được kiểm tra bằng fixture provider binding trong test; runtime không tự bịa link để nhận tiền. Không dùng endpoint này để thay webhook V1.
 
 Tiền VND là số nguyên an toàn, giá/discount tính server-side; client không được cung cấp amount có thẩm quyền. Admin/customer ownership và role được xác minh server-side trước khi đọc DTO nhạy cảm.

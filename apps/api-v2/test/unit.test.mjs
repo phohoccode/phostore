@@ -39,6 +39,10 @@ test('V2 config is independent of V1 feature flags and validates without leaking
     { API_V2_CHECKOUT_ENABLED: 'true' },
     { API_V2_CHECKOUT_ENABLED: 'yes' },
     { API_V2_CHECKOUT_QUOTE_SECRET: 'too-short' },
+    { API_V2_PAYMENT_ENABLED: 'true' },
+    { API_V2_PAYMENT_LIVE_ENABLED: 'true' },
+    { API_V2_PAYMENT_WEBHOOK_SECRET: 'too-short' },
+    { API_V2_PAYOS_CLIENT_ID: 'bad client id' },
     { API_V2_ADMIN_WRITE_DATABASE_URL: 'postgresql://private:fixture-secret@remote.example/db' },
     { DATABASE_URL: 'postgresql://private:fixture-secret@remote.example/db' },
     { APP_ENV: 'production', DATABASE_URL: 'postgresql://u:fixture-secret@127.0.0.1/db' },
@@ -89,6 +93,9 @@ test('safe errors, explicit schema validation and Nest/Pino redaction never echo
     API_V2_CHECKOUT_QUOTE_SECRET: 'fixture-secret',
     quoteToken: 'fixture-secret',
     idempotencyKey: 'fixture-secret',
+    API_V2_PAYMENT_DATABASE_URL: 'fixture-secret',
+    API_V2_PAYMENT_WEBHOOK_SECRET: 'fixture-secret',
+    API_V2_PAYOS_CLIENT_ID: 'fixture-secret',
   });
   assert.doesNotMatch(output, /fixture-secret|postgres:\/\/|Bearer/);
   assert.match(output, /api-v2/);

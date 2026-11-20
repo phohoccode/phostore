@@ -3,6 +3,7 @@ import { API_V2_CONFIG, type ApiV2Config } from './config/config.js';
 import { DatabaseService } from './database/database.service.js';
 import { AdminWriteDatabaseService } from './database/admin-write-database.service.js';
 import { CheckoutWriteDatabaseService } from './database/checkout-write-database.service.js';
+import { PaymentWriteDatabaseService } from './database/payment-write-database.service.js';
 
 @Global()
 @Module({})
@@ -15,12 +16,14 @@ export class RuntimeModule {
         DatabaseService,
         AdminWriteDatabaseService,
         CheckoutWriteDatabaseService,
+        PaymentWriteDatabaseService,
       ],
       exports: [
         API_V2_CONFIG,
         DatabaseService,
         AdminWriteDatabaseService,
         CheckoutWriteDatabaseService,
+        PaymentWriteDatabaseService,
       ],
     };
   }

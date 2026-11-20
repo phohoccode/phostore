@@ -2,7 +2,7 @@
 
 ## Boundaries đã chốt
 
-`apps/api-v2` là NestJS modular monolith riêng dùng FastifyAdapter, process/port/logger/config/shutdown riêng. `apps/api` vẫn tồn tại nguyên vẹn. Phase1 khởi tạo HealthModule; Phase2 thêm CatalogReadModule và SupplierReadModule; Phase3 thêm Admin catalog/settings/discount; Phase4 thêm Orders read-only cho Admin/customer. Phase5 thêm checkout quote/intent riêng. Payment và fulfillment engine chưa được mount.
+`apps/api-v2` là NestJS modular monolith riêng dùng FastifyAdapter, process/port/logger/config/shutdown riêng. `apps/api` vẫn tồn tại nguyên vẹn. Phase1 khởi tạo HealthModule; Phase2 thêm CatalogReadModule và SupplierReadModule; Phase3 thêm Admin catalog/settings/discount; Phase4 thêm Orders read-only cho Admin/customer. Phase5 thêm checkout quote/intent riêng. Phase6 thêm payment state/webhook evidence; live dispatch và fulfillment engine chưa được mount.
 
 ```text
 apps/api-v2/
@@ -24,6 +24,7 @@ apps/api-v2/
   src/modules/admin-promotions/  discount CRUD, revision + archive
   src/modules/orders/            role/ownership-scoped read SQL + safe DTO, no mutations
   src/modules/checkout/          signed quote, V2-owned immutable intent, payment OFF
+  src/modules/payments/          SDK signature, bounded raw body, inbox/outbox, review/reconcile
   sql/                          additive DDL V2, DBA áp dụng riêng
   test/                          unit, DB integration, V1/V2 isolation
 ```
@@ -32,7 +33,7 @@ apps/api-v2/
 
 - Global prefix cố định `api/v2`, không dùng controller versioning tạo URL khác.
 - Public GET health/ready và catalog chỉ trả DTO read-only đã allowlist. Admin supplier/wallet phải qua Supabase bearer verification và DB membership; Customer có order reads và quote/intent tách biệt, không thanh toán.
-- Non-GET/HEAD bị từ chối trước parsing/DB trừ method/path Admin được allowlist và cờ ghi riêng đã bật, POST quote, và POST tạo intent khi cờ checkout bật. Không có webhook/queue/scheduler.
+- Non-GET/HEAD bị từ chối trước parsing/DB trừ method/path Admin được allowlist và cờ ghi riêng đã bật, POST quote, và POST tạo intent khi cờ checkout bật. Webhook V2 chỉ nhận khi payment flag bật; không có queue consumer/scheduler.
 - Admin dùng bearer được xác minh qua Supabase HTTPS và membership DB (`OWNER`/`ADMIN`, active), có allowlist UUID tùy chọn. OWNER mới ghi. Mutation từ chối cookie, Origin và mọi Sec-Fetch-Site; chưa có browser session/CSRF mutation hoặc CORS public cho Admin.
 - Request ID canonical UUID hoặc UUID tự sinh; log không ghi URL/query/body/headers/stack/error message thô.
 - Body limit64KiB; plugin rate-limit theo socket peer, không trust X-Forwarded-For. Rate limit per-process, đủ cho health-only app nội bộ; nhiều replica/business endpoints cần policy riêng.
@@ -49,6 +50,8 @@ Phase4 dùng cùng pool đọc, không có pool/timer/queue mới. Admin và cus
 Phase5 thêm module `checkout` và một pool ghi riêng chỉ khi `API_V2_CHECKOUT_ENABLED=true`. Pool này chỉ được cấp SELECT các bản ghi cần xác minh, UPDATE cột `store_products.version` để khóa dòng, INSERT vào bảng additive `api_v2_checkout_intents` và INSERT audit; permission gate từ chối superuser, BYPASSRLS, CREATE, DELETE/TRUNCATE và grants ghi ngoài allowlist. Quote HMAC gắn customer subject, product/version/quantity/fingerprint và hết hạn sau120 giây. Transaction SERIALIZABLE khóa sản phẩm, kiểm tra lại publication/maintenance/stock/price, insert intent + audit rồi commit; lỗi hoặc xung đột rollback. Không dùng bảng `orders`, payment, worker, supplier adapter hay V1 queue.
 
 Policy evidence SQL của V1 được biểu diễn riêng trong V2 để tránh import fulfillment runtime/adapter graph; integration test đối chiếu kết quả V1/V2 trên dữ liệu thật. Thay đổi policy V1 sau này cần cập nhật cả projection và parity tests có review. DTO V2 là subset an toàn, không thay DTO V1 hoặc chuyển UI.
+
+Phase6 thêm pool payment riêng chỉ khi `API_V2_PAYMENT_ENABLED=true`. Role chỉ ghi allowlist trên các bảng `api_v2_payments`, `api_v2_payment_inbox`, reviews/outbox và audit. Không ghi V1 order/payment/queue. SDK PayOS xác minh `data` nguyên bản lấy từ raw bytes; event key và receipt hash dedupe trong inbox. Confirmation chỉ cập nhật state V2 và outbox BLOCKED. `API_V2_PAYMENT_LIVE_ENABLED=true` bị config từ chối cho tới khi có kế hoạch sở hữu merchant/product/stock và phê duyệt riêng.
 
 SIGTERM/SIGINT -> Nest shutdown -> Fastify close -> đóng V2 pool. V1 không có reference hay dependency tới app V2.
 

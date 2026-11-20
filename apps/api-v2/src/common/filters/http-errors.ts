@@ -32,6 +32,21 @@ export class CheckoutError extends HttpException {
     super('Checkout unavailable.', safeCode === 'CHECKOUT_DISABLED' ? 503 : 409);
   }
 }
+export class PaymentV2Error extends HttpException {
+  constructor(
+    readonly safeCode:
+      | 'PAYMENT_DISABLED'
+      | 'WEBHOOK_INVALID_SIGNATURE'
+      | 'PAYMENT_AMOUNT_MISMATCH'
+      | 'PAYMENT_REVIEW_REQUIRED'
+      | 'PAYMENT_RETRY_REQUIRED',
+  ) {
+    super(
+      'Payment unavailable.',
+      safeCode === 'PAYMENT_DISABLED' ? 503 : safeCode === 'WEBHOOK_INVALID_SIGNATURE' ? 400 : 409,
+    );
+  }
+}
 export function errorEnvelope(status: number, requestId: string) {
   const [code, message] = errors[status] ?? ['INTERNAL_ERROR', 'Internal server error.'];
   return { error: { code, message }, requestId };
@@ -64,7 +79,8 @@ export function sendSafeError(error: unknown, request: FastifyRequest, reply: Fa
   if (
     error instanceof CatalogMutationError ||
     error instanceof AdminMutationError ||
-    error instanceof CheckoutError
+    error instanceof CheckoutError ||
+    error instanceof PaymentV2Error
   )
     envelope.error.code = error.safeCode;
   return reply.code(status).send(envelope);

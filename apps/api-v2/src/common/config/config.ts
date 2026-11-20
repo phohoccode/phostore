@@ -37,6 +37,31 @@ const schema = z.object({
     (v) => (v === '' ? undefined : v),
     z.string().min(32).max(1024).optional(),
   ),
+  API_V2_PAYMENT_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  API_V2_PAYMENT_LIVE_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  API_V2_PAYMENT_DATABASE_URL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().min(1).optional(),
+  ),
+  API_V2_PAYMENT_WEBHOOK_SECRET: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().min(32).max(1024).optional(),
+  ),
+  API_V2_PAYOS_CLIENT_ID: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string()
+      .min(1)
+      .max(256)
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .optional(),
+  ),
   API_V2_ADMIN_SUBJECT_ALLOWLIST: z
     .string()
     .max(10000)
@@ -77,6 +102,7 @@ export function parseApiV2Config(input: NodeJS.ProcessEnv): ApiV2Config {
     parsed.data.DATABASE_URL,
     parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL,
     parsed.data.API_V2_CHECKOUT_DATABASE_URL,
+    parsed.data.API_V2_PAYMENT_DATABASE_URL,
   ]) {
     if (!connection) continue;
     try {
@@ -107,6 +133,38 @@ export function parseApiV2Config(input: NodeJS.ProcessEnv): ApiV2Config {
     )
       throw new Error('API_V2_CONFIG_INVALID');
   }
+  if (parsed.data.API_V2_PAYMENT_ENABLED) {
+    if (
+      !parsed.data.DATABASE_URL ||
+      !parsed.data.API_V2_PAYMENT_DATABASE_URL ||
+      !parsed.data.API_V2_PAYMENT_WEBHOOK_SECRET ||
+      !parsed.data.API_V2_PAYOS_CLIENT_ID ||
+      !parsed.data.API_V2_SUPABASE_URL ||
+      !parsed.data.API_V2_SUPABASE_ANON_KEY
+    )
+      throw new Error('API_V2_CONFIG_INVALID');
+    const read = new URL(parsed.data.DATABASE_URL);
+    const payment = new URL(parsed.data.API_V2_PAYMENT_DATABASE_URL);
+    const admin = parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL
+      ? new URL(parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL)
+      : undefined;
+    const checkout = parsed.data.API_V2_CHECKOUT_DATABASE_URL
+      ? new URL(parsed.data.API_V2_CHECKOUT_DATABASE_URL)
+      : undefined;
+    if (
+      read.username === payment.username ||
+      read.hostname !== payment.hostname ||
+      read.port !== payment.port ||
+      read.pathname !== payment.pathname ||
+      read.searchParams.get('options') !== payment.searchParams.get('options') ||
+      payment.username === admin?.username ||
+      payment.username === checkout?.username
+    )
+      throw new Error('API_V2_CONFIG_INVALID');
+  }
+  // Live issuance needs a separately approved merchant/product/stock ownership cutover.
+  // Phase 6 cannot turn money collection on via an environment toggle alone.
+  if (parsed.data.API_V2_PAYMENT_LIVE_ENABLED) throw new Error('API_V2_CONFIG_INVALID');
   if (parsed.data.API_V2_ADMIN_WRITES_ENABLED) {
     if (!parsed.data.DATABASE_URL || !parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL)
       throw new Error('API_V2_CONFIG_INVALID');

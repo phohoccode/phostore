@@ -14,11 +14,12 @@
     "start": "node dist/main.js",
     "test": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/*.test.mjs",
     "test:unit": "pnpm run build && node --test test/unit.test.mjs",
-    "test:integration": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/database.test.mjs test/catalog.test.mjs test/admin-crud.test.mjs test/orders.test.mjs test/checkout.test.mjs",
-    "test:e2e": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/http.test.mjs test/isolation.test.mjs test/catalog.test.mjs test/admin-crud.test.mjs test/orders.test.mjs test/checkout.test.mjs",
+    "test:integration": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/database.test.mjs test/catalog.test.mjs test/admin-crud.test.mjs test/orders.test.mjs test/checkout.test.mjs test/payments.test.mjs",
+    "test:e2e": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/http.test.mjs test/isolation.test.mjs test/catalog.test.mjs test/admin-crud.test.mjs test/orders.test.mjs test/checkout.test.mjs test/payments.test.mjs",
     "verify:v1": "node test/verify-v1-preserved.mjs"
   },
   "dependencies": {
+    "@payos/node": "2.0.5",
     "@fastify/rate-limit": "11.2.2",
     "@nestjs/common": "12.6.0",
     "@nestjs/core": "12.6.0",

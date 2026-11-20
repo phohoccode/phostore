@@ -11,6 +11,11 @@ import { parseApiV2Config } from './common/config/config.js';
 import { ApiV2ExceptionFilter, errorEnvelope } from './common/filters/http-errors.js';
 import { createV2Logger, NestV2Logger } from './common/logging/logger.js';
 import { HttpShapeValidationPipe } from './common/pipes/validation.js';
+import {
+  paymentWebhookPath,
+  paymentWritePath,
+  registerPaymentRawBody,
+} from './modules/payments/payment-http.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const draftPatchPath =
@@ -58,16 +63,23 @@ export async function createApiV2(
       request.method === 'POST' &&
       (path === '/api/v2/customer/checkout/quote' ||
         (config.API_V2_CHECKOUT_ENABLED && path === '/api/v2/customer/checkout'));
+    const paymentWebhook = request.method === 'POST' && path === paymentWebhookPath;
+    const paymentWrite =
+      config.API_V2_PAYMENT_ENABLED && request.method === 'POST' && paymentWritePath.test(path);
+    if (paymentWebhook && !config.API_V2_PAYMENT_ENABLED)
+      return reply.code(503).send(errorEnvelope(503, request.id));
     if (
       request.url.split('?')[0]?.startsWith('/api/v2') &&
       !['GET', 'HEAD'].includes(request.method) &&
       !adminWrite &&
-      !checkoutWrite
+      !checkoutWrite &&
+      !paymentWrite &&
+      !paymentWebhook
     )
       return reply.header('allow', 'GET, HEAD').code(405).send(errorEnvelope(405, request.id));
     const length = Number(request.headers['content-length'] ?? 0);
     if (length > 65_536) return reply.code(413).send(errorEnvelope(413, request.id));
-    if (adminWrite || checkoutWrite) {
+    if (adminWrite || checkoutWrite || paymentWrite || paymentWebhook) {
       // Server-to-server bearer boundary. Browser/cookie writes are not accepted.
       if (
         request.headers.origin !== undefined ||
@@ -77,7 +89,10 @@ export async function createApiV2(
         return reply.code(403).send(errorEnvelope(403, request.id));
       if (Object.keys(request.query as object).length)
         return reply.code(400).send(errorEnvelope(400, request.id));
-      if (!/^Bearer [A-Za-z0-9._~-]{20,8192}$/.test(request.headers.authorization ?? ''))
+      if (
+        !paymentWebhook &&
+        !/^Bearer [A-Za-z0-9._~-]{20,8192}$/.test(request.headers.authorization ?? '')
+      )
         return reply.code(401).send(errorEnvelope(401, request.id));
       if (
         !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(
@@ -91,6 +106,7 @@ export async function createApiV2(
     if (length > 0 || request.headers['transfer-encoding'])
       return reply.code(400).send(errorEnvelope(400, request.id));
   });
+  registerPaymentRawBody(server);
   server.addHook('onResponse', async (request, reply) => {
     logger.info({
       event: 'request.completed',

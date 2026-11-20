@@ -137,3 +137,13 @@ Migration additive nằm ở `apps/api-v2/sql/phase05-checkout.sql`; chạy th�
 Biến mới đều mặc định tắt/rỗng: `API_V2_CHECKOUT_ENABLED=false`, `API_V2_CHECKOUT_DATABASE_URL`, `API_V2_CHECKOUT_QUOTE_SECRET` (tối thiểu32 ký tự). Khi bật ở staging phải có `DATABASE_URL`, Supabase URL/anon key và hai DSN khác username nhưng cùng host/port/database/options. Quote endpoint có thể đọc khi cờ tạo intent tắt; `POST /api/v2/customer/checkout` chỉ mở khi cờ bật. Không bật cờ production ở phase này; chưa có payment link, webhook, supplier POST, reservation, queue hay consumer cutover.
 
 Kiểm thử: `pnpm --filter @sumistore/api-v2 exec node --test test/checkout.test.mjs` hoặc `pnpm --filter @sumistore/api-v2 test:integration`. Test tạo role/schema riêng và tự dọn; không dùng production DSN.
+
+### Phase 6 — payment/webhook foundation, live OFF
+
+Apply SQL `apps/api-v2/sql/phase06-payments.sql` sau Phase5 trong staging, không chạy qua app startup hoặc migration V1. DBA cấp role payment khác reader/checkout/Admin, cùng target/options; chỉ SELECT và INSERT/UPDATE đúng `paymentInsertGrants`/`paymentUpdateGrants` trong payment-write-database.service.ts, với RLS policy riêng. Không grant ghi orders/payments/payment_intents/worker_jobs V1, runtime control, provider_link_id hay outbox dispatch state.
+
+Biến mới: `API_V2_PAYMENT_ENABLED=false`, `API_V2_PAYMENT_LIVE_ENABLED=false`, `API_V2_PAYMENT_DATABASE_URL`, `API_V2_PAYMENT_WEBHOOK_SECRET` (checksum key PayOS tối thiểu32 ký tự), `API_V2_PAYOS_CLIENT_ID`. Khi bật staging phải có DB reader, DSN payment riêng, Supabase config và merchant/checksum. SDK chỉ verify nội bộ; mọi HTTP provider bị khóa. Cờ LIVE=true luôn bị startup từ chối. Không đặt payment API key thật vào V2 và không đổi webhook merchant V1.
+
+Durable runtime control mặc định disabled. DBA phải xác nhận một merchant V2 riêng và approval reference trước khi bật nhận evidence trong staging. Guard từ chối fingerprint đã xuất hiện ở V1; điều này không thay thế bước xác nhận merchant/channel routing ngoài hệ thống. Không đủ điều kiện thu tiền thật cho đến khi chốt ownership catalog/stock/order/provider và cơ chế dispatch riêng.
+
+Test: `pnpm --filter @sumistore/api-v2 exec node --test test/payments.test.mjs`; fixture tạo role/schema và SDK-signed receipts trong local, không gọi provider. Rollback: hạ payment flag và restart V2; giữ inbox/outbox/audit để đối soát, không drop dữ liệu. Không consumer/scheduler/live dispatch nào được khởi động.
