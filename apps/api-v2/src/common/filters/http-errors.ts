@@ -47,6 +47,27 @@ export class PaymentV2Error extends HttpException {
     );
   }
 }
+export class FulfillmentV2Error extends HttpException {
+  constructor(
+    readonly safeCode:
+      | 'FULFILLMENT_DISABLED'
+      | 'SUPPLIER_CAPABILITY_UNAVAILABLE'
+      | 'PURCHASE_REVIEW_REQUIRED'
+      | 'PURCHASE_RETRY_REQUIRED'
+      | 'EVIDENCE_INVALID_SIGNATURE'
+      | 'EVIDENCE_CONFLICT'
+      | 'EVIDENCE_OWNERSHIP_UNPROVEN',
+  ) {
+    super(
+      'Fulfillment unavailable.',
+      safeCode === 'FULFILLMENT_DISABLED'
+        ? 503
+        : safeCode === 'EVIDENCE_INVALID_SIGNATURE'
+          ? 400
+          : 409,
+    );
+  }
+}
 export function errorEnvelope(status: number, requestId: string) {
   const [code, message] = errors[status] ?? ['INTERNAL_ERROR', 'Internal server error.'];
   return { error: { code, message }, requestId };
@@ -80,7 +101,8 @@ export function sendSafeError(error: unknown, request: FastifyRequest, reply: Fa
     error instanceof CatalogMutationError ||
     error instanceof AdminMutationError ||
     error instanceof CheckoutError ||
-    error instanceof PaymentV2Error
+    error instanceof PaymentV2Error ||
+    error instanceof FulfillmentV2Error
   )
     envelope.error.code = error.safeCode;
   return reply.code(status).send(envelope);

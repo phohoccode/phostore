@@ -62,6 +62,37 @@ const schema = z.object({
       .regex(/^[A-Za-z0-9_-]+$/)
       .optional(),
   ),
+  API_V2_FULFILLMENT_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  API_V2_FULFILLMENT_LIVE_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  API_V2_FULFILLMENT_DATABASE_URL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().min(1).optional(),
+  ),
+  API_V2_FULFILLMENT_EVIDENCE_SECRET: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().min(32).max(1024).optional(),
+  ),
+  API_V2_FULFILLMENT_ENCRYPTION_KEY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string()
+      .refine(
+        (v) =>
+          Buffer.from(v, 'base64').length === 32 &&
+          Buffer.from(v, 'base64').toString('base64') === v,
+      )
+      .optional(),
+  ),
+  API_V2_FULFILLMENT_KEY_VERSION: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,32}$/)
+    .default('v2-f1'),
   API_V2_ADMIN_SUBJECT_ALLOWLIST: z
     .string()
     .max(10000)
@@ -103,6 +134,7 @@ export function parseApiV2Config(input: NodeJS.ProcessEnv): ApiV2Config {
     parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL,
     parsed.data.API_V2_CHECKOUT_DATABASE_URL,
     parsed.data.API_V2_PAYMENT_DATABASE_URL,
+    parsed.data.API_V2_FULFILLMENT_DATABASE_URL,
   ]) {
     if (!connection) continue;
     try {
@@ -165,6 +197,42 @@ export function parseApiV2Config(input: NodeJS.ProcessEnv): ApiV2Config {
   // Live issuance needs a separately approved merchant/product/stock ownership cutover.
   // Phase 6 cannot turn money collection on via an environment toggle alone.
   if (parsed.data.API_V2_PAYMENT_LIVE_ENABLED) throw new Error('API_V2_CONFIG_INVALID');
+  if (parsed.data.API_V2_FULFILLMENT_LIVE_ENABLED) throw new Error('API_V2_CONFIG_INVALID');
+  if (parsed.data.API_V2_FULFILLMENT_ENABLED) {
+    if (
+      !parsed.data.DATABASE_URL ||
+      !parsed.data.API_V2_FULFILLMENT_DATABASE_URL ||
+      !parsed.data.API_V2_FULFILLMENT_EVIDENCE_SECRET ||
+      !parsed.data.API_V2_FULFILLMENT_ENCRYPTION_KEY ||
+      !parsed.data.API_V2_SUPABASE_URL ||
+      !parsed.data.API_V2_SUPABASE_ANON_KEY
+    )
+      throw new Error('API_V2_CONFIG_INVALID');
+    if (
+      parsed.data.API_V2_FULFILLMENT_EVIDENCE_SECRET ===
+        parsed.data.API_V2_PAYMENT_WEBHOOK_SECRET ||
+      parsed.data.API_V2_FULFILLMENT_EVIDENCE_SECRET === parsed.data.API_V2_CHECKOUT_QUOTE_SECRET
+    )
+      throw new Error('API_V2_CONFIG_INVALID');
+    const read = new URL(parsed.data.DATABASE_URL),
+      fulfillment = new URL(parsed.data.API_V2_FULFILLMENT_DATABASE_URL);
+    const used = [
+      parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL,
+      parsed.data.API_V2_CHECKOUT_DATABASE_URL,
+      parsed.data.API_V2_PAYMENT_DATABASE_URL,
+    ]
+      .filter(Boolean)
+      .map((v) => new URL(v!));
+    if (
+      read.username === fulfillment.username ||
+      read.hostname !== fulfillment.hostname ||
+      read.port !== fulfillment.port ||
+      read.pathname !== fulfillment.pathname ||
+      read.searchParams.get('options') !== fulfillment.searchParams.get('options') ||
+      used.some((u) => u.username === fulfillment.username)
+    )
+      throw new Error('API_V2_CONFIG_INVALID');
+  }
   if (parsed.data.API_V2_ADMIN_WRITES_ENABLED) {
     if (!parsed.data.DATABASE_URL || !parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL)
       throw new Error('API_V2_CONFIG_INVALID');

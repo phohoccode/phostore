@@ -4,6 +4,7 @@ import { DatabaseService } from './database/database.service.js';
 import { AdminWriteDatabaseService } from './database/admin-write-database.service.js';
 import { CheckoutWriteDatabaseService } from './database/checkout-write-database.service.js';
 import { PaymentWriteDatabaseService } from './database/payment-write-database.service.js';
+import { FulfillmentWriteDatabaseService } from './database/fulfillment-write-database.service.js';
 
 @Global()
 @Module({})
@@ -17,6 +18,7 @@ export class RuntimeModule {
         AdminWriteDatabaseService,
         CheckoutWriteDatabaseService,
         PaymentWriteDatabaseService,
+        FulfillmentWriteDatabaseService,
       ],
       exports: [
         API_V2_CONFIG,
@@ -24,6 +26,7 @@ export class RuntimeModule {
         AdminWriteDatabaseService,
         CheckoutWriteDatabaseService,
         PaymentWriteDatabaseService,
+        FulfillmentWriteDatabaseService,
       ],
     };
   }

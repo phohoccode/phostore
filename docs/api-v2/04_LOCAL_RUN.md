@@ -147,3 +147,15 @@ Biến mới: `API_V2_PAYMENT_ENABLED=false`, `API_V2_PAYMENT_LIVE_ENABLED=false
 Durable runtime control mặc định disabled. DBA phải xác nhận một merchant V2 riêng và approval reference trước khi bật nhận evidence trong staging. Guard từ chối fingerprint đã xuất hiện ở V1; điều này không thay thế bước xác nhận merchant/channel routing ngoài hệ thống. Không đủ điều kiện thu tiền thật cho đến khi chốt ownership catalog/stock/order/provider và cơ chế dispatch riêng.
 
 Test: `pnpm --filter @sumistore/api-v2 exec node --test test/payments.test.mjs`; fixture tạo role/schema và SDK-signed receipts trong local, không gọi provider. Rollback: hạ payment flag và restart V2; giữ inbox/outbox/audit để đối soát, không drop dữ liệu. Không consumer/scheduler/live dispatch nào được khởi động.
+
+### Phase 7 — purchase/fulfillment foundation, live POST OFF
+
+Apply `apps/api-v2/sql/phase07-fulfillment.sql` thủ công sau Phase5/6 trong staging. Role fulfillment khác reader/checkout/payment/Admin, non-superuser/non-bypassrls; chỉ grants allowlist ở `fulfillment-write-database.service.ts`, không có INSERT dispatch fence/token, supplier controls, V1 orders/purchases/fulfillments/jobs. Supplier control và runtime control cần approval reference. Registry hiện đăng ký SumiStore/CanBoSo/Vuavia; nguồn thứ tư phải register explicit.
+
+Env: `API_V2_FULFILLMENT_ENABLED=false`, `API_V2_FULFILLMENT_LIVE_ENABLED=false`, `API_V2_FULFILLMENT_DATABASE_URL`, `API_V2_FULFILLMENT_EVIDENCE_SECRET`, `API_V2_FULFILLMENT_ENCRYPTION_KEY` (base64 32 bytes), `API_V2_FULFILLMENT_KEY_VERSION`. Evidence secret phải khác payment/quote secret. `LIVE_ENABLED=true` bị reject; không có supplier API key, POST, retry worker hay Telegram consumer.
+
+Evidence relay không phải supplier webhook contract: HMAC raw body bằng `phostore:v2:fulfillment-evidence:v1\n<unix timestamp>\n<raw>`, gửi timestamp/signature headers. Chỉ relay nội bộ được cấp secret; evidence xác minh dispatch fence, supplier/operation/token, terms/cost/quantity, then seal delivery. Test `pnpm --filter @sumistore/api-v2 exec node --test test/fulfillment.test.mjs`.
+
+`UPDATE(updated_at)` trên `api_v2_payments` là grant tối thiểu để PostgreSQL cho phép khóa `FOR SHARE`; không cấp UPDATE status/amount/merchant. Runtime không tự UPDATE payment. Roles provisioning cần policy UPDATE tương ứng để khóa dòng, cùng SELECT evidence/outbox/payment control và V1 merchant authority để loại xung đột. Bản hiện tại không có keyring decrypt/rotation: giữ key cũ gắn key version khi lưu evidence, không xoá/thay key cùng version.
+
+Lệnh full/integration/e2e V2 giới hạn1 file test một lúc để tránh áp lực DB local. Test lock/idempotency/concurrent request bên trong file vẫn chạy song song. Chạy V1 và V2 theo lượt riêng; không tăng `API_V2_DB_TIMEOUT_MS` chỉ để làm test xanh.

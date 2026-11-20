@@ -7,11 +7,19 @@ export const paymentWritePath =
   /^\/api\/v2\/(?:customer\/checkout\/intents\/[0-9a-f-]{36}\/payment|admin\/payments\/[0-9a-f-]{36}\/reconcile)$/i;
 const rawBodies = new WeakMap<FastifyRequest, Buffer>();
 export const paymentRawBody = (request: FastifyRequest) => rawBodies.get(request);
+export const fulfillmentRawBody = (request: FastifyRequest) => rawBodies.get(request);
+export const fulfillmentWebhookPath = /^\/api\/v2\/internal\/fulfillment\/evidence$/;
+export const fulfillmentWritePath =
+  /^\/api\/v2\/(?:customer\/payments\/[0-9a-f-]{36}\/purchase|admin\/purchases\/[0-9a-f-]{36}\/reconcile)$/i;
 
 /** Bounded capture before JSON parsing; no reserialization is used as signed evidence. */
 export function registerPaymentRawBody(server: FastifyInstance) {
   server.addHook('preParsing', async (request, _reply, payload) => {
-    if (request.method !== 'POST' || request.url.split('?')[0] !== paymentWebhookPath)
+    if (
+      request.method !== 'POST' ||
+      (request.url.split('?')[0] !== paymentWebhookPath &&
+        !fulfillmentWebhookPath.test(request.url.split('?')[0] ?? ''))
+    )
       return payload;
     const chunks: Buffer[] = [];
     let size = 0;

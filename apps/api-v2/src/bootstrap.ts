@@ -15,6 +15,8 @@ import {
   paymentWebhookPath,
   paymentWritePath,
   registerPaymentRawBody,
+  fulfillmentWebhookPath,
+  fulfillmentWritePath,
 } from './modules/payments/payment-http.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -64,9 +66,16 @@ export async function createApiV2(
       (path === '/api/v2/customer/checkout/quote' ||
         (config.API_V2_CHECKOUT_ENABLED && path === '/api/v2/customer/checkout'));
     const paymentWebhook = request.method === 'POST' && path === paymentWebhookPath;
+    const fulfillmentWebhook = request.method === 'POST' && fulfillmentWebhookPath.test(path);
+    const fulfillmentWrite =
+      config.API_V2_FULFILLMENT_ENABLED &&
+      request.method === 'POST' &&
+      fulfillmentWritePath.test(path);
     const paymentWrite =
       config.API_V2_PAYMENT_ENABLED && request.method === 'POST' && paymentWritePath.test(path);
     if (paymentWebhook && !config.API_V2_PAYMENT_ENABLED)
+      return reply.code(503).send(errorEnvelope(503, request.id));
+    if (fulfillmentWebhook && !config.API_V2_FULFILLMENT_ENABLED)
       return reply.code(503).send(errorEnvelope(503, request.id));
     if (
       request.url.split('?')[0]?.startsWith('/api/v2') &&
@@ -74,12 +83,21 @@ export async function createApiV2(
       !adminWrite &&
       !checkoutWrite &&
       !paymentWrite &&
-      !paymentWebhook
+      !paymentWebhook &&
+      !fulfillmentWrite &&
+      !fulfillmentWebhook
     )
       return reply.header('allow', 'GET, HEAD').code(405).send(errorEnvelope(405, request.id));
     const length = Number(request.headers['content-length'] ?? 0);
     if (length > 65_536) return reply.code(413).send(errorEnvelope(413, request.id));
-    if (adminWrite || checkoutWrite || paymentWrite || paymentWebhook) {
+    if (
+      adminWrite ||
+      checkoutWrite ||
+      paymentWrite ||
+      paymentWebhook ||
+      fulfillmentWrite ||
+      fulfillmentWebhook
+    ) {
       // Server-to-server bearer boundary. Browser/cookie writes are not accepted.
       if (
         request.headers.origin !== undefined ||
@@ -91,6 +109,7 @@ export async function createApiV2(
         return reply.code(400).send(errorEnvelope(400, request.id));
       if (
         !paymentWebhook &&
+        !fulfillmentWebhook &&
         !/^Bearer [A-Za-z0-9._~-]{20,8192}$/.test(request.headers.authorization ?? '')
       )
         return reply.code(401).send(errorEnvelope(401, request.id));

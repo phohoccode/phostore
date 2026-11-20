@@ -10,6 +10,7 @@ import { AdminPromotionsModule } from './modules/admin-promotions/admin-promotio
 import { OrderReadModule } from './modules/orders/order-read.module.js';
 import { CheckoutModule } from './modules/checkout/checkout.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
+import { FulfillmentModule } from './modules/fulfillment/fulfillment.module.js';
 
 @Module({})
 export class AppModule {
@@ -27,6 +28,7 @@ export class AppModule {
         OrderReadModule,
         CheckoutModule,
         PaymentsModule,
+        FulfillmentModule,
       ],
     };
   }

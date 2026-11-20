@@ -1,4 +1,4 @@
-# API V2 contract — Phase 1–6
+# API V2 contract — Phase 1–7
 
 Đây là contract mới của Nest V2, không áp dụng ngược lên V1.
 
@@ -99,5 +99,16 @@ Các lỗi checkout an toàn: `409 QUOTE_INVALID|QUOTE_EXPIRED|PRODUCT_UNAVAILAB
 Các bảng V2 tách biệt với V1. Payment snapshot bất biến, trạng thái PAID không bị downgrade. Amount/currency/merchant/link/description mismatch, receipt reuse/additional hoặc late/closed chuyển review. Unknown order được quarantine terminal trong inbox. Inbox được commit trước transaction state/audit/outbox; nếu transaction xử lý thất bại thì trả503 và evidence chờ retry qua webhook hoặc reconcile. Replay normalize theo data; raw-body hash giữ lần nhận đầu. Outbox chỉ lưu operation, dispatch_state luôn BLOCKED và không có consumer.
 
 Cả env và durable runtime control phải cho phép V2 merchant riêng; fingerprint xuất hiện trong payment_intents V1 sẽ bị từ chối. Runtime role không cấp approval hoặc bind provider link. Vì Phase6 chưa phát hành link, state PENDING/PAID chỉ có thể được kiểm tra bằng fixture provider binding trong test; runtime không tự bịa link để nhận tiền. Không dùng endpoint này để thay webhook V1.
+
+## Phase 7 — purchase/fulfillment evidence, live POST OFF
+
+- `POST /api/v2/customer/payments/:id/purchase`: customer sở hữu payment PAID đã verified; reserve purchase theo supplier binding snapshot, source/cost/quantity và supplier capability. Cùng payment trả cùng purchase intent. `dispatchEnabled=false`.
+- `GET /api/v2/customer/purchases/:id`, `GET /api/v2/admin/purchases/:id`: ownership/membership, chỉ trả state/quantity/review flag và thời gian; không trả supplier reference, cost, dispatch token, encrypted delivery hoặc source snapshot.
+- `POST /api/v2/internal/fulfillment/evidence`: internal relay, không dùng browser auth. Raw body tối đa64KiB, headers `x-v2-evidence-timestamp` (±5 phút) và HMAC `x-v2-evidence-signature`; payload yêu cầu eventId/operationKey/supplierId/dispatchToken/result. Chỉ evidence khớp dispatch fence đã được lưu mới được nhận.
+- `POST /api/v2/admin/purchases/:id/reconcile`: OWNER-only, drain tối đa20 evidence chưa xử lý; không gọi supplier và không tạo POST mới.
+
+Purchase cost dùng VND từ source snapshot, tách khỏi sale amount. Evidence `CONFIRMED` phải khớp quantity/unit cost/VND, dispatch token và provider reference; delivery items được AES-256-GCM seal với AAD customer/purchase/operation/token. `PENDING`, `FAILED`, `UNKNOWN`, mismatch, reference reuse hoặc payment review đi vào review/RECONCILE_REQUIRED. Purchase state không downgrade; một dispatch token không thể dùng cho purchase khác. Outbox `DISPATCH`/`FULFILLMENT_CONFIRMED` luôn BLOCKED, không có worker consumer.
+
+Env Phase7 mặc định `API_V2_FULFILLMENT_ENABLED=false`, `API_V2_FULFILLMENT_LIVE_ENABLED=false`, DSN/secret/encryption key riêng. Live flag luôn bị reject; migration `apps/api-v2/sql/phase07-fulfillment.sql` additive, phụ thuộc Phase5/6, DBA apply staging thủ công. Không có thay đổi V1 orders, supplier_purchases, fulfillments, worker_jobs, Telegram hoặc download.
 
 Tiền VND là số nguyên an toàn, giá/discount tính server-side; client không được cung cấp amount có thẩm quyền. Admin/customer ownership và role được xác minh server-side trước khi đọc DTO nhạy cảm.

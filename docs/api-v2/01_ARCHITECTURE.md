@@ -2,7 +2,7 @@
 
 ## Boundaries đã chốt
 
-`apps/api-v2` là NestJS modular monolith riêng dùng FastifyAdapter, process/port/logger/config/shutdown riêng. `apps/api` vẫn tồn tại nguyên vẹn. Phase1 khởi tạo HealthModule; Phase2 thêm CatalogReadModule và SupplierReadModule; Phase3 thêm Admin catalog/settings/discount; Phase4 thêm Orders read-only cho Admin/customer. Phase5 thêm checkout quote/intent riêng. Phase6 thêm payment state/webhook evidence; live dispatch và fulfillment engine chưa được mount.
+`apps/api-v2` là NestJS modular monolith riêng dùng FastifyAdapter, process/port/logger/config/shutdown riêng. `apps/api` vẫn tồn tại nguyên vẹn. Phase1 khởi tạo HealthModule; Phase2 thêm CatalogReadModule và SupplierReadModule; Phase3 thêm Admin catalog/settings/discount; Phase4 thêm Orders read-only cho Admin/customer. Phase5 thêm checkout quote/intent riêng. Phase6 thêm payment state/webhook evidence; Phase7 thêm purchase intent/evidence và encrypted delivery. Live dispatch/worker chưa được mount.
 
 ```text
 apps/api-v2/
@@ -25,6 +25,7 @@ apps/api-v2/
   src/modules/orders/            role/ownership-scoped read SQL + safe DTO, no mutations
   src/modules/checkout/          signed quote, V2-owned immutable intent, payment OFF
   src/modules/payments/          SDK signature, bounded raw body, inbox/outbox, review/reconcile
+  src/modules/fulfillment/       supplier capability registry, dispatch fence, signed evidence, encrypted delivery
   sql/                          additive DDL V2, DBA áp dụng riêng
   test/                          unit, DB integration, V1/V2 isolation
 ```
@@ -52,6 +53,8 @@ Phase5 thêm module `checkout` và một pool ghi riêng chỉ khi `API_V2_CHECK
 Policy evidence SQL của V1 được biểu diễn riêng trong V2 để tránh import fulfillment runtime/adapter graph; integration test đối chiếu kết quả V1/V2 trên dữ liệu thật. Thay đổi policy V1 sau này cần cập nhật cả projection và parity tests có review. DTO V2 là subset an toàn, không thay DTO V1 hoặc chuyển UI.
 
 Phase6 thêm pool payment riêng chỉ khi `API_V2_PAYMENT_ENABLED=true`. Role chỉ ghi allowlist trên các bảng `api_v2_payments`, `api_v2_payment_inbox`, reviews/outbox và audit. Không ghi V1 order/payment/queue. SDK PayOS xác minh `data` nguyên bản lấy từ raw bytes; event key và receipt hash dedupe trong inbox. Confirmation chỉ cập nhật state V2 và outbox BLOCKED. `API_V2_PAYMENT_LIVE_ENABLED=true` bị config từ chối cho tới khi có kế hoạch sở hữu merchant/product/stock và phê duyệt riêng.
+
+Phase7 thêm pool fulfillment riêng chỉ khi `API_V2_FULFILLMENT_ENABLED=true`. Purchase chỉ được reserve sau payment PAID đã có evidence V2; supplier registry không fallback, supplier thứ tư phải register capability. Dispatch token/fence không thuộc grants runtime nên không thể tự gửi POST; outbox luôn BLOCKED. Evidence relay có HMAC, event/payload/raw hashes, dispatch-token binding, terms/quantity/currency checks, provider reference dedupe và encrypted AES-GCM delivery sealed bằng customer/order AAD. `CONFIRMED`, `PENDING`, `FAILED`, `UNKNOWN` có state guards; unknown/conflict/review không retry POST. `API_V2_FULFILLMENT_LIVE_ENABLED=true` bị config từ chối.
 
 SIGTERM/SIGINT -> Nest shutdown -> Fastify close -> đóng V2 pool. V1 không có reference hay dependency tới app V2.
 

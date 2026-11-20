@@ -12,10 +12,10 @@
     "lint": "eslint src test",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
-    "test": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/*.test.mjs",
+    "test": "pnpm run build && pnpm --filter @sumistore/api build && node --test --test-concurrency=1 test/*.test.mjs",
     "test:unit": "pnpm run build && node --test test/unit.test.mjs",
-    "test:integration": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/database.test.mjs test/catalog.test.mjs test/admin-crud.test.mjs test/orders.test.mjs test/checkout.test.mjs test/payments.test.mjs",
-    "test:e2e": "pnpm run build && pnpm --filter @sumistore/api build && node --test test/http.test.mjs test/isolation.test.mjs test/catalog.test.mjs test/admin-crud.test.mjs test/orders.test.mjs test/checkout.test.mjs test/payments.test.mjs",
+    "test:integration": "pnpm run build && pnpm --filter @sumistore/api build && node --test --test-concurrency=1 test/database.test.mjs test/catalog.test.mjs test/admin-crud.test.mjs test/orders.test.mjs test/checkout.test.mjs test/payments.test.mjs test/fulfillment.test.mjs",
+    "test:e2e": "pnpm run build && pnpm --filter @sumistore/api build && node --test --test-concurrency=1 test/http.test.mjs test/isolation.test.mjs test/catalog.test.mjs test/admin-crud.test.mjs test/orders.test.mjs test/checkout.test.mjs test/payments.test.mjs test/fulfillment.test.mjs",
     "verify:v1": "node test/verify-v1-preserved.mjs"
   },
   "dependencies": {
