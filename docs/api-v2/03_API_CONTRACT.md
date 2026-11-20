@@ -45,7 +45,7 @@ Admin chưa có Supabase config hoặc auth service timeout/malformed/oversize/D
 
 Mỗi business request mở transaction READ ONLY, không ghi lease/rate-limit DB. Rate limit120/phút/socket mặc định (giữ trustProxy=false) và số business transaction đang chạy/chờ tối đa `DB_POOL_MAX*2`; quá tải DB gate trả503. Role sai (superuser/bypass RLS/quyền ghi trong current schema) hoặc thiếu grants ->503. `/ready` vẫn chỉ kiểm tra connectivity read-only; provisioning/business smoke được mô tả trong `04_LOCAL_RUN.md`.
 
-Các endpoint còn lại `/api/v2/orders`, `/checkout`, `/payments` và `/fulfillment` chưa có.
+Orders được triển khai dưới hai namespace Admin/customer trong Phase4; `/api/v2/orders`, `/checkout`, `/payments` và `/fulfillment` chưa có.
 
 Tiền VND là số nguyên an toàn, giá/discount tính server-side; client không được cung cấp amount có thẩm quyền. Admin/customer ownership và role được xác minh server-side trước khi đọc DTO nhạy cảm.
 
@@ -54,3 +54,22 @@ Tiền VND là số nguyên an toàn, giá/discount tính server-side; client kh
 Mutation Admin chỉ có hiệu lực khi `API_V2_ADMIN_WRITES_ENABLED=true` và writer credential hợp lệ. Khi tắt, endpoint mutation trả `405 READ_ONLY` trước body parsing. OWNER là role duy nhất được ghi.
 
 Catalog PATCH cần `{version,...}` và chỉ sửa sản phẩm `sellable=false`; conflict trả `409 STALE_PRODUCT_VERSION`, published trả `409 PUBLISHED_PRODUCT_READ_ONLY`. Settings PATCH cần `{revision,values}`; revision là SHA-256 snapshot các override allowlist, conflict trả `409 REVISION_CONFLICT`. Discount create nhận `{id,rules}`; replace/patch/archive cần revision. Rule đã có reservation trả `409 DISCOUNT_RULES_LOCKED`; archive giữ row và chỉ tắt `is_active`. Audit được ghi atomically.
+
+## Phase 4 — Orders read-only
+
+| GET/HEAD route                | Quyền                                                          | Response `data`                                                     |
+| ----------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `/api/v2/admin/orders`        | Verified bearer + active OWNER/ADMIN                           | `{items,page,limit,total,hasNext}`                                  |
+| `/api/v2/admin/orders/:id`    | Quyền Admin như trên                                           | DTO order + `timeline,timelineHasMore`                              |
+| `/api/v2/customer/orders`     | Verified Supabase bearer + SUPABASE identity verified trong DB | Page, chỉ chứa đơn thuộc customer đó                                |
+| `/api/v2/customer/orders/:id` | Ownership cùng snapshot đọc                                    | Chi tiết + timeline; đơn khác customer và UUID không tồn tại đều404 |
+
+Query strict cho cả hai list: `page>=1`, `limit1..100` (customer1..50), `search` tối đa200 ký tự, `status`, `channel`, `from`, `to`. Mặc định Admin1/25, customer1/20. `(page-1)*limit<=10000`; sort cố định createdAt DESC + id DESC. Trang rỗng vẫn có total đúng cùng snapshot. Search literal chỉ public code/title; không tìm email, tài khoản giao, API key, supplier ref hoặc payment token. `channel=TELEGRAM_QR|TELEGRAM_STARS|WEBSITE|UNKNOWN`. `from/to` là ISO có timezone, from inclusive/to exclusive; khi có cả hai phải from<to và khoảng tối đa366 ngày. Detail không nhận query. Không chấp nhận `customerId`, `subject`, `role` từ caller.
+
+`status` so khớp trạng thái tổng hợp V2 (khác filter chồng lấn của Admin V1): refund ưu tiên, rồi fulfillment đã kiểm chứng, trạng thái mua, rồi payment intent hiện hành/legacy payment. `ATTENTION` là cờ payment review, purchase reconciling/failed, delivery failed/uncertain/thiếu evidence hoặc refund pending. Các trạng thái hợp lệ được khai báo trong `order-read.model.ts`; không pass-through trạng thái tùy ý. `CANCEL_PENDING` phản ánh cancellation của current intent. Không tính lại giá từ catalog: amount dùng snapshot total, fallback snapshot unit*quantity cho legacy, luôn VND integer an toàn. Dữ liệu tiền ngoài safe integer trả503.
+
+Core DTO: `{id,publicCode,productTitle,quantity,amountVnd,currency,createdAt,updatedAt,status,paymentStatus,purchaseState,fulfillmentState,refundState,deliveryEvidence}`. Admin thêm `{customerRef,channel,mode,deliveryChannel,needsAttention}`; customerRef là hash của UUID, không phải PII thật. Nếu fulfillment lưu DELIVERED nhưng evidence thiếu, status/fulfillmentState thành UNKNOWN, evidence UNVERIFIED. Khi đủ policy V1 thì DELIVERED/VERIFIED; không đồng nghĩa đã có endpoint download hay key giải mã trong V2.
+
+Detail có tối đa100 event mới nhất theo createdAt DESC/id DESC và `timelineHasMore` khi còn lịch sử. Event chỉ `{id,source,state,createdAt}`; `source=PAYMENT|PURCHASE|DELIVERY`, state được allowlist hoặc UNKNOWN. Không có raw kind/reason/reference/message IDs/metadata, delivery credentials, giá vốn, QR/checkout URLs hoặc callback token trong bất kỳ DTO/log nào. Mọi route `no-store`, chung requestId và safe envelope.
+
+Token hết hạn/sai, customer identity thiếu hoặc chưa verified ->401. Admin inactive/role ngoài OWNER/ADMIN/không có membership ->403. Auth outage/oversize/malformed/DB lỗi/grant thiếu ->503. Không provision identity, không gia hạn session, không update lastSeen, ghi audit read hoặc chạy reconciliation/refresh. Chỉ GET/HEAD; cả khi flag Admin CRUD bật, order mutation/download/refund/fulfillment retry vẫn405/404 theo boundary.

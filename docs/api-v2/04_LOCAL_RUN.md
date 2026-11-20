@@ -119,3 +119,13 @@ Grants writer chỉ cấp cho schema của PhoStore, kèm RLS policy cho đúng 
 Không grant UPDATE/INSERT cả bảng để tiện cấu hình: credential quá rộng sẽ bị503 trước nghiệp vụ. RLS không bị tắt, role không sở hữu schema/bảng hoặc có BYPASSRLS. DBA cần review policies trước staging; app không tự cấp role, grants, policy hay chạy migration production. Fixture integration tạo policy/grants trong schema local riêng rồi tự xóa.
 
 Settings và promotion dùng bảng V1 đang đọc: thay override có thể làm V1 đổi hành vi runtime; bật mã/đổi visibility có thể làm mã xuất hiện trên public V1. Do đó flag ghi V2 vẫn OFF, chưa thực hiện bất kỳ mutation production nào. Không coi việc hoàn thành code là phê duyệt bật mua/thanh toán/Bot hoặc cutover Admin.
+
+## Phase 4 Orders read-only
+
+Không thêm env hoặc pool. Dùng reader role `DATABASE_URL` và Supabase origin/anon key V2 hiện có. Readiness chỉ kiểm tra kết nối; cần smoke bằng bearer fixture/staging thật cho cả Admin lẫn customer.
+
+DBA review SELECT/RLS cho thêm: `orders`, `payment_intents`, `payment_events`, `purchase_events`, `fulfillments`, `delivery_attempts`, `fulfillment_delivery_parts`, `synthetic_purchase_authorizations`, `customer_identities`; `store_products/admin_users` đã dùng từ phase trước. Không grant UPDATE/INSERT/DELETE để đọc orders, không cấp rộng cho anon/authenticated/PUBLIC. Customer mapping chỉ cần `customer_id,provider,provider_subject,verified_at`; không cần session/token bảng auth. Queries chỉ đọc các field cần thiết và kiểm tra sealed evidence bằng SQL; không giải mã hoặc trả blob/key/account qua HTTP. Chưa provisioning role/policy/migration production.
+
+Admin có thể xem các đơn qua membership; customer phải có SUPABASE identity `verified_at` không null, chặt hơn verifier V1 vốn chỉ yêu cầu mapping. Trước cutover cần kiểm tra/backfill identity bằng luồng auth V1 được phép; V2 không tự provision hay sửa identity. Không sử dụng Telegram numeric ID hoặc role header để giả lập ownership.
+
+Test: `pnpm --filter @sumistore/api-v2 test:integration` hoặc `pnpm test:api-v2`; có kiểm thử V1 evidence SQL so với V2 và IDOR404. Tránh chạy toàn bộ V1/V2 regression song song trên Docker DB nhỏ vì timeout gate1500ms được giữ nguyên; chạy từng bộ, không nới timeout runtime chỉ để làm test xanh. Dừng ở Phase4; mọi checkout/payment/fulfillment hoặc đổi consumer cần yêu cầu riêng.

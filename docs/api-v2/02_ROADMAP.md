@@ -6,11 +6,11 @@
 | 1 — hoàn tất   | Nest/Fastify app độc lập, config/logger/errors/validation/read-only DB, health/ready, tests/local Docker/docs | V1 source/deploy/schema/consumer nguyên vẹn; V1 baseline pass; V2 build/typecheck/lint/unit/e2e/DB test pass; app lifecycle độc lập; không live side effect |
 | 2 — triển khai | Read-only supplier/catalog/stock/wallet                                                                       | Catalog public + supplier/wallet Admin snapshot đã triển khai; real DB DTO, membership thật, query bounds, VND integer, không supplier refresh ngầm         |
 | 3 — triển khai | Admin catalog draft/pricing, settings override, promotion                                                     | Role ghi riêng, OWNER, transaction/CAS/audit, test ghi đồng thời V1/V2, không consumer cutover                                                              |
-| 4 — chưa duyệt | Orders read-only                                                                                              | Ownership/role, pagination, không lộ delivery credentials/cost/token                                                                                        |
+| 4 — triển khai | Orders read-only                                                                                              | Admin/customer ownership, pagination/filter, safe fulfillment timeline, không lộ delivery credentials/cost/token                                            |
 | 5 — chưa duyệt | Checkout/order create                                                                                         | Order ownership V1/V2, locking/idempotency/immutable amount/rollback, không cùng xử lý order                                                                |
 | 6 — chưa duyệt | Payment/webhook                                                                                               | Default live OFF; một chủ sở hữu/event, raw-body signature, inbox/outbox/reconciliation, routing và approval riêng                                          |
 | 7 — chưa duyệt | Supplier purchase/fulfillment                                                                                 | Default job thật OFF; order/queue ownership, chống mua trùng, unknown outcome, retry policy, durable evidence                                               |
 
 Luôn giữ V1. Có feature tương đương không đồng nghĩa đổi client hay xóa route/service V1. Thay UI/BFF/Bot consumer, live traffic và production deploy là các quyết định riêng.
 
-Phase 3 đã được người dùng yêu cầu triển khai. Dừng sau Phase 3; Phase 4 trở đi, consumer cutover và production deploy cần yêu cầu riêng.
+Phase 4 đã được người dùng yêu cầu triển khai. Dừng sau Phase 4; Phase 5 trở đi, consumer cutover và production deploy cần yêu cầu riêng.

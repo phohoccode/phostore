@@ -2,7 +2,7 @@
 
 ## Boundaries đã chốt
 
-`apps/api-v2` là NestJS modular monolith riêng dùng FastifyAdapter, process/port/logger/config/shutdown riêng. `apps/api` vẫn tồn tại nguyên vẹn. Phase1 khởi tạo HealthModule; Phase2 thêm CatalogReadModule và SupplierReadModule. Phase3 thêm ba module Admin catalog draft, settings override và discount. Orders/checkout/payments/fulfillment chưa được mount.
+`apps/api-v2` là NestJS modular monolith riêng dùng FastifyAdapter, process/port/logger/config/shutdown riêng. `apps/api` vẫn tồn tại nguyên vẹn. Phase1 khởi tạo HealthModule; Phase2 thêm CatalogReadModule và SupplierReadModule; Phase3 thêm Admin catalog/settings/discount; Phase4 thêm Orders read-only cho Admin/customer. Checkout/payment/fulfillment engine chưa được mount.
 
 ```text
 apps/api-v2/
@@ -22,6 +22,7 @@ apps/api-v2/
   src/modules/admin-catalog/     draft metadata/pricing, shared V1 version CAS
   src/modules/admin-settings/    allowlisted overrides, snapshot revision
   src/modules/admin-promotions/  discount CRUD, revision + archive
+  src/modules/orders/            role/ownership-scoped read SQL + safe DTO, no mutations
   test/                          unit, DB integration, V1/V2 isolation
 ```
 
@@ -40,6 +41,10 @@ apps/api-v2/
 Config V2 chỉ đọc env allowlist của nó; `DATABASE_URL` dùng chung nếu cung cấp. Không parse toàn bộ config V1 hoặc tự enable feature theo cờ mua hàng/thanh toán. Không tự đọc `.env` khi import. Operator dùng env injection hoặc Node `--env-file` riêng.
 
 Pool singleton max3 mặc định, connect/query/statement timeout hữu hạn, application_name riêng, default_transaction_read_only=on; readiness dùng transaction READ ONLY. Business reads chạy `REPEATABLE READ READ ONLY`, kiểm tra role không superuser/bypass RLS và không có quyền ghi bảng/view/cột trong schema hiện tại. Không exposed generic query/SQL endpoint hoặc migration engine mới. Auth Admin là GET duy nhất đi Supabase; không supplier HTTP/payment/Telegram call.
+
+Phase4 dùng cùng pool đọc, không có pool/timer/queue mới. Admin và customer dùng chung `SupabaseUserVerifier` để giới hạn tổng concurrency outbound, timeout và body cap; từng guard giữ request identity WeakMap riêng. Admin allowlist không áp dụng lên customer. Membership Admin hoặc customer identity mapping được kiểm tra cùng transaction snapshot với truy vấn order. Customer filter luôn áp dụng owner trước projection/count/paging và không query timeline nếu chưa resolve được owned order.
+
+Policy evidence SQL của V1 được biểu diễn riêng trong V2 để tránh import fulfillment runtime/adapter graph; integration test đối chiếu kết quả V1/V2 trên dữ liệu thật. Thay đổi policy V1 sau này cần cập nhật cả projection và parity tests có review. DTO V2 là subset an toàn, không thay DTO V1 hoặc chuyển UI.
 
 SIGTERM/SIGINT -> Nest shutdown -> Fastify close -> đóng V2 pool. V1 không có reference hay dependency tới app V2.
 
