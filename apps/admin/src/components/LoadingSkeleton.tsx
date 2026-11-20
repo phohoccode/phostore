@@ -298,20 +298,6 @@ export function DashboardLoadingSkeleton() {
           </div>
         </section>
       </div>
-
-      {/* 5. Compact Operational Status Bar Skeleton (Full Width) */}
-      <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none px-4 py-2.5 sm:px-5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
-          <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="h-7 w-32 bg-slate-100 dark:bg-slate-800 rounded-full" />
-          <div className="h-7 w-40 bg-slate-100 dark:bg-slate-800 rounded-full" />
-          <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-lg" />
-        </div>
-      </div>
     </div>
   );
 }

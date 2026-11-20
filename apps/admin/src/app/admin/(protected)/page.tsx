@@ -6,19 +6,20 @@ import {
   DollarSign,
   ShoppingCart,
   AlertCircle,
-  Bot,
   Wallet,
   RefreshCw,
   ChevronRight,
-  Activity,
-  CreditCard,
+  ChevronDown,
+  CheckCircle2,
+  AlertTriangle,
+  Settings,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
 import { RevenueTimeline } from '@/components/RevenueTimeline';
 import { OrdersTable } from '@/components/OrdersTable';
-import { ActionBadge, BotHealthBadge, StatusBadge } from '@/components/StatusBadge';
+import { ActionBadge, StatusBadge } from '@/components/StatusBadge';
 import { DashboardLoadingSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
@@ -59,6 +60,27 @@ export default function DashboardOverviewPage() {
     reconcilingCount: null,
     outOfStockCount: null,
   });
+  const [statusDetailsOpen, setStatusDetailsOpen] = useState(false);
+  const statusRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (statusRef.current && !statusRef.current.contains(e.target as Node)) {
+        setStatusDetailsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setStatusDetailsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const fetchData = useCallback(
     async (signal?: AbortSignal) => {
@@ -211,28 +233,182 @@ export default function DashboardOverviewPage() {
     return () => detailAbortRef.current?.abort();
   }, []);
 
+  const isWorkerHealthy = overview?.botHealth === 'ONLINE';
+  const isPaymentHealthy = paymentMode === 'LIVE';
+  const isSystemHealthy = isWorkerHealthy && isPaymentHealthy;
+  const hasSystemError = overview?.botHealth === 'OFFLINE' || paymentMode === 'DISABLED';
+  const hasSystemWarning =
+    !hasSystemError && (overview?.botHealth === 'DEGRADED' || paymentMode === 'TEST');
+
   return (
     <AdminShell title="Tổng quan" isLoading={isLoading}>
       <div className="space-y-6">
-        {/* Unified Page Header */}
+        {/* Unified Page Header with Header Integrated Status */}
         <PageHeader
-          title="Tổng quan"
-          subtitle="Số liệu vận hành và doanh thu hôm nay theo giờ Việt Nam"
+          title="Tổng quan hoạt động"
+          subtitle={
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+              <span>Số liệu hôm nay theo giờ Việt Nam</span>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-700">·</span>
+
+              {/* Integrated System Status */}
+              <div className="relative inline-flex items-center" ref={statusRef}>
+                {isLoading && !overview ? (
+                  <span className="inline-flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 animate-pulse" />
+                    <span>Đang kiểm tra trạng thái</span>
+                  </span>
+                ) : isSystemHealthy ? (
+                  <button
+                    type="button"
+                    onClick={() => setStatusDetailsOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group text-left focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    aria-expanded={statusDetailsOpen}
+                    aria-haspopup="dialog"
+                    title="Hệ thống ổn định. Nhấn để xem chi tiết các dịch vụ"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                      Hệ thống ổn định
+                    </span>
+                  </button>
+                ) : (
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setStatusDetailsOpen((prev) => !prev)}
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1.5 rounded-md transition-colors cursor-pointer text-left focus:outline-none focus:ring-1 ${
+                        hasSystemError
+                          ? 'hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 focus:ring-rose-500'
+                          : hasSystemWarning
+                            ? 'hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-400 focus:ring-amber-500'
+                            : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 focus:ring-slate-400'
+                      }`}
+                      aria-expanded={statusDetailsOpen}
+                      aria-haspopup="dialog"
+                      title="Nhấn để xem chi tiết dịch vụ vận hành"
+                    >
+                      {hasSystemError ? (
+                        <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                      ) : hasSystemWarning ? (
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                      ) : (
+                        <AlertCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      )}
+                      <span className="font-medium underline decoration-dotted underline-offset-2">
+                        {hasSystemError
+                          ? 'Gián đoạn vận hành'
+                          : hasSystemWarning
+                            ? 'Có cảnh báo vận hành'
+                            : 'Chưa xác minh dịch vụ'}
+                      </span>
+                      <ChevronDown
+                        className={`w-3 h-3 transition-transform ${statusDetailsOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+                )}
+
+                {/* Dropdown / Popover for service details */}
+                {statusDetailsOpen && overview && (
+                  <div
+                    role="dialog"
+                    aria-label="Chi tiết trạng thái vận hành"
+                    className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-elevated p-3 z-30 space-y-2.5 text-xs font-normal text-slate-700 dark:text-slate-200"
+                  >
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">Chi tiết dịch vụ</span>
+                      <Link
+                        href="/admin/settings"
+                        onClick={() => setStatusDetailsOpen(false)}
+                        className="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 inline-flex items-center gap-0.5 transition-colors"
+                      >
+                        <span>Cài đặt vận hành</span>
+                        <ChevronRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+
+                    <div className="space-y-2">
+                      {/* Service 1: Background Worker */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-600 dark:text-slate-400">Tiến trình nền (Worker):</span>
+                        <StatusBadge
+                          tone={
+                            overview.botHealth === 'ONLINE'
+                              ? 'success'
+                              : overview.botHealth === 'DEGRADED'
+                                ? 'warning'
+                                : overview.botHealth === 'OFFLINE'
+                                  ? 'danger'
+                                  : 'neutral'
+                          }
+                          className="text-[10px]"
+                        >
+                          {overview.botHealth === 'ONLINE'
+                            ? 'Đang chạy'
+                            : overview.botHealth === 'DEGRADED'
+                              ? 'Có cảnh báo'
+                              : overview.botHealth === 'OFFLINE'
+                                ? 'Đã dừng'
+                                : 'Chưa rõ'}
+                        </StatusBadge>
+                      </div>
+
+                      {/* Service 2: QR Payment */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-600 dark:text-slate-400">Cổng thanh toán QR:</span>
+                        <StatusBadge
+                          tone={
+                            paymentMode === 'LIVE'
+                              ? 'success'
+                              : paymentMode === 'TEST'
+                                ? 'warning'
+                                : paymentMode === 'DISABLED'
+                                  ? 'danger'
+                                  : 'neutral'
+                          }
+                          className="text-[10px]"
+                        >
+                          {paymentMode === 'LIVE'
+                            ? 'Đang hoạt động'
+                            : paymentMode === 'TEST'
+                              ? 'Kiểm thử'
+                              : paymentMode === 'DISABLED'
+                                ? 'Đã tắt'
+                                : 'Chưa xác minh'}
+                        </StatusBadge>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          }
           actions={
-            <button
-              type="button"
-              onClick={() => {
-                void fetchData();
-                void refreshBadges({ force: true });
-              }}
-              disabled={isLoading}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isLoading ? 'animate-spin' : ''}`}
-              />
-              <span>Làm mới</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/admin/settings"
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Cài đặt vận hành hệ thống"
+              >
+                <Settings className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+                <span className="hidden sm:inline">Cài đặt vận hành</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  void fetchData();
+                  void refreshBadges({ force: true });
+                }}
+                disabled={isLoading}
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isLoading ? 'animate-spin' : ''}`}
+                />
+                <span>Làm mới</span>
+              </button>
+            </div>
           }
         />
 
@@ -569,83 +745,6 @@ export default function DashboardOverviewPage() {
                 )}
               </section>
             </div>
-
-            {/* 5. Thanh Trạng thái vận hành compact (Full Width) */}
-            <section
-              aria-label="Trạng thái vận hành"
-              className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none px-4 py-2.5 sm:px-5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              {/* Left: Title & Overview bot health */}
-              <div className="flex items-center gap-2 shrink-0">
-                <Bot className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
-                <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                  Trạng thái vận hành
-                </h3>
-                <BotHealthBadge status={overview.botHealth} />
-              </div>
-
-              {/* Center/Right: Inline Service Status Items */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                {/* Service 1: Background Worker */}
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border border-slate-200/60 dark:border-slate-700/60 bg-slate-50/50 dark:bg-slate-800/40">
-                  <Activity className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
-                  <span className="text-slate-600 dark:text-slate-300">Xử lý nền:</span>
-                  <StatusBadge
-                    tone={
-                      overview.botHealth === 'ONLINE'
-                        ? 'success'
-                        : overview.botHealth === 'DEGRADED'
-                          ? 'warning'
-                          : overview.botHealth === 'OFFLINE'
-                            ? 'danger'
-                            : 'neutral'
-                    }
-                  >
-                    {overview.botHealth === 'ONLINE'
-                      ? 'Đang chạy'
-                      : overview.botHealth === 'DEGRADED'
-                        ? 'Có cảnh báo'
-                        : overview.botHealth === 'OFFLINE'
-                          ? 'Đã dừng'
-                          : 'Chưa rõ'}
-                  </StatusBadge>
-                </div>
-
-                {/* Service 2: QR Payment Gateway */}
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border border-slate-200/60 dark:border-slate-700/60 bg-slate-50/50 dark:bg-slate-800/40">
-                  <CreditCard className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
-                  <span className="text-slate-600 dark:text-slate-300">Cổng thanh toán QR:</span>
-                  <StatusBadge
-                    tone={
-                      paymentMode === 'LIVE'
-                        ? 'success'
-                        : paymentMode === 'TEST'
-                          ? 'warning'
-                          : paymentMode === 'DISABLED'
-                            ? 'danger'
-                            : 'neutral'
-                    }
-                  >
-                    {paymentMode === 'LIVE'
-                      ? 'Đang hoạt động'
-                      : paymentMode === 'TEST'
-                        ? 'Kiểm thử'
-                        : paymentMode === 'DISABLED'
-                          ? 'Đã tắt'
-                          : 'Chưa xác minh'}
-                  </StatusBadge>
-                </div>
-
-                {/* Action: Cài đặt vận hành */}
-                <Link
-                  href="/admin/settings"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
-                >
-                  <span>Cài đặt vận hành</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </section>
           </>
         )}
 

@@ -12,7 +12,7 @@ export interface BreadcrumbItem {
 
 interface PageHeaderProps {
   title: string;
-  subtitle?: string;
+  subtitle?: React.ReactNode;
   badge?: React.ReactNode;
   actions?: React.ReactNode;
   breadcrumbs?: BreadcrumbItem[];
@@ -67,9 +67,9 @@ export function PageHeader({
             )
           )}
           {subtitle && (
-            <p className="w-full text-xs text-slate-500 dark:text-slate-400 font-normal sm:w-auto sm:border-l sm:border-slate-200 dark:sm:border-slate-800 sm:pl-2.5">
+            <div className="w-full text-xs text-slate-500 dark:text-slate-400 font-normal sm:w-auto sm:border-l sm:border-slate-200 dark:sm:border-slate-800 sm:pl-2.5">
               {subtitle}
-            </p>
+            </div>
           )}
         </div>
 

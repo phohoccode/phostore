@@ -6,7 +6,7 @@ export default function AdminLoading() {
   return (
     <AdminShell title="Tổng quan" isLoading={true}>
       <div className="space-y-6">
-        <PageHeaderSkeleton actionWidths={['w-24']} />
+        <PageHeaderSkeleton actionWidths={['w-32', 'w-24']} />
         <DashboardLoadingSkeleton />
       </div>
     </AdminShell>
