@@ -65,7 +65,7 @@ try {
       (!env.FULFILLMENT_ENCRYPTION_KEY_BASE64 && !env.FULFILLMENT_KEYRING_FILE))
   )
     throw new Error('FULFILLMENT_LIVE_CONFIG_INVALID');
-  catalogRuntime = createCatalogRuntime(runtimeInput, { durable: true });
+  catalogRuntime = createCatalogRuntime(runtimeInput, { durable: true, service: 'worker' });
   pool = catalogRuntime.pool;
   pool.on('error', () =>
     console.error(JSON.stringify({ service: 'worker', code: 'DB_UNAVAILABLE' })),

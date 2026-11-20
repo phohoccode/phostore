@@ -33,7 +33,7 @@ export class VuaviaReadService {
     };
   }
   async catalogHealth() {
-    const snapshot = await this.snapshot('products');
+    const snapshot = await this.snapshotMetadata('products');
     return {
       supplierId: 'vuavia' as const,
       configured: this.isConfigured,
@@ -52,6 +52,25 @@ export class VuaviaReadService {
       errorCode: snapshot.error_code,
     };
   }
+  private async snapshotMetadata(endpoint: 'products' | 'balance' | 'orders') {
+    const row = (
+      await this.pool.query(
+        `SELECT fetched_at,last_attempt_at,error_code
+         FROM supplier_read_state WHERE supplier_id='vuavia' AND endpoint=$1`,
+        [endpoint],
+      )
+    ).rows[0];
+    return {
+      fetched_at: row?.fetched_at ?? null,
+      last_attempt_at: row?.last_attempt_at ?? null,
+      is_stale:
+        !this.isConfigured ||
+        !row?.fetched_at ||
+        !!row.error_code ||
+        Date.now() - new Date(row.fetched_at).getTime() > 60000,
+      error_code: !this.isConfigured ? 'VUAVIA_NOT_CONFIGURED' : (row?.error_code ?? null),
+    };
+  }
   async snapshot(endpoint: 'products' | 'balance' | 'orders') {
     const row = (
       await this.pool.query(
@@ -63,9 +82,10 @@ export class VuaviaReadService {
     // Relabel existing wallet snapshots without changing the amount, freshness or
     // purchase approval. The owner confirmed the wallet denomination as VND.
     const data = row?.data ?? null;
-    const walletData = endpoint === 'balance' && data?.money?.currency === 'UNVERIFIED'
-      ? { ...data, money: { ...data.money, currency: 'VND' } }
-      : data;
+    const walletData =
+      endpoint === 'balance' && data?.money?.currency === 'UNVERIFIED'
+        ? { ...data, money: { ...data.money, currency: 'VND' } }
+        : data;
     return {
       supplier_id: 'vuavia',
       configured: this.isConfigured,
@@ -125,15 +145,16 @@ export class VuaviaReadService {
             if (id != null && typeof name === 'string' && name.trim())
               categories.set(String(id), name.trim());
           }
-          if (categories.size) await c.query(
-            `INSERT INTO categories(supplier_category_id,name,active,fetched_at)
+          if (categories.size)
+            await c.query(
+              `INSERT INTO categories(supplier_category_id,name,active,fetched_at)
             SELECT 'vuavia:'||x.id,x.name,true,clock_timestamp()
             FROM jsonb_to_recordset($1::jsonb) AS x(id text,name text)
             ORDER BY x.id
             ON CONFLICT(supplier_category_id) DO UPDATE SET
               name=excluded.name,fetched_at=excluded.fetched_at,updated_at=clock_timestamp()`,
-            [JSON.stringify([...categories].map(([id, name]) => ({ id, name })))],
-          );
+              [JSON.stringify([...categories].map(([id, name]) => ({ id, name })))],
+            );
           for (let offset = 0; offset < offers.length; offset += 100) {
             await c.query(
               `INSERT INTO supplier_offers(supplier_id,external_product_id,title,description,product_type,
@@ -149,10 +170,7 @@ export class VuaviaReadService {
                     WHERE pc.singleton AND pc.enabled AND pc.currency_verified AND s.status='ENABLED'),
                 price_amount=excluded.price_amount,price_currency=excluded.price_currency,stock_count=excluded.stock_count,
                 stock_status=excluded.stock_status,metadata=excluded.metadata,last_synced_at=excluded.last_synced_at,updated_at=clock_timestamp()`,
-              [
-                JSON.stringify(offers.slice(offset, offset + 100)),
-                'VND',
-              ],
+              [JSON.stringify(offers.slice(offset, offset + 100)), 'VND'],
             );
           }
           await c.query(

@@ -8,6 +8,12 @@ export {
   one,
 } from './pool.js';
 export type { DatabaseKind, DatabaseTarget, RuntimeAppEnv } from './pool.js';
+export { createQueryTelemetry, measureReturnedData } from './query-telemetry.js';
+export type {
+  DatabaseService,
+  DatabaseTelemetrySummary,
+  ReturnedDataMeasurement,
+} from './query-telemetry.js';
 export {
   enqueueJob,
   claimJob,

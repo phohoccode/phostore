@@ -10,11 +10,15 @@ function readinessTimeoutMs() {
 }
 function createCheck() {
   const timeoutMs = readinessTimeoutMs();
-  const pool = createRuntimePool(process.env, {
-    connectionTimeoutMillis: timeoutMs,
-    query_timeout: timeoutMs,
-    allowExitOnIdle: true,
-  });
+  const pool = createRuntimePool(
+    process.env,
+    {
+      connectionTimeoutMillis: timeoutMs,
+      query_timeout: timeoutMs,
+      allowExitOnIdle: true,
+    },
+    'admin',
+  );
   pool.on('error', () =>
     console.error(JSON.stringify({ service: 'admin', code: 'DB_UNAVAILABLE' })),
   );

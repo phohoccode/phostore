@@ -26,6 +26,8 @@ test('runtime pool records acquire/query timing only inside an active trace', as
     assert.equal(summary.dbAcquireCount, 2);
     assert.equal(summary.dbQueryCount, 2);
     assert.equal(summary.dbQueryFailed, 0);
+    assert.equal(summary.dbQueryRows, 2);
+    assert.ok(summary.dbQueryEstimatedBytes! > 0);
     assert.ok(summary.dbAcquireTotalMs! >= 0);
     assert.ok(summary.dbQueryTotalMs! >= 0);
   } finally {
@@ -130,6 +132,55 @@ test('concurrent traces separate pool wait, acquire timeout and statement failur
   } finally {
     if (!released) held.release();
     await pool.end();
+    await db.close();
+  }
+});
+
+test('service summaries include untraced pool/callback reads and errors without logging data or SQL', async () => {
+  const db = await isolatedTestDatabase();
+  const pool = createRuntimePool(
+    { APP_ENV: 'test', DATABASE_URL: localDatabaseUrl() },
+    { options: `-c search_path=${db.schema},public` },
+    'worker',
+  );
+  const messages: string[] = [];
+  const previous = console.info;
+  console.info = (message: string) => {
+    messages.push(message);
+  };
+  try {
+    await pool.query('SELECT $1::text AS payload', ['PRIVATE_DELIVERY_OR_TOKEN']);
+    await assert.rejects(pool.query('SELECT 1/0'), { code: '22012' });
+    await new Promise<void>((resolve, reject) => {
+      pool.query('SELECT 2 AS n', (error) => (error ? reject(error) : resolve()));
+    });
+    await pool.end();
+    const summary = JSON.parse(messages[0]!);
+    assert.equal(summary.service, 'worker');
+    assert.equal(summary.event, 'database.summary');
+    assert.equal(
+      summary.operations.reduce(
+        (sum: number, op: { executions: number }) => sum + op.executions,
+        0,
+      ),
+      3,
+    );
+    assert.equal(
+      summary.operations.reduce((sum: number, op: { errors: number }) => sum + op.errors, 0),
+      1,
+    );
+    assert.equal(
+      summary.operations.reduce(
+        (sum: number, op: { returnedRows: number }) => sum + op.returnedRows,
+        0,
+      ),
+      2,
+    );
+    assert.equal(summary.acquisition.count, 3);
+    assert.doesNotMatch(messages.join(''), /PRIVATE|SELECT|payload|search_path/);
+  } finally {
+    console.info = previous;
+    if (!pool.ended) await pool.end();
     await db.close();
   }
 });

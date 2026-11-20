@@ -97,7 +97,7 @@ function decrypt(value: string): string {
 }
 function getRepo(): CustomerIdentityRepository {
   if (!pool) {
-    pool = createRuntimePool(process.env, { max: 5, connectionTimeoutMillis: 2000 });
+    pool = createRuntimePool(process.env, { max: 5, connectionTimeoutMillis: 2000 }, 'admin');
     pool.on('error', () => undefined);
   }
   return new CustomerIdentityRepository(pool);

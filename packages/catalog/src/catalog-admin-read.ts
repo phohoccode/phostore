@@ -19,10 +19,40 @@ export class CatalogAdminRead {
     const q = parsed.data;
     if (q.supplierId) await this.suppliers.requireKnownSupplier(q.supplierId);
     // Fetch bounded catalog rows for exact derived-status filtering; SQL still restricts search/category.
+    const where = `WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3)`;
+    const paged = q.status === undefined && q.sort === 'default';
     const rows = await this.pool.query(
-      `${catalogProductSelect} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3) ORDER BY s.sort_order,s.id LIMIT 10001`,
-      [q.search, q.categoryId ?? null, q.supplierId ?? null],
+      paged
+        ? `WITH filtered AS MATERIALIZED (
+             SELECT id,sort_order FROM (
+               ${catalogProductSelect} ${where} ORDER BY s.sort_order,s.id LIMIT 10001
+             ) candidates
+           ), page_ids AS (
+             SELECT id FROM filtered ORDER BY sort_order,id LIMIT $4 OFFSET $5
+           )
+           SELECT totals.total_count,product.*
+           FROM (SELECT count(*)::int AS total_count FROM filtered) totals
+           LEFT JOIN LATERAL (
+             ${catalogProductSelect} ${where} AND s.id IN (SELECT id FROM page_ids)
+           ) product ON true ORDER BY product.sort_order,product.id`
+        : `${catalogProductSelect} ${where} ORDER BY s.sort_order,s.id LIMIT 10001`,
+      paged
+        ? [q.search, q.categoryId ?? null, q.supplierId ?? null, q.limit, (q.page - 1) * q.limit]
+        : [q.search, q.categoryId ?? null, q.supplierId ?? null],
     );
+    if (paged) {
+      const total = Number(rows.rows[0]?.total_count ?? 0);
+      if (total > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
+      const items = rows.rows
+        .filter((r) => r.id != null)
+        .map((r) => catalogProductDto(r, this.policy));
+      return {
+        items,
+        page: q.page,
+        limit: q.limit,
+        total,
+      };
+    }
     if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
     const all = rows.rows
       .map((r) => catalogProductDto(r, this.policy))
@@ -61,7 +91,10 @@ export class CatalogAdminRead {
     const q = parsed.data;
     if (q.supplierId) await this.suppliers.requireKnownSupplier(q.supplierId);
     const rows = await this.pool.query(
-      `${catalogProductSelect} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3) ORDER BY s.id LIMIT 10001`,
+      `SELECT id,sale_price_vnd,cost_price_vnd,reviewed_cost_price_vnd,margin_floor_bps,
+        sellable,supplier_active,stock_status,synced_at,updated_at,supplier_id,
+        availability_checked_at,availability_status,title_approved,overrides_updated_at
+       FROM (${catalogProductSelect} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3) ORDER BY s.id LIMIT 10001) status_rows`,
       [q.search, q.categoryId ?? null, q.supplierId ?? null],
     );
     if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);

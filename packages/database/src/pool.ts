@@ -1,4 +1,10 @@
 import { Pool, type PoolClient, type PoolConfig, type QueryResultRow } from 'pg';
+import { performance } from 'node:perf_hooks';
+import {
+  createQueryTelemetry,
+  measureReturnedData,
+  type DatabaseService,
+} from './query-telemetry.js';
 import {
   beginPerformancePhase,
   currentPerformanceTrace,
@@ -29,7 +35,10 @@ const localHosts = new Set([
 const instrumentedPools = new WeakSet<Pool>();
 const instrumentedClients = new WeakSet<PoolClient>();
 
-function instrumentClient(client: PoolClient): PoolClient {
+function instrumentClient(
+  client: PoolClient,
+  telemetry?: ReturnType<typeof createQueryTelemetry>,
+): PoolClient {
   if (instrumentedClients.has(client)) return client;
   instrumentedClients.add(client);
   const originalQuery = client.query.bind(client) as (...args: unknown[]) => unknown;
@@ -40,13 +49,29 @@ function instrumentClient(client: PoolClient): PoolClient {
     if (config && typeof config === 'object' && 'submit' in config) return originalQuery(...args);
     const trace = currentPerformanceTrace();
     const finish = beginPerformancePhase('dbQuery');
+    const record = telemetry?.begin(config);
+    let completed = false;
+    const complete = (ok: boolean, result?: unknown) => {
+      if (completed) return;
+      completed = true;
+      let measurement = { rows: 0, estimatedBytes: 0 };
+      if (trace || record) {
+        try {
+          measurement = measureReturnedData(result);
+        } catch {
+          /* Numeric telemetry only. */
+        }
+      }
+      finish(ok, measurement);
+      record?.(ok, measurement);
+    };
     const last = args.at(-1);
     const configCallback =
       config && typeof config === 'object' && 'callback' in config ? config.callback : undefined;
     const callback = typeof last === 'function' ? last : configCallback;
     if (typeof callback === 'function') {
       const measuredCallback = function (this: unknown, ...callbackArgs: unknown[]) {
-        finish(!callbackArgs[0]);
+        complete(!callbackArgs[0], callbackArgs[1]);
         return runWithPerformanceTrace(trace, () => Reflect.apply(callback, this, callbackArgs));
       };
       if (typeof last === 'function') args[args.length - 1] = measuredCallback;
@@ -54,7 +79,7 @@ function instrumentClient(client: PoolClient): PoolClient {
       try {
         return originalQuery(...args);
       } catch (error) {
-        finish(false);
+        complete(false);
         throw error;
       }
     }
@@ -63,36 +88,58 @@ function instrumentClient(client: PoolClient): PoolClient {
       if (result && typeof (result as PromiseLike<unknown>).then === 'function')
         return Promise.resolve(result).then(
           (value) => {
-            finish(true);
+            complete(true, value);
             return value;
           },
           (error) => {
-            finish(false);
+            complete(false);
             throw error;
           },
         );
-      finish(true);
+      complete(true);
       return result;
     } catch (error) {
-      finish(false);
+      complete(false);
       throw error;
     }
   }) as PoolClient['query'];
   return client;
 }
 
-function instrumentPool(pool: Pool): Pool {
+function instrumentPool(pool: Pool, service?: DatabaseService): Pool {
   if (instrumentedPools.has(pool)) return pool;
   instrumentedPools.add(pool);
+  const telemetry = service
+    ? createQueryTelemetry({
+        service,
+        emit: (summary) => console.info(JSON.stringify(summary)),
+      })
+    : undefined;
+  if (telemetry) {
+    const originalEnd = pool.end.bind(pool) as (...args: unknown[]) => unknown;
+    pool.end = ((...args: unknown[]) => {
+      telemetry.stop();
+      return originalEnd(...args);
+    }) as Pool['end'];
+  }
   const originalConnect = pool.connect.bind(pool) as (...args: unknown[]) => unknown;
   pool.connect = ((...args: unknown[]) => {
     const trace = currentPerformanceTrace();
     const finish = beginPerformancePhase('dbAcquire');
+    const started = performance.now();
+    const waiting = pool.waitingCount;
+    let acquisitionCompleted = false;
+    const acquired = (ok: boolean) => {
+      if (acquisitionCompleted) return;
+      acquisitionCompleted = true;
+      finish(ok);
+      telemetry?.acquire(performance.now() - started, ok, waiting);
+    };
     const callback = args[0];
     if (typeof callback === 'function') {
       args[0] = (error: unknown, client: PoolClient, release: () => void) => {
-        finish(!error);
-        if (client) instrumentClient(client);
+        acquired(!error);
+        if (client) instrumentClient(client, telemetry);
         runWithPerformanceTrace(trace, () =>
           (callback as (...values: unknown[]) => unknown)(error, client, release),
         );
@@ -100,23 +147,23 @@ function instrumentPool(pool: Pool): Pool {
       try {
         return originalConnect(...args);
       } catch (error) {
-        finish(false);
+        acquired(false);
         throw error;
       }
     }
     try {
       return Promise.resolve(originalConnect(...args)).then(
         (client) => {
-          finish(true);
-          return instrumentClient(client as PoolClient);
+          acquired(true);
+          return instrumentClient(client as PoolClient, telemetry);
         },
         (error) => {
-          finish(false);
+          acquired(false);
           throw error;
         },
       );
     } catch (error) {
-      finish(false);
+      acquired(false);
       throw error;
     }
   }) as Pool['connect'];
@@ -174,6 +221,7 @@ export function describeDatabase(url: string, appEnv: RuntimeAppEnv): DatabaseTa
 export function createRuntimePool(
   env: NodeJS.ProcessEnv = process.env,
   extra: PoolConfig = {},
+  telemetryService?: DatabaseService,
 ): Pool {
   const url = runtimeDatabaseUrl(env);
   const target = databaseTarget(url, (env.APP_ENV || 'development') as RuntimeAppEnv);
@@ -188,6 +236,7 @@ export function createRuntimePool(
       statement_timeout: extra.statement_timeout ?? 10000,
       ...(target.sslMode === 'require' ? { ssl: { rejectUnauthorized: true } } : {}),
     }),
+    telemetryService,
   );
 }
 

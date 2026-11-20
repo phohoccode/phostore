@@ -38,11 +38,15 @@ try {
   };
   let startupSettings = startupDefaults;
   if (env.DATABASE_URL) {
-    const probe = createRuntimePool(process.env, {
-      connectionTimeoutMillis: 3000,
-      query_timeout: 5000,
-      statement_timeout: 5000,
-    });
+    const probe = createRuntimePool(
+      process.env,
+      {
+        connectionTimeoutMillis: 3000,
+        query_timeout: 5000,
+        statement_timeout: 5000,
+      },
+      'bot',
+    );
     try {
       startupSettings = await readRuntimeSettings(probe, startupDefaults);
     } catch {
@@ -68,11 +72,15 @@ try {
   if (env.BOT_POLLING_ENABLED) {
     if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
     const target = describeDatabase(env.DATABASE_URL, env.APP_ENV);
-    pool = createRuntimePool(process.env, {
-      connectionTimeoutMillis: 3000,
-      query_timeout: 5000,
-      statement_timeout: 5000,
-    });
+    pool = createRuntimePool(
+      process.env,
+      {
+        connectionTimeoutMillis: 3000,
+        query_timeout: 5000,
+        statement_timeout: 5000,
+      },
+      'bot',
+    );
     pool.on('error', () => {
       console.error(JSON.stringify({ service: 'bot', status: 'database_unavailable' }));
       // A lost lock connection must stop this consumer before another acquires it.

@@ -11,7 +11,7 @@ export class CatalogOperationsRead {
   async wallet(): Promise<CatalogWalletDto> {
     const [snapshotResult, failureResult] = await Promise.all([
       this.pool.query(
-        "SELECT * FROM supplier_balance_snapshots WHERE source='SUMISTORE' ORDER BY checked_at DESC LIMIT 1",
+        "SELECT amount_vnd,checked_at FROM supplier_balance_snapshots WHERE source='SUMISTORE' ORDER BY checked_at DESC LIMIT 1",
       ),
       this.pool.query(
         "SELECT status,error_code,started_at FROM catalog_sync_runs WHERE kind='BALANCE' AND (supplier_id='sumistore' OR supplier_id IS NULL) ORDER BY started_at DESC LIMIT 1",
@@ -39,9 +39,21 @@ export class CatalogOperationsRead {
     };
   }
   async runs(id?: string, excludeBalance = false): Promise<CatalogSyncRunDto[]> {
+    return this.readRuns(id, excludeBalance, 50);
+  }
+  private async readRuns(
+    id: string | undefined,
+    excludeBalance: boolean,
+    limit: 1 | 50,
+  ): Promise<CatalogSyncRunDto[]> {
     const rows = await this.pool.query(
-      "SELECT * FROM catalog_sync_runs WHERE ($1::uuid IS NULL OR id=$1) AND (NOT $2::boolean OR kind<>'BALANCE') ORDER BY started_at DESC LIMIT 50",
-      [id ?? null, excludeBalance],
+      `SELECT id,kind,status,started_at,completed_at,pages,products_seen,products_written,
+        categories_seen,unavailable_count,error_code,duration_ms,trigger_source,
+        inserted_count,updated_count,unchanged_count,failed_count
+       FROM catalog_sync_runs
+       WHERE ($1::uuid IS NULL OR id=$1) AND (NOT $2::boolean OR kind<>'BALANCE')
+       ORDER BY started_at DESC LIMIT $3`,
+      [id ?? null, excludeBalance, limit],
     );
     return rows.rows.map((r) => ({
       id: r.id,
@@ -68,7 +80,7 @@ export class CatalogOperationsRead {
       this.pool.query(
         "SELECT max(completed_at) AS last_success_at FROM catalog_sync_runs WHERE kind='FULL' AND status='SUCCEEDED'",
       ),
-      this.runs(undefined, true),
+      this.readRuns(undefined, true, 1),
     ]);
     const r = successResult.rows[0];
     const latest = latestRuns.find((run) => run.kind !== 'BALANCE') ?? null;

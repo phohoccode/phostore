@@ -1,4 +1,4 @@
-import { createRuntimePool } from '@sumistore/database';
+import { createRuntimePool, type DatabaseService } from '@sumistore/database';
 import { parseEnv } from '@sumistore/config';
 import {
   createSupplierAdapter,
@@ -22,14 +22,18 @@ import { VuaviaSalesControl } from './vuavia-sales-control.js';
 
 export function createCatalogRuntime(
   input: NodeJS.ProcessEnv = process.env,
-  options: { durable?: boolean } = {},
+  options: { durable?: boolean; service?: DatabaseService } = {},
 ) {
   const env = parseEnv(input);
-  const pool = createRuntimePool(input, {
-    connectionTimeoutMillis: 3000,
-    query_timeout: 10000,
-    statement_timeout: 10000,
-  });
+  const pool = createRuntimePool(
+    input,
+    {
+      connectionTimeoutMillis: 3000,
+      query_timeout: 10000,
+      statement_timeout: 10000,
+    },
+    options.service,
+  );
   const repository = new CatalogRepository(pool, {
     minMarginBps: env.MIN_GROSS_MARGIN_BPS,
     maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,

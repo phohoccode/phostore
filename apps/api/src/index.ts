@@ -53,7 +53,7 @@ const runtimeInput: NodeJS.ProcessEnv = {
 };
 // Runtime uses exactly one PostgreSQL setting. The API never runs migrations automatically.
 const catalog = env.DATABASE_URL
-  ? createCatalogRuntime(runtimeInput, { durable: true })
+  ? createCatalogRuntime(runtimeInput, { durable: true, service: 'api' })
   : undefined;
 catalog?.pool.on('error', () =>
   console.error(JSON.stringify({ service: 'api', code: 'DB_UNAVAILABLE' })),

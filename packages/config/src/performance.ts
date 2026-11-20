@@ -2,7 +2,15 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { performance } from 'node:perf_hooks';
 
 export type PerformancePhase = 'dbAcquire' | 'dbQuery' | 'supplierHttp' | 'payosHttp' | 'bffApi';
-type PhaseTotals = { count: number; failed: number; totalMs: number; maxMs: number };
+type PhaseTotals = {
+  count: number;
+  failed: number;
+  totalMs: number;
+  maxMs: number;
+  rows: number;
+  estimatedBytes: number;
+};
+export type PerformanceMeasurement = { rows?: number; estimatedBytes?: number };
 export type PerformanceTrace = {
   readonly correlationId: string;
   readonly phases: Map<PerformancePhase, PhaseTotals>;
@@ -22,20 +30,33 @@ export function runWithPerformanceTrace<T>(trace: PerformanceTrace | undefined, 
   return context.run(trace, call);
 }
 /** Bounded numeric aggregates only: never retain SQL, URLs, bodies, rows or errors. */
-export function beginPerformancePhase(phase: PerformancePhase): (succeeded: boolean) => void {
+export function beginPerformancePhase(
+  phase: PerformancePhase,
+): (succeeded: boolean, measurement?: PerformanceMeasurement) => void {
   const trace = context.getStore();
   if (!trace) return noop;
   const startedAt = performance.now();
-  const totals = trace.phases.get(phase) ?? { count: 0, failed: 0, totalMs: 0, maxMs: 0 };
+  const totals =
+    trace.phases.get(phase) ??
+    ({
+      count: 0,
+      failed: 0,
+      totalMs: 0,
+      maxMs: 0,
+      rows: 0,
+      estimatedBytes: 0,
+    } satisfies PhaseTotals);
   trace.phases.set(phase, totals);
   totals.count++;
   let finished = false;
-  return (succeeded) => {
+  return (succeeded, measurement) => {
     if (finished) return;
     finished = true;
     const durationMs = performance.now() - startedAt;
     totals.totalMs += durationMs;
     totals.maxMs = Math.max(totals.maxMs, durationMs);
+    totals.rows += Math.max(0, Math.floor(measurement?.rows ?? 0));
+    totals.estimatedBytes += Math.max(0, Math.floor(measurement?.estimatedBytes ?? 0));
     if (!succeeded) totals.failed++;
   };
 }
@@ -62,6 +83,8 @@ export function performanceSummary(trace: PerformanceTrace): Record<string, numb
     output[`${phase}Failed`] = totals.failed;
     output[`${phase}TotalMs`] = Math.round(totals.totalMs * 100) / 100;
     output[`${phase}MaxMs`] = Math.round(totals.maxMs * 100) / 100;
+    if (totals.rows) output[`${phase}Rows`] = totals.rows;
+    if (totals.estimatedBytes) output[`${phase}EstimatedBytes`] = totals.estimatedBytes;
   }
   return output;
 }

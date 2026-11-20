@@ -7,7 +7,11 @@ import {
 } from '@sumistore/customer';
 import { createRuntimePool } from '@sumistore/database/pool';
 import { decryptUtf8, loadFulfillmentKeyring, fulfillmentKey } from '@sumistore/security';
-import { buildCustomerArtifact, attachmentDisposition, type DeliverySnapshot } from '@sumistore/fulfillment/zip-delivery';
+import {
+  buildCustomerArtifact,
+  attachmentDisposition,
+  type DeliverySnapshot,
+} from '@sumistore/fulfillment/zip-delivery';
 import { assertCustomerCsrf, getCustomerSession } from './customer-auth';
 import './workspace-env';
 let pool: ReturnType<typeof createRuntimePool> | undefined;
@@ -36,7 +40,11 @@ export function hasCustomerLinkSession(request: NextRequest): boolean {
 function access() {
   const origin = customerFrontendOrigin(process.env.CUSTOMER_WEB_BASE_URL);
   if (!pool) {
-    pool = createRuntimePool(process.env, { allowExitOnIdle: true, idleTimeoutMillis: 1000 });
+    pool = createRuntimePool(
+      process.env,
+      { allowExitOnIdle: true, idleTimeoutMillis: 1000 },
+      'admin',
+    );
     pool.on('error', () =>
       console.error(JSON.stringify({ service: 'customer', code: 'DB_UNAVAILABLE' })),
     );
@@ -279,7 +287,11 @@ function download(request: NextRequest, code: string, source: 'customer' | 'tele
           `${String(order.id)}:${String(order.owner_telegram_snapshot)}`,
         ),
       );
-      return buildCustomerArtifact(order as DeliverySnapshot, items, request.nextUrl.searchParams.get('format') === 'zip');
+      return buildCustomerArtifact(
+        order as DeliverySnapshot,
+        items,
+        request.nextUrl.searchParams.get('format') === 'zip',
+      );
     };
     const doc = customerSession
       ? await access().downloadForCustomer(customerSession.customerId, code, build)

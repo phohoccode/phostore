@@ -1,0 +1,245 @@
+{
+  "baseline": "05dabc3",
+  "sourceHashes": {
+    "catalog-admin-read": "47cc231d3089d4321159d94ff76a6cfaeaeec1f53ccc81ce49b30500df282e7c",
+    "catalog-operations-read": "daac9d879c8d769f8daa0856edd2c5a655e1b8d64be3d2b6c26d898ad229a52e",
+    "canboso-read": "b9c75b7a0700d1cb04752ed4b2dc9bce1bab257286a8c5ce1fa1f270bb3d81c6",
+    "vuavia-read": "66b561cc11075f83492fd9612eae502b078249f8f721d0c78a58933416f8e631"
+  },
+  "scope": "isolated-local-postgresql",
+  "fixture": {
+    "catalogProducts": 250,
+    "snapshotItems": 500,
+    "syncRuns": 60
+  },
+  "samples": 10,
+  "concurrency": 1,
+  "warmup": 2,
+  "measurement": "Exact UTF-8 JSON bytes of all returned row arrays; not PostgreSQL protocol, TLS, supplier HTTP or Supabase billed egress.",
+  "productionEgressReductionVerified": false,
+  "results": [
+    {
+      "operation": "admin-list-default",
+      "before": {
+        "queries": 1,
+        "rows": 250,
+        "returnedJsonBytes": 2926981,
+        "poolAcquireMs": 0.062,
+        "p50Ms": 648.737,
+        "p95Ms": 691.502,
+        "plans": [
+          {
+            "fingerprint": "c7ad291e2ad9f238",
+            "executionMs": 643.863,
+            "planningMs": 1.125,
+            "actualRows": 250,
+            "sharedHitBlocks": 559,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      },
+      "after": {
+        "queries": 1,
+        "rows": 25,
+        "returnedJsonBytes": 293103,
+        "poolAcquireMs": 0.046,
+        "p50Ms": 89.242,
+        "p95Ms": 131.971,
+        "plans": [
+          {
+            "fingerprint": "93ae995e52ad4c5b",
+            "executionMs": 91.115,
+            "planningMs": 2.068,
+            "actualRows": 25,
+            "sharedHitBlocks": 125,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      }
+    },
+    {
+      "operation": "admin-stats",
+      "before": {
+        "queries": 1,
+        "rows": 250,
+        "returnedJsonBytes": 2926981,
+        "poolAcquireMs": 0.057,
+        "p50Ms": 58.9,
+        "p95Ms": 64.49,
+        "plans": [
+          {
+            "fingerprint": "5a82d244a5fb9dbe",
+            "executionMs": 37.872,
+            "planningMs": 1.107,
+            "actualRows": 250,
+            "sharedHitBlocks": 3488,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      },
+      "after": {
+        "queries": 1,
+        "rows": 250,
+        "returnedJsonBytes": 112874,
+        "poolAcquireMs": 0.032,
+        "p50Ms": 42.056,
+        "p95Ms": 44.069,
+        "plans": [
+          {
+            "fingerprint": "f65825f72761f215",
+            "executionMs": 39.774,
+            "planningMs": 0.855,
+            "actualRows": 250,
+            "sharedHitBlocks": 754,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      }
+    },
+    {
+      "operation": "canboso-snapshot-page",
+      "before": {
+        "queries": 1,
+        "rows": 1,
+        "returnedJsonBytes": 1382895,
+        "poolAcquireMs": 0.042,
+        "p50Ms": 17.572,
+        "p95Ms": 20.901,
+        "plans": [
+          {
+            "fingerprint": "d104bf819b0997cf",
+            "executionMs": 0.1,
+            "planningMs": 0.061,
+            "actualRows": 1,
+            "sharedHitBlocks": 2,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      },
+      "after": {
+        "queries": 1,
+        "rows": 1,
+        "returnedJsonBytes": 69232,
+        "poolAcquireMs": 0.03,
+        "p50Ms": 5.761,
+        "p95Ms": 6.396,
+        "plans": [
+          {
+            "fingerprint": "de3ff884d9afbd21",
+            "executionMs": 3.718,
+            "planningMs": 0.089,
+            "actualRows": 1,
+            "sharedHitBlocks": 18,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      }
+    },
+    {
+      "operation": "vuavia-catalog-health",
+      "before": {
+        "queries": 1,
+        "rows": 1,
+        "returnedJsonBytes": 1382895,
+        "poolAcquireMs": 0.045,
+        "p50Ms": 17.956,
+        "p95Ms": 20.494,
+        "plans": [
+          {
+            "fingerprint": "0c62f4c0735beb0c",
+            "executionMs": 0.111,
+            "planningMs": 0.061,
+            "actualRows": 1,
+            "sharedHitBlocks": 2,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      },
+      "after": {
+        "queries": 1,
+        "rows": 1,
+        "returnedJsonBytes": 106,
+        "poolAcquireMs": 0.014,
+        "p50Ms": 0.628,
+        "p95Ms": 0.85,
+        "plans": [
+          {
+            "fingerprint": "d5a88a24dd878816",
+            "executionMs": 0.029,
+            "planningMs": 0.02,
+            "actualRows": 1,
+            "sharedHitBlocks": 2,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      }
+    },
+    {
+      "operation": "catalog-health",
+      "before": {
+        "queries": 2,
+        "rows": 51,
+        "returnedJsonBytes": 24149,
+        "poolAcquireMs": 0.107,
+        "p50Ms": 1.643,
+        "p95Ms": 2.072,
+        "plans": [
+          {
+            "fingerprint": "e38e350c944ad51d",
+            "executionMs": 0.042,
+            "planningMs": 0.083,
+            "actualRows": 1,
+            "sharedHitBlocks": 2,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          {
+            "fingerprint": "ed4a4ea87c105db8",
+            "executionMs": 0.048,
+            "planningMs": 0.047,
+            "actualRows": 50,
+            "sharedHitBlocks": 2,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      },
+      "after": {
+        "queries": 2,
+        "rows": 2,
+        "returnedJsonBytes": 440,
+        "poolAcquireMs": 0.088,
+        "p50Ms": 0.942,
+        "p95Ms": 1.183,
+        "plans": [
+          {
+            "fingerprint": "e38e350c944ad51d",
+            "executionMs": 0.027,
+            "planningMs": 0.083,
+            "actualRows": 1,
+            "sharedHitBlocks": 2,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          },
+          {
+            "fingerprint": "8e7d144b5b4f5bef",
+            "executionMs": 0.054,
+            "planningMs": 0.039,
+            "actualRows": 1,
+            "sharedHitBlocks": 2,
+            "sharedReadBlocks": 0,
+            "tempWrittenBlocks": 0
+          }
+        ]
+      }
+    }
+  ]
+}

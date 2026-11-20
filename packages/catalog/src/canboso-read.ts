@@ -123,10 +123,20 @@ export class CanbosoReadService {
     };
   }
   async snapshot(endpoint: CanbosoEndpoint, page = 1, limit = 50): Promise<SupplierReadSnapshot> {
+    const offset = Math.max(0, (page - 1) * limit);
     const row = (
       await this.pool.query(
-        "SELECT data,fetched_at,last_attempt_at,error_code FROM supplier_read_state WHERE supplier_id='canboso' AND endpoint=$1",
-        [endpoint],
+        `SELECT
+           CASE WHEN $1::text IN ('products','orders') AND jsonb_typeof(data)='array'
+             THEN COALESCE((SELECT jsonb_agg(value ORDER BY ordinality)
+               FROM jsonb_array_elements(data) WITH ORDINALITY
+               WHERE ordinality>$2 AND ordinality<=$3), '[]'::jsonb)
+             ELSE data END AS data,
+           fetched_at,last_attempt_at,error_code,
+           CASE WHEN $1::text IN ('products','orders') AND jsonb_typeof(data)='array'
+             THEN jsonb_array_length(data) END AS data_count
+         FROM supplier_read_state WHERE supplier_id='canboso' AND endpoint=$1`,
+        [endpoint, offset, offset + limit],
       )
     ).rows[0];
     const quota =
@@ -174,8 +184,8 @@ export class CanbosoReadService {
     const data: SupplierReadSnapshot['data'] =
       endpoint === 'products' || endpoint === 'orders'
         ? {
-            items: (row.data as SupplierReadPage['items']).slice((page - 1) * limit, page * limit),
-            total: (row.data as SupplierReadPage['items']).length,
+            items: row.data as SupplierReadPage['items'],
+            total: Number(row.data_count ?? 0),
             page,
             limit,
           }
