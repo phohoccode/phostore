@@ -93,14 +93,14 @@ export function TablePaginationSkeleton({
 }
 
 /**
- * Shared chart body skeleton matching RevenueChart (`h-72 w-full pt-4`).
+ * Shared chart body skeleton matching RevenueChart (`h-60 sm:h-64 w-full pt-4`).
  */
 export function RevenueChartBodySkeleton() {
-  const barHeights = ['h-24', 'h-36', 'h-28', 'h-44', 'h-32', 'h-48', 'h-40'];
+  const barHeights = ['h-20', 'h-28', 'h-24', 'h-36', 'h-28', 'h-40', 'h-32'];
 
   return (
     <div
-      className="h-72 w-full pt-4 animate-pulse"
+      className="h-60 sm:h-64 w-full pt-4 animate-pulse"
       role="status"
       aria-busy="true"
       aria-label="Đang tải biểu đồ doanh thu"
@@ -124,17 +124,36 @@ export function RevenueChartBodySkeleton() {
 }
 
 /**
- * Shared RevenueTimeline skeleton matching RevenueTimeline.tsx (`pb-2 border-b` header + `h-72 w-full pt-4` chart).
+ * Shared RevenueTimeline skeleton matching RevenueTimeline.tsx (`pb-2 border-b` header + `h-60 sm:h-64 w-full pt-4` chart).
  */
 export function RevenueTimelineSkeleton({ includeWrapper = true }: { includeWrapper?: boolean }) {
   const body = (
-    <div className="animate-pulse">
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+    <div className="animate-pulse space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
         <div className="space-y-1.5">
           <div className="h-4 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
           <div className="h-3 w-56 bg-slate-100 dark:bg-slate-800 rounded" />
         </div>
-        <div className="h-8 w-28 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl shrink-0" />
+        <div className="flex items-center gap-1.5">
+          <div className="h-8 w-24 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl shrink-0" />
+          <div className="h-8 w-24 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl shrink-0" />
+        </div>
+      </div>
+
+      {/* 3-stat strip skeleton */}
+      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+        <div className="space-y-1">
+          <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
+        </div>
+        <div className="space-y-1">
+          <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
+        </div>
+        <div className="space-y-1">
+          <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
+        </div>
       </div>
 
       <RevenueChartBodySkeleton />
@@ -146,7 +165,7 @@ export function RevenueTimelineSkeleton({ includeWrapper = true }: { includeWrap
   }
 
   return (
-    <section className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-5">
+    <section className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-4 sm:p-5">
       {body}
     </section>
   );
@@ -195,154 +214,41 @@ export function LoadingSkeletonTable({ rows = 5 }: { rows?: number }) {
  * 1. DASHBOARD OVERVIEW SKELETON
  * Exact 1:1 match with `/` (`app/page.tsx`):
  * - 4 Top KPI cards
- * - Operational Alerts Card (`Cần xử lý vận hành`, 3 columns)
- * - 2-Column Middle Section (`Doanh thu & Giá vốn hôm nay` + `Trạng thái Vận hành`)
- * - RevenueTimeline chart section
+ * - 1-row Attention Alert Strip (3 columns)
  * - Recent Orders section (5 rows without pagination)
+ * - 60/40 Split: RevenueTimeline chart section (60%) + Supplier Wallets list (40%)
+ * - Compact Operational Status Bar (full width)
  */
 export function DashboardLoadingSkeleton() {
   return (
     <div className="space-y-6 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải tổng quan">
-      {/* 4 Core KPI Cards */}
+      {/* 1. 4 Core KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <KpiCardSkeleton key={i} />
         ))}
       </div>
 
-      {/* 1. Cần xử lý vận hành (Flat Section, không lồng card) */}
-      <section aria-label="Cần xử lý vận hành" className="space-y-3">
-        <div className="flex items-center justify-between pb-1 border-b border-slate-200/60 dark:border-slate-800/80 gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
-            <div className="h-4 w-32 sm:w-36 bg-slate-200 dark:bg-slate-700 rounded" />
-          </div>
-          <div className="h-3 w-28 sm:w-40 bg-slate-100 dark:bg-slate-800 rounded shrink-0 hidden sm:inline" />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div
-              key={i}
-              className="p-4 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none flex flex-col justify-between min-h-[96px] gap-2"
-            >
-              <div className="flex items-center justify-between gap-2">
+      {/* 2. Dải Cần chú ý (1 hàng, 3 cột) */}
+      <section aria-label="Cảnh báo vận hành" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div
+            key={i}
+            className="p-3 sm:px-4 sm:py-3 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none flex items-center justify-between gap-3"
+          >
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <div className="w-1.5 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 shrink-0" />
                 <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
               </div>
-              <div className="my-1.5 flex items-baseline justify-between gap-2">
-                <div className="h-6 w-20 bg-slate-200 dark:bg-slate-700 rounded-md" />
-                <div className="h-4 w-14 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
-              </div>
-              <div className="h-3 w-40 max-w-full bg-slate-100 dark:bg-slate-800 rounded" />
+              <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
             </div>
-          ))}
-        </div>
+            <div className="h-4 w-12 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
+          </div>
+        ))}
       </section>
 
-      {/* 2. Doanh thu & Giá vốn hôm nay (Flat Section, không lồng card) */}
-      <section aria-label="Doanh thu & Giá vốn hôm nay" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-200/60 dark:border-slate-800/80">
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
-            <div className="h-4 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
-          </div>
-          <div className="h-3 w-72 max-w-full bg-slate-100 dark:bg-slate-800 rounded hidden sm:inline" />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div
-              key={i}
-              className={`p-4 rounded-xl bg-white/70 dark:bg-slate-900/70 border space-y-1 shadow-none ${
-                i === 2
-                  ? 'border-emerald-200/70 dark:border-emerald-900/40'
-                  : 'border-slate-200/70 dark:border-slate-800'
-              }`}
-            >
-              <div
-                className={`h-3 w-28 rounded ${i === 2 ? 'bg-emerald-200/70 dark:bg-emerald-800/60' : 'bg-slate-200 dark:bg-slate-700'}`}
-              />
-              <div
-                className={`h-6 sm:h-7 w-24 rounded ${i === 2 ? 'bg-emerald-300/60 dark:bg-emerald-700/60' : 'bg-slate-200 dark:bg-slate-700'}`}
-              />
-              <div
-                className={`h-2.5 w-36 max-w-full rounded ${
-                  i === 2 ? 'bg-emerald-200/50 dark:bg-emerald-900/40' : 'bg-slate-100 dark:bg-slate-800'
-                }`}
-              />
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. Compact Operational Status Bar Skeleton (Full Width) */}
-      <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
-          <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="h-7 w-36 bg-slate-100 dark:bg-slate-800 rounded-full" />
-          <div className="h-7 w-44 bg-slate-100 dark:bg-slate-800 rounded-full" />
-          <div className="h-6 w-28 bg-slate-100 dark:bg-slate-800 rounded-lg" />
-        </div>
-      </div>
-
-      {/* 4. Supplier Wallets Table Skeleton (Full Width) */}
-      <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden">
-        <div className="p-4 sm:px-5 sm:py-3.5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
-            <div className="h-4 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
-          </div>
-          <div className="h-4 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
-        </div>
-
-        {/* Desktop Table View */}
-        <div className="hidden md:block">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-                <th className="py-2.5 px-4"><div className="h-3 w-24 bg-slate-200 dark:bg-slate-700 rounded" /></th>
-                <th className="py-2.5 px-4 text-right"><div className="h-3 w-24 bg-slate-200 dark:bg-slate-700 rounded ml-auto" /></th>
-                <th className="py-2.5 px-4"><div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" /></th>
-                <th className="py-2.5 px-4 text-right"><div className="h-3 w-16 bg-slate-200 dark:bg-slate-700 rounded ml-auto" /></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <tr key={i}>
-                  <td className="py-3 px-4"><div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded" /></td>
-                  <td className="py-3 px-4 text-right"><div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded ml-auto" /></td>
-                  <td className="py-3 px-4"><div className="h-3 w-32 bg-slate-100 dark:bg-slate-800 rounded" /></td>
-                  <td className="py-3 px-4 text-right"><div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full ml-auto" /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Mobile 2-tier rows */}
-        <div className="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="p-3.5 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="h-3 w-32 bg-slate-100 dark:bg-slate-800 rounded" />
-                <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Revenue Timeline Chart */}
-      <RevenueTimelineSkeleton />
-
-      {/* Recent Orders Section (Flat Section, không lồng card) */}
+      {/* 3. Bảng Đơn hàng mới nhất (ngay sau dải cảnh báo) */}
       <section aria-label="Đơn hàng mới nhất" className="space-y-3">
         <div className="flex items-center justify-between pb-1">
           <div className="space-y-1">
@@ -353,6 +259,59 @@ export function DashboardLoadingSkeleton() {
         </div>
         <OrdersTableSkeleton rows={5} showPagination={false} />
       </section>
+
+      {/* 4. Khu vực Phân tích + Nhà cung cấp (Desktop 60/40 ~ col 7/5) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Cột trái: Chart Skeleton */}
+        <div className="lg:col-span-7">
+          <RevenueTimelineSkeleton />
+        </div>
+
+        {/* Cột phải: Supplier Wallets Skeleton */}
+        <section
+          aria-label="Ví nhà cung cấp"
+          className="lg:col-span-5 rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden flex flex-col justify-between"
+        >
+          <div>
+            <div className="p-4 sm:px-5 sm:py-3.5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 gap-3">
+              <div className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
+                <div className="h-4 w-32 bg-slate-200 dark:bg-slate-700 rounded" />
+              </div>
+              <div className="h-4 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
+            </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="p-3 sm:px-4 flex items-center justify-between gap-3">
+                  <div className="space-y-1 min-w-0">
+                    <div className="h-3.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
+                    <div className="h-3 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
+                  </div>
+                  <div className="space-y-1 text-right shrink-0">
+                    <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
+                    <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded-full ml-auto" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* 5. Compact Operational Status Bar Skeleton (Full Width) */}
+      <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none px-4 py-2.5 sm:px-5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0" />
+          <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
+          <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="h-7 w-32 bg-slate-100 dark:bg-slate-800 rounded-full" />
+          <div className="h-7 w-40 bg-slate-100 dark:bg-slate-800 rounded-full" />
+          <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+        </div>
+      </div>
     </div>
   );
 }

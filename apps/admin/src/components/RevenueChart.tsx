@@ -10,6 +10,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
+import { TrendingUp } from 'lucide-react';
 import { ChartDataPoint } from '@/types/dashboard-view';
 import { formatCurrencyVnd } from '@/lib/formatters';
 import { RevenueChartBodySkeleton } from './LoadingSkeleton';
@@ -33,8 +34,26 @@ export function RevenueChart({ data }: RevenueChartProps) {
     return <RevenueChartBodySkeleton />;
   }
 
+  const isAllZero =
+    data.length === 0 ||
+    data.every((d) => (d.revenue ?? 0) === 0 && (d.profit ?? 0) === 0);
+
+  if (isAllZero) {
+    return (
+      <div className="h-60 sm:h-64 w-full flex flex-col items-center justify-center text-center p-6 text-slate-400 dark:text-slate-500">
+        <TrendingUp className="w-8 h-8 stroke-1 text-slate-300 dark:text-slate-600 mb-2" />
+        <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+          Chưa có phát sinh doanh thu trong khung giờ này
+        </p>
+        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 max-w-xs">
+          Biểu đồ sẽ tự động hiển thị khi có đơn thanh toán thành công theo bộ lọc đã chọn.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="h-72 w-full pt-4">
+    <div className="h-60 sm:h-64 w-full pt-4">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={data}
@@ -68,12 +87,19 @@ export function RevenueChart({ data }: RevenueChartProps) {
           <YAxis
             tickLine={false}
             axisLine={false}
+            allowDecimals={false}
+            domain={[0, 'auto']}
             tick={{
               fontSize: 11,
               fill: isDark ? '#94A3B8' : '#94A3B8',
               fontFamily: 'var(--font-be-vietnam-pro), "Be Vietnam Pro", sans-serif',
             }}
-            tickFormatter={(value) => `${(value / 1000000).toFixed(1)}M`}
+            tickFormatter={(value) => {
+              if (value === 0) return '0 ₫';
+              if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+              if (value >= 1_000) return `${(value / 1_000).toFixed(0)}k`;
+              return `${value}`;
+            }}
           />
           <Tooltip
             content={({ active, payload }) => {
