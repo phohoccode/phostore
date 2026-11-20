@@ -13,9 +13,29 @@ const errors: Record<number, [string, string]> = {
   429: ['RATE_LIMITED', 'Too many requests.'],
   503: ['DEPENDENCY_UNAVAILABLE', 'Service unavailable.'],
 };
+export class CatalogMutationError extends HttpException {
+  constructor(readonly safeCode: 'STALE_PRODUCT_VERSION' | 'PUBLISHED_PRODUCT_READ_ONLY') {
+    super('Catalog mutation unavailable.', 409);
+  }
+}
 export function errorEnvelope(status: number, requestId: string) {
   const [code, message] = errors[status] ?? ['INTERNAL_ERROR', 'Internal server error.'];
   return { error: { code, message }, requestId };
+}
+export class AdminMutationError extends HttpException {
+  constructor(
+    readonly safeCode:
+      | 'ADMIN_WRITES_DISABLED'
+      | 'REVISION_CONFLICT'
+      | 'RESOURCE_CONFLICT'
+      | 'INVALID_REFERENCE'
+      | 'DISCOUNT_RULES_LOCKED',
+  ) {
+    super(
+      'Admin mutation unavailable.',
+      safeCode === 'ADMIN_WRITES_DISABLED' ? 503 : safeCode === 'INVALID_REFERENCE' ? 400 : 409,
+    );
+  }
 }
 
 export function sendSafeError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
@@ -26,7 +46,10 @@ export function sendSafeError(error: unknown, request: FastifyRequest, reply: Fa
         ? error.statusCode
         : 500;
   const status = typeof rawStatus === 'number' && errors[rawStatus] ? rawStatus : 500;
-  return reply.code(status).send(errorEnvelope(status, request.id));
+  const envelope = errorEnvelope(status, request.id);
+  if (error instanceof CatalogMutationError || error instanceof AdminMutationError)
+    envelope.error.code = error.safeCode;
+  return reply.code(status).send(envelope);
 }
 
 @Catch()

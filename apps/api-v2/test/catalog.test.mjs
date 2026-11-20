@@ -205,7 +205,10 @@ test('real DB catalog, stock parity, Admin membership and VND wallet snapshots',
     { age: 60, status: 'IN_STOCK', qty: 5, checkAge: 0, checkStatus: 'AVAILABLE', checkQty: 4 },
     { age: 60, status: 'IN_STOCK', qty: 5, checkAge: 0, checkStatus: 'UNKNOWN', checkQty: null },
   ]) {
-    const now = Date.now(),
+    // PostgreSQL and the Windows host can have slightly different wall clocks.
+    const now = new Date(
+        (await db.pool.query('SELECT clock_timestamp() AS clock')).rows[0].clock,
+      ).getTime(),
       syncedAt = new Date(now - observation.age * 1000);
     const checkedAt =
       observation.checkAge === undefined ? null : new Date(now - observation.checkAge * 1000);
@@ -223,7 +226,7 @@ test('real DB catalog, stock parity, Admin membership and VND wallet snapshots',
       ],
     );
     const expected = reconcileStock({
-      evaluatedAt: new Date(),
+      evaluatedAt: (await db.pool.query('SELECT clock_timestamp() AS clock')).rows[0].clock,
       syncedAt,
       stockStatus: observation.status,
       stockQty: observation.qty,

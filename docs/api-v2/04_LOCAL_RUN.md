@@ -98,3 +98,24 @@ Không có biến mới cho API key nhà cung cấp vì V2 chỉ đọc snapshot
 Public smoke: `curl.exe -i http://127.0.0.1:3002/api/v2/catalog/products?limit=24`. Admin smoke chạy bằng test client server-side với session bearer hợp lệ, kiểm tra `/api/v2/admin/suppliers` và `/api/v2/admin/suppliers/vuavia/wallet`. UI/BFF/Bot chưa gọi V2.
 
 Test đầy đủ: PostgreSQL local từ `docker compose -f compose.yml up -d postgres`, sau đó `pnpm test:api-v2`. Fixture chỉ tạo role/policy/schema có tên ngẫu nhiên trong DB local được validator xác minh và tự dọn sau test. Regression V1 cần `NODE_ENV=test`, `APP_ENV=test` vì fulfillment fixtures từ chối môi trường khác; không bypass guard hoặc sửa V1 để chạy test.
+
+### Phase 3 Admin writes
+
+Các biến thêm: `API_V2_ADMIN_WRITES_ENABLED` (mặc định `false`) và `API_V2_ADMIN_WRITE_DATABASE_URL`. Role ghi phải khác role đọc, không superuser/bypassrls, không quyền ghi orders/payments/suppliers/jobs/audit ngoài các cột audit insert được allowlist. Khi bật ở staging, chạy `pnpm --filter @sumistore/api-v2 exec node --test test/admin-crud.test.mjs` trước smoke. Không bật production hoặc đổi Compose production.
+
+Mutation chỉ nhận JSON bearer server-to-server; Origin/cookie/Sec-Fetch-Site bị403, query400, non-JSON/content-encoding415, body>64KiB413. Không sửa UI/BFF để gọi V2 trong phase này.
+
+Writer DSN và reader DSN phải cùng host/port/database/options search_path, khác username; validator từ chối khác target hoặc dùng cùng role. Pool writer max1, thêm tối đa1 connection vào ngân sách V2. Hạ flag và restart V2 để rollback code; không rollback dữ liệu/audit đã commit.
+
+Grants writer chỉ cấp cho schema của PhoStore, kèm RLS policy cho đúng dedicated role:
+
+- SELECT: `admin_users`, `store_products`, `settings`, `discount_codes`, `discount_code_scopes`, `discount_reservations`, `audit_logs`. Không đọc customer/payment/delivery.
+- UPDATE `store_products`: `display_name,display_description,sale_price_vnd,version,overrides_updated_at,updated_at`.
+- INSERT `settings`: `key,value,updated_by,updated_at`; UPDATE `settings`: `value,updated_by,updated_at`. RLS ghi phải giới hạn key vào `sales_maintenance,catalog_sync_interval_seconds,payment_runtime_enabled,purchase_runtime_enabled,bot_polling_enabled`.
+- INSERT `audit_logs`: `admin_user_id,actor_subject,action,aggregate_type,aggregate_id,metadata`. Không grant UPDATE/DELETE audit.
+- INSERT `discount_codes`: `id,code,discount_type,discount_value,max_discount_vnd,min_order_vnd,starts_at,expires_at,is_active,visibility,scope,total_usage_limit,per_customer_limit,created_by,updated_by`. UPDATE cùng nhóm rule/status, cộng `revision,updated_at`, bỏ `id,created_by`.
+- INSERT `discount_code_scopes`: `code_id,product_id,category_id`; DELETE scope được phép trong transaction thay rule chưa dùng. Không grant DELETE discount hoặc quyền ghi reservation/order.
+
+Không grant UPDATE/INSERT cả bảng để tiện cấu hình: credential quá rộng sẽ bị503 trước nghiệp vụ. RLS không bị tắt, role không sở hữu schema/bảng hoặc có BYPASSRLS. DBA cần review policies trước staging; app không tự cấp role, grants, policy hay chạy migration production. Fixture integration tạo policy/grants trong schema local riêng rồi tự xóa.
+
+Settings và promotion dùng bảng V1 đang đọc: thay override có thể làm V1 đổi hành vi runtime; bật mã/đổi visibility có thể làm mã xuất hiện trên public V1. Do đó flag ghi V2 vẫn OFF, chưa thực hiện bất kỳ mutation production nào. Không coi việc hoàn thành code là phê duyệt bật mua/thanh toán/Bot hoặc cutover Admin.

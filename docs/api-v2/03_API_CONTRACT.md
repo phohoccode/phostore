@@ -48,3 +48,9 @@ Mỗi business request mở transaction READ ONLY, không ghi lease/rate-limit D
 Các endpoint còn lại `/api/v2/orders`, `/checkout`, `/payments` và `/fulfillment` chưa có.
 
 Tiền VND là số nguyên an toàn, giá/discount tính server-side; client không được cung cấp amount có thẩm quyền. Admin/customer ownership và role được xác minh server-side trước khi đọc DTO nhạy cảm.
+
+## Phase 3 — Admin CRUD
+
+Mutation Admin chỉ có hiệu lực khi `API_V2_ADMIN_WRITES_ENABLED=true` và writer credential hợp lệ. Khi tắt, endpoint mutation trả `405 READ_ONLY` trước body parsing. OWNER là role duy nhất được ghi.
+
+Catalog PATCH cần `{version,...}` và chỉ sửa sản phẩm `sellable=false`; conflict trả `409 STALE_PRODUCT_VERSION`, published trả `409 PUBLISHED_PRODUCT_READ_ONLY`. Settings PATCH cần `{revision,values}`; revision là SHA-256 snapshot các override allowlist, conflict trả `409 REVISION_CONFLICT`. Discount create nhận `{id,rules}`; replace/patch/archive cần revision. Rule đã có reservation trả `409 DISCOUNT_RULES_LOCKED`; archive giữ row và chỉ tắt `is_active`. Audit được ghi atomically.

@@ -13,6 +13,10 @@ import { createV2Logger, NestV2Logger } from './common/logging/logger.js';
 import { HttpShapeValidationPipe } from './common/pipes/validation.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const draftPatchPath =
+  /^\/api\/v2\/admin\/catalog\/products\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const promotionPath =
+  /^\/api\/v2\/admin\/discount-codes\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** Importing this module does not start a listener, connect a DB or load V1 runtimes. */
 export async function createApiV2(
@@ -43,13 +47,42 @@ export async function createApiV2(
     reply.header('x-request-id', request.id);
     reply.header('cache-control', 'no-store');
     reply.header('x-content-type-options', 'nosniff');
+    const path = request.url.split('?')[0] ?? '';
+    const adminWrite =
+      config.API_V2_ADMIN_WRITES_ENABLED &&
+      ((request.method === 'PATCH' &&
+        (draftPatchPath.test(path) || path === '/api/v2/admin/settings')) ||
+        (request.method === 'POST' && path === '/api/v2/admin/discount-codes') ||
+        (['PUT', 'PATCH', 'DELETE'].includes(request.method) && promotionPath.test(path)));
     if (
       request.url.split('?')[0]?.startsWith('/api/v2') &&
-      !['GET', 'HEAD'].includes(request.method)
+      !['GET', 'HEAD'].includes(request.method) &&
+      !adminWrite
     )
       return reply.header('allow', 'GET, HEAD').code(405).send(errorEnvelope(405, request.id));
     const length = Number(request.headers['content-length'] ?? 0);
     if (length > 65_536) return reply.code(413).send(errorEnvelope(413, request.id));
+    if (adminWrite) {
+      // Server-to-server bearer boundary. Browser/cookie writes are not accepted.
+      if (
+        request.headers.origin !== undefined ||
+        request.headers.cookie !== undefined ||
+        request.headers['sec-fetch-site'] !== undefined
+      )
+        return reply.code(403).send(errorEnvelope(403, request.id));
+      if (Object.keys(request.query as object).length)
+        return reply.code(400).send(errorEnvelope(400, request.id));
+      if (!/^Bearer [A-Za-z0-9._~-]{20,8192}$/.test(request.headers.authorization ?? ''))
+        return reply.code(401).send(errorEnvelope(401, request.id));
+      if (
+        !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(
+          request.headers['content-type'] ?? '',
+        ) ||
+        request.headers['content-encoding']
+      )
+        return reply.code(415).send(errorEnvelope(415, request.id));
+      return;
+    }
     if (length > 0 || request.headers['transfer-encoding'])
       return reply.code(400).send(errorEnvelope(400, request.id));
   });

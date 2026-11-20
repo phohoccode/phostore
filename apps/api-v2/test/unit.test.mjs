@@ -34,6 +34,9 @@ test('V2 config is independent of V1 feature flags and validates without leaking
     { API_V2_SUPABASE_URL: 'https://user:fixture-secret@synthetic.supabase.co' },
     { API_V2_SUPABASE_ANON_KEY: 'fixture-secret with spaces' },
     { API_V2_ADMIN_SUBJECT_ALLOWLIST: 'not-a-user-id' },
+    { API_V2_ADMIN_WRITES_ENABLED: 'yes' },
+    { API_V2_ADMIN_WRITES_ENABLED: 'true' },
+    { API_V2_ADMIN_WRITE_DATABASE_URL: 'postgresql://private:fixture-secret@remote.example/db' },
     { DATABASE_URL: 'postgresql://private:fixture-secret@remote.example/db' },
     { APP_ENV: 'production', DATABASE_URL: 'postgresql://u:fixture-secret@127.0.0.1/db' },
   ])

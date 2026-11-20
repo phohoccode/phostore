@@ -17,6 +17,14 @@ const schema = z.object({
   API_V2_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(600).default(120),
   API_V2_STOCK_MAX_AGE_SECONDS: z.coerce.number().int().min(1).max(86400).default(60),
   API_V2_LOW_BALANCE_THRESHOLD_VND: z.coerce.number().int().min(0).safe().default(100000),
+  API_V2_ADMIN_WRITES_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  API_V2_ADMIN_WRITE_DATABASE_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().min(1).optional(),
+  ),
   API_V2_ADMIN_SUBJECT_ALLOWLIST: z
     .string()
     .max(10000)
@@ -53,12 +61,30 @@ export type ApiV2Config = Readonly<z.infer<typeof schema>>;
 export function parseApiV2Config(input: NodeJS.ProcessEnv): ApiV2Config {
   const parsed = schema.safeParse(input);
   if (!parsed.success) throw new Error('API_V2_CONFIG_INVALID');
-  if (parsed.data.DATABASE_URL) {
+  for (const connection of [
+    parsed.data.DATABASE_URL,
+    parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL,
+  ]) {
+    if (!connection) continue;
     try {
-      databaseTarget(parsed.data.DATABASE_URL, parsed.data.APP_ENV);
+      databaseTarget(connection, parsed.data.APP_ENV);
     } catch {
       throw new Error('API_V2_CONFIG_INVALID');
     }
+  }
+  if (parsed.data.API_V2_ADMIN_WRITES_ENABLED) {
+    if (!parsed.data.DATABASE_URL || !parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL)
+      throw new Error('API_V2_CONFIG_INVALID');
+    const read = new URL(parsed.data.DATABASE_URL);
+    const write = new URL(parsed.data.API_V2_ADMIN_WRITE_DATABASE_URL);
+    if (
+      read.username === write.username ||
+      read.hostname !== write.hostname ||
+      read.port !== write.port ||
+      read.pathname !== write.pathname ||
+      read.searchParams.get('options') !== write.searchParams.get('options')
+    )
+      throw new Error('API_V2_CONFIG_INVALID');
   }
   if (parsed.data.API_V2_SUPABASE_URL) {
     const url = new URL(parsed.data.API_V2_SUPABASE_URL);
