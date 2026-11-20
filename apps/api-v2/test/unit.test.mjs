@@ -36,6 +36,9 @@ test('V2 config is independent of V1 feature flags and validates without leaking
     { API_V2_ADMIN_SUBJECT_ALLOWLIST: 'not-a-user-id' },
     { API_V2_ADMIN_WRITES_ENABLED: 'yes' },
     { API_V2_ADMIN_WRITES_ENABLED: 'true' },
+    { API_V2_CHECKOUT_ENABLED: 'true' },
+    { API_V2_CHECKOUT_ENABLED: 'yes' },
+    { API_V2_CHECKOUT_QUOTE_SECRET: 'too-short' },
     { API_V2_ADMIN_WRITE_DATABASE_URL: 'postgresql://private:fixture-secret@remote.example/db' },
     { DATABASE_URL: 'postgresql://private:fixture-secret@remote.example/db' },
     { APP_ENV: 'production', DATABASE_URL: 'postgresql://u:fixture-secret@127.0.0.1/db' },
@@ -82,6 +85,10 @@ test('safe errors, explicit schema validation and Nest/Pino redaction never echo
     req: { headers: { authorization: 'Bearer fixture-secret' } },
     ciphertext: 'fixture-secret',
     event: 'redaction.test',
+    API_V2_CHECKOUT_DATABASE_URL: 'fixture-secret',
+    API_V2_CHECKOUT_QUOTE_SECRET: 'fixture-secret',
+    quoteToken: 'fixture-secret',
+    idempotencyKey: 'fixture-secret',
   });
   assert.doesNotMatch(output, /fixture-secret|postgres:\/\/|Bearer/);
   assert.match(output, /api-v2/);

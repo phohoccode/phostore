@@ -67,7 +67,7 @@ Mặc định Docker V2 health-only, ready503. Muốn probe PostgreSQL local đ�
 
 - Local process: Ctrl+C terminal V2; không dừng terminal V1.
 - Docker: `docker compose -f apps/api-v2/compose.local.yml stop api-v2`; sau đó có thể `rm -f api-v2` trong đúng file/project V2. Không dùng `docker compose down` của production/V1.
-- Không có schema migration, queue ownership hay consumer cutover nên không cần rollback data.
+- Phase1–4 không có schema migration. Phase5: tắt checkout và restart V2; giữ nguyên intent/audit đã commit, không xóa dữ liệu hoặc DDL khi rollback app.
 - Nếu sau này có proxy V2 đã được duyệt, rollback rule `/api/v2/` riêng; giữ nguyên mọi rule V1. Phase1 hiện không thêm rule proxy nào.
 
 Config riêng: API_V2_PORT3002; HOST127.0.0.1; LOG_LEVELinfo; DB_POOL_MAX3 (1..10); DB_TIMEOUT_MS1500 (100..5000); RATE_LIMIT_MAX120 (1..600)/phút/socket peer. Docker override HOST0.0.0.0 nhưng publish chỉ loopback. Không cấu hình trust proxy tùy ý.
@@ -128,4 +128,12 @@ DBA review SELECT/RLS cho thêm: `orders`, `payment_intents`, `payment_events`, 
 
 Admin có thể xem các đơn qua membership; customer phải có SUPABASE identity `verified_at` không null, chặt hơn verifier V1 vốn chỉ yêu cầu mapping. Trước cutover cần kiểm tra/backfill identity bằng luồng auth V1 được phép; V2 không tự provision hay sửa identity. Không sử dụng Telegram numeric ID hoặc role header để giả lập ownership.
 
-Test: `pnpm --filter @sumistore/api-v2 test:integration` hoặc `pnpm test:api-v2`; có kiểm thử V1 evidence SQL so với V2 và IDOR404. Tránh chạy toàn bộ V1/V2 regression song song trên Docker DB nhỏ vì timeout gate1500ms được giữ nguyên; chạy từng bộ, không nới timeout runtime chỉ để làm test xanh. Dừng ở Phase4; mọi checkout/payment/fulfillment hoặc đổi consumer cần yêu cầu riêng.
+Test: `pnpm --filter @sumistore/api-v2 test:integration` hoặc `pnpm test:api-v2`; có kiểm thử V1 evidence SQL so với V2 và IDOR404. Tránh chạy toàn bộ V1/V2 regression song song trên Docker DB nhỏ vì timeout gate1500ms được giữ nguyên; chạy từng bộ, không nới timeout runtime chỉ để làm test xanh. Phase5 được yêu cầu triển khai riêng bên dưới; payment/fulfillment và đổi consumer vẫn cần yêu cầu riêng.
+
+### Phase 5 Checkout intent (payment vẫn tắt)
+
+Migration additive nằm ở `apps/api-v2/sql/phase05-checkout.sql`; chạy thủ công trong staging sau DBA review, không chạy lúc app start và không đưa vào migration V1. Tạo role checkout riêng, khác reader/admin writer, non-superuser/non-bypassrls, cùng target/search_path với reader. Role cần SELECT các bảng catalog/supplier/customer identity/settings/audit, `UPDATE(version)` trên `store_products` chỉ để `FOR UPDATE`, INSERT đúng các cột trong `api_v2_checkout_intents` và `audit_logs`, RLS policy tương ứng; không cấp quyền ghi trên `orders`, `payments`, `payment_intents`, `worker_jobs`, `supplier_purchases`, `checkout_stock_reservations` hoặc supplier control.
+
+Biến mới đều mặc định tắt/rỗng: `API_V2_CHECKOUT_ENABLED=false`, `API_V2_CHECKOUT_DATABASE_URL`, `API_V2_CHECKOUT_QUOTE_SECRET` (tối thiểu32 ký tự). Khi bật ở staging phải có `DATABASE_URL`, Supabase URL/anon key và hai DSN khác username nhưng cùng host/port/database/options. Quote endpoint có thể đọc khi cờ tạo intent tắt; `POST /api/v2/customer/checkout` chỉ mở khi cờ bật. Không bật cờ production ở phase này; chưa có payment link, webhook, supplier POST, reservation, queue hay consumer cutover.
+
+Kiểm thử: `pnpm --filter @sumistore/api-v2 exec node --test test/checkout.test.mjs` hoặc `pnpm --filter @sumistore/api-v2 test:integration`. Test tạo role/schema riêng và tự dọn; không dùng production DSN.

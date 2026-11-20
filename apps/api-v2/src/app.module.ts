@@ -8,6 +8,7 @@ import { AdminCatalogModule } from './modules/admin-catalog/admin-catalog.module
 import { AdminSettingsModule } from './modules/admin-settings/admin-settings.module.js';
 import { AdminPromotionsModule } from './modules/admin-promotions/admin-promotions.module.js';
 import { OrderReadModule } from './modules/orders/order-read.module.js';
+import { CheckoutModule } from './modules/checkout/checkout.module.js';
 
 @Module({})
 export class AppModule {
@@ -23,6 +24,7 @@ export class AppModule {
         AdminSettingsModule,
         AdminPromotionsModule,
         OrderReadModule,
+        CheckoutModule,
       ],
     };
   }

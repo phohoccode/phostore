@@ -54,15 +54,20 @@ export async function createApiV2(
         (draftPatchPath.test(path) || path === '/api/v2/admin/settings')) ||
         (request.method === 'POST' && path === '/api/v2/admin/discount-codes') ||
         (['PUT', 'PATCH', 'DELETE'].includes(request.method) && promotionPath.test(path)));
+    const checkoutWrite =
+      request.method === 'POST' &&
+      (path === '/api/v2/customer/checkout/quote' ||
+        (config.API_V2_CHECKOUT_ENABLED && path === '/api/v2/customer/checkout'));
     if (
       request.url.split('?')[0]?.startsWith('/api/v2') &&
       !['GET', 'HEAD'].includes(request.method) &&
-      !adminWrite
+      !adminWrite &&
+      !checkoutWrite
     )
       return reply.header('allow', 'GET, HEAD').code(405).send(errorEnvelope(405, request.id));
     const length = Number(request.headers['content-length'] ?? 0);
     if (length > 65_536) return reply.code(413).send(errorEnvelope(413, request.id));
-    if (adminWrite) {
+    if (adminWrite || checkoutWrite) {
       // Server-to-server bearer boundary. Browser/cookie writes are not accepted.
       if (
         request.headers.origin !== undefined ||

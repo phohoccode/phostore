@@ -18,6 +18,20 @@ export class CatalogMutationError extends HttpException {
     super('Catalog mutation unavailable.', 409);
   }
 }
+export class CheckoutError extends HttpException {
+  constructor(
+    readonly safeCode:
+      | 'CHECKOUT_DISABLED'
+      | 'QUOTE_INVALID'
+      | 'QUOTE_EXPIRED'
+      | 'PRODUCT_UNAVAILABLE'
+      | 'QUOTE_STALE'
+      | 'IDEMPOTENCY_CONFLICT'
+      | 'CHECKOUT_RETRY_REQUIRED',
+  ) {
+    super('Checkout unavailable.', safeCode === 'CHECKOUT_DISABLED' ? 503 : 409);
+  }
+}
 export function errorEnvelope(status: number, requestId: string) {
   const [code, message] = errors[status] ?? ['INTERNAL_ERROR', 'Internal server error.'];
   return { error: { code, message }, requestId };
@@ -47,7 +61,11 @@ export function sendSafeError(error: unknown, request: FastifyRequest, reply: Fa
         : 500;
   const status = typeof rawStatus === 'number' && errors[rawStatus] ? rawStatus : 500;
   const envelope = errorEnvelope(status, request.id);
-  if (error instanceof CatalogMutationError || error instanceof AdminMutationError)
+  if (
+    error instanceof CatalogMutationError ||
+    error instanceof AdminMutationError ||
+    error instanceof CheckoutError
+  )
     envelope.error.code = error.safeCode;
   return reply.code(status).send(envelope);
 }

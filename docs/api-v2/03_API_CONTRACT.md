@@ -1,4 +1,4 @@
-# API V2 contract — Phase 1 + 2
+# API V2 contract — Phase 1–5
 
 Đây là contract mới của Nest V2, không áp dụng ngược lên V1.
 
@@ -16,7 +16,7 @@ Error: `{ "error": { "code": "INVALID_REQUEST", "message": "Invalid request." },
 Mọi response có `x-request-id`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`. Không chứa connection string, host DB, credentials, role hay capabilities.
 
 - Health/ready không nhận query parameter. Unknown/malformed query ->400.
-- GET/HEAD không nhận body: Content-Length >64KiB trả413; body không rỗng hoặc Transfer-Encoding trả400 trước parser. Non-GET/HEAD dưới prefix bị405 trước parser vì Phase1 read-only. Body limit framework cũng giữ64KiB;415 nằm trong error envelope cho tương lai, chưa có route nhận body.
+- GET/HEAD không nhận body: Content-Length >64KiB trả413; body không rỗng hoặc Transfer-Encoding trả400 trước parser. Non-GET/HEAD dưới prefix bị405 trước parser trừ mutation allowlist Phase3/5. Body limit giữ64KiB; mutation không phải JSON hoặc có content encoding trả415.
 - Unknown route ->404, không fallback sang V1. Route V1 như `/health`, `/admin/*`, `/webhooks/*`, `/checkout*` không được mount trong V2.
 - Rate limit ->429 + Retry-After; peer IP từ socket, forwarded headers không tạo identity.
 - 500/503 trả thông báo generic, không error stack/DB response/raw request.
@@ -43,11 +43,9 @@ Wallet có `currency=VND`; amount thiếu/ngoại tệ/chưa xác minh/số th�
 
 Admin chưa có Supabase config hoặc auth service timeout/malformed/oversize/DB unavailable ->503; credential sai/hết hạn ->401; membership inactive/SUPPORT/không có hoặc ngoài allowlist ->403. Token chỉ đến Supabase allowlisted origin với timeout3s, response max64KiB, không redirect. Auth claims/header role từ caller không quyết định quyền. Membership query và dữ liệu Admin nằm cùng transaction snapshot. Không cookie auth hoặc browser mutation nên không tạo CSRF endpoint mới.
 
-Mỗi business request mở transaction READ ONLY, không ghi lease/rate-limit DB. Rate limit120/phút/socket mặc định (giữ trustProxy=false) và số business transaction đang chạy/chờ tối đa `DB_POOL_MAX*2`; quá tải DB gate trả503. Role sai (superuser/bypass RLS/quyền ghi trong current schema) hoặc thiếu grants ->503. `/ready` vẫn chỉ kiểm tra connectivity read-only; provisioning/business smoke được mô tả trong `04_LOCAL_RUN.md`.
+Mỗi business read mở transaction READ ONLY, không ghi lease/rate-limit DB. Rate limit120/phút/socket mặc định (giữ trustProxy=false) và số business transaction đang chạy/chờ tối đa `DB_POOL_MAX*2`; quá tải DB gate trả503. Role sai (superuser/bypass RLS/quyền ghi trong current schema) hoặc thiếu grants ->503. `/ready` vẫn chỉ kiểm tra connectivity read-only; provisioning/business smoke được mô tả trong `04_LOCAL_RUN.md`.
 
-Orders được triển khai dưới hai namespace Admin/customer trong Phase4; `/api/v2/orders`, `/checkout`, `/payments` và `/fulfillment` chưa có.
-
-Tiền VND là số nguyên an toàn, giá/discount tính server-side; client không được cung cấp amount có thẩm quyền. Admin/customer ownership và role được xác minh server-side trước khi đọc DTO nhạy cảm.
+Orders được triển khai dưới hai namespace Admin/customer trong Phase4; Phase5 có `/api/v2/customer/checkout`. `/api/v2/orders`, `/api/v2/checkout`, `/payments` và `/fulfillment` chưa có.
 
 ## Phase 3 — Admin CRUD
 
@@ -73,3 +71,21 @@ Core DTO: `{id,publicCode,productTitle,quantity,amountVnd,currency,createdAt,upd
 Detail có tối đa100 event mới nhất theo createdAt DESC/id DESC và `timelineHasMore` khi còn lịch sử. Event chỉ `{id,source,state,createdAt}`; `source=PAYMENT|PURCHASE|DELIVERY`, state được allowlist hoặc UNKNOWN. Không có raw kind/reason/reference/message IDs/metadata, delivery credentials, giá vốn, QR/checkout URLs hoặc callback token trong bất kỳ DTO/log nào. Mọi route `no-store`, chung requestId và safe envelope.
 
 Token hết hạn/sai, customer identity thiếu hoặc chưa verified ->401. Admin inactive/role ngoài OWNER/ADMIN/không có membership ->403. Auth outage/oversize/malformed/DB lỗi/grant thiếu ->503. Không provision identity, không gia hạn session, không update lastSeen, ghi audit read hoặc chạy reconciliation/refresh. Chỉ GET/HEAD; cả khi flag Admin CRUD bật, order mutation/download/refund/fulfillment retry vẫn405/404 theo boundary.
+
+## Phase 5 — checkout intent an toàn, payment tắt
+
+Phase 5 không tạo bản ghi `orders` V1. Nó tạo một intent riêng trong `api_v2_checkout_intents` để xác nhận giá và tồn kho trước khi có quyết định bật payment ở Phase 6.
+
+- `POST /api/v2/customer/checkout/quote`: customer Supabase đã xác minh gửi `{productId,quantity}`. Server kiểm tra sản phẩm public, supplier gate, maintenance, giá VND, version và stock; trả quote HMAC sống 120 giây. Quote không giữ tồn kho.
+- `POST /api/v2/customer/checkout`: chỉ hoạt động khi `API_V2_CHECKOUT_ENABLED=true`, nhận `{quoteToken,idempotencyKey}`. Server khóa dòng `store_products`, kiểm tra lại mọi điều kiện và lưu snapshot title/version/unit/total/binding trong transaction SERIALIZABLE cùng audit. Cùng khóa + cùng payload trả cùng intent; khác payload trả conflict.
+- `GET /api/v2/customer/checkout/intents/:id`: chỉ customer sở hữu được xem intent; ID khác trả404.
+
+Intent có `owner=API_V2`, `state=AWAITING_PAYMENT_ACTIVATION`, `payment.enabled=false`, `stockReserved=false`. Không có payment intent/payment row, V1 order, worker job, supplier POST, fulfillment hoặc webhook. Giá client không được tin; amount chỉ lấy từ snapshot server. Bảng intent bất biến bằng trigger và chỉ role checkout riêng được insert. Migration `apps/api-v2/sql/phase05-checkout.sql` phải được DBA review/apply riêng; app không tự chạy migration.
+
+Quote trả `200` với `data={quoteToken,product:{id,title,version},quantity,unitPriceVnd,totalVnd,currency,expiresAt,stockReserved:false,paymentEnabled:false}`. Product ID phải UUID, quantity nguyên1..100, idempotency key20..128 ký tự `[A-Za-z0-9_-]`. Quote không nhận amount, discount, giỏ nhiều sản phẩm hoặc purchase input. Stock snapshot phải còn mới (tối đa60 giây; preflight45 giây); tạo intent không cam kết hoặc trừ tồn kho. Price/terms/input và quyền sở hữu phải được xác minh lại khi thiết kế payment Phase6, không được dùng intent này để bỏ qua guard V1.
+
+Create và replay trả `201` với snapshot intent: `{id,owner,state,product,quantity,unitPriceVnd,totalVnd,currency,payment:{enabled:false,reason:PAYMENT_UNAVAILABLE},stockReserved:false,createdAt,quoteExpiresAt}`. Detail trả cùng DTO với200. Một key được namespace theo subject; replay phải gửi nguyên quoteToken ban đầu, kể cả khi quote đã hết hạn hoặc catalog đã đổi. Đổi quote nhưng giữ key trả409. Khi secret được rotate, quote ký bằng secret cũ không còn được chấp nhận; detail bằng ID vẫn đọc được. Chưa có keyring/rotation grace period.
+
+Các lỗi checkout an toàn: `409 QUOTE_INVALID|QUOTE_EXPIRED|PRODUCT_UNAVAILABLE|QUOTE_STALE|IDEMPOTENCY_CONFLICT|CHECKOUT_RETRY_REQUIRED`. Khi cờ tắt, create trả405 trước parser; quote thiếu signing config hoặc DB/auth/grants lỗi trả503. Chỉ hai POST chính xác được allowlist; cùng boundary JSON Bearer/no Origin-cookie-fetch-site/query/body limit như mutation Admin. Pool checkout tối đa2 connections, admission4; giao dịch DB có tối đa2 retry nội bộ, lỗi commit mơ hồ trả503. Client có thể gửi lại cùng key/token để tìm snapshot đã commit; không tạo key mới khi chưa biết kết quả.
+
+Tiền VND là số nguyên an toàn, giá/discount tính server-side; client không được cung cấp amount có thẩm quyền. Admin/customer ownership và role được xác minh server-side trước khi đọc DTO nhạy cảm.
