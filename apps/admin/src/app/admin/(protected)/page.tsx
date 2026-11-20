@@ -20,7 +20,7 @@ import { KpiCard } from '@/components/KpiCard';
 import { RevenueTimeline } from '@/components/RevenueTimeline';
 import { OrdersTable } from '@/components/OrdersTable';
 import { ActionBadge, StatusBadge } from '@/components/StatusBadge';
-import { DashboardLoadingSkeleton } from '@/components/LoadingSkeleton';
+import { DashboardLoadingSkeleton, OrdersTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
@@ -32,6 +32,7 @@ import { useAdminBadges } from '@/lib/admin-badges-context';
 import { orderView } from '@/lib/order-view';
 import { createRequestFence, isAbortError } from '@/lib/admin-request';
 import { supplierWalletsVnd } from '@/lib/supplier-wallet-vnd';
+import { loadDashboardSections } from '@/lib/dashboard-sections';
 import type { SupplierWalletViewModel, SupplierWalletStatusTone } from '@/lib/supplier-wallet';
 
 export default function DashboardOverviewPage() {
@@ -41,6 +42,11 @@ export default function DashboardOverviewPage() {
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [walletsLoading, setWalletsLoading] = useState(true);
+  const fetchAbortRef = useRef<AbortController | null>(null);
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [recentOrders, setRecentOrders] = useState<AdminOrder[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
@@ -48,7 +54,6 @@ export default function DashboardOverviewPage() {
   const detailAbortRef = useRef<AbortController | null>(null);
   const detailFenceRef = useRef(createRequestFence());
   const [paymentMode, setPaymentMode] = useState<string | null>(null);
-  const [supplierHealth, setSupplierHealth] = useState<string | null>(null);
   const [supplierWallets, setSupplierWallets] = useState<SupplierWalletViewModel[]>([]);
   const [walletThresholdVnd, setWalletThresholdVnd] = useState<number | null>(null);
   const [operationalAlerts, setOperationalAlerts] = useState<{
@@ -84,85 +89,89 @@ export default function DashboardOverviewPage() {
 
   const fetchData = useCallback(
     async (signal?: AbortSignal) => {
+      fetchAbortRef.current?.abort();
+      const controller = new AbortController();
+      fetchAbortRef.current = controller;
+      const abort = () => controller.abort();
+      signal?.addEventListener('abort', abort, { once: true });
+      if (signal?.aborted) controller.abort();
       setIsLoading(true);
+      setIsRefreshing(true);
+      setOrdersLoading(true);
+      setWalletsLoading(true);
       setError(null);
+      setOrdersError(null);
+      setPaymentMode(null);
+      setOperationalAlerts({
+        paidUndeliveredCount: null,
+        reconcilingCount: null,
+        outOfStockCount: null,
+      });
       try {
-        const walletErrors: { sumi?: string; canboso?: string; vuavia?: string } = {};
-        const walletFailed = (source: keyof typeof walletErrors) => (error: unknown) => {
-          if (isAbortError(error)) throw error;
-          walletErrors[source] = friendlyError(error);
-          return null;
-        };
-        const [
-          overviewData,
-          ordersPage,
-          health,
-          fulfillmentHealthRes,
-          catalogStatsRes,
-          canbosoBalanceRes,
-          sumiWalletRes,
-          vuaviaBalanceRes,
-        ] = await Promise.all([
-          dataProvider.getOverview(undefined, { signal }),
-          dataProvider.getOrders({ page: 1, limit: 5 }, { signal }),
-          Promise.allSettled([
-            dataProvider.getPaymentHealth({ signal }),
-            dataProvider.getCatalogHealth({ signal }),
-          ]),
-          dataProvider.getFulfillmentHealth({ signal }).catch(() => null),
-          dataProvider.getCatalogProductStats({ signal }).catch(() => null),
-          dataProvider.getCanbosoBalance({ signal }).catch(walletFailed('canboso')),
-          dataProvider.getSupplierWallet({ signal }).catch(walletFailed('sumi')),
-          dataProvider.getVuaviaBalance({ signal }).catch(walletFailed('vuavia')),
-        ]);
-
-        if (signal?.aborted) return;
-
-        setOverview(overviewData);
-
-        const walletViews = supplierWalletsVnd({
-          sumi: sumiWalletRes,
-          canboso: canbosoBalanceRes?.snapshot ?? null,
-          vuavia: vuaviaBalanceRes?.snapshot ?? null,
-          errors: walletErrors,
+        await loadDashboardSections(dataProvider, {
+          signal: controller.signal,
+          overview: (data) => {
+            setOverview(data);
+            setIsLoading(false);
+          },
+          orders: (data) => {
+            setRecentOrders(data.items.map(orderView));
+            setOrdersLoading(false);
+          },
+          paymentHealth: (data) => setPaymentMode(data.mode),
+          fulfillmentHealth: (data) =>
+            setOperationalAlerts((previous) => ({
+              ...previous,
+              paidUndeliveredCount:
+                typeof data.paidUndeliveredCount === 'number' ? data.paidUndeliveredCount : null,
+              reconcilingCount:
+                typeof data.purchaseReconciling === 'number' ? data.purchaseReconciling : null,
+            })),
+          catalogStats: (data) =>
+            setOperationalAlerts((previous) => ({ ...previous, outOfStockCount: data.outOfStock })),
+          wallets: (data) => {
+            const walletErrors = Object.fromEntries(
+              Object.entries(data.errors).map(([source, failure]) => [
+                source,
+                friendlyError(failure),
+              ]),
+            );
+            const views = supplierWalletsVnd({
+              sumi: data.sumi,
+              canboso: data.canboso?.snapshot ?? null,
+              vuavia: data.vuavia?.snapshot ?? null,
+              errors: walletErrors,
+            });
+            const loaded = [views.sumi, views.canboso, views.vuavia];
+            setSupplierWallets(loaded);
+            setWalletThresholdVnd(views.thresholdVnd);
+            setWalletsLoading(false);
+            updateBadges({
+              isLowBalance: loaded.some(
+                (wallet) => wallet.threshold?.isBelowThreshold || wallet.isPrimaryZero,
+              ),
+            });
+          },
+          error: (section, failure) => {
+            if (isAbortError(failure)) return;
+            if (handleAuthError(failure)) {
+              controller.abort();
+              return;
+            }
+            if (section === 'overview') {
+              setError(friendlyError(failure));
+              setIsLoading(false);
+            }
+            if (section === 'orders') {
+              setOrdersError(friendlyError(failure));
+              setOrdersLoading(false);
+            }
+          },
         });
-        const loadedWallets = [walletViews.sumi, walletViews.canboso, walletViews.vuavia];
-        setSupplierWallets(loadedWallets);
-        setWalletThresholdVnd(walletViews.thresholdVnd);
-
-        const anyLowBalance = loadedWallets.some(
-          (w) => w.threshold?.isBelowThreshold || w.isPrimaryZero,
-        );
-        updateBadges({ isLowBalance: anyLowBalance });
-
-        setPaymentMode(health[0].status === 'fulfilled' ? health[0].value.mode : null);
-        setSupplierHealth(health[1].status === 'fulfilled' ? health[1].value.supplierHealth : null);
-
-        setOperationalAlerts({
-          paidUndeliveredCount:
-            fulfillmentHealthRes && typeof fulfillmentHealthRes.paidUndeliveredCount === 'number'
-              ? fulfillmentHealthRes.paidUndeliveredCount
-              : null,
-          reconcilingCount:
-            fulfillmentHealthRes && typeof fulfillmentHealthRes.purchaseReconciling === 'number'
-              ? fulfillmentHealthRes.purchaseReconciling
-              : null,
-          outOfStockCount:
-            catalogStatsRes && typeof catalogStatsRes.outOfStock === 'number'
-              ? catalogStatsRes.outOfStock
-              : null,
-        });
-
-        const mappedOrders = ordersPage.items.map(orderView);
-
-        setRecentOrders(mappedOrders);
-        setIsLoading(false);
-      } catch (err: unknown) {
-        if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
-        if (handleAuthError(err)) return;
-        const message = friendlyError(err);
-        setError(message);
-        setIsLoading(false);
+      } finally {
+        signal?.removeEventListener('abort', abort);
+        if (fetchAbortRef.current === controller && !controller.signal.aborted)
+          setIsRefreshing(false);
       }
     },
     [dataProvider, handleAuthError, updateBadges],
@@ -173,6 +182,7 @@ export default function DashboardOverviewPage() {
     fetchData(controller.signal);
     return () => {
       controller.abort();
+      fetchAbortRef.current?.abort();
     };
   }, [fetchData]);
 
@@ -241,7 +251,7 @@ export default function DashboardOverviewPage() {
     !hasSystemError && (overview?.botHealth === 'DEGRADED' || paymentMode === 'TEST');
 
   return (
-    <AdminShell title="Tổng quan" isLoading={isLoading}>
+    <AdminShell title="Tổng quan" isLoading={isLoading && !overview}>
       <div className="space-y-6">
         {/* Unified Page Header with Header Integrated Status */}
         <PageHeader
@@ -317,7 +327,9 @@ export default function DashboardOverviewPage() {
                     className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-elevated p-3 z-30 space-y-2.5 text-xs font-normal text-slate-700 dark:text-slate-200"
                   >
                     <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">Chi tiết dịch vụ</span>
+                      <span className="font-semibold text-slate-900 dark:text-slate-100">
+                        Chi tiết dịch vụ
+                      </span>
                       <Link
                         href="/admin/settings"
                         onClick={() => setStatusDetailsOpen(false)}
@@ -331,7 +343,9 @@ export default function DashboardOverviewPage() {
                     <div className="space-y-2">
                       {/* Service 1: Background Worker */}
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600 dark:text-slate-400">Tiến trình nền (Worker):</span>
+                        <span className="text-slate-600 dark:text-slate-400">
+                          Tiến trình nền (Worker):
+                        </span>
                         <StatusBadge
                           tone={
                             overview.botHealth === 'ONLINE'
@@ -356,7 +370,9 @@ export default function DashboardOverviewPage() {
 
                       {/* Service 2: QR Payment */}
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600 dark:text-slate-400">Cổng thanh toán QR:</span>
+                        <span className="text-slate-600 dark:text-slate-400">
+                          Cổng thanh toán QR:
+                        </span>
                         <StatusBadge
                           tone={
                             paymentMode === 'LIVE'
@@ -400,11 +416,11 @@ export default function DashboardOverviewPage() {
                   void fetchData();
                   void refreshBadges({ force: true });
                 }}
-                disabled={isLoading}
+                disabled={isRefreshing}
                 className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isLoading ? 'animate-spin' : ''}`}
+                  className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isRefreshing ? 'animate-spin' : ''}`}
                 />
                 <span>Làm mới</span>
               </button>
@@ -413,10 +429,10 @@ export default function DashboardOverviewPage() {
         />
 
         {/* Loading State */}
-        {(isLoading || (!overview && !error)) && <DashboardLoadingSkeleton />}
+        {!overview && !error && <DashboardLoadingSkeleton />}
 
         {/* Error State */}
-        {!isLoading && error && (
+        {error && (
           <ErrorState
             title="Không thể tải dữ liệu tổng quan"
             description={error}
@@ -425,7 +441,7 @@ export default function DashboardOverviewPage() {
         )}
 
         {/* Loaded data */}
-        {!isLoading && !error && overview && (
+        {overview && (
           <>
             {/* 1. 4 Core KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -514,11 +530,11 @@ export default function DashboardOverviewPage() {
                   >
                     <KpiCard
                       title="Ví Cần Chú Ý"
-                      value={kpiValue}
-                      subtext={kpiSubtext}
+                      value={walletsLoading && supplierWallets.length === 0 ? '—' : kpiValue}
+                      subtext={walletsLoading ? 'Đang cập nhật ví nhà cung cấp…' : kpiSubtext}
                       icon={Wallet}
                       variant={kpiVariant}
-                      badge={kpiBadge}
+                      badge={walletsLoading ? undefined : kpiBadge}
                       note="Xem ví ↗"
                     />
                   </Link>
@@ -527,7 +543,10 @@ export default function DashboardOverviewPage() {
             </div>
 
             {/* 2. Dải Cần chú ý (1 hàng gọn gàng) */}
-            <section aria-label="Cảnh báo vận hành" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <section
+              aria-label="Cảnh báo vận hành"
+              className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+            >
               {/* 2.1. Đã thanh toán chưa giao */}
               <Link
                 href="/admin/fulfillment"
@@ -545,9 +564,12 @@ export default function DashboardOverviewPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {operationalAlerts.paidUndeliveredCount !== null && operationalAlerts.paidUndeliveredCount > 0 && (
-                    <ActionBadge tone="info" className="text-[10px]">Chờ giao</ActionBadge>
-                  )}
+                  {operationalAlerts.paidUndeliveredCount !== null &&
+                    operationalAlerts.paidUndeliveredCount > 0 && (
+                      <ActionBadge tone="info" className="text-[10px]">
+                        Chờ giao
+                      </ActionBadge>
+                    )}
                   <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors" />
                 </div>
               </Link>
@@ -569,9 +591,12 @@ export default function DashboardOverviewPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {operationalAlerts.reconcilingCount !== null && operationalAlerts.reconcilingCount > 0 && (
-                    <ActionBadge tone="warning" className="text-[10px]">Cần xử lý</ActionBadge>
-                  )}
+                  {operationalAlerts.reconcilingCount !== null &&
+                    operationalAlerts.reconcilingCount > 0 && (
+                      <ActionBadge tone="warning" className="text-[10px]">
+                        Cần xử lý
+                      </ActionBadge>
+                    )}
                   <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors" />
                 </div>
               </Link>
@@ -593,7 +618,9 @@ export default function DashboardOverviewPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <ActionBadge tone="neutral" className="text-[10px]">Theo dõi</ActionBadge>
+                  <ActionBadge tone="neutral" className="text-[10px]">
+                    Theo dõi
+                  </ActionBadge>
                   <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-300 transition-colors" />
                 </div>
               </Link>
@@ -620,12 +647,25 @@ export default function DashboardOverviewPage() {
                 </Link>
               </div>
 
-              {recentOrders.length === 0 ? (
+              {ordersError ? (
+                <ErrorState
+                  title="Không thể tải đơn hàng mới nhất"
+                  description={ordersError}
+                  onRetry={() => void fetchData()}
+                />
+              ) : ordersLoading && recentOrders.length === 0 ? (
+                <OrdersTableSkeleton rows={5} showPagination={false} />
+              ) : recentOrders.length === 0 ? (
                 <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-8 shadow-none">
                   <EmptyState title="Chưa có đơn hàng." />
                 </div>
               ) : (
-                <OrdersTable orders={recentOrders} onSelectOrder={handleSelectOrder} hideToolbar />
+                <OrdersTable
+                  orders={recentOrders}
+                  isFetching={ordersLoading}
+                  onSelectOrder={handleSelectOrder}
+                  hideToolbar
+                />
               )}
             </section>
 
@@ -666,7 +706,11 @@ export default function DashboardOverviewPage() {
 
                   {supplierWallets.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                      <p>Chưa có dữ liệu ví nhà cung cấp.</p>
+                      <p role="status">
+                        {walletsLoading
+                          ? 'Đang tải ví nhà cung cấp…'
+                          : 'Chưa có dữ liệu ví nhà cung cấp.'}
+                      </p>
                     </div>
                   ) : (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -690,7 +734,9 @@ export default function DashboardOverviewPage() {
                               )}
                             </div>
                             <span className="text-[11px] text-slate-400 dark:text-slate-500 block truncate mt-0.5">
-                              {wallet.fetchedAtFormatted ? `Cập nhật: ${wallet.fetchedAtFormatted}` : 'Chưa cập nhật'}
+                              {wallet.fetchedAtFormatted
+                                ? `Cập nhật: ${wallet.fetchedAtFormatted}`
+                                : 'Chưa cập nhật'}
                             </span>
                           </div>
 

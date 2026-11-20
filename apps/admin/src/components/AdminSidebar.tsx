@@ -149,7 +149,12 @@ export function AdminSidebar({
       >
         {/* Brand Header */}
         <div className="h-16 px-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <Link href="/admin" className="flex items-center gap-2.5 group" onClick={onClose}>
+          <Link
+            href="/admin"
+            prefetch={false}
+            className="flex items-center gap-2.5 group"
+            onClick={onClose}
+          >
             <Image
               src="/icons/admin-icon-192x192.png"
               alt="PhoStore Logo"
@@ -191,6 +196,7 @@ export function AdminSidebar({
               <Link
                 key={item.name}
                 href={item.href}
+                prefetch={false}
                 onClick={onClose}
                 aria-current={item.active ? 'page' : undefined}
                 className={`flex min-h-10 items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
@@ -200,11 +206,13 @@ export function AdminSidebar({
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Icon className={`w-4 h-4 shrink-0 transition-colors ${
+                  <Icon
+                    className={`w-4 h-4 shrink-0 transition-colors ${
                       item.active
                         ? 'text-brand-600 dark:text-brand-400'
                         : 'text-slate-400 dark:text-slate-500 group-hover:text-slate-600 dark:group-hover:text-slate-300'
-                    }`} />
+                    }`}
+                  />
                   <span>{item.name}</span>
                 </div>
                 {item.badge ? (

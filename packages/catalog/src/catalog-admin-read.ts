@@ -6,6 +6,61 @@ import { catalogProductSelect } from './catalog-product-query.js';
 import { CatalogError } from './sync-types.js';
 import type { CatalogSupplierRegistry } from './catalog-supplier-registry.js';
 
+function catalogStatsQuery(where: string): string {
+  return `WITH bounded AS MATERIALIZED (
+    SELECT sale_price_vnd,cost_price_vnd,reviewed_cost_price_vnd,margin_floor_bps,
+      sellable,supplier_active,stock_status,synced_at,supplier_id,
+      availability_checked_at,availability_status,title_approved,overrides_updated_at
+    FROM (${catalogProductSelect} ${where} ORDER BY s.id LIMIT 10001)
+  ), priced AS (
+    SELECT *,
+      CASE WHEN sale_price_vnd IS NOT NULL AND cost_price_vnd IS NOT NULL
+        AND sale_price_vnd <> 0
+        THEN div((sale_price_vnd::numeric-cost_price_vnd::numeric)*10000,sale_price_vnd::numeric)
+      END AS margin_bps,
+      GREATEST($4::integer,margin_floor_bps) AS floor_bps,
+      CASE WHEN synced_at IS NULL THEN false
+        ELSE EXTRACT(EPOCH FROM ($5::timestamptz-date_trunc('milliseconds',synced_at))) BETWEEN -5 AND
+          CASE WHEN supplier_id='canboso' THEN LEAST($6::integer,60) ELSE $6::integer END
+      END AS is_fresh
+    FROM bounded
+  ), flagged AS (
+    SELECT *,
+      (
+        (availability_checked_at IS NOT NULL AND synced_at IS NOT NULL
+          AND date_trunc('milliseconds',availability_checked_at) >= date_trunc('milliseconds',synced_at)
+          AND availability_status IS DISTINCT FROM 'AVAILABLE')
+        OR sale_price_vnd IS NULL
+        OR cost_price_vnd IS NULL
+        OR (margin_bps IS NOT NULL AND margin_bps < floor_bps)
+        OR (cost_price_vnd IS NOT NULL AND reviewed_cost_price_vnd IS NOT NULL
+          AND cost_price_vnd > reviewed_cost_price_vnd
+          AND (reviewed_cost_price_vnd=0 OR
+            (cost_price_vnd::numeric-reviewed_cost_price_vnd::numeric)*10000 >
+              reviewed_cost_price_vnd::numeric*$7::integer))
+        OR NOT is_fresh
+        OR NOT COALESCE(supplier_active,false)
+        OR stock_status='UNKNOWN'
+        OR stock_status='OUT_OF_STOCK'
+        OR NOT COALESCE(title_approved,false)
+        OR overrides_updated_at IS NULL
+      ) AS has_warning
+    FROM priced
+  )
+  SELECT count(*)::int AS total,
+    count(*) FILTER (WHERE sellable AND COALESCE(supplier_active,false) AND NOT has_warning)::int AS active,
+    count(*) FILTER (WHERE NOT sellable OR NOT COALESCE(supplier_active,false))::int AS disabled,
+    count(*) FILTER (WHERE stock_status='IN_STOCK')::int AS in_stock,
+    count(*) FILTER (WHERE stock_status='OUT_OF_STOCK')::int AS out_of_stock,
+    count(*) FILTER (WHERE sale_price_vnd IS NULL OR sale_price_vnd=0)::int AS unpriced,
+    count(*) FILTER (WHERE has_warning OR
+      (sale_price_vnd IS NOT NULL AND cost_price_vnd IS NOT NULL AND sale_price_vnd<=cost_price_vnd))::int AS attention,
+    bool_or(sale_price_vnd NOT BETWEEN 0 AND 9007199254740991
+      OR cost_price_vnd NOT BETWEEN 0 AND 9007199254740991
+      OR reviewed_cost_price_vnd NOT BETWEEN 0 AND 9007199254740991) AS invalid_money
+  FROM flagged`;
+}
+
 /** Admin-only query model. No product writes or operational state live here. */
 export class CatalogAdminRead {
   constructor(
@@ -90,29 +145,29 @@ export class CatalogAdminRead {
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
     const q = parsed.data;
     if (q.supplierId) await this.suppliers.requireKnownSupplier(q.supplierId);
-    const rows = await this.pool.query(
-      `SELECT id,sale_price_vnd,cost_price_vnd,reviewed_cost_price_vnd,margin_floor_bps,
-        sellable,supplier_active,stock_status,synced_at,updated_at,supplier_id,
-        availability_checked_at,availability_status,title_approved,overrides_updated_at
-       FROM (${catalogProductSelect} WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3) ORDER BY s.id LIMIT 10001) status_rows`,
-      [q.search, q.categoryId ?? null, q.supplierId ?? null],
-    );
-    if (rows.rows.length > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
-    const all = rows.rows.map((r) => catalogProductDto(r, this.policy));
+    const where = `WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3)`;
+    const evaluatedAt = new Date();
+    const row = (
+      await this.pool.query(catalogStatsQuery(where), [
+        q.search,
+        q.categoryId ?? null,
+        q.supplierId ?? null,
+        this.policy.minMarginBps,
+        evaluatedAt.toISOString(),
+        this.policy.maxAgeSeconds,
+        this.policy.costIncreaseHaltBps ?? 1000,
+      ])
+    ).rows[0];
+    if (Number(row?.total ?? 0) > 10000) throw new CatalogError('CATALOG_QUERY_TOO_BROAD', 422);
+    if (row?.invalid_money) throw new CatalogError('MONEY_OUT_OF_RANGE', 500);
     return {
-      total: all.length,
-      active: all.filter((r) => r.status === 'ACTIVE').length,
-      disabled: all.filter((r) => r.status === 'DISABLED').length,
-      inStock: all.filter((r) => r.stockStatus === 'IN_STOCK').length,
-      outOfStock: all.filter((r) => r.stockStatus === 'OUT_OF_STOCK').length,
-      unpriced: all.filter((r) => r.salePriceVnd === null || r.salePriceVnd === 0).length,
-      attention: all.filter(
-        (r) =>
-          r.warnings.length > 0 ||
-          (r.salePriceVnd !== null &&
-            r.supplierCostVnd !== null &&
-            r.salePriceVnd <= r.supplierCostVnd),
-      ).length,
+      total: Number(row?.total ?? 0),
+      active: Number(row?.active ?? 0),
+      disabled: Number(row?.disabled ?? 0),
+      inStock: Number(row?.in_stock ?? 0),
+      outOfStock: Number(row?.out_of_stock ?? 0),
+      unpriced: Number(row?.unpriced ?? 0),
+      attention: Number(row?.attention ?? 0),
     };
   }
   async detail(id: string): Promise<CatalogProductDto> {
