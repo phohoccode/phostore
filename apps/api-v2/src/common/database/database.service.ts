@@ -1,19 +1,31 @@
 import {
   Inject,
+  HttpException,
   Injectable,
   ServiceUnavailableException,
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { createRuntimePool } from '@sumistore/database/pool';
+import type { PoolClient, QueryResultRow } from 'pg';
 import { API_V2_CONFIG, type ApiV2Config } from '../config/config.js';
+
+export interface ReadExecutor {
+  query<R extends QueryResultRow = QueryResultRow>(
+    text: string,
+    values?: readonly unknown[],
+  ): Promise<{ rows: R[] }>;
+}
 
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown {
   private readonly pool: ReturnType<typeof createRuntimePool> | undefined;
   private pending: Promise<void> | undefined;
   private closing = false;
+  private activeReads = 0;
+  private readonly maxReads: number;
 
   constructor(@Inject(API_V2_CONFIG) config: ApiV2Config) {
+    this.maxReads = config.API_V2_DB_POOL_MAX * 2;
     if (!config.DATABASE_URL) return;
     const url = new URL(config.DATABASE_URL);
     // Preserve an isolated test search_path, then force V2 session defaults last.
@@ -48,6 +60,50 @@ export class DatabaseService implements OnApplicationShutdown {
           this.pending = undefined;
         });
     return this.pending;
+  }
+
+  /** Each business read has a consistent, explicitly READ ONLY snapshot. */
+  async read<T>(task: (reader: ReadExecutor) => Promise<T>): Promise<T> {
+    if (!this.pool || this.closing) throw new ServiceUnavailableException();
+    if (this.activeReads >= this.maxReads) throw new ServiceUnavailableException();
+    this.activeReads++;
+    let client: PoolClient | undefined;
+    let discard = false;
+    try {
+      client = await this.pool.connect();
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const permission = await client.query(`SELECT NOT (r.rolsuper OR r.rolbypassrls)
+        AND NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname=current_schema() AND c.relkind IN ('r','p','v','m')
+            AND (has_table_privilege(current_user,c.oid,'INSERT')
+              OR has_table_privilege(current_user,c.oid,'UPDATE')
+              OR has_any_column_privilege(current_user,c.oid,'INSERT')
+              OR has_any_column_privilege(current_user,c.oid,'UPDATE')
+              OR has_table_privilege(current_user,c.oid,'DELETE')
+              OR has_table_privilege(current_user,c.oid,'TRUNCATE'))) AS allowed
+        FROM pg_roles r WHERE r.rolname=current_user`);
+      if (permission.rows[0]?.allowed !== true) throw new ServiceUnavailableException();
+      const result = await task({
+        query: <R extends QueryResultRow>(text: string, values: readonly unknown[] = []) =>
+          client!.query<R>(text, [...values]),
+      });
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      if (client) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          discard = true;
+        }
+      }
+      // Domain validation/auth errors are safe HttpExceptions; driver errors aren't.
+      if (error instanceof HttpException) throw error;
+      throw new ServiceUnavailableException();
+    } finally {
+      client?.release(discard);
+      this.activeReads--;
+    }
   }
 
   private async probe(): Promise<void> {

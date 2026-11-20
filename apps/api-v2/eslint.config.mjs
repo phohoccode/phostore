@@ -23,6 +23,7 @@ export default tseslint.config(
         setTimeout: 'readonly',
         Buffer: 'readonly',
         AbortSignal: 'readonly',
+        Response: 'readonly',
       },
     },
   },

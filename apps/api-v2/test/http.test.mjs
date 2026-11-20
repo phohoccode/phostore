@@ -41,7 +41,6 @@ test('Nest Fastify health only exists under api/v2, with validation and safe err
     '/admin/status',
     '/catalog/products',
     '/api/v2/admin/status',
-    '/api/v2/catalog/products',
     '/webhooks/payos',
   ]) {
     const result = await app.inject({ url: path });

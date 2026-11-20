@@ -15,6 +15,33 @@ const schema = z.object({
   API_V2_DB_POOL_MAX: z.coerce.number().int().min(1).max(10).default(3),
   API_V2_DB_TIMEOUT_MS: z.coerce.number().int().min(100).max(5000).default(1500),
   API_V2_RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(600).default(120),
+  API_V2_STOCK_MAX_AGE_SECONDS: z.coerce.number().int().min(1).max(86400).default(60),
+  API_V2_LOW_BALANCE_THRESHOLD_VND: z.coerce.number().int().min(0).safe().default(100000),
+  API_V2_ADMIN_SUBJECT_ALLOWLIST: z
+    .string()
+    .max(10000)
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().uuid())),
+  API_V2_SUPABASE_URL: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().url().optional(),
+  ),
+  // Public/publishable project API key is sufficient for GET /auth/v1/user.
+  API_V2_SUPABASE_ANON_KEY: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .min(20)
+      .max(8192)
+      .regex(/^[A-Za-z0-9._~-]+$/)
+      .optional(),
+  ),
   DATABASE_URL: z.preprocess(
     (value) => (value === '' ? undefined : value),
     z.string().min(1).optional(),
@@ -32,6 +59,20 @@ export function parseApiV2Config(input: NodeJS.ProcessEnv): ApiV2Config {
     } catch {
       throw new Error('API_V2_CONFIG_INVALID');
     }
+  }
+  if (parsed.data.API_V2_SUPABASE_URL) {
+    const url = new URL(parsed.data.API_V2_SUPABASE_URL);
+    if (
+      url.protocol !== 'https:' ||
+      !/^[a-z0-9-]+\.supabase\.co$/.test(url.hostname) ||
+      url.username ||
+      url.password ||
+      url.port ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    )
+      throw new Error('API_V2_CONFIG_INVALID');
   }
   return Object.freeze(parsed.data);
 }

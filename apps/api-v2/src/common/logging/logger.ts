@@ -19,6 +19,7 @@ export function createV2Logger(config: ApiV2Config, destination?: DestinationStr
         'apiKey',
         'databaseUrl',
         'DATABASE_URL',
+        'API_V2_SUPABASE_ANON_KEY',
         'ciphertext',
         'deliveredItems',
         '*.authorization',

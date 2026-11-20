@@ -7,6 +7,7 @@ const errors: Record<number, [string, string]> = {
   403: ['FORBIDDEN', 'Access denied.'],
   404: ['NOT_FOUND', 'Route not found.'],
   405: ['READ_ONLY', 'API V2 is read-only.'],
+  409: ['CAPABILITY_UNAVAILABLE', 'Supplier capability unavailable.'],
   413: ['BODY_TOO_LARGE', 'Request body too large.'],
   415: ['UNSUPPORTED_MEDIA_TYPE', 'Unsupported media type.'],
   429: ['RATE_LIMITED', 'Too many requests.'],
