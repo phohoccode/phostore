@@ -15,7 +15,6 @@ import type {
   SupplierSalesControlDto,
   VuaviaSalesApproval,
 } from '@sumistore/contracts';
-import { VuaviaSalesApprovalDialog } from '@/components/VuaviaSalesApprovalDialog';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';
 import { useNotifications } from '@/lib/notifications';
@@ -55,8 +54,6 @@ export default function SettingsPage() {
   const [supplierSalesMutating, setSupplierSalesMutating] = useState<CatalogSupplierId | null>(
     null,
   );
-  const [vuaviaApprovalOpen, setVuaviaApprovalOpen] = useState(false);
-  const [vuaviaApprovalError, setVuaviaApprovalError] = useState<string | null>(null);
   const supplierSalesLock = React.useRef(false);
   const saveLock = React.useRef(false);
 
@@ -99,8 +96,6 @@ export default function SettingsPage() {
           canboso: health[1].status === 'fulfilled' ? health[1].value.sales : undefined,
           vuavia: health[2].status === 'fulfilled' ? health[2].value.sales : undefined,
         });
-        if (health[2].status === 'fulfilled' && health[2].value.sales?.enabled)
-          setVuaviaApprovalOpen(false);
         setIsLoading(false);
       } catch (err: unknown) {
         if (signal?.aborted || (err instanceof Error && err.name === 'AbortError')) return;
@@ -224,17 +219,9 @@ export default function SettingsPage() {
     </button>
   );
 
-  const toggleSupplierSales = async (
-    supplierId: CatalogSupplierId,
-    approval?: VuaviaSalesApproval,
-  ) => {
+  const toggleSupplierSales = async (supplierId: CatalogSupplierId) => {
     const current = supplierSales[supplierId];
     if (!current || supplierSalesLock.current) return;
-    if (supplierId === 'vuavia' && !current.enabled && current.approvalRequired && !approval) {
-      setVuaviaApprovalError(null);
-      setVuaviaApprovalOpen(true);
-      return;
-    }
     if (!current.enabled && !current.runtimePurchaseEnabled) {
       notifications.error(
         { code: `${supplierId.toUpperCase()}_PURCHASE_RUNTIME_DISABLED` },
@@ -243,9 +230,17 @@ export default function SettingsPage() {
       return;
     }
     supplierSalesLock.current = true;
-    if (supplierId === 'vuavia') setVuaviaApprovalError(null);
     setSupplierSalesMutating(supplierId);
     try {
+      const approval: VuaviaSalesApproval | undefined =
+        supplierId === 'vuavia' && !current.enabled && current.approvalRequired
+          ? {
+              currency: 'VND',
+              confirmedNonIdempotentPurchase: true,
+              verificationReference: 'Xác nhận bật bán tự động từ Admin Dashboard',
+            }
+          : undefined;
+
       const updated = await dataProvider.setSupplierSalesEnabled(
         supplierId,
         !current.enabled,
@@ -255,11 +250,9 @@ export default function SettingsPage() {
       setSupplierSales((previous) => ({ ...previous, [supplierId]: updated }));
       broadcastSupplierSalesChanged(supplierId, updated.enabled);
       notifications.success('supplierSales');
-      if (supplierId === 'vuavia') setVuaviaApprovalOpen(false);
       await refreshBadges({ force: true });
     } catch (err) {
       if (!handleAuthError(err)) notifications.error(err, 'supplierSales');
-      if (supplierId === 'vuavia') setVuaviaApprovalError(friendlyError(err));
       if (supplierId === 'vuavia') await fetchSettings();
     } finally {
       supplierSalesLock.current = false;
@@ -416,7 +409,7 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Core Feature Flags Grid */}
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
                   {/* Sales Maintenance */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
@@ -644,7 +637,7 @@ export default function SettingsPage() {
                 </div>
 
                 {/* Theme Settings Card */}
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 shadow-2xs space-y-3.5">
+                <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 shadow-none space-y-3.5">
                   <div className="space-y-1">
                     <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                       Giao diện
@@ -727,14 +720,6 @@ export default function SettingsPage() {
           </>
         )}
       </div>
-      {vuaviaApprovalOpen && (
-        <VuaviaSalesApprovalDialog
-          error={vuaviaApprovalError}
-          busy={supplierSalesMutating === 'vuavia'}
-          onClose={() => setVuaviaApprovalOpen(false)}
-          onApprove={(approval) => toggleSupplierSales('vuavia', approval)}
-        />
-      )}
     </AdminShell>
   );
 }

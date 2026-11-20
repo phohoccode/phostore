@@ -114,7 +114,7 @@ export function SupplierWalletCard({
       role="region"
       aria-labelledby={titleId}
       aria-busy={isRefreshing}
-      className={`min-w-0 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
+      className={`min-w-0 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-5 shadow-none flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
     >
       {/* 1. COMPACT HEADER */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -182,7 +182,7 @@ export function SupplierWalletCard({
           onClick={onRefresh}
           disabled={!canRefresh}
           aria-label={`Kiểm tra số dư ${viewModel.supplierName}`}
-          className="inline-flex min-h-[32px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed self-end sm:self-auto shrink-0"
+          className="inline-flex min-h-[32px] items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 transition-colors shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 disabled:cursor-not-allowed self-end sm:self-auto shrink-0"
         >
           {isRefreshing ? (
             <>
@@ -217,7 +217,7 @@ export function SupplierWalletCard({
 
 export function SupplierWalletCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4 h-full flex flex-col justify-between animate-pulse">
+    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-5 shadow-none space-y-4 h-full flex flex-col justify-between animate-pulse">
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />

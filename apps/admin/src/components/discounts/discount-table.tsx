@@ -226,7 +226,7 @@ export function DiscountTable({
       </div>
 
       {/* Mobile Cards View */}
-      <div className="lg:hidden space-y-3 p-3">
+      <div className="lg:hidden space-y-3 lg:p-3">
         {items.map((item) => {
           const usedCount = item.usage.reserved + item.usage.redeemed;
           const limitDisplay =
@@ -236,7 +236,7 @@ export function DiscountTable({
           return (
             <div
               key={item.id}
-              className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 shadow-2xs"
+              className="bg-white/70 dark:bg-slate-900/70 rounded-xl border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 shadow-none"
             >
               {/* Header: Code & Status */}
               <div className="flex items-center justify-between">
@@ -303,11 +303,11 @@ export function DiscountTable({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+              <div className="flex items-center sm:justify-end sm:w-auto w-full gap-2 pt-1 border-t border-slate-100 dark:border-slate-800/80">
                 <button
                   type="button"
                   onClick={() => onViewDetail(item)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                  className="inline-flex sm:w-auto w-full items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>Chi tiết</span>
@@ -315,7 +315,7 @@ export function DiscountTable({
                 <button
                   type="button"
                   onClick={() => onEdit(item)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 transition"
+                  className="inline-flex sm:w-auto w-full items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 transition"
                 >
                   <Edit className="w-3.5 h-3.5" />
                   <span>{isLocked ? 'Đổi trạng thái' : 'Chỉnh sửa'}</span>
@@ -323,7 +323,7 @@ export function DiscountTable({
                 <button
                   type="button"
                   onClick={() => onToggleActive(item)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
+                  className={`inline-flex sm:w-auto w-full items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                     item.isActive
                       ? 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100'
                       : 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100'

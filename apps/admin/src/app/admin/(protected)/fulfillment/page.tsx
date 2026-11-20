@@ -361,8 +361,8 @@ function FulfillmentContent() {
               />
             </div>
 
-            {/* Tabs, Search & Filter */}
-            <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-3 dark:bg-slate-900 dark:border-slate-800">
+            {/* Tabs, Search & Filter (Inline Toolbar) */}
+            <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl dark:bg-slate-800">
                   <button
@@ -498,14 +498,14 @@ function FulfillmentContent() {
               />
             ) : (
               <div
-                className={`rounded-2xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden transition-opacity duration-200 dark:bg-slate-900 dark:border-slate-800 ${
+                className={`rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden transition-opacity duration-200 ${
                   isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
                 }`}
               >
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap dark:bg-slate-800/80 dark:border-slate-800 dark:text-slate-400">
+                      <tr className="bg-slate-50/50 border-b border-slate-200/70 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap dark:bg-slate-800/40 dark:border-slate-800 dark:text-slate-400">
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                           Mã đơn
                         </th>

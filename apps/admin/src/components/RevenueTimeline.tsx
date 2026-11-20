@@ -36,7 +36,7 @@ export function RevenueTimeline() {
     return () => controller.abort();
   }, [provider, handleAuthError, range, channel, retry]);
   return (
-    <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs p-5">
+    <section className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Doanh thu & Lợi nhuận</h3>

@@ -196,7 +196,7 @@ export function OrdersTable({
                   else setLocalSearch(value);
                 }}
                 placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
-                className="w-full h-9 pl-9 pr-8 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors shadow-2xs"
+                className="w-full h-9 pl-9 pr-8 bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors shadow-none"
               />
               {search && (
                 <button
@@ -261,7 +261,7 @@ export function OrdersTable({
                     setStatusFilter(value);
                     onStatusChange?.(value);
                   }}
-                  className="h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-2xs"
+                  className="h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-none"
                 >
                   {allStatusOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -277,7 +277,7 @@ export function OrdersTable({
                     setLocalChannelFilter(value);
                     onChannelChange?.(value);
                   }}
-                  className="h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-2xs cursor-pointer"
+                  className="h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-none cursor-pointer"
                 >
                   <option value="ALL">Tất cả kênh</option>
                   <option value="WEBSITE">Website PhoStore</option>
@@ -351,10 +351,10 @@ export function OrdersTable({
           className={`space-y-4 transition-opacity duration-200 ${isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}
         >
           {/* Desktop Table View */}
-          <div className="hidden md:block rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
+          <div className="hidden md:block rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-xs">
-                <thead className="bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
+                <thead className="bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
                   <tr>
                     <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                       Mã đơn
@@ -558,10 +558,10 @@ export function OrdersTable({
               <div
                 key={order.id}
                 onClick={() => onSelectOrder(order)}
-                className={`p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs space-y-3 cursor-pointer active:scale-[0.99] transition-transform ${
+                className={`p-4 rounded-xl border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 cursor-pointer active:scale-[0.99] transition-transform ${
                   order.status === 'RECONCILING'
                     ? 'border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/20'
-                    : 'border-slate-200/80 dark:border-slate-800'
+                    : 'border-slate-200/70 dark:border-slate-800'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">

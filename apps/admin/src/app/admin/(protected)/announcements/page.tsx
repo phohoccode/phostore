@@ -255,8 +255,8 @@ export default function AnnouncementsAdminPage() {
           }
         />
 
-        {/* Search & Filter Toolbar */}
-        <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs dark:bg-slate-900 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        {/* Search & Filter Toolbar (Inline Toolbar) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-[240px] max-w-sm flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -267,7 +267,7 @@ export default function AnnouncementsAdminPage() {
                 setPage(1);
               }}
               placeholder="Tìm theo tiêu đề hoặc nội dung..."
-              className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
+              className="w-full h-9 pl-9 pr-3 bg-white/80 border border-slate-200/80 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-100 shadow-none"
             />
           </div>
 
@@ -280,7 +280,7 @@ export default function AnnouncementsAdminPage() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="DRAFT">Bản nháp</option>
@@ -296,7 +296,7 @@ export default function AnnouncementsAdminPage() {
                 setKindFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả phân loại</option>
               <option value="INFO">Thông tin</option>
@@ -353,178 +353,334 @@ export default function AnnouncementsAdminPage() {
             }}
           />
         ) : (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <th className="px-4 py-3">Tiêu đề & Nội dung</th>
-                    <th className="px-4 py-3">Phân loại</th>
-                    <th className="px-4 py-3">Vị trí</th>
-                    <th className="px-4 py-3">Trạng thái</th>
-                    <th className="px-4 py-3">Độ ưu tiên</th>
-                    <th className="px-4 py-3">Lịch trình hiển thị</th>
-                    <th className="px-4 py-3">Phiên bản</th>
-                    <th className="px-4 py-3 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                  {items.map((item) => {
-                    const stateMeta =
-                      COMPUTED_STATE_BADGES[item.computedState] ||
-                      COMPUTED_STATE_BADGES.DRAFT;
-                    const kindMeta = KIND_BADGES[item.kind] || KIND_BADGES.INFO;
-                    const KindIcon = kindMeta.icon;
+          <div className="space-y-4">
+            {/* Desktop Table View */}
+            <div className="hidden md:block bg-white/70 dark:bg-slate-900/70 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="px-4 py-3">Tiêu đề & Nội dung</th>
+                      <th className="px-4 py-3">Phân loại</th>
+                      <th className="px-4 py-3">Vị trí</th>
+                      <th className="px-4 py-3">Trạng thái</th>
+                      <th className="px-4 py-3">Độ ưu tiên</th>
+                      <th className="px-4 py-3">Lịch trình hiển thị</th>
+                      <th className="px-4 py-3">Phiên bản</th>
+                      <th className="px-4 py-3 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    {items.map((item) => {
+                      const stateMeta =
+                        COMPUTED_STATE_BADGES[item.computedState] ||
+                        COMPUTED_STATE_BADGES.DRAFT;
+                      const kindMeta = KIND_BADGES[item.kind] || KIND_BADGES.INFO;
+                      const KindIcon = kindMeta.icon;
 
-                    return (
-                      <tr
-                        key={item.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
-                      >
-                        {/* Tiêu đề & Tóm tắt */}
-                        <td className="px-4 py-3.5 max-w-xs">
-                          <div className="space-y-1">
-                            <span className="font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
-                              {item.title}
-                            </span>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                              {item.body}
-                            </p>
-                            {item.ctaLabel && (
-                              <span className="inline-block text-[10px] text-brand-600 dark:text-brand-400 font-medium">
-                                CTA: {item.ctaLabel} ({item.ctaUrl})
+                      return (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          {/* Tiêu đề & Tóm tắt */}
+                          <td className="px-4 py-3.5 max-w-xs">
+                            <div className="space-y-1">
+                              <span className="font-bold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                {item.title}
                               </span>
-                            )}
-                          </div>
-                        </td>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                                {item.body}
+                              </p>
+                              {item.ctaLabel && (
+                                <span className="inline-block text-[10px] text-brand-600 dark:text-brand-400 font-medium">
+                                  CTA: {item.ctaLabel} ({item.ctaUrl})
+                                </span>
+                              )}
+                            </div>
+                          </td>
 
-                        {/* Phân loại */}
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${kindMeta.className}`}
-                          >
-                            <KindIcon className="w-3 h-3" />
-                            <span>{kindMeta.label}</span>
-                          </span>
-                        </td>
-
-                        {/* Vị trí Placements */}
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <div className="flex items-center gap-1 flex-wrap">
-                            {item.placements.map((p) => (
-                              <CategoryBadge
-                                key={p}
-                                label={p === 'BAR' ? 'Bar' : p === 'CENTER' ? 'Center' : 'Modal'}
-                                maxWidthClass="max-w-full"
-                                className="text-[10px]"
-                              />
-                            ))}
-                          </div>
-                        </td>
-
-                        {/* Trạng thái computedState */}
-                        <td className="px-4 py-3.5 whitespace-nowrap">
-                          <StatusBadge tone={inferBadgeToneFromClasses(stateMeta.className)}>
-                            {stateMeta.label}
-                          </StatusBadge>
-                        </td>
-
-                        {/* Priority */}
-                        <td className="px-4 py-3.5 whitespace-nowrap font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                          {item.priority}
-                        </td>
-
-                        {/* StartsAt & EndsAt */}
-                        <td className="px-4 py-3.5 whitespace-nowrap text-[11px] text-slate-500 space-y-0.5">
-                          <div>
-                            <span className="text-slate-400">Từ:</span>{' '}
-                            <span className="text-slate-700 dark:text-slate-300 font-medium">
-                              {formatShortDateTimeVi(item.startsAt)}
+                          {/* Phân loại */}
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${kindMeta.className}`}
+                            >
+                              <KindIcon className="w-3 h-3" />
+                              <span>{kindMeta.label}</span>
                             </span>
-                          </div>
-                          {item.endsAt && (
+                          </td>
+
+                          {/* Vị trí Placements */}
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {item.placements.map((p) => (
+                                <CategoryBadge
+                                  key={p}
+                                  label={p === 'BAR' ? 'Bar' : p === 'CENTER' ? 'Center' : 'Modal'}
+                                  maxWidthClass="max-w-full"
+                                  className="text-[10px]"
+                                />
+                              ))}
+                            </div>
+                          </td>
+
+                          {/* Trạng thái computedState */}
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <StatusBadge tone={inferBadgeToneFromClasses(stateMeta.className)}>
+                              {stateMeta.label}
+                            </StatusBadge>
+                          </td>
+
+                          {/* Priority */}
+                          <td className="px-4 py-3.5 whitespace-nowrap font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            {item.priority}
+                          </td>
+
+                          {/* StartsAt & EndsAt */}
+                          <td className="px-4 py-3.5 whitespace-nowrap text-[11px] text-slate-500 space-y-0.5">
                             <div>
-                              <span className="text-slate-400">Đến:</span>{' '}
+                              <span className="text-slate-400">Từ:</span>{' '}
                               <span className="text-slate-700 dark:text-slate-300 font-medium">
-                                {formatShortDateTimeVi(item.endsAt)}
+                                {formatShortDateTimeVi(item.startsAt)}
                               </span>
                             </div>
-                          )}
-                        </td>
+                            {item.endsAt && (
+                              <div>
+                                <span className="text-slate-400">Đến:</span>{' '}
+                                <span className="text-slate-700 dark:text-slate-300 font-medium">
+                                  {formatShortDateTimeVi(item.endsAt)}
+                                </span>
+                              </div>
+                            )}
+                          </td>
 
-                        {/* Revision */}
-                        <td className="px-4 py-3.5 whitespace-nowrap text-slate-500 text-[11px]">
-                          <span className="font-mono text-slate-700 dark:text-slate-300 font-bold">
-                            v{item.revision}
-                          </span>
-                        </td>
+                          {/* Revision */}
+                          <td className="px-4 py-3.5 whitespace-nowrap text-slate-500 text-[11px]">
+                            <span className="font-mono text-slate-700 dark:text-slate-300 font-bold">
+                              v{item.revision}
+                            </span>
+                          </td>
 
-                        {/* Actions */}
-                        <td className="px-4 py-3.5 whitespace-nowrap text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {/* Preview */}
-                            <button
-                              type="button"
-                              onClick={() => setPreviewItem(item)}
-                              title="Xem trước giao diện"
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </button>
-
-                            {/* Edit */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingItem(item);
-                                setDrawerOpen(true);
-                              }}
-                              title="Chỉnh sửa thông báo"
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
-                            >
-                              <Edit className="w-3.5 h-3.5" />
-                            </button>
-
-                            {/* Publish / Schedule (if DRAFT or SCHEDULED) */}
-                            {item.status === 'DRAFT' && (
+                          {/* Actions */}
+                          <td className="px-4 py-3.5 whitespace-nowrap text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {/* Preview */}
                               <button
                                 type="button"
-                                onClick={() => handlePublishDirect(item)}
-                                title="Xuất bản ngay"
-                                className="p-1.5 rounded-lg bg-brand-50 border border-brand-200 text-brand-700 hover:bg-brand-100 transition-colors"
+                                onClick={() => setPreviewItem(item)}
+                                title="Xem trước giao diện"
+                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
                               >
-                                <Send className="w-3.5 h-3.5" />
+                                <Eye className="w-3.5 h-3.5" />
                               </button>
-                            )}
 
-                            {/* Archive (if ACTIVE) */}
-                            {item.status === 'PUBLISHED' && item.computedState === 'ACTIVE' && (
+                              {/* Edit */}
                               <button
                                 type="button"
-                                onClick={() => setArchiveTarget(item)}
-                                title="Ẩn thông báo"
-                                className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 transition-colors"
+                                onClick={() => {
+                                  setEditingItem(item);
+                                  setDrawerOpen(true);
+                                }}
+                                title="Chỉnh sửa thông báo"
+                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
                               >
-                                <Archive className="w-3.5 h-3.5" />
+                                <Edit className="w-3.5 h-3.5" />
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+
+                              {/* Publish / Schedule (if DRAFT or SCHEDULED) */}
+                              {item.status === 'DRAFT' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handlePublishDirect(item)}
+                                  title="Xuất bản ngay"
+                                  className="p-1.5 rounded-lg bg-brand-50 border border-brand-200 text-brand-700 hover:bg-brand-100 transition-colors"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+
+                              {/* Archive (if ACTIVE) */}
+                              {item.status === 'PUBLISHED' && item.computedState === 'ACTIVE' && (
+                                <button
+                                  type="button"
+                                  onClick={() => setArchiveTarget(item)}
+                                  title="Ẩn thông báo"
+                                  className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 transition-colors"
+                                >
+                                  <Archive className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Desktop Pagination */}
+              {totalCount > limit && (
+                <div className="p-3 border-t border-slate-100 dark:border-slate-800">
+                  <TablePagination
+                    page={page}
+                    totalPages={Math.ceil(totalCount / limit)}
+                    totalCount={totalCount}
+                    onPageChange={setPage}
+                    variant="attached"
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Pagination */}
+            {/* Mobile Card View */}
+            <div className="md:hidden space-y-3">
+              {items.map((item) => {
+                const stateMeta =
+                  COMPUTED_STATE_BADGES[item.computedState] ||
+                  COMPUTED_STATE_BADGES.DRAFT;
+                const kindMeta = KIND_BADGES[item.kind] || KIND_BADGES.INFO;
+                const KindIcon = kindMeta.icon;
+
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3"
+                  >
+                    {/* Header: Kind + Placements + Status */}
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${kindMeta.className}`}
+                        >
+                          <KindIcon className="w-3 h-3" />
+                          <span>{kindMeta.label}</span>
+                        </span>
+
+                        {item.placements.map((p) => (
+                          <CategoryBadge
+                            key={p}
+                            label={p === 'BAR' ? 'Bar' : p === 'CENTER' ? 'Center' : 'Modal'}
+                            maxWidthClass="max-w-full"
+                            className="text-[10px]"
+                          />
+                        ))}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-mono text-slate-400 dark:text-slate-500 text-[10px]">
+                          v{item.revision}
+                        </span>
+                        <StatusBadge tone={inferBadgeToneFromClasses(stateMeta.className)}>
+                          {stateMeta.label}
+                        </StatusBadge>
+                      </div>
+                    </div>
+
+                    {/* Title & Body */}
+                    <div className="space-y-1">
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
+                        {item.title}
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-3 leading-relaxed">
+                        {item.body}
+                      </p>
+                      {item.ctaLabel && (
+                        <div className="pt-0.5">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-brand-600 dark:text-brand-400 font-medium bg-brand-50/60 dark:bg-brand-950/40 px-2 py-0.5 rounded-md border border-brand-200/50 dark:border-brand-900/50">
+                            <span>CTA: {item.ctaLabel}</span>
+                            {item.ctaUrl && <span className="text-slate-400">({item.ctaUrl})</span>}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Schedule & Priority Metadata */}
+                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50/70 dark:bg-slate-800/40 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800/80">
+                      <div>
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500 block uppercase font-medium">
+                          Lịch hiển thị
+                        </span>
+                        <span className="text-slate-700 dark:text-slate-300 font-medium">
+                          Từ {formatShortDateTimeVi(item.startsAt)}
+                        </span>
+                        {item.endsAt && (
+                          <span className="text-slate-500 dark:text-slate-400 block text-[10px]">
+                            Đến {formatShortDateTimeVi(item.endsAt)}
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-slate-400 dark:text-slate-500 block uppercase font-medium">
+                          Độ ưu tiên
+                        </span>
+                        <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300 font-semibold">
+                          Mức {item.priority}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Actions Toolbar */}
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewItem(item)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Xem trước</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingItem(item);
+                          setDrawerOpen(true);
+                        }}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 transition-colors border border-brand-200/50 dark:border-brand-900/50"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                        <span>Sửa</span>
+                      </button>
+
+                      {item.status === 'DRAFT' && (
+                        <button
+                          type="button"
+                          onClick={() => handlePublishDirect(item)}
+                          title="Xuất bản ngay"
+                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 hover:bg-emerald-100 transition-colors"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>Đăng</span>
+                        </button>
+                      )}
+
+                      {item.status === 'PUBLISHED' && item.computedState === 'ACTIVE' && (
+                        <button
+                          type="button"
+                          onClick={() => setArchiveTarget(item)}
+                          title="Ẩn thông báo"
+                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 border border-rose-200/60 hover:bg-rose-100 transition-colors"
+                        >
+                          <Archive className="w-3.5 h-3.5" />
+                          <span>Ẩn</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Mobile Pagination */}
             {totalCount > limit && (
-              <div className="p-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="md:hidden">
                 <TablePagination
                   page={page}
                   totalPages={Math.ceil(totalCount / limit)}
                   totalCount={totalCount}
                   onPageChange={setPage}
+                  variant="standalone"
                 />
               </div>
             )}

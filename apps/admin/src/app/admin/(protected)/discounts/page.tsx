@@ -198,8 +198,8 @@ export default function DiscountsAdminPage() {
           }
         />
 
-        {/* Search & Filter Toolbar */}
-        <div className="p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs dark:bg-slate-900 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        {/* Search & Filter Toolbar (Inline Toolbar) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-[240px] max-w-sm flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -207,7 +207,7 @@ export default function DiscountsAdminPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm nhanh theo mã giảm giá..."
-              className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
+              className="w-full h-9 pl-9 pr-3 bg-white/80 border border-slate-200/80 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-100 shadow-none"
             />
           </div>
 
@@ -220,7 +220,7 @@ export default function DiscountsAdminPage() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="ACTIVE">Đang bật (Active)</option>
@@ -235,7 +235,7 @@ export default function DiscountsAdminPage() {
                 setVisibilityFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả chế độ</option>
               <option value="PUBLIC">Công khai (Public)</option>
@@ -278,7 +278,7 @@ export default function DiscountsAdminPage() {
             }}
           />
         ) : (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
+          <div className="bg-white/70 dark:bg-slate-900/70 rounded-2xl lg:border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden">
             <DiscountTable
               items={filteredItems}
               onViewDetail={(item) => {

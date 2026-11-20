@@ -202,8 +202,8 @@ export default function CustomersPage() {
           }
         />
 
-        {/* Search Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs dark:bg-slate-900 dark:border-slate-800">
+        {/* Search Toolbar (Inline Toolbar) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative min-w-[240px] max-w-sm flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -213,7 +213,7 @@ export default function CustomersPage() {
                 setSearch(e.target.value);
               }}
               placeholder="Tìm theo tên hiển thị, username hoặc ID..."
-              className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
+              className="w-full h-9 pl-9 pr-3 bg-white/80 border border-slate-200/80 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 shadow-none"
             />
           </div>
 
@@ -225,7 +225,7 @@ export default function CustomersPage() {
                 setChannel(e.target.value as CustomerChannel);
                 setPage(1);
               }}
-              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả kênh</option>
               <option value="TELEGRAM_QR">Telegram QR</option>
@@ -268,7 +268,7 @@ export default function CustomersPage() {
           <div className="space-y-4">
             {/* Quick Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between dark:bg-slate-900 dark:border-slate-800">
+              <div className="p-4 rounded-2xl bg-white/70 border border-slate-200/70 shadow-none flex items-center justify-between dark:bg-slate-900/70 dark:border-slate-800">
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng số khách hàng</p>
                   <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
@@ -280,7 +280,7 @@ export default function CustomersPage() {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex items-center justify-between dark:bg-slate-900 dark:border-slate-800">
+              <div className="p-4 rounded-2xl bg-white/70 border border-slate-200/70 shadow-none flex items-center justify-between dark:bg-slate-900/70 dark:border-slate-800">
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Chi tiêu trang hiện tại</p>
                   <p className="text-2xl font-bold text-brand-700 dark:text-brand-400 tabular-nums mt-0.5">
@@ -295,14 +295,14 @@ export default function CustomersPage() {
 
             {/* Table */}
             <div
-              className={`rounded-2xl bg-white border border-slate-200/80 shadow-2xs overflow-hidden transition-opacity duration-200 dark:bg-slate-900 dark:border-slate-800 ${
+              className={`rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden transition-opacity duration-200 ${
                 isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
               }`}
             >
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap dark:bg-slate-800/80 dark:border-slate-800 dark:text-slate-400">
+                    <tr className="bg-slate-50/50 border-b border-slate-200/70 text-slate-500 font-semibold uppercase text-[10px] tracking-wider whitespace-nowrap dark:bg-slate-800/40 dark:border-slate-800 dark:text-slate-400">
                       <th className="py-2.5 px-3.5 whitespace-nowrap">Khách hàng</th>
                       <th className="py-2.5 px-3.5 whitespace-nowrap">Bảo mật</th>
                       <th className="py-2.5 px-3.5 text-center whitespace-nowrap">Số đơn</th>

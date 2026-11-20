@@ -43,8 +43,8 @@ export function ProductMobileCards({
           <div
             key={product.id}
             onClick={(e) => handleRowClick(e, product)}
-            className={`p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs space-y-3 cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors ${
-              isUnpriced ? 'border-amber-200 dark:border-amber-800 bg-amber-50/10 dark:bg-amber-950/20' : 'border-slate-200/80 dark:border-slate-800'
+            className={`p-4 rounded-xl border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors ${
+              isUnpriced ? 'border-amber-200 dark:border-amber-800 bg-amber-50/10 dark:bg-amber-950/20' : 'border-slate-200/70 dark:border-slate-800'
             }`}
           >
             <div className="flex items-start justify-between gap-2">

@@ -521,7 +521,7 @@ function OrdersContent() {
         {activeTab === 'resolutions' && (
           <div className="space-y-6 animate-fade-in">
             {/* Resolutions Controls: Status, Overdue filter, Refresh */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5 flex-1">
                 <div className="flex items-center gap-1.5">
                   <select
