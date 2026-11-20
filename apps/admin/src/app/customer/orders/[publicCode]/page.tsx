@@ -20,15 +20,9 @@ import {
   isCustomerRetryable,
 } from '@/lib/customer/client';
 
-interface CustomerOrderDetailPageProps {
-  params: {
-    publicCode: string;
-  };
-}
-
-export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailPageProps) {
+export default function CustomerOrderDetailPage() {
   const routeParams = useParams();
-  const rawPublicCode = params?.publicCode || (routeParams?.publicCode as string);
+  const rawPublicCode = routeParams?.publicCode as string;
   const publicCode = rawPublicCode ? decodeURIComponent(rawPublicCode) : '';
 
   const [order, setOrder] = useState<CustomerOrderWebView | null>(null);
@@ -95,7 +89,13 @@ export default function CustomerOrderDetailPage({ params }: CustomerOrderDetailP
   }, [loadData]);
 
   useEffect(() => {
-    if (!order?.payment || !['PENDING', 'CREATE_PENDING', 'CREATE_UNKNOWN', 'PAYMENT_REVIEW'].includes(order.payment.status)) return;
+    if (
+      !order?.payment ||
+      !['PENDING', 'CREATE_PENDING', 'CREATE_UNKNOWN', 'PAYMENT_REVIEW'].includes(
+        order.payment.status,
+      )
+    )
+      return;
     const timer = window.setInterval(() => loadData(true), 5000);
     return () => window.clearInterval(timer);
   }, [order?.payment, loadData]);

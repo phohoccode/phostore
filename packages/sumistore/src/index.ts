@@ -323,7 +323,7 @@ export class MockSumistoreClient implements SupplierAdapter {
     }));
   }
 }
-export const supplierProductShape = z.record(z.unknown());
+export const supplierProductShape = z.record(z.string(), z.unknown());
 export type SupplierProduct = z.infer<typeof supplierProductShape>;
 
 export type SupplierAdapterEnv = {

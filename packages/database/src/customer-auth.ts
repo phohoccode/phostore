@@ -577,6 +577,40 @@ export class CustomerIdentityRepository {
     }
   }
 
+  /** Revoke other devices and replace the current cookie without extending absolute TTL.
+   * Lock rows in a stable order so concurrent password changes cannot keep two sessions. */
+  async rotateSessionAfterPasswordChange(
+    customerId: string,
+    currentHash: string,
+    nextHash: string,
+  ): Promise<Date> {
+    return this.tx(async (client) => {
+      const rows = (
+        await client.query(
+          'SELECT session_hash,expires_at,revoked_at FROM customer_auth_sessions WHERE customer_id=$1 ORDER BY session_hash FOR UPDATE',
+          [customerId],
+        )
+      ).rows;
+      const current = rows.find((row) => row.session_hash === currentHash);
+      // Even if this request lost a concurrent logout/password change, retire all old sessions.
+      await client.query(
+        'UPDATE customer_auth_sessions SET revoked_at=clock_timestamp() WHERE customer_id=$1 AND session_hash<>$2 AND revoked_at IS NULL',
+        [customerId, currentHash],
+      );
+      if (!current || current.revoked_at || new Date(current.expires_at).getTime() <= Date.now()) {
+        return null;
+      }
+      await client.query(
+        'UPDATE customer_auth_sessions SET session_hash=$2 WHERE session_hash=$1',
+        [currentHash, nextHash],
+      );
+      return new Date(current.expires_at);
+    }).then((expiresAt) => {
+      if (!expiresAt) throw new Error('SESSION_EXPIRED');
+      return expiresAt;
+    });
+  }
+
   async revokeSession(sessionHash: string): Promise<void> {
     await this.pool.query(
       'UPDATE customer_auth_sessions SET revoked_at=now() WHERE session_hash=$1',

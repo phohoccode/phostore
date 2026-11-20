@@ -44,7 +44,7 @@ const query = z
     overdue: z
       .enum(['true', 'false'])
       .transform((value) => value === 'true')
-      .default('false'),
+      .default(false),
     channel: z.enum(['TELEGRAM_QR', 'TELEGRAM_STARS', 'WEBSITE', 'UNKNOWN']).optional(),
   })
   .strict();

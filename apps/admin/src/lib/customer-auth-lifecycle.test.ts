@@ -104,7 +104,11 @@ test('all email starts use the public callback and resend code is exchanged exac
     const response = await route(
       new NextRequest(`http://0.0.0.0:3000/api/customer/auth/${action}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-forwarded-for': `test-${action}` },
+        headers: {
+          'content-type': 'application/json',
+          origin: 'https://public.example.test',
+          'x-forwarded-for': `test-${action}`,
+        },
         body: JSON.stringify({ email: 'user@example.test', password: 'password1234' }),
       }),
     );

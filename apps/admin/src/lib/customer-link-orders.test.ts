@@ -143,7 +143,7 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
     else {
       const match = path.match(/^\/api\/customer\/link-orders\/([^/]+)(\/download)?$/);
       assert.ok(match, 'Bot client must use the link-grant endpoint, not the web-auth endpoint');
-      const params = { publicCode: decodeURIComponent(match[1]) };
+      const params = Promise.resolve({ publicCode: decodeURIComponent(match[1]) });
       response = match[2] ? await linkDownload(req, { params }) : await linkDetail(req, { params });
     }
     absorb(response);
@@ -168,7 +168,7 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
     return NextResponse.json({ error: { code: 'CUSTOMER_ORDER_NOT_FOUND' } }, { status: 404 });
   };
   const oldDetail = await webDetail(request(`/api/customer/orders/${publicCode}`), {
-    params: { publicCode },
+    params: Promise.resolve({ publicCode }),
   });
   assert.equal(oldDetail.status, 200);
   assert.equal((await oldDetail.json()).data.publicCode, publicCode);
@@ -177,7 +177,7 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
       method: 'POST',
       headers: { 'x-customer-csrf': csrf },
     }),
-    { params: { publicCode } },
+    { params: Promise.resolve({ publicCode }) },
   );
   assert.equal(oldDownload.status, 200);
   assert.match(oldDownload.headers.get('content-type') || '', /application\/zip/);
@@ -186,7 +186,7 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
   // Authenticated dashboard requests still take priority for orders they own.
   globalThis.fetch = async () => NextResponse.json({ data: { publicCode: 'SSWEBOWNED' } });
   const ownWeb = await webDetail(request('/api/customer/orders/SSWEBOWNED'), {
-    params: { publicCode: 'SSWEBOWNED' },
+    params: Promise.resolve({ publicCode: 'SSWEBOWNED' }),
   });
   assert.equal((await ownWeb.json()).data.publicCode, 'SSWEBOWNED');
   // Neither an unrelated order nor a forged/expired link session can turn the
@@ -194,14 +194,16 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
   globalThis.fetch = async () =>
     NextResponse.json({ error: { code: 'CUSTOMER_ORDER_NOT_FOUND' } }, { status: 404 });
   const denied = await webDetail(request('/api/customer/orders/SSUNGRANTED'), {
-    params: { publicCode: 'SSUNGRANTED' },
+    params: Promise.resolve({ publicCode: 'SSUNGRANTED' }),
   });
   assert.equal(denied.status, 404);
   assert.equal((await denied.json()).error.code, 'CUSTOMER_ORDER_NOT_FOUND');
   const withoutLink = cookieHeader().replace(/customer_dev_session=[^;]*(;\s*)?/, '');
   const forged = `${withoutLink}; customer_dev_session=${randomBytes(32).toString('base64url')}`;
   for (const cookies of [withoutLink, forged]) {
-    const denied = await webDetail(request('/unused', {}, cookies), { params: { publicCode } });
+    const denied = await webDetail(request('/unused', {}, cookies), {
+      params: Promise.resolve({ publicCode }),
+    });
     assert.equal(denied.status, 404);
     assert.equal((await denied.json()).error.code, 'CUSTOMER_ORDER_NOT_FOUND');
   }
@@ -212,7 +214,7 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
           method: 'POST',
           headers: { 'x-customer-csrf': 'incorrect-csrf' },
         }),
-        { params: { publicCode } },
+        { params: Promise.resolve({ publicCode }) },
       )
     ).status,
     403,
@@ -225,7 +227,7 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
           headers: { 'x-customer-csrf': csrf },
           body: '{}',
         }),
-        { params: { publicCode } },
+        { params: Promise.resolve({ publicCode }) },
       )
     ).status,
     403,
@@ -252,20 +254,36 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
 
   const fileBytes = Buffer.from([0, 255, 10, 1]);
   const filePayload = JSON.stringify({
-    __delivery_entitlement_v1: 'file', filename: 'supplier.data',
-    mimeType: 'application/x-supplier', base64: fileBytes.toString('base64'),
+    __delivery_entitlement_v1: 'file',
+    filename: 'supplier.data',
+    mimeType: 'application/x-supplier',
+    base64: fileBytes.toString('base64'),
   });
-  const fileEncrypted = encryptUtf8(JSON.stringify([filePayload]), key, 'link-test', `${orderId}:101`);
+  const fileEncrypted = encryptUtf8(
+    JSON.stringify([filePayload]),
+    key,
+    'link-test',
+    `${orderId}:101`,
+  );
   await db.pool.query('UPDATE fulfillments SET ciphertext=$2,nonce=$3,auth_tag=$4 WHERE id=$1', [
-    fulfillment, Buffer.from(fileEncrypted.ciphertext, 'base64'),
-    Buffer.from(fileEncrypted.nonce, 'base64'), Buffer.from(fileEncrypted.authTag, 'base64'),
+    fulfillment,
+    Buffer.from(fileEncrypted.ciphertext, 'base64'),
+    Buffer.from(fileEncrypted.nonce, 'base64'),
+    Buffer.from(fileEncrypted.authTag, 'base64'),
   ]);
   for (const suffix of ['', '?format=zip']) {
-    const response = await linkDownload(request(`/api/customer/link-orders/${publicCode}/download${suffix}`, {
-      method: 'POST', headers: { 'x-customer-csrf': csrf },
-    }), { params: { publicCode } });
+    const response = await linkDownload(
+      request(`/api/customer/link-orders/${publicCode}/download${suffix}`, {
+        method: 'POST',
+        headers: { 'x-customer-csrf': csrf },
+      }),
+      { params: Promise.resolve({ publicCode }) },
+    );
     assert.equal(response.status, 200);
-    assert.equal(response.headers.get('content-type'), suffix ? 'application/zip' : 'application/octet-stream');
+    assert.equal(
+      response.headers.get('content-type'),
+      suffix ? 'application/zip' : 'application/octet-stream',
+    );
     const downloaded = Buffer.from(await response.arrayBuffer());
     if (suffix) assert.deepEqual([...downloaded.subarray(0, 4)], [80, 75, 3, 4]);
     else {
@@ -284,8 +302,11 @@ test('Bot link redeem, detail and ZIP keep their grant when an unrelated web log
     [webSession.customerId],
   );
   await assert.rejects(fetchCustomerLinkOrderDetail('SSWEBONLY'), errorStatus(404));
-  await assert.rejects(downloadCustomerLinkArtifact(publicCode, 'incorrect-csrf'), errorStatus(403));
-  const params = { publicCode };
+  await assert.rejects(
+    downloadCustomerLinkArtifact(publicCode, 'incorrect-csrf'),
+    errorStatus(403),
+  );
+  const params = Promise.resolve({ publicCode });
   const downloadPath = `/api/customer/link-orders/${publicCode}/download`;
   const crossOrigin = request(downloadPath, {
     method: 'POST',

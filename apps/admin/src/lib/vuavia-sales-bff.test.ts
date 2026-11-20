@@ -84,7 +84,7 @@ test('extracted supplier/catalog BFF preserves security gates, fourth supplier a
           },
           body: JSON.stringify(body),
         }),
-        { params: { path: targetPath } },
+        { params: Promise.resolve({ path: targetPath }) },
       );
     assert.equal((await send({ action: 'enable', approval }, admin)).status, 403);
     assert.equal(
@@ -187,7 +187,7 @@ test('extracted supplier/catalog BFF preserves security gates, fourth supplier a
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         }),
-        { params: { path } },
+        { params: Promise.resolve({ path }) },
       );
     const productPath = ['catalog', 'products', product];
     const imagePath = [...productPath, 'website-image'];

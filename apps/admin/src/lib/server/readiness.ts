@@ -2,6 +2,7 @@ import { createRuntimePool } from '@sumistore/database/pool';
 import { createDatabaseReadiness } from '@sumistore/database/readiness';
 import { loadFulfillmentKeyring } from '@sumistore/security';
 import { customerFrontendOrigin } from '@sumistore/customer';
+import sharp from 'sharp';
 import './workspace-env';
 let check: ReturnType<typeof createDatabaseReadiness> | undefined;
 function readinessTimeoutMs() {
@@ -26,6 +27,7 @@ function createCheck() {
 }
 export async function adminReadiness() {
   try {
+    if (sharp.versions.sharp !== '0.35.5') throw new Error();
     check ??= createCheck();
     await check();
     const response = await fetch(
@@ -43,6 +45,10 @@ export async function adminReadiness() {
     )
       throw new Error();
     customerFrontendOrigin(process.env.CUSTOMER_WEB_BASE_URL);
+    if (process.env.NODE_ENV === 'production') {
+      const hops = Number(process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS);
+      if (!Number.isInteger(hops) || hops < 1 || hops > 10) throw new Error();
+    }
     const sessionKey = process.env.ADMIN_SESSION_ENCRYPTION_KEY_BASE64;
     if (Buffer.from(sessionKey, 'base64').length !== 32 && !/^[a-f0-9]{64}$/i.test(sessionKey))
       throw new Error();
@@ -53,8 +59,6 @@ export async function adminReadiness() {
     return Response.json(
       {
         status: 'ready',
-        service: 'admin',
-        capabilities: { p10Zip: configured ? 'CONFIGURED' : 'DISABLED' },
       },
       { headers: { 'Cache-Control': 'no-store' } },
     );
@@ -81,7 +85,7 @@ export async function adminReadiness() {
       }),
     );
     return Response.json(
-      { status: 'not_ready', service: 'admin' },
+      { status: 'not_ready' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );
   }

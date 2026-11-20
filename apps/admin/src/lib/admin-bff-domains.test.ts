@@ -71,7 +71,7 @@ test('all Admin mutation domains share session, CSRF, Origin, errors and bounded
         },
         body: raw ?? JSON.stringify(body),
       }),
-      { params: { path } },
+      { params: Promise.resolve({ path }) },
     );
   const domains: Array<{ method: 'POST' | 'PATCH' | 'PUT'; path: string[]; body: unknown }> = [
     { method: 'POST', path: ['discount-codes'], body: { code: 'FIXTURE' } },
@@ -160,7 +160,7 @@ test('all Admin mutation domains share session, CSRF, Origin, errors and bounded
   assert.equal(retry.headers.get('retry-after'), '7');
   assert.equal((await retry.json()).error.code, 'RATE_LIMITED');
   const session = await routes.GET(new NextRequest('https://admin.test/api/admin/auth/session'), {
-    params: { path: ['auth', 'session'] },
+    params: Promise.resolve({ path: ['auth', 'session'] }),
   });
   assert.deepEqual((await session.json()).data, { authenticated: false });
 });

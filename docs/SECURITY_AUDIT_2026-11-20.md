@@ -1,5 +1,7 @@
 # Báo cáo audit bảo mật PhoStore — 2026-11-20
 
+> Các phát hiện dưới đây mô tả thời điểm audit. Bản sửa source/config và kết quả kiểm chứng được theo dõi tại [SECURITY_REMEDIATION_2026-11-20.md](SECURITY_REMEDIATION_2026-11-20.md); chưa áp dụng migration/deploy production.
+
 ## Phạm vi và cách kiểm tra
 
 Audit này là **read-only** trên toàn workspace và một số GET không xác thực tới `https://phostore.shop`. Không thực hiện đăng nhập, gửi POST mua hàng/thanh toán/refund, fuzzing, exploit traffic, truy cập database production hay thay đổi VPS. Phạm vi gồm: dependency supply-chain, secrets/config, authentication/session/CSRF, Admin BFF/API authorization, customer auth, payment/fulfillment, upload/download, database/RLS/migrations, Docker/Nginx và browser caching.

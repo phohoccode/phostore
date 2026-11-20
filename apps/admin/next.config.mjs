@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { config as loadDotenv } from 'dotenv';
 import { PHASE_DEVELOPMENT_SERVER } from 'next/constants.js';
+import { websiteSecurityHeaders } from './security-headers.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -25,30 +26,47 @@ loadDotenv({
 const productImagePatterns = [];
 try {
   const url = new URL(process.env.SUPABASE_URL || '');
-  const local = process.env.NODE_ENV !== 'production' && process.env.APP_ENV !== 'production' &&
-    url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
-  if ((local || (url.protocol === 'https:' && /^[a-z0-9-]+\.supabase\.co$/.test(url.hostname) && !url.port)) &&
-    !url.username && !url.password && !url.search && !url.hash && url.pathname === '/') {
-    productImagePatterns.push({ protocol: url.protocol.slice(0, -1), hostname: url.hostname, port: url.port,
-      pathname: '/storage/v1/object/public/product-images/**' });
+  const local =
+    process.env.NODE_ENV !== 'production' &&
+    process.env.APP_ENV !== 'production' &&
+    url.protocol === 'http:' &&
+    ['localhost', '127.0.0.1'].includes(url.hostname);
+  if (
+    (local ||
+      (url.protocol === 'https:' &&
+        /^[a-z0-9-]+\.supabase\.co$/.test(url.hostname) &&
+        !url.port)) &&
+    !url.username &&
+    !url.password &&
+    !url.search &&
+    !url.hash &&
+    url.pathname === '/'
+  ) {
+    productImagePatterns.push({
+      protocol: url.protocol.slice(0, -1),
+      hostname: url.hostname,
+      port: url.port,
+      pathname: '/storage/v1/object/public/product-images/**',
+    });
   }
-} catch { /* Unconfigured projects keep the existing no-image fallback. */ }
+} catch {
+  /* Unconfigured projects keep the existing no-image fallback. */
+}
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
-  experimental: {
-    outputFileTracingRoot: path.resolve(__dirname, '../..'),
-    outputFileTracingExcludes: {
-      '**/*': ['**/.next-*/**', '**/.qa-artifacts/**'],
-    },
-  },
+  poweredByHeader: false,
+  outputFileTracingRoot: path.resolve(__dirname, '../..'),
+  outputFileTracingExcludes: { '**/*': ['**/.next-*/**', '**/.qa-artifacts/**'] },
   images: {
     remotePatterns: [
       ...productImagePatterns,
       {
         protocol: 'https',
         hostname: 'sumistore.me',
+        pathname: '/**',
+        search: '',
       },
     ],
   },
@@ -61,11 +79,11 @@ const nextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     ];
     return [
-      ...[
-        '/admin',
-        '/admin/:path*',
-        '/login',
-      ].map((source) => ({ source, headers: adminPageHeaders })),
+      { source: '/:path*', headers: websiteSecurityHeaders(process.env.NODE_ENV === 'production') },
+      ...['/admin', '/admin/:path*', '/login'].map((source) => ({
+        source,
+        headers: adminPageHeaders,
+      })),
       {
         source: '/customer/:path*',
         headers: [
@@ -168,6 +186,5 @@ export default (phase) => ({
   // Next 14's dev cleanup follows standalone symlinks into pnpm dependencies.
   // Keep development output separate from the production standalone directory.
   distDir:
-    process.env.ADMIN_BUILD_DIR ||
-    (phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'),
+    process.env.ADMIN_BUILD_DIR || (phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next'),
 });

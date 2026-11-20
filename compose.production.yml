@@ -2,6 +2,10 @@ name: sumistore
 
 x-runtime: &runtime
   init: true
+  read_only: true
+  tmpfs: ['/tmp:rw,noexec,nosuid,size=64m']
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
   restart: unless-stopped
   stop_grace_period: 60s
   logging:
@@ -114,6 +118,11 @@ services:
 
   admin:
     <<: *runtime
+    tmpfs:
+      [
+        '/tmp:rw,noexec,nosuid,size=64m',
+        '/app/apps/admin/.next/cache:rw,noexec,nosuid,uid=100,gid=101,size=128m',
+      ]
     image: ${SUMISTORE_IMAGE_PREFIX:-sumistore}-admin:${SUMISTORE_RELEASE:?set immutable SUMISTORE_RELEASE}
     mem_limit: 768m
     cpus: 1.0
@@ -162,6 +171,7 @@ services:
       SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
       CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64: ${CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64:?set CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64}
       CUSTOMER_SESSION_TTL_SECONDS: ${CUSTOMER_SESSION_TTL_SECONDS:-3600}
+      CUSTOMER_AUTH_TRUSTED_PROXY_HOPS: ${CUSTOMER_AUTH_TRUSTED_PROXY_HOPS:-1}
       CUSTOMER_GOOGLE_OIDC_ENABLED: ${CUSTOMER_GOOGLE_OIDC_ENABLED:-false}
       CUSTOMER_TELEGRAM_OIDC_ENABLED: ${CUSTOMER_TELEGRAM_OIDC_ENABLED:-false}
       CUSTOMER_BOT_LINK_CONFIRM_SECRET: ${CUSTOMER_BOT_LINK_CONFIRM_SECRET:?set CUSTOMER_BOT_LINK_CONFIRM_SECRET}

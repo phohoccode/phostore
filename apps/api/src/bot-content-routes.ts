@@ -149,7 +149,10 @@ export function registerBotContentRoutes(app: FastifyInstance, service?: BotCont
     .min(0)
     .max(Number.MAX_SAFE_INTEGER - 1);
   const patch = z
-    .object({ revision, values: z.record(z.string()).refine((v) => Object.keys(v).length <= 100) })
+    .object({
+      revision,
+      values: z.record(z.string(), z.string()).refine((v) => Object.keys(v).length <= 100),
+    })
     .strict();
   const reset = z
     .object({ revision, keys: z.array(z.string()).min(1).max(100), confirm: z.literal(true) })

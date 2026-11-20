@@ -1,3 +1,4 @@
+import { readCustomerAuthJson } from '@/lib/server/customer-auth-request';
 import { customerRedirectUrl } from '@/lib/server/customer-web-url';
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -8,8 +9,8 @@ import {
 export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   try {
+    const body = await readCustomerAuthJson(request);
     await enforceCustomerRateLimit(request, 'resend-confirmation');
-    const body = await request.json();
     const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('AUTH_INPUT_INVALID');
     await resendConfirmation(email, customerRedirectUrl('/auth/callback', request.url).toString());

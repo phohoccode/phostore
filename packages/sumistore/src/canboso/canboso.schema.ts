@@ -40,7 +40,7 @@ const decimal = canbosoDecimalSchema;
 export const canbosoCurrencySchema = z.string().min(1).max(16);
 const currency = canbosoCurrencySchema;
 const integer = z.number().int().nonnegative().safe();
-const scalar = z.number().finite().nonnegative().safe();
+const scalar = z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const date = z.string().datetime({ offset: true }).nullable();
 export const canbosoRequirementsSchema = z.object({
   customerEmail: z.boolean().optional(),

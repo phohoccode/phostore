@@ -8,6 +8,7 @@ import {
 import { validateExactOrigin } from './admin-bff-policy';
 import { readAdminJson, AdminBffRequestError } from './admin-bff-json';
 import { errorResponse, successResponse } from './admin-bff-response';
+import { assertCustomerRateLimit, customerRateLimitKey } from './customer-auth';
 
 export async function dispatchAdminAuth(
   request: NextRequest,
@@ -75,6 +76,7 @@ export async function dispatchAdminAuth(
       if (rememberMe !== undefined && typeof rememberMe !== 'boolean') {
         return errorResponse(400, 'INVALID_SESSION_PREFERENCE', requestId);
       }
+      assertCustomerRateLimit(customerRateLimitKey(request, 'admin-login'));
       const loginResult = await authenticateAndEstablishSession({ email, password, rememberMe });
 
       const responseHeaders = new Headers();
@@ -95,17 +97,21 @@ export async function dispatchAdminAuth(
         return errorResponse(err.status, err.code, requestId);
       const msg = err instanceof Error ? err.message : 'AUTH_FAILED';
       const status =
-        msg === 'INVALID_CREDENTIALS'
-          ? 401
-          : msg === 'ADMIN_ACCESS_DENIED'
-            ? 403
-            : msg === 'AUTH_PROVIDER_UNCONFIGURED' ||
-                msg === 'AUTH_PROVIDER_UNAVAILABLE' ||
-                msg === 'AUTH_PROVIDER_MALFORMED_RESPONSE' ||
-                msg === 'AUTH_DATABASE_UNAVAILABLE' ||
-                msg === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
-              ? 503
-              : 400;
+        msg === 'AUTH_RATE_LIMITED'
+          ? 429
+          : msg === 'AUTH_PROXY_CONFIG_INVALID'
+            ? 503
+            : msg === 'INVALID_CREDENTIALS'
+              ? 401
+              : msg === 'ADMIN_ACCESS_DENIED'
+                ? 403
+                : msg === 'AUTH_PROVIDER_UNCONFIGURED' ||
+                    msg === 'AUTH_PROVIDER_UNAVAILABLE' ||
+                    msg === 'AUTH_PROVIDER_MALFORMED_RESPONSE' ||
+                    msg === 'AUTH_DATABASE_UNAVAILABLE' ||
+                    msg === 'BACKEND_MEMBERSHIP_CHECK_FAILED'
+                  ? 503
+                  : 400;
       return errorResponse(status, msg, requestId);
     }
   }

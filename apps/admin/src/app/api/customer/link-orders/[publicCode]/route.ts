@@ -5,6 +5,9 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 // Authorization is exclusively the order grant established by redeeming a Bot link.
-export function GET(request: NextRequest, { params }: { params: { publicCode: string } }) {
-  return customerDetail(request, params.publicCode);
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ publicCode: string }> },
+) {
+  return customerDetail(request, (await params).publicCode);
 }

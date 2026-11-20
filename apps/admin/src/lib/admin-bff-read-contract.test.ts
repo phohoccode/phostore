@@ -147,7 +147,7 @@ test('read domains and fourth supplier preserve the real session gateway and ups
       new NextRequest(`https://admin.test/api/admin/${suffix}`, {
         headers: { cookie: established.cookie.split(';')[0]!, ...headers },
       }),
-      { params: { path } },
+      { params: Promise.resolve({ path }) },
     );
   };
   for (const suffix of [

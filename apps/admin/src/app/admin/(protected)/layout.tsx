@@ -16,7 +16,7 @@ export const metadata: Metadata = {
  * unauthenticated HTML from being rendered or streamed for /admin/**.
  */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const cookieHeader = cookies().toString();
+  const cookieHeader = (await cookies()).toString();
   const request = new Request('http://admin.local/admin', {
     headers: cookieHeader ? { cookie: cookieHeader } : undefined,
   });

@@ -1,3 +1,4 @@
+import { readCustomerAuthJson } from '@/lib/server/customer-auth-request';
 import { customerRedirectUrl } from '@/lib/server/customer-web-url';
 import { NextRequest, NextResponse } from 'next/server';
 import {
@@ -10,8 +11,8 @@ import {
 export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   try {
+    const body = await readCustomerAuthJson(request);
     await enforceCustomerRateLimit(request, 'register');
-    const body = await request.json();
     const input = validateCredentials(body?.email, body?.password);
     const result = await registerCustomer(
       input.email,

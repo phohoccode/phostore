@@ -141,6 +141,8 @@ export function customerRateLimitKey(request: Request, action: string): string {
       ? forwarded[forwarded.length - hops]
       : undefined;
   const address = candidate && isIP(candidate) ? candidate.toLowerCase() : 'unknown';
+  if (process.env.NODE_ENV === 'production' && address === 'unknown')
+    throw new Error('AUTH_PROXY_CONFIG_INVALID');
   return `${action}:${address.slice(0, 128)}`;
 }
 export function assertCustomerRateLimit(
@@ -551,12 +553,16 @@ export function authErrorResponse(error: unknown): {
   const code = error instanceof Error ? error.message : 'AUTH_PROVIDER_UNAVAILABLE';
   const map: Record<string, [number, string]> = {
     AUTH_INPUT_INVALID: [400, 'Thông tin đăng nhập không hợp lệ.'],
+    ORIGIN_INVALID: [403, 'Yêu cầu không hợp lệ.'],
+    INVALID_CONTENT_TYPE: [415, 'Yêu cầu phải dùng JSON.'],
+    BODY_TOO_LARGE: [413, 'Nội dung yêu cầu quá lớn.'],
     AUTH_STATE_INVALID: [400, 'Liên kết xác thực không hợp lệ hoặc đã hết hạn.'],
     LINK_CHALLENGE_INVALID: [400, 'Liên kết Telegram không hợp lệ hoặc đã hết hạn.'],
     LINK_PROOF_INVALID: [403, 'Yêu cầu liên kết Telegram không hợp lệ.'],
     LINK_PROOF_UNAVAILABLE: [503, 'Liên kết Telegram hiện chưa được cấu hình.'],
     AUTH_INVALID_CREDENTIALS: [401, 'Email hoặc mật khẩu không đúng.'],
     AUTH_RATE_LIMITED: [429, 'Vui lòng thử lại sau.'],
+    AUTH_PROXY_CONFIG_INVALID: [503, 'Đăng nhập tạm thời chưa khả dụng.'],
     AUTH_PROVIDER_NOT_CONFIGURED: [503, 'Đăng nhập hiện chưa được cấu hình.'],
     TELEGRAM_LOGIN_UNAVAILABLE: [503, 'Đăng nhập Telegram hiện chưa khả dụng.'],
     TELEGRAM_BOT_NOT_CONFIGURED: [503, 'Telegram Bot hiện chưa được cấu hình đúng.'],
@@ -859,6 +865,7 @@ export async function completeSignup(
 export async function resetPasswordForSession(
   request: NextRequest,
   password: string,
+  response: NextResponse,
 ): Promise<void> {
   const authenticated = await getCustomerSessionWithBearerToken(request);
   if (!authenticated) throw new Error('SESSION_EXPIRED');
@@ -867,11 +874,25 @@ export async function resetPasswordForSession(
     throw new Error('PASSWORD_CREDENTIAL_REQUIRED');
   }
   const accessToken = authenticated.bearerToken;
-  const response = await supabase('/auth/v1/user', {
+  const providerResponse = await supabase('/auth/v1/user', {
     method: 'PUT',
     headers: { authorization: `Bearer ${accessToken}` },
     body: JSON.stringify({ password }),
   });
-  if (!response.ok) throw genericAuthError(response.status);
-  await getRepo().setPasswordCredential(authenticated.session.customerId, true);
+  if (!providerResponse.ok) throw genericAuthError(providerResponse.status);
+  const raw = rawSessionCookie(request);
+  if (!raw) throw new Error('SESSION_EXPIRED');
+  const rotated = randomBytes(32).toString('base64url');
+  const expiresAt = await getRepo().rotateSessionAfterPasswordChange(
+    authenticated.session.customerId,
+    digest(raw),
+    digest(rotated),
+  );
+  response.cookies.set(cookieName(), rotated, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000)),
+  });
 }

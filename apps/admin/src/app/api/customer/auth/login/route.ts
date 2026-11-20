@@ -1,3 +1,4 @@
+import { readCustomerAuthJson } from '@/lib/server/customer-auth-request';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   authErrorResponse,
@@ -10,8 +11,8 @@ import {
 export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
   try {
+    const body = await readCustomerAuthJson(request);
     await enforceCustomerRateLimit(request, 'login');
-    const body = await request.json();
     const input = validateCredentials(body?.email, body?.password);
     const auth = await loginCustomer(input.email, input.password);
     const response = NextResponse.json({

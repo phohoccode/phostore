@@ -24,7 +24,13 @@ test('Admin BFF policy rejects traversal, browser bearer headers and oversized b
   assert.equal(bodyTooLarge(request), true);
 });
 
-test('Admin BFF policy enforces exact same-origin mutations', () => {
+test('Admin BFF policy enforces exact same-origin mutations', (t) => {
+  const previous = process.env.ADMIN_ALLOWED_ORIGINS;
+  process.env.ADMIN_ALLOWED_ORIGINS = 'https://admin.test';
+  t.after(() => {
+    if (previous === undefined) delete process.env.ADMIN_ALLOWED_ORIGINS;
+    else process.env.ADMIN_ALLOWED_ORIGINS = previous;
+  });
   const sameOrigin = new NextRequest('https://admin.test/api/admin/settings', {
     headers: { origin: 'https://admin.test' },
   });
@@ -33,4 +39,16 @@ test('Admin BFF policy enforces exact same-origin mutations', () => {
   });
   assert.equal(validateExactOrigin(sameOrigin), true);
   assert.equal(validateExactOrigin(foreignOrigin), false);
+  assert.equal(
+    validateExactOrigin(new NextRequest('https://admin.test/api/admin/settings')),
+    false,
+  );
+  assert.equal(
+    validateExactOrigin(
+      new NextRequest('https://admin.test/api/admin/settings', {
+        headers: { origin: 'https://admin.test/forged-path' },
+      }),
+    ),
+    false,
+  );
 });

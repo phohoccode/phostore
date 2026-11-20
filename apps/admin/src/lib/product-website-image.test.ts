@@ -1,3 +1,4 @@
+import './test-next-runtime';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -28,8 +29,8 @@ test('image BFF enforces session, CSRF, origin, bounded binary body, server bear
     expiresAt: Date.now() + 60_000,
   });
   const { PUT, DELETE } = await import('../app/api/admin/[...path]/route');
-  const { staticGenerationAsyncStorage } =
-    await import('next/dist/client/components/static-generation-async-storage.external');
+  const { workAsyncStorage } =
+    await import('next/dist/server/app-render/work-async-storage.external');
   const originalFetch = globalThis.fetch;
   t.after(() => {
     globalThis.fetch = originalFetch;
@@ -79,25 +80,38 @@ test('image BFF enforces session, CSRF, origin, bounded binary body, server bear
     [{ 'if-match': '*' }, 400],
     [{ 'content-type': 'image/svg+xml' }, 415],
   ] as const)
-    assert.equal((await PUT(request('PUT', headers), { params: { path } })).status, expected);
+    assert.equal(
+      (await PUT(request('PUT', headers), { params: Promise.resolve({ path }) })).status,
+      expected,
+    );
   assert.equal(
-    (await PUT(request(), { params: { path: ['catalog', '..', id, 'website-image'] } })).status,
+    (
+      await PUT(request(), {
+        params: Promise.resolve({ path: ['catalog', '..', id, 'website-image'] }),
+      })
+    ).status,
     400,
   );
   assert.equal(
     (
       await PUT(request(), {
-        params: { path: ['catalog', 'products', 'invalid', 'website-image'] },
+        params: Promise.resolve({ path: ['catalog', 'products', 'invalid', 'website-image'] }),
       })
     ).status,
     404,
   );
   assert.equal(
-    (await PUT(request('PUT', {}, new Uint8Array(5 * 1024 * 1024 + 1)), { params: { path } }))
-      .status,
+    (
+      await PUT(request('PUT', {}, new Uint8Array(5 * 1024 * 1024 + 1)), {
+        params: Promise.resolve({ path }),
+      })
+    ).status,
     413,
   );
-  assert.equal((await DELETE(request('DELETE', {}, 'x'), { params: { path } })).status, 400);
+  assert.equal(
+    (await DELETE(request('DELETE', {}, 'x'), { params: Promise.resolve({ path }) })).status,
+    400,
+  );
   assert.equal(calls, 0, 'rejected requests never reach upstream');
   for (const method of ['PUT', 'DELETE'] as const) {
     const store = {
@@ -105,13 +119,13 @@ test('image BFF enforces session, CSRF, origin, bounded binary body, server bear
       urlPathname: '/api/admin',
       prerenderState: null,
       incrementalCache: {},
-    } as unknown as import('next/dist/client/components/static-generation-async-storage.external').StaticGenerationStore;
-    const response = await staticGenerationAsyncStorage.run(store, () =>
-      (method === 'PUT' ? PUT : DELETE)(request(method), { params: { path } }),
+    } as unknown as import('next/dist/server/app-render/work-async-storage.external').WorkStore;
+    const response = await workAsyncStorage.run(store, () =>
+      (method === 'PUT' ? PUT : DELETE)(request(method), { params: Promise.resolve({ path }) }),
     );
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(store.revalidatedTags, [
+    assert.deepEqual(store.pendingRevalidatedTags, [
       'public-catalog',
       '_N_T_/',
       '_N_T_/products',
@@ -128,7 +142,7 @@ test('image BFF enforces session, CSRF, origin, bounded binary body, server bear
       attempts++;
       return Response.json({ error: { code } }, { status });
     };
-    const response = await PUT(request(), { params: { path } });
+    const response = await PUT(request(), { params: Promise.resolve({ path }) });
     assert.equal(response.status, status);
     assert.equal((await response.json()).error.code, code);
     assert.equal(attempts, 1, 'mutations are never retried');

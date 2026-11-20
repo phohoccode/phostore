@@ -28,14 +28,12 @@ import {
 } from '@/lib/catalog-client';
 
 interface ProductDetailPageProps {
-  params: {
-    slug: string;
-  };
+  params: Promise<{ slug: string }>;
 }
 
 export async function generateMetadata({ params }: ProductDetailPageProps): Promise<Metadata> {
   const product = await serverFetchPublicCatalog<PublicCatalogProduct>(
-    `products/${encodeURIComponent(params.slug)}`,
+    `products/${encodeURIComponent((await params).slug)}`,
   );
 
   if (!product) {
@@ -63,7 +61,7 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
 
 export default async function ProductDetailPage({ params }: ProductDetailPageProps) {
   const product = await serverFetchPublicCatalog<PublicCatalogProduct>(
-    `products/${encodeURIComponent(params.slug)}`,
+    `products/${encodeURIComponent((await params).slug)}`,
   );
 
   if (!product) {
@@ -180,7 +178,9 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                     isLowStock ? (
                       <StatusBadge
                         tone="warning"
-                        icon={<PackageCheck className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />}
+                        icon={
+                          <PackageCheck className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                        }
                       >
                         <span>
                           Chỉ còn{' '}
@@ -193,7 +193,12 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                     ) : (
                       <StatusBadge
                         tone="success"
-                        icon={<PackageCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />}
+                        icon={
+                          <PackageCheck
+                            className="h-3.5 w-3.5 text-emerald-600"
+                            aria-hidden="true"
+                          />
+                        }
                       >
                         <span>
                           Còn{' '}

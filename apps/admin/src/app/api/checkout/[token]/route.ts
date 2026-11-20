@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { token: string } },
+  { params }: { params: Promise<{ token: string }> },
 ) {
-  return proxyGetCheckoutStatus(request, params.token);
+  return proxyGetCheckoutStatus(request, (await params).token);
 }

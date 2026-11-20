@@ -27,18 +27,6 @@ export async function readBoundedAdminImage(
   request: NextRequest,
   maxBytes = ADMIN_BFF_IMAGE_MAX_BODY_BYTES,
 ): Promise<Uint8Array> {
-  if (typeof request.arrayBuffer === 'function') {
-    try {
-      const ab = await request.arrayBuffer();
-      if (ab.byteLength > maxBytes) {
-        throw new Error('PRODUCT_IMAGE_TOO_LARGE');
-      }
-      return new Uint8Array(ab);
-    } catch (err: unknown) {
-      if (err instanceof Error && err.message === 'PRODUCT_IMAGE_TOO_LARGE') throw err;
-    }
-  }
-
   const reader = request.body?.getReader();
   if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = [];
@@ -82,10 +70,10 @@ export function getExpectedOrigin(request: NextRequest): string {
 
 export function validateExactOrigin(request: NextRequest): boolean {
   const origin = request.headers.get('origin');
-  if (!origin) return true;
+  if (!origin) return false;
 
   try {
-    return new URL(origin).origin === new URL(getExpectedOrigin(request)).origin;
+    return origin === new URL(getExpectedOrigin(request)).origin;
   } catch {
     return false;
   }

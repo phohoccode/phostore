@@ -94,7 +94,8 @@ test('GET /api/admin/badges aggregates all 4 badge sources and handles partial/a
   const prevApiOrigin = process.env.ADMIN_API_ORIGIN;
   const prevInternalBase = process.env.INTERNAL_API_BASE_URL;
 
-  let setTestSessionStore: ((store: import('@sumistore/admin-server').AdminSessionStore | null) => void) | null = null;
+  let setTestSessionStore:
+    ((store: import('@sumistore/admin-server').AdminSessionStore | null) => void) | null = null;
 
   try {
     (process.env as Record<string, string | undefined>).NODE_ENV = 'test';
@@ -126,12 +127,12 @@ test('GET /api/admin/badges aggregates all 4 badge sources and handles partial/a
       });
 
     // 1. Unauthenticated -> 401
-    const unauthRes = await GET(makeReq(false), { params: { path: ['badges'] } });
+    const unauthRes = await GET(makeReq(false), { params: Promise.resolve({ path: ['badges'] }) });
     assert.equal(unauthRes.status, 401);
 
     // 2. All 4 ok -> 200 with full counts
     mode = 'ok';
-    const okRes = await GET(makeReq(true), { params: { path: ['badges'] } });
+    const okRes = await GET(makeReq(true), { params: Promise.resolve({ path: ['badges'] }) });
     assert.equal(okRes.status, 200);
     const okJson = await okRes.json();
     assert.deepEqual(okJson.data, {
@@ -143,7 +144,7 @@ test('GET /api/admin/badges aggregates all 4 badge sources and handles partial/a
 
     // 3. Partial 503 -> 200 with null only for failed subsystem
     mode = 'partial_503';
-    const partialRes = await GET(makeReq(true), { params: { path: ['badges'] } });
+    const partialRes = await GET(makeReq(true), { params: Promise.resolve({ path: ['badges'] }) });
     assert.equal(partialRes.status, 200);
     const partialJson = await partialRes.json();
     assert.deepEqual(partialJson.data, {
@@ -155,12 +156,12 @@ test('GET /api/admin/badges aggregates all 4 badge sources and handles partial/a
 
     // 4. All 503 -> 503
     mode = 'all_503';
-    const downRes = await GET(makeReq(true), { params: { path: ['badges'] } });
+    const downRes = await GET(makeReq(true), { params: Promise.resolve({ path: ['badges'] }) });
     assert.equal(downRes.status, 503);
 
     // 5. Upstream 401 -> 401
     mode = 'upstream_401';
-    const authErrRes = await GET(makeReq(true), { params: { path: ['badges'] } });
+    const authErrRes = await GET(makeReq(true), { params: Promise.resolve({ path: ['badges'] }) });
     assert.equal(authErrRes.status, 401);
   } finally {
     setTestSessionStore?.(null);
