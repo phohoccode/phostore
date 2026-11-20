@@ -33,4 +33,4 @@ Trạng thái `DELIVERED` chỉ được coi là xác thực khi payment PAID, p
 
 Phase4 chưa trả delivery content/download, customer payment QR, refund actions, order mutation hoặc fulfillment retry/manual review. Các phần đó thuộc Phase5+ và cần ownership/idempotency/CSRF hoặc customer session contract riêng.
 
-Commit triển khai: `pending` trước khi commit/push Phase4. Không thay đổi V1 source/deploy/schema/consumer, production Compose/nginx, migration hay shared package.
+Commit triển khai: `cf34726`. Không thay đổi V1 source/deploy/schema/consumer, production Compose/nginx, migration hay shared package.
