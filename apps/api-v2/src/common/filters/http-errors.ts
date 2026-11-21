@@ -52,6 +52,7 @@ export class FulfillmentV2Error extends HttpException {
     readonly safeCode:
       | 'FULFILLMENT_DISABLED'
       | 'SUPPLIER_CAPABILITY_UNAVAILABLE'
+      | 'SUPPLIER_FUNDING_UNAVAILABLE'
       | 'PURCHASE_REVIEW_REQUIRED'
       | 'PURCHASE_RETRY_REQUIRED'
       | 'EVIDENCE_INVALID_SIGNATURE'
@@ -66,6 +67,14 @@ export class FulfillmentV2Error extends HttpException {
           ? 400
           : 409,
     );
+  }
+}
+export class CustomerV2Error extends HttpException {
+  constructor(
+    readonly safeCode:
+      'REFUND_V1_OWNER_ACTIVE' | 'REFUND_NOT_ELIGIBLE' | 'PAYMENT_CAPTURE_NOT_VERIFIED',
+  ) {
+    super('Customer operation unavailable.', 503);
   }
 }
 export function errorEnvelope(status: number, requestId: string) {
@@ -89,20 +98,39 @@ export class AdminMutationError extends HttpException {
 }
 
 export function sendSafeError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
+  const legacyCode = error instanceof Error ? error.message : undefined;
+  let legacyStatus: number | undefined;
+  if (legacyCode) {
+    if (
+      /^(?:INVALID_|CUSTOMER_.*INVALID|TELEGRAM_SECRET_INVALID|PRODUCT_IMAGE_INVALID|BOT_CONTENT_INVALID)/.test(
+        legacyCode,
+      )
+    )
+      legacyStatus = 400;
+    else if (/(?:NOT_FOUND|_NOT_FOUND)$/.test(legacyCode)) legacyStatus = 404;
+    else if (/(?:FORBIDDEN|OWNER_REQUIRED|SECRET_INVALID)/.test(legacyCode)) legacyStatus = 403;
+    else if (/(?:DISABLED|UNAVAILABLE|CONFIGURATION|PROCESSING)/.test(legacyCode))
+      legacyStatus = 503;
+    else if (/(?:CONFLICT|STALE|BUSY|CAPABILITY)/.test(legacyCode)) legacyStatus = 409;
+  }
   const rawStatus =
     error instanceof HttpException
       ? error.getStatus()
       : error && typeof error === 'object' && 'statusCode' in error
         ? error.statusCode
-        : 500;
-  const status = typeof rawStatus === 'number' && errors[rawStatus] ? rawStatus : 500;
+        : (legacyStatus ?? 500);
+  const status =
+    typeof rawStatus === 'number' && errors[rawStatus] ? rawStatus : (legacyStatus ?? 500);
   const envelope = errorEnvelope(status, request.id);
+  if (legacyCode && status < 500 && /^[A-Z][A-Z0-9_]{2,96}$/.test(legacyCode))
+    envelope.error.code = legacyCode;
   if (
     error instanceof CatalogMutationError ||
     error instanceof AdminMutationError ||
     error instanceof CheckoutError ||
     error instanceof PaymentV2Error ||
-    error instanceof FulfillmentV2Error
+    error instanceof FulfillmentV2Error ||
+    error instanceof CustomerV2Error
   )
     envelope.error.code = error.safeCode;
   return reply.code(status).send(envelope);

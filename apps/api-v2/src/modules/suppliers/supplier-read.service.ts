@@ -139,4 +139,100 @@ export class SupplierReadService {
       };
     });
   }
+
+  health(id: string, subject: string) {
+    if (!supplierId.safeParse(id).success) throw new BadRequestException();
+    return this.database.read(async (reader) => {
+      await requireMembership(reader, subject);
+      const supplier = (
+        await reader.query<{ id: string; display_name: string; status: string }>(
+          'SELECT id,display_name,status FROM suppliers WHERE id=$1',
+          [id],
+        )
+      ).rows[0];
+      if (!supplier) throw new NotFoundException();
+      const latest = (
+        await reader.query<{ synced_at: Date | string | null }>(
+          `SELECT max(synced_at) AS synced_at FROM catalog_supplier_projection WHERE supplier_id=$1`,
+          [id],
+        )
+      ).rows[0];
+      const run = (
+        await reader.query<{
+          started_at: Date | string | null;
+          status: string;
+          error_code: string | null;
+        }>(
+          `SELECT started_at,status,error_code FROM catalog_sync_runs
+           WHERE supplier_id=$1 OR ($1='sumistore' AND supplier_id IS NULL)
+           ORDER BY started_at DESC LIMIT 1`,
+          [id],
+        )
+      ).rows[0];
+      const syncedAt = timestamp(latest?.synced_at ?? null);
+      const age = syncedAt ? Date.now() - Date.parse(syncedAt) : NaN;
+      const sales = await this.salesStatus(reader, id, supplier.status);
+      return {
+        supplierId: id,
+        displayName: supplier.display_name,
+        configured: true,
+        supplierStatus: supplier.status,
+        freshness:
+          !syncedAt || !Number.isFinite(age)
+            ? 'UNKNOWN'
+            : age >= 0 && age <= this.config.API_V2_STOCK_MAX_AGE_SECONDS * 1000
+              ? 'FRESH'
+              : 'STALE',
+        fetchedAt: syncedAt,
+        lastAttemptAt: timestamp(run?.started_at ?? null),
+        refreshAvailableAt: null,
+        errorCode: run?.status === 'FAILED' ? run.error_code : null,
+        sales,
+        operations: {
+          sync: false,
+          walletRefresh: false,
+          reason: 'V1_OWNER_ACTIVE',
+        },
+      };
+    });
+  }
+
+  private async salesStatus(reader: ReadExecutor, id: string, supplierStatus: string) {
+    if (id === 'canboso') {
+      const row = (
+        await reader.query<{ enabled: boolean }>(
+          'SELECT enabled FROM canboso_purchase_control WHERE singleton',
+        )
+      ).rows[0];
+      return {
+        supplierId: id,
+        enabled: row?.enabled === true,
+        supplierStatus,
+        runtimePurchaseEnabled: false,
+        requiresOwnerApproval: false,
+      };
+    }
+    if (id === 'vuavia') {
+      const row = (
+        await reader.query<{ enabled: boolean; currency_verified: boolean }>(
+          'SELECT enabled,currency_verified FROM vuavia_purchase_control WHERE singleton',
+        )
+      ).rows[0];
+      return {
+        supplierId: id,
+        enabled: row?.enabled === true && row?.currency_verified === true,
+        currencyVerified: row?.currency_verified === true,
+        supplierStatus,
+        runtimePurchaseEnabled: false,
+        requiresOwnerApproval: true,
+      };
+    }
+    return {
+      supplierId: id,
+      enabled: supplierStatus === 'ENABLED',
+      supplierStatus,
+      runtimePurchaseEnabled: false,
+      requiresOwnerApproval: false,
+    };
+  }
 }

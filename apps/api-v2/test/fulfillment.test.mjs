@@ -116,7 +116,12 @@ test('Phase 7 real PostgreSQL: paid gate, capability registry, dispatch fence, s
   await db.pool.query(
     await readFile(new URL('../sql/phase07-fulfillment.sql', import.meta.url), 'utf8'),
   );
+  await db.pool.query(
+    await readFile(new URL('../sql/phase09-supplier-funding.sql', import.meta.url), 'utf8'),
+  );
   const tables = [
+    'api_v2_supplier_funding_reservations',
+    'api_v2_delivery_retry_requests',
     'admin_users',
     'customers',
     'customer_identities',
@@ -272,6 +277,7 @@ test('Phase 7 real PostgreSQL: paid gate, capability registry, dispatch fence, s
     API_V2_PAYMENT_WEBHOOK_SECRET: 'v7-payment-fixture-signing-secret-never-live',
     API_V2_PAYOS_CLIENT_ID: 'v7-client',
     API_V2_FULFILLMENT_ENABLED: 'true',
+    API_V2_FULFILLMENT_SANDBOX_ENABLED: 'true',
     API_V2_FULFILLMENT_DATABASE_URL: url(fulfillment),
     API_V2_FULFILLMENT_EVIDENCE_SECRET: evidenceSecret,
     API_V2_FULFILLMENT_ENCRYPTION_KEY: key,
@@ -284,6 +290,7 @@ test('Phase 7 real PostgreSQL: paid gate, capability registry, dispatch fence, s
     { API_V2_FULFILLMENT_DATABASE_URL: url(payment) },
     { API_V2_FULFILLMENT_EVIDENCE_SECRET: config.API_V2_PAYMENT_WEBHOOK_SECRET },
     { API_V2_FULFILLMENT_LIVE_ENABLED: 'true' },
+    { APP_ENV: 'production' },
   ])
     assert.throws(() => parseApiV2Config({ ...config, ...overrides }), /API_V2_CONFIG_INVALID/);
   globalThis.fetch = async (target, init) => {
@@ -451,6 +458,51 @@ test('Phase 7 real PostgreSQL: paid gate, capability registry, dispatch fence, s
     ['encrypted-item-1', 'encrypted-item-2'],
   );
   assert(!encrypted.ciphertext.toString().includes('encrypted-item'));
+  const download = await req('GET', '/customer/purchases/' + purchase.id + '/download');
+  assert.equal(download.statusCode, 200, download.body);
+  assert.equal(download.headers['content-type'], 'application/zip');
+  assert.match(download.headers['content-disposition'], /delivery-/);
+  assert(download.rawPayload.length > 30);
+  const deliveryStatus = await req('GET', '/customer/purchases/' + purchase.id + '/delivery');
+  assert.equal(deliveryStatus.statusCode, 200, deliveryStatus.body);
+  assert.equal(deliveryStatus.json().data.access, 'AVAILABLE');
+  assert.match(deliveryStatus.json().data.download, /\/customer\/purchases\/.*\/download$/);
+  assert.equal(
+    (await req('GET', '/customer/purchases/' + purchase.id)).json().data.deliveryAvailable,
+    true,
+  );
+  subject = ownerSubject;
+  const retry = await req(
+    'POST',
+    '/admin/purchases/' + purchase.id + '/delivery-retry',
+    { channel: 'TELEGRAM' },
+    {
+      authorization: 'Bearer phase7-owner-fixture-token-01',
+    },
+  );
+  assert.equal(retry.statusCode, 202, retry.body);
+  assert.equal(retry.json().data.dispatchState, 'SANDBOX_SENT');
+  assert.equal(retry.json().data.telegramSent, true);
+  const retryAgain = await req(
+    'POST',
+    '/admin/purchases/' + purchase.id + '/delivery-retry',
+    { channel: 'TELEGRAM' },
+    {
+      authorization: 'Bearer phase7-owner-fixture-token-01',
+    },
+  );
+  assert.equal(retryAgain.statusCode, 202, retryAgain.body);
+  assert.equal(retryAgain.json().data.accepted, false);
+  assert.equal(
+    (
+      await db.pool.query(
+        'SELECT count(*)::int n FROM api_v2_delivery_retry_requests WHERE purchase_id=$1',
+        [purchase.id],
+      )
+    ).rows[0].n,
+    1,
+  );
+  subject = customerSubject;
   const badDecode = createDecipheriv('aes-256-gcm', Buffer.from(key, 'base64'), encrypted.nonce);
   badDecode.setAAD(
     Buffer.from(

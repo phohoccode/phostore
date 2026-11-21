@@ -39,6 +39,9 @@ const insertGrants = {
     'updated_by',
   ],
   discount_code_scopes: ['code_id', 'product_id', 'category_id'],
+  refund_requests: ['order_id', 'owner_telegram_snapshot', 'amount_vnd', 'currency'],
+  refund_request_events: ['refund_request_id', 'order_id', 'action', 'actor_subject', 'metadata'],
+  recovery_notifications: ['order_id', 'event', 'reason_code'],
 };
 const updateGrants = {
   store_products: [
@@ -67,6 +70,7 @@ const updateGrants = {
     'updated_by',
     'updated_at',
   ],
+  orders: ['order_resolution_state'],
 };
 
 /** Separate opt-in credential; no write grants to orders, suppliers, jobs or audit history. */

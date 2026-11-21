@@ -8,14 +8,14 @@
 
 ## Side-effect ownership
 
-| Side effect                              | Current owner                                     | V2 state                                                                     |
-| ---------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------- |
-| PayOS production webhook / payment order | V1 public `/webhooks/payos` + `packages/payments` | V2 evidence endpoint is isolated and disabled; never copy production webhook |
-| Payment link/QR                          | V1 payment engine                                 | V2 `CREATE_LINK` outbox is permanently `BLOCKED`                             |
-| Supplier POST/purchase                   | V1 worker + fulfillment adapters                  | V2 purchase intent/evidence only; no supplier transport                      |
-| Delivery/Telegram/ZIP                    | V1 worker/bot/fulfillment                         | V2 encrypted delivery record only; no decrypt/download                       |
-| Queue lease/scheduler                    | V1 worker                                         | V2 no scheduler/consumer                                                     |
-| V2 DB migrations                         | DBA/manual runbook                                | No app startup migration; V2 SQL is additive and not production-applied      |
+| Side effect                              | Current owner                                     | V2 state                                                                                                                              |
+| ---------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| PayOS production webhook / payment order | V1 public `/webhooks/payos` + `packages/payments` | V2 evidence endpoint is isolated and disabled; never copy production webhook                                                          |
+| Payment link/QR                          | V1 payment engine                                 | V2 `CREATE_LINK` outbox is permanently `BLOCKED`                                                                                      |
+| Supplier POST/purchase                   | V1 worker + fulfillment adapters                  | V2 purchase intent/evidence only; no supplier transport                                                                               |
+| Delivery/Telegram/ZIP                    | V1 worker/bot/fulfillment                         | V2 may decrypt its own sealed evidence for bounded customer ZIP; retry is blocked or sandbox-only; V1 artifact/Telegram remains owner |
+| Queue lease/scheduler                    | V1 worker                                         | V2 has isolated operational lease/job tables, but timer/consumer is disabled while owner is V1                                        |
+| V2 DB migrations                         | DBA/manual runbook                                | No app startup migration; V2 SQL is additive and not production-applied                                                               |
 
 ## Rules for a future handover
 

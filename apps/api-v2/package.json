@@ -24,7 +24,17 @@
     "@nestjs/common": "12.6.0",
     "@nestjs/core": "12.6.0",
     "@nestjs/platform-fastify": "12.6.0",
+    "grammy": "^1.38.4",
+    "qrcode": "1.5.4",
+    "@sumistore/catalog": "workspace:*",
+    "@sumistore/contracts": "workspace:*",
+    "@sumistore/config": "workspace:*",
+    "@sumistore/customer": "workspace:*",
     "@sumistore/database": "workspace:*",
+    "@sumistore/payments": "workspace:*",
+    "@sumistore/fulfillment": "workspace:*",
+    "@sumistore/security": "workspace:*",
+    "@sumistore/sumistore": "workspace:*",
     "fastify": "5.12.8",
     "pino": "9.14.0",
     "reflect-metadata": "0.2.2",
@@ -34,6 +44,7 @@
   "devDependencies": {
     "@types/node": "^22.10.7",
     "@types/pg": "^8.11.10",
-    "tsx": "^4.19.2"
+    "tsx": "^4.19.2",
+    "@types/qrcode": "1.5.6"
   }
 }

@@ -2,7 +2,7 @@
 
 ## Boundaries đã chốt
 
-`apps/api-v2` là NestJS modular monolith riêng dùng FastifyAdapter, process/port/logger/config/shutdown riêng. `apps/api` vẫn tồn tại nguyên vẹn. Phase1 khởi tạo HealthModule; Phase2 thêm CatalogReadModule và SupplierReadModule; Phase3 thêm Admin catalog/settings/discount; Phase4 thêm Orders read-only cho Admin/customer. Phase5 thêm checkout quote/intent riêng. Phase6 thêm payment state/webhook evidence; Phase7 thêm purchase intent/evidence và encrypted delivery. Live dispatch/worker chưa được mount.
+`apps/api-v2` là NestJS modular monolith riêng dùng FastifyAdapter, process/port/logger/config/shutdown riêng. `apps/api` vẫn tồn tại nguyên vẹn. Phase1 khởi tạo HealthModule; Phase2 thêm CatalogReadModule và SupplierReadModule; Phase3 thêm Admin catalog/settings/discount; Phase4 thêm Orders read-only cho Admin/customer. Phase5 thêm checkout quote/intent riêng. Phase6 thêm payment state/webhook evidence; Phase7 thêm purchase intent/evidence và encrypted delivery. Phase10 thêm operational worker foundation, nhưng worker mặc định tắt và không thể bật khi V1 còn là owner.
 
 ```text
 apps/api-v2/
@@ -34,7 +34,7 @@ apps/api-v2/
 
 - Global prefix cố định `api/v2`, không dùng controller versioning tạo URL khác.
 - Public GET health/ready và catalog chỉ trả DTO read-only đã allowlist. Admin supplier/wallet phải qua Supabase bearer verification và DB membership; Customer có order reads và quote/intent tách biệt, không thanh toán.
-- Non-GET/HEAD bị từ chối trước parsing/DB trừ method/path Admin được allowlist và cờ ghi riêng đã bật, POST quote, và POST tạo intent khi cờ checkout bật. Webhook V2 chỉ nhận khi payment flag bật; không có queue consumer/scheduler.
+- Non-GET/HEAD bị từ chối trước parsing/DB trừ method/path Admin được allowlist và cờ ghi riêng đã bật, POST quote, và POST tạo intent khi cờ checkout bật. Webhook V2 chỉ nhận khi payment flag bật. Worker không nằm trong HTTP request path; timer chỉ khởi động khi owner V2, DB runtime control xác nhận owner V2 và worker flag bật.
 - Admin dùng bearer được xác minh qua Supabase HTTPS và membership DB (`OWNER`/`ADMIN`, active), có allowlist UUID tùy chọn. OWNER mới ghi. Mutation từ chối cookie, Origin và mọi Sec-Fetch-Site; chưa có browser session/CSRF mutation hoặc CORS public cho Admin.
 - Request ID canonical UUID hoặc UUID tự sinh; log không ghi URL/query/body/headers/stack/error message thô.
 - Body limit64KiB; plugin rate-limit theo socket peer, không trust X-Forwarded-For. Rate limit per-process, đủ cho health-only app nội bộ; nhiều replica/business endpoints cần policy riêng.
@@ -55,6 +55,8 @@ Policy evidence SQL của V1 được biểu diễn riêng trong V2 để tránh
 Phase6 thêm pool payment riêng chỉ khi `API_V2_PAYMENT_ENABLED=true`. Role chỉ ghi allowlist trên các bảng `api_v2_payments`, `api_v2_payment_inbox`, reviews/outbox và audit. Không ghi V1 order/payment/queue. SDK PayOS xác minh `data` nguyên bản lấy từ raw bytes; event key và receipt hash dedupe trong inbox. Confirmation chỉ cập nhật state V2 và outbox BLOCKED. `API_V2_PAYMENT_LIVE_ENABLED=true` bị config từ chối cho tới khi có kế hoạch sở hữu merchant/product/stock và phê duyệt riêng.
 
 Phase7 thêm pool fulfillment riêng chỉ khi `API_V2_FULFILLMENT_ENABLED=true`. Purchase chỉ được reserve sau payment PAID đã có evidence V2; supplier registry không fallback, supplier thứ tư phải register capability. Dispatch token/fence không thuộc grants runtime nên không thể tự gửi POST; outbox luôn BLOCKED. Evidence relay có HMAC, event/payload/raw hashes, dispatch-token binding, terms/quantity/currency checks, provider reference dedupe và encrypted AES-GCM delivery sealed bằng customer/order AAD. `CONFIRMED`, `PENDING`, `FAILED`, `UNKNOWN` có state guards; unknown/conflict/review không retry POST. `API_V2_FULFILLMENT_LIVE_ENABLED=true` bị config từ chối.
+
+Phase10 thêm `api_v2_worker_leases`, `api_v2_worker_jobs`, dead-letter và reconciliation state. Worker dùng DB role riêng, fencing token cho lease/job claim, exponential backoff bounded và metrics đọc-only qua `/api/v2/admin/operations/worker/metrics`. Worker không đọc/ghi V1 `worker_jobs`, không gọi supplier/Telegram/PayOS và chuyển reconciliation chưa có provider lookup thành `REQUIRES_OWNER`/`BLOCKED`. `API_V2_WORKER_ENABLED=true` yêu cầu `API_V2_WORKER_OWNER=V2`, DSN riêng và DB singleton owner V2; với owner V1 cấu hình bị từ chối.
 
 SIGTERM/SIGINT -> Nest shutdown -> Fastify close -> đóng V2 pool. V1 không có reference hay dependency tới app V2.
 

@@ -9,8 +9,9 @@ import {
   Query,
   Req,
   UseGuards,
+  Res,
 } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AdminAuthGuard, AdminRequestIdentity } from '../../common/auth/admin-auth.js';
 import { CustomerAuthGuard, CustomerRequestIdentity } from '../../common/auth/customer-auth.js';
 import { ZodValidationPipe } from '../../common/pipes/validation.js';
@@ -19,6 +20,8 @@ import { idParam } from '../orders/order-read.model.js';
 import { FulfillmentV2Service } from './fulfillment.service.js';
 import { FulfillmentInboxService } from './fulfillment-inbox.service.js';
 import { fulfillmentRawBody } from '../payments/payment-http.js';
+import { FulfillmentDeliveryService } from './fulfillment-delivery.service.js';
+import { deliveryRetryBody } from './fulfillment.model.js';
 
 @Controller('internal/fulfillment')
 export class FulfillmentWebhookController {
@@ -41,7 +44,26 @@ export class CustomerFulfillmentController {
   constructor(
     @Inject(FulfillmentV2Service) private readonly service: FulfillmentV2Service,
     @Inject(CustomerRequestIdentity) private readonly identity: CustomerRequestIdentity,
+    @Inject(FulfillmentDeliveryService) private readonly delivery: FulfillmentDeliveryService,
   ) {}
+  @Get('purchases/:id/download')
+  async download(
+    @Param(new ZodValidationPipe(idParam)) p: { id: string },
+    @Req() req: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    return this.delivery.download(p.id, this.identity.subject(req), reply);
+  }
+  @Get('purchases/:id/delivery')
+  async deliveryStatus(
+    @Param(new ZodValidationPipe(idParam)) p: { id: string },
+    @Req() req: FastifyRequest,
+  ) {
+    return {
+      data: await this.service.deliveryStatus(p.id, this.identity.subject(req)),
+      requestId: req.id,
+    };
+  }
   @Post('payments/:id/purchase')
   @HttpCode(202)
   async reserve(
@@ -73,7 +95,20 @@ export class AdminFulfillmentController {
     @Inject(FulfillmentV2Service) private readonly service: FulfillmentV2Service,
     @Inject(FulfillmentInboxService) private readonly inbox: FulfillmentInboxService,
     @Inject(AdminRequestIdentity) private readonly identity: AdminRequestIdentity,
+    @Inject(FulfillmentDeliveryService) private readonly delivery: FulfillmentDeliveryService,
   ) {}
+  @Post(':id/delivery-retry')
+  @HttpCode(202)
+  async retry(
+    @Param(new ZodValidationPipe(idParam)) p: { id: string },
+    @Body(new ZodValidationPipe(deliveryRetryBody)) body: { channel: 'WEBSITE' | 'TELEGRAM' },
+    @Req() req: FastifyRequest,
+  ) {
+    return {
+      data: await this.delivery.retry(p.id, this.identity.subject(req), body.channel),
+      requestId: req.id,
+    };
+  }
   @Get(':id')
   async detail(
     @Param(new ZodValidationPipe(idParam)) p: { id: string },

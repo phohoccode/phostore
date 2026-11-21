@@ -76,6 +76,7 @@ test('Phase 4 real DB ownership, Admin role, pagination, status and delivery red
     'purchase_events',
     'reconciliation_cases',
     'audit_logs',
+    'refund_requests',
   ];
   for (const table of tables) {
     await db.pool.query(`GRANT SELECT ON ${table} TO ${role}`);
@@ -249,6 +250,19 @@ test('Phase 4 real DB ownership, Admin role, pagination, status and delivery red
   assert.equal(response.statusCode, 200);
   assert.equal(response.json().data.publicCode, 'V4-OWNED');
   assert.equal(response.json().data.timeline.length, 2);
+  response = await customerRequest('/orders/' + order + '/delivery');
+  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(response.json().data.publicCode, 'V4-OWNED');
+  assert.equal(response.json().data.access, 'UNAVAILABLE');
+  assert.equal(response.json().data.download, null);
+  response = await app.inject({
+    method: 'POST',
+    url: '/api/v2/customer/orders/' + order + '/refund',
+    headers: { ...headers, 'content-type': 'application/json' },
+    payload: '{}',
+  });
+  assert.equal(response.statusCode, 503, response.body);
+  assert.equal(response.json().error.code, 'REFUND_V1_OWNER_ACTIVE');
   assert.equal((await customerRequest('/orders/' + otherOrder)).statusCode, 404);
   assert.equal((await customerRequest('/orders/' + randomUUID())).statusCode, 404);
   assert.equal((await customerRequest('/orders?limit=51')).statusCode, 400);
@@ -394,7 +408,7 @@ test('Admin CRUD opt-in cannot enable order writes or downloads', async (t) => {
   assert.equal(
     (await app.inject({ url: `/api/v2/customer/orders/${randomUUID()}/delivery`, headers }))
       .statusCode,
-    404,
+    503,
   );
   assert.equal((await app.inject({ url: '/api/v2/checkout' })).statusCode, 404);
 });

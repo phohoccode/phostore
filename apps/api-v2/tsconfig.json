@@ -8,5 +8,16 @@
     "emitDecoratorMetadata": true
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../../packages/config" }, { "path": "../../packages/database" }]
+  "exclude": ["src/**/*.test.ts"],
+  "references": [
+    { "path": "../../packages/config" },
+    { "path": "../../packages/database" },
+    { "path": "../../packages/catalog" },
+    { "path": "../../packages/payments" },
+    { "path": "../../packages/customer" },
+    { "path": "../../packages/contracts" },
+    { "path": "../../packages/fulfillment" },
+    { "path": "../../packages/security" },
+    { "path": "../../packages/sumistore" }
+  ]
 }

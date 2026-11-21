@@ -47,6 +47,17 @@ export class CustomerOrderReadController {
       requestId: request.id,
     };
   }
+  @Get(':id/delivery')
+  async delivery(
+    @Param(new ZodValidationPipe(idParam)) params: { id: string },
+    @Query(new ZodValidationPipe(emptyQuery)) _query: unknown,
+    @Req() request: FastifyRequest,
+  ) {
+    return {
+      data: await this.orders.delivery(params.id, this.identity.subject(request)),
+      requestId: request.id,
+    };
+  }
   @Get(':id')
   async detail(
     @Param(new ZodValidationPipe(idParam)) params: { id: string },

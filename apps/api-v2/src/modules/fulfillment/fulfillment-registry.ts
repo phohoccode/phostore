@@ -17,7 +17,11 @@ export class PurchaseCapabilities {
       livePost: false as const,
       automaticPostRetry: false as const,
       providerIdempotency: 'UNVERIFIED' as const,
+      providerLookup: 'UNVERIFIED' as const,
     };
+  }
+  ids() {
+    return [...this.suppliers].sort();
   }
 }
 @Injectable()

@@ -12,6 +12,13 @@ import { FulfillmentV2Error } from '../filters/http-errors.js';
 import type { ReadExecutor } from './database.service.js';
 
 export const fulfillmentInsertGrants = {
+  api_v2_delivery_retry_requests: ['purchase_id', 'channel', 'requested_by', 'dedupe_key'],
+  api_v2_supplier_funding_reservations: [
+    'purchase_id',
+    'supplier_id',
+    'amount_vnd',
+    'balance_checked_at',
+  ],
   api_v2_supplier_purchases: [
     'id',
     'payment_id',
@@ -59,6 +66,8 @@ export const fulfillmentInsertGrants = {
   audit_logs: ['actor_subject', 'action', 'aggregate_type', 'aggregate_id', 'metadata'],
 };
 export const fulfillmentUpdateGrants = {
+  api_v2_delivery_retry_requests: ['dispatch_state', 'notification_hash', 'notified_at'],
+  api_v2_supplier_funding_reservations: ['state', 'updated_at'],
   api_v2_supplier_purchases: [
     'state',
     'needs_review',

@@ -8,6 +8,14 @@ import { emptyQuery } from './catalog-read.model.js';
 export class CatalogReadController {
   constructor(@Inject(CatalogReadService) private readonly catalog: CatalogReadService) {}
 
+  @Get('home')
+  async home(
+    @Req() request: FastifyRequest,
+    @Query(new ZodValidationPipe(emptyQuery)) _query: unknown,
+  ) {
+    return { data: await this.catalog.home(), requestId: request.id };
+  }
+
   @Get('categories')
   async categories(
     @Req() request: FastifyRequest,

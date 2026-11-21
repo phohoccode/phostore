@@ -24,6 +24,11 @@ const draftPatchPath =
   /^\/api\/v2\/admin\/catalog\/products\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const promotionPath =
   /^\/api\/v2\/admin\/discount-codes\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const customerRefundPath =
+  /^\/api\/v2\/customer\/orders\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/refund$/i;
+const deliveryRetryPath = /^\/api\/v2\/admin\/purchases\/[0-9a-f-]{36}\/delivery-retry$/i;
+const legacyPaymentWebhookPath = /^\/api\/v2\/webhooks\/payos$/i;
+const legacyTelegramWebhookPath = /^\/api\/v2\/webhooks\/telegram$/i;
 
 /** Importing this module does not start a listener, connect a DB or load V1 runtimes. */
 export async function createApiV2(
@@ -64,8 +69,25 @@ export async function createApiV2(
     const checkoutWrite =
       request.method === 'POST' &&
       (path === '/api/v2/customer/checkout/quote' ||
-        (config.API_V2_CHECKOUT_ENABLED && path === '/api/v2/customer/checkout'));
+        ((config.API_V2_CHECKOUT_ENABLED || config.API_V2_LEGACY_LOGIC_ENABLED) &&
+          path === '/api/v2/customer/checkout'));
     const paymentWebhook = request.method === 'POST' && path === paymentWebhookPath;
+    const legacyPaymentWebhook =
+      config.API_V2_LEGACY_LOGIC_ENABLED &&
+      request.method === 'POST' &&
+      legacyPaymentWebhookPath.test(path);
+    const legacyTelegramWebhook =
+      config.API_V2_LEGACY_LOGIC_ENABLED &&
+      request.method === 'POST' &&
+      legacyTelegramWebhookPath.test(path);
+    const legacyAdminWrite =
+      config.API_V2_LEGACY_LOGIC_ENABLED &&
+      path.startsWith('/api/v2/admin/') &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method);
+    const legacyCustomerDownload =
+      config.API_V2_LEGACY_LOGIC_ENABLED &&
+      request.method === 'POST' &&
+      /^\/api\/v2\/customer\/orders\/[A-Za-z0-9_-]{1,128}\/download$/i.test(path);
     const fulfillmentWebhook = request.method === 'POST' && fulfillmentWebhookPath.test(path);
     const fulfillmentWrite =
       config.API_V2_FULFILLMENT_ENABLED &&
@@ -73,6 +95,8 @@ export async function createApiV2(
       fulfillmentWritePath.test(path);
     const paymentWrite =
       config.API_V2_PAYMENT_ENABLED && request.method === 'POST' && paymentWritePath.test(path);
+    const customerRefundWrite = request.method === 'POST' && customerRefundPath.test(path);
+    const deliveryRetryWrite = request.method === 'POST' && deliveryRetryPath.test(path);
     if (paymentWebhook && !config.API_V2_PAYMENT_ENABLED)
       return reply.code(503).send(errorEnvelope(503, request.id));
     if (fulfillmentWebhook && !config.API_V2_FULFILLMENT_ENABLED)
@@ -81,9 +105,15 @@ export async function createApiV2(
       request.url.split('?')[0]?.startsWith('/api/v2') &&
       !['GET', 'HEAD'].includes(request.method) &&
       !adminWrite &&
+      !legacyAdminWrite &&
       !checkoutWrite &&
+      !customerRefundWrite &&
+      !deliveryRetryWrite &&
       !paymentWrite &&
       !paymentWebhook &&
+      !legacyPaymentWebhook &&
+      !legacyTelegramWebhook &&
+      !legacyCustomerDownload &&
       !fulfillmentWrite &&
       !fulfillmentWebhook
     )
@@ -92,9 +122,15 @@ export async function createApiV2(
     if (length > 65_536) return reply.code(413).send(errorEnvelope(413, request.id));
     if (
       adminWrite ||
+      legacyAdminWrite ||
       checkoutWrite ||
+      customerRefundWrite ||
+      deliveryRetryWrite ||
       paymentWrite ||
       paymentWebhook ||
+      legacyPaymentWebhook ||
+      legacyTelegramWebhook ||
+      legacyCustomerDownload ||
       fulfillmentWrite ||
       fulfillmentWebhook
     ) {
@@ -109,14 +145,20 @@ export async function createApiV2(
         return reply.code(400).send(errorEnvelope(400, request.id));
       if (
         !paymentWebhook &&
+        !legacyPaymentWebhook &&
+        !legacyTelegramWebhook &&
+        !legacyCustomerDownload &&
         !fulfillmentWebhook &&
         !/^Bearer [A-Za-z0-9._~-]{20,8192}$/.test(request.headers.authorization ?? '')
       )
         return reply.code(401).send(errorEnvelope(401, request.id));
       if (
-        !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(
-          request.headers['content-type'] ?? '',
-        ) ||
+        (!legacyPaymentWebhook &&
+          !legacyTelegramWebhook &&
+          !legacyCustomerDownload &&
+          !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(
+            request.headers['content-type'] ?? '',
+          )) ||
         request.headers['content-encoding']
       )
         return reply.code(415).send(errorEnvelope(415, request.id));
@@ -125,6 +167,11 @@ export async function createApiV2(
     if (length > 0 || request.headers['transfer-encoding'])
       return reply.code(400).send(errorEnvelope(400, request.id));
   });
+  server.addContentTypeParser(
+    ['image/jpeg', 'image/png', 'image/webp', 'application/octet-stream'],
+    { parseAs: 'buffer', bodyLimit: 8 * 1024 * 1024 },
+    (_request, body, done) => done(null, body),
+  );
   registerPaymentRawBody(server);
   server.addHook('onResponse', async (request, reply) => {
     logger.info({

@@ -10,6 +10,7 @@ const category = z
 export const productQuery = z
   .object({
     q: z.string().trim().max(100).default(''),
+    search: z.string().trim().max(100).optional(),
     category: category.optional(),
     availability: z.enum(['AVAILABLE', 'OUT_OF_STOCK', 'UNKNOWN']).optional(),
     page: z.coerce.number().int().min(1).max(100000).default(1),

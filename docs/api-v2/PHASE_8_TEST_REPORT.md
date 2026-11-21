@@ -19,6 +19,7 @@ Environment: local PostgreSQL isolated schemas/roles, Node 22 workspace, Docker 
 - Parity audit: route/controller and owner inventory completed; rows are PASS/PARTIAL/MISSING/INTENTIONAL_DIFFERENCE. No 100% parity claim.
 - Security: unauthenticated/forbidden/IDOR/oversize/malformed/signature mismatch/secret redaction covered by V2 tests.
 - Concurrency: checkout idempotency, duplicate webhook/evidence, duplicate purchase intent and delivery dedupe covered by Phase5–7 tests.
+- Fulfillment delivery: customer ownership, AES-GCM decrypt with AAD, bounded STORE ZIP, ZIP CRC header, delivery status, Owner-only retry dedupe and deterministic sandbox Telegram path covered by `fulfillment.test.mjs`.
 - Fault injection: DB constraint/audit/outbox failures roll back state; evidence remains pending for reconciliation; unknown supplier/payment outcomes never auto-POST.
 - Performance: no production load test. Existing V1 performance/telemetry tests are not a V2 parity claim; status is **NOT_RUN** for comparative V1/V2 benchmark.
 - Browser Network/UI: **NOT_RUN** in Phase8; no UI/BFF consumer was changed or cut over.

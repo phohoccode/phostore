@@ -4,6 +4,9 @@ import { FulfillmentV2Error } from '../../common/filters/http-errors.js';
 import { timestamp } from '../catalog/catalog-read.model.js';
 
 export const empty = z.object({}).strict();
+export const deliveryRetryBody = z
+  .object({ channel: z.enum(['WEBSITE', 'TELEGRAM']).default('WEBSITE') })
+  .strict();
 export const bindingSchema = z
   .object({
     supplierId: z.string().regex(/^[a-z][a-z0-9_-]{1,63}$/),
@@ -50,7 +53,7 @@ export type PurchaseRow = {
   created_at: Date;
   updated_at: Date;
 };
-export function dto(p: PurchaseRow) {
+export function dto(p: PurchaseRow, deliveryAvailable = false) {
   return {
     id: p.id,
     paymentId: p.payment_id,
@@ -60,7 +63,7 @@ export function dto(p: PurchaseRow) {
     quantity: p.quantity,
     needsReview: p.needs_review,
     dispatchEnabled: false,
-    deliveryAvailable: false,
+    deliveryAvailable,
     createdAt: timestamp(p.created_at),
     updatedAt: timestamp(p.updated_at),
   };

@@ -12,6 +12,13 @@ export class SupplierReadController {
     @Inject(SupplierReadService) private readonly suppliers: SupplierReadService,
     @Inject(AdminRequestIdentity) private readonly auth: AdminRequestIdentity,
   ) {}
+  @Get(':supplierId/health')
+  async health(@Param() params: { supplierId: string }, @Req() request: FastifyRequest) {
+    return {
+      data: await this.suppliers.health(params.supplierId, this.auth.subject(request)),
+      requestId: request.id,
+    };
+  }
   @Get()
   async list(@Query() query: unknown, @Req() request: FastifyRequest) {
     return {

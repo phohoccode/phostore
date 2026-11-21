@@ -12,6 +12,8 @@ import {
 import { audit, outbox, empty, gate, type PurchaseRow } from './fulfillment.model.js';
 import { requirePaid } from './fulfillment-eligibility.js';
 import { FulfillmentCapabilities } from './fulfillment-registry.js';
+import { API_V2_CONFIG, type ApiV2Config } from '../../common/config/config.js';
+import { settleFunding } from './supplier-funding.js';
 type InboxRow = {
   event_key: string;
   purchase_id: string;
@@ -38,6 +40,7 @@ export class FulfillmentInboxService {
     private readonly writer: FulfillmentWriteDatabaseService,
     @Inject(FulfillmentEvidenceVerifier) private readonly verifier: FulfillmentEvidenceVerifier,
     @Inject(FulfillmentCapabilities) private readonly capabilities: FulfillmentCapabilities,
+    @Inject(API_V2_CONFIG) private readonly config: ApiV2Config,
   ) {}
   async ingest(
     raw: Buffer | undefined,
@@ -220,6 +223,7 @@ export class FulfillmentInboxService {
           ],
         );
         await outbox(db, p.id, 'FULFILLMENT_CONFIRMED');
+        if (this.config.API_V2_FUNDING_GATE_ENABLED) await settleFunding(db, p.id);
       } else if (outcome === 'FAILED') await outbox(db, p.id, 'RECONCILE_REQUIRED', eventKey);
     }
     await audit(db, p.id, 'API_V2_PURCHASE_' + outcome);

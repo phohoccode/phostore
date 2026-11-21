@@ -339,6 +339,37 @@ test('real DB catalog, stock parity, Admin membership and VND wallet snapshots',
     assert.doesNotMatch(response.body, /PRIVATE|USD|USDT|secret|money|token/);
     assert.equal(response.headers['cache-control'], 'no-store');
   }
+  response = await app.inject({ url: '/api/v2/admin/session', headers });
+  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(response.json().data.subject, subject);
+  assert.equal(response.json().data.role, 'ADMIN');
+  assert.equal(response.json().data.capabilities.auditRead, true);
+  response = await admin('/audit?limit=5');
+  assert.equal(response.statusCode, 200, response.body);
+  assert(Array.isArray(response.json().data.items));
+  assert.equal(response.json().data.limit, 5);
+  response = await admin('/suppliers/canboso/health');
+  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(response.json().data.supplierId, 'canboso');
+  assert.equal(response.json().data.operations.sync, false);
+  assert.equal(response.json().data.operations.reason, 'V1_OWNER_ACTIVE');
+  response = await admin('/catalog/products/operational?search=Approved');
+  assert.equal(response.statusCode, 200, response.body);
+  assert(response.json().data.items.length >= 1);
+  assert.equal(typeof response.json().data.items[0].supplierCostVnd, 'number');
+  assert.equal(typeof response.json().data.items[0].websiteImageUrl, 'object');
+  response = await admin('/catalog/products/stats?search=Approved');
+  assert.equal(response.statusCode, 200, response.body);
+  assert.equal(typeof response.json().data.total, 'number');
+  response = await admin('/catalog/categories');
+  assert.equal(response.statusCode, 200, response.body);
+  assert(Array.isArray(response.json().data));
+  response = await admin('/catalog/health');
+  assert.equal(response.statusCode, 200, response.body);
+  assert('supplierHealth' in response.json().data);
+  response = await admin('/catalog/sync-runs');
+  assert.equal(response.statusCode, 200, response.body);
+  assert(Array.isArray(response.json().data));
   await db.pool.query(
     `UPDATE supplier_read_state SET data='{"money":{"currency":"USD","amount":"10"}}' WHERE supplier_id='vuavia'`,
   );

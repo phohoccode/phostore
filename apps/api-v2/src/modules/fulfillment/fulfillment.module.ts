@@ -5,6 +5,7 @@ import { FulfillmentV2Service } from './fulfillment.service.js';
 import { FulfillmentEvidenceVerifier } from './fulfillment-verifier.js';
 import { FulfillmentInboxService } from './fulfillment-inbox.service.js';
 import { FulfillmentCapabilities } from './fulfillment-registry.js';
+import { FulfillmentDeliveryService } from './fulfillment-delivery.service.js';
 import {
   FulfillmentWebhookController,
   CustomerFulfillmentController,
@@ -17,6 +18,7 @@ import {
     FulfillmentEvidenceVerifier,
     FulfillmentInboxService,
     FulfillmentCapabilities,
+    FulfillmentDeliveryService,
   ],
   controllers: [
     FulfillmentWebhookController,

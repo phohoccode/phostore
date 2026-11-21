@@ -23,6 +23,7 @@ import {
 } from './fulfillment.model.js';
 import { FulfillmentCapabilities } from './fulfillment-registry.js';
 import { requirePaid } from './fulfillment-eligibility.js';
+import { assertFunding, reserveFunding } from './supplier-funding.js';
 
 @Injectable()
 export class FulfillmentV2Service {
@@ -75,6 +76,12 @@ export class FulfillmentV2Service {
       await gate(db, binding.supplierId);
       const cost = binding.costPriceVnd * intent.quantity;
       if (!Number.isSafeInteger(cost)) throw new FulfillmentV2Error('PURCHASE_REVIEW_REQUIRED');
+      const balanceCheckedAt = this.config.API_V2_FUNDING_GATE_ENABLED
+        ? await assertFunding(db, binding.supplierId, cost, {
+            maxAgeSeconds: this.config.API_V2_STOCK_MAX_AGE_SECONDS,
+            bufferVnd: this.config.API_V2_FUNDING_BUFFER_VND,
+          })
+        : null;
       const product = (
         await db.query<CheckoutProduct>(checkoutProductSql, [
           intent.store_product_id,
@@ -110,6 +117,8 @@ export class FulfillmentV2Service {
           ],
         )
       ).rows[0]!;
+      if (balanceCheckedAt)
+        await reserveFunding(db, row.id, binding.supplierId, cost, balanceCheckedAt);
       await outbox(db, id, 'DISPATCH');
       await audit(db, id, 'API_V2_PURCHASE_RESERVED', subject);
       return dto(row);
@@ -126,7 +135,42 @@ export class FulfillmentV2Service {
         )
       ).rows[0];
       if (!row) throw new NotFoundException();
-      return dto(row);
+      const delivery = await db.query(
+        `SELECT 1 FROM api_v2_delivery_records WHERE purchase_id=$1 AND state='SEALED'`,
+        [id],
+      );
+      return dto(row, row.state === 'CONFIRMED' && !row.needs_review && delivery.rows.length > 0);
+    });
+  }
+
+  deliveryStatus(id: string, subject: string) {
+    return this.reader.read(async (db) => {
+      const owner = await customerId(db, subject);
+      const row = (
+        await db.query<PurchaseRow & { has_delivery: boolean }>(
+          `SELECT p.*, EXISTS(
+             SELECT 1 FROM api_v2_delivery_records d
+             WHERE d.purchase_id=p.id AND d.state='SEALED'
+           ) AS has_delivery
+           FROM api_v2_supplier_purchases p
+           WHERE p.id=$1 AND p.customer_id=$2`,
+          [id, owner],
+        )
+      ).rows[0];
+      if (!row) throw new NotFoundException();
+      const available = row.state === 'CONFIRMED' && !row.needs_review && row.has_delivery;
+      const access = available
+        ? 'AVAILABLE'
+        : row.needs_review || ['FAILED', 'REVIEW'].includes(row.state)
+          ? 'REVIEW'
+          : 'PROCESSING';
+      return {
+        purchaseId: row.id,
+        state: row.state,
+        access,
+        deliveryFormat: available ? 'ZIP_V2_SANDBOX' : null,
+        download: available ? `/api/v2/customer/purchases/${row.id}/download` : null,
+      };
     });
   }
 }

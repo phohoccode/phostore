@@ -229,15 +229,45 @@ importers:
       '@payos/node':
         specifier: 2.0.5
         version: 2.0.5
+      '@sumistore/catalog':
+        specifier: workspace:*
+        version: link:../../packages/catalog
+      '@sumistore/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@sumistore/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@sumistore/customer':
+        specifier: workspace:*
+        version: link:../../packages/customer
       '@sumistore/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@sumistore/fulfillment':
+        specifier: workspace:*
+        version: link:../../packages/fulfillment
+      '@sumistore/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
+      '@sumistore/security':
+        specifier: workspace:*
+        version: link:../../packages/security
+      '@sumistore/sumistore':
+        specifier: workspace:*
+        version: link:../../packages/sumistore
       fastify:
         specifier: 5.12.8
         version: 5.12.8
+      grammy:
+        specifier: ^1.38.4
+        version: 1.46.0
       pino:
         specifier: 9.14.0
         version: 9.14.0
+      qrcode:
+        specifier: 1.5.4
+        version: 1.5.4
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -254,6 +284,9 @@ importers:
       '@types/pg':
         specifier: ^8.11.10
         version: 8.23.1
+      '@types/qrcode':
+        specifier: 1.5.6
+        version: 1.5.6
       tsx:
         specifier: ^4.19.2
         version: 4.23.15
