@@ -1,4 +1,7 @@
 (process.env as Record<string, string | undefined>).NODE_ENV = 'test';
+if (typeof (globalThis as unknown as { self?: unknown }).self === 'undefined') {
+  (globalThis as unknown as { self: unknown }).self = globalThis;
+}
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +14,9 @@ import { AnnouncementPreviewDialog } from '../components/announcements/announcem
 import { AdminDialog, AdminConfirmDialog } from '../components/AdminDialog';
 import { MarkdownContent } from '../components/MarkdownContent';
 import { AnnouncementsListSkeleton } from '../components/announcements/announcements-skeleton';
+import { AnnouncementInboxRow } from '../components/announcements/announcement-inbox-row';
+import { AnnouncementDetailDrawer } from '../components/announcements/announcement-detail-drawer';
+import type { AnnouncementDto } from '@sumistore/contracts';
 
 test('AnnouncementPreviewDialog renders device controls and placement tabs', () => {
   let renderer!: ReactTestRenderer;
@@ -227,3 +233,97 @@ test('AnnouncementsListSkeleton renders pulsing rows with accessibility labels',
   assert.equal(container.props['aria-label'], 'Đang tải danh sách thông báo');
   assert.ok(container.props.className.includes('animate-pulse'));
 });
+
+test('AnnouncementInboxRow renders row with category, title, preview and unread indicator', () => {
+  const dummyItem: AnnouncementDto = {
+    id: 'ann-1',
+    title: 'Ra mắt Ví PhoStore',
+    body: '## NẠP TIỀN 24/7\nNạp tiền nhanh chóng qua VietQR **payOS** và thanh toán số dư ví tức thời.',
+    kind: 'PROMOTION',
+    placements: ['CENTER'],
+    priority: 10,
+    startsAt: '2026-11-22T00:00:00Z',
+    endsAt: null,
+    ctaLabel: 'Nạp ngay',
+    ctaUrl: '/account/wallet',
+    revision: 1,
+    createdAt: '2026-11-22T00:00:00Z',
+    publishedAt: '2026-11-22T00:00:00Z',
+  };
+
+  let clicked = false;
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(
+      React.createElement(AnnouncementInboxRow, {
+        item: dummyItem,
+        isRead: false,
+        onClick: () => {
+          clicked = true;
+        },
+      }),
+    );
+  });
+
+  const jsonStr = JSON.stringify(renderer.toJSON());
+  assert.ok(jsonStr.includes('Ra mắt Ví PhoStore'));
+  assert.ok(jsonStr.includes('Ưu đãi'));
+  assert.ok(jsonStr.includes('NẠP TIỀN 24/7'));
+  assert.ok(jsonStr.includes('payOS'));
+  // Ensure markdown hashes are stripped in preview
+  assert.ok(!jsonStr.includes('## NẠP TIỀN'));
+  // Ensure double asterisks are stripped in preview
+  assert.ok(!jsonStr.includes('**payOS**'));
+  assert.ok(jsonStr.includes('Chưa xem'));
+
+  const root = renderer.root;
+  const button = root.findByProps({ role: 'button' });
+  assert.ok(button);
+  act(() => {
+    button.props.onClick();
+  });
+  assert.equal(clicked, true);
+});
+
+test('AnnouncementDetailDrawer renders full markdown content and CTA button when open', () => {
+  const dummyItem: AnnouncementDto = {
+    id: 'ann-2',
+    title: 'Thông báo nâng cấp hạ tầng',
+    body: '### Chi tiết nâng cấp\nHệ thống sẽ tối ưu hóa tốc độ tải trang và đối soát ví.\n\n- Tốc độ tăng 50%\n- Độ tin cậy 99.9%',
+    kind: 'INFO',
+    placements: ['CENTER'],
+    priority: 5,
+    startsAt: '2026-11-22T00:00:00Z',
+    endsAt: null,
+    ctaLabel: 'Xem chi tiết',
+    ctaUrl: 'https://phostore.shop/blog/upgrade',
+    revision: 1,
+    createdAt: '2026-11-22T00:00:00Z',
+    publishedAt: '2026-11-22T00:00:00Z',
+  };
+
+  let markReadId = '';
+  let renderer!: ReactTestRenderer;
+  act(() => {
+    renderer = create(
+      React.createElement(AnnouncementDetailDrawer, {
+        announcement: dummyItem,
+        isOpen: true,
+        onClose: () => {},
+        isRead: false,
+        onMarkRead: (id) => {
+          markReadId = id;
+        },
+      }),
+    );
+  });
+
+  const jsonStr = JSON.stringify(renderer.toJSON());
+  assert.ok(jsonStr.includes('Thông báo nâng cấp hạ tầng'));
+  assert.ok(jsonStr.includes('Thông tin'));
+  assert.ok(jsonStr.includes('Chi tiết nâng cấp'));
+  assert.ok(jsonStr.includes('Tốc độ tăng 50%'));
+  assert.ok(jsonStr.includes('Xem chi tiết'));
+  assert.equal(markReadId, 'ann-2');
+});
+
