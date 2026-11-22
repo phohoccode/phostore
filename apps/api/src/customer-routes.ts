@@ -4,6 +4,7 @@ import { attachmentDisposition } from '@sumistore/fulfillment/zip-delivery';
 import { PaymentError } from '@sumistore/payments';
 import { CustomerDashboardError, type CustomerDashboard } from './customer-dashboard.js';
 import type { ApiOptions } from './server.js';
+import { RateLimitRejection, sendRateLimit } from './rate-limit-service.js';
 export function registerCustomerRoutes(
   app: FastifyInstance,
   options: ApiOptions,
@@ -111,16 +112,19 @@ export function registerCustomerRoutes(
           return reply
             .code(422)
             .send({ error: { code: 'INVALID_TOPUP_REQUEST' }, requestId: request.id });
+        const admission = options.rateLimit?.admission('wallet-topup-create', request.customerIdentity!.customerId);
         try {
           return {
             data: await options.payments.createWalletTopup(
               request.customerIdentity!.customerId,
               parsed.data.amountVnd,
               parsed.data.idempotencyKey,
+              ...(admission ? [admission] as const : []),
             ),
             requestId: request.id,
           };
         } catch (error) {
+          if (error instanceof RateLimitRejection) return sendRateLimit(request, reply, error.limit);
           if (error instanceof PaymentError)
             return reply
               .code(error.statusCode)

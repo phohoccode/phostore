@@ -42,6 +42,7 @@ export async function checkout(
   rawPurchaseInputs?: PurchaseInputs,
   discountCode?: string,
   paymentMethod: 'PAYOS_QR' | 'WALLET' = 'PAYOS_QR',
+  admitNewAttempt?: () => Promise<void>,
 ): Promise<PaymentView> {
   repo.allow(user);
   if (
@@ -255,6 +256,8 @@ export async function checkout(
       if (setting?.value?.enabled ?? repo.options.salesMaintenance ?? false)
         throw new PaymentError('SALES_MAINTENANCE', 503);
     }
+    // Preserve replays and active QR reuse after the customer's new-attempt quota is exhausted.
+    if (admitNewAttempt) await admitNewAttempt();
     const snapshot = await new CustomerRepository(c, repo.options.customer).checkoutSnapshot(
       productToken,
     );

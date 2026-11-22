@@ -20,6 +20,7 @@ import { OrderResolutionService } from './order-resolution.js';
 import { createCustomerVerifier } from './customer-auth.js';
 import { AnnouncementService } from './announcements.js';
 import { DiscountService } from '@sumistore/payments';
+import { parseRateLimitConfig, RateLimitService } from './rate-limit-service.js';
 
 loadEnvFile();
 const env = parseEnv();
@@ -99,6 +100,7 @@ const paymentRuntime = catalog
 const payments = paymentRuntime?.engine;
 const cache = new CacheService({
   enabled: env.REDIS_CACHE_ENABLED,
+  rateLimitEnabled: env.RATE_LIMIT_ENABLED,
   url: env.REDIS_URL,
   environment: env.APP_ENV,
   context: JSON.stringify([env.NODE_ENV, env.SUPABASE_URL]),
@@ -107,6 +109,21 @@ const cache = new CacheService({
     info: (fields, message) => console.info(JSON.stringify({ service: 'api', ...fields }), message),
   },
 });
+const rateLimit = new RateLimitService(
+  cache,
+  parseRateLimitConfig({
+    enabled: env.RATE_LIMIT_ENABLED,
+    mode: env.RATE_LIMIT_MODE,
+    environment: env.APP_ENV,
+    enforceGroups: env.RATE_LIMIT_ENFORCE_GROUPS,
+    secret: env.RATE_LIMIT_KEY_SECRET,
+    namespace: env.RATE_LIMIT_NAMESPACE,
+    policiesJson: env.RATE_LIMIT_POLICIES_JSON,
+  }),
+  {
+    info: (fields, message) => console.info(JSON.stringify({ service: 'api', ...fields }), message),
+  },
+);
 if (paymentRuntime?.reason)
   console.log(JSON.stringify({ service: 'api', paymentStatus: paymentRuntime.reason }));
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
@@ -175,6 +192,7 @@ const app = createApi({
   ...(env.TELEGRAM_WEBHOOK_SECRET ? { telegramSecret: env.TELEGRAM_WEBHOOK_SECRET } : {}),
   readyTimeoutMs: env.READY_TIMEOUT_MS,
   ...(checkDatabase ? { checkDatabase } : {}),
+  ...(env.RATE_LIMIT_ENABLED ? { rateLimit } : {}),
 });
 let paymentMaintenance: Promise<unknown> | undefined;
 const paymentTimer = payments?.enabled
@@ -197,6 +215,7 @@ const paymentTimer = payments?.enabled
   : undefined;
 paymentTimer?.unref();
 app.addHook('onClose', async () => {
+  rateLimit.close();
   cache.close();
   if (paymentTimer) clearInterval(paymentTimer);
   await paymentMaintenance;

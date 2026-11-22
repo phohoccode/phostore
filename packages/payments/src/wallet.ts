@@ -235,6 +235,7 @@ export async function createWalletTopup(
   customerId: string,
   amountVnd: number,
   idempotencyKey: string,
+  admitNewAttempt?: () => Promise<void>,
 ) {
   if (
     !repo.options.walletTopupEnabled ||
@@ -264,6 +265,7 @@ export async function createWalletTopup(
       if (Number(existing.amount_vnd) !== amountVnd) throw new PaymentError('CHECKOUT_CONFLICT', 409);
       return existing;
     }
+    if (admitNewAttempt) await admitNewAttempt();
     const recent = (await c.query(
       "SELECT count(*)::int AS count FROM wallet_topups WHERE customer_id=$1 AND created_at>now()-interval '1 minute'",
       [customerId],

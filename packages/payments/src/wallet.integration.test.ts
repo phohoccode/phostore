@@ -59,10 +59,18 @@ test('top-up replay credits once and keeps QR ownership bound to the customer', 
   const options: PaymentOptions = { ...walletOptions(), mode: 'LIVE', testMode: false,
     returnUrl: 'https://shop.example/return', cancelUrl: 'https://shop.example/cancel' };
   const engine = new PaymentEngine(db.pool, provider, options);
-  const topups = await Promise.all(Array.from({ length: 5 }, () => engine.createWalletTopup(customerId, 25_000, 'wallet-integration-1')));
+  let admissions = 0;
+  const admit = async () => {
+    if (++admissions > 1) throw new Error('ADMISSION_LIMITED');
+  };
+  const topups = await Promise.all(Array.from({ length: 5 }, () => engine.createWalletTopup(customerId, 25_000, 'wallet-integration-1', admit)));
   const topup = topups[0]!;
   assert.equal(creates, 1);
   assert.equal(topup.status, 'PENDING');
+  assert.equal(admissions, 1);
+  assert.equal((await engine.walletTopupStatus(customerId, topup.id)).id, topup.id);
+  await assert.rejects(engine.createWalletTopup(customerId, 25_000, 'wallet-limited-new', admit), /ADMISSION_LIMITED/);
+  assert.equal(creates, 1);
   assert.ok(request);
   const data = {
     orderCode: request.orderCode,

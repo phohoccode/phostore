@@ -13,6 +13,7 @@ import {
 } from '@sumistore/payos';
 import type { PaymentHealth, PaymentPage } from '@sumistore/contracts';
 import { createApi } from './server.js';
+import { parseRateLimitConfig, RateLimitService } from './rate-limit-service.js';
 let db: Awaited<ReturnType<typeof isolatedTestDatabase>>;
 before(async () => {
   db = await isolatedTestDatabase();
@@ -288,7 +289,15 @@ test('LIVE webhook confirmation accepts signed provider samples and replays with
       customer: { callbackSecret: 'live-webhook-test-secret-at-least-32', maxAgeSeconds: 60 },
     },
   );
-  const app = createApi({ logger: pino({ level: 'silent' }), payments: e });
+  let limitCalls = 0;
+  const limiter = new RateLimitService(
+    { consumeRateLimit: async () => { limitCalls++; return { count: 1000, ttlSeconds: 10 }; } },
+    parseRateLimitConfig({
+      enabled: true, mode: 'enforce', environment: 'test', namespace: 'webhook-test',
+      secret: 'fixture-key-at-least-32-characters', enforceGroups: 'checkout-create,admin-write',
+    }),
+  );
+  const app = createApi({ logger: pino({ level: 'silent' }), payments: e, rateLimit: limiter });
   // Shape documented at https://payos.vn/docs/du-lieu-tra-ve/webhook/.
   const data = {
     orderCode: 123,
@@ -338,6 +347,7 @@ test('LIVE webhook confirmation accepts signed provider samples and replays with
       "SELECT result,signature_verified FROM payment_event_inbox WHERE mode='LIVE'",
     );
     assert.deepEqual(events.rows, [{ result: 'UNKNOWN_ORDER', signature_verified: true }]);
+    assert.equal(limitCalls, 0);
     for (const table of ['orders', 'payments', 'worker_jobs']) {
       assert.equal((await db.pool.query(`SELECT count(*)::int n FROM ${table}`)).rows[0]!.n, 0);
     }

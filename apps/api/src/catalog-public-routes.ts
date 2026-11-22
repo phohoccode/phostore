@@ -3,9 +3,10 @@ import { CatalogError, publicCatalogListQuerySchema } from '@sumistore/catalog';
 import type { CatalogApi } from './catalog-route-context.js';
 import { z } from 'zod';
 import { catalogCache, categoriesCache, homeCache, pageCache, productCache } from './catalog-cache.js';
+import { sendRateLimit, type RateLimitService } from './rate-limit-service.js';
 
 /** Customer-safe read-only catalog routes and shared anonymous DB lease guard. */
-export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
+export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogApi, rateLimit?: RateLimitService) {
   // Anonymous guards must never run on Admin, health, payment or other sibling routes.
   app.register(async (catalog) => {
     // Bound anonymous database work even when the caller bypasses shared caches.
@@ -17,7 +18,15 @@ export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogAp
     catalog.addHook('onRequest', async (request, reply) => {
       const now = Date.now();
       for (const [ip, window] of windows) if (now - window.at >= 60_000) windows.delete(ip);
-      const ip = request.ip;
+      const source = rateLimit?.catalogSource(request);
+      if (rateLimit && request.method === 'GET' && request.routeOptions.url === '/catalog/products') {
+        const query = publicCatalogListQuerySchema.safeParse(request.query);
+        if (query.success && (query.data.q || query.data.search)) {
+          const limited = await rateLimit.check('catalog-search', source);
+          if (limited) return sendRateLimit(request, reply, limited);
+        }
+      }
+      const ip = source ?? request.ip;
       const window = windows.get(ip) ?? { at: now, count: 0 };
       if (window.count >= 600 || (!windows.has(ip) && windows.size >= 4096) || inFlight >= 16) {
         return reply

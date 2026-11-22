@@ -79,6 +79,7 @@ export class PaymentEngine {
     rawPurchaseInputs?: PurchaseInputs,
     discountCode?: string,
     paymentMethod: 'PAYOS_QR' | 'WALLET' = 'PAYOS_QR',
+    admitNewAttempt?: () => Promise<void>,
   ): Promise<PaymentView> {
     return checkout(
       this.repository,
@@ -92,6 +93,7 @@ export class PaymentEngine {
       rawPurchaseInputs,
       discountCode,
       paymentMethod,
+      admitNewAttempt,
     );
   }
   websiteQuote(
@@ -110,6 +112,7 @@ export class PaymentEngine {
     purchaseInputs?: PurchaseInputs,
     discountCode?: string,
     paymentMethod: 'PAYOS_QR' | 'WALLET' = 'PAYOS_QR',
+    admitNewAttempt?: () => Promise<void>,
   ) {
     return websiteCheckout(
       this.repository,
@@ -121,6 +124,7 @@ export class PaymentEngine {
       purchaseInputs,
       discountCode,
       paymentMethod,
+      admitNewAttempt,
     );
   }
   status(token: string, user: string): Promise<PaymentView> {
@@ -147,8 +151,8 @@ export class PaymentEngine {
   walletReconciliation() {
     return walletReconciliation(this.repository);
   }
-  createWalletTopup(customerId: string, amountVnd: number, idempotencyKey: string) {
-    return createWalletTopup(this.repository, customerId, amountVnd, idempotencyKey);
+  createWalletTopup(customerId: string, amountVnd: number, idempotencyKey: string, admitNewAttempt?: () => Promise<void>) {
+    return createWalletTopup(this.repository, customerId, amountVnd, idempotencyKey, admitNewAttempt);
   }
   walletTopupStatus(customerId: string, id: string) {
     return walletTopupStatus(this.repository, customerId, id);

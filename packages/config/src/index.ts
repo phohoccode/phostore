@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { config as loadDotenv } from 'dotenv';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+export { catalogRateSourceHeader, signCatalogRateSource, verifyCatalogRateSource } from './catalog-rate-source.js';
 export {
   createPerformanceTrace,
   currentPerformanceTrace,
@@ -90,6 +91,12 @@ export const envSchema = z
     SUPPLIER_BALANCE_PREFLIGHT_ENABLED: boolFromEnv(false),
     REDIS_CACHE_ENABLED: boolFromEnv(false),
     REDIS_URL: optionalString,
+    RATE_LIMIT_ENABLED: boolFromEnv(false),
+    RATE_LIMIT_MODE: z.enum(['observe', 'enforce']).default('observe'),
+    RATE_LIMIT_ENFORCE_GROUPS: z.string().default(''),
+    RATE_LIMIT_POLICIES_JSON: optionalString,
+    RATE_LIMIT_KEY_SECRET: optionalString,
+    RATE_LIMIT_NAMESPACE: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default('default'),
     WALLET_TOPUP_ENABLED: boolFromEnv(false),
     WALLET_CHECKOUT_ENABLED: boolFromEnv(false),
     PAYOS_BASE_URL: z.string().url().default('https://api-merchant.payos.vn'),

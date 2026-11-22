@@ -166,6 +166,23 @@ test('UUID casing and opaque product references with changed keys share one chec
   assert.equal(quote.lines[0]!.quantity, 2);
 });
 
+test('new-attempt admission leaves active QR reuse and replays available', async () => {
+  let admissions = 0;
+  const admit = async () => {
+    if (++admissions > 1) throw new Error('ADMISSION_LIMITED');
+  };
+  const checkout = (id: string, key: string) =>
+    engine.websiteCheckout(id, productId, key, 1, undefined, undefined, undefined, 'PAYOS_QR', admit);
+  const payment = await checkout(customerId, 'rate-test-key');
+  assert.equal((await checkout(customerId, 'rate-test-key')).token, payment.token);
+  assert.equal((await checkout(customerId, 'rate-test-reopen')).token, payment.token);
+  assert.equal((await engine.websiteStatusForCustomer(payment.token, customerId)).status, 'PENDING');
+  await assert.rejects(checkout(await newCustomer(), 'rate-test-new'), /ADMISSION_LIMITED/);
+  assert.equal(port.requests.length, 1);
+  assert.equal(admissions, 2);
+  assert.equal((await db.pool.query('SELECT count(*)::int AS n FROM orders')).rows[0]!.n, 1);
+});
+
 test('quote signatures bind customer, product, quantity, price, version and expiry', async () => {
   const quote = await engine.websiteQuote(customerId, [{ productId, quantity: 1 }]);
   assert.ok(quote.quoteToken);

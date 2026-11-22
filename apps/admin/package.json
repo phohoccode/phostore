@@ -11,6 +11,7 @@
     "test": "tsx --tsconfig tsconfig.json --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@sumistore/config": "workspace:*",
     "@sumistore/contracts": "workspace:*",
     "@sumistore/customer": "workspace:*",
     "@sumistore/database": "workspace:*",

@@ -81,17 +81,6 @@ export function AccountShell({ children, title, description }: AccountShellProps
           {/* Header & Back link */}
           <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="flex items-center gap-2 mb-1">
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 transition"
-                >
-                  <ArrowLeft className="h-3 w-3" />
-                  <span>Trang chủ</span>
-                </Link>
-                <span className="text-slate-300">/</span>
-                <span className="text-xs font-medium text-brand-600">Khu vực khách hàng</span>
-              </div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900">{title}</h1>
               {description && (
                 <p className="mt-1 text-xs sm:text-sm text-slate-500">{description}</p>

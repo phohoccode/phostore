@@ -57,6 +57,7 @@ export async function proxyCheckoutQuote(request: NextRequest): Promise<NextResp
         ...(res.headers.get('x-request-id')
           ? { 'x-request-id': res.headers.get('x-request-id')! }
           : {}),
+        ...(res.headers.get('retry-after') ? { 'Retry-After': res.headers.get('retry-after')! } : {}),
       },
     });
   } catch {
@@ -109,6 +110,7 @@ export async function proxyCreateCheckout(request: NextRequest): Promise<NextRes
         ...(res.headers.get('x-request-id')
           ? { 'x-request-id': res.headers.get('x-request-id')! }
           : {}),
+        ...(res.headers.get('retry-after') ? { 'Retry-After': res.headers.get('retry-after')! } : {}),
       },
     });
   } catch {

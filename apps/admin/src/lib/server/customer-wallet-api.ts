@@ -109,6 +109,7 @@ export async function proxyCustomerWalletPost(
         ...(response.headers.get('x-request-id')
           ? { 'x-request-id': response.headers.get('x-request-id')! }
           : {}),
+        ...(response.headers.get('retry-after') ? { 'Retry-After': response.headers.get('retry-after')! } : {}),
       },
     });
   } catch {

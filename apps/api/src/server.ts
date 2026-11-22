@@ -33,6 +33,7 @@ import { registerPublicCatalogRoutes, type CatalogApi } from './catalog-routes.j
 import type { PaymentEngine } from '@sumistore/payments';
 import { createCustomerDashboard, type CustomerDashboard } from './customer-dashboard.js';
 import type { AnnouncementService } from './announcements.js';
+import type { RateLimitService } from './rate-limit-service.js';
 
 export type AdminIdentity = { subject: string; role: 'admin' | 'owner' };
 export type AdminVerification = AdminIdentity | { denied: 'FORBIDDEN' | 'UNAVAILABLE' } | null;
@@ -68,6 +69,7 @@ export type ApiOptions = {
   vuaviaRead?: VuaviaReadService;
   announcements?: AnnouncementService;
   discounts?: DiscountService;
+  rateLimit?: RateLimitService;
 };
 
 export const LOG_REDACT_PATHS = [
@@ -75,6 +77,7 @@ export const LOG_REDACT_PATHS = [
   'req.headers.cookie',
   'req.headers["x-partner-api-key"]',
   'req.headers["x-api-key"]',
+  'req.headers["x-phostore-catalog-source"]',
   'deliveredItems',
   'req.headers["x-telegram-bot-api-secret-token"]',
   'body',
@@ -239,7 +242,7 @@ export function createApi(options: ApiOptions = {}): FastifyInstance {
   registerAdminRoutes(app, options);
   if (options.announcements) registerPublicAnnouncementRoutes(app, options.announcements);
   if (options.discounts) registerPublicDiscountRoutes(app, options.discounts);
-  if (options.catalog) registerPublicCatalogRoutes(app, options.catalog);
+  if (options.catalog) registerPublicCatalogRoutes(app, options.catalog, options.rateLimit);
   registerCustomerRoutes(app, options, customerDashboard);
   registerPublicRoutes(app, options);
   registerCheckoutRoutes(app, options);

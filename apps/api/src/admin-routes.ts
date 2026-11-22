@@ -12,6 +12,7 @@ import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
 import { registerAdminAnnouncementRoutes } from './announcements-routes.js';
 import { registerAdminDiscountRoutes } from './discount-routes.js';
 import { z } from 'zod';
+import { adminRatePolicy, sendRateLimit } from './rate-limit-service.js';
 
 const walletListFilters = {
   limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -51,6 +52,11 @@ export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
           return reply.code(401).send({ error: 'admin_auth_required', requestId: request.id });
         }
         request.adminIdentity = identity;
+        const policy = options.rateLimit && adminRatePolicy(request);
+        if (policy) {
+          const limited = await options.rateLimit!.check(policy, identity.subject);
+          if (limited) return sendRateLimit(request, reply, limited);
+        }
       });
       if (options.catalog)
         registerCatalogRoutes(admin, {

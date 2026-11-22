@@ -8,6 +8,7 @@ type Logger = {
 };
 type Options = {
   enabled: boolean;
+  rateLimitEnabled?: boolean;
   url?: string | undefined;
   environment: 'development' | 'test' | 'production';
   context?: string | undefined;
@@ -18,6 +19,20 @@ type Decoder<T> = { safeParse(input: unknown): { success: true; data: T } | { su
 
 const MAX_VALUE_BYTES = 256 * 1024;
 const BACKOFF_MS = 5_000;
+const RATE_LIMIT_SCRIPT = `
+local count = redis.call('INCR', KEYS[1])
+local ttl = redis.call('PTTL', KEYS[1])
+if ttl < 0 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1])
+  ttl = tonumber(ARGV[1])
+end
+return {count, ttl}
+`;
+
+export type RateLimitCounter = {
+  count: number;
+  ttlSeconds: number;
+};
 
 export class CacheService {
   private client?: Client | undefined;
@@ -36,7 +51,11 @@ export class CacheService {
   }
 
   ready(): boolean {
-    if (this.closed || !this.options.enabled) return false;
+    return this.options.enabled && this.connectionReady();
+  }
+
+  private connectionReady(): boolean {
+    if (this.closed || (!this.options.enabled && !this.options.rateLimitEnabled)) return false;
     if (this.client?.isReady) return true;
     if (this.client || Date.now() < this.retryAt) return false;
     try {
@@ -96,7 +115,7 @@ export class CacheService {
     cacheable: (data: T) => boolean = () => true,
   ): Promise<T> {
     const client = this.client;
-    if (!client?.isReady || !Number.isInteger(ttl) || ttl < 1 || ttl > 900) {
+    if (!this.options.enabled || !client?.isReady || !Number.isInteger(ttl) || ttl < 1 || ttl > 900) {
       this.counters.bypass++;
       return load();
     }
@@ -127,6 +146,36 @@ export class CacheService {
           { event: 'redis.cache.metrics', ...this.counters },
           'redis cache metrics',
         );
+    }
+  }
+
+  async consumeRateLimit(
+    policy: string,
+    digest: string,
+    windowSeconds: number,
+  ): Promise<RateLimitCounter | undefined> {
+    if (!this.options.rateLimitEnabled || !this.connectionReady()) return undefined;
+    const client = this.client;
+    if (!client?.isReady) return undefined;
+    const key = ['phostore', 'v1', 'rl', this.options.environment, policy, windowSeconds, digest].join(':');
+    try {
+      const result = await this.deadline(
+        client.eval(RATE_LIMIT_SCRIPT, {
+          keys: [key],
+          arguments: [String(windowSeconds * 1000)],
+        }),
+      );
+      if (!Array.isArray(result) || result.length !== 2) throw new Error();
+      const [count, ttlMs] = result as [unknown, unknown];
+      if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1 ||
+          typeof ttlMs !== 'number' || !Number.isSafeInteger(ttlMs) || ttlMs < 0)
+        throw new Error();
+      return { count, ttlSeconds: Math.max(1, Math.ceil(ttlMs / 1000)) };
+    } catch (error) {
+      // A full local command queue does not mean the shared connection is down.
+      if (!(error instanceof Error && error.message === 'The queue is full'))
+        this.disconnect(client, 'rate_limit');
+      return undefined;
     }
   }
 

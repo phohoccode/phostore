@@ -19,3 +19,4 @@ secrets/
 test-results/
 playwright-report/
 .agent-sync/
+supabase/.temp

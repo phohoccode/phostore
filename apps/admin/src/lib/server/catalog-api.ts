@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { catalogRateSourceHeader, signCatalogRateSource } from '@sumistore/config';
 import './workspace-env';
 
 const API_ORIGIN =
@@ -23,11 +24,19 @@ export async function proxyPublicCatalog(
     const cleanPath = catalogPath.replace(/^\//, '');
     const target = new URL(`/catalog/${cleanPath}`, API_ORIGIN);
     target.search = new URL(request.url).search;
+    const source = process.env.RATE_LIMIT_CATALOG_TRUST_INGRESS === 'true'
+      ? signCatalogRateSource(
+          request.headers.get('x-forwarded-for'),
+          Number(process.env.CUSTOMER_AUTH_TRUSTED_PROXY_HOPS ?? 0),
+          process.env.RATE_LIMIT_KEY_SECRET ?? '',
+        )
+      : undefined;
 
     const res = await fetch(target, {
       method: 'GET',
       headers: {
         Accept: 'application/json',
+        ...(source ? { [catalogRateSourceHeader]: source } : {}),
       },
       cache: 'no-store',
       signal: AbortSignal.timeout(5000),

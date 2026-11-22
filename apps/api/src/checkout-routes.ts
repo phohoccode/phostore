@@ -7,6 +7,7 @@ import {
   websiteCheckoutOwner,
 } from '@sumistore/payments';
 import type { ApiOptions } from './server.js';
+import { RateLimitRejection, sendRateLimit } from './rate-limit-service.js';
 import {
   publicCheckoutBody,
   websiteCartQuoteBody,
@@ -33,6 +34,8 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
         error: { code: parsed.success ? 'CUSTOMER_AUTH_REQUIRED' : 'INVALID_CART' },
         requestId: request.id,
       });
+    const limited = await options.rateLimit?.check('checkout-quote', identity.customerId);
+    if (limited) return sendRateLimit(request, reply, limited);
     try {
       const items = parsed.data.items.map((item) => {
         const purchaseInputs = parsePurchaseInputs(item.purchaseInputs);
@@ -72,6 +75,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
     const identity = await requireWebsiteCustomer(options, request, reply);
     if (!identity) return reply;
     const key = parsed.data.idempotencyKey ?? parsed.data.checkoutKey!;
+    const admission = options.rateLimit?.admission('checkout-create', identity.customerId);
     try {
       const data = parsed.data.productId
         ? await options.payments.websiteCheckout(
@@ -83,6 +87,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
             parsePurchaseInputs(parsed.data.purchaseInputs),
             parsed.data.discountCode,
             parsed.data.paymentMethod,
+            ...(admission ? [admission] as const : []),
           )
         : await options.payments.checkout(
             parsed.data.productToken!,
@@ -95,12 +100,14 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
             parsePurchaseInputs(parsed.data.purchaseInputs),
             parsed.data.discountCode,
             parsed.data.paymentMethod,
+            ...(admission ? [admission] as const : []),
           );
       return {
         data,
         requestId: request.id,
       };
     } catch (error) {
+      if (error instanceof RateLimitRejection) return sendRateLimit(request, reply, error.limit);
       if (error instanceof PaymentError)
         return reply
           .code(error.statusCode)

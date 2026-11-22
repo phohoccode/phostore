@@ -133,7 +133,7 @@ export function WalletTransactionsTable({
                     <td className="py-3.5 pl-1">
                       <div className="flex items-center gap-3">
                         <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                          className={`h-9 w-9 sm:flex hidden shrink-0 items-center justify-center rounded-xl border ${
                             meta.isCredit
                               ? 'bg-emerald-50 text-emerald-600 border-emerald-200/80'
                               : 'bg-slate-100 text-slate-600 border-slate-200/80'
