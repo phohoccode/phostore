@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback, useTransition, useMemo } from 'react';
+import React, { useEffect, useState, useTransition, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,18 +19,15 @@ import {
   Sparkles,
   QrCode,
 } from 'lucide-react';
-import { useCart, CartItem } from '@/lib/cart-context';
+import { useCart } from '@/lib/cart-context';
 import {
   fetchCartQuote,
-  CartQuoteData,
   formatVnd,
   formatCheckoutError,
-  checkoutPurchaseInputs,
+  buildCartQuoteItems,
 } from '@/lib/checkout-client';
-import {
-  SupplierBalanceNotice,
-  isSupplierBalanceCode,
-} from './supplier-balance-notice';
+import { useCheckoutQuote } from '@/lib/use-checkout-quote';
+import { SupplierBalanceNotice, isSupplierBalanceCode } from './supplier-balance-notice';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { CategoryBadge } from '@/components/Badge';
 
@@ -51,11 +48,8 @@ export function CartView() {
 
   const { session, isLoading: isSessionLoading } = useCustomerAuth();
 
-  const [quote, setQuote] = useState<CartQuoteData | null>(null);
-  const [isQuoting, setIsQuoting] = useState<boolean>(false);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
-  const [quoteErrorCode, setQuoteErrorCode] = useState<string | null>(null);
-  const [quoteErrorSupportUrl, setQuoteErrorSupportUrl] = useState<string | null>(null);
+  const { quote, isQuoting, quoteError, quoteErrorCode, quoteErrorSupportUrl, loadQuote } =
+    useCheckoutQuote();
   const [checkingItemId, setCheckingItemId] = useState<string | null>(null);
   const [modalErrorCode, setModalErrorCode] = useState<string | null>(null);
   const [modalErrorMessage, setModalErrorMessage] = useState<string | null>(null);
@@ -63,79 +57,19 @@ export function CartView() {
   const [showClearConfirm, setShowClearConfirm] = useState<boolean>(false);
   const [, startTransition] = useTransition();
 
-  // Fetch verified server quote
-  const loadServerQuote = useCallback(
-    async (currentItems: CartItem[], csrfToken?: string | null) => {
-      if (currentItems.length === 0) {
-        setQuote(null);
-        setQuoteError(null);
-        setQuoteErrorCode(null);
-        setQuoteErrorSupportUrl(null);
-        return;
-      }
-
-      setIsQuoting(true);
-      setQuoteError(null);
-      setQuoteErrorCode(null);
-      setQuoteErrorSupportUrl(null);
-
-      try {
-        const quotePayload = currentItems.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-          ...(checkoutPurchaseInputs(
-            item.productType,
-            item.purchaseRequirements,
-            item.purchaseInputs,
-          )
-            ? {
-                purchaseInputs: checkoutPurchaseInputs(
-                  item.productType,
-                  item.purchaseRequirements,
-                  item.purchaseInputs,
-                ),
-              }
-            : {}),
-        }));
-
-        const quoteData = await fetchCartQuote(quotePayload, undefined, csrfToken);
-        setQuote(quoteData);
-      } catch (err: unknown) {
-        const formatted = formatCheckoutError(err);
-        setQuoteError(formatted.message);
-        setQuoteErrorCode(formatted.code || null);
-        setQuoteErrorSupportUrl(formatted.supportUrl || null);
-        setQuote(null);
-      } finally {
-        setIsQuoting(false);
-      }
-    },
-    [],
-  );
-
-  // Trigger quote when items or session change
+  // Fetch a verified quote when the cart or session changes.
   useEffect(() => {
     if (!isLoaded || isSessionLoading) return;
 
     if (session?.authenticated && items.length > 0) {
       const timer = setTimeout(() => {
-        loadServerQuote(items, session?.csrfToken);
+        void loadQuote(items, { csrfToken: session?.csrfToken });
       }, 350);
       return () => clearTimeout(timer);
     } else {
-      setQuote(null);
-      setQuoteError(null);
-      setQuoteErrorCode(null);
-      setQuoteErrorSupportUrl(null);
+      void loadQuote([]);
     }
-  }, [
-    items,
-    isLoaded,
-    session?.authenticated,
-    session?.csrfToken,
-    isSessionLoading,
-    loadServerQuote,
-  ]);
+  }, [items, isLoaded, session?.authenticated, session?.csrfToken, isSessionLoading, loadQuote]);
 
   const handleCheckoutSingle = async (productId: string) => {
     if (checkingItemId !== null) return;
@@ -147,25 +81,7 @@ export function CartView() {
       setCheckingItemId(productId);
       setModalErrorCode(null);
       try {
-        const payload = [
-          {
-            productId: targetItem.productId,
-            quantity: targetItem.quantity,
-            ...(checkoutPurchaseInputs(
-              targetItem.productType,
-              targetItem.purchaseRequirements,
-              targetItem.purchaseInputs,
-            )
-              ? {
-                  purchaseInputs: checkoutPurchaseInputs(
-                    targetItem.productType,
-                    targetItem.purchaseRequirements,
-                    targetItem.purchaseInputs,
-                  ),
-                }
-              : {}),
-          },
-        ];
+        const payload = buildCartQuoteItems([targetItem]);
         await fetchCartQuote(payload, undefined, session.csrfToken);
       } catch (err: unknown) {
         const formatted = formatCheckoutError(err);
@@ -668,7 +584,7 @@ export function CartView() {
                 message={quoteError}
                 supportUrl={quoteErrorSupportUrl}
                 mode="inline"
-                onRetry={() => loadServerQuote(items, session?.csrfToken)}
+                onRetry={() => void loadQuote(items, { csrfToken: session?.csrfToken })}
                 isRetrying={isQuoting}
               />
             ) : quoteError ? (
@@ -680,7 +596,7 @@ export function CartView() {
                 <p className="text-[11px] leading-relaxed text-rose-700">{quoteError}</p>
                 <button
                   type="button"
-                  onClick={() => loadServerQuote(items, session?.csrfToken)}
+                  onClick={() => void loadQuote(items, { csrfToken: session?.csrfToken })}
                   className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-900 underline hover:no-underline"
                 >
                   <RefreshCw className="h-3 w-3" />
@@ -776,7 +692,7 @@ export function CartView() {
             modalErrorCode === 'SUPPLIER_BALANCE_UNAVAILABLE'
               ? () => {
                   setModalErrorCode(null);
-                  loadServerQuote(items, session?.csrfToken);
+                  void loadQuote(items, { csrfToken: session?.csrfToken });
                 }
               : undefined
           }

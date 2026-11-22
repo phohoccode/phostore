@@ -16,6 +16,14 @@ export interface CartQuoteItem {
   purchaseInputs?: PurchaseInputs;
 }
 
+export interface CheckoutItemSource {
+  productId: string;
+  quantity: number;
+  productType?: string | null;
+  purchaseRequirements?: PurchaseRequirements | null;
+  purchaseInputs?: PurchaseInputs | null;
+}
+
 /** Strip empty/default form controls before sending checkout payloads. */
 export function checkoutPurchaseInputs(
   productType: string | null | undefined,
@@ -42,6 +50,22 @@ export function checkoutPurchaseInputs(
   )
     next.customerAccounts = inputs.customerAccounts.map((account) => account.trim());
   return Object.keys(next).length ? next : undefined;
+}
+
+/** Build the server quote payload from cart or checkout items in one place. */
+export function buildCartQuoteItems(items: readonly CheckoutItemSource[]): CartQuoteItem[] {
+  return items.map((item) => {
+    const purchaseInputs = checkoutPurchaseInputs(
+      item.productType,
+      item.purchaseRequirements,
+      item.purchaseInputs,
+    );
+    return {
+      productId: item.productId,
+      quantity: item.quantity,
+      ...(purchaseInputs ? { purchaseInputs } : {}),
+    };
+  });
 }
 
 export interface CartQuoteLine {

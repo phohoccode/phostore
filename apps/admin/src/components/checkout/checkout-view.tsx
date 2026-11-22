@@ -22,24 +22,16 @@ import {
   ShoppingBag,
   Clock,
 } from 'lucide-react';
-import { useCart, CartItem } from '@/lib/cart-context';
-import {
-  fetchCartQuote,
-  createCheckout,
-  CartQuoteData,
-  formatVnd,
-  formatCheckoutError,
-  checkoutPurchaseInputs,
-} from '@/lib/checkout-client';
+import { useCart } from '@/lib/cart-context';
+import { createCheckout, formatVnd, formatCheckoutError } from '@/lib/checkout-client';
+import { buildCartQuoteItems } from '@/lib/checkout-client';
+import { useCheckoutQuote } from '@/lib/use-checkout-quote';
 import { checkoutPaymentCache } from '@/lib/query-cache';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { CheckoutCouponSection } from './checkout-coupon-section';
 import { CategoryBadge, StatusBadge } from '@/components/Badge';
-import {
-  SupplierBalanceNotice,
-  isSupplierBalanceCode,
-} from './supplier-balance-notice';
+import { SupplierBalanceNotice, isSupplierBalanceCode } from './supplier-balance-notice';
 import { fetchCustomerWallet } from '@/lib/customer-wallet-client';
 import { WalletTopupModal } from '@/components/customer-wallet/wallet-topup-modal';
 
@@ -62,22 +54,20 @@ export function CheckoutView() {
 
   const { session, isLoading: isSessionLoading } = useCustomerAuth();
 
-  const [quote, setQuote] = useState<CartQuoteData | null>(null);
-  const [isQuoting, setIsQuoting] = useState<boolean>(false);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
-  const [quoteErrorCode, setQuoteErrorCode] = useState<string | null>(null);
-  const [quoteErrorSupportUrl, setQuoteErrorSupportUrl] = useState<string | null>(null);
-  // Keep the latest code without changing loadCheckoutQuote's identity and
+  // Keep the latest code without changing loadQuote's identity and
   // retriggering the automatic quote effect on every apply/remove/failure.
   const couponCode = React.useRef<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const couponToastId = React.useRef<string | null>(null);
   const submitToastId = React.useRef<string | null>(null);
 
-  useEffect(() => () => {
-    if (couponToastId.current) notifications.dismiss(couponToastId.current);
-    if (submitToastId.current) notifications.dismiss(submitToastId.current);
-  }, [notifications]);
+  useEffect(
+    () => () => {
+      if (couponToastId.current) notifications.dismiss(couponToastId.current);
+      if (submitToastId.current) notifications.dismiss(submitToastId.current);
+    },
+    [notifications],
+  );
 
   const [submitState, setSubmitState] = useState<CheckoutSubmitState>('idle');
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -87,13 +77,7 @@ export function CheckoutView() {
   const [walletBalance, setWalletBalance] = useState<number | null>(null);
   const [isWalletLoading, setIsWalletLoading] = useState(false);
   const [isTopupModalOpen, setIsTopupModalOpen] = useState(false);
-  const quoteRequestId = React.useRef(0);
-  const quoteAbort = React.useRef<AbortController | null>(null);
   const submitLock = React.useRef(false);
-  const cancelCheckoutQuote = useCallback(() => {
-    ++quoteRequestId.current;
-    quoteAbort.current?.abort();
-  }, []);
 
   const checkoutItem = checkoutDraft || (items.length === 1 ? items[0] : null);
 
@@ -120,141 +104,44 @@ export function CheckoutView() {
     loadWalletBalance();
   }, [loadWalletBalance]);
 
-  // Fetch quote for the checkout item with optional coupon
-  const loadCheckoutQuote = useCallback(
-    async (
-      currentItems: CartItem[],
-      csrfToken?: string | null,
-      customCouponCode?: string | null,
-    ) => {
-      if (currentItems.length === 0) {
-        setQuote(null);
-        return;
-      }
-
-      setIsQuoting(true);
-      setQuoteError(null);
-      setQuoteErrorCode(null);
-      setQuoteErrorSupportUrl(null);
-      const requestId = ++quoteRequestId.current;
-      quoteAbort.current?.abort();
-      const controller = new AbortController();
-      quoteAbort.current = controller;
-
-      const effectiveCoupon =
-        customCouponCode !== undefined ? customCouponCode : couponCode.current;
-
-      try {
-        const quotePayload = currentItems.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-          ...(checkoutPurchaseInputs(
-            item.productType,
-            item.purchaseRequirements,
-            item.purchaseInputs,
-          )
-            ? {
-                purchaseInputs: checkoutPurchaseInputs(
-                  item.productType,
-                  item.purchaseRequirements,
-                  item.purchaseInputs,
-                ),
-              }
-            : {}),
-        }));
-
-        const quoteData = await fetchCartQuote(
-          {
-            items: quotePayload,
-            ...(effectiveCoupon ? { discountCode: effectiveCoupon } : {}),
-          },
-          controller.signal,
-          csrfToken,
-        );
-        if (requestId !== quoteRequestId.current) return;
-        setQuote(quoteData);
-        if (quoteData.appliedCode) {
-          couponCode.current = quoteData.appliedCode.code;
-        } else if (effectiveCoupon) {
-          couponCode.current = null;
-        }
-        const line = quoteData.lines[0];
-        if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
-      } catch (err: unknown) {
-        const formatted = formatCheckoutError(err);
-        if (requestId === quoteRequestId.current && !controller.signal.aborted) {
-          if (effectiveCoupon) {
-            setCouponError(formatted.message);
-            if (couponToastId.current) notifications.dismiss(couponToastId.current);
-            couponToastId.current = notifications.notify({
-              kind: 'error',
-              title: 'Không thể áp dụng mã giảm giá',
-              description: formatted.message,
-            });
-          }
-          if (
-            formatted.code?.startsWith('DISCOUNT_') ||
-            formatted.code === 'DISCOUNTS_UNAVAILABLE' ||
-            formatted.code === 'MULTI_ITEM_DISCOUNT_UNSUPPORTED'
-          ) {
-            couponCode.current = null;
-            // Re-fetch base quote without coupon so customer can continue
-            try {
-              const basePayload = currentItems.map((item) => ({
-                productId: item.productId,
-                quantity: item.quantity,
-                ...(checkoutPurchaseInputs(
-                  item.productType,
-                  item.purchaseRequirements,
-                  item.purchaseInputs,
-                )
-                  ? {
-                      purchaseInputs: checkoutPurchaseInputs(
-                        item.productType,
-                        item.purchaseRequirements,
-                        item.purchaseInputs,
-                      ),
-                    }
-                  : {}),
-              }));
-              const baseQuote = await fetchCartQuote(
-                { items: basePayload },
-                controller.signal,
-                csrfToken,
-              );
-              if (requestId === quoteRequestId.current && !controller.signal.aborted) {
-                setQuote(baseQuote);
-                const line = baseQuote.lines[0];
-                if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
-              }
-            } catch (baseError: unknown) {
-              if (requestId === quoteRequestId.current && !controller.signal.aborted) {
-                const baseFormatted = formatCheckoutError(baseError);
-                setQuoteError(baseFormatted.message);
-                setQuoteErrorCode(baseFormatted.code || null);
-                setQuoteErrorSupportUrl(baseFormatted.supportUrl || null);
-                setQuote(null);
-              }
-            }
-          } else {
-            setQuoteError(formatted.message);
-            setQuoteErrorCode(formatted.code || null);
-            setQuoteErrorSupportUrl(formatted.supportUrl || null);
-            setQuote(null);
-          }
-        }
-      } finally {
-        if (requestId === quoteRequestId.current) setIsQuoting(false);
-      }
+  const {
+    quote,
+    isQuoting,
+    quoteError,
+    quoteErrorCode,
+    quoteErrorSupportUrl,
+    loadQuote,
+    cancel: cancelCheckoutQuote,
+  } = useCheckoutQuote({
+    onQuote: (nextQuote, discountCode) => {
+      if (nextQuote.appliedCode) couponCode.current = nextQuote.appliedCode.code;
+      else if (discountCode) couponCode.current = null;
+      const line = nextQuote.lines[0];
+      if (line) setCheckoutQuoteSnapshot(line.productId, line.unitPriceVnd, line.version);
     },
-    [setCheckoutQuoteSnapshot, notifications],
-  );
+    onDiscountError: (formatted) => {
+      if (
+        formatted.code?.startsWith('DISCOUNT_') ||
+        formatted.code === 'DISCOUNTS_UNAVAILABLE' ||
+        formatted.code === 'MULTI_ITEM_DISCOUNT_UNSUPPORTED'
+      ) {
+        couponCode.current = null;
+      }
+      setCouponError(formatted.message);
+      if (couponToastId.current) notifications.dismiss(couponToastId.current);
+      couponToastId.current = notifications.notify({
+        kind: 'error',
+        title: 'Không thể áp dụng mã giảm giá',
+        description: formatted.message,
+      });
+    },
+  });
 
   const handleApplyCoupon = (codeToApply: string) => {
     setCouponError(null);
     if (couponToastId.current) notifications.dismiss(couponToastId.current);
     if (checkoutItem) {
-      void loadCheckoutQuote([checkoutItem], session?.csrfToken, codeToApply);
+      void loadQuote([checkoutItem], { csrfToken: session?.csrfToken, discountCode: codeToApply });
     }
   };
 
@@ -263,7 +150,7 @@ export function CheckoutView() {
     setCouponError(null);
     if (couponToastId.current) notifications.dismiss(couponToastId.current);
     if (checkoutItem) {
-      void loadCheckoutQuote([checkoutItem], session?.csrfToken, null);
+      void loadQuote([checkoutItem], { csrfToken: session?.csrfToken, discountCode: null });
     }
   };
 
@@ -271,7 +158,10 @@ export function CheckoutView() {
     if (!isLoaded || isSessionLoading) return;
 
     if (session?.authenticated && checkoutItem) {
-      void loadCheckoutQuote([checkoutItem], session?.csrfToken);
+      void loadQuote([checkoutItem], {
+        csrfToken: session?.csrfToken,
+        discountCode: couponCode.current,
+      });
     }
     return cancelCheckoutQuote;
   }, [
@@ -280,7 +170,7 @@ export function CheckoutView() {
     session?.authenticated,
     session?.csrfToken,
     isSessionLoading,
-    loadCheckoutQuote,
+    loadQuote,
     cancelCheckoutQuote,
   ]);
 
@@ -288,12 +178,15 @@ export function CheckoutView() {
     if (!quote || !checkoutItem || submitState !== 'idle') return;
     const timer = setTimeout(
       () => {
-        void loadCheckoutQuote([checkoutItem], session?.csrfToken, couponCode.current);
+        void loadQuote([checkoutItem], {
+          csrfToken: session?.csrfToken,
+          discountCode: couponCode.current,
+        });
       },
       Math.max(1000, Date.parse(quote.expiresAt) - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [quote, checkoutItem, submitState, session?.csrfToken, loadCheckoutQuote]);
+  }, [quote, checkoutItem, submitState, session?.csrfToken, loadQuote]);
 
   // Handle single item selection if multi-SKU is present
   const handleSelectSingleSKU = (productId: string) => {
@@ -343,6 +236,7 @@ export function CheckoutView() {
         checkoutDraft?.idempotencyKey ??
         `ck_${Date.now()}_${targetItem.productId.substring(0, 8)}_${randomSuffix}`;
       setCheckoutIdempotencyKey(idempotencyKey);
+      const purchaseInputs = buildCartQuoteItems([targetItem])[0]?.purchaseInputs;
 
       const paymentView = await createCheckout(
         {
@@ -352,19 +246,7 @@ export function CheckoutView() {
           paymentMethod,
           ...(quote.appliedCode ? { discountCode: quote.appliedCode.code } : {}),
           ...(quote?.quoteToken ? { quoteToken: quote.quoteToken } : {}),
-          ...(checkoutPurchaseInputs(
-            targetItem.productType,
-            targetItem.purchaseRequirements,
-            targetItem.purchaseInputs,
-          )
-            ? {
-                purchaseInputs: checkoutPurchaseInputs(
-                  targetItem.productType,
-                  targetItem.purchaseRequirements,
-                  targetItem.purchaseInputs,
-                ),
-              }
-            : {}),
+          ...(purchaseInputs ? { purchaseInputs } : {}),
         },
         undefined,
         session?.csrfToken,
@@ -393,8 +275,14 @@ export function CheckoutView() {
       }
       setSubmitState('idle');
       submitLock.current = false;
-      if (formatted.code === 'QUOTE_CHANGED' || (formatted.code && formatted.code.startsWith('DISCOUNT_')))
-        void loadCheckoutQuote([targetItem], session?.csrfToken, couponCode.current);
+      if (
+        formatted.code === 'QUOTE_CHANGED' ||
+        (formatted.code && formatted.code.startsWith('DISCOUNT_'))
+      )
+        void loadQuote([targetItem], {
+          csrfToken: session?.csrfToken,
+          discountCode: couponCode.current,
+        });
     }
   };
 
@@ -587,22 +475,22 @@ export function CheckoutView() {
   const isPriceChanged = Boolean(serverLine && serverLine.unitPriceVnd !== singleItem.priceVnd);
   const isWalletInsufficient = Boolean(
     paymentMethod === 'WALLET' &&
-      session?.authenticated &&
-      walletBalance !== null &&
-      walletBalance < payableAmount,
+    session?.authenticated &&
+    walletBalance !== null &&
+    walletBalance < payableAmount,
   );
   const isWalletUnauthenticated = Boolean(paymentMethod === 'WALLET' && !session?.authenticated);
   const isCheckoutBlocked = Boolean(
     !quote ||
-      !quote.quoteToken ||
-      quote.lines[0]?.productId !== singleItem.productId ||
-      quote.lines[0]?.quantity !== singleItem.quantity ||
-      isOutOfStock ||
-      quote.checkoutAllowed === false ||
-      isSupplierBalanceCode(quoteErrorCode) ||
-      isSupplierBalanceCode(submitErrorCode) ||
-      isWalletInsufficient ||
-      isWalletUnauthenticated,
+    !quote.quoteToken ||
+    quote.lines[0]?.productId !== singleItem.productId ||
+    quote.lines[0]?.quantity !== singleItem.quantity ||
+    isOutOfStock ||
+    quote.checkoutAllowed === false ||
+    isSupplierBalanceCode(quoteErrorCode) ||
+    isSupplierBalanceCode(submitErrorCode) ||
+    isWalletInsufficient ||
+    isWalletUnauthenticated,
   );
 
   return (
@@ -860,8 +748,8 @@ export function CheckoutView() {
                     </StatusBadge>
                   </div>
                   <p className="mt-1 text-xs text-slate-500 leading-relaxed">
-                    Tạo mã VietQR tự động chuẩn NAPAS 24/7. Quét mã bằng ứng dụng ngân hàng bất kỳ để
-                    hoàn tất.
+                    Tạo mã VietQR tự động chuẩn NAPAS 24/7. Quét mã bằng ứng dụng ngân hàng bất kỳ
+                    để hoàn tất.
                   </p>
                 </div>
               </label>
@@ -1057,7 +945,10 @@ export function CheckoutView() {
                 supportUrl={quoteErrorSupportUrl}
                 mode="inline"
                 onRetry={() =>
-                  loadCheckoutQuote([singleItem], session?.csrfToken, couponCode.current)
+                  loadQuote([singleItem], {
+                    csrfToken: session?.csrfToken,
+                    discountCode: couponCode.current,
+                  })
                 }
                 isRetrying={isQuoting}
                 backHref="/cart"

@@ -9,33 +9,70 @@ import {
   fetchCheckoutStatus,
   CheckoutApiError,
   checkoutPurchaseInputs,
+  buildCartQuoteItems,
   DEFAULT_TELEGRAM_SUPPORT_URL,
   type PaymentStatus,
 } from './checkout-client';
 
 test('checkoutPurchaseInputs omits the purchase form draft for ordinary products', () => {
   assert.equal(
-    checkoutPurchaseInputs('account', {}, {
-      customerEmail: '',
-      slotMonths: 1,
-      customerAccounts: [],
-    }),
+    checkoutPurchaseInputs(
+      'account',
+      {},
+      {
+        customerEmail: '',
+        slotMonths: 1,
+        customerAccounts: [],
+      },
+    ),
     undefined,
   );
 });
 
 test('checkoutPurchaseInputs keeps only fields declared by product requirements', () => {
   assert.deepEqual(
-    checkoutPurchaseInputs('slot_chatgpt_business', {
-      customerEmail: true,
-      slotMonths: true,
-      allowedMonths: [1, 3, 6, 12],
-    }, {
-      customerEmail: ' customer@example.com ',
-      slotMonths: 3,
-      customerAccounts: [],
-    }),
+    checkoutPurchaseInputs(
+      'slot_chatgpt_business',
+      {
+        customerEmail: true,
+        slotMonths: true,
+        allowedMonths: [1, 3, 6, 12],
+      },
+      {
+        customerEmail: ' customer@example.com ',
+        slotMonths: 3,
+        customerAccounts: [],
+      },
+    ),
     { customerEmail: 'customer@example.com', slotMonths: 3 },
+  );
+});
+
+test('buildCartQuoteItems normalizes purchase inputs for cart and checkout payloads', () => {
+  assert.deepEqual(
+    buildCartQuoteItems([
+      {
+        productId: 'product-1',
+        quantity: 2,
+        productType: 'slot_chatgpt_business',
+        purchaseRequirements: { customerEmail: true, slotMonths: true },
+        purchaseInputs: { customerEmail: ' customer@example.com ', slotMonths: 3 },
+      },
+      {
+        productId: 'product-2',
+        quantity: 1,
+        productType: 'account',
+        purchaseInputs: { slotMonths: 6 },
+      },
+    ]),
+    [
+      {
+        productId: 'product-1',
+        quantity: 2,
+        purchaseInputs: { customerEmail: 'customer@example.com', slotMonths: 3 },
+      },
+      { productId: 'product-2', quantity: 1 },
+    ],
   );
 });
 
@@ -205,11 +242,15 @@ test('createCheckout posts single SKU payload to /api/checkout', async () => {
   };
 
   try {
-    const payment = await createCheckout({
-      productId: 'prod-002',
-      quantity: 1,
-      idempotencyKey: 'idemp-xyz-123',
-    }, undefined, 'csrf-checkout-token');
+    const payment = await createCheckout(
+      {
+        productId: 'prod-002',
+        quantity: 1,
+        idempotencyKey: 'idemp-xyz-123',
+      },
+      undefined,
+      'csrf-checkout-token',
+    );
 
     assert.equal(requestedUrl, '/api/checkout');
     const parsedBody = JSON.parse(requestBody);
@@ -230,7 +271,8 @@ test('checkout preserves maintenance codes from string and object error response
   const originalFetch = global.fetch;
   try {
     for (const error of ['SALES_MAINTENANCE', { code: 'SALES_MAINTENANCE' }]) {
-      global.fetch = async () => Response.json({ error, requestId: 'fixture-request' }, { status: 503 });
+      global.fetch = async () =>
+        Response.json({ error, requestId: 'fixture-request' }, { status: 503 });
       await assert.rejects(
         createCheckout({ productId: 'prod-002', quantity: 1, idempotencyKey: 'maintenance-test' }),
         (cause: unknown) => {
