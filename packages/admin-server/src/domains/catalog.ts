@@ -49,7 +49,9 @@ export function createCatalogAdminApi(transport: AdminServerTransport): CatalogA
       return transport.get(`/admin/catalog/offers${queryString(input)}`);
     },
     async getCatalogProducts(input = {}) {
-      return transport.get(`/admin/catalog/products${queryString(input)}`);
+      return transport.get(
+        `/admin/catalog/products${queryString({ ...input, ids: input.ids?.join(',') })}`,
+      );
     },
     async getCatalogProductStats(input = {}) {
       return transport.get(`/admin/catalog/products/stats${queryString(input)}`);
