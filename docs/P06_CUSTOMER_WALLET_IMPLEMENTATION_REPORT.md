@@ -57,6 +57,7 @@ Chi tiết request/response cho Gemini nằm trong `docs/P06_CUSTOMER_WALLET_API
 - PASS `pnpm --filter @sumistore/fulfillment typecheck` với bằng chứng ledger WALLET tại điểm eligibility/recovery, không yêu cầu payOS receipt cho đơn WALLET.
 - PASS full `pnpm --filter @sumistore/fulfillment test` với test environment cô lập, 53/53.
 - PASS API focused suite `customer-dashboard.test.ts` và `payment.test.ts`, gồm phân quyền route ví, cách ly customer và cache headers.
+- PASS existing checkout safety/index suites giữ hành vi QR khi `paymentMethod` bị bỏ qua. Test UI cũng xác nhận `PAYOS_QR` là lựa chọn mặc định.
 - PASS `pnpm --filter @sumistore/worker exec tsx --test src/fulfillment-runtime.test.ts`, 33/33. Đơn WALLET đi qua purchase và delivery website, khởi động lại worker không mua lần hai; supplier timeout giữ debit và không refund mù.
 - PASS database suite, 43/43.
 - PASS workspace typecheck `pnpm typecheck`.
@@ -75,7 +76,7 @@ Giữ `WALLET_TOPUP_ENABLED=false` và `WALLET_CHECKOUT_ENABLED=false` cho produ
 
 Rollback ứng dụng là tắt flag và triển khai bản code trước. Không xóa ledger hoặc reset migration. Rollback schema cần backup/PITR và quy trình DBA riêng, không tự thực hiện.
 
-Rủi ro còn lại gồm provider live chưa được kiểm thử, policy pháp lý số dư trả trước/hoàn tiền/kế toán/thuế, và cần kiểm chứng worker production read/write privileges sau migration. Reconciliation mismatch chỉ báo cáo, không tự sửa số dư.
+Không phát hiện P0 mất tiền trong phạm vi audit local. Rủi ro còn lại gồm provider live chưa được kiểm thử, policy pháp lý số dư trả trước/hoàn tiền/kế toán/thuế, và cần kiểm chứng worker production read/write privileges sau migration. Reconciliation mismatch chỉ báo cáo, không tự sửa số dư.
 
 ## 7. Xác nhận nghiệm thu
 

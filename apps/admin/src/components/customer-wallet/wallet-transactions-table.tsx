@@ -66,7 +66,7 @@ export function WalletTransactionsTable({
         <div className="flex items-center gap-2">
           <History className="h-4 w-4 text-brand-600" />
           <h3 className="text-sm font-bold text-slate-900">
-            Lịch sử giao dịch sổ cái
+            Lịch sử giao dịch
             {transactions.length > 0 && (
               <span className="ml-1 text-xs font-normal text-slate-500">
                 ({transactions.length} giao dịch gần nhất)

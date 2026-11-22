@@ -194,36 +194,6 @@ export function AccountOverview() {
         </div>
       </div>
 
-      {/* 2. Wallet Balance Quick Action Card */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 border border-brand-200/80">
-              <Wallet className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
-                Số dư ví PhoStore
-              </span>
-              <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums">
-                {walletBalance !== null ? formatVnd(walletBalance) : '-- ₫'}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link
-              href="/account/wallet"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-brand-700 active:scale-95 transition"
-            >
-              <span>Nạp tiền & Xem ví</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. KPI Metrics Grid in Cards */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">

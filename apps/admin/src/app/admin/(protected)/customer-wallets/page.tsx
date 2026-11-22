@@ -407,7 +407,7 @@ export default function AdminCustomerWalletsPage() {
                     {ledgerItems.length === 0 && !isLedgerLoading ? (
                       <tr>
                         <td colSpan={6} className="py-10 text-center text-slate-400">
-                          Chưa có ghi chép sổ cái nào.
+                          Chưa có lịch sử giao dịch nào
                         </td>
                       </tr>
                     ) : (

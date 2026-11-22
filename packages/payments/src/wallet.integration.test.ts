@@ -287,11 +287,17 @@ test('WALLET checkout rolls back a failed outbox write and refunds a definitive 
     async cancel() { throw new Error('unused'); },
     async verify() { throw new Error('unused'); },
   };
-  const engine = new PaymentEngine(db.pool, provider, {
+  const walletLogs: Record<string, unknown>[] = [];
+  const capture = (fields: Record<string, unknown>) => {
+    if (String(fields.event).startsWith('wallet_')) walletLogs.push(fields);
+  };
+  const options: PaymentOptions = {
     ...walletOptions(), mode: 'LIVE', testMode: false, liveEnabled: false,
     returnUrl: 'https://example.com/payment-return', cancelUrl: 'https://example.com/payment-cancel',
-  });
-  const checkout = () => engine.websiteCheckout(customerId, shop, 'wallet-checkout-1', 1, undefined, undefined, undefined, 'WALLET');
+    logger: { info: capture, warn: capture, error() {} },
+  };
+  const engine = new PaymentEngine(db.pool, provider, options);
+  const checkout = (instance = engine) => instance.websiteCheckout(customerId, shop, 'wallet-checkout-1', 1, undefined, undefined, undefined, 'WALLET');
   await db.pool.query("ALTER TABLE worker_jobs ADD CONSTRAINT test_fail_wallet_outbox CHECK (payload->>'source' IS DISTINCT FROM 'wallet') NOT VALID");
   try {
     await assert.rejects(checkout, { constraint: 'test_fail_wallet_outbox' });
@@ -305,6 +311,9 @@ test('WALLET checkout rolls back a failed outbox write and refunds a definitive 
   assert.equal(first.status, 'PAID');
   assert.equal(first.paymentMethod, 'WALLET');
   assert.equal(retry.publicCode, first.publicCode);
+  const afterRestart = await checkout(new PaymentEngine(db.pool, provider, options));
+  assert.equal(afterRestart.publicCode, first.publicCode);
+  assert.deepEqual(walletLogs, [{ event: 'wallet_payment_success' }]);
   assert.equal(Number((await db.pool.query('SELECT available_balance_vnd FROM customer_wallets WHERE customer_id=$1', [customerId])).rows[0].available_balance_vnd), 25000);
   assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM wallet_ledger_entries WHERE customer_id=$1 AND operation_type='WALLET_PAYMENT'", [customerId])).rows[0].n, 1);
   assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM orders WHERE customer_id=$1 AND payment_provider='WALLET'", [customerId])).rows[0].n, 1);
@@ -362,6 +371,10 @@ test('WALLET checkout rolls back a failed outbox write and refunds a definitive 
   );
   assert.deepEqual((await engine.walletPayments(unfunded)).items, []);
   assert.deepEqual((await engine.walletTransactions(unfunded)).items, []);
+  assert.deepEqual(walletLogs.slice(-2), [
+    { event: 'wallet_insufficient_balance' },
+    { event: 'wallet_insufficient_balance' },
+  ]);
   assert.equal((await db.pool.query(
     `SELECT count(*)::int AS n FROM worker_jobs j
      JOIN orders o ON o.id=j.aggregate_id WHERE o.customer_id=ANY($1::uuid[]) AND j.kind='PURCHASE'`,

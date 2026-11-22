@@ -23,7 +23,7 @@ export function WalletBalanceCard({
 }: WalletBalanceCardProps) {
   if (isLoading && !balance) {
     return (
-      <div className="space-y-4 pb-6 border-b border-slate-200/80 animate-pulse font-sans">
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs animate-pulse font-sans">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="h-14 w-14 rounded-2xl bg-slate-200" />
@@ -35,7 +35,7 @@ export function WalletBalanceCard({
           </div>
           <div className="flex items-center gap-2.5">
             <div className="h-11 w-11 rounded-xl bg-slate-200" />
-            <div className="h-11 w-32 rounded-xl bg-slate-200" />
+            <div className="h-11 w-36 rounded-xl bg-slate-200" />
           </div>
         </div>
       </div>
@@ -51,9 +51,9 @@ export function WalletBalanceCard({
     : null;
 
   return (
-    <div className="space-y-4 pb-6 border-b border-slate-200/80 font-sans">
+    <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Flat Balance Profile Header */}
+        {/* Balance Profile Header */}
         <div className="flex items-center gap-4">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
             <Wallet className="h-7 w-7" />
@@ -102,7 +102,7 @@ export function WalletBalanceCard({
       </div>
 
       {error && (
-        <div className="rounded-xl border-l-2 border-rose-500 bg-rose-50/60 p-3.5 text-xs text-rose-700 flex items-center justify-between">
+        <div className="mt-4 rounded-xl border-l-2 border-rose-500 bg-rose-50/60 p-3.5 text-xs text-rose-700 flex items-center justify-between">
           <span>{error}</span>
           <button
             type="button"

@@ -133,7 +133,7 @@ export default function CustomerWalletPage() {
               <ShieldCheck className="h-4 w-4" />
             </div>
             <div>
-              <span className="font-bold text-slate-800 block text-xs">Sổ cái minh bạch</span>
+              <span className="font-bold text-slate-800 block text-xs">Lịch sử giao dịch minh bạch</span>
               <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
                 Lưu vết và đối soát giao dịch chính xác theo thời gian thực.
               </span>
