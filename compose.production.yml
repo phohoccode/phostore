@@ -75,6 +75,8 @@ services:
       COST_INCREASE_HALT_BPS: ${COST_INCREASE_HALT_BPS:-1000}
       SUPPLIER_LOW_BALANCE_THRESHOLD_VND: ${SUPPLIER_LOW_BALANCE_THRESHOLD_VND:-100000}
       SUPPLIER_BALANCE_PREFLIGHT_ENABLED: ${SUPPLIER_BALANCE_PREFLIGHT_ENABLED:-false}
+      REDIS_CACHE_ENABLED: ${REDIS_CACHE_ENABLED:-false}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       WALLET_TOPUP_ENABLED: ${WALLET_TOPUP_ENABLED:-false}
       WALLET_CHECKOUT_ENABLED: ${WALLET_CHECKOUT_ENABLED:-false}
       PAYMENT_RUNTIME_MODE: ${PAYMENT_RUNTIME_MODE:-disabled}
@@ -117,7 +119,24 @@ services:
       timeout: 15s
       retries: 6
       start_period: 30s
-    networks: [internal]
+    networks: [internal, cache]
+
+  redis:
+    <<: *runtime
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    profiles: [redis-cache]
+    user: '999:1000'
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 32
+    tmpfs: ['/data:rw,noexec,nosuid,size=8m']
+    command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '64mb', '--maxmemory-policy', 'allkeys-lfu', '--protected-mode', 'no']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 2s
+      retries: 3
+    networks: [cache]
 
   admin:
     <<: *runtime
@@ -331,3 +350,5 @@ services:
 networks:
   internal:
     driver: bridge
+  cache:
+    internal: true

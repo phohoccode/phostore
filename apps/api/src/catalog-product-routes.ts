@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { CatalogError, listQuerySchema, catalogScopeSchema } from '@sumistore/catalog';
 import { catalogId as id, type CatalogApi } from './catalog-route-context.js';
+import { catalogCache, statsCache } from './catalog-cache.js';
 
 export function registerCatalogProductRoutes(app: FastifyInstance, api: CatalogApi) {
   app.get('/catalog/categories', async (request) => ({
@@ -39,7 +40,11 @@ export function registerCatalogProductRoutes(app: FastifyInstance, api: CatalogA
     data: await (async () => {
       const parsed = catalogScopeSchema.safeParse(request.query);
       if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
-      return api.repository.stats(parsed.data);
+      const load = () => api.repository.stats(parsed.data);
+      const role = request.adminIdentity?.role;
+      return role && !parsed.data.supplierId && !parsed.data.search && !parsed.data.categoryId
+        ? catalogCache(api, 'catalog-admin', ['product-stats', role], 15, statsCache, load)
+        : load();
     })(),
     requestId: request.id,
   }));

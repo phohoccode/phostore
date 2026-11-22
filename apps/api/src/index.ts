@@ -3,6 +3,7 @@ import { createApi } from './server.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
 import { createSupabaseAdminVerifier } from './admin-auth.js';
 import { createPaymentRuntime } from '@sumistore/payments';
+import { CacheService } from './cache-service.js';
 import { FulfillmentReadRepository } from '@sumistore/fulfillment';
 import { AdminReadRepository } from './admin-read-model.js';
 import {
@@ -96,6 +97,16 @@ const paymentRuntime = catalog
     )
   : undefined;
 const payments = paymentRuntime?.engine;
+const cache = new CacheService({
+  enabled: env.REDIS_CACHE_ENABLED,
+  url: env.REDIS_URL,
+  environment: env.APP_ENV,
+  context: JSON.stringify([env.NODE_ENV, env.SUPABASE_URL]),
+  logger: {
+    warn: (fields, message) => console.warn(JSON.stringify({ service: 'api', ...fields }), message),
+    info: (fields, message) => console.info(JSON.stringify({ service: 'api', ...fields }), message),
+  },
+});
 if (paymentRuntime?.reason)
   console.log(JSON.stringify({ service: 'api', paymentStatus: paymentRuntime.reason }));
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
@@ -132,6 +143,7 @@ const app = createApi({
         canbosoRead: catalog.canbosoRead,
         canbosoSales: catalog.canbosoSales,
         supplierSales: catalog.supplierSales,
+        cache,
       }
     : undefined,
   ...(catalog?.canbosoRead ? { canbosoRead: catalog.canbosoRead } : {}),
@@ -185,6 +197,7 @@ const paymentTimer = payments?.enabled
   : undefined;
 paymentTimer?.unref();
 app.addHook('onClose', async () => {
+  cache.close();
   if (paymentTimer) clearInterval(paymentTimer);
   await paymentMaintenance;
   await catalog?.close();

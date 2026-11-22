@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
-import { CatalogError } from '@sumistore/catalog';
+import { CatalogError, publicCatalogListQuerySchema } from '@sumistore/catalog';
 import type { CatalogApi } from './catalog-route-context.js';
+import { z } from 'zod';
+import { catalogCache, categoriesCache, homeCache, pageCache, productCache } from './catalog-cache.js';
 
 /** Customer-safe read-only catalog routes and shared anonymous DB lease guard. */
 export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogApi) {
@@ -84,23 +86,36 @@ export function registerPublicCatalogRoutes(app: FastifyInstance, api: CatalogAp
     const cache = (reply: { header(name: string, value: string): unknown }) =>
       reply.header('cache-control', 'public, max-age=30, stale-while-revalidate=60');
     catalog.get('/catalog/home', async (request, reply) => {
-      const data = await api.repository.publicHome();
+      const data = await catalogCache(api, 'catalog-public', ['home'], 10, homeCache,
+        () => api.repository.publicHome());
       reply.header('cache-control', 'no-store');
       return { data, requestId: request.id };
     });
     catalog.get('/catalog/categories', async (request, reply) => {
-      const data = await api.repository.publicCategories();
+      const data = await catalogCache(api, 'catalog-public', ['categories'], 600, categoriesCache,
+        () => api.repository.publicCategories());
       cache(reply);
       return { data, requestId: request.id };
     });
     catalog.get('/catalog/products', async (request, reply) => {
-      const data = await api.repository.publicList(request.query);
+      const load = () => api.repository.publicList(request.query);
+      const parsed = publicCatalogListQuerySchema.safeParse(request.query);
+      const q = parsed.data;
+      const data = q && !q.q && !q.search && !q.availability && q.page <= 3 && [12, 24, 48].includes(q.limit)
+        ? await catalogCache(api, 'catalog-public',
+            ['products', q.category?.replace(/^category-/, '').toLowerCase() ?? '', q.page, q.limit, q.sort],
+            10, pageCache, load, (page) => page.items.length > 0)
+        : await load();
       reply.header('cache-control', 'no-store');
       return { data, requestId: request.id };
     });
     catalog.get('/catalog/products/:slug', async (request, reply) => {
       const slug = (request.params as { slug?: string }).slug ?? '';
-      const data = await api.repository.publicDetail(slug);
+      const load = () => api.repository.publicDetail(slug);
+      const id = z.uuid().safeParse(slug.replace(/^product-/, ''));
+      const data = id.success
+        ? await catalogCache(api, 'catalog-public', ['detail', id.data.toLowerCase()], 10, productCache, load)
+        : await load();
       reply.header('cache-control', 'no-store');
       return { data, requestId: request.id };
     });

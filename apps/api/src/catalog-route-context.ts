@@ -15,6 +15,7 @@ import {
   type SupplierOperationsRegistry,
 } from '@sumistore/catalog';
 import { SUPPLIER_ID_PATTERN, type CatalogSupplierId } from '@sumistore/contracts';
+import type { CacheService } from './cache-service.js';
 export type CatalogApi = {
   supplierOperations?: SupplierOperationsRegistry;
   repository: CatalogRepository;
@@ -24,6 +25,7 @@ export type CatalogApi = {
   canbosoSales?: CanbosoSalesControl | undefined;
   supplierSales?: SupplierSalesControl | undefined;
   vuaviaRead?: VuaviaReadService | undefined;
+  cache?: CacheService | undefined;
 };
 export const uuid = z.object({ id: z.string().uuid() });
 export const trigger = z.discriminatedUnion('kind', [

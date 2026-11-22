@@ -23,7 +23,10 @@ export class CatalogRepository {
   private readonly supplierRegistry: CatalogSupplierRegistry;
   private readonly publicTraffic: PublicCatalogTraffic;
 
-  constructor(pool: Pool, policy: CatalogPolicy) {
+  readonly catalogCachePolicy: readonly number[];
+
+  constructor(private readonly pool: Pool, policy: CatalogPolicy) {
+    this.catalogCachePolicy = [policy.maxAgeSeconds, policy.minMarginBps, policy.costIncreaseHaltBps ?? 1000];
     this.offers = new CatalogOffers(pool, policy.maxAgeSeconds);
     this.supplierRegistry = new CatalogSupplierRegistry(pool);
     this.adminRead = new CatalogAdminRead(pool, policy, this.supplierRegistry);
@@ -38,6 +41,16 @@ export class CatalogRepository {
   }
   releasePublicCatalogRequest(token: string) {
     return this.publicTraffic.release(token);
+  }
+  async publicCatalogCacheRevision(): Promise<string | undefined> {
+    try {
+      const result = await this.pool.query<{ revision: string }>(
+        'SELECT revision::text FROM catalog_cache_revision WHERE singleton',
+      );
+      return result.rows[0]?.revision;
+    } catch {
+      return undefined;
+    }
   }
   knownSupplierIds() {
     return this.supplierRegistry.knownSupplierIds();
