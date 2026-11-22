@@ -25,6 +25,10 @@ export interface MarkdownContentProps {
    * Whether to render with more compact vertical spacing (suitable for modals, cards, drawers).
    */
   compact?: boolean;
+  /**
+   * Optional custom component renderers to override or extend shared defaults.
+   */
+  components?: Components;
 }
 
 /**
@@ -244,6 +248,7 @@ export function MarkdownContent({
   className,
   fallbackText,
   compact = false,
+  components,
 }: MarkdownContentProps) {
   const normalized = normalizeProductDescription(content);
 
@@ -254,6 +259,10 @@ export function MarkdownContent({
       </div>
     );
   }
+
+  const activeComponents = components
+    ? { ...sharedMarkdownComponents, ...components }
+    : sharedMarkdownComponents;
 
   return (
     <div
@@ -266,7 +275,7 @@ export function MarkdownContent({
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeSanitize]}
-        components={sharedMarkdownComponents}
+        components={activeComponents}
       >
         {normalized}
       </ReactMarkdown>

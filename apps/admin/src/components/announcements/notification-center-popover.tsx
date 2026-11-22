@@ -16,6 +16,45 @@ import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
 import type { AnnouncementDto, AnnouncementKind } from '@sumistore/contracts';
 import { formatShortDateTimeVi } from '@/lib/formatters';
 import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
+import { MarkdownContent } from '@/components/MarkdownContent';
+import type { Components } from 'react-markdown';
+
+const popoverMarkdownComponents: Components = {
+  h1: ({ children }) => (
+    <strong className="font-bold text-slate-800 dark:text-slate-200">{children} </strong>
+  ),
+  h2: ({ children }) => (
+    <strong className="font-bold text-slate-800 dark:text-slate-200">{children} </strong>
+  ),
+  h3: ({ children }) => (
+    <strong className="font-bold text-slate-800 dark:text-slate-200">{children} </strong>
+  ),
+  h4: ({ children }) => (
+    <strong className="font-bold text-slate-800 dark:text-slate-200">{children} </strong>
+  ),
+  h5: ({ children }) => (
+    <strong className="font-bold text-slate-800 dark:text-slate-200">{children} </strong>
+  ),
+  h6: ({ children }) => (
+    <strong className="font-bold text-slate-800 dark:text-slate-200">{children} </strong>
+  ),
+  p: ({ children }) => <span>{children} </span>,
+  ul: ({ children }) => <span>{children}</span>,
+  ol: ({ children }) => <span>{children}</span>,
+  li: ({ children }) => <span>• {children} </span>,
+  blockquote: ({ children }) => <span className="italic">{children} </span>,
+  a: ({ children }) => (
+    <span className="font-medium text-brand-600 underline underline-offset-2 break-all">
+      {children}
+    </span>
+  ),
+  pre: ({ children }) => <span>{children}</span>,
+  code: ({ children }) => (
+    <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.5 text-[10px] font-mono text-slate-800 dark:text-slate-200">
+      {children}
+    </code>
+  ),
+};
 
 const KIND_META: Record<
   AnnouncementKind,
@@ -248,9 +287,14 @@ export function NotificationCenterPopover() {
                         {item.title}
                       </h4>
 
-                      <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
-                        {item.body}
-                      </p>
+                      <div className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
+                        <MarkdownContent
+                          content={item.body}
+                          compact
+                          components={popoverMarkdownComponents}
+                          className="not-prose text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed inline"
+                        />
+                      </div>
 
                       {/* CTA link */}
                       {item.ctaLabel && item.ctaUrl && (

@@ -187,6 +187,34 @@ test('MarkdownContent renders fallback text when content is empty', () => {
   assert.ok(jsonStr.includes('Chưa có thông báo chi tiết.'));
 });
 
+test('MarkdownContent supports custom components override for popover compact rendering', () => {
+  let renderer!: ReactTestRenderer;
+  const sampleMarkdown = `## ƯU ĐÃI CHATGPT PLUS JSON 5H\nPhoStore triển khai chương trình **mua càng nhiều – nhận càng nhiều** dành riêng cho sản phẩm...`;
+
+  act(() => {
+    renderer = create(
+      React.createElement(MarkdownContent, {
+        content: sampleMarkdown,
+        compact: true,
+        components: {
+          h2: ({ children }: { children?: React.ReactNode }) =>
+            React.createElement('strong', { className: 'font-bold' }, children, ' '),
+          p: ({ children }: { children?: React.ReactNode }) =>
+            React.createElement('span', null, children, ' '),
+        },
+      }),
+    );
+  });
+
+  const jsonStr = JSON.stringify(renderer.toJSON());
+  assert.ok(jsonStr.includes('ƯU ĐÃI CHATGPT PLUS JSON 5H'));
+  assert.ok(jsonStr.includes('mua càng nhiều – nhận càng nhiều'));
+  // Ensure markdown hashes are not rendered literally in output
+  assert.ok(!jsonStr.includes('## ƯU ĐÃI'));
+  // Ensure double asterisks are not rendered literally in output
+  assert.ok(!jsonStr.includes('**mua càng nhiều'));
+});
+
 test('AnnouncementsListSkeleton renders pulsing rows with accessibility labels', () => {
   let renderer!: ReactTestRenderer;
   act(() => {
