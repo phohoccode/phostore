@@ -120,17 +120,11 @@ export function AnnouncementDetailDrawer({
 
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <StatusBadge
-                    tone={meta.tone}
-                    icon={<KindIcon className="w-3.5 h-3.5" />}
-                    className="text-xs uppercase tracking-wider"
-                  >
-                    {meta.label}
-                  </StatusBadge>
-
                   <div className="flex items-center gap-1 text-xs text-slate-400 dark:text-slate-500">
                     <Calendar className="w-3.5 h-3.5" />
-                    <span>{formatShortDateTimeVi(announcement.publishedAt || announcement.startsAt)}</span>
+                    <span>
+                      {formatShortDateTimeVi(announcement.publishedAt || announcement.startsAt)}
+                    </span>
                   </div>
                 </div>
 

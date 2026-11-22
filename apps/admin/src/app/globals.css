@@ -241,17 +241,18 @@
 .animate-marquee-bar {
   display: flex;
   width: max-content;
-  animation: marqueeHorizontal 28s linear infinite;
+  animation: marqueeHorizontal var(--announcement-marquee-duration, 0s) linear infinite;
   will-change: transform;
 }
 
-.animate-marquee-bar:hover {
+.animate-marquee-bar:hover,
+.animate-marquee-bar:focus-within {
   animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee-bar {
-    animation-play-state: paused;
+    animation-name: none;
   }
 }
 

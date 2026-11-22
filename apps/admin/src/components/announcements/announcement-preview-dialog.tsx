@@ -18,6 +18,7 @@ import { Portal } from '../Portal';
 import { MarkdownContent } from '../MarkdownContent';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { StatusBadge, inferBadgeToneFromClasses } from '@/components/Badge';
+import { AnnouncementMarquee } from './announcement-marquee';
 
 interface AnnouncementPreviewDialogProps {
   isOpen: boolean;
@@ -274,13 +275,9 @@ export function AnnouncementPreviewDialog({
                         </StatusBadge>
                       </div>
 
-                      {/* Smooth Marquee Track */}
-                      <div
-                        className="relative flex-1 overflow-hidden min-w-0 [mask-image:linear-gradient(to_right,transparent_0%,black_1.5rem,black_calc(100%-1.5rem),transparent_100%)]"
-                        title="Di chuột để tạm dừng cuộn"
-                      >
-                        <div className="animate-marquee-bar py-0.5">
-                          <div className="flex shrink-0 items-center gap-8 pr-8 text-xs">
+                      <AnnouncementMarquee itemClassName="gap-8 text-xs">
+                        {() => (
+                          <>
                             <span className="font-semibold text-slate-800">{displayTitle}</span>
                             <span className="text-slate-600">— {displayBody}</span>
                             {ctaLabel && (
@@ -289,22 +286,9 @@ export function AnnouncementPreviewDialog({
                                 <ArrowRight className="w-3 h-3" />
                               </span>
                             )}
-                          </div>
-                          <div
-                            className="flex shrink-0 items-center gap-8 pr-8 text-xs"
-                            aria-hidden="true"
-                          >
-                            <span className="font-semibold text-slate-800">{displayTitle}</span>
-                            <span className="text-slate-600">— {displayBody}</span>
-                            {ctaLabel && (
-                              <span className="inline-flex items-center gap-1 font-semibold text-brand-700 underline underline-offset-2">
-                                <span>{ctaLabel}</span>
-                                <ArrowRight className="w-3 h-3" />
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                          </>
+                        )}
+                      </AnnouncementMarquee>
 
                       {/* Right Actions */}
                       <div className="flex items-center gap-1.5 shrink-0 z-10">

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Info, Sparkles, AlertTriangle, AlertCircle, X, ArrowRight, Megaphone } from 'lucide-react';
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
 import type { AnnouncementKind } from '@sumistore/contracts';
+import { AnnouncementMarquee } from './announcement-marquee';
 
 const KIND_CONFIG: Record<
   AnnouncementKind,
@@ -69,41 +70,31 @@ export function AnnouncementBar() {
           <Megaphone className="w-4 h-4 shrink-0" />
         </div>
 
-        {/* Marquee Center Track: Smooth Right-to-Left Scroll */}
-        <div
-          className="relative flex-1 overflow-hidden min-w-0 [mask-image:linear-gradient(to_right,transparent_0%,black_1.5rem,black_calc(100%-1.5rem),transparent_100%)]"
-          title="Di chuột để tạm dừng cuộn"
-        >
-          <div className="animate-marquee-bar py-0.5 gap-1">
-            <div className="flex shrink-0 items-center pr-8">
+        <AnnouncementMarquee itemClassName="gap-1">
+          {(duplicate) => (
+            <>
               <span className="font-semibold text-slate-800">{activeBarAnnouncement.title}</span>
               {activeBarAnnouncement.body && (
                 <span className="text-slate-600">— {activeBarAnnouncement.body}</span>
               )}
-              {activeBarAnnouncement.ctaLabel && activeBarAnnouncement.ctaUrl && (
-                <Link
-                  href={activeBarAnnouncement.ctaUrl}
-                  className="inline-flex items-center gap-1 font-semibold text-xs text-brand-700 hover:text-brand-900 underline underline-offset-2 transition-colors"
-                >
-                  <span>{activeBarAnnouncement.ctaLabel}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              )}
-            </div>
-            <div className="flex shrink-0 items-center pr-8 gap-1" aria-hidden="true">
-              <span className="font-semibold text-slate-800">{activeBarAnnouncement.title}</span>
-              {activeBarAnnouncement.body && (
-                <span className="text-slate-600">— {activeBarAnnouncement.body}</span>
-              )}
-              {activeBarAnnouncement.ctaLabel && activeBarAnnouncement.ctaUrl && (
-                <span className="inline-flex items-center gap-1 font-semibold text-xs text-brand-700 underline underline-offset-2">
-                  <span>{activeBarAnnouncement.ctaLabel}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
+              {activeBarAnnouncement.ctaLabel && activeBarAnnouncement.ctaUrl &&
+                (duplicate ? (
+                  <span className="inline-flex items-center gap-1 font-semibold text-xs text-brand-700 underline underline-offset-2">
+                    <span>{activeBarAnnouncement.ctaLabel}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </span>
+                ) : (
+                  <Link
+                    href={activeBarAnnouncement.ctaUrl}
+                    className="inline-flex items-center gap-1 font-semibold text-xs text-brand-700 hover:text-brand-900 underline underline-offset-2 transition-colors"
+                  >
+                    <span>{activeBarAnnouncement.ctaLabel}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
+                ))}
+            </>
+          )}
+        </AnnouncementMarquee>
 
         {/* Fixed Right Actions: CTA Link & Close Button */}
         <div className="flex items-center gap-2 shrink-0 z-10">

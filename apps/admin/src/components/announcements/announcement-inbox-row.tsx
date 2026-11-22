@@ -147,13 +147,6 @@ export function AnnouncementInboxRow({ item, isRead, onClick }: AnnouncementInbo
             {item.title}
           </h3>
 
-          <StatusBadge
-            tone={meta.tone}
-            className="text-[10px] uppercase tracking-wider shrink-0 ml-auto sm:ml-0"
-          >
-            {meta.label}
-          </StatusBadge>
-
           {item.ctaLabel && (
             <span className="hidden md:inline-flex items-center gap-0.5 text-[11px] text-brand-600 dark:text-brand-400 font-medium shrink-0">
               <ArrowUpRight className="w-3 h-3" />

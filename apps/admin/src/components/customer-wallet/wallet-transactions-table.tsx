@@ -34,14 +34,14 @@ export function WalletTransactionsTable({
 }: WalletTransactionsTableProps) {
   if (isLoading && transactions.length === 0) {
     return (
-      <div className="space-y-4 font-sans animate-pulse">
-        <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-          <div className="h-5 w-44 rounded bg-slate-200" />
-          <div className="h-4 w-16 rounded bg-slate-100" />
+      <div className="space-y-4 font-sans animate-pulse" aria-busy="true" aria-label="Đang tải lịch sử giao dịch">
+        <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
+          <div className="h-5 w-44 rounded bg-slate-200 dark:bg-slate-700" />
+          <div className="h-4 w-16 rounded bg-slate-100 dark:bg-slate-800" />
         </div>
         <div className="space-y-3 pt-2">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-12 w-full rounded-xl bg-slate-100" />
+            <div key={i} className="h-12 w-full rounded-xl bg-slate-100 dark:bg-slate-800/60" />
           ))}
         </div>
       </div>
@@ -59,16 +59,35 @@ export function WalletTransactionsTable({
     }
   };
 
+  const renderOperationIcon = (operationType: string, isCredit: boolean) => {
+    const iconClass = `h-9 w-9 shrink-0 flex items-center justify-center rounded-xl border ${
+      isCredit
+        ? 'bg-emerald-50 text-emerald-600 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/60'
+        : 'bg-slate-100 text-slate-600 border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+    }`;
+
+    return (
+      <div className={iconClass}>
+        {operationType === 'TOPUP_CREDIT' && <PlusCircle className="h-4 w-4" />}
+        {operationType === 'WALLET_PAYMENT' && <ShoppingBag className="h-4 w-4" />}
+        {operationType === 'WALLET_REFUND' && <RotateCcw className="h-4 w-4" />}
+        {operationType !== 'TOPUP_CREDIT' &&
+          operationType !== 'WALLET_PAYMENT' &&
+          operationType !== 'WALLET_REFUND' && <History className="h-4 w-4" />}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4 font-sans">
       {/* Flat Section Header matching Customer Orders */}
-      <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
+      <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
         <div className="flex items-center gap-2">
-          <History className="h-4 w-4 text-brand-600" />
-          <h3 className="text-sm font-bold text-slate-900">
+          <History className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             Lịch sử giao dịch
             {transactions.length > 0 && (
-              <span className="ml-1 text-xs font-normal text-slate-500">
+              <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
                 ({transactions.length} giao dịch gần nhất)
               </span>
             )}
@@ -78,7 +97,7 @@ export function WalletTransactionsTable({
           type="button"
           onClick={onRefresh}
           disabled={isLoading}
-          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
+          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-lg px-2 py-1"
           title="Làm mới danh sách giao dịch"
         >
           <RotateCcw className={`h-3 w-3 ${isLoading ? 'animate-spin' : ''}`} />
@@ -88,15 +107,15 @@ export function WalletTransactionsTable({
 
       {/* Flat Alert Banner with Left Border Accent */}
       {error && (
-        <div className="my-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border-l-2 border-rose-500 bg-rose-50/60 p-4 text-xs text-rose-800">
+        <div className="my-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border-l-2 border-rose-500 bg-rose-50/60 dark:bg-rose-950/30 p-4 text-xs text-rose-800 dark:text-rose-300">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+            <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700 transition active:scale-95"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-rose-700 transition active:scale-95 shrink-0"
           >
             <RotateCcw className="h-3 w-3" />
             <span>Thử lại</span>
@@ -107,94 +126,132 @@ export function WalletTransactionsTable({
       {/* Empty State in Open Flat Style */}
       {transactions.length === 0 && !error && !isLoading ? (
         <div className="py-16 text-center">
-          <History className="mx-auto h-12 w-12 text-slate-300" strokeWidth={1.5} />
-          <h4 className="mt-3 text-sm font-bold text-slate-800">Chưa có giao dịch nào</h4>
-          <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
+          <History className="mx-auto h-12 w-12 text-slate-300 dark:text-slate-600" strokeWidth={1.5} />
+          <h4 className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-200">Chưa có giao dịch nào</h4>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
             Mọi biến động số dư khi bạn nạp tiền qua VietQR hoặc thanh toán đơn hàng sẽ được ghi nhận chi tiết tại đây.
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                <th className="py-3 pl-1">Giao dịch</th>
-                <th className="py-3 text-center">Biến động</th>
-                <th className="py-3 text-right">Số dư sau</th>
-                <th className="py-3 text-right pr-1">Thời gian</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {transactions.map((tx) => {
-                const meta = getLedgerOperationMeta(tx.operationType, tx.direction);
-                return (
-                  <tr key={tx.id} className="hover:bg-slate-50/60 transition-colors">
-                    {/* Operation details */}
-                    <td className="py-3.5 pl-1">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`h-9 w-9 sm:flex hidden shrink-0 items-center justify-center rounded-xl border ${
+        <>
+          {/* Desktop Table View (>=640px): 4 Columns */}
+          <div className="hidden sm:block overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <th className="py-3 pl-1">Giao dịch</th>
+                  <th className="py-3 text-center">Biến động</th>
+                  <th className="py-3 text-right">Số dư sau</th>
+                  <th className="py-3 text-right pr-1">Thời gian</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {transactions.map((tx) => {
+                  const meta = getLedgerOperationMeta(tx.operationType, tx.direction);
+                  return (
+                    <tr key={tx.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                      {/* Operation details */}
+                      <td className="py-3.5 pl-1">
+                        <div className="flex items-start gap-3">
+                          {renderOperationIcon(tx.operationType, meta.isCredit)}
+                          <div className="min-w-0">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100 block text-xs truncate">
+                              {meta.label}
+                            </span>
+                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono block truncate">
+                              {tx.sourceType}: {tx.sourceId ? tx.sourceId.slice(0, 8) : '------'}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Amount */}
+                      <td className="py-3.5 text-center font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">
+                        <span
+                          className={
                             meta.isCredit
-                              ? 'bg-emerald-50 text-emerald-600 border-emerald-200/80'
-                              : 'bg-slate-100 text-slate-600 border-slate-200/80'
-                          }`}
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-900 dark:text-slate-100'
+                          }
                         >
-                          {tx.operationType === 'TOPUP_CREDIT' && (
-                            <PlusCircle className="h-4 w-4" />
-                          )}
-                          {tx.operationType === 'WALLET_PAYMENT' && (
-                            <ShoppingBag className="h-4 w-4" />
-                          )}
-                          {tx.operationType === 'WALLET_REFUND' && (
-                            <RotateCcw className="h-4 w-4" />
-                          )}
-                        </div>
-                        <div>
-                          <span className="font-semibold text-slate-900 block text-xs">
-                            {meta.label}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            {tx.sourceType}: {tx.sourceId ? tx.sourceId.slice(0, 8) : '------'}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
+                          {meta.isCredit ? '+' : '-'}
+                          {formatVnd(tx.amountVnd)}
+                        </span>
+                      </td>
 
-                    {/* Amount */}
-                    <td className="py-3.5 text-center font-bold text-xs sm:text-sm tabular-nums">
-                      <span
-                        className={meta.isCredit ? 'text-emerald-600' : 'text-slate-900'}
-                      >
-                        {meta.isCredit ? '+' : '-'}
-                        {formatVnd(tx.amountVnd)}
-                      </span>
-                    </td>
+                      {/* Balance after */}
+                      <td className="py-3.5 text-right font-semibold text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                        {formatVnd(tx.balanceAfterVnd)}
+                      </td>
 
-                    {/* Balance after */}
-                    <td className="py-3.5 text-right font-semibold text-slate-700 tabular-nums">
-                      {formatVnd(tx.balanceAfterVnd)}
-                    </td>
+                      {/* Timestamp */}
+                      <td className="py-3.5 text-right pr-1 text-slate-400 dark:text-slate-500 tabular-nums text-[11px] whitespace-nowrap">
+                        {formatDateTime(tx.createdAt)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-                    {/* Timestamp */}
-                    <td className="py-3.5 text-right pr-1 text-slate-400 tabular-nums text-[11px]">
+          {/* Mobile Responsive List View (<640px): Modern Flat UI */}
+          <div className="block sm:hidden divide-y divide-slate-100 dark:divide-slate-800">
+            {transactions.map((tx) => {
+              const meta = getLedgerOperationMeta(tx.operationType, tx.direction);
+              return (
+                <div
+                  key={tx.id}
+                  className="py-3 px-1 flex items-center justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+                >
+                  {/* Left: Operation Icon */}
+                  {renderOperationIcon(tx.operationType, meta.isCredit)}
+
+                  {/* Middle: Name + Reference Code + Timestamp */}
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100 text-xs block truncate leading-snug">
+                      {meta.label}
+                    </span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono block truncate leading-tight">
+                      {tx.sourceType}: {tx.sourceId ? tx.sourceId.slice(0, 8) : '------'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums block truncate leading-tight">
                       {formatDateTime(tx.createdAt)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    </span>
+                  </div>
+
+                  {/* Right: Amount change + Balance after */}
+                  <div className="shrink-0 text-right space-y-0.5">
+                    <div
+                      className={`text-xs sm:text-sm font-bold tabular-nums whitespace-nowrap ${
+                        meta.isCredit
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-slate-900 dark:text-slate-100'
+                      }`}
+                    >
+                      {meta.isCredit ? '+' : '-'}
+                      {formatVnd(tx.amountVnd)}
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 font-medium tabular-nums whitespace-nowrap">
+                      <span className="text-slate-400 dark:text-slate-500 font-normal mr-0.5">Dư:</span>
+                      {formatVnd(tx.balanceAfterVnd)}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {/* Pagination Load More */}
       {nextCursor && onLoadMore && (
-        <div className="pt-4 border-t border-slate-100 text-center">
+        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
           <button
             type="button"
             onClick={onLoadMore}
             disabled={isLoading}
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 active:scale-95 transition disabled:opacity-50"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 active:scale-95 transition-colors disabled:opacity-50 shadow-2xs"
           >
             <span>Tải thêm giao dịch cũ hơn</span>
             <ChevronRight className="h-3.5 w-3.5" />

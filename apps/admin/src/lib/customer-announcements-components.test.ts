@@ -234,7 +234,7 @@ test('AnnouncementsListSkeleton renders pulsing rows with accessibility labels',
   assert.ok(container.props.className.includes('animate-pulse'));
 });
 
-test('AnnouncementInboxRow renders row with category, title, preview and unread indicator', () => {
+test('AnnouncementInboxRow renders title, preview and unread indicator', () => {
   const dummyItem: AnnouncementDto = {
     id: 'ann-1',
     title: 'Ra mắt Ví PhoStore',
@@ -267,7 +267,6 @@ test('AnnouncementInboxRow renders row with category, title, preview and unread 
 
   const jsonStr = JSON.stringify(renderer.toJSON());
   assert.ok(jsonStr.includes('Ra mắt Ví PhoStore'));
-  assert.ok(jsonStr.includes('Ưu đãi'));
   assert.ok(jsonStr.includes('NẠP TIỀN 24/7'));
   assert.ok(jsonStr.includes('payOS'));
   // Ensure markdown hashes are stripped in preview
@@ -320,7 +319,6 @@ test('AnnouncementDetailDrawer renders full markdown content and CTA button when
 
   const jsonStr = JSON.stringify(renderer.toJSON());
   assert.ok(jsonStr.includes('Thông báo nâng cấp hạ tầng'));
-  assert.ok(jsonStr.includes('Thông tin'));
   assert.ok(jsonStr.includes('Chi tiết nâng cấp'));
   assert.ok(jsonStr.includes('Tốc độ tăng 50%'));
   assert.ok(jsonStr.includes('Xem chi tiết'));
