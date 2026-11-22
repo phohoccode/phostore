@@ -392,15 +392,15 @@ export async function createCustomerSession(
     path: '/',
     maxAge: ttl,
   });
-  const linkedProviders = await getRepo().getProvidersForCustomer(identity.customerId);
-  const hasPasswordFlag = await getRepo().hasPasswordCredential(identity.customerId);
+  const authContext = await getRepo().getCustomerAuthContextByCustomerId(identity.customerId);
+  if (!authContext) throw new Error('CUSTOMER_IDENTITY_NOT_FOUND');
   return {
-    customerId: identity.customerId,
+    customerId: authContext.identity.customerId,
     authSubject: auth.user.id,
-    email: identity.email,
+    email: authContext.identity.email,
     csrfToken,
-    linkedProviders,
-    hasPassword: hasPasswordFlag,
+    linkedProviders: authContext.linkedProviders,
+    hasPassword: authContext.hasPassword,
   };
 }
 async function readCustomerSession(
@@ -441,18 +441,16 @@ async function readCustomerSession(
     if (!record) return null;
     access = decrypt(record.accessTokenCiphertext);
   }
-  const identity = await getRepo().getSupabaseIdentity(record.authSubject);
-  if (!identity || identity.customerId !== record.customerId) return null;
-  const linkedProviders = await getRepo().getProvidersForCustomer(record.customerId);
-  const hasPassword = await getRepo().hasPasswordCredential(record.customerId);
+  const authContext = await getRepo().getCustomerAuthContextBySubject(record.authSubject);
+  if (!authContext || authContext.identity.customerId !== record.customerId) return null;
   return {
     session: {
       customerId: record.customerId,
       authSubject: record.authSubject,
-      email: identity.email,
+      email: authContext.identity.email,
       csrfToken: csrf,
-      linkedProviders,
-      hasPassword,
+      linkedProviders: authContext.linkedProviders,
+      hasPassword: authContext.hasPassword,
     },
     bearerToken: access,
   };
@@ -869,8 +867,7 @@ export async function resetPasswordForSession(
 ): Promise<void> {
   const authenticated = await getCustomerSessionWithBearerToken(request);
   if (!authenticated) throw new Error('SESSION_EXPIRED');
-  const hasPassword = await getRepo().hasPasswordCredential(authenticated.session.customerId);
-  if (!hasPassword) {
+  if (!authenticated.session.hasPassword) {
     throw new Error('PASSWORD_CREDENTIAL_REQUIRED');
   }
   const accessToken = authenticated.bearerToken;

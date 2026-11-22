@@ -15,6 +15,12 @@ export type CustomerIdentity = {
   passwordSetAt?: string | null;
 };
 
+export type CustomerAuthContext = {
+  identity: CustomerIdentity;
+  linkedProviders: CustomerIdentityProvider[];
+  hasPassword: boolean;
+};
+
 export type CustomerAuthSessionRecord = {
   sessionHash: string;
   customerId: string;
@@ -190,6 +196,49 @@ export class CustomerIdentityRepository {
       )
     ).rows[0];
     return row ? identity(row) : null;
+  }
+
+  private async getCustomerAuthContext(
+    predicate: string,
+    value: string,
+  ): Promise<CustomerAuthContext | null> {
+    const row = (
+      await this.pool.query(
+        `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,i.has_password,i.password_set_at,c.email,
+                COALESCE(array_agg(DISTINCT linked.provider ORDER BY linked.provider)
+                  FILTER (WHERE linked.provider IS NOT NULL), '{}') AS linked_providers,
+                EXISTS (
+                  SELECT 1 FROM customer_identities password_identity
+                  WHERE password_identity.customer_id=i.customer_id
+                    AND password_identity.provider='SUPABASE'
+                    AND password_identity.has_password=true
+                ) AS customer_has_password
+         FROM customer_identities i
+         JOIN customers c ON c.id=i.customer_id
+         LEFT JOIN customer_identities linked ON linked.customer_id=i.customer_id
+         WHERE i.provider='SUPABASE' AND ${predicate}
+         GROUP BY i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,i.has_password,i.password_set_at,c.email`,
+        [value],
+      )
+    ).rows[0];
+    if (!row) return null;
+    return {
+      identity: identity(row),
+      linkedProviders: (row.linked_providers as CustomerIdentityProvider[]).map(
+        String,
+      ) as CustomerIdentityProvider[],
+      hasPassword: Boolean(row.customer_has_password),
+    };
+  }
+
+  async getCustomerAuthContextByCustomerId(
+    customerId: string,
+  ): Promise<CustomerAuthContext | null> {
+    return this.getCustomerAuthContext('i.customer_id=$1::uuid', customerId);
+  }
+
+  async getCustomerAuthContextBySubject(subject: string): Promise<CustomerAuthContext | null> {
+    return this.getCustomerAuthContext('i.provider_subject=$1', subject);
   }
 
   async getProvidersForCustomer(customerId: string): Promise<CustomerIdentityProvider[]> {
