@@ -12,6 +12,7 @@ import {
   createRuntimePool,
   readRuntimeSettings,
   withAdvisoryLock,
+  createWorkerJobNotificationRelay,
 } from '@sumistore/database';
 import { bootstrapAdminOwner } from './admin-bootstrap.js';
 import { createAdminSettingsStore } from './admin-settings.js';
@@ -58,6 +59,19 @@ const runtimeInput: NodeJS.ProcessEnv = {
 const catalog = env.DATABASE_URL
   ? createCatalogRuntime(runtimeInput, { durable: true, service: 'api' })
   : undefined;
+const queueRelay = catalog
+  ? createWorkerJobNotificationRelay({
+      pool: catalog.pool,
+      ...(env.REDIS_URL ? { redisUrl: env.REDIS_URL } : {}),
+      enabled: env.WORKER_QUEUE_NOTIFICATIONS_ENABLED,
+      service: 'api',
+      logger: {
+        info: (fields) => console.info(JSON.stringify(fields)),
+        warn: (fields) => console.warn(JSON.stringify(fields)),
+      },
+    })
+  : undefined;
+await queueRelay?.start();
 catalog?.pool.on('error', () =>
   console.error(JSON.stringify({ service: 'api', code: 'DB_UNAVAILABLE' })),
 );
@@ -238,6 +252,7 @@ app.addHook('onClose', async () => {
   cache.close();
   if (paymentTimer) clearInterval(paymentTimer);
   await paymentMaintenance;
+  await queueRelay?.stop();
   await catalog?.close();
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const)

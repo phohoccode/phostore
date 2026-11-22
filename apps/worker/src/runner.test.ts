@@ -52,6 +52,28 @@ test('runner does not invoke lifecycle hooks after shutdown', async () => {
   assert.equal(await runner.tick(), false);
   assert.equal(beforeTicks, 0);
 });
+
+test('notification wake interrupts the fixed fallback wait', async () => {
+  let ticks = 0;
+  const runner = createWorkerRunner({
+    pool: {} as never,
+    workerId: 'wake-worker',
+    handlers: {},
+    pollMaxMs: 5000,
+    adaptivePolling: false,
+    beforeTick: async () => {
+      ticks += 1;
+    },
+  });
+  const running = runner.start();
+  await new Promise((resolve) => setTimeout(resolve, 25));
+  const beforeWake = ticks;
+  runner.wake();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await runner.stop();
+  await running;
+  assert.ok(ticks > beforeWake);
+});
 loadEnvFile();
 const hasDb = Boolean(process.env.TEST_DATABASE_URL || process.env.DATABASE_URL);
 test(

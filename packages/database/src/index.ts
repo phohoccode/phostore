@@ -28,6 +28,12 @@ export type { ClaimedJob, JobLease, JobKind, JobState } from './queue.js';
 export type { Pool } from 'pg';
 export { isolatedTestDatabase } from './testing.js';
 export { createDatabaseReadiness } from './readiness.js';
+export {
+  WORKER_JOB_POSTGRES_CHANNEL,
+  WORKER_JOB_REDIS_CHANNEL,
+  createWorkerJobNotificationRelay,
+  createWorkerJobSubscriber,
+} from './queue-notifications.js';
 export { withAdvisoryLock, type AdvisoryLockResult } from './advisory-lock.js';
 export { writeRuntimeHealth, readRuntimeHealth } from './runtime-health.js';
 export type { RuntimeHealth } from './runtime-health.js';

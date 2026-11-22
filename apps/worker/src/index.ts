@@ -6,6 +6,8 @@ import {
   writeRuntimeHealth,
   CustomerIdentityRepository,
   readRuntimeSettings,
+  createWorkerJobNotificationRelay,
+  createWorkerJobSubscriber,
 } from '@sumistore/database';
 import { createWorkerRunner } from './runner.js';
 import { createCatalogRuntime } from '@sumistore/catalog';
@@ -29,6 +31,8 @@ let pool: ReturnType<typeof createRuntimePool> | undefined;
 let catalogRuntime: ReturnType<typeof createCatalogRuntime> | undefined;
 let catalogScheduler: ReturnType<typeof createCatalogScheduler> | undefined;
 let observability: ReturnType<typeof createWorkerObservability> | undefined;
+let queueRelay: ReturnType<typeof createWorkerJobNotificationRelay> | undefined;
+let queueSubscriber: ReturnType<typeof createWorkerJobSubscriber> | undefined;
 try {
   const env = parseEnv();
   if (!env.DATABASE_URL) throw new Error('DB_CONFIG_INVALID');
@@ -117,6 +121,7 @@ try {
     leaseSeconds: env.WORKER_LEASE_SECONDS,
     heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
     pollMaxMs: env.WORKER_POLL_MAX_MS,
+    adaptivePolling: env.WORKER_ADAPTIVE_POLLING_ENABLED,
     recoveryIntervalMs: env.WORKER_RECOVERY_INTERVAL_SECONDS * 1000,
     maintenanceIntervalMs: env.WORKER_MAINTENANCE_INTERVAL_SECONDS * 1000,
     onProgress: observability.progress,
@@ -134,6 +139,28 @@ try {
       }
     },
   });
+  queueRelay = createWorkerJobNotificationRelay({
+    pool,
+    ...(env.REDIS_URL ? { redisUrl: env.REDIS_URL } : {}),
+    enabled: env.WORKER_QUEUE_NOTIFICATIONS_ENABLED,
+    service: 'worker',
+    logger: {
+      info: (fields) => console.info(JSON.stringify(fields)),
+      warn: (fields) => console.warn(JSON.stringify(fields)),
+    },
+  });
+  await queueRelay.start();
+  queueSubscriber = createWorkerJobSubscriber({
+    ...(env.REDIS_URL ? { redisUrl: env.REDIS_URL } : {}),
+    enabled: env.WORKER_QUEUE_NOTIFICATIONS_ENABLED,
+    service: 'worker',
+    onWake: () => runner.wake(),
+    logger: {
+      info: (fields) => console.info(JSON.stringify(fields)),
+      warn: (fields) => console.warn(JSON.stringify(fields)),
+    },
+  });
+  await queueSubscriber.start();
   catalogScheduler = createCatalogScheduler({
     pool,
     sync: catalogRuntime.sync,
@@ -200,6 +227,8 @@ try {
   process.exitCode = 1;
 } finally {
   await observability?.stop();
+  await queueSubscriber?.stop();
+  await queueRelay?.stop();
   await catalogScheduler?.stop();
   await catalogRuntime?.close();
   if (!catalogRuntime) await pool?.end();

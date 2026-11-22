@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@sumistore/config": "workspace:*",
-    "pg": "^8.13.1"
+    "pg": "^8.13.1",
+    "redis": "^4.7.1"
   },
   "devDependencies": {
     "@types/pg": "^8.11.10",

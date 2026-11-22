@@ -15,6 +15,7 @@ import {
   readBooleanRuntimeSetting,
   readRuntimeSettings,
   withAdvisoryLock,
+  createWorkerJobNotificationRelay,
 } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
@@ -30,6 +31,7 @@ await writeRuntimeHealth({
   capabilities: { polling: 'DISABLED' },
 });
 let pool: ReturnType<typeof createRuntimePool> | undefined;
+let queueRelay: ReturnType<typeof createWorkerJobNotificationRelay> | undefined;
 try {
   const env = parseEnv();
   const startupDefaults = {
@@ -88,6 +90,17 @@ try {
       process.exit(1);
     });
     await pool.query('SELECT 1');
+    queueRelay = createWorkerJobNotificationRelay({
+      pool,
+      ...(env.REDIS_URL ? { redisUrl: env.REDIS_URL } : {}),
+      enabled: env.WORKER_QUEUE_NOTIFICATIONS_ENABLED,
+      service: 'bot',
+      logger: {
+        info: (fields) => console.info(JSON.stringify(fields)),
+        warn: (fields) => console.warn(JSON.stringify(fields)),
+      },
+    });
+    await queueRelay.start();
     const schema = (
       await pool.query("SELECT to_regclass('bot_quantity_drafts') IS NOT NULL AS ready")
     ).rows[0]?.ready;
@@ -251,5 +264,6 @@ try {
   );
   process.exitCode = 1;
 } finally {
+  await queueRelay?.stop();
   await pool?.end();
 }

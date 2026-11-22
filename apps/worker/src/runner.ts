@@ -24,6 +24,7 @@ export type RunnerOptions = {
   heartbeatSeconds?: number;
   pollMs?: number;
   pollMaxMs?: number;
+  adaptivePolling?: boolean;
   recoveryIntervalMs?: number;
   maintenanceIntervalMs?: number;
   onMetrics?: (metrics: WorkerRunnerMetrics) => void;
@@ -48,7 +49,9 @@ export function createWorkerRunner(options: RunnerOptions) {
   let running: Promise<void> | undefined;
   const kinds = Object.keys(options.handlers) as JobKind[];
   const initialPollMs = Math.max(100, options.pollMs ?? 1000);
-  const pollMaxMs = Math.max(initialPollMs, options.pollMaxMs ?? 5000);
+  const configuredPollMaxMs = Math.max(initialPollMs, options.pollMaxMs ?? 5000);
+  const pollMaxMs =
+    options.adaptivePolling === false ? Math.min(5000, configuredPollMaxMs) : configuredPollMaxMs;
   const recoveryIntervalMs = Math.max(1000, options.recoveryIntervalMs ?? 15000);
   const maintenanceIntervalMs = Math.max(1000, options.maintenanceIntervalMs ?? 15000);
   let nextRecoveryAt = 0;
@@ -59,12 +62,12 @@ export function createWorkerRunner(options: RunnerOptions) {
   let recoveredJobs = 0;
   let lastClaimLatencyMs: number | null = null;
   let lastMetricsAt = Date.now();
-  const pollSteps = [
-    initialPollMs,
-    Math.min(2000, pollMaxMs),
-    Math.min(3000, pollMaxMs),
-    pollMaxMs,
-  ];
+  let wakeRequested = false;
+  let wakeWaiter: (() => void) | undefined;
+  const pollSteps =
+    options.adaptivePolling === false
+      ? [pollMaxMs]
+      : [initialPollMs, Math.min(2000, pollMaxMs), Math.min(3000, pollMaxMs), pollMaxMs];
   const emitMetrics = () => {
     if (Date.now() - lastMetricsAt < 60000) return;
     options.onMetrics?.({
@@ -198,8 +201,32 @@ export function createWorkerRunner(options: RunnerOptions) {
     });
     return true;
   }
+  function wake() {
+    wakeRequested = true;
+    wakeWaiter?.();
+    wakeWaiter = undefined;
+  }
+  async function waitForNextPoll(delayMs: number) {
+    if (controller.signal.aborted || wakeRequested) {
+      wakeRequested = false;
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        if (timer) clearTimeout(timer);
+        wakeWaiter = undefined;
+        controller.signal.removeEventListener('abort', finish);
+        wakeRequested = false;
+        resolve();
+      };
+      const timer = setTimeout(finish, delayMs);
+      wakeWaiter = finish;
+      controller.signal.addEventListener('abort', finish, { once: true });
+    });
+  }
   return {
     tick,
+    wake,
     start(): Promise<void> {
       if (running) return running;
       running = (async () => {
@@ -214,18 +241,11 @@ export function createWorkerRunner(options: RunnerOptions) {
             console.error(JSON.stringify({ service: 'worker', code: 'WORKER_DB_UNAVAILABLE' }));
             backoffStep = Math.min(backoffStep + 1, pollSteps.length - 1);
           }
-          if (!controller.signal.aborted)
-            await new Promise<void>((resolve) => {
-              const finish = () => {
-                clearTimeout(timer);
-                controller.signal.removeEventListener('abort', finish);
-                resolve();
-              };
-              const step = pollSteps[backoffStep] ?? pollMaxMs;
-              const jitter = Math.floor(Math.random() * Math.min(250, Math.max(1, step / 10)));
-              const timer = setTimeout(finish, step + jitter);
-              controller.signal.addEventListener('abort', finish, { once: true });
-            });
+          if (!controller.signal.aborted) {
+            const step = pollSteps[backoffStep] ?? pollMaxMs;
+            const jitter = Math.floor(Math.random() * Math.min(250, Math.max(1, step / 10)));
+            await waitForNextPoll(options.adaptivePolling === false ? step : step + jitter);
+          }
         }
       })();
       return running;
