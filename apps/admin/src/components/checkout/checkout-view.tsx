@@ -317,7 +317,7 @@ export function CheckoutView() {
 
     if (paymentMethod === 'WALLET') {
       if (!session?.authenticated) {
-        setSubmitError('Vui lòng đăng nhập tài khoản để sử dụng số dư ví PhoStore.');
+        setSubmitError('Vui lòng đăng nhập tài khoản để sử dụng số dư trong ví.');
         return;
       }
       if (walletBalance !== null && walletBalance < quote.totalVnd) {
@@ -886,7 +886,7 @@ export function CheckoutView() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2.5">
                     <Wallet className="h-4 w-4 text-brand-600" />
-                    <span className="text-sm font-bold text-slate-900">Số dư ví PhoStore</span>
+                    <span className="text-sm font-bold text-slate-900">Số dư ví</span>
                     {session?.authenticated && walletBalance !== null && (
                       <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
                         Khả dụng: {formatVnd(walletBalance)}

@@ -292,7 +292,7 @@ export function CustomerHeader() {
                     >
                       <Wallet className="h-4 w-4 text-slate-500 shrink-0" strokeWidth={1.75} />
                       <div className="flex-1 truncate">
-                        <span>Ví & Số dư PhoStore</span>
+                        <span>Ví & Số dư</span>
                       </div>
                     </Link>
 
@@ -538,7 +538,7 @@ export function CustomerHeader() {
                   )}
                 >
                   <Wallet className="h-4 w-4 text-slate-500 shrink-0" strokeWidth={1.75} />
-                  <span>Ví & Số dư PhoStore</span>
+                  <span>Ví & Số dư</span>
                 </Link>
 
                 <Link

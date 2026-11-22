@@ -28,7 +28,7 @@ describe('WalletTopupModal', () => {
     assert.match(markup, /aria-modal="true"/);
     assert.match(markup, /animate-dialog-backdrop/);
     assert.match(markup, /animate-dialog-modal/);
-    assert.match(markup, /Nạp tiền vào ví PhoStore/);
+    assert.match(markup, />Nạp tiền vào ví<\/h2>/);
     assert.match(markup, /50\.000/);
     assert.match(markup, /100\.000/);
     assert.match(markup, /500\.000/);

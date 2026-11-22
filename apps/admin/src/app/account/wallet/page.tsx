@@ -88,7 +88,7 @@ export default function CustomerWalletPage() {
 
   return (
     <AccountShell
-      title="Ví PhoStore"
+      title="Ví của tôi"
       description="Quản lý số dư tài khoản, nạp tiền 24/7 qua VietQR và theo dõi lịch sử biến động số dư."
     >
       <div className="space-y-6">

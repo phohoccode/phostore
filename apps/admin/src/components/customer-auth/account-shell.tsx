@@ -38,7 +38,7 @@ export function AccountShell({ children, title, description }: AccountShellProps
     },
     {
       href: '/account/wallet',
-      label: 'Ví PhoStore',
+      label: 'Ví của tôi',
       icon: Wallet,
       exact: false,
     },

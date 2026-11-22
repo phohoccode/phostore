@@ -95,7 +95,7 @@ export function generateTopupIdempotencyKey(): string {
 export function getWalletErrorMessage(code: string, status?: number): string {
   switch (code) {
     case 'WALLET_DISABLED':
-      return 'Tính năng ví PhoStore hiện đang bảo trì hoặc chưa được kích hoạt.';
+      return 'Tính năng ví hiện đang bảo trì hoặc chưa được kích hoạt.';
     case 'INSUFFICIENT_BALANCE':
       return 'Số dư tài khoản không đủ để thực hiện thanh toán.';
     case 'INVALID_TOPUP_AMOUNT':
@@ -106,7 +106,7 @@ export function getWalletErrorMessage(code: string, status?: number): string {
     case 'TOPUP_NOT_FOUND':
       return 'Không tìm thấy giao dịch nạp tiền.';
     case 'CUSTOMER_AUTH_REQUIRED':
-      return 'Vui lòng đăng nhập tài khoản để sử dụng ví PhoStore.';
+      return 'Vui lòng đăng nhập tài khoản để sử dụng ví.';
     case 'CUSTOMER_CSRF_INVALID':
       return 'Phiên làm việc hết hạn hoặc không hợp lệ. Vui lòng làm mới trang.';
     case 'PAYMENT_RECONCILIATION_REQUIRED':

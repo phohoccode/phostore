@@ -294,7 +294,7 @@ export function WalletTopupModal({
             )}
             <div>
               <h2 id="wallet-topup-title" className="text-base sm:text-lg font-bold text-slate-900">
-                {step === 'input' ? 'Nạp tiền vào ví PhoStore' : 'Quét mã VietQR để nạp tiền'}
+                {step === 'input' ? 'Nạp tiền vào ví' : 'Quét mã VietQR để nạp tiền'}
               </h2>
               <p className="text-xs text-slate-500">
                 {step === 'input'
@@ -416,7 +416,7 @@ export function WalletTopupModal({
                     <span className="font-bold text-emerald-600">
                       {formatVnd(topupData.amountVnd)}
                     </span>{' '}
-                    đã được cộng vào ví PhoStore của bạn.
+                    đã được cộng vào ví của bạn.
                   </p>
                 </div>
                 <button
