@@ -280,7 +280,10 @@ const orderSelect = `
   LEFT JOIN LATERAL (SELECT da.error_code FROM delivery_attempts da JOIN fulfillments f ON f.id=da.fulfillment_id WHERE f.order_id=o.id AND da.outcome IN ('FAILED','UNCERTAIN') AND da.error_code IS NOT NULL ORDER BY da.attempted_at DESC, da.attempt_no DESC LIMIT 1) last_delivery ON true`;
 
 export class AdminReadRepository {
-  revenueTimeline(range: OverviewTimelineRange, channel?: import('./revenue-timeline.js').RevenueChannel) {
+  revenueTimeline(
+    range: OverviewTimelineRange,
+    channel?: import('./revenue-timeline.js').RevenueChannel,
+  ) {
     return readRevenueTimeline(this.pool, range, new Date(), channel);
   }
   constructor(
@@ -383,10 +386,14 @@ export class AdminReadRepository {
     if (query.from) where.push(`c.created_at >= ${addParam(values, query.from)}::timestamptz`);
     if (query.to) where.push(`c.created_at < ${addParam(values, query.to)}::timestamptz`);
     if (query.channel === 'UNKNOWN') {
-      where.push(`EXISTS (SELECT 1 FROM orders channel_orders LEFT JOIN payment_intents channel_intents ON channel_intents.order_id=channel_orders.id AND channel_intents.superseded_by IS NULL WHERE channel_orders.customer_id=c.id AND COALESCE(channel_orders.sales_channel,channel_intents.sales_channel) IS NULL)`);
+      where.push(
+        `EXISTS (SELECT 1 FROM orders channel_orders LEFT JOIN payment_intents channel_intents ON channel_intents.order_id=channel_orders.id AND channel_intents.superseded_by IS NULL WHERE channel_orders.customer_id=c.id AND COALESCE(channel_orders.sales_channel,channel_intents.sales_channel) IS NULL)`,
+      );
     } else if (query.channel) {
       const channelParam = addParam(values, query.channel);
-      where.push(`EXISTS (SELECT 1 FROM orders channel_orders LEFT JOIN payment_intents channel_intents ON channel_intents.order_id=channel_orders.id AND channel_intents.superseded_by IS NULL WHERE channel_orders.customer_id=c.id AND COALESCE(channel_orders.sales_channel,channel_intents.sales_channel)=${channelParam})`);
+      where.push(
+        `EXISTS (SELECT 1 FROM orders channel_orders LEFT JOIN payment_intents channel_intents ON channel_intents.order_id=channel_orders.id AND channel_intents.superseded_by IS NULL WHERE channel_orders.customer_id=c.id AND COALESCE(channel_orders.sales_channel,channel_intents.sales_channel)=${channelParam})`,
+      );
     }
     if (query.search?.trim()) {
       const q = `%${query.search.trim()}%`;
@@ -400,8 +407,18 @@ export class AdminReadRepository {
     const skip = addParam(values, offset);
     const result = await this.pool.query({
       text: `
-        SELECT count(*) OVER()::int AS total_count,
-          c.id,c.created_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at,
+        WITH filtered_customers AS (
+          SELECT c.id,c.created_at,c.telegram_user_id,c.telegram_username,c.telegram_first_name,c.telegram_last_name,c.telegram_profile_updated_at
+          FROM customers c
+          WHERE ${where.join(' AND ')}
+        ), paged_customers AS (
+          SELECT fc.*,count(*) OVER()::int AS total_count
+          FROM filtered_customers fc
+          ORDER BY fc.created_at DESC,fc.id DESC
+          LIMIT ${limit} OFFSET ${skip}
+        )
+        SELECT pc.total_count,
+          pc.id,pc.created_at,pc.telegram_user_id,pc.telegram_username,pc.telegram_first_name,pc.telegram_last_name,pc.telegram_profile_updated_at,
           array_agg(DISTINCT COALESCE(o.sales_channel,i.sales_channel)) FILTER (WHERE COALESCE(o.sales_channel,i.sales_channel) IS NOT NULL) AS sales_channels,
           count(o.id)::int AS order_count,
           count(o.id) FILTER (WHERE o.payment_state='PAID')::int AS paid_order_count,
@@ -412,13 +429,11 @@ export class AdminReadRepository {
           COALESCE(sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode)='LIVE' THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END),0) AS live_spend_vnd,
           CASE WHEN count(o.id) FILTER (WHERE o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL)>0 THEN
             sum(CASE WHEN o.payment_state='PAID' AND COALESCE(i.mode,o.payment_mode) IS NULL THEN COALESCE(o.total_snapshot_vnd,o.sale_price_snapshot_vnd::numeric*o.quantity) ELSE 0 END) ELSE NULL END AS unknown_spend_vnd
-        FROM customers c
-        LEFT JOIN orders o ON o.customer_id=c.id
+        FROM paged_customers pc
+        LEFT JOIN orders o ON o.customer_id=pc.id
         LEFT JOIN payment_intents i ON i.order_id=o.id AND i.superseded_by IS NULL
-        WHERE ${where.join(' AND ')}
-        GROUP BY c.id,c.created_at
-        ORDER BY c.created_at DESC,c.id DESC
-        LIMIT ${limit} OFFSET ${skip}`,
+        GROUP BY pc.total_count,pc.id,pc.created_at,pc.telegram_user_id,pc.telegram_username,pc.telegram_first_name,pc.telegram_last_name,pc.telegram_profile_updated_at
+        ORDER BY pc.created_at DESC,pc.id DESC`,
       values,
     });
     const items = result.rows.map((row) => mapCustomer(row, role));
@@ -612,7 +627,10 @@ function mapCustomer(row: Row, role: AdminCustomerRole = 'admin'): AdminCustomer
     liveSpendVnd: requiredInteger(row.live_spend_vnd),
     unknownSpendVnd: nullableVnd(row.unknown_spend_vnd),
     salesChannels: Array.isArray(row.sales_channels)
-      ? row.sales_channels.filter((value): value is 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' => value === 'TELEGRAM_QR' || value === 'TELEGRAM_STARS' || value === 'WEBSITE')
+      ? row.sales_channels.filter(
+          (value): value is 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' =>
+            value === 'TELEGRAM_QR' || value === 'TELEGRAM_STARS' || value === 'WEBSITE',
+        )
       : [],
   };
 }
