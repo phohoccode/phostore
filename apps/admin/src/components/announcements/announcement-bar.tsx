@@ -62,7 +62,7 @@ export function AnnouncementBar() {
     <div
       role="region"
       aria-label="Thanh thông báo nổi bật"
-      className={`relative w-full px-3 sm:px-4 py-2 sm:py-2.5 transition-all text-xs sm:text-sm font-medium overflow-hidden ${config.containerClass}`}
+      className={`relative w-full px-3 sm:px-4 py-1 sm:py-1.5 transition-all text-xs sm:text-sm font-medium overflow-hidden ${config.containerClass}`}
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5 sm:gap-3 sm:px-6">
         {/* Fixed Left Badge */}
@@ -101,7 +101,7 @@ export function AnnouncementBar() {
           {activeBarAnnouncement.ctaLabel && activeBarAnnouncement.ctaUrl && (
             <Link
               href={activeBarAnnouncement.ctaUrl}
-              className="hidden sm:inline-flex items-center gap-1 font-semibold text-xs text-brand-700 hover:text-brand-900 underline underline-offset-2 transition-colors px-2 py-0.5 rounded-lg hover:bg-black/5"
+              className="control-compact hidden sm:inline-flex items-center gap-1 font-semibold text-xs text-brand-700 hover:text-brand-900 underline underline-offset-2 transition-colors px-2 hover:bg-black/5 justify-center"
             >
               <span>{activeBarAnnouncement.ctaLabel}</span>
               <ArrowRight className="w-3 h-3" />
@@ -111,7 +111,7 @@ export function AnnouncementBar() {
           <button
             type="button"
             onClick={() => dismissBar(activeBarAnnouncement.id, activeBarAnnouncement.revision)}
-            className="p-1 rounded-md text-slate-500 hover:text-slate-900 hover:bg-black/5 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="control-icon-compact text-slate-500 hover:text-slate-900 hover:bg-black/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             aria-label="Đóng thông báo này"
           >
             <X className="w-4 h-4" />

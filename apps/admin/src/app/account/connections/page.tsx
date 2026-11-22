@@ -86,7 +86,7 @@ export default function AccountConnectionsPage() {
               type="button"
               onClick={loadConnections}
               disabled={isLoading}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
+              className="control-text inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
             >
               <RotateCcw className={`h-3 w-3 ${isLoading ? 'animate-spin' : ''}`} />
               <span>Làm mới</span>
@@ -104,7 +104,7 @@ export default function AccountConnectionsPage() {
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
                         <div className="h-4 w-36 rounded bg-slate-200" />
-                        <div className="h-5 w-24 rounded-full bg-slate-200" />
+                        <div className="skeleton-badge w-24 bg-slate-200" />
                       </div>
                       <div className="h-3 w-64 rounded bg-slate-200" />
                     </div>
@@ -121,7 +121,7 @@ export default function AccountConnectionsPage() {
                 <button
                   type="button"
                   onClick={loadConnections}
-                  className="inline-flex items-center gap-1 font-semibold text-amber-900 hover:underline"
+                  className="control-text inline-flex items-center gap-1 font-semibold text-amber-900 hover:underline"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>Thử lại</span>

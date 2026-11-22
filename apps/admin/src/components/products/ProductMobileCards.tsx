@@ -144,7 +144,7 @@ export function ProductMobileCards({
                   e.stopPropagation();
                   openEditDrawer(product);
                 }}
-                className="flex-1 py-2 px-3 rounded-xl bg-slate-900 dark:bg-brand-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs hover:bg-slate-800 dark:hover:bg-brand-500 transition-colors"
+                className="control flex-1 px-3 bg-slate-900 dark:bg-brand-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs hover:bg-slate-800 dark:hover:bg-brand-500 transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>{isUnpriced ? 'Thiết lập giá' : 'Chỉnh sửa giá'}</span>
@@ -158,7 +158,7 @@ export function ProductMobileCards({
                 disabled={checkingStockId !== null || isSyncing || mutatingId === product.id}
                 aria-label="Kiểm tra lại tồn kho nguồn"
                 title="Kiểm tra lại tồn kho nguồn"
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors"
+                className="control-icon-compact border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors justify-center"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${
@@ -173,7 +173,7 @@ export function ProductMobileCards({
                   handleToggleStatus(product.id);
                 }}
                 disabled={mutatingId === product.id || checkingStockId === product.id}
-                className={`py-2 px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                className={`control px-3 border text-xs font-semibold transition-colors justify-center ${
                   product.isPublished
                     ? 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                     : 'border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900'

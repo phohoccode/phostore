@@ -144,7 +144,7 @@ export function CustomerWalletRefundTab({
             <button
               type="button"
               onClick={onNavigateToLedger}
-              className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline shrink-0"
+              className="control-text inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline shrink-0"
             >
               <span>Xem sổ cái giao dịch</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -199,7 +199,7 @@ export function CustomerWalletRefundTab({
                 <button
                   type="button"
                   onClick={handlePasteClipboard}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline"
+                  className="control-text inline-flex items-center gap-1 text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:underline"
                 >
                   {pastedFeedback ? (
                     <>
@@ -223,12 +223,14 @@ export function CustomerWalletRefundTab({
                   value={orderId}
                   onChange={(e) => setOrderId(e.target.value)}
                   placeholder="Ví dụ: 123e4567-e89b-12d3-a456-426614174000"
-                  className={`w-full min-h-[44px] rounded-xl border bg-white dark:bg-slate-900 px-3.5 py-2.5 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder-slate-400 shadow-2xs focus:outline-hidden ${
+                  aria-invalid={Boolean(cleanOrderId && !isOrderIdValid)}
+                  data-valid={Boolean(cleanOrderId && isOrderIdValid)}
+                  className={`form-field w-full border bg-white dark:bg-slate-900 px-3.5 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder-slate-400 shadow-2xs ${
                     cleanOrderId
                       ? isOrderIdValid
-                        ? 'border-emerald-500 focus:ring-1 focus:ring-emerald-500'
-                        : 'border-rose-400 focus:ring-1 focus:ring-rose-500'
-                      : 'border-slate-200 dark:border-slate-800 focus:border-brand-500'
+                        ? 'border-emerald-500'
+                        : 'border-rose-400'
+                      : 'border-slate-200 dark:border-slate-800'
                   }`}
                 />
               </div>
@@ -262,7 +264,7 @@ export function CustomerWalletRefundTab({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Nhập lý do hoàn tiền (ví dụ: Nhà cung cấp hết hàng, khách yêu cầu hủy, lỗi kích hoạt)..."
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-hidden"
+                className="form-textarea w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 shadow-2xs"
               />
               {cleanReason && cleanReason.length < 5 && (
                 <p className="text-[11px] text-rose-600 dark:text-rose-400">
@@ -276,7 +278,7 @@ export function CustomerWalletRefundTab({
               <button
                 type="submit"
                 disabled={!isFormValid || isSubmitting}
-                className="w-full min-h-[44px] rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-xs sm:text-sm font-bold text-white shadow-2xs transition disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2"
+                className="control w-full bg-rose-600 hover:bg-rose-700 text-xs sm:text-sm font-bold text-white shadow-2xs transition disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>Xác nhận hoàn tiền vào ví khách hàng</span>

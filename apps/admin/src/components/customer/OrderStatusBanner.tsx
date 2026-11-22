@@ -55,7 +55,7 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
               type="button"
               onClick={handleCopyCode}
               title="Sao chép mã đơn"
-              className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors active:scale-95"
+              className="control-icon-compact text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors justify-center"
             >
               {copied ? (
                 <Check className="w-3.5 h-3.5 text-emerald-600" />

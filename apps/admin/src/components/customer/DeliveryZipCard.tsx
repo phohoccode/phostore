@@ -136,7 +136,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
           type="button"
           onClick={handleDownload}
           disabled={downloading}
-          className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-sm transition-all shadow-sm shadow-emerald-600/20 disabled:opacity-60 disabled:cursor-not-allowed select-none active:scale-[0.99]"
+          className="control-large w-full inline-flex items-center justify-center gap-2 px-5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-sm transition-all shadow-sm shadow-emerald-600/20 disabled:opacity-60 disabled:cursor-not-allowed select-none"
         >
           {downloading ? (
             <>

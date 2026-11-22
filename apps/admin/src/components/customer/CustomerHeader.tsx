@@ -43,7 +43,7 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
           {telegramBotUrl ? (
             <a
               href={telegramBotUrl}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors shadow-xs active:scale-95"
+              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors shadow-xs"
             >
               <Send className="w-3.5 h-3.5 text-sky-500" />
               <span>Về Telegram</span>
@@ -60,7 +60,7 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
                   }
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors shadow-xs active:scale-95"
+              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors shadow-xs"
             >
               <Send className="w-3.5 h-3.5 text-sky-500" />
               <span>Về Telegram</span>

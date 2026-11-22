@@ -334,7 +334,7 @@ export default function CatalogProductsPage() {
                   type="button"
                   onClick={() => handlePageChange(page - 1)}
                   disabled={page <= 1 || isFetching}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
+                  className="control inline-flex items-center gap-1 border border-slate-200 bg-white px-3.5 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <ChevronLeft className="h-4 w-4" />
                   <span>Trang trước</span>
@@ -343,7 +343,7 @@ export default function CatalogProductsPage() {
                   type="button"
                   onClick={() => handlePageChange(page + 1)}
                   disabled={(!hasNext && page >= totalPages) || isFetching}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
+                  className="control inline-flex items-center gap-1 border border-slate-200 bg-white px-3.5 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <span>Trang sau</span>
                   <ChevronRight className="h-4 w-4" />

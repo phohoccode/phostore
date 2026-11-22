@@ -33,7 +33,7 @@ export function EmptyState({
         <button
           type="button"
           onClick={onAction}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-500 text-white text-sm font-medium hover:bg-brand-600 transition-colors shadow-sm"
+          className="control inline-flex items-center gap-2 px-4 bg-brand-500 text-white text-sm font-medium hover:bg-brand-600 transition-colors shadow-sm"
         >
           {actionText}
         </button>

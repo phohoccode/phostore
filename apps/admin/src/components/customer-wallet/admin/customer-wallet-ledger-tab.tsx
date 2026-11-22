@@ -79,37 +79,24 @@ export function CustomerWalletLedgerTab({
     switch (opType) {
       case 'TOPUP_CREDIT':
         return (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 px-2 py-0.5 text-[11px] font-bold">
-            <PlusCircle className="h-3 w-3" />
-            <span>Nạp tiền vào ví</span>
-          </span>
+          <StatusBadge tone="success" icon={<PlusCircle className="h-3 w-3" />}>
+            Nạp tiền vào ví
+          </StatusBadge>
         );
       case 'WALLET_PAYMENT':
         return (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 px-2 py-0.5 text-[11px] font-bold">
-            <ShoppingBag className="h-3 w-3 text-slate-500" />
-            <span>Thanh toán đơn hàng</span>
-          </span>
+          <StatusBadge tone="neutral" icon={<ShoppingBag className="h-3 w-3" />}>
+            Thanh toán đơn hàng
+          </StatusBadge>
         );
       case 'WALLET_REFUND':
         return (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 px-2 py-0.5 text-[11px] font-bold">
-            <RotateCcw className="h-3 w-3 text-amber-600" />
-            <span>Hoàn tiền đơn hàng</span>
-          </span>
+          <StatusBadge tone="warning" icon={<RotateCcw className="h-3 w-3" />}>
+            Hoàn tiền đơn hàng
+          </StatusBadge>
         );
       default:
-        return (
-          <span
-            className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-              isCredit
-                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
-            }`}
-          >
-            {opType}
-          </span>
-        );
+        return <StatusBadge tone={isCredit ? 'success' : 'neutral'}>{opType}</StatusBadge>;
     }
   };
 
@@ -143,10 +130,10 @@ export function CustomerWalletLedgerTab({
             <select
               value={operationFilter}
               onChange={(e) => setOperationFilter(e.target.value)}
-              aria-label="Lọc theo loại nghiệp vụ ví"
-              className="w-full appearance-none rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 pr-8 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs focus:border-brand-500 focus:outline-hidden"
+              aria-label="Lọc theo loại hành động ví"
+              className="form-field w-full appearance-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 pr-8 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
             >
-              <option value="ALL">Tất cả nghiệp vụ</option>
+              <option value="ALL">Tất cả hành động</option>
               <option value="TOPUP_CREDIT">Nạp tiền vào ví</option>
               <option value="WALLET_PAYMENT">Thanh toán đơn hàng</option>
               <option value="WALLET_REFUND">Hoàn tiền đơn hàng</option>
@@ -161,7 +148,7 @@ export function CustomerWalletLedgerTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm theo ID, nguồn..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 pl-8 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-hidden"
+              className="form-field w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 pl-8 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 shadow-2xs"
             />
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           </div>
@@ -172,7 +159,7 @@ export function CustomerWalletLedgerTab({
             onClick={onRefresh}
             disabled={isLoading}
             aria-label="Làm mới danh sách giao dịch"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition disabled:opacity-50"
+            className="control inline-flex items-center justify-center gap-1.5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition disabled:opacity-50"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-brand-600' : ''}`}
@@ -195,7 +182,7 @@ export function CustomerWalletLedgerTab({
             <div key={i} className="flex items-center justify-between p-4 gap-4">
               <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="h-5 w-28 rounded-lg bg-slate-200 dark:bg-slate-800" />
+              <div className="skeleton-badge w-28 bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-28 rounded bg-slate-200 dark:bg-slate-800" />
@@ -226,7 +213,7 @@ export function CustomerWalletLedgerTab({
                 <tr>
                   <th className="py-3.5 px-4">Giao dịch / Nguồn</th>
                   <th className="py-3.5 px-4">Khách hàng ID</th>
-                  <th className="py-3.5 px-4 text-center">Nghiệp vụ</th>
+                  <th className="py-3.5 px-4 text-center">Hành động</th>
                   <th className="py-3.5 px-4 text-right">Biến động</th>
                   <th className="py-3.5 px-4 text-right">Trước → Sau</th>
                   <th className="py-3.5 px-4 text-right">Thời gian</th>
@@ -259,7 +246,7 @@ export function CustomerWalletLedgerTab({
                               type="button"
                               onClick={() => handleCopy(entry.sourceId, `src-${entry.id}`)}
                               title="Sao chép toàn bộ Source UUID"
-                              className="rounded-md p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                              className="control-icon-compact text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition justify-center"
                             >
                               {isSourceCopied ? (
                                 <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
@@ -281,7 +268,7 @@ export function CustomerWalletLedgerTab({
                             type="button"
                             onClick={() => handleCopy(entry.customerId, `cust-${entry.id}`)}
                             title="Sao chép toàn bộ Customer UUID"
-                            className="rounded-md p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                            className="control-icon-compact text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition justify-center"
                           >
                             {isCustomerCopied ? (
                               <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />

@@ -52,7 +52,7 @@ export function VuaviaSalesApprovalDialog({
               onChange={(e) => setCurrencyConfirmed(e.target.checked)}
               disabled={busy}
               required
-              className="mt-1 h-4 w-4"
+              className="form-choice mt-1"
             />
             <span>
               Tôi đã xác nhận giá sản phẩm, số dư và tổng tiền đơn của Vuavia đều là VND, không cần
@@ -66,7 +66,7 @@ export function VuaviaSalesApprovalDialog({
               onChange={(e) => setPurchaseConfirmed(e.target.checked)}
               disabled={busy}
               required
-              className="mt-1 h-4 w-4"
+              className="form-choice mt-1"
             />
             <span>
               Tôi đồng ý bật mua thật. Nếu mất kết nối sau khi gửi mua, hệ thống dừng đơn để đối
@@ -88,7 +88,7 @@ export function VuaviaSalesApprovalDialog({
               rows={3}
               placeholder="Mã ticket hoặc thông tin đối chiếu, ngày xác nhận…"
               aria-describedby="vuavia-reference-help"
-              className="w-full rounded-lg border border-slate-300 bg-transparent p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-slate-700"
+              className="form-textarea w-full border border-slate-300 bg-transparent px-2 dark:border-slate-700"
             />
             <p id="vuavia-reference-help" className="text-xs text-slate-500 dark:text-slate-400">
               10–500 ký tự. Không nhập API key, mật khẩu hoặc dữ liệu tài khoản khách.
@@ -104,7 +104,7 @@ export function VuaviaSalesApprovalDialog({
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="rounded-lg border border-slate-300 px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-slate-700"
+              className="control border border-slate-300 px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-50 dark:border-slate-700 justify-center"
             >
               Hủy
             </button>
@@ -113,7 +113,7 @@ export function VuaviaSalesApprovalDialog({
               disabled={
                 busy || !currencyConfirmed || !purchaseConfirmed || reference.trim().length < 10
               }
-              className="rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="control bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 justify-center"
             >
               {busy ? 'Đang kiểm tra…' : 'Phê duyệt và bật'}
             </button>

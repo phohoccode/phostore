@@ -214,7 +214,7 @@ export function PolicyLayout({
                       <Link
                         key={link.href}
                         href={link.href}
-                        className={`flex items-center justify-between rounded-xl px-3 py-2 transition font-medium ${
+                        className={`control flex items-center justify-between px-3 transition font-medium ${
                           isActive
                             ? 'bg-brand-50 text-brand-800 font-semibold border border-brand-200/70'
                             : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
@@ -248,7 +248,7 @@ export function PolicyLayout({
                     href="https://t.me/phohoccode"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition active:scale-95"
+                    className="control inline-flex w-full items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>Nhắn tin Telegram @phohoccode</span>

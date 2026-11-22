@@ -11,7 +11,7 @@ test('SupplierBadge renders correct tone and labels for SumiStore and CanBoSo', 
   );
   assert.match(sumiHtml, /SumiStore/);
   // tone 'info' uses blue styles
-  assert.match(sumiHtml, /bg-blue-50/);
+  assert.match(sumiHtml, /bg-blue-100/);
 
   const canbosoHtml = renderToStaticMarkup(
     React.createElement(SupplierBadge, {
@@ -21,7 +21,7 @@ test('SupplierBadge renders correct tone and labels for SumiStore and CanBoSo', 
   );
   assert.match(canbosoHtml, /CanBoSo Provider/);
   // tone 'purple' uses purple styles
-  assert.match(canbosoHtml, /bg-purple-50/);
+  assert.match(canbosoHtml, /bg-purple-100/);
 
   const defaultHtml = renderToStaticMarkup(React.createElement(SupplierBadge, {}));
   assert.match(defaultHtml, /SumiStore/);
@@ -46,13 +46,13 @@ test('ProductTypeBadge renders specialized labels and tones', () => {
     React.createElement(ProductTypeBadge, { productType: 'slot_chatgpt_business' }),
   );
   assert.match(slotHtml, /Slot dùng chung/);
-  assert.match(slotHtml, /bg-blue-50/);
+  assert.match(slotHtml, /bg-blue-100/);
 
   const upgradeHtml = renderToStaticMarkup(
     React.createElement(ProductTypeBadge, { productType: 'upgrade_account' }),
   );
   assert.match(upgradeHtml, /Nâng cấp chính chủ/);
-  assert.match(upgradeHtml, /bg-brand-50/);
+  assert.match(upgradeHtml, /bg-brand-100/);
 
   const accountHtml = renderToStaticMarkup(
     React.createElement(ProductTypeBadge, { productType: 'account' }),

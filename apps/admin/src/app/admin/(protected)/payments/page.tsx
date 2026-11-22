@@ -213,7 +213,7 @@ function PaymentsContent() {
                 void refreshBadges({ force: true });
               }}
               disabled={isLoading || isFetching}
-              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isFetching ? 'animate-spin' : ''}`}
@@ -233,7 +233,7 @@ function PaymentsContent() {
                 setSearchQuery('');
                 router.replace('/admin/payments', { scroll: false });
               }}
-              className="font-semibold text-amber-800 hover:underline shrink-0 dark:text-amber-400"
+              className="control-text font-semibold text-amber-800 hover:underline shrink-0 dark:text-amber-400 justify-center"
             >
               Xem tất cả
             </button>
@@ -302,7 +302,7 @@ function PaymentsContent() {
                       setFilter('activeTab', 'all');
                       setCurrentPage(1);
                     }}
-                    className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
+                    className={`control-compact px-3 text-xs font-semibold transition-all justify-center ${
                       activeTab === 'all'
                         ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -316,7 +316,7 @@ function PaymentsContent() {
                       setFilter('activeTab', 'reconciliation');
                       setCurrentPage(1);
                     }}
-                    className={`h-8 px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    className={`control-compact px-3 text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
                         ? 'bg-white text-amber-800 shadow-xs dark:bg-slate-900 dark:text-amber-400'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -349,7 +349,7 @@ function PaymentsContent() {
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm mã đơn, tên sản phẩm, orderCode..."
                     aria-label="Tìm giao dịch thanh toán"
-                    className="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:bg-white focus:border-brand-500 transition-colors dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
+                    className="form-field w-full pl-9 pr-3 bg-slate-50 border border-slate-200 text-xs text-slate-900 transition-colors dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500"
                   />
                 </div>
 
@@ -362,7 +362,7 @@ function PaymentsContent() {
                       setFilter('statusFilter', e.target.value as PaymentState | 'ALL');
                       setCurrentPage(1);
                     }}
-                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                    className="form-field bg-slate-50 border border-slate-200 px-3 text-xs text-slate-700 font-medium transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   >
                     <option value="ALL">
                       {activeTab === 'reconciliation'
@@ -386,7 +386,7 @@ function PaymentsContent() {
                       setFilter('channelFilter', e.target.value as PaymentChannel);
                       setCurrentPage(1);
                     }}
-                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+                    className="form-field bg-slate-50 border border-slate-200 px-3 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   >
                     <option value="ALL">Tất cả kênh</option>
                     <option value="TELEGRAM_QR">Telegram QR</option>
@@ -495,7 +495,7 @@ function PaymentsContent() {
                                 e.stopPropagation();
                                 void handleOpenDetail(p);
                               }}
-                              className="text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-semibold text-xs inline-flex items-center gap-0.5"
+                              className="control-text text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-semibold text-xs inline-flex items-center gap-0.5"
                             >
                               Chi tiết
                               <ChevronRight className="w-3.5 h-3.5" />

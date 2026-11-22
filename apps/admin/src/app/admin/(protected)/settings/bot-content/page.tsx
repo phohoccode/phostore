@@ -20,7 +20,7 @@ export default function BotContentPage() {
         <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800">
           <Link
             href="/admin/settings"
-            className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition-colors -mb-px dark:text-slate-400 dark:hover:text-slate-100"
+            className="control-tab inline-flex items-center gap-2 px-4 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-900 transition-colors -mb-px dark:text-slate-400 dark:hover:text-slate-100"
           >
             <Sliders className="w-4 h-4" />
             <span>Tham số Hệ thống</span>

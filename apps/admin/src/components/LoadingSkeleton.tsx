@@ -3,7 +3,7 @@
 import React from 'react';
 
 /**
- * Shared PageHeader skeleton matching PageHeader spacing and control heights (`pb-2 sm:pb-3`, `h-7` heading + subtitle, `h-9` action buttons).
+ * Shared PageHeader skeleton with responsive action heights.
  */
 export function PageHeaderSkeleton({
   hasBadge = false,
@@ -19,11 +19,11 @@ export function PageHeaderSkeleton({
       aria-busy="true"
       aria-label="Đang tải tiêu đề trang"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
             <div className="h-7 w-48 max-w-full sm:w-56 bg-slate-200 dark:bg-slate-700 rounded-lg" />
-            {hasBadge && <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />}
+            {hasBadge && <div className="skeleton-badge w-28 bg-slate-100 dark:bg-slate-800 shrink-0" />}
             <div className="hidden sm:block h-4 w-64 bg-slate-100 dark:bg-slate-800 rounded sm:border-l sm:border-slate-200 dark:border-slate-800 sm:pl-2.5" />
           </div>
           <div className="sm:hidden h-3.5 w-52 max-w-full bg-slate-100 dark:bg-slate-800 rounded mt-1" />
@@ -34,7 +34,7 @@ export function PageHeaderSkeleton({
             {actionWidths.map((widthClass, idx) => (
               <div
                 key={idx}
-                className={`h-9 ${widthClass} rounded-xl ${
+                className={`control ${widthClass} ${
                   idx === actionWidths.length - 1 && actionWidths.length > 1
                     ? 'bg-slate-200 dark:bg-slate-700'
                     : 'bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800'
@@ -85,8 +85,8 @@ export function TablePaginationSkeleton({
     <div className={containerClass}>
       <div className="h-3.5 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
       <div className="flex items-center gap-2 ml-auto">
-        <div className="h-8 w-20 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl" />
-        <div className="h-8 w-20 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl" />
+        <div className="control-compact w-20 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800" />
+        <div className="control-compact w-20 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800" />
       </div>
     </div>
   );
@@ -134,26 +134,20 @@ export function RevenueTimelineSkeleton({ includeWrapper = true }: { includeWrap
           <div className="h-4 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
           <div className="h-3 w-56 bg-slate-100 dark:bg-slate-800 rounded" />
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className="h-8 w-24 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl shrink-0" />
-          <div className="h-8 w-24 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl shrink-0" />
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <div className="form-field-compact w-40 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800" />
+          <div className="form-field-compact w-28 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800" />
         </div>
       </div>
 
       {/* 3-stat strip skeleton */}
       <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
-        <div className="space-y-1">
-          <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-        </div>
-        <div className="space-y-1">
-          <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-        </div>
-        <div className="space-y-1">
-          <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-        </div>
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="grid min-w-0 h-8 content-center gap-1">
+            <div className="h-2.5 w-16 max-w-full bg-slate-200 dark:bg-slate-700 rounded" />
+            <div className="h-3 w-20 max-w-full bg-slate-200 dark:bg-slate-700 rounded" />
+          </div>
+        ))}
       </div>
 
       <RevenueChartBodySkeleton />
@@ -167,6 +161,10 @@ export function RevenueTimelineSkeleton({ includeWrapper = true }: { includeWrap
   return (
     <section className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-4 sm:p-5">
       {body}
+      <div className="grid h-9 sm:h-6 content-end justify-items-end sm:justify-items-start gap-1 animate-pulse" aria-hidden="true">
+        <div className="h-2 w-4/5 rounded bg-slate-100 dark:bg-slate-800" />
+        <div className="h-2 w-1/2 rounded bg-slate-100 dark:bg-slate-800 sm:hidden" />
+      </div>
     </section>
   );
 }
@@ -190,7 +188,7 @@ export function LoadingSkeletonTable({ rows = 5 }: { rows?: number }) {
     <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden p-4 space-y-4">
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="h-5 w-40 bg-slate-200 dark:bg-slate-700 rounded animate-pulse" />
-        <div className="h-8 w-32 bg-slate-100 dark:bg-slate-800 rounded-xl animate-pulse" />
+        <div className="control w-32 bg-slate-100 dark:bg-slate-800 animate-pulse" />
       </div>
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center justify-between py-3 border-b border-slate-50 dark:border-slate-800/60 animate-pulse">
@@ -201,9 +199,9 @@ export function LoadingSkeletonTable({ rows = 5 }: { rows?: number }) {
               <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
             </div>
           </div>
-          <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+          <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
           <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-8 w-16 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+          <div className="control-compact w-16 bg-slate-100 dark:bg-slate-800" />
         </div>
       ))}
     </div>
@@ -243,7 +241,7 @@ export function DashboardLoadingSkeleton() {
               </div>
               <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
             </div>
-            <div className="h-4 w-12 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
+            <div className="skeleton-badge w-12 bg-slate-100 dark:bg-slate-800 shrink-0" />
           </div>
         ))}
       </section>
@@ -290,7 +288,7 @@ export function DashboardLoadingSkeleton() {
                   </div>
                   <div className="space-y-1 text-right shrink-0">
                     <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
-                    <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded-full ml-auto" />
+                    <div className="skeleton-badge w-16 bg-slate-100 dark:bg-slate-800 ml-auto" />
                   </div>
                 </div>
               ))}
@@ -351,7 +349,7 @@ export function OrdersTableSkeleton({
                     <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
-                    <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                    <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
                     <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -373,7 +371,7 @@ export function OrdersTableSkeleton({
           <div key={i} className="rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-4 shadow-none space-y-3">
             <div className="flex items-center justify-between">
               <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="space-y-1">
               <div className="h-3.5 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -437,10 +435,10 @@ export function OrderResolutionsTableSkeleton({
                   <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-28 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
-                  <div className="h-7 w-16 bg-slate-100 dark:bg-slate-800 rounded-xl ml-auto" />
+                  <div className="control-compact w-16 bg-slate-100 dark:bg-slate-800 ml-auto" />
                 </td>
               </tr>
             ))}
@@ -454,7 +452,7 @@ export function OrderResolutionsTableSkeleton({
           <div key={i} className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="h-3.5 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
             <div className="flex items-center justify-between pt-2 border-t border-slate-50 dark:border-slate-800/60">
@@ -466,7 +464,7 @@ export function OrderResolutionsTableSkeleton({
                 <div className="h-2.5 w-14 bg-slate-100 dark:bg-slate-800 rounded ml-auto" />
                 <div className="h-3.5 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
               </div>
-              <div className="h-7 w-16 bg-slate-100 dark:bg-slate-800 rounded-xl" />
+              <div className="control-compact w-16 bg-slate-100 dark:bg-slate-800" />
             </div>
           </div>
         ))}
@@ -482,22 +480,22 @@ export function OrdersLoadingSkeleton({ rows = 8 }: { rows?: number }) {
     <div className="space-y-5 animate-pulse">
       {/* Navigation Tabs matching orders/page.tsx */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
-        <div className="h-9 w-36 bg-slate-200 dark:bg-slate-700 rounded-xl shrink-0" />
-        <div className="h-9 w-48 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl shrink-0" />
+        <div className="control w-36 bg-slate-200 dark:bg-slate-700 shrink-0" />
+        <div className="control w-48 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 shrink-0" />
       </div>
 
       {/* Filters + Table matching OrdersTable */}
       <div className="space-y-4">
         <div className="space-y-2.5">
           <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between">
-            <div className="h-9 w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl" />
-            <div className="h-9 w-full sm:w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl" />
+            <div className="form-field w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800" />
+            <div className="form-field w-full sm:w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800" />
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             {Array.from({ length: 8 }).map((_, i) => (
               <div
                 key={i}
-                className={`h-8 rounded-xl shrink-0 ${
+                className={`control-compact shrink-0 ${
                   i === 0 ? 'w-16 bg-slate-200 dark:bg-slate-700' : 'w-24 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800'
                 }`}
               />
@@ -554,16 +552,16 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
                     <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
-                    <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                    <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
                   </td>
                   <td className="py-2.5 px-3.5 whitespace-nowrap">
-                    <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                    <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
                   </td>
                   <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-1.5">
-                      <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-800" />
-                      <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-800" />
-                      <div className="h-7 w-20 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-800" />
+                      <div className="control-icon-compact bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-800" />
+                      <div className="control-icon-compact bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-800" />
+                      <div className="control-compact w-20 bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-800" />
                     </div>
                   </td>
                 </tr>
@@ -583,7 +581,7 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
                 <div className="h-4 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
                 <div className="h-4 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
+              <div className="skeleton-badge w-16 bg-slate-100 dark:bg-slate-800 shrink-0" />
             </div>
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <div className="space-y-1">
@@ -596,7 +594,7 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
               </div>
               <div className="space-y-1">
                 <div className="h-3 w-16 bg-slate-100 dark:bg-slate-800 rounded" />
-                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
               </div>
               <div className="space-y-1">
                 <div className="h-3 w-14 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -604,9 +602,9 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
               </div>
             </div>
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-              <div className="h-8 flex-1 bg-slate-200 dark:bg-slate-700 rounded-xl" />
-              <div className="h-8 w-8 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0" />
-              <div className="h-8 w-20 bg-slate-100 dark:bg-slate-800 rounded-xl shrink-0" />
+              <div className="control flex-1 bg-slate-200 dark:bg-slate-700" />
+              <div className="control-icon-compact bg-slate-100 dark:bg-slate-800 shrink-0" />
+              <div className="control w-20 bg-slate-100 dark:bg-slate-800 shrink-0" />
             </div>
           </div>
         ))}
@@ -630,14 +628,14 @@ export function ProductsLoadingSkeleton() {
       {/* Filter, Search Bar & 7 Status Tabs (Inline Toolbar) */}
       <div className="space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <div className="h-9 flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
+          <div className="form-field flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800" />
           <div className="flex items-center gap-2">
             <div className="h-3.5 w-16 bg-slate-100 dark:bg-slate-800 rounded shrink-0" />
-            <div className="h-9 w-full sm:w-44 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
+            <div className="form-field w-full sm:w-44 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800" />
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3.5 w-14 bg-slate-100 dark:bg-slate-800 rounded shrink-0" />
-            <div className="h-9 w-full sm:w-40 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
+            <div className="form-field w-full sm:w-40 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800" />
           </div>
         </div>
 
@@ -645,7 +643,7 @@ export function ProductsLoadingSkeleton() {
           {tabWidths.map((wClass, i) => (
             <div
               key={i}
-              className={`h-9 ${wClass} rounded-xl ${
+              className={`control ${wClass} ${
                 i === 0 ? 'bg-slate-200 dark:bg-slate-700' : 'bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800'
               }`}
             />
@@ -706,7 +704,7 @@ export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
                   <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -738,14 +736,14 @@ export function PaymentsLoadingSkeleton() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl">
-            <div className="h-8 w-24 bg-white dark:bg-slate-900 rounded-lg shadow-xs" />
-            <div className="h-8 w-36 bg-slate-200/60 dark:bg-slate-700/60 rounded-lg" />
+            <div className="control-compact w-24 bg-white dark:bg-slate-900 shadow-xs" />
+            <div className="control-compact w-36 bg-slate-200/60 dark:bg-slate-700/60" />
           </div>
           <div className="h-4 w-32 bg-slate-100 dark:bg-slate-800 rounded" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="h-9 min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
-          <div className="h-9 w-full sm:w-44 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
+          <div className="form-field min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800" />
+          <div className="form-field w-full sm:w-44 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800" />
         </div>
       </div>
 
@@ -796,10 +794,10 @@ export function FulfillmentTableSkeleton({ rows = 8 }: { rows?: number }) {
                   <div className="h-4 w-6 bg-slate-200 dark:bg-slate-700 rounded mx-auto" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-28 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-28 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
                   <div className="h-3.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -831,14 +829,14 @@ export function FulfillmentLoadingSkeleton() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-xl">
-            <div className="h-8 w-36 bg-white dark:bg-slate-900 rounded-lg shadow-xs" />
-            <div className="h-8 w-40 bg-slate-200/60 dark:bg-slate-700/60 rounded-lg" />
+            <div className="control-compact w-36 bg-white dark:bg-slate-900 shadow-xs" />
+            <div className="control-compact w-40 bg-slate-200/60 dark:bg-slate-700/60" />
           </div>
           <div className="h-4 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="h-9 min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
-          <div className="h-9 w-full sm:w-44 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
+          <div className="form-field min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800" />
+          <div className="form-field w-full sm:w-44 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800" />
         </div>
       </div>
 
@@ -857,7 +855,7 @@ export function FulfillmentLoadingSkeleton() {
 export function CustomersSearchBarSkeleton() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 animate-pulse">
-      <div className="h-9 min-w-[240px] max-w-md flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl" />
+      <div className="form-field min-w-[240px] max-w-md flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800" />
       <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
     </div>
   );
@@ -890,7 +888,7 @@ export function CustomersTableSkeleton({ rows = 8 }: { rows?: number }) {
                   <div className="h-2.5 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
                 </td>
                 <td className="py-2.5 px-3.5 whitespace-nowrap">
-                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
                   <div className="h-4 w-8 bg-slate-200 dark:bg-slate-700 rounded mx-auto" />
@@ -971,16 +969,16 @@ export function DiscountsTableSkeleton({ rows = 8 }: { rows?: number }) {
                   <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
                 </td>
                 <td className="py-3.5 px-4 whitespace-nowrap">
-                  <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-3.5 px-4 whitespace-nowrap">
-                  <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-3.5 px-4 whitespace-nowrap">
-                  <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-3.5 px-4 whitespace-nowrap">
-                  <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                  <div className="skeleton-badge w-16 bg-slate-100 dark:bg-slate-800" />
                 </td>
                 <td className="py-3.5 px-4 whitespace-nowrap">
                   <div className="h-3.5 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -993,8 +991,8 @@ export function DiscountsTableSkeleton({ rows = 8 }: { rows?: number }) {
                 </td>
                 <td className="py-3.5 px-4 text-right whitespace-nowrap">
                   <div className="inline-flex items-center gap-1.5 ml-auto">
-                    <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
-                    <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                    <div className="control-icon-compact bg-slate-100 dark:bg-slate-800" />
+                    <div className="control-icon-compact bg-slate-100 dark:bg-slate-800" />
                   </div>
                 </td>
               </tr>
@@ -1009,11 +1007,11 @@ export function DiscountsTableSkeleton({ rows = 8 }: { rows?: number }) {
           <div key={i} className="p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="flex items-center gap-2">
-              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
-              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
+              <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
               <div className="h-3.5 w-32 bg-slate-100 dark:bg-slate-800 rounded" />
@@ -1033,10 +1031,10 @@ export function DiscountsLoadingSkeleton({ rows = 8 }: { rows?: number }) {
     <div className="space-y-5 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải mã giảm giá">
       {/* Search & Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="h-9 min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+        <div className="form-field min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700" />
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="h-9 w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
-          <div className="h-9 w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+          <div className="form-field w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700" />
+          <div className="form-field w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700" />
           <div className="h-4 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
         </div>
       </div>
@@ -1083,13 +1081,13 @@ export function AnnouncementsAdminTableSkeleton({ rows = 8 }: { rows?: number })
                     <div className="h-3 w-56 bg-slate-100 dark:bg-slate-800 rounded" />
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
-                    <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                    <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
-                    <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                    <div className="skeleton-badge w-16 bg-slate-100 dark:bg-slate-800" />
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
-                    <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                    <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
                   </td>
                   <td className="px-4 py-3.5 whitespace-nowrap">
                     <div className="h-3.5 w-6 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1103,8 +1101,8 @@ export function AnnouncementsAdminTableSkeleton({ rows = 8 }: { rows?: number })
                   </td>
                   <td className="px-4 py-3.5 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1.5 ml-auto">
-                      <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
-                      <div className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                      <div className="control-icon-compact bg-slate-100 dark:bg-slate-800" />
+                      <div className="control-icon-compact bg-slate-100 dark:bg-slate-800" />
                     </div>
                   </td>
                 </tr>
@@ -1125,12 +1123,12 @@ export function AnnouncementsAdminTableSkeleton({ rows = 8 }: { rows?: number })
           >
             <div className="flex items-center justify-between">
               <div className="h-4 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="h-3 w-full bg-slate-100 dark:bg-slate-800 rounded" />
             <div className="h-2.5 w-3/4 bg-slate-100 dark:bg-slate-800 rounded" />
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="skeleton-badge w-16 bg-slate-100 dark:bg-slate-800" />
               <div className="h-7 w-20 bg-slate-100 dark:bg-slate-800 rounded-lg" />
             </div>
           </div>
@@ -1149,10 +1147,10 @@ export function AnnouncementsAdminLoadingSkeleton({ rows = 8 }: { rows?: number 
     <div className="space-y-5 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải thông báo quản trị">
       {/* Search & Filter Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="h-9 min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+        <div className="form-field min-w-[240px] max-w-sm flex-1 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700" />
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="h-9 w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
-          <div className="h-9 w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg" />
+          <div className="form-field w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700" />
+          <div className="form-field w-32 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700" />
           <div className="h-4 w-28 bg-slate-100 dark:bg-slate-800 rounded" />
         </div>
       </div>
@@ -1185,7 +1183,7 @@ export function WalletLoadingSkeleton() {
               <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-700 shrink-0" />
               <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
             </div>
-            <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
+            <div className="skeleton-badge w-20 bg-slate-200 dark:bg-slate-700" />
           </div>
 
           <div className="space-y-1.5 py-1">
@@ -1197,7 +1195,7 @@ export function WalletLoadingSkeleton() {
 
           <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between">
             <div className="h-3 w-36 bg-slate-100 dark:bg-slate-800/60 rounded" />
-            <div className="h-8 w-24 bg-slate-200 dark:bg-slate-700 rounded-lg" />
+            <div className="control-compact w-24 bg-slate-200 dark:bg-slate-700" />
           </div>
         </div>
       ))}
@@ -1209,9 +1207,8 @@ export function WalletLoadingSkeleton() {
  * 8. SETTINGS PAGE SKELETON
  * Matches `/admin/settings`:
  * - Tabs bar (`Tham số Hệ thống` | `Nội dung Bot Telegram`)
- * - Security notice banner (`p-3.5 rounded-xl`)
- * - Feature flags card (`rounded-xl divide-y`: 5 status rows + 1 select row + scheduler status strip + freshness row)
- * - Save footer bar (`Cập nhật lần cuối` + `Lưu cấu hình`)
+ * - Feature flags, supplier switches, and scheduler settings
+ * - Theme selection and last update
  * - PWA install section card (`rounded-xl p-4 sm:p-5`)
  */
 export function SettingsTabsSkeleton({
@@ -1222,20 +1219,20 @@ export function SettingsTabsSkeleton({
   return (
     <div className="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800 animate-pulse">
       <div
-        className={`inline-flex items-center gap-2 px-4 py-2.5 border-b-2 -mb-px ${
+        className={`control-tab min-w-0 gap-2 px-4 border-b-2 -mb-px ${
           activeTab === 'system' ? 'border-brand-500' : 'border-transparent'
         }`}
       >
-        <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
-        <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
+        <div className="w-4 h-4 shrink-0 rounded bg-slate-200 dark:bg-slate-700" />
+        <div className="h-3.5 w-24 sm:w-28 bg-slate-200 dark:bg-slate-700 rounded" />
       </div>
       <div
-        className={`inline-flex items-center gap-2 px-4 py-2.5 border-b-2 -mb-px ${
+        className={`control-tab min-w-0 gap-2 px-4 border-b-2 -mb-px ${
           activeTab === 'bot-content' ? 'border-brand-500' : 'border-transparent'
         }`}
       >
-        <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
-        <div className="h-3.5 w-36 bg-slate-100 dark:bg-slate-800 rounded" />
+        <div className="w-4 h-4 shrink-0 rounded bg-slate-200 dark:bg-slate-700" />
+        <div className="h-3.5 w-32 sm:w-36 bg-slate-100 dark:bg-slate-800 rounded" />
       </div>
     </div>
   );
@@ -1244,25 +1241,18 @@ export function SettingsTabsSkeleton({
 export function SettingsLoadingSkeleton() {
   return (
     <div className="space-y-5 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải cài đặt hệ thống">
-      {/* Security notice skeleton */}
-      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 flex items-start gap-3">
-        <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700 shrink-0 mt-0.5" />
-        <div className="space-y-1.5 flex-1 min-w-0">
-          <div className="h-3.5 w-40 max-w-full bg-slate-200 dark:bg-slate-700 rounded" />
-          <div className="h-3 w-full max-w-xl bg-slate-100 dark:bg-slate-800 rounded" />
-        </div>
-      </div>
-
       {/* Feature Flags Card */}
       <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-        {/* 5 toggle/status rows */}
-        {Array.from({ length: 5 }).map((_, i) => (
+        {Array.from({ length: 7 }).map((_, i) => (
           <div key={i} className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
             <div className="space-y-1.5 flex-1 min-w-0">
-              <div className="h-3.5 w-44 max-w-full bg-slate-200 dark:bg-slate-700 rounded" />
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="h-3.5 w-40 max-w-full bg-slate-200 dark:bg-slate-700 rounded" />
+                <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
+              </div>
               <div className="h-3 w-full max-w-[16rem] bg-slate-100 dark:bg-slate-800 rounded" />
             </div>
-            <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-full shrink-0" />
+            <div className="h-6 w-11 rounded-full bg-slate-100 dark:bg-slate-800 shrink-0" />
           </div>
         ))}
 
@@ -1272,7 +1262,7 @@ export function SettingsLoadingSkeleton() {
             <div className="h-3.5 w-48 max-w-full bg-slate-200 dark:bg-slate-700 rounded" />
             <div className="h-3 w-full max-w-[16rem] bg-slate-100 dark:bg-slate-800 rounded" />
           </div>
-          <div className="h-9 w-28 sm:w-32 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-lg shrink-0" />
+          <div className="form-field w-28 sm:w-32 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 shrink-0" />
         </div>
 
         {/* Scheduler status strip */}
@@ -1290,12 +1280,6 @@ export function SettingsLoadingSkeleton() {
           </div>
           <div className="h-7 w-20 bg-slate-100 dark:bg-slate-800 rounded-lg shrink-0" />
         </div>
-      </div>
-
-      {/* Save footer */}
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <div className="h-3 w-44 max-w-full bg-slate-100 dark:bg-slate-800 rounded" />
-        <div className="h-9 w-28 bg-slate-200 dark:bg-slate-700 rounded-lg shrink-0" />
       </div>
 
       {/* Theme Settings Card Skeleton */}
@@ -1319,6 +1303,8 @@ export function SettingsLoadingSkeleton() {
           ))}
         </div>
       </div>
+
+      <div className="h-3 w-44 max-w-full bg-slate-100 dark:bg-slate-800 rounded" />
 
       {/* PWA Install card placeholder */}
       <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-4 sm:p-5 flex items-start gap-3">
@@ -1364,14 +1350,14 @@ export function DrawerHeaderSkeleton({ title }: { title?: string }) {
             ) : (
               <div className="h-5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
             )}
-            <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+            <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
           </div>
           <div className="flex items-center gap-2">
             <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
             <div className="h-3.5 w-20 bg-slate-100 dark:bg-slate-800 rounded" />
           </div>
         </div>
-        <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 shrink-0" />
+        <div className="control-icon bg-slate-100 dark:bg-slate-800 shrink-0" />
       </div>
     </div>
   );
@@ -1483,7 +1469,7 @@ export function DrawerDetailLoadingSkeleton({
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
                 <div className="h-3.5 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+              <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
@@ -1514,11 +1500,11 @@ export function DrawerDetailLoadingSkeleton({
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1564,7 +1550,7 @@ export function DrawerDetailLoadingSkeleton({
                 <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
                 <div className="h-4 w-32 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+              <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
@@ -1588,7 +1574,7 @@ export function DrawerDetailLoadingSkeleton({
                   className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2"
                 >
                   <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded" />
-                  <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-full" />
+                  <div className="skeleton-badge w-20 bg-slate-200 dark:bg-slate-700" />
                   <div className="h-2.5 w-24 bg-slate-100 dark:bg-slate-800 rounded" />
                 </div>
               ))}
@@ -1602,7 +1588,7 @@ export function DrawerDetailLoadingSkeleton({
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
                 <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
@@ -1695,7 +1681,7 @@ export function DrawerDetailLoadingSkeleton({
                   </div>
                   <div className="space-y-1 text-right">
                     <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-700 rounded ml-auto" />
-                    <div className="h-4 w-16 bg-slate-100 dark:bg-slate-800 rounded-full ml-auto" />
+                    <div className="skeleton-badge w-16 bg-slate-100 dark:bg-slate-800 ml-auto" />
                   </div>
                 </div>
               ))}
@@ -1723,7 +1709,7 @@ export function DrawerDetailLoadingSkeleton({
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
                 <div className="h-3.5 w-40 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+              <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
@@ -1754,11 +1740,11 @@ export function DrawerDetailLoadingSkeleton({
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-20 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
               </div>
               <div className="space-y-1.5">
                 <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1786,7 +1772,7 @@ export function DrawerDetailLoadingSkeleton({
                 <div className="w-4 h-4 rounded bg-slate-200 dark:bg-slate-700" />
                 <div className="h-3.5 w-44 bg-slate-200 dark:bg-slate-700 rounded" />
               </div>
-              <div className="h-6 w-24 bg-slate-100 dark:bg-slate-800 rounded-lg" />
+              <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
@@ -1817,11 +1803,11 @@ export function DrawerDetailLoadingSkeleton({
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                 <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
               </div>
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                 <div className="h-3.5 w-32 bg-slate-200 dark:bg-slate-700 rounded" />
-                <div className="h-5 w-24 bg-slate-100 dark:bg-slate-800 rounded-full" />
+                <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
               </div>
             </div>
           </div>
@@ -1846,7 +1832,7 @@ export function DrawerDetailLoadingSkeleton({
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
               <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-5 w-20 bg-slate-100 dark:bg-slate-800 rounded-full" />
+              <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
               <div className="h-2.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
@@ -1858,7 +1844,7 @@ export function DrawerDetailLoadingSkeleton({
           <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
             <div className="space-y-1.5">
               <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-11 w-full bg-slate-100 dark:bg-slate-800 rounded-xl" />
+              <div className="form-field w-full bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
@@ -1876,11 +1862,11 @@ export function DrawerDetailLoadingSkeleton({
           <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
             <div className="space-y-1.5">
               <div className="h-3.5 w-24 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-10 w-full bg-slate-100 dark:bg-slate-800 rounded-xl" />
+              <div className="form-field w-full bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="space-y-1.5">
               <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded" />
-              <div className="h-20 w-full bg-slate-100 dark:bg-slate-800 rounded-xl" />
+              <div className="form-textarea min-h-[160px] w-full bg-slate-100 dark:bg-slate-800" />
             </div>
           </div>
 

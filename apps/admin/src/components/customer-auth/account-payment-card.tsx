@@ -194,7 +194,7 @@ export function AccountPaymentCard({
               <button
                 type="button"
                 onClick={copyAmount}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
+                className="control-compact inline-flex items-center gap-1 border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
               >
                 {copiedAmount ? (
                   <>
@@ -222,7 +222,7 @@ export function AccountPaymentCard({
               <button
                 type="button"
                 onClick={copyCode}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-800 transition shadow-2xs shrink-0"
+                className="control-compact inline-flex items-center gap-1 bg-slate-900 px-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition shadow-2xs shrink-0"
               >
                 {copiedCode ? (
                   <>
@@ -245,7 +245,7 @@ export function AccountPaymentCard({
               href={payment.checkoutUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 hover:border-brand-200 transition"
+              className="control inline-flex w-full items-center justify-center gap-1.5 border border-slate-200 bg-white text-xs font-semibold text-brand-700 hover:bg-brand-50 hover:border-brand-200 transition"
             >
               <span>Mở trang thanh toán dự phòng</span>
               <ExternalLink className="h-3.5 w-3.5" />

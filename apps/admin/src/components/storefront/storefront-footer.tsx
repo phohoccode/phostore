@@ -60,7 +60,7 @@ export function StorefrontFooter() {
                   href={legalConfig.telegramSupportUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex min-h-[38px] items-center gap-2 rounded-xl bg-[#2AABEE] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="control inline-flex items-center gap-2 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Hỗ trợ Telegram {legalConfig.telegramSupportUsername}</span>

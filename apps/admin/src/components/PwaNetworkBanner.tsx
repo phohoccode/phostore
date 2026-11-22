@@ -46,7 +46,7 @@ export function PwaNetworkBanner() {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-semibold hover:bg-amber-100/70 dark:hover:bg-amber-950 transition-colors shrink-0"
+            className="control-compact inline-flex items-center gap-1.5 px-2.5 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-semibold hover:bg-amber-100/70 dark:hover:bg-amber-950 transition-colors shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Thử lại</span>
@@ -71,7 +71,7 @@ export function PwaNetworkBanner() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-semibold hover:bg-emerald-100/70 dark:hover:bg-emerald-950 transition-colors shrink-0"
+          className="control-compact inline-flex items-center gap-1 px-2.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-semibold hover:bg-emerald-100/70 dark:hover:bg-emerald-950 transition-colors shrink-0"
         >
           <RefreshCw className="w-3 h-3" aria-hidden="true" />
           <span>Tải lại</span>

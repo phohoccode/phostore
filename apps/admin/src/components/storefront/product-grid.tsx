@@ -39,7 +39,7 @@ export function ProductGrid({
           <button
             type="button"
             onClick={onRetry}
-            className="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700 transition active:scale-95"
+            className="control mt-5 inline-flex items-center gap-1.5 bg-red-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-red-700 transition"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Thử lại</span>

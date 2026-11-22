@@ -237,7 +237,7 @@ export function TelegramLinkCard() {
                 onClick={(event) => { if (!botDeepLink) event.preventDefault(); }}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#229ED9] active:scale-[0.99]"
+                className="control flex items-center justify-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#229ED9]"
               >
                 <Send className="h-4 w-4 fill-white" />
                 <span>Mở Telegram Bot để xác nhận</span>
@@ -248,7 +248,7 @@ export function TelegramLinkCard() {
                 type="button"
                 onClick={handleStartBotLink}
                 disabled={isInitiating}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="control flex items-center justify-center gap-1.5 border border-slate-200 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 <RotateCw className="h-3.5 w-3.5 text-slate-400" />
                 <span>Tạo mã mới</span>
@@ -267,7 +267,7 @@ export function TelegramLinkCard() {
                   <button
                     type="button"
                     onClick={() => void copyBotCommand()}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    className="control inline-flex shrink-0 items-center gap-1 border border-slate-200 px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                     aria-label="Sao chép lệnh liên kết Telegram"
                   >
                     {isCommandCopied ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
@@ -295,7 +295,7 @@ export function TelegramLinkCard() {
               type="button"
               onClick={handleStartBotLink}
               disabled={isInitiating}
-              className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#229ED9] focus-visible:outline-2 focus-visible:outline-[#2AABEE] disabled:opacity-60"
+              className="control flex items-center justify-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#229ED9] focus-visible:outline-2 focus-visible:outline-[#2AABEE] disabled:opacity-60"
             >
               {isInitiating ? (
                 <Loader2 className="h-4 w-4 animate-spin text-white" />
@@ -343,7 +343,7 @@ export function TelegramLinkCard() {
               <p>Cổng OIDC đã sẵn sàng. Bạn có thể nhấn để hoàn tất liên kết.</p>
               <a
                 href={oidcUrl}
-                className="ml-auto whitespace-nowrap inline-flex items-center gap-1 rounded bg-brand-500 px-2 py-1 text-white text-[11px] font-semibold"
+                className="control-compact ml-auto whitespace-nowrap inline-flex items-center gap-1 bg-brand-500 px-2 text-white text-[11px] font-semibold"
               >
                 <span>Mở OIDC</span>
                 <ExternalLink className="h-3 w-3" />
@@ -356,7 +356,7 @@ export function TelegramLinkCard() {
               type="button"
               onClick={handleCheckOidc}
               disabled={isCheckingOidc}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               {isCheckingOidc ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
               <span>Kiểm tra trạng thái OIDC</span>

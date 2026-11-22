@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { CheckoutView } from '@/components/checkout/checkout-view';
-import { NotificationsProvider, Toaster } from '@/lib/notifications';
 
 export const metadata: Metadata = {
   title: 'Xác nhận đơn hàng & Thanh toán | PhoStore',
@@ -15,10 +14,7 @@ export default function CheckoutPage() {
     <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans">
       <CustomerHeader />
       <main className="flex-1">
-        <NotificationsProvider>
-          <Toaster />
-          <CheckoutView />
-        </NotificationsProvider>
+        <CheckoutView />
       </main>
       <StorefrontFooter />
     </div>

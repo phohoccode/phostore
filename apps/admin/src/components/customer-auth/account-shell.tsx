@@ -101,9 +101,9 @@ export function AccountShell({ children, title, description }: AccountShellProps
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`flex items-center gap-1.5 sm:gap-2 whitespace-nowrap border-b-2 px-3 py-2 sm:px-3.5 sm:py-2.5 text-xs sm:text-sm font-semibold transition ${
+                    className={`control-tab flex items-center gap-1.5 sm:gap-2 whitespace-nowrap border-b-2 px-3 sm:px-3.5 text-xs sm:text-sm font-semibold transition ${
                       active
-                        ? 'border-brand-500 text-brand-700 bg-brand-50/50 rounded-t-lg'
+                    ? 'border-brand-500 text-brand-700 bg-brand-50/50'
                         : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'
                     }`}
                     aria-current={active ? 'page' : undefined}

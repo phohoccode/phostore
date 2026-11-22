@@ -223,10 +223,11 @@ export function ProductPurchaseRequirements({
               onChange={(e) => handleEmailChange(e.target.value)}
               placeholder="ví dụ: email_cua_ban@gmail.com"
               autoComplete="email"
-              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs text-slate-900 transition-colors focus:bg-white focus:outline-none focus:ring-1 ${
+              aria-invalid={!!errors.customerEmail}
+              className={`form-field w-full px-3.5 border text-xs text-slate-900 transition-colors ${
                 errors.customerEmail
-                  ? 'border-rose-300 bg-rose-50/40 focus:border-rose-500 focus:ring-rose-500'
-                  : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 focus:border-brand-500 focus:ring-brand-500'
+                  ? 'border-rose-300 bg-rose-50/40'
+                  : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'
               }`}
             />
             <Mail className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -257,7 +258,7 @@ export function ProductPurchaseRequirements({
                   type="button"
                   disabled={disabled}
                   onClick={() => handleMonthChange(m)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+                  className={`control px-3 text-xs font-semibold border transition-all justify-center ${
                     isSelected
                       ? 'border-brand-500 bg-brand-50 text-brand-700 ring-1 ring-brand-500/30'
                       : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
@@ -302,7 +303,7 @@ export function ProductPurchaseRequirements({
                     value={val}
                     onChange={(e) => handleAccountChange(idx, e.target.value)}
                     placeholder={`ID / Username / Email tài khoản ${idx + 1}`}
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 hover:border-slate-300 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 text-xs text-slate-900 transition-colors"
+                    className="form-field flex-1 px-3 border border-slate-200 bg-slate-50/50 hover:border-slate-300 text-xs text-slate-900 transition-colors"
                   />
                 </div>
               );

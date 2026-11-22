@@ -126,7 +126,7 @@ export default function ProductsPage() {
                   void refreshCurrentCatalog();
                 }}
                 disabled={tableLoading || !ready}
-                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isTableLoading ? 'animate-spin' : ''}`}
@@ -138,7 +138,7 @@ export default function ProductsPage() {
                 type="button"
                 onClick={() => handleTriggerSync()}
                 disabled={isSyncing || checkingStockId !== null || !ready}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 h-9 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors"
+                className="control inline-flex items-center justify-center gap-1.5 px-3.5 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
                 <span>{isSyncing ? 'Đang đồng bộ...' : 'Đồng bộ nguồn hàng'}</span>
@@ -206,7 +206,7 @@ export default function ProductsPage() {
                   onClick={() => {
                     resetFilters();
                   }}
-                  className="text-brand-600 hover:underline text-xs font-medium dark:text-brand-400"
+                  className="control-text text-brand-600 hover:underline text-xs font-medium dark:text-brand-400 justify-center"
                 >
                   Xóa bộ lọc
                 </button>

@@ -291,7 +291,7 @@ export function BotContentManager() {
           <button
             type="button"
             onClick={() => loadData()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 transition-colors shadow-xs"
+            className="control inline-flex items-center gap-1.5 px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 transition-colors shadow-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Tải lại dữ liệu</span>
@@ -329,7 +329,7 @@ export function BotContentManager() {
               <button
                 type="button"
                 onClick={() => setActiveSubTab('commands')}
-                className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 ${
+                className={`control-tab inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 ${
                   activeSubTab === 'commands'
                     ? 'border-brand-500 text-brand-600 dark:text-brand-400'
                     : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -342,7 +342,7 @@ export function BotContentManager() {
               <button
                 type="button"
                 onClick={() => setActiveSubTab('messages')}
-                className={`inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 ${
+                className={`control-tab inline-flex items-center gap-2 px-4 text-xs sm:text-sm font-bold border-b-2 transition-colors -mb-1 ${
                   activeSubTab === 'messages'
                     ? 'border-brand-500 text-brand-600 dark:text-brand-400'
                     : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
@@ -360,7 +360,7 @@ export function BotContentManager() {
                 onClick={() => loadData()}
                 disabled={isLoading}
                 title="Làm mới dữ liệu từ máy chủ"
-                className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="control-icon-compact border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 justify-center"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
@@ -408,7 +408,7 @@ export function BotContentManager() {
                     type="button"
                     onClick={handleRevertAll}
                     disabled={isSaving}
-                    className="px-3 py-1.5 rounded-xl border border-slate-700 hover:bg-slate-800 text-xs font-semibold text-slate-300 hover:text-white transition-colors"
+                    className="control px-3 border border-slate-700 hover:bg-slate-800 text-xs font-semibold text-slate-300 hover:text-white transition-colors justify-center"
                   >
                     Hủy tất cả
                   </button>
@@ -417,7 +417,7 @@ export function BotContentManager() {
                     type="button"
                     onClick={handleSave}
                     disabled={isSaving || !isOwner}
-                    className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white text-xs font-bold transition-all shadow-sm shadow-brand-500/30 disabled:opacity-50"
+                    className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white text-xs font-bold transition-all shadow-sm shadow-brand-500/30 disabled:opacity-50"
                   >
                     {isSaving ? (
                       <>

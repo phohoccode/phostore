@@ -67,7 +67,7 @@ export function BotResetDialog({
               onClick={onClose}
               aria-label="Đóng xác nhận khôi phục"
               disabled={isResetting}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+              className="control-icon text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 justify-center"
             >
               <X className="w-4 h-4" />
             </button>
@@ -105,7 +105,7 @@ export function BotResetDialog({
               type="button"
               onClick={onClose}
               disabled={isResetting}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 transition-colors disabled:opacity-50"
+              className="control px-4 border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 transition-colors disabled:opacity-50 justify-center"
             >
               Hủy bỏ
             </button>
@@ -114,7 +114,7 @@ export function BotResetDialog({
               type="button"
               onClick={onConfirm}
               disabled={isResetting}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50"
+              className="control inline-flex items-center gap-1.5 px-4 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50"
             >
               {isResetting ? (
                 <>

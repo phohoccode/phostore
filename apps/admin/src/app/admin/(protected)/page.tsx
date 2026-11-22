@@ -272,7 +272,7 @@ export default function DashboardOverviewPage() {
                   <button
                     type="button"
                     onClick={() => setStatusDetailsOpen((prev) => !prev)}
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group text-left focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    className="control-compact inline-flex items-center gap-1 px-1.5 -mx-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group text-left focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     aria-expanded={statusDetailsOpen}
                     aria-haspopup="dialog"
                     title="Hệ thống ổn định. Nhấn để xem chi tiết các dịch vụ"
@@ -287,7 +287,7 @@ export default function DashboardOverviewPage() {
                     <button
                       type="button"
                       onClick={() => setStatusDetailsOpen((prev) => !prev)}
-                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 -mx-1.5 rounded-md transition-colors cursor-pointer text-left focus:outline-none focus:ring-1 ${
+                      className={`control-compact inline-flex items-center gap-1 px-1.5 -mx-1.5 transition-colors cursor-pointer text-left focus:outline-none focus:ring-1 ${
                         hasSystemError
                           ? 'hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 focus:ring-rose-500'
                           : hasSystemWarning
@@ -404,7 +404,7 @@ export default function DashboardOverviewPage() {
             <div className="flex items-center gap-2">
               <Link
                 href="/admin/settings"
-                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Cài đặt vận hành hệ thống"
               >
                 <Settings className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
@@ -417,7 +417,7 @@ export default function DashboardOverviewPage() {
                   void refreshBadges({ force: true });
                 }}
                 disabled={isRefreshing}
-                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -525,7 +525,7 @@ export default function DashboardOverviewPage() {
                 return (
                   <Link
                     href="/admin/wallet"
-                    className="block group focus:outline-none focus:ring-2 focus:ring-brand-500 rounded-2xl transition-transform active:scale-[0.99]"
+                    className="block group focus:outline-none focus:ring-2 focus:ring-brand-500 rounded-2xl tap-feedback"
                     title="Nhấn để xem chi tiết ví nhà cung cấp"
                   >
                     <KpiCard
@@ -550,7 +550,7 @@ export default function DashboardOverviewPage() {
               {/* 2.1. Đã thanh toán chưa giao */}
               <Link
                 href="/admin/fulfillment"
-                className="p-3 sm:px-4 sm:py-3 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-brand-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="control sm:px-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-brand-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -577,7 +577,7 @@ export default function DashboardOverviewPage() {
               {/* 2.2. Chờ đối soát */}
               <Link
                 href="/admin/fulfillment?status=RECONCILING"
-                className="p-3 sm:px-4 sm:py-3 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-amber-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="control sm:px-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-amber-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -604,7 +604,7 @@ export default function DashboardOverviewPage() {
               {/* 2.3. Sản phẩm nguồn tạm hết hàng */}
               <Link
                 href="/admin/products?status=OUT_OF_STOCK"
-                className="p-3 sm:px-4 sm:py-3 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-slate-400 dark:hover:border-slate-600 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-slate-400"
+                className="control sm:px-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-slate-400 dark:hover:border-slate-600 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-slate-400"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">

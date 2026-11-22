@@ -61,7 +61,7 @@ export function PwaInstallSection() {
           <button
             type="button"
             onClick={() => void applyUpdate()}
-            className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors shrink-0"
+            className="control inline-flex items-center justify-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Cập nhật ngay</span>
@@ -91,7 +91,7 @@ export function PwaInstallSection() {
                 type="button"
                 onClick={() => void handleInstallClick()}
                 disabled={isInstalling}
-                className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 shrink-0"
+                className="control inline-flex items-center justify-center gap-2 px-4 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 shrink-0"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{isInstalling ? 'Đang mở...' : 'Cài ứng dụng'}</span>

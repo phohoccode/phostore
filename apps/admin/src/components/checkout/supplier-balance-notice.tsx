@@ -67,7 +67,7 @@ export function SupplierBalanceNotice({
         href={effectiveSupportUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        className="control inline-flex items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
       >
         <Send className="h-3.5 w-3.5 shrink-0" />
         <span>Liên hệ Telegram</span>
@@ -79,7 +79,7 @@ export function SupplierBalanceNotice({
           type="button"
           onClick={onRetry}
           disabled={isRetrying}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+          className="control inline-flex items-center justify-center gap-1.5 border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
         >
           <RefreshCw
             className={`h-3.5 w-3.5 text-slate-500 ${isRetrying ? 'animate-spin' : ''}`}
@@ -92,7 +92,7 @@ export function SupplierBalanceNotice({
       {backHref && (
         <Link
           href={backHref}
-          className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+          className="control inline-flex items-center justify-center gap-1.5 border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           <span>{backLabel}</span>
@@ -104,7 +104,7 @@ export function SupplierBalanceNotice({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+          className="control inline-flex items-center justify-center border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
         >
           Đóng
         </button>
@@ -143,7 +143,7 @@ export function SupplierBalanceNotice({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-lg p-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+                  className="control-icon text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition justify-center"
                   aria-label="Đóng"
                 >
                   <X className="h-4 w-4" />
@@ -188,7 +188,7 @@ export function SupplierBalanceNotice({
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-slate-400 hover:text-slate-600 transition"
+            className="control-icon text-slate-400 hover:text-slate-600 transition justify-center"
             aria-label="Đóng"
           >
             <X className="h-3.5 w-3.5" />

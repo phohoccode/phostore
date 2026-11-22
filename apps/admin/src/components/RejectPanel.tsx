@@ -45,7 +45,7 @@ export function RejectPanel(props: RejectPanelProps) {
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
             placeholder="Nhập lý do rõ ràng, lịch sự (3–500 ký tự)..."
-            className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-normal text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+            className="form-textarea block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-normal text-slate-900 dark:text-slate-100"
           />
           <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500 block">
             {rejectReason.trim().length} / 500 ký tự
@@ -67,14 +67,14 @@ export function RejectPanel(props: RejectPanelProps) {
           type="button"
           disabled={actionLoading !== null}
           onClick={closePanel}
-          className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
+          className="control px-3.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 justify-center"
         >
           Hủy
         </button>
         <button
           type="submit"
           disabled={actionLoading !== null || rejectReason.trim().length < 3}
-          className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          className="control px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
         >
           {actionLoading === 'REJECTED' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
           <span>Xác nhận từ chối</span>

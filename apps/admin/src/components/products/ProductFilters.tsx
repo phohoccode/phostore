@@ -39,13 +39,13 @@ export function ProductFilters(props: ProductFiltersProps) {
             aria-label="Tìm sản phẩm"
             maxLength={200}
             placeholder="Tìm theo tên sản phẩm, gói dịch vụ..."
-            className="w-full pl-9 pr-4 py-2 bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 shadow-none transition-colors"
+            className="form-field w-full pl-9 pr-4 bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 shadow-none transition-colors"
           />
           {search && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs"
+              className="control-compact absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs justify-center"
             >
               Xóa
             </button>
@@ -62,7 +62,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             value={selectedCategory}
             disabled={categoriesList.length === 0}
             onChange={(e) => onCategoryChange(e.target.value)}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 cursor-pointer shadow-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="form-field min-w-0 flex-1 sm:flex-none max-w-full bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 px-3 text-xs text-slate-700 dark:text-slate-200 font-medium cursor-pointer shadow-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <option value="ALL">
               {categoriesList.length === 0
@@ -86,7 +86,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             aria-label="Nguồn hàng"
             value={supplierFilter}
             onChange={(e) => onSupplierChange(e.target.value as SupplierFilter)}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 cursor-pointer shadow-none transition-colors"
+            className="form-field min-w-0 flex-1 sm:flex-none max-w-full bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 px-3 text-xs text-slate-700 dark:text-slate-200 font-medium cursor-pointer shadow-none transition-colors"
           >
             <option value="ALL">Tất cả nguồn hàng</option>
             <option value="sumistore">SumiStore</option>
@@ -104,7 +104,7 @@ export function ProductFilters(props: ProductFiltersProps) {
             aria-label="Sắp xếp"
             value={sortField}
             onChange={(e) => onSortChange(e.target.value as SortField)}
-            className="min-w-0 flex-1 sm:flex-none max-w-full bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-700 dark:text-slate-200 font-medium focus:bg-white dark:focus:bg-slate-900 focus:border-brand-500 cursor-pointer shadow-none transition-colors"
+            className="form-field min-w-0 flex-1 sm:flex-none max-w-full bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 px-3 text-xs text-slate-700 dark:text-slate-200 font-medium cursor-pointer shadow-none transition-colors"
           >
             <option value="default">Mặc định kho gốc</option>
             <option value="price_desc">Giá bán: Cao đến thấp</option>

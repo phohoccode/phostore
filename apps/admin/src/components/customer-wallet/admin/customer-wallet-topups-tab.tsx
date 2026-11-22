@@ -121,7 +121,7 @@ export function CustomerWalletTopupsTab({
               value={statusFilter}
               onChange={(e) => onStatusFilterChange(e.target.value)}
               aria-label="Lọc theo trạng thái yêu cầu nạp"
-              className="w-full appearance-none rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 pr-8 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs focus:border-brand-500 focus:outline-hidden"
+              className="form-field w-full appearance-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 pr-8 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="PAID_CREDITED">Đã nạp thành công</option>
@@ -140,7 +140,7 @@ export function CustomerWalletTopupsTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm mã đơn hoặc khách hàng..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 pl-8 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-hidden"
+              className="form-field w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 pl-8 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 shadow-2xs"
             />
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           </div>
@@ -151,7 +151,7 @@ export function CustomerWalletTopupsTab({
             onClick={onRefresh}
             disabled={isLoading}
             aria-label="Làm mới danh sách nạp tiền"
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition disabled:opacity-50"
+            className="control inline-flex items-center justify-center gap-1.5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-brand-600' : ''}`} />
             <span>Làm mới</span>
@@ -178,7 +178,7 @@ export function CustomerWalletTopupsTab({
               <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="h-5 w-24 rounded-full bg-slate-200 dark:bg-slate-800" />
+              <div className="skeleton-badge w-24 bg-slate-200 dark:bg-slate-800" />
               <div className="h-4 w-28 rounded bg-slate-200 dark:bg-slate-800" />
             </div>
           ))}
@@ -233,7 +233,7 @@ export function CustomerWalletTopupsTab({
                             type="button"
                             onClick={() => handleCopy(String(item.payosOrderCode), `order-${item.id}`)}
                             title="Sao chép mã đơn payOS"
-                            className="rounded-md p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                            className="control-icon-compact text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition justify-center"
                           >
                             {isOrderCopied ? (
                               <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -254,7 +254,7 @@ export function CustomerWalletTopupsTab({
                             type="button"
                             onClick={() => handleCopy(item.customerId, `cust-${item.id}`)}
                             title="Sao chép toàn bộ Customer UUID"
-                            className="rounded-md p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                            className="control-icon-compact text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition justify-center"
                           >
                             {isCustomerCopied ? (
                               <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />

@@ -277,7 +277,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
             </div>
             <Link
               href="/account/connections"
-              className="inline-flex items-center justify-center gap-1.5 shrink-0 rounded-xl bg-[#2AABEE] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition self-start sm:self-center"
+              className="control inline-flex items-center justify-center gap-1.5 shrink-0 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition self-start sm:self-center"
             >
               <span>Liên kết ngay</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -294,7 +294,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               <button
                 type="button"
                 onClick={() => switchChannel('ALL')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`control px-3 text-xs font-semibold transition justify-center ${
                   selectedChannel === 'ALL'
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -305,7 +305,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               <button
                 type="button"
                 onClick={() => switchChannel('WEBSITE')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`control px-3 text-xs font-semibold transition justify-center ${
                   selectedChannel === 'WEBSITE'
                     ? 'bg-white text-emerald-800 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -316,7 +316,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               <button
                 type="button"
                 onClick={() => switchChannel('TELEGRAM_QR')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                className={`control px-3 text-xs font-semibold transition justify-center ${
                   selectedChannel === 'TELEGRAM_QR'
                     ? 'bg-white text-[#0088cc] shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -336,7 +336,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                   setSelectedStatus(e.target.value);
                   setPage(1);
                 }}
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-medium text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-medium text-slate-700 shadow-2xs"
                 aria-label="Lọc theo trạng thái đơn hàng"
               >
                 {STATUS_OPTIONS.map((opt) => (
@@ -354,7 +354,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm mã đơn hoặc tên sản phẩm..."
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 pl-8 text-xs text-slate-800 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                className="form-field w-full border border-slate-200 bg-white px-3 pl-8 text-xs text-slate-800 placeholder-slate-400 shadow-2xs"
               />
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             </div>
@@ -378,7 +378,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               type="button"
               onClick={() => void loadOrders(page, { forceRefresh: true })}
               disabled={isLoading || isFetching}
-              className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
+              className="control-text inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 disabled:opacity-50 transition"
               title="Làm mới danh sách"
             >
               <RotateCcw className={`h-3 w-3 ${isFetching ? 'animate-spin' : ''}`} />
@@ -398,7 +398,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
                         <div className="h-4 w-48 rounded bg-slate-200" />
-                        <div className="h-5 w-24 rounded-full bg-slate-200" />
+                        <div className="skeleton-badge w-24 bg-slate-200" />
                       </div>
                       <div className="flex items-center gap-2">
                         <div className="h-3 w-20 rounded bg-slate-200" />
@@ -414,7 +414,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                       <div className="h-4 w-24 rounded bg-slate-200" />
                       <div className="h-2.5 w-16 rounded bg-slate-200" />
                     </div>
-                    <div className="h-8 w-20 rounded-xl bg-slate-200" />
+                    <div className="control w-20 bg-slate-200" />
                   </div>
                 </div>
               ))}
@@ -427,7 +427,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               <button
                 type="button"
                 onClick={() => void loadOrders(page, { forceRefresh: true })}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 transition"
+                className="control mt-4 inline-flex items-center gap-1.5 bg-rose-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-rose-700 transition"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Thử lại</span>
@@ -445,7 +445,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               <div className="mt-5">
                 <Link
                   href="/"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-brand-600 transition"
+                  className="control inline-flex items-center gap-1.5 bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-600 transition"
                 >
                   <span>Khám phá sản phẩm ngay</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -517,7 +517,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                           type="button"
                           onClick={() => handleDownload(order.publicCode)}
                           disabled={isDownloadingThis}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 transition active:scale-95"
+                          className="control inline-flex items-center gap-1.5 bg-emerald-600 px-3 text-xs font-semibold text-white shadow-2xs hover:bg-emerald-700 disabled:opacity-50 transition"
                           title="Tải tệp bàn giao"
                         >
                           {isDownloadingThis ? (
@@ -536,7 +536,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
 
                       <Link
                         href={`/account/orders/${order.publicCode}`}
-                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                        className="control inline-flex items-center gap-1 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
                       >
                         <span>Chi tiết</span>
                         <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
@@ -560,7 +560,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                   type="button"
                   onClick={() => handlePageChange(page - 1)}
                   disabled={page <= 1 || isFetching}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
+                  className="control inline-flex items-center gap-1 border border-slate-200 bg-white px-3 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>Trang trước</span>
@@ -569,7 +569,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                   type="button"
                   onClick={() => handlePageChange(page + 1)}
                   disabled={page >= totalPages || isFetching || !hasNext}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
+                  className="control inline-flex items-center gap-1 border border-slate-200 bg-white px-3 font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-40 disabled:pointer-events-none transition"
                 >
                   <span>Trang tiếp</span>
                   <ChevronRight className="h-3.5 w-3.5" />

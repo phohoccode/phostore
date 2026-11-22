@@ -155,7 +155,7 @@ export function NotificationCenterPopover() {
         ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="relative flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+        className="control-icon relative border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
         aria-label={
           unreadCenterCount > 0 ? `Thông báo (${unreadCenterCount} chưa xem)` : 'Thông báo'
         }
@@ -194,7 +194,7 @@ export function NotificationCenterPopover() {
                 <button
                   type="button"
                   onClick={markAllCenterRead}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-600 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 transition-colors"
+                  className="control items-center gap-1 px-2 text-[11px] font-medium text-brand-600 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 transition-colors"
                   title="Đánh dấu tất cả là đã xem"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
@@ -205,7 +205,7 @@ export function NotificationCenterPopover() {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="control-icon text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors justify-center"
                 aria-label="Đóng popover thông báo"
               >
                 <X className="w-4 h-4" />
@@ -218,7 +218,7 @@ export function NotificationCenterPopover() {
             <button
               type="button"
               onClick={() => setFilter('ALL')}
-              className={`py-2 text-xs font-semibold transition-colors border-b-2 ${
+              className={`control-tab text-xs font-semibold transition-colors border-b-2 ${
                 filter === 'ALL'
                   ? 'border-brand-500 text-brand-600 dark:text-brand-400 font-bold'
                   : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -229,7 +229,7 @@ export function NotificationCenterPopover() {
             <button
               type="button"
               onClick={() => setFilter('UNREAD')}
-              className={`py-2 text-xs font-semibold transition-colors border-b-2 ${
+              className={`control-tab text-xs font-semibold transition-colors border-b-2 ${
                 filter === 'UNREAD'
                   ? 'border-brand-500 text-brand-600 dark:text-brand-400 font-bold'
                   : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -255,7 +255,7 @@ export function NotificationCenterPopover() {
                 <button
                   type="button"
                   onClick={() => void refresh()}
-                  className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold"
+                  className="control-compact px-2.5 text-xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold justify-center"
                 >
                   Thử lại
                 </button>

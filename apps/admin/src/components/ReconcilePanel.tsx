@@ -98,7 +98,7 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
               value={reconcileReason}
               onChange={(e) => setReconcileReason(e.target.value)}
               placeholder="Ví dụ: Đã kiểm tra lịch sử cổng SumiStore, giao dịch timeout đang chờ đối tác xác nhận..."
-              className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-normal text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+              className="form-textarea block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-normal text-slate-900 dark:text-slate-100"
             />
           </label>
 
@@ -111,7 +111,7 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
               value={reconcileReference}
               onChange={(e) => setReconcileReference(e.target.value)}
               placeholder="Ví dụ: SUMI-CASE-20261112"
-              className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-normal text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+              className="form-field block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-normal text-slate-900 dark:text-slate-100"
             />
           </label>
 
@@ -151,14 +151,14 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
           type="button"
           disabled={actionLoading !== null}
           onClick={closePanel}
-          className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
+          className="control px-3.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 justify-center"
         >
           Hủy
         </button>
         <button
           type="submit"
           disabled={actionLoading !== null}
-          className="h-9 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          className="control px-4 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
         >
           {actionLoading === 'RECONCILE' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
           <span>{actionLoading === 'RECONCILE' ? 'Đang lưu…' : 'Lưu ghi nhận đối soát'}</span>

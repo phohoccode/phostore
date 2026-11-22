@@ -34,10 +34,10 @@ export function ProductCardSkeleton() {
 
         {/* Badges Skeleton */}
         <div className="absolute top-3 left-3 z-10">
-          <div className="h-5 w-20 rounded-full bg-slate-200/80 animate-pulse" />
+          <div className="skeleton-badge w-20 bg-slate-200/80 animate-pulse" />
         </div>
         <div className="absolute top-3 right-3 z-10">
-          <div className="h-5 w-18 rounded-full bg-slate-200/80 animate-pulse" />
+          <div className="skeleton-badge w-[4.5rem] bg-slate-200/80 animate-pulse" />
         </div>
       </div>
 
@@ -65,7 +65,7 @@ export function ProductCardSkeleton() {
           </div>
 
           <div
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-3 py-1.5 text-xs font-semibold text-slate-400 shadow-2xs shrink-0"
+            className="control-compact gap-1.5 border border-slate-200/90 bg-slate-50/80 px-3.5 text-xs font-semibold text-slate-400 shadow-2xs shrink-0"
             aria-hidden="true"
           >
             <span>Chi tiết</span>
@@ -124,17 +124,17 @@ export function CatalogPageSkeleton() {
               type="text"
               readOnly
               placeholder="Tìm kiếm theo tên sản phẩm, công cụ, bản quyền..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-4 py-2 text-xs text-slate-400 placeholder:text-slate-400 cursor-not-allowed"
+              className="form-field w-full border border-slate-200 bg-slate-50/50 pl-10 pr-4 text-xs text-slate-400 placeholder:text-slate-400 cursor-not-allowed"
             />
           </div>
 
           {/* Static Sort & Availability Dropdowns UI */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 shadow-2xs">
+            <div className="form-field flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs text-slate-500 shadow-2xs">
               <span className="text-slate-400">Kho:</span>
               <span className="font-medium text-slate-700">Tất cả</span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-500 shadow-2xs">
+            <div className="form-field flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs text-slate-500 shadow-2xs">
               <span className="text-slate-400">Sắp xếp:</span>
               <span className="font-medium text-slate-700">Mới nhất</span>
             </div>
@@ -229,10 +229,14 @@ export function ProductDetailSkeleton() {
           <div className="pt-1">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
               <div className="flex items-center gap-2.5 sm:contents">
-                <div className="h-11 w-32 rounded-xl bg-slate-100 border border-slate-200 shrink-0 animate-pulse" />
-                <div className="h-11 flex-1 sm:w-36 rounded-xl bg-slate-100 border border-slate-200 animate-pulse" />
+                <div className="flex shrink-0 items-center rounded-[var(--control-radius)] bg-slate-100 ring-1 ring-inset ring-slate-200 animate-pulse">
+                  <div className="control-segment-start" />
+                  <div className="w-8" />
+                  <div className="control-segment-end" />
+                </div>
+                <div className="control flex-1 sm:w-36 bg-slate-100 border border-slate-200 animate-pulse" />
               </div>
-              <div className="h-11 w-full sm:flex-1 rounded-xl bg-slate-200 animate-pulse" />
+              <div className="control w-full sm:flex-1 bg-slate-200 animate-pulse" />
             </div>
           </div>
         </div>
@@ -314,7 +318,7 @@ export function HomePageSkeleton() {
           <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
             <Link
               href="/products"
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition active:scale-95"
+              className="control-large inline-flex items-center justify-center gap-2 bg-brand-500 px-6 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition"
             >
               <ShoppingBag className="h-4 w-4" />
               <span>Khám phá sản phẩm</span>
@@ -323,7 +327,7 @@ export function HomePageSkeleton() {
 
             <Link
               href="/account/orders"
-              className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+              className="control-large inline-flex items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
             >
               <span>Tra cứu đơn hàng</span>
             </Link>
@@ -358,7 +362,7 @@ export function HomePageSkeleton() {
             </div>
             <Link
               href="/products"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+              className="control inline-flex shrink-0 items-center gap-1 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
             >
               <span>Xem tất cả</span>
               <ArrowRight className="h-3 w-3 text-slate-400" />

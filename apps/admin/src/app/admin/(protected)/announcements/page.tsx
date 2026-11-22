@@ -220,7 +220,11 @@ export default function AnnouncementsAdminPage() {
   };
 
   return (
-    <AdminShell title="Thông báo" subtitle="Hệ thống thông báo toàn trang cho khách hàng" isLoading={isLoading}>
+    <AdminShell
+      title="Thông báo"
+      subtitle="Hệ thống thông báo toàn trang cho khách hàng"
+      isLoading={isLoading}
+    >
       <div className="space-y-5">
         <PageHeader
           title="Thông báo"
@@ -232,7 +236,7 @@ export default function AnnouncementsAdminPage() {
                 type="button"
                 onClick={() => void fetchAnnouncements()}
                 disabled={isLoading || isFetching}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
@@ -246,7 +250,7 @@ export default function AnnouncementsAdminPage() {
                   setEditingItem(null);
                   setDrawerOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors active:scale-95"
+                className="control inline-flex items-center gap-1.5 px-3.5 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tạo thông báo mới</span>
@@ -267,7 +271,7 @@ export default function AnnouncementsAdminPage() {
                 setPage(1);
               }}
               placeholder="Tìm theo tiêu đề hoặc nội dung..."
-              className="w-full h-9 pl-9 pr-3 bg-white/80 border border-slate-200/80 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-100 shadow-none"
+              className="form-field w-full pl-9 pr-3 bg-white/80 border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 transition-all dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-100 shadow-none"
             />
           </div>
 
@@ -280,7 +284,7 @@ export default function AnnouncementsAdminPage() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
+              className="form-field bg-white/80 border border-slate-200/80 px-2.5 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="DRAFT">Bản nháp</option>
@@ -296,7 +300,7 @@ export default function AnnouncementsAdminPage() {
                 setKindFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
+              className="form-field bg-white/80 border border-slate-200/80 px-2.5 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả phân loại</option>
               <option value="INFO">Thông tin</option>
@@ -313,7 +317,7 @@ export default function AnnouncementsAdminPage() {
                 setPlacementFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+              className="form-field bg-slate-50 border border-slate-200 px-2.5 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
             >
               <option value="ALL">Tất cả vị trí</option>
               <option value="BAR">Thanh Bar</option>
@@ -326,7 +330,11 @@ export default function AnnouncementsAdminPage() {
                 <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded" />
               ) : (
                 <>
-                  Tìm thấy <strong className="text-slate-800 dark:text-slate-200 tabular-nums">{totalCount}</strong> thông báo
+                  Tìm thấy{' '}
+                  <strong className="text-slate-800 dark:text-slate-200 tabular-nums">
+                    {totalCount}
+                  </strong>{' '}
+                  thông báo
                 </>
               )}
             </span>
@@ -373,8 +381,7 @@ export default function AnnouncementsAdminPage() {
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                     {items.map((item) => {
                       const stateMeta =
-                        COMPUTED_STATE_BADGES[item.computedState] ||
-                        COMPUTED_STATE_BADGES.DRAFT;
+                        COMPUTED_STATE_BADGES[item.computedState] || COMPUTED_STATE_BADGES.DRAFT;
                       const kindMeta = KIND_BADGES[item.kind] || KIND_BADGES.INFO;
                       const KindIcon = kindMeta.icon;
 
@@ -402,12 +409,13 @@ export default function AnnouncementsAdminPage() {
 
                           {/* Phân loại */}
                           <td className="px-4 py-3.5 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${kindMeta.className}`}
+                            <StatusBadge
+                              tone={inferBadgeToneFromClasses(kindMeta.className)}
+                              icon={<KindIcon className="w-3 h-3" />}
+                              className="uppercase tracking-wider"
                             >
-                              <KindIcon className="w-3 h-3" />
-                              <span>{kindMeta.label}</span>
-                            </span>
+                              {kindMeta.label}
+                            </StatusBadge>
                           </td>
 
                           {/* Vị trí Placements */}
@@ -469,7 +477,7 @@ export default function AnnouncementsAdminPage() {
                                 type="button"
                                 onClick={() => setPreviewItem(item)}
                                 title="Xem trước giao diện"
-                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+                                className="control-icon-compact border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 transition-colors justify-center"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
@@ -482,7 +490,7 @@ export default function AnnouncementsAdminPage() {
                                   setDrawerOpen(true);
                                 }}
                                 title="Chỉnh sửa thông báo"
-                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+                                className="control-icon-compact border border-slate-200 dark:border-slate-700 text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-slate-200 transition-colors justify-center"
                               >
                                 <Edit className="w-3.5 h-3.5" />
                               </button>
@@ -493,7 +501,7 @@ export default function AnnouncementsAdminPage() {
                                   type="button"
                                   onClick={() => handlePublishDirect(item)}
                                   title="Xuất bản ngay"
-                                  className="p-1.5 rounded-lg bg-brand-50 border border-brand-200 text-brand-700 hover:bg-brand-100 transition-colors"
+                                  className="control-icon-compact bg-brand-50 border border-brand-200 text-brand-700 hover:bg-brand-100 transition-colors justify-center"
                                 >
                                   <Send className="w-3.5 h-3.5" />
                                 </button>
@@ -505,7 +513,7 @@ export default function AnnouncementsAdminPage() {
                                   type="button"
                                   onClick={() => setArchiveTarget(item)}
                                   title="Ẩn thông báo"
-                                  className="p-1.5 rounded-lg border border-slate-200 text-rose-600 hover:bg-rose-50 transition-colors"
+                                  className="control-icon-compact border border-slate-200 text-rose-600 hover:bg-rose-50 transition-colors justify-center"
                                 >
                                   <Archive className="w-3.5 h-3.5" />
                                 </button>
@@ -537,8 +545,7 @@ export default function AnnouncementsAdminPage() {
             <div className="md:hidden space-y-3">
               {items.map((item) => {
                 const stateMeta =
-                  COMPUTED_STATE_BADGES[item.computedState] ||
-                  COMPUTED_STATE_BADGES.DRAFT;
+                  COMPUTED_STATE_BADGES[item.computedState] || COMPUTED_STATE_BADGES.DRAFT;
                 const kindMeta = KIND_BADGES[item.kind] || KIND_BADGES.INFO;
                 const KindIcon = kindMeta.icon;
 
@@ -550,12 +557,13 @@ export default function AnnouncementsAdminPage() {
                     {/* Header: Kind + Placements + Status */}
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${kindMeta.className}`}
+                        <StatusBadge
+                          tone={inferBadgeToneFromClasses(kindMeta.className)}
+                          icon={<KindIcon className="w-3 h-3" />}
+                          className="uppercase tracking-wider"
                         >
-                          <KindIcon className="w-3 h-3" />
-                          <span>{kindMeta.label}</span>
-                        </span>
+                          {kindMeta.label}
+                        </StatusBadge>
 
                         {item.placements.map((p) => (
                           <CategoryBadge
@@ -625,7 +633,7 @@ export default function AnnouncementsAdminPage() {
                       <button
                         type="button"
                         onClick={() => setPreviewItem(item)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                        className="control flex-1 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>Xem trước</span>
@@ -637,7 +645,7 @@ export default function AnnouncementsAdminPage() {
                           setEditingItem(item);
                           setDrawerOpen(true);
                         }}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 transition-colors border border-brand-200/50 dark:border-brand-900/50"
+                        className="control flex-1 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 transition-colors border border-brand-200/50 dark:border-brand-900/50"
                       >
                         <Edit className="w-3.5 h-3.5" />
                         <span>Sửa</span>
@@ -648,7 +656,7 @@ export default function AnnouncementsAdminPage() {
                           type="button"
                           onClick={() => handlePublishDirect(item)}
                           title="Xuất bản ngay"
-                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 hover:bg-emerald-100 transition-colors"
+                          className="control inline-flex items-center justify-center gap-1 px-3 text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 hover:bg-emerald-100 transition-colors"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>Đăng</span>
@@ -660,7 +668,7 @@ export default function AnnouncementsAdminPage() {
                           type="button"
                           onClick={() => setArchiveTarget(item)}
                           title="Ẩn thông báo"
-                          className="inline-flex items-center justify-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 border border-rose-200/60 hover:bg-rose-100 transition-colors"
+                          className="control inline-flex items-center justify-center gap-1 px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60 border border-rose-200/60 hover:bg-rose-100 transition-colors"
                         >
                           <Archive className="w-3.5 h-3.5" />
                           <span>Ẩn</span>

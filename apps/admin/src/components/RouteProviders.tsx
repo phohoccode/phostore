@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { AdminAuthProvider, useAdminAuth } from '@/lib/auth-context';
 import { AdminBadgesProvider } from '@/lib/admin-badges-context';
-import { AdminNotificationsProvider, AdminToaster } from '@/lib/notifications';
+import { NotificationsProvider, Toaster } from '@/lib/notifications';
 import { PwaProvider } from '@/lib/pwa-context';
 import { PwaNetworkBanner } from '@/components/PwaNetworkBanner';
 import { CartProvider } from '@/lib/cart-context';
@@ -14,6 +14,15 @@ import { DotPatternBackground } from '@/components/storefront/dot-pattern';
 import { ThemeProvider } from '@/lib/theme-context';
 
 export function RouteProviders({ children }: { children: React.ReactNode }) {
+  return (
+    <NotificationsProvider>
+      <Toaster />
+      <SurfaceProviders>{children}</SurfaceProviders>
+    </NotificationsProvider>
+  );
+}
+
+function SurfaceProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   // Admin providers are scoped to the Admin surface and login flow. Customer
   // pages must not inherit Admin auth state, badges, notifications, or PWA
@@ -45,20 +54,17 @@ export function RouteProviders({ children }: { children: React.ReactNode }) {
   }
   return (
     <ThemeProvider>
-      <AdminNotificationsProvider>
-        <AdminToaster />
-        <AdminAuthProvider>
-          <AdminBadgesProvider>
-            <AdminPwaProvider>
-              <PwaNetworkBanner />
-              <CartProvider>
-                <DotPatternBackground />
-                {children}
-              </CartProvider>
-            </AdminPwaProvider>
-          </AdminBadgesProvider>
-        </AdminAuthProvider>
-      </AdminNotificationsProvider>
+      <AdminAuthProvider>
+        <AdminBadgesProvider>
+          <AdminPwaProvider>
+            <PwaNetworkBanner />
+            <CartProvider>
+              <DotPatternBackground />
+              {children}
+            </CartProvider>
+          </AdminPwaProvider>
+        </AdminBadgesProvider>
+      </AdminAuthProvider>
     </ThemeProvider>
   );
 }

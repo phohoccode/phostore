@@ -178,7 +178,7 @@ export default function PoliciesIndexPage() {
                 href="https://t.me/phohoccode"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#2AABEE] px-5 py-2.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition active:scale-95 shrink-0"
+                className="control inline-flex items-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition shrink-0"
               >
                 <Send className="h-4 w-4" />
                 <span>Liên hệ Telegram @phohoccode</span>

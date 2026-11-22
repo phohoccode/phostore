@@ -37,6 +37,8 @@ export function CustomerHeader() {
   const { totalQuantity, isLoaded } = useCart();
   const { unreadCenterCount } = useCustomerAnnouncements();
 
+  const headerRef = useRef<HTMLElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -46,8 +48,31 @@ export function CustomerHeader() {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  // Lock body & html scroll when mobile menu drawer is open
-  useScrollLock(mobileMenuOpen);
+  useScrollLock(mobileMenuOpen, { viewportOnly: true });
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!mobileMenuOpen || !header) return;
+
+    const updateHeight = () => {
+      header.style.setProperty('--mobile-menu-top', `${header.getBoundingClientRect().bottom}px`);
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(header);
+
+    const desktop = window.matchMedia('(min-width: 768px)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobileMenuOpen(false);
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    closeOnDesktop();
+
+    return () => {
+      observer.disconnect();
+      desktop.removeEventListener('change', closeOnDesktop);
+    };
+  }, [mobileMenuOpen]);
 
   // Handle click outside and Escape key for dropdowns & mobile drawer
   useEffect(() => {
@@ -68,6 +93,7 @@ export function CustomerHeader() {
       if (event.key === 'Escape') {
         if (mobileMenuOpen) {
           setMobileMenuOpen(false);
+          mobileTriggerRef.current?.focus({ preventScroll: true });
         }
         if (userMenuOpen) {
           setUserMenuOpen(false);
@@ -133,7 +159,10 @@ export function CustomerHeader() {
     pathname.startsWith('/account') && !pathname.startsWith('/account/orders');
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+    <header
+      ref={headerRef}
+      className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur-md"
+    >
       <AnnouncementBar />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Brand Logo & Name */}
@@ -152,7 +181,7 @@ export function CustomerHeader() {
         </Link>
 
         {/* Desktop Navigation (4 Primary Tabs + Account Area) */}
-        <nav className="hidden items-center gap-1.5 sm:flex" aria-label="Điều hướng chính">
+        <nav className="hidden items-center gap-1.5 md:flex" aria-label="Điều hướng chính">
           {primaryNavItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -160,7 +189,7 @@ export function CustomerHeader() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'relative inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition border',
+                  'control relative inline-flex items-center gap-1.5 px-3 text-xs font-medium transition border',
                   item.isActive
                     ? 'bg-brand-50 text-brand-800 font-semibold border-brand-200/80 shadow-2xs'
                     : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900',
@@ -192,7 +221,7 @@ export function CustomerHeader() {
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium transition border',
+                  'control inline-flex items-center gap-2 px-2.5 text-xs font-medium transition border',
                   userMenuOpen || isAccountActive
                     ? 'bg-brand-50 text-brand-800 border-brand-200/80 shadow-2xs font-semibold'
                     : 'border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300',
@@ -263,7 +292,7 @@ export function CustomerHeader() {
                       onClick={() => setUserMenuOpen(false)}
                       role="menuitem"
                       className={cn(
-                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
+                        'control flex items-center gap-2.5 px-3 text-xs font-medium transition-colors',
                         pathname === '/account'
                           ? 'bg-brand-50 text-brand-800 font-semibold'
                           : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
@@ -284,7 +313,7 @@ export function CustomerHeader() {
                       onClick={() => setUserMenuOpen(false)}
                       role="menuitem"
                       className={cn(
-                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
+                        'control flex items-center gap-2.5 px-3 text-xs font-medium transition-colors',
                         pathname.startsWith('/account/wallet')
                           ? 'bg-brand-50 text-brand-800 font-semibold'
                           : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
@@ -302,7 +331,7 @@ export function CustomerHeader() {
                       onClick={() => setUserMenuOpen(false)}
                       role="menuitem"
                       className={cn(
-                        'flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors',
+                        'control flex items-center gap-2.5 px-3 text-xs font-medium transition-colors',
                         pathname.startsWith('/account/settings')
                           ? 'bg-brand-50 text-brand-800 font-semibold'
                           : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900',
@@ -323,7 +352,7 @@ export function CustomerHeader() {
                     type="button"
                     onClick={handleLogout}
                     role="menuitem"
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
+                    className="control flex w-full items-center gap-2.5 px-3 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
                   >
                     <LogOut className="h-4 w-4 text-red-500 shrink-0" strokeWidth={1.75} />
                     <span>Đăng xuất</span>
@@ -337,7 +366,7 @@ export function CustomerHeader() {
               <Link
                 href="/login"
                 className={cn(
-                  'rounded-xl px-3 py-1.5 text-xs font-medium transition border',
+                  'control px-3 text-xs font-medium transition border justify-center',
                   pathname === '/login'
                     ? 'bg-slate-100 text-slate-900 border-slate-200'
                     : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900',
@@ -347,7 +376,7 @@ export function CustomerHeader() {
               </Link>
               <Link
                 href="/register"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-600 active:scale-95"
+                className="control inline-flex items-center gap-1.5 bg-brand-500 px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-600"
               >
                 <span>Tạo tài khoản</span>
                 <ArrowRight className="h-3 w-3" />
@@ -355,15 +384,15 @@ export function CustomerHeader() {
             </div>
           ) : (
             /* Loading Skeleton */
-            <div className="h-8 w-28 rounded-xl bg-slate-100 animate-pulse ml-1" />
+            <div className="control w-28 bg-slate-100 animate-pulse ml-1" />
           )}
         </nav>
 
         {/* Mobile Actions: Notifications + Cart Icon Button + Menu Hamburger */}
-        <div className="flex items-center gap-1 sm:hidden">
+        <div className="flex items-center gap-1 md:hidden">
           <Link
             href="/announcements"
-            className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 transition rounded-xl active:bg-slate-100"
+            className="control-icon relative flex items-center justify-center text-slate-600 hover:text-slate-900 transition active:bg-slate-100"
             aria-label={`Thông báo ${unreadCenterCount > 0 ? `(${unreadCenterCount} chưa xem)` : ''}`}
           >
             <Bell className="h-5 w-5" strokeWidth={1.75} />
@@ -376,7 +405,7 @@ export function CustomerHeader() {
 
           <Link
             href="/cart"
-            className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 transition rounded-xl active:bg-slate-100"
+            className="control-icon relative flex items-center justify-center text-slate-600 hover:text-slate-900 transition active:bg-slate-100"
             aria-label={`Giỏ hàng ${totalQuantity > 0 ? `(${totalQuantity} sản phẩm)` : ''}`}
           >
             <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
@@ -388,23 +417,24 @@ export function CustomerHeader() {
           </Link>
 
           <button
+            ref={mobileTriggerRef}
             type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="relative flex h-10 w-10 items-center justify-center text-slate-600 hover:text-slate-900 rounded-xl active:bg-slate-100 transition-colors"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            className="control-icon relative flex items-center justify-center text-slate-600 hover:text-slate-900 active:bg-slate-100 transition-colors"
             aria-label={mobileMenuOpen ? 'Đóng menu điều hướng' : 'Mở menu điều hướng'}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation-drawer"
           >
             <Menu
               className={cn(
-                'h-6 w-6 transition-all duration-200 absolute',
+                'h-5 w-5 transition-all duration-200 absolute',
                 mobileMenuOpen ? 'rotate-90 opacity-0 scale-75' : 'rotate-0 opacity-100 scale-100',
               )}
               strokeWidth={1.75}
             />
             <X
               className={cn(
-                'h-6 w-6 transition-all duration-200 absolute',
+                'h-5 w-5 transition-all duration-200 absolute',
                 mobileMenuOpen ? 'rotate-0 opacity-100 scale-100' : '-rotate-90 opacity-0 scale-75',
               )}
               strokeWidth={1.75}
@@ -418,7 +448,7 @@ export function CustomerHeader() {
         onClick={() => setMobileMenuOpen(false)}
         aria-hidden="true"
         className={cn(
-          'absolute top-full inset-x-0 h-[calc(100dvh-4rem)] bg-slate-900/25 backdrop-blur-xs z-30 sm:hidden transition-opacity duration-300 ease-out',
+          'absolute top-full inset-x-0 h-[max(0px,calc(100dvh-var(--mobile-menu-top,4rem)))] bg-slate-900/25 backdrop-blur-xs z-30 md:hidden transition-opacity duration-300 ease-out motion-reduce:transition-none',
           mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
         )}
       />
@@ -428,15 +458,16 @@ export function CustomerHeader() {
         id="mobile-navigation-drawer"
         role="region"
         aria-label="Menu điều hướng di động"
+        aria-hidden={!mobileMenuOpen}
         className={cn(
-          'absolute top-full inset-x-0 z-40 border-b bg-white sm:hidden shadow-xl grid transition-[grid-template-rows,opacity,transform,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          'absolute top-full inset-x-0 z-40 border-b bg-white md:hidden shadow-xl grid transition-[grid-template-rows,opacity,transform,border-color,visibility] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
           mobileMenuOpen
-            ? 'grid-rows-[1fr] opacity-100 translate-y-0 border-slate-200 pointer-events-auto'
-            : 'grid-rows-[0fr] opacity-0 -translate-y-2 border-transparent pointer-events-none',
+            ? 'visible grid-rows-[1fr] opacity-100 translate-y-0 border-slate-200 pointer-events-auto'
+            : 'invisible grid-rows-[0fr] opacity-0 -translate-y-2 border-transparent pointer-events-none',
         )}
       >
         <div className="overflow-hidden">
-          <div className="px-4 py-4 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain flex flex-col space-y-1">
+          <div className="max-h-[max(0px,calc(100dvh-var(--mobile-menu-top,4rem)))] space-y-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {/* Primary Navigation Tabs */}
             {primaryNavItems.map((item) => {
               const Icon = item.icon;
@@ -446,7 +477,7 @@ export function CustomerHeader() {
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                    'control flex items-center justify-between px-3 text-sm font-medium transition',
                     item.isActive
                       ? 'bg-brand-50 text-brand-800 font-semibold'
                       : 'text-slate-700 hover:bg-slate-50',
@@ -470,7 +501,7 @@ export function CustomerHeader() {
               href="/announcements"
               onClick={() => setMobileMenuOpen(false)}
               className={cn(
-                'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition',
+                'control flex items-center justify-between px-3 text-sm font-medium transition',
                 pathname === '/announcements'
                   ? 'bg-brand-50 text-brand-800 font-semibold'
                   : 'text-slate-700 hover:bg-slate-50',
@@ -517,7 +548,7 @@ export function CustomerHeader() {
                   href="/account"
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
+                    'control flex items-center gap-2.5 px-3 text-sm font-medium transition',
                     pathname === '/account'
                       ? 'bg-brand-50 text-brand-800 font-semibold'
                       : 'text-slate-700 hover:bg-slate-50',
@@ -531,7 +562,7 @@ export function CustomerHeader() {
                   href="/account/wallet"
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
+                    'control flex items-center gap-2.5 px-3 text-sm font-medium transition',
                     pathname.startsWith('/account/wallet')
                       ? 'bg-brand-50 text-brand-800 font-semibold'
                       : 'text-slate-700 hover:bg-slate-50',
@@ -545,7 +576,7 @@ export function CustomerHeader() {
                   href="/account/settings"
                   onClick={() => setMobileMenuOpen(false)}
                   className={cn(
-                    'flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition',
+                    'control flex items-center gap-2.5 px-3 text-sm font-medium transition',
                     pathname.startsWith('/account/settings')
                       ? 'bg-brand-50 text-brand-800 font-semibold'
                       : 'text-slate-700 hover:bg-slate-50',
@@ -563,7 +594,7 @@ export function CustomerHeader() {
                     setMobileMenuOpen(false);
                     handleLogout();
                   }}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-red-600 hover:bg-red-50 transition"
+                  className="control flex items-center gap-2.5 px-3 text-left text-sm font-medium text-red-600 hover:bg-red-50 transition"
                 >
                   <LogOut className="h-4 w-4 text-red-500 shrink-0" strokeWidth={1.75} />
                   <span>Đăng xuất</span>
@@ -575,14 +606,14 @@ export function CustomerHeader() {
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl min-h-[46px] inline-flex items-center justify-center px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 text-center border border-slate-200"
+                  className="control-large inline-flex items-center justify-center px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 text-center border border-slate-200"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   href="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-xl min-h-[46px] inline-flex items-center justify-center bg-brand-500 px-3 py-2 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
+                  className="control-large inline-flex items-center justify-center bg-brand-500 px-3 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
                 >
                   Tạo tài khoản mới
                 </Link>

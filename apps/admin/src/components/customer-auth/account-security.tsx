@@ -123,7 +123,7 @@ export function AccountSecurity() {
         <button
           type="button"
           onClick={() => refreshSession({ force: true })}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition"
+          className="control inline-flex items-center gap-1.5 px-4 bg-white border border-rose-200 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition"
         >
           Tải lại
         </button>
@@ -177,14 +177,15 @@ export function AccountSecurity() {
                   setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="Nhập mật khẩu mới"
-              className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-10 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
+              aria-invalid={!!fieldErrors.password}
+              className={`form-field block w-full border pl-9 pr-[calc(var(--control-height)+0.25rem)] text-sm text-slate-900 placeholder-slate-400 transition ${
                 fieldErrors.password ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200 bg-white'
               }`}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 transition"
+              className="control-inset absolute inset-y-0 right-0 flex items-center text-slate-400 hover:text-slate-600 transition justify-center"
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -219,7 +220,8 @@ export function AccountSecurity() {
                 }
               }}
               placeholder="Nhập lại mật khẩu mới"
-              className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-10 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
+              aria-invalid={!!fieldErrors.confirmPassword}
+              className={`form-field block w-full border pl-9 pr-[calc(var(--control-height)+0.25rem)] text-sm text-slate-900 placeholder-slate-400 transition ${
                 fieldErrors.confirmPassword
                   ? 'border-rose-300 bg-rose-50/30'
                   : 'border-slate-200 bg-white'
@@ -228,7 +230,7 @@ export function AccountSecurity() {
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 transition"
+              className="control-inset absolute inset-y-0 right-0 flex items-center text-slate-400 hover:text-slate-600 transition justify-center"
               aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -242,7 +244,7 @@ export function AccountSecurity() {
         <button
           type="submit"
           disabled={isChangingPassword}
-          className="flex min-h-[44px] sm:w-auto w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60"
+          className="control flex sm:w-auto w-full items-center justify-center gap-2 bg-brand-500 px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60"
         >
           {isChangingPassword ? (
             <Loader2 className="h-4 w-4 animate-spin text-white" />
@@ -517,7 +519,7 @@ export function AccountSecurity() {
             type="button"
             onClick={handleLogout}
             disabled={isLoggingOut}
-            className="flex min-h-[44px] sm:w-auto w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-5 py-2.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-500 active:scale-[0.99] disabled:opacity-60"
+            className="control flex sm:w-auto w-full items-center justify-center gap-2 border border-rose-200 bg-rose-50/70 px-5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-rose-500 disabled:opacity-60"
           >
             {isLoggingOut ? (
               <Loader2 className="h-4 w-4 animate-spin text-rose-600" />

@@ -30,7 +30,7 @@ function ExpandableSection({ title, icon, content, defaultExpanded = true }: Sec
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between py-3 text-left hover:text-brand-600 transition-colors gap-2"
+        className="control w-full flex items-center justify-between text-left hover:text-brand-600 transition-colors gap-2"
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2.5">

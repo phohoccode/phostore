@@ -287,7 +287,7 @@ export function WalletTopupModal({
                 type="button"
                 onClick={() => setStep('input')}
                 aria-label="Quay lại chọn số tiền"
-                className="rounded-lg p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                className="control-icon-compact text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition justify-center"
               >
                 <ArrowLeft className="h-5 w-5" />
               </button>
@@ -307,7 +307,7 @@ export function WalletTopupModal({
             type="button"
             onClick={onClose}
             aria-label="Đóng cửa sổ nạp tiền"
-            className="rounded-xl p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:scale-95 transition"
+            className="control-icon text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition justify-center"
           >
             <X className="h-5 w-5" />
           </button>
@@ -329,7 +329,7 @@ export function WalletTopupModal({
                       key={preset}
                       type="button"
                       onClick={() => handleSelectPreset(preset)}
-                      className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      className={`control border px-3 text-xs font-bold transition justify-center ${
                         isSelected
                           ? 'border-brand-600 bg-brand-50 text-brand-700 shadow-2xs'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
@@ -358,7 +358,7 @@ export function WalletTopupModal({
                   value={customInput}
                   onChange={handleCustomInputChange}
                   placeholder="Ví dụ: 250000"
-                  className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 placeholder-slate-400 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20"
+                  className="form-field w-full border border-slate-200 bg-white px-4 text-sm font-bold text-slate-900 placeholder-slate-400"
                 />
                 <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500">
                   VND
@@ -382,7 +382,7 @@ export function WalletTopupModal({
               <button
                 type="submit"
                 disabled={isSubmitting || amountVnd < MIN_AMOUNT || amountVnd > MAX_AMOUNT}
-                className="w-full min-h-[44px] rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-2xs hover:bg-brand-700 active:scale-95 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                className="control w-full bg-brand-600 px-5 text-sm font-semibold text-white shadow-2xs hover:bg-brand-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {isSubmitting ? (
                   <>
@@ -422,7 +422,7 @@ export function WalletTopupModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full min-h-[44px] rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-2xs hover:bg-slate-800 transition"
+                  className="control w-full bg-slate-900 px-5 text-xs font-semibold text-white shadow-2xs hover:bg-slate-800 transition justify-center"
                 >
                   Hoàn tất
                 </button>
@@ -459,7 +459,7 @@ export function WalletTopupModal({
                     <button
                       type="button"
                       onClick={() => setStep('input')}
-                      className="font-bold text-brand-600 hover:underline ml-2"
+                      className="control-text font-bold text-brand-600 hover:underline ml-2 justify-center"
                     >
                       Tạo mã mới
                     </button>
@@ -500,7 +500,7 @@ export function WalletTopupModal({
                     <button
                       type="button"
                       onClick={() => handleCopy(String(topupData.amountVnd), 'amount')}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-slate-600 hover:bg-slate-50 active:scale-95 transition"
+                      className="control-compact inline-flex items-center gap-1.5 border border-slate-200 px-2.5 text-slate-600 hover:bg-slate-50 transition"
                     >
                       {copiedField === 'amount' ? (
                         <>
@@ -526,7 +526,7 @@ export function WalletTopupModal({
                     <button
                       type="button"
                       onClick={() => handleCopy(String(topupData.payosOrderCode), 'orderCode')}
-                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-slate-600 hover:bg-slate-50 active:scale-95 transition"
+                      className="control-compact inline-flex items-center gap-1.5 border border-slate-200 px-2.5 text-slate-600 hover:bg-slate-50 transition"
                     >
                       {copiedField === 'orderCode' ? (
                         <>
@@ -555,7 +555,7 @@ export function WalletTopupModal({
                       href={topupData.checkoutUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 active:scale-95 transition"
+                      className="control w-full inline-flex items-center justify-center gap-2 border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                     >
                       <span>Mở cổng thanh toán payOS</span>
                       <ExternalLink className="h-3.5 w-3.5 text-slate-400" />

@@ -196,7 +196,7 @@ export function OrdersTable({
                   else setLocalSearch(value);
                 }}
                 placeholder="Tìm theo mã đơn, khách hàng, tên sản phẩm..."
-                className="w-full h-9 pl-9 pr-8 bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors shadow-none"
+                className="form-field w-full pl-9 pr-[calc(var(--control-height)+0.25rem)] bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-colors shadow-none"
               />
               {search && (
                 <button
@@ -206,7 +206,7 @@ export function OrdersTable({
                     if (onSearchChange) onSearchChange('');
                     else setLocalSearch('');
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  className="control-inset absolute inset-y-0 right-0 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors justify-center"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -226,7 +226,7 @@ export function OrdersTable({
                     role="radio"
                     aria-checked={dateField === 'createdAt'}
                     onClick={() => onDateFieldChange('createdAt')}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                    className={`control px-2.5 text-xs transition-colors justify-center ${
                       dateField === 'createdAt'
                         ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-xs font-semibold'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -240,7 +240,7 @@ export function OrdersTable({
                     role="radio"
                     aria-checked={dateField === 'paidAt'}
                     onClick={() => onDateFieldChange('paidAt')}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                    className={`control px-2.5 text-xs transition-colors justify-center ${
                       dateField === 'paidAt'
                         ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-brand-300 shadow-xs font-semibold'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -261,7 +261,7 @@ export function OrdersTable({
                     setStatusFilter(value);
                     onStatusChange?.(value);
                   }}
-                  className="h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-none"
+                  className="form-field px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 shadow-none"
                 >
                   {allStatusOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -277,7 +277,7 @@ export function OrdersTable({
                     setLocalChannelFilter(value);
                     onChannelChange?.(value);
                   }}
-                  className="h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-200 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 shadow-none cursor-pointer"
+                  className="form-field px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 shadow-none cursor-pointer"
                 >
                   <option value="ALL">Tất cả kênh</option>
                   <option value="WEBSITE">Website PhoStore</option>
@@ -384,7 +384,7 @@ export function OrdersTable({
                     >
                       <button
                         type="button"
-                        className="flex items-center gap-1 uppercase"
+                        className="control-text flex items-center gap-1 uppercase"
                         onClick={() => {
                           const nextAsc = activeSortField === 'amountVnd' ? !activeSortAsc : false;
                           setSortField('amountVnd');
@@ -412,7 +412,7 @@ export function OrdersTable({
                     >
                       <button
                         type="button"
-                        className="flex items-center gap-1 uppercase"
+                        className="control-text flex items-center gap-1 uppercase"
                         onClick={() => {
                           const nextAsc = activeSortField === 'createdAt' ? !activeSortAsc : false;
                           setSortField('createdAt');
@@ -537,7 +537,7 @@ export function OrdersTable({
                               e.stopPropagation();
                               onSelectOrder(order);
                             }}
-                            className="p-1.5 rounded-lg text-slate-400 dark:text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors justify-center"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -558,7 +558,7 @@ export function OrdersTable({
               <div
                 key={order.id}
                 onClick={() => onSelectOrder(order)}
-                className={`p-4 rounded-xl border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 cursor-pointer active:scale-[0.99] transition-transform ${
+                className={`p-4 rounded-xl border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 tap-feedback cursor-pointer transition-transform ${
                   order.status === 'RECONCILING'
                     ? 'border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/20'
                     : 'border-slate-200/70 dark:border-slate-800'

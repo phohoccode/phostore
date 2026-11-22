@@ -41,7 +41,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="Chuyển đổi giao diện Sáng / Tối"
         aria-expanded={isOpen}
-        className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center focus:outline-hidden"
+        className="control-icon text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-hidden"
       >
         {resolvedTheme === 'dark' ? (
           <Moon className="w-5 h-5 text-indigo-400 transition-transform duration-200" />
@@ -68,7 +68,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
                     setTheme(opt.value);
                     setIsOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors ${
+                  className={`control w-full flex items-center justify-between px-2.5 text-xs font-medium transition-colors ${
                     isSelected
                       ? 'bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 font-semibold'
                       : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'

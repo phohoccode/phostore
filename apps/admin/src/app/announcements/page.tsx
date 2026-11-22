@@ -148,7 +148,7 @@ export default function AnnouncementsPage() {
               <button
                 type="button"
                 onClick={markAllCenterRead}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 title="Đánh dấu tất cả thông báo là đã xem"
               >
                 <CheckCheck className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
@@ -160,7 +160,7 @@ export default function AnnouncementsPage() {
               type="button"
               onClick={() => void handleRefresh()}
               disabled={isLoading || isFilterLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               title="Làm mới danh sách thông báo"
             >
               <RotateCcw
@@ -190,7 +190,7 @@ export default function AnnouncementsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => handleTabChange(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-t-xl transition-all border-b-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                className={`control-tab inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold transition-all border-b-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                   isActive
                     ? 'border-brand-500 text-brand-700 dark:text-brand-300 bg-brand-50/50 dark:bg-brand-950/30 font-bold'
                     : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/60 dark:hover:bg-slate-800/40'
@@ -233,7 +233,7 @@ export default function AnnouncementsPage() {
             <button
               type="button"
               onClick={() => void handleRefresh()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+              className="control inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Thử lại</span>
@@ -256,7 +256,7 @@ export default function AnnouncementsPage() {
               <button
                 type="button"
                 onClick={() => handleTabChange('ALL')}
-                className="mt-4 px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="control mt-4 px-3.5 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors justify-center"
               >
                 Xem tất cả thông báo
               </button>

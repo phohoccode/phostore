@@ -21,7 +21,7 @@ export function ProductPriceConflictPanel({
         <button
           type="button"
           onClick={onRefetchLatest}
-          className="mt-1 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-semibold text-[11px] transition-colors"
+          className="control mt-1 px-3 bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 font-semibold text-[11px] transition-colors justify-center"
         >
           Tải bản mới nhất
         </button>

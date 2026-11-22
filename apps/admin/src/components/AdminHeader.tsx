@@ -117,7 +117,7 @@ export function AdminHeader({
           type="button"
           onClick={onOpenSidebar}
           aria-label="Mở danh mục điều hướng"
-          className="p-2 -ml-1 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden focus:outline-hidden transition-colors"
+          className="control-icon -ml-1 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden focus:outline-hidden transition-colors justify-center"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -143,14 +143,14 @@ export function AdminHeader({
             onChange={(e) => setSearchQuery(e.target.value)}
             aria-label="Tìm đơn hàng"
             placeholder="Tìm mã đơn, khách hàng..."
-            className="w-full h-9 pl-9 pr-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors"
+            className="form-field w-full pl-9 pr-[calc(var(--control-height)+0.25rem)] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 transition-colors"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Xóa tìm kiếm"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200"
+              className="control-inset absolute inset-y-0 right-0 text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 justify-center"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -159,13 +159,13 @@ export function AdminHeader({
       </div>
 
       {/* Right Actions: Mobile search toggle, Theme Toggle, Notifications, User Profile */}
-      <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         {/* Mobile Search Button */}
         <button
           type="button"
           onClick={() => setShowMobileSearch(!showMobileSearch)}
           aria-label={showMobileSearch ? 'Đóng tìm kiếm' : 'Tìm kiếm đơn'}
-          className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 md:hidden focus:outline-hidden transition-colors"
+          className="control-icon text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 md:hidden focus:outline-hidden transition-colors justify-center"
         >
           {showMobileSearch ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
         </button>
@@ -217,7 +217,7 @@ export function AdminHeader({
             onClick={() => setShowUserMenu(!showUserMenu)}
             aria-expanded={showUserMenu}
             aria-label="Menu tài khoản quản trị"
-            className="flex items-center gap-2 p-1 pl-2 pr-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+            className="control justify-center gap-2 border border-slate-200/80 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors py-0 max-sm:w-[var(--control-height)] sm:pl-2 sm:pr-2.5"
           >
             <div className="w-7 h-7 rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 flex items-center justify-center font-bold text-xs">
               {user?.role === 'OWNER' ? 'OW' : 'AD'}
@@ -251,7 +251,7 @@ export function AdminHeader({
                       setShowUserMenu(false);
                       void applyUpdate();
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors"
+                    className="control w-full flex items-center gap-2 px-3 text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors"
                   >
                     <RefreshCw className="w-4 h-4 shrink-0" />
                     <span>Cập nhật phiên bản mới</span>
@@ -265,7 +265,7 @@ export function AdminHeader({
                       setShowUserMenu(false);
                       void promptInstall();
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    className="control w-full flex items-center gap-2 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                   >
                     <Download className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
                     <span>Cài ứng dụng</span>
@@ -279,7 +279,7 @@ export function AdminHeader({
                       setShowUserMenu(false);
                       router.push('/admin/settings#pwa-install');
                     }}
-                    className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    className="control w-full flex items-center gap-2 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
                   >
                     <Smartphone className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
                     <span>Thêm vào Màn hình chính</span>
@@ -295,7 +295,7 @@ export function AdminHeader({
                   type="button"
                   onClick={handleLogout}
                   disabled={isLoggingOut}
-                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-50"
+                  className="control w-full flex items-center gap-2 px-3 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors disabled:opacity-50"
                 >
                   {isLoggingOut ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -321,13 +321,13 @@ export function AdminHeader({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm mã đơn, khách hàng..."
-              className="w-full h-10 pl-9 pr-8 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500"
+              className="form-field w-full pl-9 pr-[calc(var(--control-height)+0.25rem)] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200"
+                className="control-inset absolute inset-y-0 right-0 text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 justify-center"
               >
                 <X className="w-4 h-4" />
               </button>

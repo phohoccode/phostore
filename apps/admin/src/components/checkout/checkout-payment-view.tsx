@@ -1,5 +1,7 @@
 'use client';
 
+import { CheckoutPaymentSkeleton } from './checkout-skeletons';
+
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -219,7 +221,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               {isAuthRequired ? (
                 <Link
                   href={`/login?returnUrl=${encodeURIComponent(`/checkout/${token}`)}`}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
                 >
                   <Lock className="h-4 w-4" />
                   <span>Đăng nhập tài khoản</span>
@@ -227,7 +229,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               ) : isPermissionDenied ? (
                 <Link
                   href="/account/orders"
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
                 >
                   <span>Xem đơn hàng của tôi</span>
                 </Link>
@@ -235,7 +237,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 <button
                   type="button"
                   onClick={refresh}
-                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
                 >
                   <RefreshCw className="h-4 w-4" />
                   <span>Thử tải lại</span>
@@ -244,7 +246,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
 
               <Link
                 href="/products"
-                className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+                className="control inline-flex w-full items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
                 <span>Xem danh mục sản phẩm</span>
               </Link>
@@ -254,40 +256,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       );
     }
 
-    // Loading skeleton in Open Split Layout
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 sm:px-6 space-y-6 font-sans">
-        {/* Breadcrumb Skeleton */}
-        <div className="flex items-center gap-2">
-          <div className="h-3.5 w-16 rounded bg-slate-200 animate-pulse" />
-          <span className="text-slate-300">/</span>
-          <div className="h-3.5 w-16 rounded bg-slate-200 animate-pulse" />
-          <span className="text-slate-300">/</span>
-          <div className="h-3.5 w-32 rounded bg-slate-200 animate-pulse" />
-        </div>
-
-        {/* Title Skeleton */}
-        <div className="space-y-2 border-b border-slate-100 pb-5">
-          <div className="h-8 w-64 rounded-xl bg-slate-200 animate-pulse" />
-          <div className="h-4 w-48 rounded bg-slate-100 animate-pulse" />
-        </div>
-
-        {/* Split Layout Skeleton - Flat */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-          <div className="md:col-span-5 space-y-4 flex flex-col items-center">
-            <div className="w-56 h-56 rounded-xl bg-slate-200 animate-pulse" />
-            <div className="h-4 w-40 rounded bg-slate-200 animate-pulse" />
-            <div className="h-8 w-full rounded-xl bg-slate-100 animate-pulse" />
-          </div>
-          <div className="md:col-span-7 space-y-4 md:border-l md:border-slate-200/80 md:pl-8">
-            <div className="h-4 w-40 rounded bg-slate-200 animate-pulse" />
-            <div className="h-6 w-64 rounded bg-slate-200 animate-pulse" />
-            <div className="h-20 w-full rounded-xl bg-slate-100 animate-pulse" />
-            <div className="h-20 w-full rounded-xl bg-slate-100 animate-pulse" />
-          </div>
-        </div>
-      </div>
-    );
+    return <CheckoutPaymentSkeleton />;
   }
 
   const isTerminalSuccess = payment.status === 'PAID';
@@ -418,14 +387,14 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link
               href={`/account/orders/${encodeURIComponent(payment.publicCode)}`}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition active:scale-95"
+              className="control inline-flex flex-1 items-center justify-center gap-2 bg-slate-900 px-5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition"
             >
               <FileText className="h-4 w-4" />
               <span>Xem đơn hàng & nhận sản phẩm</span>
             </Link>
             <Link
               href="/account/orders"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              className="control inline-flex flex-1 items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <span>Lịch sử đơn hàng</span>
             </Link>
@@ -502,7 +471,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 <button
                   type="button"
                   onClick={handleCopyAmount}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
+                  className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
                 >
                   {copiedAmount ? (
                     <>
@@ -543,7 +512,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition shadow-2xs shrink-0"
+                  className="control inline-flex items-center gap-1.5 bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 transition shadow-2xs shrink-0"
                 >
                   {copiedCode ? (
                     <>
@@ -627,7 +596,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             <button
               type="button"
               onClick={refresh}
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+              className="control inline-flex flex-1 items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Kiểm tra lại</span>
@@ -636,7 +605,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               href={telegramSupportUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#2AABEE] px-5 py-2 text-xs font-semibold text-white hover:bg-[#229ED9] transition"
+              className="control inline-flex flex-1 items-center justify-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white hover:bg-[#229ED9] transition"
             >
               <Send className="h-3.5 w-3.5" />
               <span>Hỗ trợ Telegram</span>
@@ -664,7 +633,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link
               href="/cart"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition"
+              className="control inline-flex flex-1 items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
               <span>Tạo lại thanh toán mới</span>
               <ArrowRight className="h-4 w-4" />
@@ -673,7 +642,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               href={telegramSupportUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              className="control inline-flex flex-1 items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <Send className="h-3.5 w-3.5 text-[#2AABEE]" />
               <span>Hỗ trợ trực tiếp</span>

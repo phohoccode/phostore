@@ -120,7 +120,7 @@ export default function CustomerOrderDetailPage() {
               type="button"
               onClick={handleRefresh}
               disabled={refreshing}
-              className="inline-flex items-center gap-1.5 text-brand-600 hover:text-brand-700 font-medium active:scale-95 disabled:opacity-50"
+              className="control-text inline-flex items-center gap-1.5 text-brand-600 hover:text-brand-700 font-medium disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
               <span>{refreshing ? 'Đang cập nhật...' : 'Cập nhật trạng thái'}</span>

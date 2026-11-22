@@ -70,7 +70,7 @@ export function CatalogFilters({
             <button
               type="button"
               onClick={onRetryCategories}
-              className="min-h-11 rounded-lg border border-amber-300 bg-white px-3 py-2 font-semibold text-amber-900 hover:bg-amber-100"
+              className="control-compact border border-amber-300 bg-white px-3 font-semibold text-amber-900 hover:bg-amber-100 justify-center"
             >
               Thử tải lại danh mục
             </button>
@@ -86,14 +86,14 @@ export function CatalogFilters({
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Tìm kiếm công cụ, phần mềm, tài nguyên..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 pl-9 pr-9 text-xs sm:text-sm text-slate-900 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500 transition"
+            className="form-field w-full border border-slate-200 bg-slate-50/70 px-3.5 pl-9 pr-[calc(var(--control-height)+0.25rem)] text-xs sm:text-sm text-slate-900 placeholder-slate-400 shadow-2xs transition"
           />
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           {localSearch && (
             <button
               type="button"
               onClick={handleClearSearch}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-600 transition"
+              className="control-inset absolute inset-y-0 right-0 text-slate-400 hover:text-slate-600 transition justify-center"
               title="Xóa tìm kiếm"
             >
               <X className="h-3.5 w-3.5" />
@@ -110,7 +110,7 @@ export function CatalogFilters({
               onChange={(e) =>
                 onSelectAvailability((e.target.value as PublicCatalogAvailability) || undefined)
               }
-              className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-semibold text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs"
               aria-label="Lọc theo trạng thái còn hàng"
             >
               <option value="">Tất cả trạng thái</option>
@@ -126,7 +126,7 @@ export function CatalogFilters({
             <select
               value={selectedSort}
               onChange={(e) => onSelectSort(e.target.value as CatalogSortOption)}
-              className="w-full appearance-none rounded-xl border border-slate-200 bg-white px-3 py-2 pr-8 text-xs font-semibold text-slate-700 shadow-2xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs"
               aria-label="Sắp xếp danh sách"
             >
               <option value="newest">Mới nhất</option>
@@ -148,7 +148,7 @@ export function CatalogFilters({
             <button
               type="button"
               onClick={() => onSelectCategory(undefined)}
-              className={`rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap transition ${
+              className={`control-compact px-3 font-semibold whitespace-nowrap transition justify-center ${
                 !selectedCategory
                   ? 'bg-brand-500 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
@@ -163,7 +163,7 @@ export function CatalogFilters({
                   key={cat.id || cat.slug}
                   type="button"
                   onClick={() => onSelectCategory(active ? undefined : cat.slug)}
-                  className={`rounded-lg px-3 py-1.5 font-semibold whitespace-nowrap transition ${
+                  className={`control-compact px-3 font-semibold whitespace-nowrap transition justify-center ${
                     active
                       ? 'bg-brand-500 text-white shadow-xs'
                       : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'

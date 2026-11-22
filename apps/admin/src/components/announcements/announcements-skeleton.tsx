@@ -17,13 +17,13 @@ export function AnnouncementsListSkeleton({ showToolbar = true }: { showToolbar?
       {showToolbar && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-1">
           <div className="flex items-center gap-1.5 overflow-x-auto py-1">
-            <div className="h-8 w-20 rounded-xl bg-slate-200 dark:bg-slate-800" />
-            <div className="h-8 w-24 rounded-xl bg-slate-200/70 dark:bg-slate-800/70" />
-            <div className="h-8 w-20 rounded-xl bg-slate-200/50 dark:bg-slate-800/50" />
-            <div className="h-8 w-24 rounded-xl bg-slate-200/50 dark:bg-slate-800/50" />
+            <div className="control-tab w-20 bg-slate-200 dark:bg-slate-800" />
+            <div className="control-tab w-24 bg-slate-200/70 dark:bg-slate-800/70" />
+            <div className="control-tab w-20 bg-slate-200/50 dark:bg-slate-800/50" />
+            <div className="control-tab w-24 bg-slate-200/50 dark:bg-slate-800/50" />
           </div>
 
-          <div className="h-8 w-32 rounded-xl bg-slate-200/60 dark:bg-slate-800/60 self-start sm:self-auto" />
+          <div className="control w-32 bg-slate-200/60 dark:bg-slate-800/60 self-start sm:self-auto" />
         </div>
       )}
 
@@ -41,7 +41,7 @@ export function AnnouncementsListSkeleton({ showToolbar = true }: { showToolbar?
             <div className="flex-1 space-y-2 min-w-0">
               <div className="flex items-center gap-2">
                 <div className="h-4 w-40 sm:w-60 rounded bg-slate-200 dark:bg-slate-700" />
-                <div className="h-4 w-16 rounded-full bg-slate-200/60 dark:bg-slate-800" />
+                <div className="skeleton-badge w-16 bg-slate-200/60 dark:bg-slate-800" />
               </div>
 
               <div className="space-y-1.5 pt-0.5">
@@ -53,7 +53,7 @@ export function AnnouncementsListSkeleton({ showToolbar = true }: { showToolbar?
             {/* Right Meta Column Skeleton */}
             <div className="hidden sm:flex flex-col items-end gap-1.5 shrink-0 pt-0.5">
               <div className="h-3 w-16 rounded bg-slate-200/70 dark:bg-slate-800" />
-              <div className="h-4 w-14 rounded-full bg-slate-100 dark:bg-slate-800" />
+              <div className="skeleton-badge w-14 bg-slate-100 dark:bg-slate-800" />
             </div>
           </div>
         ))}

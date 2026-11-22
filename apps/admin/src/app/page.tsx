@@ -85,7 +85,7 @@ export default async function CustomerHomePage() {
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
               <Link
                 href="/products"
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition active:scale-95"
+                className="control-large inline-flex items-center justify-center gap-2 bg-brand-500 px-6 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition"
               >
                 <ShoppingBag className="h-4 w-4" />
                 <span>Khám phá sản phẩm</span>
@@ -94,7 +94,7 @@ export default async function CustomerHomePage() {
 
               <Link
                 href="/account/orders"
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                className="control-large inline-flex items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
               >
                 <span>Tra cứu đơn hàng</span>
               </Link>
@@ -114,7 +114,7 @@ export default async function CustomerHomePage() {
                   </span>
                   <Link
                     href="/products"
-                    className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white shadow-2xs whitespace-nowrap"
+                    className="control bg-slate-900 px-3 font-semibold text-white shadow-2xs whitespace-nowrap justify-center"
                   >
                     Tất cả danh mục
                   </Link>
@@ -122,7 +122,7 @@ export default async function CustomerHomePage() {
                     <Link
                       key={cat.id || cat.slug}
                       href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                      className="rounded-lg bg-white border border-slate-200 px-3 py-1.5 font-semibold text-slate-600 hover:border-brand-300 hover:text-brand-700 transition whitespace-nowrap shadow-2xs"
+                      className="control bg-white border border-slate-200 px-3 font-semibold text-slate-600 hover:border-brand-300 hover:text-brand-700 transition whitespace-nowrap shadow-2xs justify-center"
                     >
                       {cat.name}
                     </Link>
@@ -149,7 +149,7 @@ export default async function CustomerHomePage() {
 
               <Link
                 href="/products"
-                className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                className="control inline-flex shrink-0 items-center gap-1 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
               >
                 <span>Xem tất cả ({products.length})</span>
                 <ArrowRight className="h-3 w-3 text-slate-400" />

@@ -96,9 +96,10 @@ export function BotCommandsSection({
                     disabled={!isOwner}
                     maxLength={field.maxLength}
                     placeholder={field.default}
-                    className={`w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border bg-white text-slate-900 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50 disabled:cursor-not-allowed dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-slate-900 ${
+                    aria-invalid={hasError}
+                    className={`form-field w-full px-3.5 text-xs sm:text-sm border bg-white text-slate-900 placeholder:text-slate-400 transition-colors disabled:bg-slate-50 disabled:cursor-not-allowed dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:disabled:bg-slate-900 ${
                       hasError
-                        ? 'border-rose-300 ring-2 ring-rose-500/10 dark:border-rose-700'
+                        ? 'border-rose-300 dark:border-rose-700'
                         : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
                     }`}
                   />
@@ -138,7 +139,7 @@ export function BotCommandsSection({
                   type="button"
                   onClick={() => onPreview(field.key, field.description, currentValue)}
                   title="Xem trước hiển thị"
-                  className="p-2 rounded-xl text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors"
+                  className="control-icon-compact text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800 transition-colors justify-center"
                 >
                   <Eye className="w-4 h-4" />
                 </button>
@@ -149,7 +150,7 @@ export function BotCommandsSection({
                     onClick={() => onResetKey(field.key, field.description, field.default)}
                     disabled={!isOwner}
                     title="Khôi phục mô tả mặc định"
-                    className="p-2 rounded-xl text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 dark:hover:text-amber-400 transition-colors disabled:opacity-50"
+                    className="control-icon-compact text-slate-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 dark:hover:text-amber-400 transition-colors disabled:opacity-50 justify-center"
                   >
                     <RotateCcw className="w-4 h-4" />
                   </button>

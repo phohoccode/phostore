@@ -84,7 +84,7 @@ export function OrderResolutionActionPanels(props: OrderResolutionActionPanelsPr
             disabled={actionLoading !== null}
             onClick={closePanel}
             aria-label="Quay lại chi tiết xử lý"
-            className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
+            className="control-icon-compact border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50 justify-center"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -102,7 +102,7 @@ export function OrderResolutionActionPanels(props: OrderResolutionActionPanelsPr
           disabled={actionLoading !== null}
           onClick={closePanel}
           aria-label="Đóng biểu mẫu"
-          className="p-1.5 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+          className="control-icon text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 justify-center"
         >
           <X className="w-5 h-5" />
         </button>

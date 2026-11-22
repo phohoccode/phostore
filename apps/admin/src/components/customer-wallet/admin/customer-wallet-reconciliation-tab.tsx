@@ -44,11 +44,11 @@ export function CustomerWalletReconciliationTab({
 
   const hasData = Boolean(
     reconciliation &&
-      typeof reconciliation.balanceMismatchCount === 'number' &&
-      typeof reconciliation.debitMismatchCount === 'number' &&
-      typeof reconciliation.topupMismatchCount === 'number' &&
-      typeof reconciliation.refundMismatchCount === 'number' &&
-      typeof reconciliation.topupsRequiringReviewCount === 'number',
+    typeof reconciliation.balanceMismatchCount === 'number' &&
+    typeof reconciliation.debitMismatchCount === 'number' &&
+    typeof reconciliation.topupMismatchCount === 'number' &&
+    typeof reconciliation.refundMismatchCount === 'number' &&
+    typeof reconciliation.topupsRequiringReviewCount === 'number',
   );
 
   const totalMismatches = hasData
@@ -144,7 +144,8 @@ export function CustomerWalletReconciliationTab({
             </h2>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Kiểm tra tính nhất quán giữa số dư ví khả dụng và các bút toán sổ cái trong cơ sở dữ liệu.
+            Kiểm tra tính nhất quán giữa số dư ví khả dụng và các bút toán sổ cái trong cơ sở dữ
+            liệu.
           </p>
         </div>
 
@@ -153,7 +154,7 @@ export function CustomerWalletReconciliationTab({
           onClick={onRefresh}
           disabled={isLoading}
           aria-label="Kiểm tra đối soát ngay"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs active:scale-95 transition disabled:opacity-50 self-start sm:self-auto"
+          className="control inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 px-4 text-xs font-semibold text-white shadow-2xs transition disabled:opacity-50 self-start sm:self-auto"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
           <span>{isLoading ? 'Đang kiểm tra...' : 'Kiểm tra đối soát'}</span>
@@ -162,21 +163,40 @@ export function CustomerWalletReconciliationTab({
 
       {/* Error state */}
       {error && (
-        <ErrorState
-          title="Không thể tải kết quả đối soát"
-          message={error}
-          onRetry={onRefresh}
-        />
+        <ErrorState title="Không thể tải kết quả đối soát" message={error} onRetry={onRefresh} />
       )}
 
       {/* Loading Skeleton */}
       {isLoading && !data && !error && (
-        <div className="space-y-4 animate-pulse">
-          <div className="h-24 rounded-2xl bg-slate-100 dark:bg-slate-800" />
+        <div className="space-y-6 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải kết quả đối soát">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-5">
+            <div className="flex min-w-0 items-start gap-3.5">
+              <div className="h-11 w-11 shrink-0 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="min-w-0 space-y-1.5">
+                <div className="h-4 w-48 max-w-full rounded bg-slate-200 dark:bg-slate-700" />
+                <div className="h-3 w-80 max-w-full rounded bg-slate-100 dark:bg-slate-800" />
+              </div>
+            </div>
+            <div className="h-3 w-44 max-w-full rounded bg-slate-200 dark:bg-slate-800" />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-28 rounded-2xl bg-slate-100 dark:bg-slate-800" />
+            {metricCards.map((card) => (
+              <div key={card.id} className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="h-3.5 w-32 max-w-full rounded bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-7 w-7 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                </div>
+                <div className="my-3 h-8 w-8 rounded bg-slate-200 dark:bg-slate-700" />
+                <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
+                <div className="mt-1 space-y-1">
+                  <div className="h-3 w-full rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-3 w-3/4 rounded bg-slate-100 dark:bg-slate-800" />
+                </div>
+              </div>
             ))}
+          </div>
+          <div className="control w-full rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 px-5">
+            <div className="h-3.5 w-56 max-w-full rounded bg-slate-200 dark:bg-slate-700" />
           </div>
         </div>
       )}
@@ -185,7 +205,7 @@ export function CustomerWalletReconciliationTab({
       {!isLoading && !error && (
         <>
           {isHealthy && (
-            <div className="rounded-2xl border-l-4 border-emerald-500 border border-slate-200/80 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-5 shadow-2xs">
+            <div className="rounded-2xl border-emerald-500 border border-slate-200/80 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-5 shadow-2xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3.5">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
@@ -196,13 +216,17 @@ export function CustomerWalletReconciliationTab({
                       Không phát hiện sai lệch số dư
                     </h3>
                     <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
-                      Toàn bộ số dư ví khách hàng, bút toán ghi nợ thanh toán, giao dịch nạp tiền và hoàn tiền đều khớp 100% với dữ liệu sổ cái.
+                      Toàn bộ số dư ví khách hàng, bút toán ghi nợ thanh toán, giao dịch nạp tiền và
+                      hoàn tiền đều khớp 100% với dữ liệu sổ cái.
                     </p>
                   </div>
                 </div>
                 {reconciliation?.checkedAt && (
                   <div className="text-right text-[11px] text-slate-500 dark:text-slate-400 font-medium self-end sm:self-center">
-                    Lần kiểm tra gần nhất: <span className="font-semibold text-slate-700 dark:text-slate-300">{formatDateTime(reconciliation.checkedAt)}</span>
+                    Lần kiểm tra gần nhất:{' '}
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
+                      {formatDateTime(reconciliation.checkedAt)}
+                    </span>
                   </div>
                 )}
               </div>
@@ -221,13 +245,17 @@ export function CustomerWalletReconciliationTab({
                       Phát hiện {totalMismatches} vấn đề cần rà soát
                     </h3>
                     <p className="text-xs text-amber-800/90 dark:text-amber-300/80 mt-0.5">
-                      Ghi nhận có sự bất đồng bộ giữa số dư ví và các bút toán liên quan. Vui lòng rà soát chi tiết từng chỉ số bên dưới.
+                      Ghi nhận có sự bất đồng bộ giữa số dư ví và các bút toán liên quan. Vui lòng
+                      rà soát chi tiết từng chỉ số bên dưới.
                     </p>
                   </div>
                 </div>
                 {reconciliation?.checkedAt && (
                   <div className="text-right text-[11px] text-slate-500 dark:text-slate-400 font-medium self-end sm:self-center">
-                    Lần kiểm tra gần nhất: <span className="font-semibold text-slate-700 dark:text-slate-300">{formatDateTime(reconciliation.checkedAt)}</span>
+                    Lần kiểm tra gần nhất:{' '}
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
+                      {formatDateTime(reconciliation.checkedAt)}
+                    </span>
                   </div>
                 )}
               </div>
@@ -241,7 +269,8 @@ export function CustomerWalletReconciliationTab({
                 Chưa có dữ liệu đối soát
               </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Nhấn &quot;Kiểm tra đối soát&quot; để thực hiện rà soát tự động tính nhất quán số dư ví trong cơ sở dữ liệu.
+                Nhấn &quot;Kiểm tra đối soát&quot; để thực hiện rà soát tự động tính nhất quán số dư
+                ví trong cơ sở dữ liệu.
               </p>
             </div>
           )}
@@ -296,17 +325,12 @@ export function CustomerWalletReconciliationTab({
 
                   <div>
                     {hasCount && (
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                          card.isIssue
-                            ? card.severity === 'danger'
-                              ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                        }`}
+                      <StatusBadge
+                        tone={card.isIssue ? card.severity : 'success'}
+                        className="justify-center"
                       >
                         {card.isIssue ? 'Phát hiện sai lệch' : 'Khớp tuyệt đối'}
-                      </span>
+                      </StatusBadge>
                     )}
                     <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1 leading-relaxed">
                       {card.description}
@@ -319,7 +343,7 @@ export function CustomerWalletReconciliationTab({
 
           {/* Technical Details Collapsible */}
           <details className="group rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs">
-            <summary className="cursor-pointer px-5 py-3.5 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40 select-none transition">
+            <summary className="control cursor-pointer px-5 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40 select-none transition">
               <div className="flex items-center gap-2">
                 <span>Xem dữ liệu kỹ thuật (JSON đối soát chi tiết)</span>
               </div>
@@ -334,7 +358,7 @@ export function CustomerWalletReconciliationTab({
                 <button
                   type="button"
                   onClick={handleCopyJson}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+                  className="control-compact inline-flex items-center gap-1.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                 >
                   {copiedJson ? (
                     <>

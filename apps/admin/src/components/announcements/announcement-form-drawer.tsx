@@ -316,9 +316,9 @@ export function AnnouncementFormDrawer({
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
               <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
-              <div className="flex items-center justify-between w-full">
-                <div>
-                  <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between gap-2 w-full">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                       {initialData ? 'Chỉnh sửa thông báo' : 'Tạo thông báo mới'}
                     </h3>
@@ -336,7 +336,7 @@ export function AnnouncementFormDrawer({
                           type="button"
                           onClick={handleCopyId}
                           title="Sao chép ID thông báo"
-                          className="p-0.5 rounded text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
+                          className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors justify-center"
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -352,12 +352,12 @@ export function AnnouncementFormDrawer({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setShowPreview(true)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 shadow-2xs transition-colors"
-                    title="Xem trước giao diện"
+                    className="control justify-center gap-1.5 max-sm:w-[var(--control-height)] sm:px-2.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 shadow-2xs transition-colors"
+                    aria-label="Xem trước giao diện"
                   >
                     <Eye className="w-3.5 h-3.5 text-brand-600" />
                     <span className="sm:inline-block hidden">Xem trước</span>
@@ -367,7 +367,7 @@ export function AnnouncementFormDrawer({
                     type="button"
                     onClick={onClose}
                     aria-label="Đóng bảng chỉnh sửa"
-                    className="p-1.5 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all hover:scale-105 active:scale-95"
+                    className="control-icon text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all justify-center"
                   >
                     <X className="w-5 h-5" />
                   </button>
@@ -415,10 +415,11 @@ export function AnnouncementFormDrawer({
                     maxLength={160}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="VD: Lịch bảo trì hệ thống thanh toán VietQR"
-                    className={`w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:bg-white focus:outline-none focus:ring-2 transition-all ${
+                    aria-invalid={!!errors.title}
+                    className={`form-field w-full px-3 bg-slate-50 dark:bg-slate-800 border text-xs text-slate-900 dark:text-slate-100 transition-all ${
                       errors.title
-                        ? 'border-rose-400 focus:ring-rose-400/20'
-                        : 'border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500/20'
+                        ? 'border-rose-400'
+                        : 'border-slate-200 dark:border-slate-700'
                     }`}
                   />
                   {errors.title && (
@@ -446,10 +447,11 @@ export function AnnouncementFormDrawer({
                     maxLength={10000}
                     onChange={(e) => setBody(e.target.value)}
                     placeholder="Nhập nội dung đầy đủ của thông báo. Hỗ trợ cú pháp Markdown (# tiêu đề, - gạch đầu dòng, **in đậm**, [liên kết](url)...)"
-                    className={`w-full p-3 bg-slate-50 dark:bg-slate-800 border rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:bg-white focus:outline-none focus:ring-2 transition-all leading-relaxed ${
+                    aria-invalid={!!errors.body}
+                    className={`form-textarea w-full px-3 bg-slate-50 dark:bg-slate-800 border text-xs text-slate-900 dark:text-slate-100 transition-all leading-relaxed ${
                       errors.body
-                        ? 'border-rose-400 focus:ring-rose-400/20'
-                        : 'border-slate-200 dark:border-slate-700 focus:border-brand-500 focus:ring-brand-500/20'
+                        ? 'border-rose-400'
+                        : 'border-slate-200 dark:border-slate-700'
                     }`}
                   />
                   {errors.body && (
@@ -506,7 +508,7 @@ export function AnnouncementFormDrawer({
                           key={item.kind}
                           type="button"
                           onClick={() => setKind(item.kind)}
-                          className={`flex items-center gap-2 p-2.5 rounded-xl border text-left text-xs font-semibold transition-all ${
+                          className={`control flex items-center gap-2 border text-left text-xs font-semibold transition-all px-2.5 ${
                             isSelected
                               ? 'bg-brand-50 dark:bg-brand-950/40 border-brand-500 text-brand-900 dark:text-brand-200 shadow-2xs'
                               : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'
@@ -592,7 +594,7 @@ export function AnnouncementFormDrawer({
                     min={-1000}
                     max={1000}
                     onChange={(e) => setPriority(Number(e.target.value))}
-                    className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:bg-white focus:border-brand-500 focus:outline-none"
+                    className="form-field w-full px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -618,7 +620,7 @@ export function AnnouncementFormDrawer({
                       maxLength={80}
                       onChange={(e) => setCtaLabel(e.target.value)}
                       placeholder="VD: Xem sản phẩm"
-                      className="w-full h-8 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:bg-white focus:border-brand-500 focus:outline-none"
+                      className="form-field-compact w-full px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100"
                     />
                     {errors.ctaLabel && (
                       <p className="text-[10px] text-rose-600">{errors.ctaLabel}</p>
@@ -638,7 +640,7 @@ export function AnnouncementFormDrawer({
                       value={ctaUrl}
                       onChange={(e) => setCtaUrl(e.target.value)}
                       placeholder="VD: /products hoặc /policies/warranty"
-                      className="w-full h-8 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 font-mono focus:bg-white focus:border-brand-500 focus:outline-none"
+                      className="form-field-compact w-full px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 font-mono"
                     />
                     {errors.ctaUrl && <p className="text-[10px] text-rose-600">{errors.ctaUrl}</p>}
                   </div>
@@ -664,7 +666,7 @@ export function AnnouncementFormDrawer({
                       type="datetime-local"
                       value={startsAt}
                       onChange={(e) => setStartsAt(e.target.value)}
-                      className="w-full h-8 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:bg-white focus:border-brand-500 focus:outline-none"
+                      className="form-field-compact w-full px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100"
                     />
                   </div>
 
@@ -680,7 +682,7 @@ export function AnnouncementFormDrawer({
                       type="datetime-local"
                       value={endsAt}
                       onChange={(e) => setEndsAt(e.target.value)}
-                      className="w-full h-8 px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-slate-100 focus:bg-white focus:border-brand-500 focus:outline-none"
+                      className="form-field-compact w-full px-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100"
                     />
                     {errors.endsAt && <p className="text-[10px] text-rose-600">{errors.endsAt}</p>}
                   </div>
@@ -694,7 +696,7 @@ export function AnnouncementFormDrawer({
                 type="button"
                 onClick={onClose}
                 disabled={isSubmitting}
-                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors"
+                className="control px-4 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 transition-colors justify-center"
               >
                 Hủy
               </button>
@@ -704,7 +706,7 @@ export function AnnouncementFormDrawer({
                   type="button"
                   onClick={handleSaveDraft}
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 shadow-2xs transition-colors disabled:opacity-50"
+                  className="control inline-flex items-center gap-1.5 px-4 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 shadow-2xs transition-colors disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>Lưu nháp</span>
@@ -718,7 +720,7 @@ export function AnnouncementFormDrawer({
                     }
                   }}
                   disabled={isSubmitting}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors active:scale-95 disabled:opacity-50"
+                  className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{isSubmitting ? 'Đang xuất bản' : 'Xuất bản'}</span>

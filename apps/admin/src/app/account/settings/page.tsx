@@ -93,7 +93,7 @@ export default function AccountSettingsPage() {
                   <button
                     type="button"
                     onClick={copyId}
-                    className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                    className="control inline-flex items-center gap-1.5 self-start sm:self-center border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
                   >
                     {copied ? (
                       <>

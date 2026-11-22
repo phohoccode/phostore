@@ -175,7 +175,7 @@ export default function DiscountsAdminPage() {
                 type="button"
                 onClick={() => void fetchDiscounts()}
                 disabled={isLoading || isFetching}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
@@ -189,7 +189,7 @@ export default function DiscountsAdminPage() {
                   setEditingItem(null);
                   setIsFormOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors active:scale-95"
+                className="control inline-flex items-center gap-1.5 px-3.5 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tạo mã mới</span>
@@ -207,7 +207,7 @@ export default function DiscountsAdminPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm nhanh theo mã giảm giá..."
-              className="w-full h-9 pl-9 pr-3 bg-white/80 border border-slate-200/80 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 transition-all dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-100 shadow-none"
+              className="form-field w-full pl-9 pr-3 bg-white/80 border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 transition-all dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-100 shadow-none"
             />
           </div>
 
@@ -220,11 +220,11 @@ export default function DiscountsAdminPage() {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
+              className="form-field bg-white/80 border border-slate-200/80 px-2.5 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả trạng thái</option>
-              <option value="ACTIVE">Đang bật (Active)</option>
-              <option value="INACTIVE">Tạm tắt (Inactive)</option>
+              <option value="ACTIVE">Đang bật</option>
+              <option value="INACTIVE">Tạm tắt</option>
             </select>
 
             {/* Visibility Filter */}
@@ -235,11 +235,11 @@ export default function DiscountsAdminPage() {
                 setVisibilityFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 bg-white/80 border border-slate-200/80 rounded-xl px-2.5 text-xs text-slate-700 font-medium focus:bg-white focus:border-brand-500 transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
+              className="form-field bg-white/80 border border-slate-200/80 px-2.5 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả chế độ</option>
-              <option value="PUBLIC">Công khai (Public)</option>
-              <option value="PRIVATE">Riêng tư (Private)</option>
+              <option value="PUBLIC">Công khai</option>
+              <option value="PRIVATE">Riêng tư</option>
             </select>
 
             <span className="text-xs text-slate-500 font-medium dark:text-slate-400 ml-1">

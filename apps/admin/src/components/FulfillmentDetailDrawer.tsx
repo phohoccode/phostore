@@ -138,7 +138,7 @@ export function FulfillmentDetailDrawer({
                       onClick={handleCopyCode}
                       title="Sao chép mã đơn"
                       aria-label="Sao chép mã đơn"
-                      className="p-0.5 rounded text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
+                      className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors justify-center"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
@@ -161,7 +161,7 @@ export function FulfillmentDetailDrawer({
                 onClick={onClose}
                 aria-label="Đóng chi tiết vận hành"
                 data-dialog-initial-focus
-                className="p-1.5 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all hover:scale-105 active:scale-95"
+                className="control-icon text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -185,7 +185,7 @@ export function FulfillmentDetailDrawer({
                       <button
                         type="button"
                         onClick={() => void onRetryDetail(fulfillment.orderId)}
-                        className="px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/40 transition-colors"
+                        className="control-compact px-3 bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-900/40 transition-colors justify-center"
                       >
                         Thử lại
                       </button>
@@ -312,7 +312,7 @@ export function FulfillmentDetailDrawer({
                             onClick={handleCopyRef}
                             title="Sao chép mã đối tác rút gọn"
                             aria-label="Sao chép mã đối tác rút gọn"
-                            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                            className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 justify-center"
                           >
                             <Copy className="w-3 h-3" />
                           </button>
@@ -497,7 +497,7 @@ export function FulfillmentDetailDrawer({
                     type="button"
                     disabled={actionLoading !== null}
                     onClick={() => setConfirmAction(null)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+                    className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors justify-center"
                   >
                     Hủy
                   </button>
@@ -505,7 +505,7 @@ export function FulfillmentDetailDrawer({
                     type="button"
                     disabled={actionLoading !== null}
                     onClick={() => void runAction(confirmAction)}
-                    className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
+                    className="control px-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 transition-colors"
                   >
                     {actionLoading === confirmAction && (
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -521,7 +521,7 @@ export function FulfillmentDetailDrawer({
                 <Link
                   href={`/admin/products?search=${encodeURIComponent(fulfillment.productTitle)}`}
                   onClick={onClose}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+                  className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
                 >
                   <Package className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                   <span>Kiểm tra tồn kho</span>
@@ -532,7 +532,7 @@ export function FulfillmentDetailDrawer({
                     type="button"
                     disabled={actionLoading !== null}
                     onClick={() => setConfirmAction('retry-delivery')}
-                    className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                    className="control px-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${actionLoading === 'retry-delivery' ? 'animate-spin' : ''}`}
@@ -546,7 +546,7 @@ export function FulfillmentDetailDrawer({
                     type="button"
                     disabled={actionLoading !== null}
                     onClick={() => setConfirmAction('manual-review')}
-                    className="px-3 py-1.5 rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-300 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                    className="control px-3 border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-300 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
                   >
                     <ShieldAlert
                       className={`w-3.5 h-3.5 text-amber-700 dark:text-amber-400 ${actionLoading === 'manual-review' ? 'animate-spin' : ''}`}

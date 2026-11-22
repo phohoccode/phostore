@@ -303,7 +303,7 @@ function OrderResolutionSession({
         type="button"
         disabled={actionLoading !== null}
         onClick={(e) => triggerFooterAction(id, e.currentTarget)}
-        className={`h-9 px-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap ${variantClass} ${extraClass}`}
+        className={`control px-3 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap ${variantClass} ${extraClass}`}
       >
         {isBusy && <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />}
         {!isBusy && id === 'RECORD_MANUAL_REFUND' && (
@@ -424,7 +424,7 @@ function OrderResolutionSession({
                       onClick={handleCopyCode}
                       title="Sao chép mã đơn"
                       aria-label="Sao chép mã đơn"
-                      className="p-0.5 rounded text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
+                      className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors justify-center"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
@@ -466,7 +466,7 @@ function OrderResolutionSession({
                   disabled={isLoading || actionLoading !== null}
                   title="Tải lại chi tiết"
                   aria-label="Tải lại chi tiết"
-                  className="p-2 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+                  className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 justify-center"
                 >
                   <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
                 </button>
@@ -475,7 +475,7 @@ function OrderResolutionSession({
                   onClick={onClose}
                   aria-label="Đóng chi tiết"
                   data-dialog-initial-focus
-                  className="p-2 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  className="control-icon text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors justify-center"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -502,7 +502,7 @@ function OrderResolutionSession({
                 <button
                   type="button"
                   onClick={() => fetchDetail()}
-                  className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 rounded-xl font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100/60 dark:hover:bg-rose-900/60 transition-colors"
+                  className="control px-3 bg-white dark:bg-slate-800 border border-rose-300 dark:border-rose-700 font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100/60 dark:hover:bg-rose-900/60 transition-colors justify-center"
                 >
                   Thử lại
                 </button>
@@ -832,7 +832,7 @@ function OrderResolutionSession({
                 <button
                   type="button"
                   onClick={() => fetchDetail()}
-                  className="font-semibold underline shrink-0"
+                  className="control-text font-semibold underline shrink-0 justify-center"
                 >
                   Tải lại
                 </button>
@@ -854,7 +854,7 @@ function OrderResolutionSession({
                 <button
                   type="button"
                   onClick={() => fetchDetail()}
-                  className="font-semibold underline shrink-0"
+                  className="control-text font-semibold underline shrink-0 justify-center"
                 >
                   Tải lại
                 </button>
@@ -876,7 +876,7 @@ function OrderResolutionSession({
                   <Link
                     href={paymentsHref}
                     onClick={onClose}
-                    className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap"
+                    className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap"
                   >
                     <CreditCard className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
                     <span>Mở trang Thanh toán</span>
@@ -886,7 +886,7 @@ function OrderResolutionSession({
                   <Link
                     href={fulfillmentHref}
                     onClick={onClose}
-                    className="h-9 px-3 rounded-xl text-center justify-center border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap"
+                    className="control px-3 text-center justify-center border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs whitespace-nowrap"
                   >
                     <Truck className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
                     <span>Mở Vận hành đơn</span>
@@ -903,7 +903,7 @@ function OrderResolutionSession({
                 <Link
                   href={fulfillmentHref}
                   onClick={onClose}
-                  className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center justify-center gap-1.5 transition-colors shadow-xs truncate"
+                  className="control flex-1 min-w-0 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center justify-center gap-1.5 transition-colors shadow-xs truncate"
                 >
                   <Truck className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
                   <span className="truncate">Mở Vận hành đơn</span>
@@ -919,7 +919,7 @@ function OrderResolutionSession({
                     aria-haspopup="menu"
                     aria-label="Thao tác khác"
                     onClick={() => setShowMobileOverflow((prev) => !prev)}
-                    className="h-9 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center gap-1 hover:bg-slate-50 dark:hover:bg-slate-700"
+                    className="control px-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold inline-flex items-center gap-1 hover:bg-slate-50 dark:hover:bg-slate-700"
                   >
                     <MoreHorizontal className="w-4 h-4" />
                     <span>Thao tác khác</span>
@@ -937,7 +937,7 @@ function OrderResolutionSession({
                           role="menuitem"
                           disabled={actionLoading !== null}
                           onClick={(e) => triggerFooterAction(actionId, e.currentTarget)}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 ${
+                          className={`control w-full text-left px-3 text-xs font-semibold transition-colors disabled:opacity-50 ${
                             actionId === 'REJECTED'
                               ? 'text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50'
                               : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -951,7 +951,7 @@ function OrderResolutionSession({
                           href={paymentsHref}
                           role="menuitem"
                           onClick={onClose}
-                          className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                          className="control w-full px-3 text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
                         >
                           <CreditCard className="w-3.5 h-3.5 shrink-0" />
                           <span>Mở trang Thanh toán</span>
@@ -962,7 +962,7 @@ function OrderResolutionSession({
                           href={fulfillmentHref}
                           role="menuitem"
                           onClick={onClose}
-                          className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
+                          className="control w-full px-3 text-xs font-semibold text-brand-700 dark:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2"
                         >
                           <Truck className="w-3.5 h-3.5 shrink-0" />
                           <span>Mở Vận hành đơn</span>

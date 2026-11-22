@@ -59,7 +59,7 @@ export function TelegramLoginButton({ next, onUnavailable }: TelegramLoginButton
         type="button"
         onClick={handleTelegramClick}
         disabled={isLoading}
-        className="group relative flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#2AABEE] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#229ED9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2AABEE] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+        className="control group relative flex w-full items-center justify-center gap-2.5 bg-[#2AABEE] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#229ED9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2AABEE] disabled:cursor-not-allowed disabled:opacity-60"
         aria-label="Tiếp tục với Telegram"
       >
         {isLoading ? (

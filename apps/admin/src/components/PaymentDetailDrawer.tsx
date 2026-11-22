@@ -107,7 +107,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                       onClick={handleCopyCode}
                       title="Sao chép mã đơn"
                       aria-label="Sao chép mã đơn"
-                      className="p-0.5 rounded text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors"
+                      className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors justify-center"
                     >
                       <Copy className="w-3.5 h-3.5" />
                     </button>
@@ -131,7 +131,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                 onClick={onClose}
                 aria-label="Đóng chi tiết thanh toán"
                 data-dialog-initial-focus
-                className="p-1.5 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all hover:scale-105 active:scale-95"
+                className="control-icon text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all justify-center"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -253,7 +253,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                             onClick={handleCopyRef}
                             title="Sao chép mã tham chiếu"
                             aria-label="Sao chép mã tham chiếu"
-                            className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                            className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 justify-center"
                           >
                             <Copy className="w-3 h-3" />
                           </button>

@@ -164,7 +164,7 @@ export default function CustomerOrderOpenPage() {
                 type="button"
                 onClick={handleOpenOrder}
                 disabled={loading}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white font-bold text-sm transition-all shadow-sm shadow-brand-500/25 disabled:opacity-60 disabled:cursor-not-allowed select-none active:scale-[0.99]"
+                className="control-large w-full inline-flex items-center justify-center gap-2 px-6 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white font-bold text-sm transition-all shadow-sm shadow-brand-500/25 disabled:opacity-60 disabled:cursor-not-allowed select-none"
               >
                 {loading ? (
                   <>
@@ -190,7 +190,7 @@ export default function CustomerOrderOpenPage() {
                     }
                   }
                 }}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                className="control w-full inline-flex items-center justify-center gap-1.5 px-4 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition-colors"
               >
                 <Send className="w-3.5 h-3.5 text-slate-400" />
                 <span>Quay lại Telegram</span>

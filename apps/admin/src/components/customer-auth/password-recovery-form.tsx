@@ -81,14 +81,14 @@ export function PasswordRecoveryForm() {
               setIsSubmitted(false);
               setEmail('');
             }}
-            className="text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline"
+            className="control-text text-xs font-medium text-slate-600 hover:text-slate-900 hover:underline justify-center"
           >
             Nhập địa chỉ email khác
           </button>
 
           <Link
             href="/login"
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600"
+            className="control flex w-full items-center justify-center gap-2 bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Quay lại đăng nhập</span>
@@ -133,7 +133,8 @@ export function PasswordRecoveryForm() {
                 if (fieldError) setFieldError(null);
               }}
               placeholder="ten@example.com"
-              className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
+              aria-invalid={!!fieldError}
+              className={`form-field block w-full border pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 transition ${
                 fieldError ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200 bg-white'
               }`}
             />
@@ -144,7 +145,7 @@ export function PasswordRecoveryForm() {
         <button
           type="submit"
           disabled={isLoading}
-          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+          className="control flex w-full items-center justify-center gap-2 bg-brand-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin text-white" />

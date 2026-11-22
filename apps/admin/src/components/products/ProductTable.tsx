@@ -241,7 +241,7 @@ export function ProductTable({
                         }
                         aria-label="Kiểm tra lại tồn kho nguồn"
                         title="Kiểm tra lại tồn kho nguồn"
-                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors disabled:opacity-50"
+                        className="control-icon-compact border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors disabled:opacity-50 justify-center"
                       >
                         <RefreshCw
                           className={`w-3.5 h-3.5 ${
@@ -259,7 +259,7 @@ export function ProductTable({
                         disabled={mutatingId === product.id || checkingStockId === product.id}
                         aria-label={product.isPublished ? 'Tạm ẩn sản phẩm' : 'Bật bán sản phẩm'}
                         title={product.isPublished ? 'Tạm ẩn gói khỏi bot' : 'Bật bán trên bot'}
-                        className={`p-1.5 rounded-lg border transition-colors ${
+                        className={`control-icon-compact border transition-colors justify-center ${
                           product.isPublished
                             ? 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                             : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40'
@@ -274,7 +274,7 @@ export function ProductTable({
                           e.stopPropagation();
                           openEditDrawer(product);
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors shadow-xs"
+                        className="control inline-flex items-center gap-1 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors shadow-xs"
                       >
                         <Edit3 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                         <span>{isUnpriced ? 'Đặt giá' : 'Sửa giá'}</span>

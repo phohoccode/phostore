@@ -1,5 +1,7 @@
 'use client';
 
+import { CheckoutFormSkeleton } from './checkout-skeletons';
+
 import React, { useEffect, useState, useCallback, useId } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -287,23 +289,7 @@ export function CheckoutView() {
   };
 
   if (!isLoaded || isSessionLoading) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 sm:px-6 font-sans">
-        <div className="animate-pulse space-y-6">
-          <div className="h-4 w-48 rounded bg-slate-200" />
-          <div className="h-8 w-64 rounded-xl bg-slate-200" />
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-7 space-y-4">
-              <div className="h-44 rounded-2xl bg-slate-200" />
-              <div className="h-32 rounded-2xl bg-slate-200" />
-            </div>
-            <div className="lg:col-span-5">
-              <div className="h-64 rounded-2xl bg-slate-200" />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <CheckoutFormSkeleton />;
   }
 
   // Auth requirement guard
@@ -325,14 +311,14 @@ export function CheckoutView() {
           <div className="space-y-3 pt-2">
             <Link
               href={`/login?returnUrl=${encodeURIComponent('/checkout')}`}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition active:scale-95"
+              className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
             >
               <LogIn className="h-4 w-4" />
               <span>Đăng nhập ngay</span>
             </Link>
             <Link
               href="/cart"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+              className="control inline-flex w-full items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <span>Quay lại giỏ hàng</span>
             </Link>
@@ -361,7 +347,7 @@ export function CheckoutView() {
           <div className="pt-2">
             <Link
               href="/products"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition active:scale-95"
+              className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
             >
               <Package className="h-4 w-4" />
               <span>Xem danh mục sản phẩm</span>
@@ -445,7 +431,7 @@ export function CheckoutView() {
                 <button
                   type="button"
                   onClick={() => handleSelectSingleSKU(item.productId)}
-                  className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 py-2 text-xs font-semibold shadow-2xs transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  className="control inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 text-xs font-semibold shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   <Zap className="h-3.5 w-3.5" />
                   <span>Thanh toán riêng sản phẩm này</span>
@@ -733,7 +719,7 @@ export function CheckoutView() {
                   value="PAYOS_QR"
                   checked={paymentMethod === 'PAYOS_QR'}
                   onChange={() => setPaymentMethod('PAYOS_QR')}
-                  className="mt-1 h-4 w-4 text-brand-600 border-slate-300 focus:ring-brand-500"
+                  className="form-choice mt-1"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2.5">
@@ -767,7 +753,7 @@ export function CheckoutView() {
                   value="WALLET"
                   checked={paymentMethod === 'WALLET'}
                   onChange={() => setPaymentMethod('WALLET')}
-                  className="mt-1 h-4 w-4 text-brand-600 border-slate-300 focus:ring-brand-500"
+                  className="form-choice mt-1"
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2.5">
@@ -818,7 +804,7 @@ export function CheckoutView() {
                               e.stopPropagation();
                               setIsTopupModalOpen(true);
                             }}
-                            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700 active:scale-95 transition"
+                            className="control inline-flex items-center gap-1.5 bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700 transition"
                           >
                             <PlusCircle className="h-3.5 w-3.5" />
                             <span>
@@ -968,7 +954,7 @@ export function CheckoutView() {
                 type="submit"
                 disabled={submitState !== 'idle' || isQuoting || isCheckoutBlocked}
                 aria-busy={submitState !== 'idle'}
-                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="control-large inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 {submitState === 'creating' ? (
                   <>

@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShoppingCart, Check, Send, ArrowRight, PackageX, Plus, Minus } from 'lucide-react';
+import { ShoppingCart, Send, ArrowRight, PackageX, Plus, Minus } from 'lucide-react';
 import { useCart } from '@/lib/cart-context';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
+import { useNotifications } from '@/lib/notifications';
 import {
   fetchCartQuote,
   formatCheckoutError,
@@ -27,20 +27,12 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
   const router = useRouter();
   const { addItem, selectItemForCheckout } = useCart();
   const { session } = useCustomerAuth();
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [addedToast, setAddedToast] = useState<boolean>(false);
+  const notifications = useNotifications();
   const [isAdding, setIsAdding] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [balanceErrorCode, setBalanceErrorCode] = useState<string | null>(null);
   const [balanceErrorMessage, setBalanceErrorMessage] = useState<string | null>(null);
   const [balanceSupportUrl, setBalanceSupportUrl] = useState<string | null>(null);
-
-  useEffect(
-    () => () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    },
-    [],
-  );
 
   // Dynamic input state for multi-supplier product requirements (Strict Flat UI)
   const [purchaseInputs, setPurchaseInputs] = useState<PurchaseInputs>(() => {
@@ -128,9 +120,13 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         },
         quantity,
       );
-      setAddedToast(true);
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      toastTimerRef.current = setTimeout(() => setAddedToast(false), 3000);
+      notifications.notify({
+        kind: 'success',
+        title: 'Đã thêm vào giỏ hàng',
+        description: product.title,
+        dedupeKey: `cart:add:${product.id}`,
+        action: { label: 'Xem giỏ hàng', href: '/cart' },
+      });
     } catch {
       // A failed cart write must not show a success confirmation.
     } finally {
@@ -235,7 +231,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
             href={telegramInquiryUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2AABEE] px-4 py-2 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            className="control inline-flex items-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
           >
             <Send className="h-3.5 w-3.5" />
             <span>Liên hệ qua Telegram @phohoccode</span>
@@ -261,13 +257,13 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
         {/* Row 1 on mobile: Stepper + Add to Cart */}
         <div className="flex items-center gap-2.5 sm:contents">
-          {/* Quantity Stepper (>=44px touch targets) */}
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs h-11 shrink-0">
+          {/* Quantity Stepper */}
+          <div className="flex shrink-0 items-center rounded-[var(--control-radius)] bg-white ring-1 ring-inset ring-slate-200 shadow-2xs">
             <button
               type="button"
               onClick={handleDecrement}
               disabled={quantity <= 1 || isQuantityFixed || isUnknown || isSubmitting}
-              className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-l-xl text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="control-segment-start flex items-center justify-center text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               aria-label="Giảm số lượng"
             >
               <Minus className="h-4 w-4" />
@@ -279,7 +275,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
               type="button"
               onClick={handleIncrement}
               disabled={quantity >= maxQuantity || isQuantityFixed || isUnknown || isSubmitting}
-              className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-r-xl text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="control-segment-end flex items-center justify-center text-slate-600 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               aria-label={
                 isQuantityFixed
                   ? `Số lượng cố định theo gói (${fixedQuantity})`
@@ -298,19 +294,10 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
             onClick={handleAddToCart}
             disabled={isUnknown || isSubmitting || isAdding}
             title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
-            className="flex-1 sm:flex-initial inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-200/90 bg-white px-4 sm:px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="control flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 border border-slate-200/90 bg-white px-2.5 sm:px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
-            {addedToast ? (
-              <>
-                <Check className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span className="text-emerald-700 font-bold whitespace-nowrap">Đã thêm!</span>
-              </>
-            ) : (
-              <>
-                <ShoppingCart className="h-4 w-4 text-slate-600 shrink-0" />
-                <span className="whitespace-nowrap">Thêm vào giỏ</span>
-              </>
-            )}
+            <ShoppingCart className="h-4 w-4 text-slate-600 shrink-0" />
+            <span className="whitespace-nowrap">Thêm vào giỏ</span>
           </button>
         </div>
 
@@ -321,7 +308,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           disabled={isUnknown || isSubmitting}
           aria-busy={isSubmitting}
           title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
-          className="w-full sm:flex-1 inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 text-sm font-bold text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+          className="control w-full sm:flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 px-6 text-sm font-bold text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
         >
           <ShoppingCart className="h-4 w-4 shrink-0 fill-current" />
           <span>{isSubmitting ? 'Đang kiểm tra khả năng cung cấp...' : 'Mua ngay'}</span>
@@ -344,25 +331,6 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           }
           isRetrying={isSubmitting}
         />
-      )}
-
-      {/* Added Toast Notice Banner */}
-      {addedToast && (
-        <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200/90 p-2.5 sm:p-3 text-xs text-emerald-800 animate-fadeIn">
-          <div className="flex items-center gap-2">
-            <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-            <span>
-              Đã thêm <strong>{quantity}</strong> sản phẩm vào giỏ hàng.
-            </span>
-          </div>
-          <Link
-            href="/cart"
-            className="font-bold underline hover:text-emerald-950 transition ml-2 shrink-0 inline-flex items-center gap-1"
-          >
-            <span>Xem giỏ hàng</span>
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
       )}
     </div>
   );

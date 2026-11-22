@@ -132,7 +132,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
           <Link
             href={productUrl}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-brand-600 hover:text-white hover:border-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:border-brand-600 group-hover:shadow transition-all duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="control-compact inline-flex items-center gap-1.5 border border-slate-200/90 bg-slate-50/80 px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-brand-600 hover:text-white hover:border-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:border-brand-600 group-hover:shadow transition-all duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             aria-label={`Xem chi tiết ${product.title}`}
           >
             <span>Chi tiết</span>

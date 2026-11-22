@@ -181,7 +181,7 @@ export function RegisterForm() {
             type="button"
             onClick={handleResend}
             disabled={resendStatus === 'loading'}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60"
+            className="control flex w-full items-center justify-center gap-2 border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-60"
           >
             {resendStatus === 'loading' ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" />
@@ -193,7 +193,7 @@ export function RegisterForm() {
 
           <Link
             href="/login"
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500"
+            className="control flex w-full items-center justify-center gap-2 bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500"
           >
             <span>Quay lại đăng nhập</span>
             <ArrowRight className="h-3.5 w-3.5" />
@@ -253,7 +253,8 @@ export function RegisterForm() {
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
               placeholder="ten@example.com"
-              className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
+              aria-invalid={!!fieldErrors.email}
+              className={`form-field block w-full border pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 transition ${
                 fieldErrors.email ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200 bg-white'
               }`}
             />
@@ -284,14 +285,15 @@ export function RegisterForm() {
                   setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="Tối thiểu 8 ký tự"
-              className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-10 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
+              aria-invalid={!!fieldErrors.password}
+              className={`form-field block w-full border pl-9 pr-[calc(var(--control-height)+0.25rem)] text-sm text-slate-900 placeholder-slate-400 transition ${
                 fieldErrors.password ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200 bg-white'
               }`}
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 transition"
+              className="control-inset absolute inset-y-0 right-0 flex items-center text-slate-400 hover:text-slate-600 transition justify-center"
               aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -326,7 +328,8 @@ export function RegisterForm() {
                 }
               }}
               placeholder="Nhập lại mật khẩu"
-              className={`block w-full min-h-[44px] rounded-xl border pl-9 pr-10 text-sm text-slate-900 placeholder-slate-400 transition focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 ${
+              aria-invalid={!!fieldErrors.confirmPassword}
+              className={`form-field block w-full border pl-9 pr-[calc(var(--control-height)+0.25rem)] text-sm text-slate-900 placeholder-slate-400 transition ${
                 fieldErrors.confirmPassword
                   ? 'border-rose-300 bg-rose-50/30'
                   : 'border-slate-200 bg-white'
@@ -335,7 +338,7 @@ export function RegisterForm() {
             <button
               type="button"
               onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 transition"
+              className="control-inset absolute inset-y-0 right-0 flex items-center text-slate-400 hover:text-slate-600 transition justify-center"
               aria-label={showConfirmPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
             >
               {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -350,7 +353,7 @@ export function RegisterForm() {
         <button
           type="submit"
           disabled={isLoading}
-          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+          className="control flex w-full items-center justify-center gap-2 bg-brand-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin text-white" />

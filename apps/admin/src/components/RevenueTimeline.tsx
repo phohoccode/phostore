@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { OverviewTimelineRange } from '@sumistore/contracts';
 import type { ChartDataPoint } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
-import { revenueTimelineView } from '@/lib/revenue-timeline-view';
+import { revenueTimelineView, summarizeRevenueTimeline } from '@/lib/revenue-timeline-view';
 import { formatCurrencyVnd } from '@/lib/formatters';
 import { RevenueChart } from './RevenueChart';
 import { ErrorState } from './ErrorState';
@@ -24,10 +24,16 @@ export function RevenueTimeline({
   const provider = useAdminDataProvider();
   const { handleAuthError } = useAdminAuth();
   const [range, setRange] = useState<OverviewTimelineRange>('today');
-  const [channel, setChannel] = useState<'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'>('ALL');
+  const [channel, setChannel] = useState<
+    'ALL' | 'TELEGRAM_QR' | 'TELEGRAM_STARS' | 'WEBSITE' | 'UNKNOWN'
+  >('ALL');
   const [retry, setRetry] = useState(0);
   const [data, setData] = useState<ChartDataPoint[] | null>(null);
   const [error, setError] = useState(false);
+  const timelineSummary = data ? summarizeRevenueTimeline(data) : null;
+  const totalRevenue = timelineSummary ? timelineSummary.revenue : revenueVnd;
+  const totalCost = timelineSummary ? timelineSummary.cost : supplierCostVnd;
+  const totalProfit = timelineSummary ? timelineSummary.profit : grossProfitVnd;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,7 +72,7 @@ export function RevenueTimeline({
               aria-label="Kênh doanh thu"
               value={channel}
               onChange={(event) => setChannel(event.target.value as typeof channel)}
-              className="h-8 rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium focus:border-brand-500 focus:outline-hidden shadow-xs cursor-pointer"
+              className="form-field-compact border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium shadow-xs cursor-pointer"
             >
               <option value="ALL">Tất cả kênh</option>
               <option value="TELEGRAM_QR">Telegram QR</option>
@@ -78,7 +84,7 @@ export function RevenueTimeline({
               aria-label="Khoảng thời gian doanh thu"
               value={range}
               onChange={(event) => setRange(event.target.value as OverviewTimelineRange)}
-              className="h-8 rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium focus:border-brand-500 focus:outline-hidden shadow-xs cursor-pointer"
+              className="form-field-compact border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium shadow-xs cursor-pointer"
             >
               <option value="today">Hôm nay</option>
               <option value="last7days">7 ngày qua</option>
@@ -88,14 +94,14 @@ export function RevenueTimeline({
         </div>
 
         {/* Compact Financial Stats Strip */}
-        {revenueVnd !== undefined && (
+        {(totalRevenue !== undefined || totalCost !== undefined || totalProfit !== undefined) && (
           <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-xs">
             <div className="min-w-0">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                 Tổng thu khách
               </span>
               <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate block">
-                {formatCurrencyVnd(revenueVnd)}
+                {formatCurrencyVnd(totalRevenue)}
               </span>
             </div>
             <div className="min-w-0">
@@ -103,7 +109,7 @@ export function RevenueTimeline({
                 Giá vốn ước tính
               </span>
               <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate block">
-                {formatCurrencyVnd(supplierCostVnd, 'Chưa rõ')}
+                {formatCurrencyVnd(totalCost, 'Chưa rõ')}
               </span>
             </div>
             <div className="min-w-0">
@@ -111,14 +117,17 @@ export function RevenueTimeline({
                 <span className="text-[11px] text-emerald-800 dark:text-emerald-400 block truncate">
                   Lãi gộp
                 </span>
-                {grossProfitVnd !== null && grossProfitVnd !== undefined && revenueVnd > 0 && (
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-                    {Math.round((grossProfitVnd / revenueVnd) * 100)}%
-                  </span>
-                )}
+                {totalProfit !== null &&
+                  totalProfit !== undefined &&
+                  totalRevenue !== undefined &&
+                  totalRevenue > 0 && (
+                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
+                      {Math.round((totalProfit / totalRevenue) * 100)}%
+                    </span>
+                  )}
               </div>
               <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums truncate block">
-                {formatCurrencyVnd(grossProfitVnd, 'Chưa rõ')}
+                {formatCurrencyVnd(totalProfit, 'Chưa rõ')}
               </span>
             </div>
           </div>

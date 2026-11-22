@@ -1,5 +1,7 @@
 'use client';
 
+import { CartSkeleton } from './checkout-skeletons';
+
 import React, { useEffect, useState, useTransition, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -109,76 +111,8 @@ export function CartView() {
     }
   };
 
-  // Strictly flat loading skeleton matching layout
   if (!isLoaded || isSessionLoading) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:py-12 sm:px-6 space-y-6 font-sans">
-        {/* Header Skeleton */}
-        <div className="border-b border-slate-200/80 pb-5 space-y-3">
-          <div className="h-4 w-32 rounded bg-slate-200 animate-pulse" />
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
-            <div className="space-y-2">
-              <div className="h-8 w-60 rounded-lg bg-slate-200 animate-pulse" />
-              <div className="h-4 w-44 rounded bg-slate-200 animate-pulse" />
-            </div>
-            <div className="h-8 w-36 rounded-xl bg-slate-100 animate-pulse self-start sm:self-auto" />
-          </div>
-        </div>
-
-        {/* Grid Skeleton */}
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-start">
-          <div className="lg:col-span-8 space-y-6">
-            <div className="divide-y divide-slate-200/80 animate-pulse">
-              {[1, 2].map((i) => (
-                <div key={i} className="py-5 first:pt-0 last:pb-0 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-start gap-3.5 flex-1 min-w-0">
-                      <div className="h-10 w-10 rounded-xl bg-slate-200 shrink-0" />
-                      <div className="space-y-2 flex-1 min-w-0">
-                        <div className="h-3.5 w-20 rounded bg-slate-200" />
-                        <div className="h-5 w-48 sm:w-72 rounded bg-slate-200" />
-                        <div className="h-3.5 w-32 rounded bg-slate-200" />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-4 self-end sm:self-center shrink-0">
-                      <div className="h-9 w-24 rounded-xl bg-slate-100" />
-                      <div className="h-6 w-24 rounded bg-slate-200" />
-                      <div className="h-8 w-8 rounded-lg bg-slate-100" />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="lg:col-span-4 space-y-5 lg:border-l lg:border-slate-200/80 lg:pl-8 animate-pulse">
-            <div className="border-b border-slate-200/80 pb-3">
-              <div className="h-5 w-36 rounded bg-slate-200" />
-            </div>
-            <div className="space-y-3 pt-1">
-              <div className="flex justify-between">
-                <div className="h-4 w-28 rounded bg-slate-200" />
-                <div className="h-4 w-10 rounded bg-slate-200" />
-              </div>
-              <div className="flex justify-between">
-                <div className="h-4 w-24 rounded bg-slate-200" />
-                <div className="h-4 w-10 rounded bg-slate-200" />
-              </div>
-              <div className="flex justify-between">
-                <div className="h-4 w-32 rounded bg-slate-200" />
-                <div className="h-4 w-20 rounded bg-slate-200" />
-              </div>
-              <div className="pt-3 border-t border-slate-200/80 flex justify-between items-baseline">
-                <div className="h-5 w-36 rounded bg-slate-200" />
-                <div className="h-7 w-28 rounded bg-slate-200" />
-              </div>
-              <div className="h-11 rounded-xl bg-slate-200 w-full mt-4" />
-              <div className="h-10 rounded-xl bg-slate-100 w-full" />
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+    return <CartSkeleton />;
   }
 
   // Empty cart view
@@ -201,7 +135,7 @@ export function CartView() {
           <div className="pt-2">
             <Link
               href="/products"
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition active:scale-95"
+              className="control inline-flex w-full items-center justify-center gap-2 bg-brand-500 px-6 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition"
             >
               <Package className="h-4 w-4" />
               <span>Khám phá sản phẩm ngay</span>
@@ -250,14 +184,14 @@ export function CartView() {
                   clearCart();
                   setShowClearConfirm(false);
                 }}
-                className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 transition"
+                className="control-compact bg-rose-600 px-2.5 text-xs font-semibold text-white hover:bg-rose-700 transition justify-center"
               >
                 Xóa
               </button>
               <button
                 type="button"
                 onClick={() => setShowClearConfirm(false)}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+                className="control-compact border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition justify-center"
               >
                 Hủy
               </button>
@@ -266,7 +200,7 @@ export function CartView() {
             <button
               type="button"
               onClick={() => setShowClearConfirm(true)}
-              className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-slate-200/80 px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition"
+              className="control inline-flex items-center gap-1.5 self-start sm:self-auto border border-slate-200/80 px-3 text-xs font-semibold text-slate-500 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Xóa toàn bộ giỏ hàng</span>
@@ -369,17 +303,17 @@ export function CartView() {
                     </div>
 
                     {/* Right: Quantity Stepper, Line Total, Actions */}
-                    <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
+                    <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
                       {/* Quantity Stepper with >=44px Touch Target */}
-                      <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50/70 p-0.5 shadow-2xs">
+                      <div className="flex shrink-0 items-center rounded-[var(--control-radius)] bg-slate-50/70 ring-1 ring-inset ring-slate-200 shadow-2xs">
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.productId, item.quantity - 1)}
                           disabled={item.quantity <= 1}
-                          className="flex h-8 w-8 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500"
+                          className="control-icon-compact flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500"
                           aria-label="Giảm số lượng"
                         >
-                          <Minus className="h-3 w-3" />
+                          <Minus className="h-4 w-4" />
                         </button>
                         <span className="w-8 text-center text-xs font-bold text-slate-800 tabular-nums">
                           {item.quantity}
@@ -391,16 +325,16 @@ export function CartView() {
                             item.quantity >= 100 ||
                             (typeof maxStock === 'number' && item.quantity >= maxStock)
                           }
-                          className="flex h-8 w-8 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500"
+                          className="control-icon-compact flex items-center justify-center text-slate-600 hover:bg-white hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand-500"
                           aria-label="Tăng số lượng"
                         >
-                          <Plus className="h-3 w-3" />
+                          <Plus className="h-4 w-4" />
                         </button>
                       </div>
 
                       {/* Line Total */}
-                      <div className="text-right min-w-[90px]">
-                        <span className="block text-sm sm:text-base font-bold text-slate-900 tabular-nums">
+                      <div className="min-w-0 text-right sm:min-w-[90px]">
+                        <span className="block text-sm sm:text-base font-bold text-slate-900 tabular-nums [overflow-wrap:anywhere]">
                           {formatVnd(lineTotal)}
                         </span>
                       </div>
@@ -409,7 +343,7 @@ export function CartView() {
                       <button
                         type="button"
                         onClick={() => removeItem(item.productId)}
-                        className="flex h-8 w-8 min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                        className="control-icon-compact flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
                         aria-label="Xóa sản phẩm"
                         title="Xóa khỏi giỏ hàng"
                       >
@@ -429,13 +363,13 @@ export function CartView() {
                         <button
                           type="button"
                           onClick={() => handleCheckoutSingle(item.productId)}
-                          className="text-xs text-slate-500 hover:text-slate-800 underline px-1 py-1"
+                          className="control-text text-xs text-slate-500 hover:text-slate-800 underline px-1 justify-center"
                         >
                           Tạo đơn mới
                         </button>
                         <Link
                           href={`/checkout/${checkoutDraft.paymentToken}`}
-                          className="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white px-3.5 py-2 text-xs font-semibold shadow-2xs transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                          className="control inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white px-3.5 text-xs font-semibold shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                         >
                           <QrCode className="h-3.5 w-3.5" />
                           <span>Xem đơn đang chờ thanh toán</span>
@@ -450,7 +384,7 @@ export function CartView() {
                         onClick={() => handleCheckoutSingle(item.productId)}
                         disabled={maxStock === 0 || checkingItemId !== null}
                         aria-busy={checkingItemId === item.productId}
-                        className="w-full sm:w-auto inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 py-2 text-xs font-semibold shadow-2xs transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        className="control w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 text-xs font-semibold shadow-2xs transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         {maxStock === 0 ? (
                           <span>Tạm hết hàng</span>
@@ -597,7 +531,7 @@ export function CartView() {
                 <button
                   type="button"
                   onClick={() => void loadQuote(items, { csrfToken: session?.csrfToken })}
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-900 underline hover:no-underline"
+                  className="control-text mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-900 underline hover:no-underline"
                 >
                   <RefreshCw className="h-3 w-3" />
                   Thử lại
@@ -611,7 +545,7 @@ export function CartView() {
                 <div className="space-y-2">
                   <Link
                     href={`/login?returnUrl=${encodeURIComponent('/cart')}`}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition active:scale-95"
+                    className="control-large inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition"
                   >
                     <LogIn className="h-4 w-4" />
                     <span>Đăng nhập để thanh toán</span>
@@ -650,7 +584,7 @@ export function CartView() {
                     checkingItemId !== null
                   }
                   aria-busy={isQuoting || checkingItemId !== null}
-                  className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  className="control-large inline-flex w-full items-center justify-center gap-2 bg-brand-500 px-6 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   {isQuoting || checkingItemId !== null ? (
                     <>
@@ -670,7 +604,7 @@ export function CartView() {
 
               <Link
                 href="/products"
-                className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
+                className="control-large inline-flex w-full items-center justify-center gap-1.5 border border-slate-200/80 bg-white px-4 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition"
               >
                 <span>Tiếp tục mua sắm</span>
               </Link>

@@ -76,7 +76,7 @@ export function CustomerWalletAdminTabs({
               role="tab"
               aria-selected={isActive}
               onClick={() => onTabChange(tab.key)}
-              className={`min-h-[44px] whitespace-nowrap px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-semibold transition flex items-center gap-2 rounded-t-xl border-b-2 ${
+              className={`control-tab whitespace-nowrap px-3.5 sm:px-4 text-xs sm:text-sm font-semibold transition flex items-center gap-2 border-b-2 ${
                 isActive
                   ? 'border-brand-500 text-brand-700 dark:text-brand-300 bg-brand-50/50 dark:bg-brand-950/20'
                   : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/60 dark:hover:bg-slate-900/40'

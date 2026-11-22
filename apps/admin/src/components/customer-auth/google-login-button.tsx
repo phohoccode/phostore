@@ -97,7 +97,7 @@ export function GoogleLoginButton({
         type="button"
         onClick={handleGoogleClick}
         disabled={isLoading}
-        className="group relative flex min-h-[44px] w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200/90 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+        className="control group relative flex w-full items-center justify-center gap-2.5 border border-slate-200/90 bg-white px-4 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
         aria-label={label}
       >
         {isLoading ? (

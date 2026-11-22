@@ -186,7 +186,7 @@ export function AdminSidebar({
             type="button"
             onClick={onClose}
             aria-label="Đóng thanh điều hướng"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden"
+            className="control-icon text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 lg:hidden justify-center"
           >
             <X className="w-5 h-5" />
           </button>
@@ -206,7 +206,7 @@ export function AdminSidebar({
                 prefetch={false}
                 onClick={onClose}
                 aria-current={item.active ? 'page' : undefined}
-                className={`flex min-h-10 items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors ${
+                className={`control flex items-center justify-between px-3 text-xs font-medium transition-colors ${
                   item.active
                     ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-900 dark:text-brand-200 font-semibold border border-brand-200/60 dark:border-brand-800/60 shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 border border-transparent hover:border-slate-200 dark:hover:border-slate-700'
@@ -233,21 +233,6 @@ export function AdminSidebar({
             );
           })}
         </nav>
-
-        {/* Sidebar Footer */}
-        <div className="p-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="px-3 py-2 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs">
-            <span className="text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1.5">
-              <span
-                className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
-                aria-hidden="true"
-              />
-              <Bot className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
-              PhoStore Bot
-            </span>
-            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">v1.0</span>
-          </div>
-        </div>
       </aside>
     </>
   );

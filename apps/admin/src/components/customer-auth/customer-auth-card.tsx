@@ -23,7 +23,7 @@ export function CustomerAuthCard({
       <div className="mb-6 text-center">
         <Link
           href="/"
-          className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl shadow-md shadow-brand-500/25 transition hover:scale-105 active:scale-95"
+          className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl shadow-md shadow-brand-500/25 transition tap-feedback"
         >
           <Image
             src="/icons/icon-192x192.png"

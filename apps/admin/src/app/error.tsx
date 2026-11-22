@@ -9,7 +9,7 @@ export default function CustomerError({ reset }: { reset: () => void }) {
         <button
           type="button"
           onClick={reset}
-          className="mt-6 rounded-lg bg-slate-900 px-5 py-3 text-white"
+          className="control mt-6 bg-slate-900 px-5 text-white justify-center"
         >
           Thử lại
         </button>

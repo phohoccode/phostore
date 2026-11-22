@@ -83,7 +83,7 @@ export function WalletBalanceCard({
             disabled={isRefreshing}
             aria-label="Làm mới số dư"
             title="Làm mới số dư"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 active:scale-95 transition disabled:opacity-50"
+            className="control-icon inline-flex items-center justify-center border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition disabled:opacity-50"
           >
             <RefreshCw
               className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-brand-600' : ''}`}
@@ -93,7 +93,7 @@ export function WalletBalanceCard({
           <button
             type="button"
             onClick={onOpenTopup}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-2xs active:scale-95 transition"
+            className="control inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 px-5 text-xs sm:text-sm font-semibold text-white shadow-2xs transition"
           >
             <PlusCircle className="h-4 w-4 shrink-0" />
             <span>Nạp thêm tiền</span>
@@ -107,7 +107,7 @@ export function WalletBalanceCard({
           <button
             type="button"
             onClick={onRefresh}
-            className="font-bold underline ml-2 hover:text-rose-900"
+            className="control-text font-bold underline ml-2 hover:text-rose-900 justify-center"
           >
             Thử lại
           </button>

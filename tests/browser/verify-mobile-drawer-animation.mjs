@@ -37,10 +37,7 @@ async function run() {
     await expect(drawer).toHaveClass(/grid-rows-\[1fr\]/);
     await expect(drawer).toHaveClass(/opacity-100/);
 
-    // Verify body scroll is locked
-    const overflowStyle = await page.evaluate(() => document.body.style.overflow);
-    console.log('Body overflow style when drawer open:', overflowStyle);
-    expect(overflowStyle).toBe('hidden');
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden');
 
     // Wait for smooth cubic-bezier animation to settle
     await page.waitForTimeout(350);
@@ -65,15 +62,20 @@ async function run() {
     await expect(drawer).toHaveClass(/opacity-0/);
 
     // Verify body scroll is restored
-    const restoredOverflow = await page.evaluate(() => document.body.style.overflow);
-    console.log('Body overflow style after close:', restoredOverflow);
-    expect(restoredOverflow).toBe('');
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.overflow)).toBe('');
 
-    console.log('4. Re-opening drawer and testing Escape key close...');
+    console.log('4. Re-opening the drawer after scrolling and testing Escape...');
+    await page.goto(origin);
+    await page.evaluate(() => window.scrollTo(0, 280));
+    const scrollPosition = await page.evaluate(() => window.scrollY);
+    expect(scrollPosition).toBeGreaterThan(0);
     await toggleBtn.click();
     await expect(drawer).toHaveClass(/grid-rows-\[1fr\]/);
+    await expect(drawer.getByRole('link', { name: 'Trang chủ' })).toBeInViewport({ ratio: 1 });
+    await expect(toggleBtn).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveClass(/grid-rows-\[0fr\]/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollPosition);
 
     console.log('ALL DRAWER ANIMATION TESTS PASSED SUCCESSFULLY!');
   } finally {

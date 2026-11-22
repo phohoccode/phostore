@@ -2,57 +2,51 @@
 
 import { useEffect } from 'react';
 
-/**
- * Reference-counted window scroll locking for modals, dialogs, and drawers.
- * Locks both document.documentElement and document.body so the viewport
- * scrollbar is completely hidden and background scrolling is disabled,
- * while handling nested overlays gracefully.
- */
+const scrollLocks = new WeakMap<HTMLElement, { count: number; previousOverflow: string }>();
 
-let lockCount = 0;
-let previousBodyOverflow = '';
-let previousDocumentOverflow = '';
+function lockElementScroll(element: HTMLElement): void {
+  const lock = scrollLocks.get(element);
+  if (lock) {
+    lock.count++;
+  } else {
+    scrollLocks.set(element, { count: 1, previousOverflow: element.style.overflow });
+    element.style.overflow = 'hidden';
+  }
+}
 
-export function lockBodyScroll(): () => void {
+function unlockElementScroll(element: HTMLElement): void {
+  const lock = scrollLocks.get(element);
+  if (lock && --lock.count === 0) {
+    element.style.overflow = lock.previousOverflow;
+    scrollLocks.delete(element);
+  }
+}
+
+export function lockBodyScroll({ viewportOnly = false } = {}): () => void {
   if (typeof document === 'undefined') {
     return () => {};
   }
 
-  if (lockCount === 0) {
-    previousBodyOverflow = document.body.style.overflow;
-    previousDocumentOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-  }
-
-  lockCount++;
+  const elements = viewportOnly
+    ? [document.documentElement]
+    : [document.documentElement, document.body];
+  elements.forEach(lockElementScroll);
 
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    unlockBodyScroll();
+    elements.forEach(unlockElementScroll);
   };
-}
-
-export function unlockBodyScroll(): void {
-  if (typeof document === 'undefined') return;
-
-  lockCount = Math.max(0, lockCount - 1);
-  if (lockCount === 0) {
-    document.body.style.overflow = previousBodyOverflow;
-    document.documentElement.style.overflow = previousDocumentOverflow;
-  }
 }
 
 /**
  * React hook to lock viewport scroll while `locked` is true.
- * Automatically restores scroll when `locked` becomes false or component unmounts.
+ * Viewport-only locking preserves sticky descendants of the body.
  */
-export function useScrollLock(locked: boolean): void {
+export function useScrollLock(locked: boolean, { viewportOnly = false } = {}): void {
   useEffect(() => {
     if (!locked) return;
-    const unlock = lockBodyScroll();
-    return unlock;
-  }, [locked]);
+    return lockBodyScroll({ viewportOnly });
+  }, [locked, viewportOnly]);
 }

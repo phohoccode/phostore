@@ -95,7 +95,7 @@ export function Sha256EvidenceInput({
             onChange(e.target.value);
           }}
           placeholder="Chọn file bên dưới để tự điền hoặc dán chuỗi 64 ký tự hex"
-          className="block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 font-mono text-xs font-normal text-slate-900 dark:text-slate-100 focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+          className="form-field block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 font-mono text-xs font-normal text-slate-900 dark:text-slate-100"
         />
       </label>
       <div className="flex items-center justify-between text-[10px]">
@@ -123,7 +123,7 @@ export function Sha256EvidenceInput({
             type="button"
             disabled={disabled || isHashing}
             onClick={() => fileInputRef.current?.click()}
-            className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="control-compact px-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
             <span>Chọn ảnh / PDF tính SHA-256</span>
@@ -132,7 +132,7 @@ export function Sha256EvidenceInput({
             type="button"
             disabled={disabled || isHashing}
             onClick={() => void handleGenerateFromText()}
-            className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="control-compact px-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
           >
             <Hash className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
             <span>Tạo từ nội dung đã nhập</span>

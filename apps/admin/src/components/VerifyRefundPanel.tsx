@@ -50,7 +50,7 @@ export function VerifyRefundPanel(props: VerifyRefundPanelProps) {
           type="button"
           disabled={actionLoading !== null}
           onClick={closePanel}
-          className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
+          className="control px-3.5 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 justify-center"
         >
           Hủy
         </button>
@@ -58,7 +58,7 @@ export function VerifyRefundPanel(props: VerifyRefundPanelProps) {
           type="submit"
           disabled={actionLoading !== null}
           onClick={handleVerifyRefundSubmit}
-          className="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          className="control px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
         >
           {actionLoading === 'REFUNDED' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
           <span>Xác minh ngay</span>

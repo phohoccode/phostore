@@ -206,7 +206,7 @@ export default function SettingsPage() {
       aria-label={label}
       onClick={onChange}
       disabled={disabled}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         checked ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
       }`}
     >
@@ -292,7 +292,7 @@ export default function SettingsPage() {
           }
           onClick={() => void toggleSupplierSales(supplierId)}
           disabled={disabled}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
             status?.enabled ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
           }`}
         >
@@ -332,7 +332,7 @@ export default function SettingsPage() {
                   void refreshBadges({ force: true });
                 }}
                 disabled={isLoading}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-xs disabled:opacity-50"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-xs disabled:opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isLoading ? 'animate-spin' : ''}`}
@@ -348,7 +348,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('system')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors -mb-px ${
+            className={`control-tab inline-flex items-center gap-2 px-4 text-xs font-semibold border-b-2 transition-colors -mb-px ${
               activeTab === 'system'
                 ? 'border-brand-500 text-brand-700 dark:text-brand-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -361,7 +361,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setActiveTab('bot-content')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors -mb-px ${
+            className={`control-tab inline-flex items-center gap-2 px-4 text-xs font-semibold border-b-2 transition-colors -mb-px ${
               activeTab === 'bot-content'
                 ? 'border-brand-500 text-brand-700 dark:text-brand-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -390,24 +390,6 @@ export default function SettingsPage() {
             {/* Saved operational settings and their application scope */}
             {!isLoading && !error && flags && (
               <div className="space-y-5">
-                {/* Notice */}
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-3">
-                  <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" />
-                  <div className="space-y-0.5">
-                    <p className="font-semibold text-slate-800 dark:text-slate-200">
-                      Cấu hình đã lưu
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Các công tắc thể hiện thiết lập đã lưu, không xác nhận trạng thái dịch vụ đang
-                      chạy. Nếu chưa từng chỉnh, hệ thống dùng thiết lập mặc định.
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                      Thanh toán áp dụng sau khi khởi động lại API và Bot; nhập hàng cần khởi động
-                      lại API, Bot và Worker. Phạm vi và thời điểm áp dụng được ghi ở từng mục.
-                    </p>
-                  </div>
-                </div>
-
                 {/* Core Feature Flags Grid */}
                 <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
                   {/* Sales Maintenance */}
@@ -573,7 +555,7 @@ export default function SettingsPage() {
                         })
                       }
                       disabled={isSaving}
-                      className="h-9 font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 focus:bg-white dark:focus:bg-slate-800 focus:border-brand-500 focus:outline-hidden focus:ring-2 focus:ring-brand-500/20 transition-all cursor-pointer disabled:opacity-50"
+                      className="form-field font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-3 transition-all cursor-pointer disabled:opacity-50"
                     >
                       <option value={0}>Tắt tự động SumiStore</option>
                       <option value={300}>Mỗi 5 phút</option>
