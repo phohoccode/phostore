@@ -238,6 +238,77 @@ export class FulfillmentRepository {
     );
   }
 
+  async reviewBatch(
+    c: PoolClient,
+    rows: readonly { orderId: string; purchaseId: string | null; reason: string }[],
+  ) {
+    if (!rows.length) return;
+    const payload = JSON.stringify(
+      rows.map((row) => ({
+        order_id: row.orderId,
+        purchase_id: row.purchaseId,
+        reason: row.reason,
+      })),
+    );
+    await c.query(
+      `WITH input AS (
+         SELECT * FROM jsonb_to_recordset($1::jsonb)
+           AS x(order_id uuid,purchase_id uuid,reason text)
+       )
+       INSERT INTO reconciliation_cases(order_id,supplier_purchase_id,reason_code,evidence_hash)
+       SELECT order_id,purchase_id,reason,encode(digest(order_id::text||':'||reason,'sha256'),'hex')
+       FROM input
+       ON CONFLICT(order_id) DO UPDATE SET supplier_purchase_id=EXCLUDED.supplier_purchase_id,
+         reason_code=EXCLUDED.reason_code,status='OPEN',updated_at=now()`,
+      [payload],
+    );
+    await c.query(
+      `WITH input AS (
+         SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(order_id uuid,reason text)
+       )
+       INSERT INTO recovery_notifications(order_id,reason_code)
+       SELECT input.order_id,input.reason FROM input
+       JOIN orders ON orders.id=input.order_id
+       WHERE orders.payment_state='PAID' AND orders.fulfillment_state<>'DELIVERED'
+       ON CONFLICT(order_id,event) DO NOTHING`,
+      [payload],
+    );
+  }
+
+  async auditBatch(
+    c: PoolClient,
+    rows: readonly {
+      orderId: string;
+      purchaseId: string | null;
+      kind: string;
+      previous: string | null;
+      next: string | null;
+      reason?: string | null;
+    }[],
+  ) {
+    if (!rows.length) return;
+    await c.query(
+      `WITH input AS (
+         SELECT * FROM jsonb_to_recordset($1::jsonb)
+           AS x(order_id uuid,purchase_id uuid,kind text,previous_state text,next_state text,reason text)
+       )
+       INSERT INTO purchase_events(order_id,supplier_purchase_id,event_key,kind,previous_state,next_state,reason_code)
+       SELECT order_id,purchase_id,gen_random_uuid(),kind,previous_state,next_state,reason FROM input`,
+      [
+        JSON.stringify(
+          rows.map((row) => ({
+            order_id: row.orderId,
+            purchase_id: row.purchaseId,
+            kind: row.kind,
+            previous_state: row.previous,
+            next_state: row.next,
+            reason: row.reason ?? null,
+          })),
+        ),
+      ],
+    );
+  }
+
   async locked(c: PoolClient, claim: Claim) {
     const j = (
       await c.query(

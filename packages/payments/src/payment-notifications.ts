@@ -51,31 +51,34 @@ export async function notifications(
   send: (userId: string, view: PaymentView) => Promise<void>,
 ) {
   // One consumer at a time; ambiguous send crash may repeat an informational notification, never a purchase.
-  const ids = (
-    await repo.pool.query(
-      "SELECT n.id FROM payment_notifications n JOIN payment_intents i ON i.id=n.intent_id JOIN orders o ON o.id=i.order_id WHERE n.sent_at IS NULL AND i.sales_channel='TELEGRAM_QR' AND i.mode=$1 AND ($2::boolean=false OR o.owner_telegram_snapshot=ANY($3::text[])) ORDER BY n.created_at LIMIT 50",
-      [repo.mode(), repo.mode() === 'TEST' || repo.options.botTestMode, repo.options.testUserIds],
-    )
-  ).rows;
-  for (const item of ids)
-    await repo.tx(async (c) => {
-      const n = (
-        await c.query(
-          'SELECT * FROM payment_notifications WHERE id=$1 AND sent_at IS NULL FOR UPDATE SKIP LOCKED',
-          [item.id],
-        )
-      ).rows[0];
-      if (!n) return;
-      const r = (await c.query(`${select} WHERE i.id=$1`, [n.intent_id])).rows[0]!;
-      if (n.status !== r.status) {
-        await c.query('UPDATE payment_notifications SET sent_at=now() WHERE id=$1', [n.id]);
-        return;
+  await repo.tx(async (c) => {
+    const rows = (
+      await c.query(
+        `${select.replace(
+          'SELECT i.*',
+          'SELECT n.id AS notification_id,n.status AS notification_status,i.*',
+        )} JOIN payment_notifications n ON n.intent_id=i.id
+         WHERE n.sent_at IS NULL AND i.sales_channel='TELEGRAM_QR' AND i.mode=$1
+           AND ($2::boolean=false OR o.owner_telegram_snapshot=ANY($3::text[]))
+         ORDER BY n.created_at LIMIT 50 FOR UPDATE OF n SKIP LOCKED`,
+        [repo.mode(), repo.mode() === 'TEST' || repo.options.botTestMode, repo.options.testUserIds],
+      )
+    ).rows;
+    for (const row of rows) {
+      const notificationId = String(row.notification_id);
+      const notificationStatus = String(row.notification_status);
+      if (notificationStatus !== String(row.status)) {
+        await c.query('UPDATE payment_notifications SET sent_at=now() WHERE id=$1', [
+          notificationId,
+        ]);
+        continue;
       }
-      if (!/^[0-9]{1,16}$/.test(String(r.owner_telegram_snapshot))) return;
-      await send(String(r.owner_telegram_snapshot), {
-        ...repo.view(r),
-        status: n.status as PaymentStatus,
+      if (!/^[0-9]{1,16}$/.test(String(row.owner_telegram_snapshot))) continue;
+      await send(String(row.owner_telegram_snapshot), {
+        ...repo.view(row),
+        status: notificationStatus as PaymentStatus,
       });
-      await c.query('UPDATE payment_notifications SET sent_at=now() WHERE id=$1', [n.id]);
-    });
+      await c.query('UPDATE payment_notifications SET sent_at=now() WHERE id=$1', [notificationId]);
+    }
+  });
 }

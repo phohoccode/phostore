@@ -73,6 +73,14 @@ export class CatalogAdminRead {
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
     const q = parsed.data;
     if (q.supplierId) await this.suppliers.requireKnownSupplier(q.supplierId);
+    if (q.ids?.length) {
+      const rows = await this.pool.query(
+        `${catalogProductSelect} WHERE s.id=ANY($1::uuid[]) ORDER BY s.sort_order,s.id`,
+        [q.ids],
+      );
+      const items = rows.rows.map((row) => catalogProductDto(row, this.policy));
+      return { items, page: 1, limit: items.length, total: items.length };
+    }
     // Fetch bounded catalog rows for exact derived-status filtering; SQL still restricts search/category.
     const where = `WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3)`;
     const paged = q.status === undefined && q.sort === 'default';

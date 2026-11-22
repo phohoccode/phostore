@@ -28,6 +28,10 @@ export const listQuerySchema = z
       .enum(['default', 'price_desc', 'price_asc', 'profit_desc', 'stock_desc'])
       .default('default'),
     supplierId: z.string().regex(SUPPLIER_ID_PATTERN).optional(),
+    ids: z.preprocess(
+      (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
+      z.array(z.string().uuid()).max(50).optional(),
+    ),
   })
   .strict();
 export const supplierFilterSchema = z

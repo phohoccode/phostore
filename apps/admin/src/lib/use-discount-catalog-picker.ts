@@ -49,15 +49,14 @@ export function useDiscountCatalogPicker(options: {
 
         const visibleIds = new Set(result.items.map((item) => item.id));
         const missingSelectedIds = selectedIds.filter((id) => !visibleIds.has(id)).slice(0, 50);
-        const selectedProducts = await Promise.all(
-          missingSelectedIds.map(async (id) => {
-            try {
-              return await dataProvider.getCatalogProduct(id, { signal: controller.signal });
-            } catch {
-              return null;
-            }
-          }),
-        );
+        const selectedProducts = missingSelectedIds.length
+          ? (
+              await dataProvider.getCatalogProducts(
+                { ids: missingSelectedIds, limit: missingSelectedIds.length },
+                { signal: controller.signal },
+              )
+            ).items
+          : [];
         if (!active) return;
 
         setProducts(

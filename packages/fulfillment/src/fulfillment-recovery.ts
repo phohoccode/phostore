@@ -274,17 +274,14 @@ export async function reconcilePurchaseEvidence(
         reconciled: !dryRun,
       };
       if (dryRun) return summary;
-      for (const fingerprint of fingerprints) {
-        if (
-          !(
-            await c.query(
-              'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING order_id',
-              [fingerprint, row.order_id],
-            )
-          ).rowCount
-        )
-          throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
-      }
+      const inserted = await c.query(
+        `INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id)
+         SELECT fingerprint,$2 FROM unnest($1::text[]) AS x(fingerprint)
+         ON CONFLICT DO NOTHING RETURNING fingerprint`,
+        [fingerprints, row.order_id],
+      );
+      if (inserted.rowCount !== fingerprints.length)
+        throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
       const sealed = encryptUtf8(
         JSON.stringify(result.items),
         repo.options.keyring[repo.options.currentKeyVersion]!,
@@ -305,11 +302,15 @@ export async function reconcilePurchaseEvidence(
           ],
         )
       ).rows[0]!;
-      for (let index = 0; index < parts.length; index++)
-        await c.query(
-          'INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no,part_kind) VALUES($1,$2,$3)',
-          [fulfillment.id, index + 1, parts[index]!.kind ?? 'LEGACY'],
-        );
+      await c.query(
+        `INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no,part_kind)
+         SELECT $1,part_no,part_kind FROM unnest($2::integer[],$3::text[]) AS x(part_no,part_kind)`,
+        [
+          fulfillment.id,
+          parts.map((_, index) => index + 1),
+          parts.map((part) => part.kind ?? 'LEGACY'),
+        ],
+      );
       await c.query(
         "INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES('DELIVERY',$1,$2,jsonb_build_object('phase',$3::text)) ON CONFLICT DO NOTHING",
         [row.order_id, `delivery:${row.order_id}`, repo.phase],
@@ -354,32 +355,40 @@ export async function recover(repo: FulfillmentRepository) {
   return repo.tx(async (c) => {
     const rows = (
       await c.query(
-        "SELECT * FROM worker_jobs WHERE payload->>'phase'=$1 AND state='RUNNING' AND lease_expires_at<=now() FOR UPDATE SKIP LOCKED LIMIT 100",
+        "SELECT j.*,p.id AS supplier_purchase_id FROM worker_jobs j LEFT JOIN supplier_purchases p ON p.order_id=j.aggregate_id WHERE j.payload->>'phase'=$1 AND j.state='RUNNING' AND j.lease_expires_at<=now() FOR UPDATE OF j,p SKIP LOCKED LIMIT 100",
         [repo.phase],
       )
     ).rows;
+    const reviews: { orderId: string; purchaseId: string | null; reason: string }[] = [];
+    const audits: {
+      orderId: string;
+      purchaseId: string | null;
+      kind: string;
+      previous: string | null;
+      next: string | null;
+      reason: string;
+    }[] = [];
     for (const j of rows) {
-      const p = (
-        await c.query('SELECT * FROM supplier_purchases WHERE order_id=$1 FOR UPDATE', [
-          j.aggregate_id,
-        ])
-      ).rows[0];
-      if (!p) {
+      const purchaseId = j.supplier_purchase_id ? String(j.supplier_purchase_id) : null;
+      if (!purchaseId) {
         if (repo.options.mode === 'LIVE') {
           await c.query(
             "UPDATE worker_jobs SET state='RECONCILING',locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code='PURCHASE_CLAIM_LOST' WHERE id=$1",
             [j.id],
           );
-          await repo.review(c, j.aggregate_id, null, 'PURCHASE_CLAIM_LOST');
-          await repo.audit(
-            c,
-            j.aggregate_id,
-            null,
-            'LEASE_RECOVERY',
-            null,
-            'RECONCILING',
-            'PURCHASE_CLAIM_LOST',
-          );
+          reviews.push({
+            orderId: String(j.aggregate_id),
+            purchaseId: null,
+            reason: 'PURCHASE_CLAIM_LOST',
+          });
+          audits.push({
+            orderId: String(j.aggregate_id),
+            purchaseId: null,
+            kind: 'LEASE_RECOVERY',
+            previous: null,
+            next: 'RECONCILING',
+            reason: 'PURCHASE_CLAIM_LOST',
+          });
         }
         continue;
       }
@@ -388,7 +397,7 @@ export async function recover(repo: FulfillmentRepository) {
       if (purchase) {
         await c.query(
           "UPDATE supplier_purchases SET state='RECONCILING',last_error_code=$2,lease_token=NULL,lease_expires_at=NULL WHERE id=$1 AND state='PURCHASING'",
-          [p.id, reason],
+          [purchaseId, reason],
         );
         await c.query(
           "UPDATE orders SET purchase_state='RECONCILING' WHERE id=$1 AND purchase_state='PURCHASING'",
@@ -396,7 +405,7 @@ export async function recover(repo: FulfillmentRepository) {
         );
         await c.query(
           "UPDATE purchase_attempts SET outcome='UNKNOWN',normalized_outcome='AMBIGUOUS',finished_at=now() WHERE supplier_purchase_id=$1 AND outcome='STARTED'",
-          [p.id],
+          [purchaseId],
         );
       } else {
         if (repo.options.mode === 'LIVE')
@@ -421,17 +430,18 @@ export async function recover(repo: FulfillmentRepository) {
         "UPDATE worker_jobs SET state='RECONCILING',locked_by=NULL,lease_token=NULL,lease_expires_at=NULL,last_error_code=$2 WHERE id=$1",
         [j.id, reason],
       );
-      await repo.review(c, j.aggregate_id, p.id, reason);
-      await repo.audit(
-        c,
-        j.aggregate_id,
-        p.id,
-        'LEASE_RECOVERY',
-        purchase ? 'PURCHASING' : 'DELIVERING',
-        purchase ? 'RECONCILING' : 'DELIVERY_UNCERTAIN',
+      reviews.push({ orderId: String(j.aggregate_id), purchaseId, reason });
+      audits.push({
+        orderId: String(j.aggregate_id),
+        purchaseId,
+        kind: 'LEASE_RECOVERY',
+        previous: purchase ? 'PURCHASING' : 'DELIVERING',
+        next: purchase ? 'RECONCILING' : 'DELIVERY_UNCERTAIN',
         reason,
-      );
+      });
     }
+    await repo.reviewBatch(c, [...new Map(reviews.map((row) => [row.orderId, row])).values()]);
+    await repo.auditBatch(c, audits);
     return rows.length;
   });
 }

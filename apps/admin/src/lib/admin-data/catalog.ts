@@ -97,6 +97,7 @@ export function createCatalogDataProvider(client: AdminQueryClient): CatalogData
       if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
       if (query?.sort && query.sort !== 'default') sp.set('sort', query.sort);
       if (query?.supplierId) sp.set('supplierId', query.supplierId);
+      if (query?.ids?.length) sp.set('ids', query.ids.join(','));
 
       const q = sp.toString() ? `?${sp.toString()}` : '';
       return client.request<CatalogProductPage>(`catalog/products${q}`, {

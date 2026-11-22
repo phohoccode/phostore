@@ -4,7 +4,7 @@ import type { DiscountQuote } from '@sumistore/contracts';
 import { CustomerRepository } from '@sumistore/customer';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
-  availableStock,
+  availableStockBatch,
   checkout,
   fingerprintSnapshot,
   validateCheckoutInputs,
@@ -74,12 +74,40 @@ export async function websiteQuote(
     await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
     const repository = new CustomerRepository(c, repo.options.customer);
     const lines = [] as WebsiteCartQuote['lines'];
+    const sortedProducts = [...deduped.keys()].sort();
+    const ownOrders = new Map<string, string>();
+    if (repo.mode() === 'LIVE') {
+      const pending = await c.query(
+        `SELECT DISTINCT ON (o.store_product_id,o.quantity) o.store_product_id,o.quantity,o.id
+         FROM orders o JOIN payment_intents i ON i.order_id=o.id
+         WHERE o.customer_id=$1 AND o.store_product_id=ANY($2::uuid[])
+           AND i.mode='LIVE' AND i.sales_channel='WEBSITE' AND i.superseded_by IS NULL
+           AND i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING','PAYMENT_REVIEW')
+           AND i.cancellation_state='NONE'
+         ORDER BY o.store_product_id,o.quantity,i.created_at DESC`,
+        [customerId, sortedProducts],
+      );
+      for (const row of pending.rows)
+        ownOrders.set(`${String(row.store_product_id)}:${Number(row.quantity)}`, String(row.id));
+    }
+    const snapshots = new Map<
+      string,
+      NonNullable<Awaited<ReturnType<CustomerRepository['checkoutSnapshot']>>>
+    >();
+    const stockInputs: {
+      key: string;
+      supplierProductId: string;
+      remoteStock: number;
+      ownOrderId: string | null;
+      supplierOfferId?: string;
+    }[] = [];
     // One MVCC snapshot covers every line and its stock holds.
     for (const [productId, quantity] of [...deduped.entries()].sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
       const snapshot = await repository.checkoutSnapshot(productId, false);
       if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE', 422);
+      snapshots.set(productId, snapshot);
       validateCheckoutInputs(repo, snapshot, quantity, lineInputs.get(productId));
       fundingLines.push({
         supplierId: snapshot.supplierId || 'sumistore',
@@ -89,57 +117,55 @@ export async function websiteQuote(
       sourceTerms.set(productId, fingerprintSnapshot(repo, snapshot));
       // A retry may need a fresh quote after the original response was lost.
       // Its own pending hold must not make the same checkout appear sold out.
-      const ownOrder =
-        repo.mode() === 'LIVE'
-          ? (
-              await c.query(
-                `SELECT o.id FROM orders o JOIN payment_intents i ON i.order_id=o.id
-           WHERE o.customer_id=$1 AND o.store_product_id=$2 AND o.quantity=$3
-           AND i.mode='LIVE' AND i.sales_channel='WEBSITE' AND i.superseded_by IS NULL
-           AND i.status IN ('CREATE_PENDING','CREATE_UNKNOWN','PENDING','PAYMENT_REVIEW')
-           AND i.cancellation_state='NONE' ORDER BY i.created_at DESC LIMIT 1`,
-                [customerId, productId, quantity],
-              )
-            ).rows[0]?.id
-          : null;
-      const stock =
-        repo.mode() === 'LIVE'
-          ? await availableStock(
-              repo,
-              c,
-              snapshot.supplierProductId,
-              snapshot.stockQty,
-              ownOrder ?? null,
-              snapshot.supplierOfferId,
-            )
-          : snapshot.stockQty;
-      if (quantity > stock) throw new PaymentError('QUANTITY_UNAVAILABLE', 422);
+      const ownOrder = ownOrders.get(`${productId}:${quantity}`) ?? null;
+      const stock = repo.mode() === 'LIVE' ? 0 : snapshot.stockQty;
+      if (repo.mode() === 'LIVE')
+        stockInputs.push({
+          key: productId,
+          supplierProductId: snapshot.supplierProductId,
+          remoteStock: snapshot.stockQty,
+          ownOrderId: ownOrder,
+          ...(snapshot.supplierOfferId ? { supplierOfferId: snapshot.supplierOfferId } : {}),
+        });
+      const available = repo.mode() === 'LIVE' ? undefined : stock;
+      if (available !== undefined && quantity > available)
+        throw new PaymentError('QUANTITY_UNAVAILABLE', 422);
       const lineTotal = BigInt(snapshot.unitPriceVnd) * BigInt(quantity);
       if (lineTotal > BigInt(Number.MAX_SAFE_INTEGER))
         throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
-      if (discountCode) {
-        const cost = BigInt(snapshot.costVnd) * BigInt(quantity);
-        if (cost > BigInt(Number.MAX_SAFE_INTEGER))
-          throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
-        discount = await checkDiscount(c, {
-          code: discountCode,
-          customerId,
-          productId,
-          subtotal: Number(lineTotal),
-          cost: Number(cost),
-          minMarginBps: repo.options.customer.minMarginBps ?? 1000,
-          now: repo.now(),
-          ownOrderId: ownOrder,
-        });
-      }
       lines.push({
         productId,
         title: snapshot.title,
         quantity,
         unitPriceVnd: snapshot.unitPriceVnd,
         lineTotalVnd: Number(lineTotal),
-        availableStock: stock,
+        availableStock: available ?? snapshot.stockQty,
         version: snapshot.version,
+      });
+    }
+    if (repo.mode() === 'LIVE') {
+      const available = await availableStockBatch(c, stockInputs);
+      for (const line of lines) {
+        const stock = available.get(line.productId) ?? 0;
+        if (line.quantity > stock) throw new PaymentError('QUANTITY_UNAVAILABLE', 422);
+        line.availableStock = stock;
+      }
+    }
+    if (discountCode) {
+      const line = lines[0]!;
+      const snapshot = snapshots.get(line.productId)!;
+      const cost = BigInt(snapshot.costVnd) * BigInt(line.quantity);
+      if (cost > BigInt(Number.MAX_SAFE_INTEGER))
+        throw new PaymentError('AMOUNT_OUT_OF_RANGE', 422);
+      discount = await checkDiscount(c, {
+        code: discountCode,
+        customerId,
+        productId: line.productId,
+        subtotal: line.lineTotalVnd,
+        cost: Number(cost),
+        minMarginBps: repo.options.customer.minMarginBps ?? 1000,
+        now: repo.now(),
+        ownOrderId: ownOrders.get(`${line.productId}:${line.quantity}`) ?? null,
       });
     }
     return lines;

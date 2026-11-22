@@ -11,6 +11,7 @@ export type CatalogProductQuery = {
   status?: CatalogProductDto['status'] | 'IN_STOCK' | 'UNPRICED' | 'ATTENTION';
   sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
   supplierId?: CatalogSupplierId;
+  ids?: string[];
 };
 
 export type CatalogProductPatch = {

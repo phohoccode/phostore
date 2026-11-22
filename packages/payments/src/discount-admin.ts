@@ -153,11 +153,14 @@ export class DiscountService {
           ).rows[0]!.id,
         );
       }
-      for (const scopeId of v.scopeIds)
+      if (v.scopeIds.length) {
+        const column = v.scope === 'PRODUCTS' ? 'product_id' : 'category_id';
         await c.query(
-          `INSERT INTO discount_code_scopes(code_id,${v.scope === 'PRODUCTS' ? 'product_id' : 'category_id'}) VALUES($1,$2)`,
-          [id, scopeId],
+          `INSERT INTO discount_code_scopes(code_id,${column})
+           SELECT $1,x FROM unnest($2::uuid[]) AS scope(x)`,
+          [id, v.scopeIds],
         );
+      }
       await this.audit(
         c,
         actor,

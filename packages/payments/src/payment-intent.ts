@@ -522,6 +522,67 @@ export async function availableStock(
   return Number(row?.available ?? 0);
 }
 
+
+export async function availableStockBatch(
+  c: Pick<Pool, 'query'>,
+  inputs: readonly {
+    key: string;
+    supplierProductId: string;
+    remoteStock: number;
+    ownOrderId: string | null;
+    supplierOfferId?: string;
+  }[],
+) {
+  const result = new Map<string, number>();
+  const offers = inputs.filter((input) => input.supplierOfferId);
+  const products = inputs.filter((input) => !input.supplierOfferId);
+  if (offers.length) {
+    const rows = await c.query(
+      `WITH input AS (
+         SELECT * FROM jsonb_to_recordset($1::jsonb)
+           AS x(key text,offer_id uuid,remote_stock integer,own_order_id uuid)
+       )
+       SELECT i.key,
+         GREATEST(0,i.remote_stock-COALESCE(sum(r.quantity)
+           FILTER(WHERE r.state='HELD' OR (r.state='CONSUMED' AND r.consumed_at>=o.last_synced_at)),0))::integer AS available
+       FROM input i JOIN supplier_offers o ON o.id=i.offer_id
+       LEFT JOIN checkout_stock_reservations r
+         ON r.supplier_offer_id=o.id AND r.order_id IS DISTINCT FROM i.own_order_id
+       GROUP BY i.key,i.remote_stock,o.last_synced_at`,
+      [JSON.stringify(offers.map((input) => ({
+        key: input.key,
+        offer_id: input.supplierOfferId,
+        remote_stock: input.remoteStock,
+        own_order_id: input.ownOrderId,
+      })))],
+    );
+    for (const row of rows.rows) result.set(String(row.key), Number(row.available ?? 0));
+  }
+  if (products.length) {
+    const rows = await c.query(
+      `WITH input AS (
+         SELECT * FROM jsonb_to_recordset($1::jsonb)
+           AS x(key text,supplier_product_id text,remote_stock integer,own_order_id uuid)
+       )
+       SELECT i.key,
+         GREATEST(0,LEAST(p.stock_qty,i.remote_stock)-COALESCE(sum(r.quantity)
+           FILTER(WHERE r.state='HELD' OR (r.state='CONSUMED' AND r.consumed_at>=p.synced_at)),0))::integer AS available
+       FROM input i JOIN supplier_products p ON p.supplier_product_id=i.supplier_product_id
+       LEFT JOIN checkout_stock_reservations r
+         ON r.supplier_product_id=p.id AND r.order_id IS DISTINCT FROM i.own_order_id
+       GROUP BY i.key,p.stock_qty,i.remote_stock,p.synced_at`,
+      [JSON.stringify(products.map((input) => ({
+        key: input.key,
+        supplier_product_id: input.supplierProductId,
+        remote_stock: input.remoteStock,
+        own_order_id: input.ownOrderId,
+      })))],
+    );
+    for (const row of rows.rows) result.set(String(row.key), Number(row.available ?? 0));
+  }
+  return result;
+}
+
 export function fingerprintSnapshot(
   repo: PaymentRepository,
   snapshot: NonNullable<Awaited<ReturnType<CustomerRepository['checkoutSnapshot']>>>,

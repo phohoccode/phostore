@@ -45,13 +45,15 @@ export async function settlePurchase(
       // Validate the final presentation before persisting or dispatching a secret.
       if (repo.options.mode === 'LIVE') {
         // Keyed fingerprints, not plaintext or dictionary-attackable hashes.
-        for (const fingerprint of repo.entitlementFingerprints(result.items)) {
-          const inserted = await c.query(
-            'INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING order_id',
-            [fingerprint, claim.orderId],
-          );
-          if (!inserted.rowCount) throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
-        }
+        const fingerprints = repo.entitlementFingerprints(result.items);
+        const inserted = await c.query(
+          `INSERT INTO fulfillment_entitlement_claims(fingerprint,order_id)
+           SELECT fingerprint,$2 FROM unnest($1::text[]) AS x(fingerprint)
+           ON CONFLICT DO NOTHING RETURNING fingerprint`,
+          [fingerprints, claim.orderId],
+        );
+        if (inserted.rowCount !== fingerprints.length)
+          throw new FulfillmentError('DUPLICATE_ENTITLEMENT');
       }
       const parts: DeliveryPart[] =
         repo.options.mode === 'LIVE'
@@ -78,11 +80,15 @@ export async function settlePurchase(
         )
       ).rows[0]!;
       if (repo.options.mode === 'LIVE') {
-        for (let index = 0; index < parts.length; index++)
-          await c.query(
-            'INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no,part_kind) VALUES($1,$2,$3)',
-            [fulfillment.id, index + 1, parts[index]!.kind ?? 'LEGACY'],
-          );
+        await c.query(
+          `INSERT INTO fulfillment_delivery_parts(fulfillment_id,part_no,part_kind)
+           SELECT $1,part_no,part_kind FROM unnest($2::integer[],$3::text[]) AS x(part_no,part_kind)`,
+          [
+            fulfillment.id,
+            parts.map((_, index) => index + 1),
+            parts.map((part) => part.kind ?? 'LEGACY'),
+          ],
+        );
       }
       await c.query(
         "INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES('DELIVERY',$1,$2,jsonb_build_object('phase',$3::text)) ON CONFLICT DO NOTHING",

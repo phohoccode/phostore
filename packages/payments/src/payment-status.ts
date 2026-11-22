@@ -13,17 +13,33 @@ export async function expireDue(repo: PaymentRepository) {
         [repo.now()],
       )
     ).rows;
-    for (const r of rows) {
-      await c.query("UPDATE payment_intents SET status='EXPIRED' WHERE id=$1", [r.id]);
+    if (rows.length) {
+      const ids = rows.map((row) => String(row.id));
+      const orderIds = rows.map((row) => String(row.order_id));
+      const paymentIds = rows.map((row) => String(row.payment_id));
+      const previousStatuses = rows.map((row) => String(row.status));
+      await c.query("UPDATE payment_intents SET status='EXPIRED' WHERE id=ANY($1::uuid[])", [ids]);
       await c.query(
-        "UPDATE orders SET payment_state='PAYMENT_EXPIRED' WHERE id=$1 AND payment_state='PENDING_PAYMENT'",
-        [r.order_id],
+        "UPDATE orders SET payment_state='PAYMENT_EXPIRED' WHERE id=ANY($1::uuid[]) AND payment_state='PENDING_PAYMENT'",
+        [orderIds],
       );
-      await c.query("UPDATE payments SET status='EXPIRED' WHERE id=$1 AND status='PENDING'", [
-        r.payment_id,
-      ]);
-      await repo.audit(c, r.id, `expired:${r.id}`, 'EXPIRED', r.status, 'EXPIRED');
-      await repo.notice(c, r.id, 'EXPIRED');
+      await c.query(
+        "UPDATE payments SET status='EXPIRED' WHERE id=ANY($1::uuid[]) AND status='PENDING'",
+        [paymentIds],
+      );
+      await c.query(
+        `INSERT INTO payment_events(intent_id,event_key,kind,previous_status,next_status,reference_hash)
+         SELECT x.id,'expired:'||x.id,'EXPIRED',x.previous_status,'EXPIRED',NULL
+         FROM unnest($1::uuid[],$2::text[]) AS x(id,previous_status)
+         ON CONFLICT(event_key) DO NOTHING`,
+        [ids, previousStatuses],
+      );
+      await c.query(
+        `INSERT INTO payment_notifications(intent_id,status)
+         SELECT id,'EXPIRED' FROM unnest($1::uuid[]) AS x(id)
+         ON CONFLICT DO NOTHING`,
+        [ids],
+      );
     }
     await releaseCanceledDiscounts(c, repo.now());
     return rows.length;
