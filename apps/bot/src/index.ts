@@ -14,6 +14,7 @@ import {
   CustomerIdentityRepository,
   readBooleanRuntimeSetting,
   readRuntimeSettings,
+  withAdvisoryLock,
 } from '@sumistore/database';
 import { defaultContent, runBot } from './bot.js';
 import { UserRateLimit } from './reliability.js';
@@ -120,7 +121,13 @@ try {
   const copyCache = pool
     ? new BotContentCache(new BotContentStore(pool, copyDefaults), copyDefaults)
     : undefined;
-  const checkReady = pool ? createDatabaseReadiness(pool, { role: 'bot' }) : undefined;
+  const checkReady = pool
+    ? createDatabaseReadiness(pool, {
+        role: 'bot',
+        onMetrics: (metrics) =>
+          console.info(JSON.stringify({ service: 'bot', event: 'readiness.metrics', ...metrics })),
+      })
+    : undefined;
   await runBot({
     ...(pool
       ? {
@@ -200,6 +207,8 @@ try {
               );
             return paymentRuntime.engine;
           })(),
+          paymentMaintenanceLock: async (work) =>
+            (await withAdvisoryLock(pool!, 'payment-maintenance', work)).acquired,
         }
       : {}),
     content: {

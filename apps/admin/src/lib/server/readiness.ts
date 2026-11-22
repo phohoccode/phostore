@@ -23,7 +23,12 @@ function createCheck() {
   pool.on('error', () =>
     console.error(JSON.stringify({ service: 'admin', code: 'DB_UNAVAILABLE' })),
   );
-  return createDatabaseReadiness(pool, { timeoutMs, role: 'admin' });
+  return createDatabaseReadiness(pool, {
+    timeoutMs,
+    role: 'admin',
+    onMetrics: (metrics: { fullChecks: number }) =>
+      console.info(JSON.stringify({ service: 'admin', event: 'readiness.metrics', ...metrics })),
+  });
 }
 export async function adminReadiness() {
   try {

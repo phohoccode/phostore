@@ -136,7 +136,20 @@ services:
     cpus: 0.25
     pids_limit: 32
     tmpfs: ['/data:rw,noexec,nosuid,size=8m']
-    command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '64mb', '--maxmemory-policy', 'allkeys-lfu', '--protected-mode', 'no']
+    command:
+      [
+        'redis-server',
+        '--save',
+        '',
+        '--appendonly',
+        'no',
+        '--maxmemory',
+        '64mb',
+        '--maxmemory-policy',
+        'allkeys-lfu',
+        '--protected-mode',
+        'no',
+      ]
     healthcheck:
       test: ['CMD', 'redis-cli', 'ping']
       interval: 10s
@@ -277,6 +290,10 @@ services:
       SUPPLIER_BALANCE_PREFLIGHT_ENABLED: ${SUPPLIER_BALANCE_PREFLIGHT_ENABLED:-false}
       WORKER_LEASE_SECONDS: ${WORKER_LEASE_SECONDS:-60}
       WORKER_HEARTBEAT_SECONDS: ${WORKER_HEARTBEAT_SECONDS:-15}
+      WORKER_POLL_MAX_MS: ${WORKER_POLL_MAX_MS:-5000}
+      WORKER_RECOVERY_INTERVAL_SECONDS: ${WORKER_RECOVERY_INTERVAL_SECONDS:-15}
+      WORKER_MAINTENANCE_INTERVAL_SECONDS: ${WORKER_MAINTENANCE_INTERVAL_SECONDS:-15}
+      WORKER_NOTIFICATION_CLEANUP_INTERVAL_SECONDS: ${WORKER_NOTIFICATION_CLEANUP_INTERVAL_SECONDS:-60}
       CUSTOMER_LINK_TTL_SECONDS: ${CUSTOMER_LINK_TTL_SECONDS:-300}
     healthcheck:
       test: ['CMD', 'node', 'dist/health.js']

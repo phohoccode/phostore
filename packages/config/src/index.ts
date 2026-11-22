@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { config as loadDotenv } from 'dotenv';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-export { catalogRateSourceHeader, signCatalogRateSource, verifyCatalogRateSource } from './catalog-rate-source.js';
+export {
+  catalogRateSourceHeader,
+  signCatalogRateSource,
+  verifyCatalogRateSource,
+} from './catalog-rate-source.js';
 export {
   createPerformanceTrace,
   currentPerformanceTrace,
@@ -96,7 +100,10 @@ export const envSchema = z
     RATE_LIMIT_ENFORCE_GROUPS: z.string().default(''),
     RATE_LIMIT_POLICIES_JSON: optionalString,
     RATE_LIMIT_KEY_SECRET: optionalString,
-    RATE_LIMIT_NAMESPACE: z.string().regex(/^[A-Za-z0-9_-]{1,32}$/).default('default'),
+    RATE_LIMIT_NAMESPACE: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{1,32}$/)
+      .default('default'),
     WALLET_TOPUP_ENABLED: boolFromEnv(false),
     WALLET_CHECKOUT_ENABLED: boolFromEnv(false),
     PAYOS_BASE_URL: z.string().url().default('https://api-merchant.payos.vn'),
@@ -146,6 +153,10 @@ export const envSchema = z
     PAYMENT_LINK_TTL_SECONDS: intFromEnv(900),
     WORKER_LEASE_SECONDS: intFromEnv(60),
     WORKER_HEARTBEAT_SECONDS: intFromEnv(15),
+    WORKER_POLL_MAX_MS: intFromEnv(5000),
+    WORKER_RECOVERY_INTERVAL_SECONDS: intFromEnv(15),
+    WORKER_MAINTENANCE_INTERVAL_SECONDS: intFromEnv(15),
+    WORKER_NOTIFICATION_CLEANUP_INTERVAL_SECONDS: intFromEnv(60),
     CUSTOMER_LINK_TTL_SECONDS: intFromEnv(300),
     API_PORT: intFromEnv(3001),
     READY_TIMEOUT_MS: intFromEnv(5000),
@@ -169,6 +180,15 @@ export const envSchema = z
       ['READY_TIMEOUT_MS', env.READY_TIMEOUT_MS, 100, 10000],
       ['WORKER_LEASE_SECONDS', env.WORKER_LEASE_SECONDS, 3, 300],
       ['WORKER_HEARTBEAT_SECONDS', env.WORKER_HEARTBEAT_SECONDS, 1, 60],
+      ['WORKER_POLL_MAX_MS', env.WORKER_POLL_MAX_MS, 1000, 60000],
+      ['WORKER_RECOVERY_INTERVAL_SECONDS', env.WORKER_RECOVERY_INTERVAL_SECONDS, 1, 300],
+      ['WORKER_MAINTENANCE_INTERVAL_SECONDS', env.WORKER_MAINTENANCE_INTERVAL_SECONDS, 1, 300],
+      [
+        'WORKER_NOTIFICATION_CLEANUP_INTERVAL_SECONDS',
+        env.WORKER_NOTIFICATION_CLEANUP_INTERVAL_SECONDS,
+        1,
+        3600,
+      ],
     ];
     for (const [name, value, min, max] of bounds)
       if (value < min || value > max)

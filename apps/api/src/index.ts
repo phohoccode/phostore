@@ -11,6 +11,7 @@ import {
   createDatabaseReadiness,
   createRuntimePool,
   readRuntimeSettings,
+  withAdvisoryLock,
 } from '@sumistore/database';
 import { bootstrapAdminOwner } from './admin-bootstrap.js';
 import { createAdminSettingsStore } from './admin-settings.js';
@@ -129,7 +130,11 @@ if (paymentRuntime?.reason)
 if (!Number.isSafeInteger(port) || port < 1 || port > 65535)
   throw new Error('API_PORT must be 1..65535');
 const checkDatabase = catalog
-  ? createDatabaseReadiness(catalog.pool, { timeoutMs: env.READY_TIMEOUT_MS })
+  ? createDatabaseReadiness(catalog.pool, {
+      timeoutMs: env.READY_TIMEOUT_MS,
+      onMetrics: (metrics) =>
+        console.info(JSON.stringify({ service: 'api', event: 'readiness.metrics', ...metrics })),
+    })
   : undefined;
 const app = createApi({
   ...(catalog
@@ -199,11 +204,25 @@ const paymentTimer = payments?.enabled
   ? setInterval(() => {
       if (paymentMaintenance) return;
       paymentMaintenance = (async () => {
-        await payments.expireDue();
-        await payments.drain();
-        await payments.recoverPending();
-        await payments.recoverCancellations();
-        await payments.reconcileWalletTopups();
+        if (!catalog) return;
+        const result = await withAdvisoryLock(
+          catalog.pool,
+          'payment-maintenance',
+          async ({ assertHeld }) => {
+            assertHeld();
+            await payments.expireDue();
+            assertHeld();
+            await payments.drain();
+            assertHeld();
+            await payments.recoverPending();
+            assertHeld();
+            await payments.recoverCancellations();
+            assertHeld();
+            await payments.reconcileWalletTopups();
+          },
+        );
+        if (!result.acquired)
+          app.log.info({ code: 'PAYMENT_MAINTENANCE_DEFERRED' }, 'payment maintenance lock busy');
       })()
         .catch(() =>
           app.log.warn({ code: 'PAYMENT_MAINTENANCE_DEFERRED' }, 'payment maintenance deferred'),

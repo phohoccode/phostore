@@ -80,13 +80,18 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
     quotaStore: new CanbosoDatabaseQuota(pool),
   });
   supplierRegistry.register(canboso);
-  supplierRegistry.register(createVuaviaSupplierAdapter({
-    apiKey: env.VUAVIA_API_KEY,
-    purchaseEnabled: true,
-    authorizePurchase: async () => (await pool.query(`SELECT 1 FROM vuavia_purchase_control pc
+  supplierRegistry.register(
+    createVuaviaSupplierAdapter({
+      apiKey: env.VUAVIA_API_KEY,
+      purchaseEnabled: true,
+      authorizePurchase: async () =>
+        (
+          await pool.query(`SELECT 1 FROM vuavia_purchase_control pc
       JOIN suppliers s ON s.id='vuavia' WHERE pc.singleton AND pc.enabled AND pc.currency_verified
-        AND s.status='ENABLED'`)).rowCount === 1,
-  }));
+        AND s.status='ENABLED'`)
+        ).rowCount === 1,
+    }),
+  );
   const telegram = new TelegramPrivateTransport(env.TELEGRAM_BOT_TOKEN);
   const engine = new FulfillmentEngine(pool, supplierRegistry, telegram, {
     enabled: true,
@@ -104,16 +109,13 @@ export async function createFulfillmentRuntime(pool: Pool, env: AppEnv, client?:
   });
   const recoveryNotifications = new RecoveryNotificationConsumer(pool, telegram, {
     leaseSeconds: Math.max(90, env.WORKER_LEASE_SECONDS),
+    cleanupIntervalSeconds: env.WORKER_NOTIFICATION_CLEANUP_INTERVAL_SECONDS,
   });
   return {
     engine,
     supplierRegistry,
     recoveryNotifications,
     async beforeTick() {
-      await pool.query(
-        'UPDATE fulfillment_runtime_control SET worker_ready_until=now()+make_interval(secs=>$1) WHERE singleton',
-        [env.WORKER_LEASE_SECONDS * 2],
-      );
       await engine.recover();
       if (env.VUAVIA_API_KEY) await engine.pollPendingSupplierOrders();
       try {

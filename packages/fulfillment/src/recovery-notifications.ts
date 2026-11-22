@@ -40,6 +40,7 @@ const eligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
 export type RecoveryNotificationConsumerOptions = {
   leaseSeconds?: number;
   maxAttempts?: number;
+  cleanupIntervalSeconds?: number;
   log?: (event: Record<string, unknown>) => void;
 };
 
@@ -87,25 +88,36 @@ export function recoveryNotificationText(
   const refundRequested = notice.reasonCode === 'REFUND_REQUESTED';
   const refundUpdates: Record<string, string> = {
     REFUND_REVIEW: 'Cửa hàng đang xem xét yêu cầu hoàn tiền. Chưa xác nhận tiền đã hoàn lại.',
-    REFUND_RECONCILE: 'Cửa hàng đang đối soát với nhà cung cấp để xác định tình trạng đơn. Chưa xác nhận tiền đã hoàn lại.',
-    REFUND_PENDING_CONFIRMATION: 'Khoản hoàn đang chờ xác minh. Chưa xác nhận hoàn tiền thành công.',
-    REFUND_REJECTED: 'Yêu cầu hoàn tiền chưa được chấp thuận. Vui lòng liên hệ hỗ trợ để được giải thích.',
-    REFUND_REFUNDED: 'Khoản hoàn tiền đã được xác minh và ghi nhận thành công. Vui lòng kiểm tra tài khoản nhận tiền.',
+    REFUND_RECONCILE:
+      'Cửa hàng đang đối soát với nhà cung cấp để xác định tình trạng đơn. Chưa xác nhận tiền đã hoàn lại.',
+    REFUND_PENDING_CONFIRMATION:
+      'Khoản hoàn đang chờ xác minh. Chưa xác nhận hoàn tiền thành công.',
+    REFUND_REJECTED:
+      'Yêu cầu hoàn tiền chưa được chấp thuận. Vui lòng liên hệ hỗ trợ để được giải thích.',
+    REFUND_REFUNDED:
+      'Khoản hoàn tiền đã được xác minh và ghi nhận thành công. Vui lòng kiểm tra tài khoản nhận tiền.',
   };
   const refundUpdate = refundUpdates[notice.reasonCode];
   return [
-    refundRequested ? '💸 Đã tiếp nhận yêu cầu hoàn tiền' : refundUpdate ? '💸 Cập nhật yêu cầu hoàn tiền' : '⚠️ Đơn hàng đang chờ xử lý',
+    refundRequested
+      ? '💸 Đã tiếp nhận yêu cầu hoàn tiền'
+      : refundUpdate
+        ? '💸 Cập nhật yêu cầu hoàn tiền'
+        : '⚠️ Đơn hàng đang chờ xử lý',
     '',
     `Mã đơn: ${safeText(notice.publicCode, 64)}`,
     `Sản phẩm: ${safeTitle(notice.title)}`,
     'Trạng thái thanh toán: Đã thanh toán',
     '',
-    refundUpdate ?? (refundRequested
-      ? 'Cửa hàng đã ghi nhận yêu cầu và sẽ kiểm tra tình trạng đơn. Đây chưa phải là xác nhận đã hoàn tiền.'
-      : confirmedOutOfStock
-      ? 'Nhà cung cấp hiện hết hàng. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.'
-      : 'Nhà cung cấp chưa xác nhận khả năng cung cấp. Đơn hàng đã thanh toán nhưng chưa giao; kết quả mua hàng chưa được xác minh. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.'),
-    ...(notice.reasonCode === 'REFUND_REJECTED' && notice.rejectionReason ? [`Lý do: ${safeText(notice.rejectionReason, 500)}`] : []),
+    refundUpdate ??
+      (refundRequested
+        ? 'Cửa hàng đã ghi nhận yêu cầu và sẽ kiểm tra tình trạng đơn. Đây chưa phải là xác nhận đã hoàn tiền.'
+        : confirmedOutOfStock
+          ? 'Nhà cung cấp hiện hết hàng. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.'
+          : 'Nhà cung cấp chưa xác nhận khả năng cung cấp. Đơn hàng đã thanh toán nhưng chưa giao; kết quả mua hàng chưa được xác minh. Cửa hàng đang kiểm tra và sẽ cập nhật khi có kết quả.'),
+    ...(notice.reasonCode === 'REFUND_REJECTED' && notice.rejectionReason
+      ? [`Lý do: ${safeText(notice.rejectionReason, 500)}`]
+      : []),
     '',
     'Bạn không cần thanh toán thêm.',
     safeText(support, 600),
@@ -116,10 +128,20 @@ export function recoveryNotificationKeyboard(publicCode: string, reasonCode: str
   return {
     inline_keyboard: [
       [botButton('copy', '📋 Sao chép mã đơn', { copy_text: { text: publicCode } })],
-      [botButton('order', '🔎 Kiểm tra trạng thái', { callback_data: `notice:ordercheck:${publicCode}` })],
-      ...(!reasonCode.startsWith('REFUND_') ? [[
-        botButton('refund', '💸 Gửi yêu cầu hoàn tiền', { callback_data: `notice:refundrequest:${publicCode}` }),
-      ]] : []),
+      [
+        botButton('order', '🔎 Kiểm tra trạng thái', {
+          callback_data: `notice:ordercheck:${publicCode}`,
+        }),
+      ],
+      ...(!reasonCode.startsWith('REFUND_')
+        ? [
+            [
+              botButton('refund', '💸 Gửi yêu cầu hoàn tiền', {
+                callback_data: `notice:refundrequest:${publicCode}`,
+              }),
+            ],
+          ]
+        : []),
       [botButton('open', '📄 Mở đơn', { callback_data: `notice:orderopen:${publicCode}` })],
       [botButton('support', '💬 Hỗ trợ', { callback_data: 'notice:support' })],
     ],
@@ -130,6 +152,8 @@ export class RecoveryNotificationConsumer {
   private lastMetricsAt = 0;
   private readonly leaseSeconds: number;
   private readonly maxAttempts: number;
+  private readonly cleanupIntervalMs: number;
+  private lastCleanupAt = 0;
   private readonly log: (event: Record<string, unknown>) => void;
   constructor(
     private readonly pool: Pool,
@@ -138,12 +162,20 @@ export class RecoveryNotificationConsumer {
   ) {
     this.leaseSeconds = options.leaseSeconds ?? 90;
     this.maxAttempts = options.maxAttempts ?? 5;
+    const cleanupIntervalSeconds = options.cleanupIntervalSeconds ?? 60;
+    this.cleanupIntervalMs = cleanupIntervalSeconds * 1000;
     this.log =
       options.log ?? ((event) => console.log(JSON.stringify({ service: 'worker', ...event })));
     if (!Number.isInteger(this.leaseSeconds) || this.leaseSeconds < 15 || this.leaseSeconds > 300)
       throw new Error('INVALID_RECOVERY_NOTIFICATION_LEASE');
     if (!Number.isInteger(this.maxAttempts) || this.maxAttempts < 1 || this.maxAttempts > 20)
       throw new Error('INVALID_RECOVERY_NOTIFICATION_ATTEMPTS');
+    if (
+      !Number.isInteger(cleanupIntervalSeconds) ||
+      cleanupIntervalSeconds < 1 ||
+      cleanupIntervalSeconds > 3600
+    )
+      throw new Error('INVALID_RECOVERY_NOTIFICATION_CLEANUP_INTERVAL');
   }
 
   async tick(): Promise<boolean> {
@@ -152,7 +184,9 @@ export class RecoveryNotificationConsumer {
       throw new Error('RECOVERY_LIVE_DISABLED');
     await this.metrics();
     const leaseToken = cryptoRandomUuid();
-    const notice = await this.claim(leaseToken);
+    const runCleanup = Date.now() - this.lastCleanupAt >= this.cleanupIntervalMs;
+    const notice = await this.claim(leaseToken, runCleanup);
+    if (runCleanup) this.lastCleanupAt = Date.now();
     if (!notice) return false;
     if (!(await this.startDispatch(notice))) {
       await this.pool.query(
@@ -201,31 +235,8 @@ export class RecoveryNotificationConsumer {
     return true;
   }
 
-  private async claim(leaseToken: string): Promise<Notice | null> {
-    await this.pool.query(
-      `UPDATE recovery_notifications SET state=CASE WHEN dispatch_started_at IS NULL THEN 'PENDING' ELSE 'UNKNOWN' END,
-       last_error_code='LEASE_EXPIRED',lease_token=NULL,lease_expires_at=NULL
-       WHERE state='SENDING' AND lease_expires_at<now()`,
-    );
-    await this.pool.query(
-      `UPDATE recovery_notifications n SET state='FAILED',last_error_code=CASE
-        WHEN o.fulfillment_state='DELIVERED' THEN 'STALE_DELIVERED' ELSE 'RECIPIENT_REVIEW_REQUIRED' END
-       FROM orders o JOIN customers c ON c.id=o.customer_id WHERE n.order_id=o.id AND n.state='PENDING'
-       AND (o.fulfillment_state='DELIVERED' OR o.owner_telegram_snapshot IS DISTINCT FROM c.telegram_user_id
-         OR o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot !~ '^[1-9][0-9]{0,15}$')`,
-    );
-    await this.pool.query(
-      `UPDATE recovery_notifications n SET state='FAILED',last_error_code='STALE_REFUND_STATUS'
-       FROM refund_requests r WHERE n.order_id=r.order_id AND n.state='PENDING'
-         AND n.event IN ('P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_RECONCILE','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED')
-         AND CASE WHEN n.event='P17_REFUND_RECONCILE' THEN r.status<>'REVIEW'
-           ELSE n.event <> 'P17_REFUND_' || r.status END`,
-    );
-    await this.pool.query(
-      `UPDATE recovery_notifications SET state='FAILED',last_error_code='MAX_ATTEMPTS',lease_token=NULL,lease_expires_at=NULL
-       WHERE state='PENDING' AND attempts >= $1`,
-      [this.maxAttempts],
-    );
+  private async claim(leaseToken: string, runCleanup: boolean): Promise<Notice | null> {
+    if (runCleanup) await this.cleanup();
     const result = await this.pool.query(
       `WITH candidate AS (
         SELECT n.id, o.id AS order_id, o.public_code, o.product_title_snapshot,
@@ -258,6 +269,33 @@ export class RecoveryNotificationConsumer {
       leaseToken,
       ...(row.rejection_reason ? { rejectionReason: String(row.rejection_reason) } : {}),
     };
+  }
+
+  private async cleanup(): Promise<void> {
+    await this.pool.query(
+      `UPDATE recovery_notifications SET state=CASE WHEN dispatch_started_at IS NULL THEN 'PENDING' ELSE 'UNKNOWN' END,
+       last_error_code='LEASE_EXPIRED',lease_token=NULL,lease_expires_at=NULL
+       WHERE state='SENDING' AND lease_expires_at<now()`,
+    );
+    await this.pool.query(
+      `UPDATE recovery_notifications n SET state='FAILED',last_error_code=CASE
+        WHEN o.fulfillment_state='DELIVERED' THEN 'STALE_DELIVERED' ELSE 'RECIPIENT_REVIEW_REQUIRED' END
+       FROM orders o JOIN customers c ON c.id=o.customer_id WHERE n.order_id=o.id AND n.state='PENDING'
+       AND (o.fulfillment_state='DELIVERED' OR o.owner_telegram_snapshot IS DISTINCT FROM c.telegram_user_id
+         OR o.owner_telegram_snapshot IS NULL OR o.owner_telegram_snapshot !~ '^[1-9][0-9]{0,15}$')`,
+    );
+    await this.pool.query(
+      `UPDATE recovery_notifications n SET state='FAILED',last_error_code='STALE_REFUND_STATUS'
+       FROM refund_requests r WHERE n.order_id=r.order_id AND n.state='PENDING'
+         AND n.event IN ('P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_RECONCILE','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED')
+         AND CASE WHEN n.event='P17_REFUND_RECONCILE' THEN r.status<>'REVIEW'
+           ELSE n.event <> 'P17_REFUND_' || r.status END`,
+    );
+    await this.pool.query(
+      `UPDATE recovery_notifications SET state='FAILED',last_error_code='MAX_ATTEMPTS',lease_token=NULL,lease_expires_at=NULL
+       WHERE state='PENDING' AND attempts >= $1`,
+      [this.maxAttempts],
+    );
   }
 
   private async startDispatch(notice: Notice): Promise<boolean> {

@@ -36,18 +36,40 @@ function migrationVersionName(version: string): { version: string; name: string 
 /** Read-only, scoped to the selected schema, bounded and single-flight. No migrations at startup. */
 export function createDatabaseReadiness(
   pool: Pool,
-  options: { timeoutMs?: number; cacheMs?: number; role?: 'api' | 'worker' | 'bot' | 'admin' } = {},
+  options: {
+    timeoutMs?: number;
+    cacheMs?: number;
+    role?: 'api' | 'worker' | 'bot' | 'admin';
+    onMetrics?: (metrics: { fullChecks: number }) => void;
+  } = {},
 ) {
   const timeoutMs = options.timeoutMs ?? 1500;
+  const cacheMs = options.cacheMs ?? 60_000;
   let validatedUntil = 0;
   let pending: Promise<void> | undefined;
+  let fullChecks = 0;
+  let metricsAt = Date.now();
   async function check() {
+    if (Date.now() < validatedUntil) {
+      await pool.query('SELECT 1');
+      return;
+    }
     const c = await pool.connect();
     try {
       await c.query('BEGIN READ ONLY');
       await c.query("SELECT set_config('statement_timeout',$1,true)", [`${timeoutMs}ms`]);
       await c.query('SELECT 1');
       if (Date.now() >= validatedUntil) {
+        fullChecks += 1;
+        if (Date.now() - metricsAt >= 60_000) {
+          try {
+            options.onMetrics?.({ fullChecks });
+          } catch {
+            // Metrics must never make readiness fail.
+          }
+          fullChecks = 0;
+          metricsAt = Date.now();
+        }
         const required = await migrationManifest();
         const schema = (await c.query('SELECT current_schema() AS name')).rows[0]?.name as string;
         if (!schema || !/^[A-Za-z0-9_]+$/.test(schema)) throw new Error();
@@ -186,7 +208,7 @@ export function createDatabaseReadiness(
           )
         ).rows[0];
         if (!permissions?.ok) throw new Error();
-        validatedUntil = Date.now() + (options.cacheMs ?? 5000);
+        validatedUntil = Date.now() + cacheMs;
       }
       await c.query('COMMIT');
     } catch {

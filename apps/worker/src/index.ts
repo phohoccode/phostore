@@ -116,9 +116,14 @@ try {
     handlers,
     leaseSeconds: env.WORKER_LEASE_SECONDS,
     heartbeatSeconds: env.WORKER_HEARTBEAT_SECONDS,
+    pollMaxMs: env.WORKER_POLL_MAX_MS,
+    recoveryIntervalMs: env.WORKER_RECOVERY_INTERVAL_SECONDS * 1000,
+    maintenanceIntervalMs: env.WORKER_MAINTENANCE_INTERVAL_SECONDS * 1000,
     onProgress: observability.progress,
+    onMetrics: (metrics) =>
+      console.info(JSON.stringify({ service: 'worker', event: 'queue.poll_metrics', ...metrics })),
     liveFulfillmentOnly: live,
-    beforeTick: async () => {
+    maintenance: async () => {
       await fulfillment?.beforeTick();
       if (Date.now() < nextAuthCleanupAt) return;
       nextAuthCleanupAt = Date.now() + 600_000;

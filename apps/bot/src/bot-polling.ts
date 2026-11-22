@@ -62,14 +62,30 @@ export function createPollingRuntime(
               );
             }
           };
-          const expired = await maintenanceCall('expireDue', () => options.payments!.expireDue());
-          const drained = await maintenanceCall('drain', () => options.payments!.drain());
-          if (typeof options.payments!.recoverPending === 'function')
-            await maintenanceCall('recoverPending', () => options.payments!.recoverPending());
-          if (typeof options.payments!.recoverCancellations === 'function')
-            await maintenanceCall('recoverCancellations', () =>
-              options.payments!.recoverCancellations(),
-            );
+          let expired = 0;
+          let drained = 0;
+          const acquired = await (
+            options.paymentMaintenanceLock ??
+            (async (work) => {
+              await work({ assertHeld: () => {} });
+              return true;
+            })
+          )(async ({ assertHeld }) => {
+            assertHeld();
+            expired = await maintenanceCall('expireDue', () => options.payments!.expireDue());
+            assertHeld();
+            drained = await maintenanceCall('drain', () => options.payments!.drain());
+            assertHeld();
+            if (typeof options.payments!.recoverPending === 'function')
+              await maintenanceCall('recoverPending', () => options.payments!.recoverPending());
+            assertHeld();
+            if (typeof options.payments!.recoverCancellations === 'function')
+              await maintenanceCall('recoverCancellations', () =>
+                options.payments!.recoverCancellations(),
+              );
+          });
+          if (!acquired)
+            console.info(JSON.stringify({ service: 'bot', code: 'PAYMENT_MAINTENANCE_DEFERRED' }));
           await maintenanceCall('notifications', () =>
             options.payments!.notifications(async (user, view) => {
               if (!options.testMode || allowed.has(user))

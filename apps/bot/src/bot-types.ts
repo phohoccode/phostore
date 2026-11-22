@@ -19,6 +19,9 @@ export type BotRuntimeOptions = {
   acquirePolling?: () => Promise<() => Promise<void>>;
   rateLimit?: UserRateLimit;
   payments?: PaymentEngine;
+  paymentMaintenanceLock?: (
+    work: (context: { assertHeld: () => void }) => Promise<void>,
+  ) => Promise<boolean>;
   orderLinks?: (owner: string, publicCodes: string[]) => Promise<Record<string, string>>;
   loadContent?: () => Promise<BotContentValues>;
   pollingHealth?: (ready: boolean) => Promise<void>;

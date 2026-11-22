@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
 import type { FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import type { AdminVerification } from './server.js';
+
 export function createSupabaseAdminVerifier(options: {
   supabaseUrl?: string | undefined;
   serviceKey?: string | undefined;
@@ -30,6 +32,7 @@ export function createSupabaseAdminVerifier(options: {
   } catch {
     /* fail closed */
   }
+  const inFlight = new Map<string, Promise<AdminVerification>>();
   return async (request: FastifyRequest): Promise<AdminVerification> => {
     const auth = request.headers.authorization;
     if (
@@ -40,12 +43,23 @@ export function createSupabaseAdminVerifier(options: {
       !/^Bearer [A-Za-z0-9._~-]{20,8192}$/.test(auth)
     )
       return null;
+    const tokenKey = createHash('sha256').update(auth).digest('hex');
+    const existing = inFlight.get(tokenKey);
+    if (existing) return existing;
+    const verification = verify(auth).finally(() => {
+      if (inFlight.get(tokenKey) === verification) inFlight.delete(tokenKey);
+    });
+    inFlight.set(tokenKey, verification);
+    return verification;
+  };
+
+  async function verify(auth: string): Promise<AdminVerification> {
     try {
-      const response = await (options.fetchImpl ?? fetch)(url, {
+      const response = await (options.fetchImpl ?? fetch)(url!, {
         method: 'GET',
         redirect: 'error',
         signal: AbortSignal.timeout(3000),
-        headers: { authorization: auth, apikey: options.serviceKey },
+        headers: { authorization: auth, apikey: options.serviceKey! },
       });
       if (response.status === 401 || response.status === 403) return null;
       if (!response.ok) return { denied: 'UNAVAILABLE' };
@@ -67,5 +81,5 @@ export function createSupabaseAdminVerifier(options: {
     } catch {
       return { denied: 'UNAVAILABLE' };
     }
-  };
+  }
 }
