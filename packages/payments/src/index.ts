@@ -14,5 +14,10 @@ export {
   createPaymentRuntime,
 } from './payment-runtime.js';
 export { purchaseInputsSchema, parsePurchaseInputs } from './purchase-inputs.js';
+export {
+  createSupplierFundingPreflight,
+  SUPPLIER_BALANCE_SUPPORT_URL,
+  type SupplierFundingLine,
+} from './supplier-funding.js';
 export type { PaymentView } from '@sumistore/contracts';
 export { PLATFORM_POLICY } from '@sumistore/payos';

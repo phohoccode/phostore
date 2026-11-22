@@ -22,6 +22,7 @@ import {
   parsePurchaseInputs,
   purchaseInputsSchema,
 } from './purchase-inputs.js';
+import type { SupplierFundingLine } from './supplier-funding.js';
 export async function websiteQuote(
   repo: PaymentRepository,
   customerId: string,
@@ -40,6 +41,7 @@ export async function websiteQuote(
   const deduped = new Map<string, number>();
   const lineInputs = new Map<string, PurchaseInputs | undefined>();
   const sourceTerms = new Map<string, string>();
+  const fundingLines: SupplierFundingLine[] = [];
   for (const line of lines) {
     if (
       !/^[0-9a-f-]{36}$/i.test(line.productId) ||
@@ -79,6 +81,11 @@ export async function websiteQuote(
       const snapshot = await repository.checkoutSnapshot(productId, false);
       if (!snapshot) throw new PaymentError('PRODUCT_UNAVAILABLE', 422);
       validateCheckoutInputs(repo, snapshot, quantity, lineInputs.get(productId));
+      fundingLines.push({
+        supplierId: snapshot.supplierId || 'sumistore',
+        quantity,
+        costVnd: snapshot.costVnd,
+      });
       sourceTerms.set(productId, fingerprintSnapshot(repo, snapshot));
       // A retry may need a fresh quote after the original response was lost.
       // Its own pending hold must not make the same checkout appear sold out.
@@ -137,6 +144,7 @@ export async function websiteQuote(
     }
     return lines;
   });
+  await repo.options.supplierFundingPreflight?.(fundingLines, repo.requestId());
   const subtotal = quoteLines.reduce((sum, line) => sum + line.lineTotalVnd, 0);
   discount = discount as DiscountSnapshot | null;
   const total = discount?.totalVnd ?? subtotal;

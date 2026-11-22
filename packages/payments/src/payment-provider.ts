@@ -9,7 +9,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import type { PoolClient } from 'pg';
 import type { PaymentRepository } from './payment-repository.js';
-import { Row, select } from './payment-shared.js';
+import { PaymentError, Row, select } from './payment-shared.js';
 import { checkoutResult } from './payment-state-machine.js';
 import { status } from './payment-status.js';
 export async function createReserved(
@@ -17,6 +17,50 @@ export async function createReserved(
   r: Row,
   user: string,
 ): Promise<PaymentView> {
+  if (repo.options.supplierFundingPreflight) {
+    try {
+      await repo.options.supplierFundingPreflight(
+        [
+          {
+            supplierId: String(r.supplier_id || 'sumistore'),
+            quantity: Number(r.quantity),
+            costVnd: Number(r.cost_price_snapshot_vnd),
+          },
+        ],
+        repo.requestId(),
+      );
+    } catch (error) {
+      if (
+        !(error instanceof PaymentError) ||
+        !['SUPPLIER_BALANCE_INSUFFICIENT', 'SUPPLIER_BALANCE_UNAVAILABLE'].includes(error.code)
+      )
+        throw error;
+      const current = await repo.tx(async (c) => {
+        const owned = await repo.owned(String(r.callback_token), user, c, true);
+        if (owned.status === 'PAID') return owned;
+        if (['CREATE_PENDING', 'CREATE_UNKNOWN'].includes(owned.status)) {
+          await c.query(
+            "UPDATE payment_intents SET status='FAILED',create_outcome='REJECTED',reconcile_lease_until=NULL WHERE id=$1",
+            [r.id],
+          );
+          await c.query("UPDATE payments SET status='EXPIRED' WHERE id=$1 AND status='PENDING'", [
+            r.payment_id,
+          ]);
+          await repo.audit(
+            c,
+            r.id,
+            `funding:${r.id}`,
+            `FUNDING_${error.code}`,
+            owned.status,
+            'FAILED',
+          );
+        }
+        return owned;
+      });
+      if (current.status === 'PAID') return checkoutResult(repo, current, false);
+      throw error;
+    }
+  }
   let linkCreated = false;
   {
     repo.emitPayos('payment.code.reserved', {

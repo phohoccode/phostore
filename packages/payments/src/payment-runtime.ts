@@ -12,11 +12,15 @@ import {
   SupplierAvailabilityService,
   SupplierRegistry,
   createSupplierAdapter,
+  createCanbosoSupplierAdapter,
+  createVuaviaSupplierAdapter,
   type AvailabilityResult,
   type SupplierAdapterEnv,
 } from '@sumistore/sumistore';
+import type { SupplierRegistry as SupplierRegistryType } from '@sumistore/sumistore';
 import type { Pool } from 'pg';
 import { PaymentEngine } from './payment-engine.js';
+import { createSupplierFundingPreflight } from './supplier-funding.js';
 
 export function createStockPreflight(
   pool: Pool,
@@ -81,11 +85,36 @@ type PaymentRuntimeEnv = {
   SUMISTORE_MAX_RETRIES?: number | undefined;
   SUMISTORE_MIN_INTERVAL_MS?: number | undefined;
   CANBOSO_PURCHASE_ENABLED?: boolean | undefined;
+  CANBOSO_BUYER_API_KEY?: string | undefined;
+  CANBOSO_READ_ONLY_ENABLED?: boolean | undefined;
+  VUAVIA_API_KEY?: string | undefined;
   FULFILLMENT_ENCRYPTION_KEY_VERSION?: string | undefined;
   FULFILLMENT_ENCRYPTION_KEY_BASE64?: string | undefined;
   FULFILLMENT_KEYRING_FILE?: string | undefined;
   ADMIN_SESSION_ENCRYPTION_KEY_BASE64?: string | undefined;
+  SUPPLIER_BALANCE_PREFLIGHT_ENABLED?: boolean | undefined;
 };
+
+function createSupplierFundingRegistry(env: PaymentRuntimeEnv): SupplierRegistry {
+  const registry = new SupplierRegistry();
+  try {
+    registry.register(new SumistoreSupplierAdapter(createSupplierAdapter(env)));
+  } catch {
+    // Unconfigured legacy supplier remains unavailable until its read gate is opened.
+  }
+  registry.register(
+    createCanbosoSupplierAdapter({
+      ...(env.CANBOSO_BUYER_API_KEY ? { buyerKey: env.CANBOSO_BUYER_API_KEY } : {}),
+      ...(env.CANBOSO_READ_ONLY_ENABLED !== undefined
+        ? { readOnlyEnabled: env.CANBOSO_READ_ONLY_ENABLED }
+        : {}),
+    }),
+  );
+  registry.register(
+    createVuaviaSupplierAdapter(env.VUAVIA_API_KEY ? { apiKey: env.VUAVIA_API_KEY } : {}),
+  );
+  return registry;
+}
 
 /** Safe names only; values and provider responses are never included. */
 export function livePaymentConfigurationIssues(env: PaymentRuntimeEnv): string[] {
@@ -138,7 +167,11 @@ export function livePaymentConfigurationIssues(env: PaymentRuntimeEnv): string[]
 export function createPaymentRuntime(
   pool: Pool,
   env: PaymentRuntimeEnv,
-  options: { channel: 'TELEGRAM_QR' | 'WEBSITE'; customer: CustomerRepositoryOptions },
+  options: {
+    channel: 'TELEGRAM_QR' | 'WEBSITE';
+    customer: CustomerRepositoryOptions;
+    supplierRegistry?: SupplierRegistryType;
+  },
 ) {
   let purchaseInputKeys: ReturnType<typeof loadFulfillmentKeyring> | undefined;
   try {
@@ -158,6 +191,15 @@ export function createPaymentRuntime(
     canbosoPurchaseEnabled: env.CANBOSO_PURCHASE_ENABLED === true,
     ...(purchaseInputKeys ? { purchaseInputKeys } : {}),
   };
+  const supplierFundingPreflight =
+    env.SUPPLIER_BALANCE_PREFLIGHT_ENABLED === true
+      ? createSupplierFundingPreflight(
+          options.supplierRegistry ?? createSupplierFundingRegistry(env),
+          {
+            log: (fields) => console.info(JSON.stringify({ service: 'payments', ...fields })),
+          },
+        )
+      : undefined;
   if (env.PAYMENT_RUNTIME_MODE === 'test' && options.channel === 'WEBSITE')
     return {
       engine: new PaymentEngine(pool, new DisabledQrPayosPort(), {
@@ -175,6 +217,7 @@ export function createPaymentRuntime(
         enabled: true,
         mode: 'TEST',
         testMode: true,
+        ...(supplierFundingPreflight ? { supplierFundingPreflight } : {}),
       }),
       reason: null,
     };
@@ -215,6 +258,7 @@ export function createPaymentRuntime(
             SUMISTORE_MAX_RETRIES: env.SUMISTORE_MAX_RETRIES,
             SUMISTORE_MIN_INTERVAL_MS: env.SUMISTORE_MIN_INTERVAL_MS,
           }),
+          ...(supplierFundingPreflight ? { supplierFundingPreflight } : {}),
           enabled: true,
           mode: 'LIVE',
           testMode: false,

@@ -21,6 +21,7 @@ import {
   rateLimitDiscount,
   type DiscountSnapshot,
 } from './discounts.js';
+import type { SupplierFundingLine } from './supplier-funding.js';
 export async function checkout(
   repo: PaymentRepository,
   productToken: string,
@@ -131,6 +132,23 @@ export async function checkout(
             ? 'SUPPLIER_PRICE_CHANGED'
             : 'SUPPLIER_STOCK_UNVERIFIED';
     throw new PaymentError(code);
+  }
+  if (repo.options.supplierFundingPreflight) {
+    const fundingSnapshot = await new CustomerRepository(
+      repo.pool,
+      repo.options.customer,
+    ).checkoutSnapshot(productToken, false);
+    if (!fundingSnapshot) throw new PaymentError('PRODUCT_UNAVAILABLE');
+    await repo.options.supplierFundingPreflight(
+      [
+        {
+          supplierId: fundingSnapshot.supplierId || 'sumistore',
+          quantity,
+          costVnd: fundingSnapshot.costVnd,
+        } satisfies SupplierFundingLine,
+      ],
+      repo.requestId(),
+    );
   }
   const reservation = await repo.tx(async (c) => {
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [

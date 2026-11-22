@@ -99,6 +99,14 @@ test('getCheckoutErrorMessage provides clear Vietnamese messages for business er
     getCheckoutErrorMessage('WEBSITE_CHECKOUT_UNAVAILABLE'),
     'Cổng thanh toán trực tuyến đang bảo trì. Quý khách có thể liên hệ Telegram để đặt mua.',
   );
+  assert.equal(
+    getCheckoutErrorMessage('SUPPLIER_BALANCE_INSUFFICIENT'),
+    'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ qua Telegram.',
+  );
+  assert.equal(
+    getCheckoutErrorMessage('SUPPLIER_BALANCE_UNAVAILABLE'),
+    'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ qua Telegram.',
+  );
 });
 
 test('formatCheckoutError extracts error code and message properly', () => {

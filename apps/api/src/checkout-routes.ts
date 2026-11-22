@@ -1,6 +1,11 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { PaymentError, parsePurchaseInputs, websiteCheckoutOwner } from '@sumistore/payments';
+import {
+  PaymentError,
+  parsePurchaseInputs,
+  SUPPLIER_BALANCE_SUPPORT_URL,
+  websiteCheckoutOwner,
+} from '@sumistore/payments';
 import type { ApiOptions } from './server.js';
 import {
   publicCheckoutBody,
@@ -8,6 +13,14 @@ import {
   requireWebsiteCustomer,
 } from './server-shared.js';
 export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions) {
+  const balanceError = (error: PaymentError) =>
+    ['SUPPLIER_BALANCE_INSUFFICIENT', 'SUPPLIER_BALANCE_UNAVAILABLE'].includes(error.code)
+      ? {
+          code: error.code,
+          message: 'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ.',
+          supportUrl: SUPPLIER_BALANCE_SUPPORT_URL,
+        }
+      : null;
   app.post('/checkout/quote', async (request: FastifyRequest, reply: FastifyReply) => {
     reply.header('Cache-Control', 'no-store, private');
     if (!options.payments?.publicWebsiteCheckoutEnabled)
@@ -43,7 +56,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
       if (error instanceof PaymentError)
         return reply
           .code(error.statusCode)
-          .send({ error: { code: error.code }, requestId: request.id });
+          .send({ error: balanceError(error) ?? { code: error.code }, requestId: request.id });
       return reply
         .code(503)
         .send({ error: { code: 'CHECKOUT_UNAVAILABLE' }, requestId: request.id });
@@ -87,7 +100,9 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
       };
     } catch (error) {
       if (error instanceof PaymentError)
-        return reply.code(error.statusCode).send({ error: error.code, requestId: request.id });
+        return reply
+          .code(error.statusCode)
+          .send({ error: balanceError(error) ?? error.code, requestId: request.id });
       return reply.code(503).send({ error: 'checkout_unavailable', requestId: request.id });
     }
   });

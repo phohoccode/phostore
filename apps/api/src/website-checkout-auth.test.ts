@@ -148,3 +148,52 @@ test('website checkout routes require verified customer ownership and pass serve
     await app.close();
   }
 });
+
+test('supplier balance errors expose only the safe code and support URL', async () => {
+  const customerId = '00000000-0000-4000-8000-0000000000a1';
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    payments: {
+      publicWebsiteCheckoutEnabled: true,
+      publicWebsitePaymentEnabled: true,
+      websiteQuote: async () => {
+        throw new PaymentError('SUPPLIER_BALANCE_INSUFFICIENT', 409);
+      },
+      websiteCheckout: async () => {
+        throw new PaymentError('SUPPLIER_BALANCE_UNAVAILABLE', 503);
+      },
+    } as unknown as PaymentEngine,
+    verifyCustomer: async () => ({
+      customerId,
+      subject: 'subject-a',
+      email: 'a@example.test',
+    }),
+  });
+  try {
+    const quote = await app.inject({
+      method: 'POST',
+      url: '/checkout/quote',
+      payload: { items: [{ productId, quantity: 1 }] },
+    });
+    assert.equal(quote.statusCode, 409);
+    assert.deepEqual(quote.json().error, {
+      code: 'SUPPLIER_BALANCE_INSUFFICIENT',
+      message: 'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ.',
+      supportUrl: 'https://t.me/phohoccode',
+    });
+
+    const checkout = await app.inject({
+      method: 'POST',
+      url: '/checkout',
+      payload: { productId, idempotencyKey: 'balance-check-1', quantity: 1 },
+    });
+    assert.equal(checkout.statusCode, 503);
+    assert.deepEqual(checkout.json().error, {
+      code: 'SUPPLIER_BALANCE_UNAVAILABLE',
+      message: 'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ.',
+      supportUrl: 'https://t.me/phohoccode',
+    });
+  } finally {
+    await app.close();
+  }
+});

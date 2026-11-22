@@ -80,6 +80,7 @@ const paymentRuntime = catalog
           ? env.PURCHASE_RUNTIME_MODE
           : 'disabled',
         CANBOSO_PURCHASE_ENABLED: startupSettings.purchaseEnabled && env.CANBOSO_PURCHASE_ENABLED,
+        SUPPLIER_BALANCE_PREFLIGHT_ENABLED: env.SUPPLIER_BALANCE_PREFLIGHT_ENABLED,
       },
       {
         channel: 'WEBSITE',
@@ -89,6 +90,7 @@ const paymentRuntime = catalog
           minMarginBps: env.MIN_GROSS_MARGIN_BPS,
           costIncreaseHaltBps: env.COST_INCREASE_HALT_BPS,
         },
+        supplierRegistry: catalog.supplierRegistry,
       },
     )
   : undefined;

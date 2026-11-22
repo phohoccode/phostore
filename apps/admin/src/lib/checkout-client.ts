@@ -311,6 +311,9 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
       return 'Không tìm thấy phiên thanh toán hoặc phiên không thuộc tài khoản của bạn.';
     case 'WEBSITE_CHECKOUT_UNAVAILABLE':
       return 'Cổng thanh toán trực tuyến đang bảo trì. Quý khách có thể liên hệ Telegram để đặt mua.';
+    case 'SUPPLIER_BALANCE_INSUFFICIENT':
+    case 'SUPPLIER_BALANCE_UNAVAILABLE':
+      return 'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ qua Telegram.';
     default:
       if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
       if (status === 404) return 'Dữ liệu yêu cầu không tồn tại.';
