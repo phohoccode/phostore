@@ -1,13 +1,15 @@
 import type { Pool, PoolClient } from 'pg';
-import {
-  SupplierHttpError,
-  SupplierError,
-  type CatalogSource,
-} from '@sumistore/sumistore';
+import { SupplierHttpError, SupplierError, type CatalogSource } from '@sumistore/sumistore';
 
 export { CatalogError } from './sync-types.js';
 export type { SyncInput, SyncPolicy, CatalogTransaction } from './sync-types.js';
-import { CatalogError, type SyncInput, type SyncPolicy, type CatalogTransaction } from './sync-types.js';
+import {
+  CatalogError,
+  isCatalogSyncAlreadyRunningError,
+  type SyncInput,
+  type SyncPolicy,
+  type CatalogTransaction,
+} from './sync-types.js';
 import { CatalogSupplierAdapter } from './supplier-adapter.js';
 import { CatalogSyncPersistence } from './sync-persistence.js';
 import { createSyncTransaction, updateSyncProgress } from './sync-orchestrator.js';
@@ -27,7 +29,7 @@ export class CatalogSync {
   private readonly persistence: CatalogSyncPersistence;
   constructor(
     private readonly pool: Pool,
-  source: CatalogSource,
+    source: CatalogSource,
     private readonly policy: SyncPolicy,
     private readonly durable = false,
   ) {
@@ -77,12 +79,18 @@ export class CatalogSync {
       await client.query(
         "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
       );
-      const row = (
-        await client.query(
-          'INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES($1,$2,$3) RETURNING id',
-          [input.kind, actor, input.trigger ?? 'manual'],
-        )
-      ).rows[0];
+      let row;
+      try {
+        row = (
+          await client.query(
+            'INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES($1,$2,$3) RETURNING id',
+            [input.kind, actor, input.trigger ?? 'manual'],
+          )
+        ).rows[0];
+      } catch (error) {
+        if (isCatalogSyncAlreadyRunningError(error)) throw new CatalogError('SYNC_ALREADY_RUNNING');
+        throw error;
+      }
       const id = row.id as string;
       await client.query(
         "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('CATALOG_SYNC_REQUESTED','catalog_sync_run',$1,$2,jsonb_build_object('kind',$3::text))",
@@ -123,12 +131,18 @@ export class CatalogSync {
       await client.query(
         "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
       );
-      const id = (
-        await client.query(
-          'INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES($1,$2,$3) RETURNING id',
-          [input.kind, actor, input.trigger ?? 'manual'],
-        )
-      ).rows[0].id as string;
+      let id: string;
+      try {
+        id = (
+          await client.query(
+            'INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source) VALUES($1,$2,$3) RETURNING id',
+            [input.kind, actor, input.trigger ?? 'manual'],
+          )
+        ).rows[0].id as string;
+      } catch (error) {
+        if (isCatalogSyncAlreadyRunningError(error)) throw new CatalogError('SYNC_ALREADY_RUNNING');
+        throw error;
+      }
       await client.query(
         "INSERT INTO worker_jobs(kind,dedupe_key,payload) VALUES('CATALOG_SYNC',$1,$2::jsonb)",
         [`catalog:${id}`, JSON.stringify({ runId: id, input })],
@@ -201,23 +215,35 @@ export class CatalogSync {
       )
         throw new CatalogError('SYNC_ALREADY_RUNNING');
       // Shared DB cooldown also covers another API process and failed requests.
-      const cooldown = (await client.query(
-        `SELECT extract(epoch FROM (started_at+interval '10 seconds'-clock_timestamp()))*1000 AS remaining
+      const cooldown = (
+        await client.query(
+          `SELECT extract(epoch FROM (started_at+interval '10 seconds'-clock_timestamp()))*1000 AS remaining
          FROM catalog_sync_runs WHERE kind='BALANCE' AND started_at > clock_timestamp()-interval '10 seconds'
          ORDER BY started_at DESC LIMIT 1`,
-      )).rows[0];
+        )
+      ).rows[0];
       if (cooldown)
-        throw new CatalogError('WALLET_REFRESH_RATE_LIMITED', 429, Math.max(1, Math.ceil(Number(cooldown.remaining))));
+        throw new CatalogError(
+          'WALLET_REFRESH_RATE_LIMITED',
+          429,
+          Math.max(1, Math.ceil(Number(cooldown.remaining))),
+        );
       // Holding the same lock as the worker proves any unqueued RUNNING row is orphaned.
       await client.query(
         "UPDATE catalog_sync_runs SET status='FAILED',failed_count=1,error_code='PROCESS_INTERRUPTED',completed_at=clock_timestamp(),duration_ms=LEAST(2147483647,extract(epoch from (clock_timestamp()-started_at))*1000)::integer WHERE status='RUNNING'",
       );
-      const id = (
-        await client.query(
-          "INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source,supplier_id) VALUES('BALANCE',$1,'manual','sumistore') RETURNING id",
-          [actor],
-        )
-      ).rows[0].id as string;
+      let id: string;
+      try {
+        id = (
+          await client.query(
+            "INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source,supplier_id) VALUES('BALANCE',$1,'manual','sumistore') RETURNING id",
+            [actor],
+          )
+        ).rows[0].id as string;
+      } catch (error) {
+        if (isCatalogSyncAlreadyRunningError(error)) throw new CatalogError('SYNC_ALREADY_RUNNING');
+        throw error;
+      }
       await client.query(
         "INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata) VALUES('CATALOG_SYNC_REQUESTED','catalog_sync_run',$1,$2,jsonb_build_object('kind','BALANCE'))",
         [id, actor],
@@ -284,14 +310,39 @@ export class CatalogSync {
         );
       } else {
         catalogLog('phase.start', { runId: id, kind: input.kind, phase: 'supplier.snapshot' });
-        const snapshot = await this.supplier.snapshot(input as Exclude<SyncInput, { kind: 'BALANCE' }>, signal, async (page, productsSeen, categoriesSeen) => {
-          const progressStarted = Date.now();
-          await updateSyncProgress(client, id, page, productsSeen, categoriesSeen, deadline, signal);
-          catalogLog('phase.end', { runId: id, kind: input.kind, phase: 'db.progress', page, elapsedMs: Date.now() - progressStarted, productsSeen });
-        });
+        const snapshot = await this.supplier.snapshot(
+          input as Exclude<SyncInput, { kind: 'BALANCE' }>,
+          signal,
+          async (page, productsSeen, categoriesSeen) => {
+            const progressStarted = Date.now();
+            await updateSyncProgress(
+              client,
+              id,
+              page,
+              productsSeen,
+              categoriesSeen,
+              deadline,
+              signal,
+            );
+            catalogLog('phase.end', {
+              runId: id,
+              kind: input.kind,
+              phase: 'db.progress',
+              page,
+              elapsedMs: Date.now() - progressStarted,
+              productsSeen,
+            });
+          },
+        );
         const products = snapshot.products;
         const categories = snapshot.categories;
-        catalogLog('phase.end', { runId: id, kind: input.kind, phase: 'supplier.snapshot', productsSeen: products.length, categoriesSeen: categories.length });
+        catalogLog('phase.end', {
+          runId: id,
+          kind: input.kind,
+          phase: 'supplier.snapshot',
+          productsSeen: products.length,
+          categoriesSeen: categories.length,
+        });
         signal.throwIfAborted();
         const txStarted = Date.now();
         await client.query('BEGIN');
@@ -357,7 +408,7 @@ export class CatalogSync {
       }
       const code =
         error instanceof SupplierHttpError || error instanceof SupplierError
-          ? `SUPPLIER_${(error instanceof SupplierError ? error.legacyCode ?? error.code : error.code).toUpperCase()}`
+          ? `SUPPLIER_${(error instanceof SupplierError ? (error.legacyCode ?? error.code) : error.code).toUpperCase()}`
           : error instanceof CatalogError
             ? error.code
             : (error as { code?: unknown }).code === '57014'

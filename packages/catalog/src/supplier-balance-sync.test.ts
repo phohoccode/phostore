@@ -75,3 +75,27 @@ test('a failed source does not prevent another source from refreshing', async ()
     ],
   );
 });
+
+test('supplier balance sync normalizes only the catalog running conflict', async () => {
+  await db.pool.query(`
+    CREATE OR REPLACE FUNCTION force_balance_running_conflict() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      RAISE EXCEPTION 'forced balance running conflict'
+        USING ERRCODE='23505', CONSTRAINT='catalog_sync_one_running';
+    END $$;
+  `);
+  await db.pool.query(
+    'CREATE TRIGGER force_balance_running_conflict_trigger BEFORE INSERT ON catalog_sync_runs FOR EACH ROW EXECUTE FUNCTION force_balance_running_conflict()',
+  );
+  try {
+    const sync = new SupplierBalanceSync(
+      db.pool,
+      [{ supplierId: 'sumistore', refresh: async () => 125000 }],
+      100000,
+    );
+    await assert.rejects(sync.refreshAll(), /SYNC_ALREADY_RUNNING/);
+  } finally {
+    await db.pool.query('DROP TRIGGER force_balance_running_conflict_trigger ON catalog_sync_runs');
+    await db.pool.query('DROP FUNCTION force_balance_running_conflict()');
+  }
+});

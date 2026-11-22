@@ -368,6 +368,45 @@ test('two sync workers contend for one lock and interrupted runs recover safely'
     'PROCESS_INTERRUPTED',
   );
 });
+test('concurrent direct starters produce one run and one domain conflict', async () => {
+  await db.pool.query("UPDATE catalog_sync_runs SET status='FAILED',completed_at=COALESCE(completed_at,now()) WHERE status='RUNNING'");
+  await db.pool.query('DELETE FROM worker_jobs');
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const gated: CatalogSource = { ...source, async categories(signal) { await gate; return source.categories(signal); } };
+  const first = new CatalogSync(db.pool, gated, policy), second = new CatalogSync(db.pool, gated, policy);
+  const results = await Promise.allSettled([
+    first.start({ kind: 'FULL' }, 'test:concurrent-a'),
+    second.start({ kind: 'FULL' }, 'test:concurrent-b'),
+  ]);
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  assert.equal(results.filter((result) => result.status === 'rejected' && result.reason?.message === 'SYNC_ALREADY_RUNNING').length, 1);
+  release();
+  await Promise.all([first.drain(), second.drain()]);
+  assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM catalog_sync_runs WHERE actor_subject IN ('test:concurrent-a','test:concurrent-b')")).rows[0].n, 1);
+});
+test('normalizes only the catalog running unique conflict and rolls back durable enqueue', async () => {
+  await db.pool.query(`CREATE OR REPLACE FUNCTION force_catalog_running_conflict() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced catalog running conflict' USING ERRCODE='23505', CONSTRAINT='catalog_sync_one_running'; END $$;`);
+  await db.pool.query('CREATE TRIGGER force_catalog_running_conflict_trigger BEFORE INSERT ON catalog_sync_runs FOR EACH ROW EXECUTE FUNCTION force_catalog_running_conflict()');
+  try {
+    await assert.rejects(sync().start({ kind: 'FULL' }, 'test:unique-conflict'), /SYNC_ALREADY_RUNNING/);
+    await assert.rejects(new CatalogSync(db.pool, source, policy, true).start({ kind: 'FULL' }, 'test:durable-unique-conflict'), /SYNC_ALREADY_RUNNING/);
+    await assert.rejects(sync().refreshBalance('test:balance-unique-conflict'), /SYNC_ALREADY_RUNNING/);
+  } finally {
+    await db.pool.query('DROP TRIGGER force_catalog_running_conflict_trigger ON catalog_sync_runs');
+    await db.pool.query('DROP FUNCTION force_catalog_running_conflict()');
+  }
+});
+test('preserves a different unique violation', async () => {
+  await db.pool.query(`CREATE OR REPLACE FUNCTION force_other_catalog_conflict() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced other conflict' USING ERRCODE='23505', CONSTRAINT='catalog_sync_other_constraint'; END $$;`);
+  await db.pool.query('CREATE TRIGGER force_other_catalog_conflict_trigger BEFORE INSERT ON catalog_sync_runs FOR EACH ROW EXECUTE FUNCTION force_other_catalog_conflict()');
+  try {
+    await assert.rejects(sync().start({ kind: 'FULL' }, 'test:other-conflict'), (error: unknown) => typeof error === 'object' && error !== null && (error as { code?: string }).code === '23505' && (error as { constraint?: string }).constraint === 'catalog_sync_other_constraint');
+  } finally {
+    await db.pool.query('DROP TRIGGER force_other_catalog_conflict_trigger ON catalog_sync_runs');
+    await db.pool.query('DROP FUNCTION force_other_catalog_conflict()');
+  }
+});
 test('zero vs unknown stock, partial disappearance, empty/shrunk full safety and complete missing mark', async () => {
   products = [
     item('a', { stockCount: 0, stockStatus: 'OUT_OF_STOCK' }),

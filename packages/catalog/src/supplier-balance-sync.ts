@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { CatalogError, isCatalogSyncAlreadyRunningError } from './sync-types.js';
 
 export type SupplierBalanceSource = {
   supplierId: string;
@@ -61,13 +62,20 @@ export class SupplierBalanceSync {
           });
           continue;
         }
-        const run = (
-          await client.query(
-            `INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source,supplier_id)
-             VALUES('BALANCE',$1,'scheduled',$2) RETURNING id,started_at`,
-            [actor, source.supplierId],
-          )
-        ).rows[0] as { id: string; started_at: Date | string };
+        let run: { id: string; started_at: Date | string };
+        try {
+          run = (
+            await client.query(
+              `INSERT INTO catalog_sync_runs(kind,actor_subject,trigger_source,supplier_id)
+               VALUES('BALANCE',$1,'scheduled',$2) RETURNING id,started_at`,
+              [actor, source.supplierId],
+            )
+          ).rows[0] as { id: string; started_at: Date | string };
+        } catch (error) {
+          if (isCatalogSyncAlreadyRunningError(error))
+            throw new CatalogError('SYNC_ALREADY_RUNNING');
+          throw error;
+        }
         const started = new Date(run.started_at).getTime();
         try {
           const amount = await source.refresh();

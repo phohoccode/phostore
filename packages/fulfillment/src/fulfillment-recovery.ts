@@ -355,10 +355,28 @@ export async function recover(repo: FulfillmentRepository) {
   return repo.tx(async (c) => {
     const rows = (
       await c.query(
-        "SELECT j.*,p.id AS supplier_purchase_id FROM worker_jobs j LEFT JOIN supplier_purchases p ON p.order_id=j.aggregate_id WHERE j.payload->>'phase'=$1 AND j.state='RUNNING' AND j.lease_expires_at<=now() FOR UPDATE OF j,p SKIP LOCKED LIMIT 100",
+        "SELECT j.* FROM worker_jobs j WHERE j.payload->>'phase'=$1 AND j.state='RUNNING' AND j.lease_expires_at<=now() ORDER BY j.id FOR UPDATE OF j SKIP LOCKED LIMIT 100",
         [repo.phase],
       )
     ).rows;
+    const aggregateIds = [
+      ...new Set(
+        rows
+          .map((row) => row.aggregate_id)
+          .filter((orderId): orderId is string => typeof orderId === 'string'),
+      ),
+    ];
+    const purchases = aggregateIds.length
+      ? (
+          await c.query(
+            'SELECT * FROM supplier_purchases WHERE order_id=ANY($1::uuid[]) ORDER BY order_id FOR UPDATE',
+            [aggregateIds],
+          )
+        ).rows
+      : [];
+    const purchasesByOrder = new Map(
+      purchases.map((purchase) => [String(purchase.order_id), purchase]),
+    );
     const reviews: { orderId: string; purchaseId: string | null; reason: string }[] = [];
     const audits: {
       orderId: string;
@@ -369,7 +387,8 @@ export async function recover(repo: FulfillmentRepository) {
       reason: string;
     }[] = [];
     for (const j of rows) {
-      const purchaseId = j.supplier_purchase_id ? String(j.supplier_purchase_id) : null;
+      const purchaseRow = purchasesByOrder.get(String(j.aggregate_id));
+      const purchaseId = purchaseRow?.id ? String(purchaseRow.id) : null;
       if (!purchaseId) {
         if (repo.options.mode === 'LIVE') {
           await c.query(

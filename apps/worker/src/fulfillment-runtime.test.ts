@@ -670,6 +670,28 @@ test('P08 expired dispatch fences late completion and never generic requeues sec
   );
   assert.ok(f.orderId);
 });
+test('P08 recovery batches purchase locks, handles missing purchases, and is safe under concurrent recovery', async () => {
+  const first = await isolatedLivePaidFixture(db.pool, 1), second = await isolatedLivePaidFixture(db.pool, 1), third = await isolatedLivePaidFixture(db.pool, 1), r = await runtime();
+  const firstClaim = (await r.engine.claimPurchase())!;
+  const secondJob = (await db.pool.query("SELECT id FROM worker_jobs WHERE aggregate_id=$1 AND kind='PURCHASE'", [second.orderId])).rows[0]!;
+  await db.pool.query("UPDATE worker_jobs SET state='RUNNING',attempts=1,locked_by='missing-purchase-test',lease_token=gen_random_uuid(),lease_expires_at=now()-interval '1 second',payload=$2::jsonb WHERE id=$1", [secondJob.id, JSON.stringify({ phase: 'P08_LIVE' })]);
+  const thirdClaim = (await r.engine.claimPurchase())!, claims = [firstClaim, { jobId: secondJob.id, orderId: second.orderId }, thirdClaim], orderIds = claims.map((claim) => claim.orderId);
+  await db.pool.query("UPDATE worker_jobs SET lease_expires_at=now()-interval '1 second' WHERE id=ANY($1::uuid[])", [claims.map((claim) => claim.jobId)]);
+  const recovered = await Promise.all([r.engine.recover(), r.engine.recover()]);
+  assert.equal(recovered[0]! + recovered[1]!, 3);
+  assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM reconciliation_cases WHERE order_id=$1 AND reason_code='PURCHASE_CLAIM_LOST'", [second.orderId])).rows[0].n, 1);
+  assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM purchase_events WHERE order_id=ANY($1::uuid[]) AND kind='LEASE_RECOVERY'", [orderIds])).rows[0].n, 3);
+  assert.ok(first.orderId !== third.orderId);
+});
+test('P08 recovery rolls back all state and audit changes when review persistence fails', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1), r = await runtime(), claim = (await r.engine.claimPurchase())!;
+  await db.pool.query("UPDATE worker_jobs SET lease_expires_at=now()-interval '1 second' WHERE id=$1", [claim.jobId]);
+  await db.pool.query("CREATE OR REPLACE FUNCTION fail_recovery_review() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'RECOVERY_REVIEW_FAILURE'; END $$;");
+  await db.pool.query('CREATE TRIGGER fail_recovery_review_trigger BEFORE INSERT ON reconciliation_cases FOR EACH ROW EXECUTE FUNCTION fail_recovery_review()');
+  try { await assert.rejects(r.engine.recover(), /RECOVERY_REVIEW_FAILURE/); } finally { await db.pool.query('DROP TRIGGER fail_recovery_review_trigger ON reconciliation_cases'); await db.pool.query('DROP FUNCTION fail_recovery_review()'); }
+  assert.deepEqual((await db.pool.query('SELECT state,last_error_code FROM worker_jobs WHERE id=$1', [claim.jobId])).rows[0], { state: 'RUNNING', last_error_code: null });
+  assert.equal((await db.pool.query('SELECT state FROM supplier_purchases WHERE order_id=$1', [fixture.orderId])).rows[0].state, 'PURCHASING');
+});
 
 test('P08 migration repeatability, historical backlog guard and startup fail closed', async () => {
   const f = await isolatedLivePaidFixture(db.pool, 1);
