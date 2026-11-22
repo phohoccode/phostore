@@ -350,8 +350,9 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               Thanh toán thành công!
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Cổng thanh toán payOS đã xác thực giao dịch chuyển khoản. Cảm ơn quý khách đã mua sắm
-              tại PhoStore!
+              {payment.paymentMethod === 'WALLET'
+                ? 'Hệ thống đã trừ số dư ví PhoStore và xác nhận thanh toán thành công. Cảm ơn quý khách đã mua sắm tại PhoStore!'
+                : 'Cổng thanh toán payOS đã xác thực giao dịch chuyển khoản. Cảm ơn quý khách đã mua sắm tại PhoStore!'}
             </p>
           </div>
 
@@ -360,6 +361,12 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Mã đơn hàng:</span>
               <strong className="font-mono text-slate-900 text-sm">{payment.publicCode}</strong>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Phương thức:</span>
+              <span className="font-semibold text-slate-800">
+                {payment.paymentMethod === 'WALLET' ? 'Số dư ví PhoStore' : 'VietQR (payOS)'}
+              </span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Sản phẩm:</span>

@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { z } from 'zod';
 import { attachmentDisposition } from '@sumistore/fulfillment/zip-delivery';
+import { PaymentError } from '@sumistore/payments';
 import { CustomerDashboardError, type CustomerDashboard } from './customer-dashboard.js';
 import type { ApiOptions } from './server.js';
 export function registerCustomerRoutes(
@@ -14,6 +16,8 @@ export function registerCustomerRoutes(
           .code(503)
           .send({ error: { code: 'CUSTOMER_DATA_UNAVAILABLE' }, requestId: request.id });
       customer.addHook('onRequest', async (request: FastifyRequest, reply) => {
+        if (/^\/customer\/wallet(?:\/|$)/.test(request.routeOptions.url ?? ''))
+          reply.header('Cache-Control', 'no-store, private');
         const identity = await options.verifyCustomer?.(request);
         if (identity && 'denied' in identity)
           return reply.code(identity.denied === 'UNAVAILABLE' ? 503 : 403).send({
@@ -30,6 +34,144 @@ export function registerCustomerRoutes(
             .code(401)
             .send({ error: { code: 'CUSTOMER_AUTH_REQUIRED' }, requestId: request.id });
         request.customerIdentity = identity;
+      });
+      customer.get('/wallet', async (request, reply) => {
+        if (!options.payments) return dataUnavailable(reply, request);
+        try {
+          return {
+            data: await options.payments.walletBalance(request.customerIdentity!.customerId),
+            requestId: request.id,
+          };
+        } catch {
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/wallet/transactions', async (request, reply) => {
+        if (!options.payments) return dataUnavailable(reply, request);
+        const parsed = z
+          .object({
+            limit: z.coerce.number().int().min(1).max(100).default(25),
+            cursor: z.string().max(256).optional(),
+          })
+          .strict()
+          .safeParse(request.query);
+        if (!parsed.success)
+          return reply
+            .code(400)
+            .send({ error: { code: 'INVALID_WALLET_QUERY' }, requestId: request.id });
+        try {
+          return {
+            data: await options.payments.walletTransactions(
+              request.customerIdentity!.customerId,
+              parsed.data.limit,
+              parsed.data.cursor,
+            ),
+            requestId: request.id,
+          };
+        } catch (error) {
+          if (error instanceof PaymentError)
+            return reply
+              .code(error.statusCode)
+              .send({ error: { code: error.code }, requestId: request.id });
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/wallet/topups', async (request, reply) => {
+        if (!options.payments) return dataUnavailable(reply, request);
+        const parsed = z
+          .object({ limit: z.coerce.number().int().min(1).max(100).default(25) })
+          .strict()
+          .safeParse(request.query);
+        if (!parsed.success)
+          return reply
+            .code(400)
+            .send({ error: { code: 'INVALID_WALLET_QUERY' }, requestId: request.id });
+        try {
+          return {
+            data: await options.payments.walletTopups(
+              request.customerIdentity!.customerId,
+              parsed.data.limit,
+            ),
+            requestId: request.id,
+          };
+        } catch {
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.post('/wallet/topups', async (request, reply) => {
+        if (!options.payments) return dataUnavailable(reply, request);
+        const parsed = z
+          .object({
+            amountVnd: z.number().int().safe(),
+            idempotencyKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
+          })
+          .strict()
+          .safeParse(request.body);
+        if (!parsed.success)
+          return reply
+            .code(422)
+            .send({ error: { code: 'INVALID_TOPUP_REQUEST' }, requestId: request.id });
+        try {
+          return {
+            data: await options.payments.createWalletTopup(
+              request.customerIdentity!.customerId,
+              parsed.data.amountVnd,
+              parsed.data.idempotencyKey,
+            ),
+            requestId: request.id,
+          };
+        } catch (error) {
+          if (error instanceof PaymentError)
+            return reply
+              .code(error.statusCode)
+              .send({ error: { code: error.code }, requestId: request.id });
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/wallet/topups/:id', async (request, reply) => {
+        if (!options.payments) return dataUnavailable(reply, request);
+        const parsed = z.object({ id: z.string().uuid() }).strict().safeParse(request.params);
+        if (!parsed.success)
+          return reply
+            .code(400)
+            .send({ error: { code: 'INVALID_TOPUP_ID' }, requestId: request.id });
+        try {
+          return {
+            data: await options.payments.walletTopupStatus(
+              request.customerIdentity!.customerId,
+              parsed.data.id,
+            ),
+            requestId: request.id,
+          };
+        } catch (error) {
+          if (error instanceof PaymentError)
+            return reply
+              .code(error.statusCode)
+              .send({ error: { code: error.code }, requestId: request.id });
+          return dataUnavailable(reply, request);
+        }
+      });
+      customer.get('/wallet/payments', async (request, reply) => {
+        if (!options.payments) return dataUnavailable(reply, request);
+        const parsed = z
+          .object({ limit: z.coerce.number().int().min(1).max(100).default(25) })
+          .strict()
+          .safeParse(request.query);
+        if (!parsed.success)
+          return reply
+            .code(400)
+            .send({ error: { code: 'INVALID_WALLET_QUERY' }, requestId: request.id });
+        try {
+          return {
+            data: await options.payments.walletPayments(
+              request.customerIdentity!.customerId,
+              parsed.data.limit,
+            ),
+            requestId: request.id,
+          };
+        } catch {
+          return dataUnavailable(reply, request);
+        }
       });
       customer.get('/me', async (request, reply) => {
         if (!customerDashboard) return dataUnavailable(reply, request);

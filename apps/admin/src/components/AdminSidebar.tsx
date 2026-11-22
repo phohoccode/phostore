@@ -11,6 +11,7 @@ import {
   Truck,
   Users,
   Wallet,
+  Landmark,
   Settings,
   X,
   Bot,
@@ -107,6 +108,12 @@ export function AdminSidebar({
       href: '/admin/customers',
       icon: Users,
       active: pathname.startsWith('/admin/customers'),
+    },
+    {
+      name: 'Ví khách hàng',
+      href: '/admin/customer-wallets',
+      icon: Landmark,
+      active: pathname.startsWith('/admin/customer-wallets'),
     },
     {
       name: 'Ví nhà cung cấp',

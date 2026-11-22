@@ -123,6 +123,10 @@ export function createDatabaseReadiness(
           'refund_request_events',
           'recovery_notifications',
           'settings',
+          'customer_wallets',
+          'wallet_ledger_entries',
+          'wallet_topups',
+          'wallet_refunds',
         ];
         const writes =
           options.role === 'worker'
@@ -143,6 +147,10 @@ export function createDatabaseReadiness(
                   customer_order_links: 'UPDATE',
                   customer_order_grants: 'INSERT',
                   audit_logs: 'INSERT',
+                  customer_wallets: 'INSERT,UPDATE',
+                  wallet_ledger_entries: 'INSERT',
+                  wallet_topups: 'INSERT,UPDATE',
+                  wallet_refunds: 'INSERT',
                 }
               : options.role === 'bot'
                 ? {
@@ -160,6 +168,10 @@ export function createDatabaseReadiness(
                     refund_requests: 'INSERT,UPDATE',
                     refund_request_events: 'INSERT',
                     audit_logs: 'INSERT',
+                    customer_wallets: 'INSERT,UPDATE',
+                    wallet_ledger_entries: 'INSERT',
+                    wallet_topups: 'INSERT,UPDATE',
+                    wallet_refunds: 'INSERT',
                   };
         const requiredPrivileges = [
           ...readable.map((table) => [table, 'SELECT']),

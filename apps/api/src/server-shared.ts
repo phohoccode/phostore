@@ -29,6 +29,7 @@ export const publicCheckoutBody = z
     quoteToken: z.string().min(1).max(2048).optional(),
     discountCode: z.string().max(64).optional(),
     purchaseInputs: purchaseInputsSchema.optional(),
+    paymentMethod: z.enum(['PAYOS_QR', 'WALLET']).default('PAYOS_QR'),
   })
   .strict()
   .refine((v) => Boolean(v.productToken) !== Boolean(v.productId), {

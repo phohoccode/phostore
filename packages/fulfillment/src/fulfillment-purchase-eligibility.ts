@@ -3,6 +3,7 @@ import type { Row } from './fulfillment-types.js';
 import type { FulfillmentRepository } from './fulfillment-repository.js';
 import { digest, FulfillmentError } from './read.js';
 import { CustomerRepository } from '@sumistore/customer';
+import { walletPaymentEvidenceSql } from './wallet-payment-evidence.js';
 
 /** Eligibility requires a verified payment receipt, not merely a PAID state. */
 export async function canStartPurchase(
@@ -64,7 +65,14 @@ export async function canStartPurchase(
     ).rowCount
   )
     throw new FulfillmentError('BACKLOG_NOT_AUTHORIZED');
-  const receipt = (
+  const receipt = r.payment_provider === 'WALLET'
+    ? (await c.query(
+        `SELECT 1 FROM orders o JOIN payment_intents i ON i.order_id=o.id
+         JOIN payments p ON p.id=i.payment_id AND p.order_id=o.id
+         WHERE o.id=$1 AND p.id=$2 AND ${walletPaymentEvidenceSql}`,
+        [orderId, r.payment_id],
+      )).rows[0]
+    : (
     await c.query(
       `SELECT e.id FROM payment_event_inbox e JOIN payment_events a ON a.event_key=e.event_key AND a.kind='WEBHOOK_PAID' AND a.reference_hash=$5 WHERE e.event_key=$1 AND e.source='WEBHOOK' AND e.signature_verified=true AND e.remote_status='PAID' AND e.result='PAID' AND e.processed_at IS NOT NULL AND e.order_code=$2 AND e.link_id=$3 AND e.reference=$4 AND e.amount=$6 AND e.currency='VND' AND e.mode=$7`,
       [

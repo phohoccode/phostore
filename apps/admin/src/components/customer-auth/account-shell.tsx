@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard,
   ShoppingBag,
+  Wallet,
   Link2,
   ShieldCheck,
   Settings,
@@ -33,6 +34,12 @@ export function AccountShell({ children, title, description }: AccountShellProps
       href: '/account/orders',
       label: 'Đơn hàng',
       icon: ShoppingBag,
+      exact: false,
+    },
+    {
+      href: '/account/wallet',
+      label: 'Ví PhoStore',
+      icon: Wallet,
       exact: false,
     },
     {

@@ -296,6 +296,21 @@ async function drain() {
   return r;
 }
 
+test('WALLET order reaches website delivery through the existing worker and restart cannot repurchase', async () => {
+  const fixture = await isolatedLivePaidFixture(db.pool, 1, true, {}, 'WEBSITE', 'WALLET');
+  assert.equal(fixture.view.status, 'PAID');
+  await drain();
+  await drain();
+  assert.equal(posts, 1);
+  assert.equal(sends, 0);
+  const result = await db.pool.query(
+    `SELECT o.purchase_state,o.fulfillment_state FROM orders o WHERE o.id=$1`,
+    [fixture.orderId],
+  );
+  assert.deepEqual(result.rows, [{ purchase_state: 'PURCHASED', fulfillment_state: 'DELIVERED' }]);
+  assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM wallet_ledger_entries WHERE source_id=$1 AND direction='DEBIT'", [fixture.orderId])).rows[0]!.n, 1);
+});
+
 test('P01 source binding is immutable and a forged claim cannot dispatch to another supplier', async () => {
   const fixture = await isolatedLivePaidFixture(db.pool, 1);
   const r = await runtime();

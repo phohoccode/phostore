@@ -172,6 +172,7 @@ const paymentTimer = payments?.enabled
         await payments.drain();
         await payments.recoverPending();
         await payments.recoverCancellations();
+        await payments.reconcileWalletTopups();
       })()
         .catch(() =>
           app.log.warn({ code: 'PAYMENT_MAINTENANCE_DEFERRED' }, 'payment maintenance deferred'),

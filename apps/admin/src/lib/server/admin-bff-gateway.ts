@@ -17,6 +17,7 @@ import { dispatchAnnouncementMutation } from './admin-bff-announcement-mutation'
 import { dispatchBotMutation } from './admin-bff-bot-mutation';
 import { dispatchOrderMutation } from './admin-bff-order-mutation';
 import { dispatchSettingsMutation } from './admin-bff-settings-mutation';
+import { dispatchCustomerWalletMutation } from './admin-bff-customer-wallet-mutation';
 import {
   bodyTooLarge,
   ADMIN_BFF_IMAGE_MAX_BODY_BYTES,
@@ -87,6 +88,7 @@ export async function handleAdminRequest(request: NextRequest, path: string[]) {
       dispatchBotMutation,
       dispatchOrderMutation,
       dispatchSettingsMutation,
+      dispatchCustomerWalletMutation,
     ]) {
       const response = await dispatch(ctx);
       if (response) return response;

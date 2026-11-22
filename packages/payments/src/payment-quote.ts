@@ -215,6 +215,7 @@ export async function websiteCheckout(
   quoteToken?: string,
   purchaseInputs?: PurchaseInputs,
   discountCode?: string,
+  paymentMethod: 'PAYOS_QR' | 'WALLET' = 'PAYOS_QR',
 ) {
   if (!/^[0-9a-f-]{36}$/i.test(customerId)) throw new PaymentError('CUSTOMER_NOT_FOUND', 404);
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey))
@@ -233,6 +234,7 @@ export async function websiteCheckout(
     quoted,
     purchaseInputs,
     discountCode,
+    paymentMethod,
   );
 }
 

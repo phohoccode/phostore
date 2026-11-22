@@ -88,6 +88,8 @@ export const envSchema = z
     MIN_GROSS_MARGIN_BPS: intFromEnv(1000),
     COST_INCREASE_HALT_BPS: intFromEnv(1000),
     SUPPLIER_BALANCE_PREFLIGHT_ENABLED: boolFromEnv(false),
+    WALLET_TOPUP_ENABLED: boolFromEnv(false),
+    WALLET_CHECKOUT_ENABLED: boolFromEnv(false),
     PAYOS_BASE_URL: z.string().url().default('https://api-merchant.payos.vn'),
     PAYOS_CLIENT_ID: optionalString,
     PAYOS_API_KEY: optionalString,

@@ -31,6 +31,17 @@ import {
   websiteStatusForCustomerOrder,
 } from './payment-status.js';
 import { drain, ingest, webhook } from './payment-webhook.js';
+import {
+  createWalletTopup,
+  walletBalance,
+  walletPayments,
+  walletTopupStatus,
+  walletTopups,
+  walletTransactions,
+  walletReconciliation,
+  expireWalletTopups,
+  refundWalletOrder,
+} from './wallet.js';
 
 /** Stable public facade over the payment domain modules. */
 export class PaymentEngine {
@@ -67,6 +78,7 @@ export class PaymentEngine {
     },
     rawPurchaseInputs?: PurchaseInputs,
     discountCode?: string,
+    paymentMethod: 'PAYOS_QR' | 'WALLET' = 'PAYOS_QR',
   ): Promise<PaymentView> {
     return checkout(
       this.repository,
@@ -79,6 +91,7 @@ export class PaymentEngine {
       quoted,
       rawPurchaseInputs,
       discountCode,
+      paymentMethod,
     );
   }
   websiteQuote(
@@ -96,6 +109,7 @@ export class PaymentEngine {
     quoteToken?: string,
     purchaseInputs?: PurchaseInputs,
     discountCode?: string,
+    paymentMethod: 'PAYOS_QR' | 'WALLET' = 'PAYOS_QR',
   ) {
     return websiteCheckout(
       this.repository,
@@ -106,6 +120,7 @@ export class PaymentEngine {
       quoteToken,
       purchaseInputs,
       discountCode,
+      paymentMethod,
     );
   }
   status(token: string, user: string): Promise<PaymentView> {
@@ -117,6 +132,71 @@ export class PaymentEngine {
   websiteStatusForCustomer(token: string, customerId: string): Promise<PaymentView> {
     return websiteStatusForCustomer(this.repository, token, customerId);
   }
+  walletBalance(customerId: string) {
+    return walletBalance(this.repository, customerId);
+  }
+  walletTransactions(customerId: string, limit?: number, cursor?: string) {
+    return walletTransactions(this.repository, customerId, limit, cursor);
+  }
+  walletTopups(customerId: string, limit?: number) {
+    return walletTopups(this.repository, customerId, limit);
+  }
+  walletPayments(customerId: string, limit?: number) {
+    return walletPayments(this.repository, customerId, limit);
+  }
+  walletReconciliation() {
+    return walletReconciliation(this.repository);
+  }
+  createWalletTopup(customerId: string, amountVnd: number, idempotencyKey: string) {
+    return createWalletTopup(this.repository, customerId, amountVnd, idempotencyKey);
+  }
+  walletTopupStatus(customerId: string, id: string) {
+    return walletTopupStatus(this.repository, customerId, id);
+  }
+  refundWalletOrder(orderId: string, actorSubject: string, reason: string) {
+    return refundWalletOrder(this.repository, orderId, actorSubject, reason);
+  }
+  async reconcileWalletTopups(limit = 20) {
+    if (!this.enabled || this.repository.channel() !== 'WEBSITE') return 0;
+    const rows = (
+      await this.repository.pool.query(
+        `WITH due AS (
+           SELECT id FROM wallet_topups
+           WHERE mode=$2 AND merchant_fingerprint=$3 AND reconcile_after<=clock_timestamp()
+             AND status IN ('PENDING','EXPIRED','RECONCILIATION_REQUIRED')
+           ORDER BY reconcile_after,id LIMIT $1 FOR UPDATE SKIP LOCKED
+         )
+         UPDATE wallet_topups t SET reconcile_after=clock_timestamp() +
+           CASE WHEN t.status='PENDING' THEN interval '1 minute' ELSE interval '1 hour' END
+         FROM due WHERE t.id=due.id RETURNING t.id,t.payos_order_code`,
+        [Math.min(Math.max(limit, 1), 100), this.repository.mode(), this.repository.merchantFingerprint()],
+      )
+    ).rows;
+    let processed = 0;
+    for (const row of rows) {
+      try {
+        const fact = await this.repository.provider.get(Number(row.payos_order_code));
+        if (fact.orderCode !== Number(row.payos_order_code)) {
+          await this.repository.pool.query(
+            `UPDATE wallet_topups SET status='RECONCILIATION_REQUIRED',reconciliation_reason='ORDER_CODE_MISMATCH'
+             WHERE id=$1 AND status<>'PAID_CREDITED'`,
+            [row.id],
+          );
+          continue;
+        }
+        await this.ingest(fact, 'RECONCILE');
+        processed += 1;
+      } catch {
+        await this.repository.pool.query(
+          `UPDATE wallet_topups SET status='RECONCILIATION_REQUIRED',reconciliation_reason='PAYOS_CREATE_UNKNOWN'
+           WHERE id=$1 AND status='PENDING' AND payos_payment_link_id IS NULL
+             AND reconciliation_reason='PAYOS_CREATE_IN_PROGRESS'`,
+          [row.id],
+        );
+      }
+    }
+    return processed;
+  }
   recoverPending(limit = 20) {
     return recoverPending(this.repository, limit);
   }
@@ -127,7 +207,7 @@ export class PaymentEngine {
     return qr(this.repository, token, user);
   }
   expireDue() {
-    return expireDue(this.repository);
+    return expireDue(this.repository).then(async (count) => count + (await expireWalletTopups(this.repository)));
   }
   check(token: string, user: string): Promise<PaymentView> {
     return check(this.repository, token, user);

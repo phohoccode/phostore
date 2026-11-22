@@ -273,6 +273,9 @@ export class PaymentRepository {
       cancellationReason: r.cancellation_reason ?? null,
       mode: r.mode,
       policy: r.sales_channel === 'TELEGRAM_QR' ? PLATFORM_POLICY : 'NONE',
+      ...(r.payment_method
+        ? { paymentMethod: String(r.payment_method) as 'PAYOS_QR' | 'WALLET' }
+        : {}),
       ...(reconciliationRequired
         ? {
             checkoutOutcome:

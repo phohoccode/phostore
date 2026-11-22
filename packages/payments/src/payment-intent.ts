@@ -22,6 +22,7 @@ import {
   type DiscountSnapshot,
 } from './discounts.js';
 import type { SupplierFundingLine } from './supplier-funding.js';
+import { debitWalletForOrder } from './wallet.js';
 export async function checkout(
   repo: PaymentRepository,
   productToken: string,
@@ -40,8 +41,14 @@ export async function checkout(
   },
   rawPurchaseInputs?: PurchaseInputs,
   discountCode?: string,
+  paymentMethod: 'PAYOS_QR' | 'WALLET' = 'PAYOS_QR',
 ): Promise<PaymentView> {
   repo.allow(user);
+  if (
+    paymentMethod === 'WALLET' &&
+    (repo.channel() !== 'WEBSITE' || repo.options.walletCheckoutEnabled !== true || !customerId)
+  )
+    throw new PaymentError('WALLET_DISABLED', 503);
   if (discountCode !== undefined) {
     if (repo.channel() !== 'WEBSITE' || !customerId)
       throw new PaymentError('DISCOUNT_NOT_APPLICABLE');
@@ -56,6 +63,7 @@ export async function checkout(
     repo.options.customer.callbackSecret,
   );
   const sameInput = (row: Row) =>
+    (row.payment_method ?? 'PAYOS_QR') === paymentMethod &&
     (row.discount_snapshot?.code ?? null) === (discountCode ?? null) &&
     (row.supplier_purchase_snapshot?.version === 2
       ? row.supplier_purchase_snapshot.inputFingerprint === inputFingerprint
@@ -94,12 +102,16 @@ export async function checkout(
     ),
   );
   const requestSelect = `${select} WHERE i.superseded_by IS NULL AND
-      (EXISTS(SELECT 1 FROM checkout_request_keys k WHERE k.order_id=o.id AND k.request_hash=$1)
+      (EXISTS(SELECT 1 FROM checkout_request_keys k WHERE k.order_id=o.id AND k.request_hash=ANY($1::text[]))
        OR (i.idempotency_key=ANY($2::text[]) AND (o.owner_telegram_snapshot=$3 OR o.customer_id=$4::uuid))) LIMIT 1`;
-  const requestValues = [requestHash, legacyKeys, user, customerId ?? null];
+  const requestHashes = [requestHash, ...(['PAYOS_QR', 'WALLET'] as const).map((method) =>
+    hash(`checkout-request:v2:${method}:${repo.mode()}:${repo.channel()}:${user}:${checkoutKey}`),
+  )];
+  const requestValues = [requestHashes, legacyKeys, user, customerId ?? null];
   const prior = (await repo.pool.query(requestSelect, requestValues)).rows[0];
   if (prior) {
     if (
+      String(prior.payment_method ?? 'PAYOS_QR') !== paymentMethod ||
       prior.quantity !== quantity ||
       String(prior.store_product_id) !== productToken ||
       !sameInput(prior)
@@ -157,6 +169,7 @@ export async function checkout(
     const existing = (await c.query(requestSelect, requestValues)).rows[0];
     if (existing) {
       if (
+        String(existing.payment_method ?? 'PAYOS_QR') !== paymentMethod ||
         existing.quantity !== quantity ||
         String(existing.store_product_id) !== productToken ||
         !sameInput(existing)
@@ -191,6 +204,7 @@ export async function checkout(
       ).rows[0];
       if (unresolved) {
         if (
+          String(unresolved.payment_method ?? 'PAYOS_QR') !== paymentMethod ||
           unresolved.quantity !== quantity ||
           unresolved.cancellation_state !== 'NONE' ||
           !sameInput(unresolved)
@@ -211,6 +225,8 @@ export async function checkout(
         )
       ).rows[0];
       if (active) {
+        if (String(active.payment_method ?? 'PAYOS_QR') !== paymentMethod)
+          throw new PaymentError('CHECKOUT_CONFLICT', 409);
         if (active.quantity !== quantity) throw new PaymentError('ACTIVE_ORDER_DIFFERENT_QUANTITY');
         if (!sameInput(active)) throw new PaymentError('CHECKOUT_CONFLICT', 409);
         await c.query(
@@ -328,7 +344,8 @@ export async function checkout(
       publicCode = `SS${randomBytes(8).toString('hex').toUpperCase()}`,
       expires = new Date(repo.now().getTime() + (repo.options.ttlSeconds ?? 900) * 1000);
     await c.query(
-      `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,supplier_product_snapshot,supplier_id,supplier_offer_id,supplier_purchase_snapshot,discount_snapshot) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11,$12,$13,$14,'PAYOS','VND',$15,$16,$17,$18,$19)`,
+      `INSERT INTO orders(id,public_code,customer_id,store_product_id,quantity,sale_price_snapshot_vnd,cost_price_snapshot_vnd,product_title_snapshot,product_version_snapshot,effective_sellable_snapshot,owner_telegram_snapshot,total_snapshot_vnd,payment_expires_at,payment_mode,sales_channel,payment_provider,payment_currency,payment_method,supplier_product_snapshot,supplier_id,supplier_offer_id,supplier_purchase_snapshot,discount_snapshot)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,true,$10,$11,$12,$13,$14,$15,'VND',$16,$17,$18,$19,$20,$21)`,
       [
         oid,
         publicCode,
@@ -344,6 +361,8 @@ export async function checkout(
         expires,
         repo.mode(),
         repo.channel(),
+        paymentMethod === 'WALLET' ? 'WALLET' : 'PAYOS',
+        paymentMethod,
         snapshot.supplierProductId,
         snapshot.supplierId || 'sumistore',
         snapshot.supplierOfferId || null,
@@ -372,33 +391,45 @@ export async function checkout(
       ],
     );
     if (discount) await reserveDiscount(c, discount, oid, String(cid));
-    const merchantFingerprint = repo.merchantFingerprint();
-    const orderCode = (
-      await c.query('SELECT reserve_payos_order_code($1,$2) AS n', [
-        merchantFingerprint,
-        repo.mode(),
-      ])
-    ).rows[0]!.n;
+    const merchantFingerprint = paymentMethod === 'PAYOS_QR' ? repo.merchantFingerprint() : null;
+    const orderCode =
+      paymentMethod === 'PAYOS_QR'
+        ? (
+            await c.query('SELECT reserve_payos_order_code($1,$2) AS n', [
+              merchantFingerprint,
+              repo.mode(),
+            ])
+          ).rows[0]!.n
+        : null;
     const pid = (
       await c.query(
-        "INSERT INTO payments(order_id,provider,payos_order_code,amount_vnd,currency,status) VALUES($1,'PAYOS',$2,$3,'VND','PENDING') RETURNING id",
-        [oid, orderCode, Number(total)],
+        "INSERT INTO payments(order_id,provider,payos_order_code,amount_vnd,currency,status) VALUES($1,$2,$3,$4,'VND',$5) RETURNING id",
+        [
+          oid,
+          paymentMethod === 'WALLET' ? 'WALLET' : 'PAYOS',
+          orderCode,
+          Number(total),
+          paymentMethod === 'WALLET' ? 'PAID' : 'PENDING',
+        ],
       )
     ).rows[0]!.id;
     const intent = (
       await c.query(
-        "INSERT INTO payment_intents(order_id,payment_id,idempotency_key,callback_token,product_token,status,mode,sales_channel,payment_provider,currency,order_code,merchant_fingerprint,create_outcome,reconcile_lease_until) VALUES($1,$2,$3,$4,$5,'CREATE_PENDING',$7,$8,'PAYOS','VND',$6,$9,'RESERVED',$10) RETURNING id",
+        "INSERT INTO payment_intents(order_id,payment_id,idempotency_key,callback_token,product_token,status,mode,sales_channel,payment_provider,currency,order_code,merchant_fingerprint,create_outcome,reconcile_lease_until) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'VND',$10,$11,$12,$13) RETURNING id",
         [
           oid,
           pid,
           idempotency,
           randomBytes(18).toString('base64url'),
           productToken,
-          orderCode,
+          paymentMethod === 'WALLET' ? 'PAID' : 'CREATE_PENDING',
           repo.mode(),
           repo.channel(),
+          paymentMethod === 'WALLET' ? 'WALLET' : 'PAYOS',
+          orderCode,
           merchantFingerprint,
-          new Date(repo.now().getTime() + 60_000),
+          paymentMethod === 'WALLET' ? 'WALLET_PAID' : 'RESERVED',
+          paymentMethod === 'WALLET' ? null : new Date(repo.now().getTime() + 60_000),
         ],
       )
     ).rows[0]!;
@@ -406,10 +437,18 @@ export async function checkout(
       c,
       intent.id,
       `create:${intent.id}`,
-      'CREATE_RESERVED',
+      paymentMethod === 'WALLET' ? 'WALLET_PAYMENT_COMPLETED' : 'CREATE_RESERVED',
       null,
-      'CREATE_PENDING',
+      paymentMethod === 'WALLET' ? 'PAID' : 'CREATE_PENDING',
     );
+    if (paymentMethod === 'WALLET') {
+      await debitWalletForOrder(c, String(cid), oid, Number(total));
+      await c.query("UPDATE orders SET payment_state='PAID' WHERE id=$1", [oid]);
+      await c.query(
+        'INSERT INTO worker_jobs(kind,aggregate_id,dedupe_key,payload) VALUES(\'PURCHASE\',$1,$2,\'{"source":"wallet"}\') ON CONFLICT DO NOTHING',
+        [oid, `purchase:${oid}`],
+      );
+    }
     await c.query('INSERT INTO checkout_request_keys(request_hash,order_id) VALUES($1,$2)', [
       requestHash,
       oid,
@@ -424,6 +463,12 @@ export async function checkout(
       );
     return { r: (await c.query(`${select} WHERE i.id=$1`, [intent.id])).rows[0]!, create: true };
   });
+  if (reservation.create && paymentMethod === 'WALLET')
+    return checkoutResult(
+      repo,
+      await status(repo, String(reservation.r.callback_token), user),
+      true,
+    );
   if (reservation.create) return createReserved(repo, reservation.r, user);
   return checkoutResult(
     repo,

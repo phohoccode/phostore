@@ -11,6 +11,7 @@ export const PAYMENT_STATUSES = [
 /** CANCEL_PENDING is a read projection; the intent remains PENDING for receipts. */
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number] | 'CANCEL_PENDING';
 export type PaymentMode = 'TEST' | 'LIVE';
+export type CheckoutPaymentMethod = 'PAYOS_QR' | 'WALLET';
 export type PaymentPolicy = 'PLATFORM_COMPLIANCE_BLOCKED' | 'NONE';
 export type PaymentView = {
   token: string;
@@ -27,6 +28,7 @@ export type PaymentView = {
   status: PaymentStatus;
   mode: PaymentMode;
   policy: PaymentPolicy;
+  paymentMethod?: CheckoutPaymentMethod;
   cancellationState?: string;
   canceledAt?: string | null;
   cancellationReason?: string | null;
@@ -108,6 +110,37 @@ export type WebsiteCartLineInput = {
   productId: string;
   quantity: number;
   purchaseInputs?: import('./catalog.js').PurchaseInputs;
+};
+
+export type WalletBalance = {
+  customerId: string;
+  currency: 'VND';
+  availableBalanceVnd: number;
+  updatedAt: string;
+};
+
+export type WalletTransaction = {
+  id: string;
+  direction: 'CREDIT' | 'DEBIT';
+  operationType: 'TOPUP_CREDIT' | 'WALLET_PAYMENT' | 'WALLET_REFUND';
+  amountVnd: number;
+  sourceType: 'WALLET_TOPUP' | 'ORDER' | 'WALLET_REFUND';
+  sourceId: string;
+  balanceAfterVnd: number;
+  createdAt: string;
+};
+
+export type WalletTopup = {
+  id: string;
+  amountVnd: number;
+  currency: 'VND';
+  status:
+    'CREATED' | 'PENDING' | 'PAID_CREDITED' | 'EXPIRED' | 'FAILED' | 'RECONCILIATION_REQUIRED';
+  payosOrderCode: number;
+  checkoutUrl?: string;
+  qrPayload?: string;
+  expiresAt: string;
+  createdAt: string;
 };
 export type DiscountQuote = {
   code: string;

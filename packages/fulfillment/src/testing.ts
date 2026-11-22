@@ -37,6 +37,7 @@ export async function isolatedLivePaidFixture(
   paid = true,
   metadata: { description?: string; usageInstructions?: string; warrantyPolicy?: string } = {},
   salesChannel: 'TELEGRAM_QR' | 'WEBSITE' = 'TELEGRAM_QR',
+  paymentMethod: 'PAYOS_QR' | 'WALLET' = 'PAYOS_QR',
 ) {
   if (process.env.NODE_ENV !== 'test') throw new Error('ISOLATED_TEST_REQUIRED');
   await assertIsolatedTestPool(pool);
@@ -129,11 +130,29 @@ export async function isolatedLivePaidFixture(
       customer,
       returnUrl: 'https://shop.example/return',
       cancelUrl: 'https://shop.example/cancel',
+      walletCheckoutEnabled: paymentMethod === 'WALLET',
     },
   );
   const webCustomerId = salesChannel === 'WEBSITE'
     ? String((await pool.query('INSERT INTO customers DEFAULT VALUES RETURNING id')).rows[0]!.id)
     : null;
+  if (paymentMethod === 'WALLET') {
+    if (!webCustomerId || !paid) throw new Error('INVALID_WALLET_FIXTURE');
+    await pool.query(
+      'INSERT INTO customer_wallets(customer_id,available_balance_vnd) VALUES($1,$2)',
+      [webCustomerId, quantity * 25000],
+    );
+    const view = await payment.websiteCheckout(
+      webCustomerId, shop, id, quantity, undefined, undefined, undefined, 'WALLET',
+    );
+    if (request!) throw new Error('WALLET_CHECKOUT_CALLED_PAYOS');
+    const orderId = String((await pool.query('SELECT id FROM orders WHERE public_code=$1', [view.publicCode])).rows[0]!.id);
+    return {
+      orderId, payment, view, sku: `sku_${id}`, customer,
+      get body(): never { throw new Error('WALLET_HAS_NO_PAYOS_RECEIPT'); },
+      sign: (_value: unknown): never => { throw new Error('WALLET_HAS_NO_PAYOS_RECEIPT'); },
+    };
+  }
   const view = webCustomerId
     ? await payment.websiteCheckout(webCustomerId, shop, id, quantity)
     : await payment.checkout(product.id, '101', id, quantity);

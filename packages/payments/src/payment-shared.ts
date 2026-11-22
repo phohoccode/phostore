@@ -42,7 +42,7 @@ export const paymentIntentStatus = (r: Row): PaymentStatus =>
 export const websiteCheckoutOwner = (checkoutKey: string) =>
   `web:${hash(checkoutKey).slice(0, 48)}`;
 
-export const select = `SELECT i.*,p.payos_payment_link_id,p.provider_transaction_id,o.public_code,o.store_product_id,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.cost_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.supplier_id,o.discount_snapshot,o.supplier_purchase_snapshot,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
+export const select = `SELECT i.*,p.payos_payment_link_id,p.provider_transaction_id,o.public_code,o.store_product_id,o.product_title_snapshot,o.sale_price_snapshot_vnd,o.cost_price_snapshot_vnd,o.total_snapshot_vnd,o.quantity,o.payment_method,o.supplier_id,o.discount_snapshot,o.supplier_purchase_snapshot,o.payment_expires_at,o.owner_telegram_snapshot,o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,o.canceled_at,o.cancellation_reason,${customerCancellationColumns} FROM payment_intents i JOIN orders o ON o.id=i.order_id JOIN payments p ON p.id=i.payment_id`;
 
 export const PAYMENT_REVIEW_SQL = `(i.status='PAYMENT_REVIEW' OR EXISTS(SELECT 1 FROM payment_receipt_reviews pr WHERE pr.intent_id=i.id AND pr.resolved_at IS NULL) OR (i.status='FAILED' AND o.refund_state<>'REFUNDED' AND NOT EXISTS(SELECT 1 FROM reconciliation_cases rc WHERE rc.order_id=o.id AND rc.status='RESOLVED')))`;
 
@@ -98,6 +98,8 @@ export type PaymentOptions = {
   canbosoPurchaseEnabled?: boolean;
   purchaseInputKeys?: ReturnType<typeof loadFulfillmentKeyring>;
   logger?: PaymentLogger;
+  walletTopupEnabled?: boolean;
+  walletCheckoutEnabled?: boolean;
 };
 
 export type PaymentLogger = {

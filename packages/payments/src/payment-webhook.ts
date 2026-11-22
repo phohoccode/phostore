@@ -6,6 +6,7 @@ import {
 } from '@sumistore/payos';
 import type { PaymentRepository } from './payment-repository.js';
 import { PaymentError, PaymentWebhookVerificationError, hash, select } from './payment-shared.js';
+import { processWalletTopup } from './wallet.js';
 export async function webhook(repo: PaymentRepository, body: unknown) {
   let fact: PayosFact;
   try {
@@ -39,8 +40,18 @@ export async function ingestTrusted(
     repo.mode() === 'LIVE' &&
     fact.status === 'PAID' &&
     (source !== 'WEBHOOK' || !signatureVerified)
-  )
-    throw new PaymentError('VERIFIED_PAYMENT_WEBHOOK_REQUIRED', 422);
+  ) {
+    const topup = (
+      await repo.pool.query('SELECT id FROM wallet_topups WHERE payos_order_code=$1', [
+        fact.orderCode,
+      ])
+    ).rows[0];
+    if (
+      !topup ||
+      (source === 'RECONCILE' && fact.signedMerchantFingerprint !== repo.provider.merchantFingerprint)
+    )
+      throw new PaymentError('VERIFIED_PAYMENT_WEBHOOK_REQUIRED', 422);
+  }
   if (
     !Number.isSafeInteger(fact.orderCode) ||
     fact.orderCode <= 0 ||
@@ -64,8 +75,8 @@ export async function ingestTrusted(
   const eventKey = hash(fact.eventKey);
   // Durable verified projection: no account numbers, descriptions, raw response or signature retained.
   await repo.pool.query(
-    `INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,link_amount,currency,remote_status,mode,signature_verified,remote_description,remote_created_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+    `INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,link_amount,currency,remote_status,mode,signature_verified,remote_description,remote_created_at,signed_merchant_fingerprint)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
        ON CONFLICT(event_key) DO UPDATE SET source=CASE WHEN EXCLUDED.signature_verified THEN 'WEBHOOK' ELSE payment_event_inbox.source END,
          signature_verified=payment_event_inbox.signature_verified OR EXCLUDED.signature_verified`,
     [
@@ -80,10 +91,13 @@ export async function ingestTrusted(
       fact.status,
       repo.mode(),
       signatureVerified,
-      fact.description && /^(?:[A-Za-z0-9]{1,32} )?SS[A-F0-9]{16}$/.test(fact.description)
+      fact.description &&
+      (/^(?:[A-Za-z0-9]{1,32} )?SS[A-F0-9]{16}$/.test(fact.description) ||
+        /^(?:[A-Za-z0-9]{1,32} )?WT[A-F0-9]{16}$/.test(fact.description))
         ? fact.description
         : null,
       fact.createdAt && Number.isFinite(Date.parse(fact.createdAt)) ? fact.createdAt : null,
+      fact.signedMerchantFingerprint ?? null,
     ],
   );
   // A bounded drain may leave this event behind a backlog or another consumer.
@@ -115,6 +129,7 @@ export async function drain(repo: PaymentRepository, limit = 100) {
         )
       ).rows[0];
       if (!e) return false;
+      if (await processWalletTopup(c, repo, e)) return true;
       const r = (
         await c.query(`${select} WHERE i.order_code=$1 FOR UPDATE OF i,o,p`, [e.order_code])
       ).rows[0];
@@ -209,6 +224,8 @@ export async function drain(repo: PaymentRepository, limit = 100) {
           )
         ).rows[0];
         if (claimed && claimed.id !== r.payment_id) reason = 'REFERENCE_REUSED';
+        const walletReceipt = await c.query('SELECT 1 FROM wallet_topups WHERE payos_reference=$1', [e.reference]);
+        if (walletReceipt.rowCount) reason = 'REFERENCE_REUSED';
         if (r.status === 'PAID' && r.provider_transaction_id !== e.reference)
           reason = 'ADDITIONAL_PAYMENT';
       }

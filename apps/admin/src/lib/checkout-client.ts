@@ -143,7 +143,8 @@ async function requestCheckout<T>(
 
   if (!response.ok || !json || json.error) {
     const apiError = json?.error;
-    const code = (typeof apiError === 'string' ? apiError : apiError?.code) || `HTTP_${response.status}`;
+    const code =
+      (typeof apiError === 'string' ? apiError : apiError?.code) || `HTTP_${response.status}`;
     const message =
       (typeof apiError === 'object' ? apiError?.message : undefined) ||
       getCheckoutErrorMessage(code, response.status);
@@ -334,6 +335,10 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
       return 'Hệ thống hiện chưa thể xử lý đơn hàng này. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.';
     case 'SUPPLIER_BALANCE_UNAVAILABLE':
       return 'Chưa thể kiểm tra khả năng cung cấp. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.';
+    case 'INSUFFICIENT_BALANCE':
+      return 'Số dư tài khoản không đủ để thanh toán đơn hàng.';
+    case 'WALLET_DISABLED':
+      return 'Thanh toán bằng số dư tài khoản hiện chưa được bật.';
     default:
       if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
       if (status === 404) return 'Dữ liệu yêu cầu không tồn tại.';

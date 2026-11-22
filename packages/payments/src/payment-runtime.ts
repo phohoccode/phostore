@@ -93,6 +93,8 @@ type PaymentRuntimeEnv = {
   FULFILLMENT_KEYRING_FILE?: string | undefined;
   ADMIN_SESSION_ENCRYPTION_KEY_BASE64?: string | undefined;
   SUPPLIER_BALANCE_PREFLIGHT_ENABLED?: boolean | undefined;
+  WALLET_TOPUP_ENABLED?: boolean | undefined;
+  WALLET_CHECKOUT_ENABLED?: boolean | undefined;
 };
 
 function createSupplierFundingRegistry(env: PaymentRuntimeEnv): SupplierRegistry {
@@ -190,6 +192,8 @@ export function createPaymentRuntime(
     salesMaintenance: env.SALES_MAINTENANCE,
     canbosoPurchaseEnabled: env.CANBOSO_PURCHASE_ENABLED === true,
     ...(purchaseInputKeys ? { purchaseInputKeys } : {}),
+    walletTopupEnabled: env.WALLET_TOPUP_ENABLED === true,
+    walletCheckoutEnabled: env.WALLET_CHECKOUT_ENABLED === true,
   };
   const supplierFundingPreflight =
     env.SUPPLIER_BALANCE_PREFLIGHT_ENABLED === true

@@ -2,6 +2,7 @@ import type { FulfillmentRepository } from './fulfillment-repository.js';
 import { digest, FulfillmentError } from './read.js';
 import { encryptUtf8, decryptUtf8 } from '@sumistore/security';
 import { normalizeCanonicalPurchase, type PurchaseInput } from '@sumistore/sumistore';
+import { walletPaymentEvidenceSql } from './wallet-payment-evidence.js';
 
 function recoveryOwnerMatches(row: Record<string, unknown>) {
   return row.sales_channel === 'WEBSITE'
@@ -47,15 +48,16 @@ export async function reconcilePurchaseHistory(
            AND s.product_title_snapshot=o.product_title_snapshot
            AND EXISTS(
              SELECT 1 FROM payment_intents i JOIN payments p ON p.id=i.payment_id AND p.order_id=i.order_id
-             JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
-             JOIN payment_events audit ON audit.intent_id=i.id AND audit.event_key=e.event_key AND audit.kind='WEBHOOK_PAID'
+             LEFT JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
+             LEFT JOIN payment_events audit ON audit.intent_id=i.id AND audit.event_key=e.event_key AND audit.kind='WEBHOOK_PAID'
                AND audit.reference_hash=encode(sha256(convert_to(p.provider_transaction_id,'UTF8')),'hex')
              WHERE i.order_id=o.id AND i.mode='LIVE' AND i.status='PAID' AND p.status='PAID'
                AND p.currency='VND' AND p.amount_vnd=o.total_snapshot_vnd
+               AND ((${walletPaymentEvidenceSql}) OR (audit.id IS NOT NULL
                AND e.source='WEBHOOK' AND e.signature_verified AND e.remote_status='PAID'
                AND e.result='PAID' AND e.processed_at IS NOT NULL AND e.mode='LIVE'
                AND e.currency='VND' AND e.amount=o.total_snapshot_vnd AND e.order_code=i.order_code
-               AND e.link_id=p.payos_payment_link_id AND e.reference=p.provider_transaction_id
+               AND e.link_id=p.payos_payment_link_id AND e.reference=p.provider_transaction_id))
            )
          LIMIT 1`,
       [repo.phase, orderId],
@@ -171,15 +173,16 @@ export async function reconcilePurchaseEvidence(
              AND s.product_title_snapshot=o.product_title_snapshot
              AND EXISTS(
                SELECT 1 FROM payment_intents i JOIN payments p ON p.id=i.payment_id AND p.order_id=i.order_id
-               JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
-               JOIN payment_events audit ON audit.intent_id=i.id AND audit.event_key=e.event_key AND audit.kind='WEBHOOK_PAID'
+               LEFT JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
+               LEFT JOIN payment_events audit ON audit.intent_id=i.id AND audit.event_key=e.event_key AND audit.kind='WEBHOOK_PAID'
                  AND audit.reference_hash=encode(sha256(convert_to(p.provider_transaction_id,'UTF8')),'hex')
                WHERE i.order_id=o.id AND i.mode='LIVE' AND i.status='PAID' AND p.status='PAID'
                  AND p.currency='VND' AND p.amount_vnd=o.total_snapshot_vnd
+                 AND ((${walletPaymentEvidenceSql}) OR (audit.id IS NOT NULL
                  AND e.source='WEBHOOK' AND e.signature_verified AND e.remote_status='PAID'
                  AND e.result='PAID' AND e.processed_at IS NOT NULL AND e.mode='LIVE'
                  AND e.currency='VND' AND e.amount=o.total_snapshot_vnd AND e.order_code=i.order_code
-                 AND e.link_id=p.payos_payment_link_id AND e.reference=p.provider_transaction_id
+                 AND e.link_id=p.payos_payment_link_id AND e.reference=p.provider_transaction_id))
              )
            FOR UPDATE OF j,s,a,o NOWAIT`,
         [repo.phase, orderId],

@@ -82,6 +82,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
             parsed.data.quoteToken,
             parsePurchaseInputs(parsed.data.purchaseInputs),
             parsed.data.discountCode,
+            parsed.data.paymentMethod,
           )
         : await options.payments.checkout(
             parsed.data.productToken!,
@@ -93,6 +94,7 @@ export function registerCheckoutRoutes(app: FastifyInstance, options: ApiOptions
             undefined,
             parsePurchaseInputs(parsed.data.purchaseInputs),
             parsed.data.discountCode,
+            parsed.data.paymentMethod,
           );
       return {
         data,

@@ -21,3 +21,16 @@ export {
 } from './supplier-funding.js';
 export type { PaymentView } from '@sumistore/contracts';
 export { PLATFORM_POLICY } from '@sumistore/payos';
+export {
+  walletBalance,
+  walletTransactions,
+  walletTopups,
+  walletPayments,
+  walletTopup,
+  walletTopupStatus,
+  createWalletTopup,
+  refundWalletOrder,
+  debitWalletForOrder,
+  processWalletTopup,
+  expireWalletTopups,
+} from './wallet.js';
