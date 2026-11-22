@@ -5,7 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ShoppingCart, Check, Send, ArrowRight, PackageX, Plus, Minus } from 'lucide-react';
 import { useCart } from '@/lib/cart-context';
-import { checkoutPurchaseInputs } from '@/lib/checkout-client';
+import { useCustomerAuth } from '@/lib/customer-auth-context';
+import {
+  fetchCartQuote,
+  formatCheckoutError,
+  checkoutPurchaseInputs,
+} from '@/lib/checkout-client';
+import { SupplierBalanceNotice } from '@/components/checkout/supplier-balance-notice';
 import type { PublicCatalogProduct } from '@/lib/catalog-client';
 import {
   ProductPurchaseRequirements,
@@ -20,10 +26,14 @@ interface ProductPurchaseActionsProps {
 export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps) {
   const router = useRouter();
   const { addItem, selectItemForCheckout } = useCart();
+  const { session } = useCustomerAuth();
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [addedToast, setAddedToast] = useState<boolean>(false);
   const [isAdding, setIsAdding] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [balanceErrorCode, setBalanceErrorCode] = useState<string | null>(null);
+  const [balanceErrorMessage, setBalanceErrorMessage] = useState<string | null>(null);
+  const [balanceSupportUrl, setBalanceSupportUrl] = useState<string | null>(null);
 
   useEffect(
     () => () => {
@@ -128,7 +138,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
     }
   };
 
-  const handleBuyNow = () => {
+  const handleBuyNow = async () => {
     if (!isAvailable || isUnknown || isSubmitting) return;
     if (!validate()) return;
     const checkoutInputs = checkoutPurchaseInputs(
@@ -137,8 +147,39 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
       purchaseInputs,
     );
     setIsSubmitting(true);
+    setBalanceErrorCode(null);
+
+    // If authenticated, preflight quote to check supplier purchasing capability
+    if (session?.authenticated) {
+      try {
+        await fetchCartQuote(
+          [
+            {
+              productId: product.id,
+              quantity,
+              ...(checkoutInputs ? { purchaseInputs: checkoutInputs } : {}),
+            },
+          ],
+          undefined,
+          session.csrfToken,
+        );
+      } catch (err: unknown) {
+        const formatted = formatCheckoutError(err);
+        if (
+          formatted.code === 'SUPPLIER_BALANCE_INSUFFICIENT' ||
+          formatted.code === 'SUPPLIER_BALANCE_UNAVAILABLE'
+        ) {
+          setIsSubmitting(false);
+          setBalanceErrorCode(formatted.code);
+          setBalanceErrorMessage(formatted.message);
+          setBalanceSupportUrl(formatted.supportUrl || null);
+          return;
+        }
+      }
+    }
+
     try {
-      addItem(
+      await addItem(
         {
           productId: product.id,
           slug: product.slug,
@@ -278,13 +319,32 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           type="button"
           onClick={handleBuyNow}
           disabled={isUnknown || isSubmitting}
+          aria-busy={isSubmitting}
           title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
           className="w-full sm:flex-1 inline-flex h-11 min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-600 px-6 text-sm font-bold text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
         >
           <ShoppingCart className="h-4 w-4 shrink-0 fill-current" />
-          <span>{isSubmitting ? 'Đang chuyển hướng...' : 'Mua ngay'}</span>
+          <span>{isSubmitting ? 'Đang kiểm tra khả năng cung cấp...' : 'Mua ngay'}</span>
         </button>
       </div>
+
+      {/* Supplier Balance Notice Modal */}
+      {balanceErrorCode && (
+        <SupplierBalanceNotice
+          code={balanceErrorCode}
+          message={balanceErrorMessage}
+          supportUrl={balanceSupportUrl}
+          mode="modal"
+          isOpen={Boolean(balanceErrorCode)}
+          onClose={() => setBalanceErrorCode(null)}
+          onRetry={
+            balanceErrorCode === 'SUPPLIER_BALANCE_UNAVAILABLE'
+              ? () => handleBuyNow()
+              : undefined
+          }
+          isRetrying={isSubmitting}
+        />
+      )}
 
       {/* Added Toast Notice Banner */}
       {addedToast && (

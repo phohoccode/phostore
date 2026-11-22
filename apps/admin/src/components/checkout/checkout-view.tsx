@@ -34,6 +34,10 @@ import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { CheckoutCouponSection } from './checkout-coupon-section';
 import { CategoryBadge, StatusBadge } from '@/components/Badge';
+import {
+  SupplierBalanceNotice,
+  isSupplierBalanceCode,
+} from './supplier-balance-notice';
 
 type CheckoutSubmitState = 'idle' | 'creating' | 'navigating';
 
@@ -57,6 +61,8 @@ export function CheckoutView() {
   const [quote, setQuote] = useState<CartQuoteData | null>(null);
   const [isQuoting, setIsQuoting] = useState<boolean>(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteErrorCode, setQuoteErrorCode] = useState<string | null>(null);
+  const [quoteErrorSupportUrl, setQuoteErrorSupportUrl] = useState<string | null>(null);
   // Keep the latest code without changing loadCheckoutQuote's identity and
   // retriggering the automatic quote effect on every apply/remove/failure.
   const couponCode = React.useRef<string | null>(null);
@@ -72,6 +78,7 @@ export function CheckoutView() {
   const [submitState, setSubmitState] = useState<CheckoutSubmitState>('idle');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitErrorCode, setSubmitErrorCode] = useState<string | null>(null);
+  const [submitErrorSupportUrl, setSubmitErrorSupportUrl] = useState<string | null>(null);
   const quoteRequestId = React.useRef(0);
   const quoteAbort = React.useRef<AbortController | null>(null);
   const submitLock = React.useRef(false);
@@ -102,6 +109,8 @@ export function CheckoutView() {
 
       setIsQuoting(true);
       setQuoteError(null);
+      setQuoteErrorCode(null);
+      setQuoteErrorSupportUrl(null);
       const requestId = ++quoteRequestId.current;
       quoteAbort.current?.abort();
       const controller = new AbortController();
@@ -195,12 +204,17 @@ export function CheckoutView() {
               }
             } catch (baseError: unknown) {
               if (requestId === quoteRequestId.current && !controller.signal.aborted) {
-                setQuoteError(formatCheckoutError(baseError).message);
+                const baseFormatted = formatCheckoutError(baseError);
+                setQuoteError(baseFormatted.message);
+                setQuoteErrorCode(baseFormatted.code || null);
+                setQuoteErrorSupportUrl(baseFormatted.supportUrl || null);
                 setQuote(null);
               }
             }
           } else {
             setQuoteError(formatted.message);
+            setQuoteErrorCode(formatted.code || null);
+            setQuoteErrorSupportUrl(formatted.supportUrl || null);
             setQuote(null);
           }
         }
@@ -282,6 +296,7 @@ export function CheckoutView() {
     if (submitToastId.current) notifications.dismiss(submitToastId.current);
     setSubmitError(null);
     setSubmitErrorCode(null);
+    setSubmitErrorSupportUrl(null);
 
     try {
       const randomSuffix = Math.random().toString(36).substring(2, 10);
@@ -325,14 +340,17 @@ export function CheckoutView() {
       const formatted = formatCheckoutError(err);
       setSubmitError(formatted.message);
       setSubmitErrorCode(formatted.code || null);
-      submitToastId.current = notifications.notify({
-        kind: 'error',
-        title:
-          formatted.code === 'SALES_MAINTENANCE'
-            ? 'Cửa hàng tạm dừng nhận đơn'
-            : 'Không thể tạo thanh toán',
-        description: formatted.message,
-      });
+      setSubmitErrorSupportUrl(formatted.supportUrl || null);
+      if (!isSupplierBalanceCode(formatted.code)) {
+        submitToastId.current = notifications.notify({
+          kind: 'error',
+          title:
+            formatted.code === 'SALES_MAINTENANCE'
+              ? 'Cửa hàng tạm dừng nhận đơn'
+              : 'Không thể tạo thanh toán',
+          description: formatted.message,
+        });
+      }
       setSubmitState('idle');
       submitLock.current = false;
       if (formatted.code === 'QUOTE_CHANGED' || (formatted.code && formatted.code.startsWith('DISCOUNT_')))
@@ -532,7 +550,9 @@ export function CheckoutView() {
     quote.lines[0]?.productId !== singleItem.productId ||
     quote.lines[0]?.quantity !== singleItem.quantity ||
     isOutOfStock ||
-    quote.checkoutAllowed === false,
+    quote.checkoutAllowed === false ||
+    isSupplierBalanceCode(quoteErrorCode) ||
+    isSupplierBalanceCode(submitErrorCode),
   );
 
   return (
@@ -849,7 +869,16 @@ export function CheckoutView() {
             </div>
 
             {/* Error banners */}
-            {submitError && (
+            {submitErrorCode && isSupplierBalanceCode(submitErrorCode) ? (
+              <SupplierBalanceNotice
+                code={submitErrorCode}
+                message={submitError}
+                supportUrl={submitErrorSupportUrl}
+                mode="inline"
+                backHref="/cart"
+                backLabel="Quay lại giỏ hàng"
+              />
+            ) : submitError ? (
               <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
@@ -861,9 +890,24 @@ export function CheckoutView() {
                 </div>
                 <p className="text-[11px] leading-relaxed text-rose-700">{submitError}</p>
               </div>
-            )}
+            ) : null}
 
-            {quoteError && (
+            {quoteErrorCode &&
+            isSupplierBalanceCode(quoteErrorCode) &&
+            !isSupplierBalanceCode(submitErrorCode) ? (
+              <SupplierBalanceNotice
+                code={quoteErrorCode}
+                message={quoteError}
+                supportUrl={quoteErrorSupportUrl}
+                mode="inline"
+                onRetry={() =>
+                  loadCheckoutQuote([singleItem], session?.csrfToken, couponCode.current)
+                }
+                isRetrying={isQuoting}
+                backHref="/cart"
+                backLabel="Quay lại giỏ hàng"
+              />
+            ) : quoteError && !submitError ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
@@ -871,7 +915,7 @@ export function CheckoutView() {
                 </div>
                 <p className="text-[11px] leading-relaxed">{quoteError}</p>
               </div>
-            )}
+            ) : null}
 
             {/* Submit Button */}
             <div className="pt-1 space-y-3">
@@ -891,6 +935,9 @@ export function CheckoutView() {
                     <RefreshCw className="h-4 w-4 animate-spin" />
                     <span>Đang mở cổng thanh toán...</span>
                   </>
+                ) : isSupplierBalanceCode(submitErrorCode) ||
+                  isSupplierBalanceCode(quoteErrorCode) ? (
+                  <span>Sản phẩm tạm thời chưa thể thanh toán</span>
                 ) : isOutOfStock ? (
                   <span>Tồn kho không đủ để thanh toán</span>
                 ) : quote && quote.checkoutAllowed === false ? (

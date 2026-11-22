@@ -9,6 +9,7 @@ import {
   fetchCheckoutStatus,
   CheckoutApiError,
   checkoutPurchaseInputs,
+  DEFAULT_TELEGRAM_SUPPORT_URL,
   type PaymentStatus,
 } from './checkout-client';
 
@@ -101,11 +102,11 @@ test('getCheckoutErrorMessage provides clear Vietnamese messages for business er
   );
   assert.equal(
     getCheckoutErrorMessage('SUPPLIER_BALANCE_INSUFFICIENT'),
-    'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ qua Telegram.',
+    'Hệ thống hiện chưa thể xử lý đơn hàng này. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.',
   );
   assert.equal(
     getCheckoutErrorMessage('SUPPLIER_BALANCE_UNAVAILABLE'),
-    'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ qua Telegram.',
+    'Chưa thể kiểm tra khả năng cung cấp. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.',
   );
 });
 
@@ -281,6 +282,98 @@ test('fetchCheckoutStatus fetches payment status by token', async () => {
     assert.equal(requestedUrl, '/api/checkout/token_abc');
     assert.equal(payment.status, 'PAID');
     assert.equal(payment.publicCode, 'ORD-1111');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('DEFAULT_TELEGRAM_SUPPORT_URL points to official Telegram link', () => {
+  assert.equal(DEFAULT_TELEGRAM_SUPPORT_URL, 'https://t.me/phohoccode');
+});
+
+test('CheckoutApiError and formatCheckoutError preserve supportUrl and requestId', () => {
+  const error = new CheckoutApiError(
+    'SUPPLIER_BALANCE_INSUFFICIENT',
+    409,
+    'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ.',
+    'https://t.me/phohoccode',
+    'req-balance-01',
+  );
+  assert.equal(error.code, 'SUPPLIER_BALANCE_INSUFFICIENT');
+  assert.equal(error.status, 409);
+  assert.equal(error.supportUrl, 'https://t.me/phohoccode');
+  assert.equal(error.requestId, 'req-balance-01');
+
+  const formatted = formatCheckoutError(error);
+  assert.equal(formatted.code, 'SUPPLIER_BALANCE_INSUFFICIENT');
+  assert.equal(formatted.status, 409);
+  assert.equal(formatted.supportUrl, 'https://t.me/phohoccode');
+  assert.equal(formatted.requestId, 'req-balance-01');
+});
+
+test('fetchCartQuote propagates Fastify V1 SUPPLIER_BALANCE_INSUFFICIENT error', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () =>
+    Response.json(
+      {
+        error: {
+          code: 'SUPPLIER_BALANCE_INSUFFICIENT',
+          message: 'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ.',
+          supportUrl: 'https://t.me/phohoccode',
+        },
+        requestId: 'req-quote-balance-insufficient',
+      },
+      { status: 409 },
+    );
+
+  try {
+    await assert.rejects(
+      fetchCartQuote([{ productId: 'prod-001', quantity: 1 }]),
+      (err: unknown) => {
+        assert.ok(err instanceof CheckoutApiError);
+        assert.equal(err.code, 'SUPPLIER_BALANCE_INSUFFICIENT');
+        assert.equal(err.status, 409);
+        assert.equal(err.supportUrl, 'https://t.me/phohoccode');
+        assert.equal(err.requestId, 'req-quote-balance-insufficient');
+        assert.equal(
+          err.message,
+          'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ.',
+        );
+        return true;
+      },
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('createCheckout propagates Fastify V1 SUPPLIER_BALANCE_UNAVAILABLE error', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () =>
+    Response.json(
+      {
+        error: {
+          code: 'SUPPLIER_BALANCE_UNAVAILABLE',
+          message: 'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ.',
+          supportUrl: 'https://t.me/phohoccode',
+        },
+        requestId: 'req-checkout-balance-unavailable',
+      },
+      { status: 503 },
+    );
+
+  try {
+    await assert.rejects(
+      createCheckout({ productId: 'prod-001', quantity: 1, idempotencyKey: 'idem-bal-01' }),
+      (err: unknown) => {
+        assert.ok(err instanceof CheckoutApiError);
+        assert.equal(err.code, 'SUPPLIER_BALANCE_UNAVAILABLE');
+        assert.equal(err.status, 503);
+        assert.equal(err.supportUrl, 'https://t.me/phohoccode');
+        assert.equal(err.requestId, 'req-checkout-balance-unavailable');
+        return true;
+      },
+    );
   } finally {
     global.fetch = originalFetch;
   }

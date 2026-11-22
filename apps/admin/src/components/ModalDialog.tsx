@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import React, { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Portal } from './Portal';
 import { lockBodyScroll } from '@/lib/scroll-lock';
 

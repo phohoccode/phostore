@@ -27,6 +27,10 @@ import {
   formatCheckoutError,
   checkoutPurchaseInputs,
 } from '@/lib/checkout-client';
+import {
+  SupplierBalanceNotice,
+  isSupplierBalanceCode,
+} from './supplier-balance-notice';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { CategoryBadge } from '@/components/Badge';
 
@@ -51,6 +55,11 @@ export function CartView() {
   const [isQuoting, setIsQuoting] = useState<boolean>(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoteErrorCode, setQuoteErrorCode] = useState<string | null>(null);
+  const [quoteErrorSupportUrl, setQuoteErrorSupportUrl] = useState<string | null>(null);
+  const [checkingItemId, setCheckingItemId] = useState<string | null>(null);
+  const [modalErrorCode, setModalErrorCode] = useState<string | null>(null);
+  const [modalErrorMessage, setModalErrorMessage] = useState<string | null>(null);
+  const [modalSupportUrl, setModalSupportUrl] = useState<string | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState<boolean>(false);
   const [, startTransition] = useTransition();
 
@@ -60,12 +69,15 @@ export function CartView() {
       if (currentItems.length === 0) {
         setQuote(null);
         setQuoteError(null);
+        setQuoteErrorCode(null);
+        setQuoteErrorSupportUrl(null);
         return;
       }
 
       setIsQuoting(true);
       setQuoteError(null);
       setQuoteErrorCode(null);
+      setQuoteErrorSupportUrl(null);
 
       try {
         const quotePayload = currentItems.map((item) => ({
@@ -92,6 +104,7 @@ export function CartView() {
         const formatted = formatCheckoutError(err);
         setQuoteError(formatted.message);
         setQuoteErrorCode(formatted.code || null);
+        setQuoteErrorSupportUrl(formatted.supportUrl || null);
         setQuote(null);
       } finally {
         setIsQuoting(false);
@@ -112,6 +125,8 @@ export function CartView() {
     } else {
       setQuote(null);
       setQuoteError(null);
+      setQuoteErrorCode(null);
+      setQuoteErrorSupportUrl(null);
     }
   }, [
     items,
@@ -122,19 +137,59 @@ export function CartView() {
     loadServerQuote,
   ]);
 
-  const handleCheckoutSingle = (productId: string) => {
+  const handleCheckoutSingle = async (productId: string) => {
+    if (checkingItemId !== null) return;
+    const targetItem = items.find((item) => item.productId === productId);
+    if (!targetItem) return;
+
+    // Preflight quote check if authenticated
+    if (session?.authenticated) {
+      setCheckingItemId(productId);
+      setModalErrorCode(null);
+      try {
+        const payload = [
+          {
+            productId: targetItem.productId,
+            quantity: targetItem.quantity,
+            ...(checkoutPurchaseInputs(
+              targetItem.productType,
+              targetItem.purchaseRequirements,
+              targetItem.purchaseInputs,
+            )
+              ? {
+                  purchaseInputs: checkoutPurchaseInputs(
+                    targetItem.productType,
+                    targetItem.purchaseRequirements,
+                    targetItem.purchaseInputs,
+                  ),
+                }
+              : {}),
+          },
+        ];
+        await fetchCartQuote(payload, undefined, session.csrfToken);
+      } catch (err: unknown) {
+        const formatted = formatCheckoutError(err);
+        if (isSupplierBalanceCode(formatted.code)) {
+          setCheckingItemId(null);
+          setModalErrorCode(formatted.code!);
+          setModalErrorMessage(formatted.message);
+          setModalSupportUrl(formatted.supportUrl || null);
+          return;
+        }
+      } finally {
+        setCheckingItemId(null);
+      }
+    }
+
     selectItemForCheckout(productId);
     startTransition(() => {
       router.push('/checkout');
     });
   };
 
-  const handleProceedToCheckout = () => {
+  const handleProceedToCheckout = async () => {
     if (items.length === 1 && items[0]) {
-      selectItemForCheckout(items[0].productId);
-      startTransition(() => {
-        router.push('/checkout');
-      });
+      await handleCheckoutSingle(items[0].productId);
     }
   };
 
@@ -477,11 +532,17 @@ export function CartView() {
                       <button
                         type="button"
                         onClick={() => handleCheckoutSingle(item.productId)}
-                        disabled={maxStock === 0}
+                        disabled={maxStock === 0 || checkingItemId !== null}
+                        aria-busy={checkingItemId === item.productId}
                         className="w-full sm:w-auto inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 py-2 text-xs font-semibold shadow-2xs transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         {maxStock === 0 ? (
                           <span>Tạm hết hàng</span>
+                        ) : checkingItemId === item.productId ? (
+                          <>
+                            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                            <span>Đang kiểm tra khả năng cung cấp...</span>
+                          </>
                         ) : (
                           <>
                             <Zap className="h-3.5 w-3.5" />
@@ -601,7 +662,16 @@ export function CartView() {
             </div>
 
             {/* Error Message if Quote Failed */}
-            {quoteError && (
+            {quoteErrorCode && isSupplierBalanceCode(quoteErrorCode) ? (
+              <SupplierBalanceNotice
+                code={quoteErrorCode}
+                message={quoteError}
+                supportUrl={quoteErrorSupportUrl}
+                mode="inline"
+                onRetry={() => loadServerQuote(items, session?.csrfToken)}
+                isRetrying={isQuoting}
+              />
+            ) : quoteError ? (
               <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
@@ -617,7 +687,7 @@ export function CartView() {
                   Thử lại
                 </button>
               </div>
-            )}
+            ) : null}
 
             {/* Summary Action Area: Clean Note or Single Checkout CTA */}
             <div className="space-y-3 pt-1">
@@ -657,14 +727,22 @@ export function CartView() {
                 <button
                   type="button"
                   onClick={handleProceedToCheckout}
-                  disabled={!checkoutAllowed || isQuoting}
+                  disabled={
+                    !checkoutAllowed ||
+                    isQuoting ||
+                    isSupplierBalanceCode(quoteErrorCode) ||
+                    checkingItemId !== null
+                  }
+                  aria-busy={isQuoting || checkingItemId !== null}
                   className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-6 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition disabled:opacity-50 disabled:cursor-not-allowed active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
-                  {isQuoting ? (
+                  {isQuoting || checkingItemId !== null ? (
                     <>
                       <RefreshCw className="h-4 w-4 animate-spin" />
-                      <span>Đang kiểm tra báo giá...</span>
+                      <span>Đang kiểm tra khả năng cung cấp...</span>
                     </>
+                  ) : isSupplierBalanceCode(quoteErrorCode) ? (
+                    <span>Sản phẩm tạm thời chưa thể thanh toán</span>
                   ) : (
                     <>
                       <span>Thanh toán sản phẩm này</span>
@@ -684,6 +762,27 @@ export function CartView() {
           </div>
         </div>
       </div>
+
+      {/* Supplier Balance Notice Modal */}
+      {modalErrorCode && (
+        <SupplierBalanceNotice
+          code={modalErrorCode}
+          message={modalErrorMessage}
+          supportUrl={modalSupportUrl}
+          mode="modal"
+          isOpen={Boolean(modalErrorCode)}
+          onClose={() => setModalErrorCode(null)}
+          onRetry={
+            modalErrorCode === 'SUPPLIER_BALANCE_UNAVAILABLE'
+              ? () => {
+                  setModalErrorCode(null);
+                  loadServerQuote(items, session?.csrfToken);
+                }
+              : undefined
+          }
+          isRetrying={isQuoting}
+        />
+      )}
     </div>
   );
 }

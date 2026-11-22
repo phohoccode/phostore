@@ -8,6 +8,8 @@ import type {
 export type { PaymentStatus, PaymentView };
 export { formatVnd, formatDateTime } from '@/lib/catalog-client';
 
+export const DEFAULT_TELEGRAM_SUPPORT_URL = 'https://t.me/phohoccode';
+
 export interface CartQuoteItem {
   productId: string;
   quantity: number;
@@ -78,17 +80,28 @@ export interface CreateCheckoutPayload {
   quantity: number;
   quoteToken?: string;
   purchaseInputs?: PurchaseInputs;
+  paymentMethod?: 'PAYOS_QR' | 'WALLET';
 }
 
 export class CheckoutApiError extends Error {
   code: string;
   status: number;
+  supportUrl?: string;
+  requestId?: string;
 
-  constructor(code: string, status: number, message?: string) {
+  constructor(
+    code: string,
+    status: number,
+    message?: string,
+    supportUrl?: string,
+    requestId?: string,
+  ) {
     super(message || code);
     this.name = 'CheckoutApiError';
     this.code = code;
     this.status = status;
+    this.supportUrl = supportUrl;
+    this.requestId = requestId;
   }
 }
 
@@ -124,7 +137,8 @@ async function requestCheckout<T>(
 
   const json = (await response.json().catch(() => null)) as {
     data?: T;
-    error?: string | { code?: string; message?: string };
+    error?: string | { code?: string; message?: string; supportUrl?: string };
+    requestId?: string;
   } | null;
 
   if (!response.ok || !json || json.error) {
@@ -133,7 +147,12 @@ async function requestCheckout<T>(
     const message =
       (typeof apiError === 'object' ? apiError?.message : undefined) ||
       getCheckoutErrorMessage(code, response.status);
-    throw new CheckoutApiError(code, response.status, message);
+    const supportUrl =
+      typeof apiError === 'object' && typeof apiError?.supportUrl === 'string'
+        ? apiError.supportUrl
+        : undefined;
+    const requestId = typeof json?.requestId === 'string' ? json.requestId : undefined;
+    throw new CheckoutApiError(code, response.status, message, supportUrl, requestId);
   }
 
   if (json.data === undefined) {
@@ -312,8 +331,9 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'WEBSITE_CHECKOUT_UNAVAILABLE':
       return 'Cổng thanh toán trực tuyến đang bảo trì. Quý khách có thể liên hệ Telegram để đặt mua.';
     case 'SUPPLIER_BALANCE_INSUFFICIENT':
+      return 'Hệ thống hiện chưa thể xử lý đơn hàng này. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.';
     case 'SUPPLIER_BALANCE_UNAVAILABLE':
-      return 'Sản phẩm hiện tạm thời chưa thể thanh toán. Vui lòng liên hệ hỗ trợ qua Telegram.';
+      return 'Chưa thể kiểm tra khả năng cung cấp. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.';
     default:
       if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
       if (status === 404) return 'Dữ liệu yêu cầu không tồn tại.';
@@ -331,15 +351,25 @@ export function formatCheckoutError(error: unknown): {
   message: string;
   code?: string;
   status?: number;
+  supportUrl?: string;
+  requestId?: string;
 } {
   if (error instanceof CheckoutApiError) {
-    return { message: error.message, code: error.code, status: error.status };
+    return {
+      message: error.message,
+      code: error.code,
+      status: error.status,
+      supportUrl: error.supportUrl,
+      requestId: error.requestId,
+    };
   }
   if (error instanceof Error) {
     return {
       message: error.message,
       code: (error as { code?: string }).code,
       status: (error as { status?: number }).status,
+      supportUrl: (error as { supportUrl?: string }).supportUrl,
+      requestId: (error as { requestId?: string }).requestId,
     };
   }
   return { message: 'Đã xảy ra lỗi không xác định.' };
