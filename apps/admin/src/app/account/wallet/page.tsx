@@ -135,7 +135,7 @@ export default function CustomerWalletPage() {
             <div>
               <span className="font-bold text-slate-800 block text-xs">Lịch sử giao dịch minh bạch</span>
               <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
-                Lưu vết và đối soát giao dịch chính xác theo thời gian thực.
+                Cập nhật số dư và lịch sử giao dịch chính xác theo thời gian thực.
               </span>
             </div>
           </div>

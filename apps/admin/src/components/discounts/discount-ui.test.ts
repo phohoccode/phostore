@@ -110,7 +110,7 @@ test('getCheckoutErrorMessage: maps all discount error codes to Vietnamese messa
   );
   assert.equal(
     getCheckoutErrorMessage('INVALID_QUOTE'),
-    'Báo giá không hợp lệ hoặc đã hết hạn. Đang tải lại báo giá mới...',
+    'Giá tạm tính đã hết hạn. Hệ thống đang cập nhật lại thông tin mới nhất...',
   );
   assert.equal(
     getCheckoutErrorMessage('MULTI_ITEM_DISCOUNT_UNSUPPORTED'),

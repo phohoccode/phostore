@@ -26,7 +26,7 @@ export default function ProductNotFound() {
           {/* Heading & Explanation */}
           <div className="space-y-2.5">
             <StatusBadge tone="neutral">
-              Lỗi 404 · Sản phẩm không khả dụng
+              Sản phẩm không khả dụng
             </StatusBadge>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Không tìm thấy sản phẩm

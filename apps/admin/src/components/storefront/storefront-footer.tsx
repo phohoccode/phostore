@@ -183,7 +183,7 @@ export function StorefrontFooter() {
           {/* Nhóm 4: Thông tin chủ thể kinh doanh & Pháp lý */}
           <div className="lg:col-span-3 space-y-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900">
-              Thông tin chủ thể
+              Thông tin chủ thể & liên hệ
             </h4>
 
             {hasSpecificBusinessDetails ? (

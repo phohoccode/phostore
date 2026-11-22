@@ -7,7 +7,7 @@ import { NotificationsProvider, Toaster } from '@/lib/notifications';
 
 export const metadata: Metadata = {
   title: 'Xác nhận đơn hàng & Thanh toán | PhoStore',
-  description: 'Khởi tạo cổng thanh toán payOS VietQR an toàn, tự động cho bản quyền số tại PhoStore.',
+  description: 'Xác nhận đơn hàng và thanh toán nhanh chóng, an toàn qua VietQR tại PhoStore.',
 };
 
 export default function CheckoutPage() {

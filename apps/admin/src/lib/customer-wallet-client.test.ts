@@ -38,7 +38,7 @@ describe('customer-wallet-client', () => {
     assert.match(getWalletErrorMessage('TOPUP_NOT_FOUND'), /Không tìm thấy/);
     assert.match(getWalletErrorMessage('CUSTOMER_AUTH_REQUIRED'), /đăng nhập/);
     assert.match(getWalletErrorMessage('CUSTOMER_CSRF_INVALID'), /Phiên làm việc/);
-    assert.match(getWalletErrorMessage('PAYMENT_RECONCILIATION_REQUIRED'), /đối soát/);
+    assert.match(getWalletErrorMessage('PAYMENT_RECONCILIATION_REQUIRED'), /kiểm tra/);
   });
 
   it('returns correct status meta for top-up states', () => {

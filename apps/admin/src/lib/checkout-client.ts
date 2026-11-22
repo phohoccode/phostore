@@ -299,13 +299,13 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'INVALID_QUANTITY':
       return 'Số lượng sản phẩm không hợp lệ (tối thiểu 1, tối đa 100).';
     case 'INVALID_IDEMPOTENCY_KEY':
-      return 'Khóa phiên đặt hàng không hợp lệ. Vui lòng làm mới trang.';
+      return 'Phiên đặt hàng không hợp lệ. Vui lòng làm mới trang.';
     case 'CHECKOUT_CONFLICT':
       return 'Phiên đặt hàng đã gắn với sản phẩm hoặc số lượng khác. Vui lòng chọn lại sản phẩm.';
     case 'ACTIVE_ORDER_DIFFERENT_QUANTITY':
       return 'Bạn đang có đơn thanh toán cùng sản phẩm với số lượng khác. Vui lòng kiểm tra hoặc hủy đơn đó trước.';
     case 'PAYMENT_RECONCILIATION_REQUIRED':
-      return 'Đơn trước đang được đối soát thanh toán. Vui lòng kiểm tra lịch sử đơn hàng trước khi tạo đơn mới.';
+      return 'Đơn hàng trước đang được kiểm tra thanh toán. Bạn vui lòng xem lại đơn hàng trước khi tạo đơn mới.';
     case 'PRODUCT_UNAVAILABLE':
       return 'Sản phẩm hiện không khả dụng hoặc đã tạm ngừng phân phối.';
     case 'QUANTITY_UNAVAILABLE':
@@ -317,13 +317,13 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'CANBOSO_PURCHASE_INPUT_UI_REQUIRED':
       return 'Sản phẩm yêu cầu nhập thông tin kích hoạt (email nhận hàng, thời hạn hoặc danh sách tài khoản). Vui lòng điền đủ thông tin trước khi thanh toán.';
     case 'CANBOSO_PURCHASE_DISABLED':
-      return 'Chức năng mua tự động từ nhà cung cấp CanBoSo hiện đang được tạm khóa để đảm bảo an toàn.';
+      return 'Sản phẩm này tạm thời chưa thể đặt mua tự động. Bạn vui lòng thử lại sau hoặc liên hệ hỗ trợ.';
     case 'CANBOSO_RATE_LIMITED':
-      return 'Hệ thống kết nối nhà cung cấp đang tạm thời bị giới hạn tốc độ. Vui lòng thử lại sau giây lát.';
+      return 'Hệ thống đang xử lý nhiều yêu cầu cùng lúc. Bạn vui lòng thử lại sau ít phút.';
     case 'CANBOSO_NOT_CONFIGURED':
-      return 'Nhà cung cấp chưa được thiết lập kết nối hoàn chỉnh trên máy chủ.';
+      return 'Sản phẩm tạm thời chưa thể đặt mua. Bạn vui lòng liên hệ hỗ trợ để được hướng dẫn.';
     case 'CANBOSO_VARIANT_PRICE_UNVERIFIED':
-      return 'Biến thể thời hạn này chưa có báo giá được máy chủ xác minh. Vui lòng liên hệ hỗ trợ.';
+      return 'Gói sản phẩm này đang được cập nhật giá. Bạn vui lòng liên hệ hỗ trợ để được hỗ trợ nhanh.';
     case 'DISCOUNT_INVALID':
       return 'Mã giảm giá không hợp lệ hoặc không tồn tại.';
     case 'DISCOUNT_UNAVAILABLE':
@@ -343,7 +343,7 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'QUOTE_CHANGED':
       return 'Giá sản phẩm hoặc điều kiện áp dụng đã thay đổi. Vui lòng kiểm tra lại trước khi thanh toán.';
     case 'INVALID_QUOTE':
-      return 'Báo giá không hợp lệ hoặc đã hết hạn. Đang tải lại báo giá mới...';
+      return 'Giá tạm tính đã hết hạn. Hệ thống đang cập nhật lại thông tin mới nhất...';
     case 'MULTI_ITEM_DISCOUNT_UNSUPPORTED':
       return 'Mã giảm giá chỉ áp dụng cho đơn hàng một sản phẩm tại một thời điểm.';
     case 'PURCHASE_INPUT_REQUIRED':
@@ -354,7 +354,7 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'PAYMENT_NOT_FOUND':
       return 'Không tìm thấy phiên thanh toán hoặc phiên không thuộc tài khoản của bạn.';
     case 'WEBSITE_CHECKOUT_UNAVAILABLE':
-      return 'Cổng thanh toán trực tuyến đang bảo trì. Quý khách có thể liên hệ Telegram để đặt mua.';
+      return 'Cổng thanh toán trực tuyến đang bảo trì. Bạn có thể liên hệ Telegram để đặt mua.';
     case 'SUPPLIER_BALANCE_INSUFFICIENT':
       return 'Hệ thống hiện chưa thể xử lý đơn hàng này. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.';
     case 'SUPPLIER_BALANCE_UNAVAILABLE':
@@ -429,9 +429,9 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
     case 'CREATE_UNKNOWN':
     case 'CANCEL_PENDING':
       return {
-        label: 'Đang đối soát',
+        label: 'Đang kiểm tra thanh toán',
         description:
-          'Hệ thống đang kiểm tra giao dịch với ngân hàng. Vui lòng không thanh toán lại.',
+          'Hệ thống đang kiểm tra giao dịch với ngân hàng. Bạn không cần thanh toán lại trong lúc này.',
         badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/80',
         isPending: true,
         isPaid: false,
@@ -441,7 +441,7 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
       return {
         label: 'Đã thanh toán',
         description:
-          'Giao dịch đã được xác nhận thành công. Đơn hàng đang được hệ thống xử lý bàn giao.',
+          'Giao dịch đã được xác nhận thành công. Đơn hàng đang được hệ thống xử lý giao hàng.',
         badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
         isPending: false,
         isPaid: true,
@@ -449,9 +449,9 @@ export function getPaymentStatusMeta(status?: PaymentStatus | null): {
       };
     case 'PAYMENT_REVIEW':
       return {
-        label: 'Cần rà soát',
+        label: 'Cần hỗ trợ',
         description:
-          'Giao dịch đang được nhân viên rà soát thủ công. Vui lòng liên hệ Telegram nếu cần hỗ trợ.',
+          'Giao dịch đang được kiểm tra. Bạn vui lòng liên hệ Telegram nếu cần hỗ trợ.',
         badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/80',
         isPending: false,
         isPaid: false,

@@ -319,8 +319,7 @@ export function CheckoutView() {
               Yêu cầu đăng nhập tài khoản
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Để bảo vệ quyền sở hữu bản quyền số và liên kết lịch sử đơn hàng chính chủ, quý khách
-              vui lòng đăng nhập trước khi tạo cổng thanh toán payOS.
+              Để lưu trữ đơn hàng và nhận sản phẩm nhanh chóng, bạn vui lòng đăng nhập trước khi thanh toán.
             </p>
           </div>
           <div className="space-y-3 pt-2">
@@ -396,8 +395,7 @@ export function CheckoutView() {
               Chọn sản phẩm thanh toán
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Hiện tại, mỗi giao dịch VietQR payOS áp dụng cho một sản phẩm. Các sản phẩm khác vẫn
-              được giữ an toàn trong giỏ hàng.
+              Hiện tại, mỗi đơn hàng áp dụng thanh toán cho một sản phẩm. Các sản phẩm khác trong giỏ hàng vẫn được lưu lại an toàn.
             </p>
           </div>
         </div>
@@ -517,7 +515,7 @@ export function CheckoutView() {
               Xác nhận đơn hàng & Thanh toán
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Kiểm tra thông tin chi tiết và khởi tạo cổng thanh toán tự động VietQR qua payOS.
+              Kiểm tra thông tin chi tiết và tạo mã thanh toán VietQR.
             </p>
           </div>
           <StatusBadge
@@ -680,7 +678,7 @@ export function CheckoutView() {
             <div className="flex items-center gap-2 text-slate-900">
               <User className="h-4 w-4 text-brand-600" />
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                Thông tin nhận bản quyền
+                Thông tin nhận sản phẩm
               </h3>
             </div>
 
@@ -698,13 +696,13 @@ export function CheckoutView() {
                   Kênh giao dịch
                 </span>
                 <strong className="text-slate-900 font-semibold text-sm block mt-0.5">
-                  PhoStore Website (payOS)
+                  Website PhoStore
                 </strong>
               </div>
             </div>
 
             <p className="text-[11px] text-slate-400 leading-relaxed pt-1">
-              Mã kích hoạt hoặc thông tin bản quyền số sẽ được lưu trữ an toàn trong mục{' '}
+              Thông tin đơn hàng và sản phẩm số sẽ được lưu trữ an toàn trong mục{' '}
               <strong className="text-slate-600">Lịch sử đơn hàng</strong> tại tài khoản này sau khi
               thanh toán thành công.
             </p>
@@ -741,7 +739,7 @@ export function CheckoutView() {
                   <div className="flex items-center gap-2.5">
                     <QrCode className="h-4 w-4 text-brand-600" />
                     <span className="text-sm font-bold text-slate-900">
-                      Chuyển khoản VietQR (payOS)
+                      Chuyển khoản VietQR
                     </span>
                     <StatusBadge tone="success" className="text-[10px]">
                       Miễn phí
@@ -1040,7 +1038,7 @@ export function CheckoutView() {
 
               <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Thanh toán tự động 24/7 qua cổng VietQR payOS</span>
+                <span>Thanh toán tự động 24/7 qua VietQR</span>
               </div>
             </div>
           </div>

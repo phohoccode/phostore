@@ -40,14 +40,14 @@ import { StatusBadge, inferBadgeToneFromClasses, CategoryBadge } from '@/compone
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Tất cả trạng thái' },
-  { value: 'DELIVERED', label: 'Sẵn sàng tải (Đã giao)' },
+  { value: 'DELIVERED', label: 'Đã giao' },
   { value: 'PAID', label: 'Đã thanh toán' },
-  { value: 'PROCESSING', label: 'Đang xử lý / Đang cấp' },
+  { value: 'PROCESSING', label: 'Đang xử lý' },
   { value: 'PENDING_PAYMENT', label: 'Chờ thanh toán' },
-  { value: 'ATTENTION', label: 'Cần hỗ trợ / Đối soát' },
-  { value: 'CANCELING', label: 'Đang hủy' },
+  { value: 'ATTENTION', label: 'Cần hỗ trợ' },
+  { value: 'CANCELING', label: 'Đang kiểm tra hủy' },
   { value: 'CANCELED', label: 'Đã hủy' },
-  { value: 'EXPIRED', label: 'Hết hạn' },
+  { value: 'EXPIRED', label: 'Hết hạn thanh toán' },
 ];
 
 export default function CustomerOrdersPage() {
@@ -258,8 +258,8 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
 
   return (
     <AccountShell
-      title="Đơn hàng & Bản quyền"
-      description="Quản lý, tra cứu toàn bộ đơn hàng hợp nhất và tải tệp bản quyền số đã cấp phát."
+      title="Đơn hàng của bạn"
+      description="Quản lý, tra cứu đơn hàng và tải xuống sản phẩm số đã mua."
     >
       <div className="space-y-6">
         {/* Telegram Integration Notice if not linked */}
@@ -271,7 +271,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                 <p className="font-bold text-sky-950">Đồng bộ đơn hàng qua Telegram Bot</p>
                 <p className="text-sky-800 text-[11px] mt-0.5 leading-relaxed">
                   Nếu bạn đã từng đặt mua qua Telegram Bot @phohaccodeshop_bot, hãy liên kết tài
-                  khoản để toàn bộ đơn hàng và tài nguyên được đồng bộ tại đây.
+                  khoản để toàn bộ đơn hàng và sản phẩm được đồng bộ tại đây.
                 </p>
               </div>
             </div>

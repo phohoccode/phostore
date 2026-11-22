@@ -7,7 +7,7 @@ import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { StatusBadge } from '@/components/Badge';
 
 export const metadata: Metadata = {
-  title: 'Trang không tồn tại (404) | PhoStore',
+  title: 'Trang không tồn tại | PhoStore',
   description: 'Trang bạn đang tìm kiếm không tồn tại hoặc đã bị di chuyển trên PhoStore.',
 };
 
@@ -25,7 +25,7 @@ export default function GlobalNotFound() {
 
           {/* Heading & Explanation */}
           <div className="space-y-2.5">
-            <StatusBadge tone="neutral">Lỗi 404 · Trang không tồn tại</StatusBadge>
+            <StatusBadge tone="neutral">Trang không tồn tại</StatusBadge>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Không tìm thấy trang yêu cầu
             </h1>

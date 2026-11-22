@@ -194,8 +194,8 @@ export function CartView() {
               Giỏ hàng của bạn đang trống
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Bạn chưa thêm sản phẩm số nào vào giỏ hàng. Hãy khám phá kho bản quyền phần mềm và tài
-              khoản chính hãng tại PhoStore!
+              Bạn chưa có sản phẩm nào trong giỏ hàng. Hãy khám phá các sản phẩm nổi bật và thêm vào
+              giỏ nhé!
             </p>
           </div>
           <div className="pt-2">
@@ -532,7 +532,7 @@ export function CartView() {
                 <span className="font-semibold text-slate-900 tabular-nums">{totalQuantity}</span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
-                <span>Phí giao dịch payOS:</span>
+                <span>Phí thanh toán:</span>
                 <span className="font-semibold text-emerald-600">Miễn phí 100%</span>
               </div>
 
@@ -540,16 +540,16 @@ export function CartView() {
               {isAuth && (
                 <div className="pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-400">Trạng thái báo giá:</span>
+                    <span className="text-slate-400">Trạng thái giá:</span>
                     {isQuoting ? (
                       <span className="inline-flex items-center gap-1 text-slate-500">
                         <RefreshCw className="h-3 w-3 animate-spin text-brand-600" />
-                        Đang đối soát...
+                        Đang kiểm tra giá...
                       </span>
                     ) : quote ? (
                       <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
                         <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                        Đã xác thực
+                        Đã xác nhận
                       </span>
                     ) : quoteError ? (
                       <span className="inline-flex items-center gap-1 text-rose-600 font-medium">

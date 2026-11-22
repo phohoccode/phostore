@@ -148,15 +148,15 @@ export const CUSTOMER_ERROR_MESSAGES: Record<string, CustomerErrorInfo> = {
     actionText: 'Tải lại trang',
   },
   DELIVERY_UNCERTAIN: {
-    title: 'Đang kiểm tra giao dịch',
+    title: 'Đang kiểm tra việc giao hàng',
     description:
-      'Hệ thống đang đối soát trạng thái giao hàng. Vui lòng liên hệ quản trị viên để được hỗ trợ.',
+      'Hệ thống đang kiểm tra việc giao hàng. Bạn vui lòng liên hệ hỗ trợ để được kiểm tra nhanh.',
     actionText: 'Liên hệ hỗ trợ',
   },
   ZIP_UNAVAILABLE: {
-    title: 'Tệp chưa khả dụng',
+    title: 'Sản phẩm đang được chuẩn bị',
     description:
-      'Tệp dữ liệu sản phẩm chưa sẵn sàng để tải xuống. Vui lòng nhắn tin cho bot hỗ trợ để được hỗ trợ ngay.',
+      'Sản phẩm đang trong quá trình chuẩn bị để tải xuống. Bạn vui lòng thử lại sau giây lát hoặc liên hệ hỗ trợ.',
     actionText: 'Liên hệ hỗ trợ',
   },
   RATE_LIMITED: {

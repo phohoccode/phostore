@@ -227,8 +227,8 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         </div>
         <p className="text-xs text-slate-500 leading-relaxed">
           {product.availability === 'OUT_OF_STOCK'
-            ? 'Hiện tại kho hàng số đang trong thời gian bổ sung bản quyền. Quý khách có thể liên hệ trực tiếp với kỹ thuật viên qua Telegram để nhận thông báo ngay khi có hàng.'
-            : 'Thông tin tồn kho đang chờ cập nhật. Quý khách vui lòng thử lại sau hoặc liên hệ qua Telegram để kiểm tra.'}
+            ? 'Sản phẩm hiện đang tạm hết hàng. Bạn có thể nhắn tin qua Telegram để được hỗ trợ kiểm tra hoặc thông báo khi có hàng lại.'
+            : 'Thông tin tồn kho đang được cập nhật. Bạn vui lòng thử lại sau hoặc liên hệ qua Telegram để kiểm tra nhanh.'}
         </p>
         <div>
           <a

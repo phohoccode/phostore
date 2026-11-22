@@ -243,19 +243,19 @@ export default function OrderDetailPage() {
     ['DELIVERY_FAILED', 'DELIVERY_UNCERTAIN'].includes(order.fulfillmentState);
   const isReview = paymentReview || isSupplierProcessing || purchaseReview || deliveryReview;
   const reviewTitle = paymentReview
-    ? 'Thanh toán đang được đối soát'
+    ? 'Đang kiểm tra thanh toán'
     : isSupplierProcessing
-      ? 'Nhà cung cấp đang xử lý đơn hàng'
+      ? 'Đơn hàng đang được xử lý'
       : purchaseReview
-        ? 'Đơn hàng đang cần đối soát nguồn bản quyền'
+        ? 'Đơn hàng cần hỗ trợ xử lý'
         : 'Đã thanh toán — cần hỗ trợ giao sản phẩm';
   const reviewDescription = paymentReview
-    ? 'Hệ thống đang kiểm tra trạng thái thanh toán với nhà cung cấp thanh toán. Vui lòng không tạo thêm thanh toán.'
+    ? 'Hệ thống đang kiểm tra giao dịch với cổng thanh toán. Bạn không cần chuyển khoản lại trong lúc này.'
     : isSupplierProcessing
-      ? 'Đơn hàng đã được ghi nhận. Nhà cung cấp đang xử lý kích hoạt/nâng cấp tài nguyên. Hệ thống sẽ tự động cập nhật ngay khi hoàn tất (thường trong vòng 5-30 phút).'
+      ? 'Đơn hàng đã được ghi nhận và đang trong quá trình chuẩn bị sản phẩm. Hệ thống sẽ tự động cập nhật ngay khi hoàn tất.'
       : purchaseReview
-        ? 'Thanh toán đã được xác nhận nhưng kết quả mua nguồn chưa rõ. Vui lòng liên hệ hỗ trợ; hệ thống không tự mua lại.'
-        : 'Thanh toán đã được xác nhận nhưng quá trình giao sản phẩm gặp sự cố. Vui lòng liên hệ hỗ trợ để kiểm tra hoặc thử lại giao hàng.';
+        ? 'Hệ thống đã nhận thanh toán nhưng đơn hàng đang chờ kiểm tra thêm. Bạn vui lòng liên hệ hỗ trợ để được xử lý nhanh nhất.'
+        : 'Hệ thống đã nhận thanh toán. Quá trình giao sản phẩm đang được kiểm tra, bạn vui lòng liên hệ hỗ trợ để nhận hàng sớm nhất.';
 
   // Support link
   const supportTelegramUrl = `https://t.me/phohoccode?text=${encodeURIComponent(
@@ -395,11 +395,11 @@ export default function OrderDetailPage() {
                     1
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-900">Thanh toán payOS</p>
+                    <p className="font-semibold text-slate-900">Thanh toán đơn hàng</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       {order.paymentState === 'PAID'
                         ? 'Đã xác nhận an toàn'
-                        : 'Chờ khách chuyển khoản'}
+                        : 'Chờ thanh toán'}
                     </p>
                   </div>
                 </div>
@@ -420,14 +420,14 @@ export default function OrderDetailPage() {
                     2
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-900">Mua nguồn bản quyền</p>
+                    <p className="font-semibold text-slate-900">Chuẩn bị sản phẩm</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       {order.purchaseState === 'PURCHASED'
-                        ? 'Đã hoàn tất nguồn'
+                        ? 'Đã chuẩn bị xong'
                         : order.purchaseState === 'RECONCILING'
-                          ? 'Nhà cung cấp đang xử lý'
+                          ? 'Đang xử lý đơn hàng'
                           : order.purchaseState === 'PURCHASING'
-                            ? 'Đang mua từ đối tác'
+                            ? 'Đang chuẩn bị sản phẩm'
                             : 'Theo quy trình tự động'}
                     </p>
                   </div>
@@ -445,11 +445,11 @@ export default function OrderDetailPage() {
                     3
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-900">Bàn giao tài nguyên</p>
+                    <p className="font-semibold text-slate-900">Giao sản phẩm</p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       {order.fulfillmentState === 'DELIVERED'
                         ? 'Sẵn sàng tải tệp'
-                        : 'Chờ cấp phát bảo mật'}
+                        : 'Đang chuẩn bị giao'}
                     </p>
                   </div>
                 </div>
@@ -460,10 +460,9 @@ export default function OrderDetailPage() {
             <div className="py-8 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Tài liệu & Bàn giao sản phẩm</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Sản phẩm & Tải về</h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Sản phẩm số được hệ thống tự động cấp phát và bàn giao sau khi thanh toán thành
-                    công.
+                    Sản phẩm số sẵn sàng tải xuống ngay sau khi đơn hàng hoàn tất.
                   </p>
                 </div>
                 {isAvailable && (
@@ -487,7 +486,7 @@ export default function OrderDetailPage() {
                         <Download className="h-5 w-5" />
                       </div>
                       <div>
-                        <h4 className="text-sm font-bold text-slate-900">Tệp thông tin bàn giao</h4>
+                        <h4 className="text-sm font-bold text-slate-900">Tệp dữ liệu sản phẩm</h4>
                         <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
                           Chứa thông tin tài khoản bản quyền, license key hoặc tệp dữ liệu được mã
                           hóa an toàn kèm tài liệu hướng dẫn.

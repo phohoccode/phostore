@@ -199,12 +199,12 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                     : isNotFound
                       ? 'Không tìm thấy thông tin thanh toán'
                       : isNetworkOrUnavailable
-                        ? 'Không thể kết nối đến máy chủ thanh toán'
+                        ? 'Không thể kết nối thanh toán'
                         : 'Lỗi tải phiên thanh toán'}
               </h2>
               <p className="mt-2 text-xs sm:text-sm text-slate-500 leading-relaxed">
                 {isAuthRequired
-                  ? 'Vui lòng đăng nhập tài khoản để xem thông tin thanh toán và nhận bản quyền đơn hàng.'
+                  ? 'Vui lòng đăng nhập tài khoản để xem thông tin thanh toán và nhận sản phẩm.'
                   : isPermissionDenied
                     ? 'Phiên thanh toán này thuộc về tài khoản khác. Vui lòng đăng nhập đúng tài khoản đã đặt mua.'
                     : isNotFound
@@ -297,7 +297,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
     payment.status === 'EXPIRED' || payment.status === 'CANCELED' || payment.status === 'FAILED';
 
   const telegramSupportUrl = `https://t.me/phohoccode?text=${encodeURIComponent(
-    `Chào PhoStore, tôi cần hỗ trợ đối soát đơn hàng: ${payment.publicCode} (${formatVnd(payment.amountVnd)})`,
+    `Chào PhoStore, tôi cần hỗ trợ kiểm tra đơn hàng: ${payment.publicCode} (${formatVnd(payment.amountVnd)})`,
   )}`;
 
   return (
@@ -351,8 +351,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
               {payment.paymentMethod === 'WALLET'
-                ? 'Hệ thống đã trừ số dư trong ví và xác nhận thanh toán thành công. Cảm ơn quý khách đã mua sắm tại PhoStore!'
-                : 'Cổng thanh toán payOS đã xác thực giao dịch chuyển khoản. Cảm ơn quý khách đã mua sắm tại PhoStore!'}
+                ? 'Hệ thống đã trừ số dư ví và xác nhận thanh toán thành công. Cảm ơn bạn đã mua sắm tại PhoStore!'
+                : 'Giao dịch chuyển khoản đã được xác nhận thành công. Cảm ơn bạn đã mua sắm tại PhoStore!'}
             </p>
           </div>
 
@@ -365,7 +365,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Phương thức:</span>
               <span className="font-semibold text-slate-800">
-                {payment.paymentMethod === 'WALLET' ? 'Số dư ví' : 'VietQR (payOS)'}
+                {payment.paymentMethod === 'WALLET' ? 'Số dư ví' : 'Chuyển khoản VietQR'}
               </span>
             </div>
             <div className="flex justify-between items-center">
@@ -406,12 +406,11 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           <div className="rounded-xl border border-brand-200/80 bg-brand-50/40 p-3.5 text-xs text-brand-900 text-left space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-brand-800">
               <ShieldCheck className="h-4 w-4 text-brand-600 shrink-0" />
-              <span>Quy trình bàn giao bản quyền số</span>
+              <span>Quy trình giao nhận sản phẩm</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
               Mã kích hoạt hoặc thông tin bàn giao đã được cập nhật trực tiếp tại mục{' '}
-              <strong className="text-slate-800">Lịch sử đơn hàng</strong> trong tài khoản của quý
-              khách.
+              <strong className="text-slate-800">Lịch sử đơn hàng</strong> trong tài khoản của bạn.
             </p>
           </div>
 
@@ -422,7 +421,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition active:scale-95"
             >
               <FileText className="h-4 w-4" />
-              <span>Xem đơn hàng & nhận bản quyền</span>
+              <span>Xem đơn hàng & nhận sản phẩm</span>
             </Link>
             <Link
               href="/account/orders"
@@ -467,7 +466,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 rel="noreferrer"
                 className="inline-flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline pt-1"
               >
-                <span>Mở trang thanh toán cổng payOS</span>
+                <span>Mở trang thanh toán dự phòng</span>
                 <ExternalLink className="h-3 w-3" />
               </a>
             )}
@@ -585,7 +584,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             {/* Live Polling Signal */}
             <div className="flex items-center gap-2 text-xs text-slate-400 pt-1">
               <RefreshCw className="h-3.5 w-3.5 animate-spin text-brand-600" />
-              <span>Đang chờ xác nhận thanh toán từ payOS...</span>
+              <span>Đang chờ xác nhận thanh toán...</span>
             </div>
 
             {/* Navigation: Back to Cart without mutating cart, or View in Orders */}
@@ -617,11 +616,11 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           </div>
           <div className="space-y-1.5">
             <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-              Đang đối soát giao dịch
+              Đang kiểm tra thanh toán
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Hệ thống đã nhận được yêu cầu và đang đối soát dữ liệu với ngân hàng. Quý khách vui
-              lòng không thực hiện thanh toán mới để tránh trùng lặp.
+              Hệ thống đã nhận được yêu cầu và đang kiểm tra dữ liệu với ngân hàng. Bạn vui
+              lòng không chuyển khoản lại để tránh trùng lặp.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -687,7 +686,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       <div className="border-t border-slate-200/80 pt-4 text-xs text-slate-500 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
-          <span>Hệ thống kiểm tra thanh toán tự động qua cổng thanh toán payOS VietQR.</span>
+          <span>Hệ thống kiểm tra thanh toán tự động qua VietQR 24/7.</span>
         </div>
         <div className="flex items-center gap-2">
           <span>Hỗ trợ kỹ thuật:</span>

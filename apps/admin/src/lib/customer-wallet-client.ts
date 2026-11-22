@@ -110,7 +110,7 @@ export function getWalletErrorMessage(code: string, status?: number): string {
     case 'CUSTOMER_CSRF_INVALID':
       return 'Phiên làm việc hết hạn hoặc không hợp lệ. Vui lòng làm mới trang.';
     case 'PAYMENT_RECONCILIATION_REQUIRED':
-      return 'Giao dịch đang cần đối soát. Vui lòng liên hệ hỗ trợ Telegram.';
+      return 'Giao dịch đang được kiểm tra. Bạn vui lòng liên hệ hỗ trợ Telegram để được hỗ trợ nhanh.';
     case 'CUSTOMER_WALLET_UNAVAILABLE':
       return 'Hệ thống ví tạm thời gián đoạn kết nối. Vui lòng thử lại sau.';
     default:
@@ -145,9 +145,9 @@ export function getTopupStatusMeta(status: WalletTopupStatus): {
       };
     case 'RECONCILIATION_REQUIRED':
       return {
-        label: 'Cần đối soát',
+        label: 'Cần hỗ trợ',
         tone: 'rose',
-        description: 'Giao dịch đang được đối soát. Vui lòng liên hệ Telegram hỗ trợ.',
+        description: 'Giao dịch đang được kiểm tra. Bạn vui lòng liên hệ Telegram hỗ trợ.',
       };
     case 'EXPIRED':
       return {
@@ -185,8 +185,11 @@ export function getLedgerOperationMeta(
       return { label: 'Thanh toán đơn hàng', isCredit: false };
     case 'WALLET_REFUND':
       return { label: 'Hoàn tiền đơn hàng', isCredit: true };
-    default:
-      return { label: operationType, isCredit };
+    default: {
+      const typeStr = String(operationType);
+      if (typeStr === 'WALLET_DEBIT') return { label: 'Thanh toán bằng ví', isCredit: false };
+      return { label: isCredit ? 'Cộng tiền vào ví' : 'Trừ tiền từ ví', isCredit };
+    }
   }
 }
 

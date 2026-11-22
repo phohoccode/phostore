@@ -138,14 +138,14 @@ export function AccountPaymentCard({
             </StatusBadge>
           ) : reconciling ? (
             <StatusBadge tone="purple" icon={<Clock className="h-3.5 w-3.5" />}>
-              Đang đối soát
+              Đang kiểm tra thanh toán
             </StatusBadge>
           ) : expired || canceled ? (
             <StatusBadge tone="neutral">{expired ? 'Đã hết hạn' : 'Đã hủy'}</StatusBadge>
           ) : null}
         </div>
         <p className="mt-1 text-[11px] text-slate-400">
-          Cổng thanh toán tự động VietQR Napas 24/7 qua payOS
+          Cổng thanh toán tự động VietQR Napas 24/7
         </p>
       </div>
 
@@ -247,7 +247,7 @@ export function AccountPaymentCard({
               rel="noreferrer"
               className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 hover:border-brand-200 transition"
             >
-              <span>Mở trang thanh toán payOS</span>
+              <span>Mở trang thanh toán dự phòng</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           )}
@@ -259,7 +259,7 @@ export function AccountPaymentCard({
         <div className="border-l-2 border-amber-400 bg-amber-50/40 pl-3.5 py-2 text-xs leading-relaxed text-amber-900">
           <p className="font-semibold">Mã QR đang được khởi tạo</p>
           <p className="mt-0.5 text-amber-700">
-            Hệ thống đang chuẩn bị cổng thanh toán payOS. Vui lòng bấm &ldquo;Cập nhật QR&rdquo; bên
+            Hệ thống đang chuẩn bị mã thanh toán. Vui lòng bấm &ldquo;Cập nhật QR&rdquo; bên
             dưới.
           </p>
         </div>
@@ -273,8 +273,8 @@ export function AccountPaymentCard({
             Đang kiểm tra giao dịch
           </p>
           <p className="text-purple-700">
-            Hệ thống đang kiểm tra trạng thái chuyển khoản với ngân hàng. Quá trình tự động diễn ra
-            trong 1-3 phút.
+            Hệ thống đang kiểm tra trạng thái chuyển khoản với ngân hàng. Hệ thống sẽ tự động cập
+            nhật ngay khi nhận được thanh toán.
           </p>
         </div>
       )}
@@ -288,8 +288,8 @@ export function AccountPaymentCard({
           </p>
           <p className="text-emerald-700 leading-relaxed">
             {orderState === 'DELIVERED'
-              ? 'Đơn hàng đã được thanh toán đầy đủ. Tài nguyên bản quyền đã sẵn sàng trong phần Bàn giao sản phẩm.'
-              : 'Đơn hàng đã được thanh toán đầy đủ. Hệ thống đang tiếp tục xử lý và bàn giao tài nguyên bản quyền.'}
+              ? 'Đơn hàng đã được thanh toán thành công. Sản phẩm đã sẵn sàng tải xuống ở mục bên dưới.'
+              : 'Đơn hàng đã được thanh toán thành công. Hệ thống đang chuẩn bị sản phẩm cho bạn.'}
           </p>
         </div>
       )}
@@ -302,8 +302,7 @@ export function AccountPaymentCard({
             Đơn hàng đã hết hạn
           </p>
           <p className="text-slate-500">
-            Thời hạn giữ chỗ thanh toán đã kết thúc. Quý khách vui lòng tạo đơn mới nếu vẫn có nhu
-            cầu.
+            Thời hạn thanh toán đã kết thúc. Bạn vui lòng tạo đơn mới nếu vẫn có nhu cầu.
           </p>
         </div>
       )}

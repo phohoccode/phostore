@@ -611,7 +611,7 @@ export const RECONCILIATION_REASON_META: Record<string, ReconciliationMeta> = {
     label: 'Thông báo trùng lặp (Duplicate Webhook)',
     description: 'Hệ thống nhận nhiều hơn 1 webhook cho cùng một mã giao dịch thanh toán payOS.',
     actionGuidance:
-      'Hệ thống đã kích hoạt khóa Idempotency, không thực hiện mua lại để tránh trừ tiền kép.',
+      'Hệ thống đã kích hoạt cơ chế chống trùng lặp (Idempotency), không thực hiện mua lại để tránh trừ tiền kép.',
     priorityClass: 'bg-blue-100 text-blue-800 border-blue-200',
   },
   UNRESOLVED_STATUS: {
@@ -679,7 +679,7 @@ export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
   PURCHASING: {
     label: 'Đang mua',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    description: 'Worker đang giữ lease job và đang gọi API nhà cung cấp',
+    description: 'Hệ thống đang xử lý tác vụ mua hàng từ nhà cung cấp',
   },
   CONFIRMED: {
     label: 'Đã mua',
@@ -695,7 +695,7 @@ export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
   PURCHASE_FAILED: {
     label: 'Mua thất bại',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-    description: 'Nhà cung cấp báo lỗi dứt khoát (Hết hàng / Lỗi mã SKU). Chuẩn bị hoàn tiền',
+    description: 'Nhà cung cấp báo lỗi (Hết hàng hoặc lỗi mã sản phẩm). Chuẩn bị hoàn tiền',
     isAttention: true,
   },
 };
@@ -729,7 +729,7 @@ export const DELIVERY_STATE_META: Record<DeliveryUiState, StatusMeta> = {
   DELIVERY_FAILED: {
     label: 'Gửi thất bại',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-    description: 'Giao sản phẩm không thành công. Chỉ retry giao!',
+    description: 'Giao sản phẩm không thành công. Chỉ thử lại việc giao hàng (retry)!',
     isAttention: true,
   },
   DELIVERY_UNCERTAIN: {

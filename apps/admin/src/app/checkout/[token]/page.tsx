@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: CheckoutPaymentPageProps): Pr
   return {
     title: `Thanh toán đơn hàng | PhoStore`,
     description:
-      'Quét mã VietQR chuyển khoản ngân hàng tự động qua payOS cho đơn hàng tại PhoStore.',
+      'Quét mã VietQR chuyển khoản ngân hàng tự động 24/7 cho đơn hàng tại PhoStore.',
   };
 }
 

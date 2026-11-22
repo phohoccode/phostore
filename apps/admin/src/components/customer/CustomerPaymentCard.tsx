@@ -36,7 +36,7 @@ export function CustomerPaymentCard({ order }: { order: CustomerOrderWebView }) 
         </div>
         {pending && <RefreshCw className="h-4 w-4 text-brand-600" aria-label="Đang chờ thanh toán" />}
         {paid && <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-label="Đã thanh toán" />}
-        {review && <Clock className="h-5 w-5 text-amber-600" aria-label="Đang đối soát" />}
+        {review && <Clock className="h-5 w-5 text-amber-600" aria-label="Đang kiểm tra thanh toán" />}
         {expired && <AlertTriangle className="h-5 w-5 text-rose-600" aria-label="Đã hết hạn" />}
       </div>
 
@@ -70,7 +70,7 @@ export function CustomerPaymentCard({ order }: { order: CustomerOrderWebView }) 
 
       {review && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-          Giao dịch đang được đối soát. Không tạo thêm thanh toán trong lúc hệ thống kiểm tra.
+          Giao dịch đang được kiểm tra. Bạn không cần thanh toán lại trong lúc hệ thống đang xử lý.
         </p>
       )}
       {paid && <p className="text-sm text-emerald-700">Đã ghi nhận thanh toán an toàn.</p>}
@@ -84,7 +84,7 @@ export function CustomerPaymentCard({ order }: { order: CustomerOrderWebView }) 
       {pending && payment.expiresAt && (
         <p className="text-[11px] text-slate-500">Hết hạn: {formatIctDateTime(payment.expiresAt)}</p>
       )}
-      <p className="text-[10px] text-slate-400">Cập nhật máy chủ: {formatIctDateTime(payment.serverTime)}</p>
+      <p className="text-[10px] text-slate-400">Cập nhật lúc: {formatIctDateTime(payment.serverTime)}</p>
     </section>
   );
 }

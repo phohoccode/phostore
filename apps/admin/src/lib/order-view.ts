@@ -82,7 +82,7 @@ export function getPaidUndeliveredReason(order: {
       isPaidUndelivered: true,
       label:
         order.deliveryState === 'DELIVERY_UNCERTAIN'
-          ? 'Đã thanh toán · Giao bất định'
+          ? 'Đã thanh toán · Đang kiểm tra giao'
           : 'Đã thanh toán · Lỗi giao hàng',
       subtext:
         order.deliveryState === 'DELIVERY_UNCERTAIN'

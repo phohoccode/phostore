@@ -332,7 +332,7 @@ test('getPaidUndeliveredReason flags paid-not-delivered edge states and ignores 
     deliveryState: 'DELIVERY_UNCERTAIN',
   });
   assert.ok(uncertain?.isPaidUndelivered);
-  assert.match(uncertain.label, /Giao bất định/);
+  assert.match(uncertain.label, /Đang kiểm tra giao/);
 
   const oos = getPaidUndeliveredReason({
     paymentStatus: 'PAID',

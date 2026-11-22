@@ -102,12 +102,12 @@ test('getPaymentStatusMeta returns correct labels and styling for all statuses',
 
   // Review state
   const review = getPaymentStatusMeta('PAYMENT_REVIEW');
-  assert.equal(review.label, 'Cần rà soát');
+  assert.equal(review.label, 'Cần hỗ trợ');
   assert.equal(review.isTerminal, true);
 
   // Reconciling / Create Unknown state
   const unknown = getPaymentStatusMeta('CREATE_UNKNOWN');
-  assert.equal(unknown.label, 'Đang đối soát');
+  assert.equal(unknown.label, 'Đang kiểm tra thanh toán');
   assert.equal(unknown.isTerminal, false);
 
   // Undefined status fallback
@@ -135,7 +135,7 @@ test('getCheckoutErrorMessage provides clear Vietnamese messages for business er
   );
   assert.equal(
     getCheckoutErrorMessage('WEBSITE_CHECKOUT_UNAVAILABLE'),
-    'Cổng thanh toán trực tuyến đang bảo trì. Quý khách có thể liên hệ Telegram để đặt mua.',
+    'Cổng thanh toán trực tuyến đang bảo trì. Bạn có thể liên hệ Telegram để đặt mua.',
   );
   assert.equal(
     getCheckoutErrorMessage('SUPPLIER_BALANCE_INSUFFICIENT'),
