@@ -51,7 +51,7 @@ Mỗi mục trên vẫn giữ trạng thái parent `Partial` nếu còn nhánh l
 ## Git diff trong checkpoint
 
 - Business implementation thực tế tập trung ở `apps/api-v2/src/**` và các domain package `packages/*/src/**`. Hiện có 119 path thay đổi trong nhóm này, gồm cả file xóa runtime/compatibility cũ.
-- SQL additive migration nằm ở `apps/api-v2/sql/phase05.sql` và `phase11` đến `phase29`. Các file này mới được ghi vào repository, chưa chạy production.
+- SQL additive migration nằm ở `apps/api-v2/sql/phase05-checkout.sql` và `phase11` đến `phase29`. Các file này mới được ghi vào repository, chưa chạy production.
 - Compatibility/runtime diff gồm `apps/api-v2/src/common/runtime.module.ts` và các file `native-domain`/`legacy-parity` bị xóa. Đây là wiring hoặc dọn facade, không tự tạo thành business parity.
 - Tài liệu và báo cáo gồm `docs/V1_TO_V2_PARITY_MATRIX.md`, `docs/V2_INDEPENDENT_ARCHITECTURE.md`, `docs/api-v2/*` và `audit-balance.md`.
 - Config/build/test diff gồm `.env.example`, Docker/compose, package manifests, lockfile, tsconfig và `apps/api-v2/test/http.test.mjs`.
