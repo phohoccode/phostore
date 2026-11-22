@@ -16,6 +16,7 @@ CREATE TABLE api_v2_checkout_intents (
  quantity integer NOT NULL CHECK(quantity BETWEEN 1 AND 100),
  unit_price_vnd bigint NOT NULL CHECK(unit_price_vnd>0 AND unit_price_vnd<=9007199254740991),
  total_vnd bigint NOT NULL CHECK(total_vnd>0 AND total_vnd<=9007199254740991 AND total_vnd=unit_price_vnd*quantity),
+ discount_snapshot jsonb,
  supplier_binding_snapshot jsonb NOT NULL CHECK(jsonb_typeof(supplier_binding_snapshot)='object'),
  quote_expires_at timestamptz NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(),

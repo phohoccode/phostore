@@ -6,6 +6,7 @@ import { CheckoutWriteDatabaseService } from './database/checkout-write-database
 import { PaymentWriteDatabaseService } from './database/payment-write-database.service.js';
 import { FulfillmentWriteDatabaseService } from './database/fulfillment-write-database.service.js';
 import { WorkerWriteDatabaseService } from './database/worker-write-database.service.js';
+import { TelegramWriteDatabaseService } from './database/telegram-write-database.service.js';
 
 @Global()
 @Module({})
@@ -21,6 +22,7 @@ export class RuntimeModule {
         PaymentWriteDatabaseService,
         FulfillmentWriteDatabaseService,
         WorkerWriteDatabaseService,
+        TelegramWriteDatabaseService,
       ],
       exports: [
         API_V2_CONFIG,
@@ -30,6 +32,7 @@ export class RuntimeModule {
         PaymentWriteDatabaseService,
         FulfillmentWriteDatabaseService,
         WorkerWriteDatabaseService,
+        TelegramWriteDatabaseService,
       ],
     };
   }

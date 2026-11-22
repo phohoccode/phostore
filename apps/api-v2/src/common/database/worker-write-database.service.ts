@@ -11,11 +11,28 @@ import { FulfillmentV2Error } from '../filters/http-errors.js';
 import type { ReadExecutor } from './database.service.js';
 
 export const workerInsertGrants = {
+  api_v2_telegram_delivery_parts: ['purchase_id', 'delivery_id', 'recipient', 'part_no', 'part_kind', 'part_hash'],
+  audit_logs: ['action', 'aggregate_type', 'aggregate_id', 'actor_subject', 'metadata'],
+  api_v2_recovery_notifications: ['aggregate_type', 'aggregate_id', 'customer_id', 'recipient', 'event'],
   api_v2_worker_jobs: ['kind', 'dedupe_key', 'max_attempts', 'payload'],
   api_v2_worker_dead_letters: ['job_id', 'kind', 'payload', 'reason', 'attempts'],
   api_v2_worker_reconciliation: ['aggregate_type', 'aggregate_id', 'reason'],
 };
 export const workerUpdateGrants = {
+  recovery_notifications: [
+    'state', 'attempts', 'next_attempt_at', 'sent_at', 'last_error_code', 'lease_token',
+    'lease_expires_at', 'recipient_telegram_snapshot', 'dispatch_started_at', 'telegram_message_id',
+  ],
+  api_v2_telegram_delivery_parts: [
+    'state', 'attempts', 'available_at', 'lease_token', 'lease_until',
+    'dispatch_started_at', 'telegram_message_id', 'last_error', 'updated_at',
+  ],
+  api_v2_supplier_purchases: ['updated_at'],
+  api_v2_payments: ['updated_at'],
+  api_v2_recovery_notifications: [
+    'state', 'attempts', 'available_at', 'lease_token', 'lease_until', 'dispatch_started_at',
+    'telegram_message_id', 'last_error', 'updated_at',
+  ],
   api_v2_worker_leases: [
     'owner',
     'worker_id',

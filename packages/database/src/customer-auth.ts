@@ -701,112 +701,125 @@ export class CustomerIdentityRepository {
   async confirmBotLink(tokenHash: string, telegramUserId: string): Promise<CustomerIdentity> {
     if (!/^[a-f0-9]{64}$/.test(tokenHash) || !/^\d{1,30}$/.test(telegramUserId))
       throw new Error('CUSTOMER_IDENTITY_SUBJECT_INVALID');
-    return this.tx(async (client) => {
-      const pending = (
-        await client.query(
-          `SELECT customer_id FROM customer_identity_link_challenges
-           WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp()`,
-          [tokenHash],
-        )
-      ).rows[0];
-      if (!pending) throw new Error('LINK_CHALLENGE_INVALID');
-      // Serialize different challenges for the same web account before claiming
-      // a token. Also shares the lock used by authenticated provider linking.
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        `customer-link:${pending.customer_id}`,
-      ]);
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        `customer-link:TELEGRAM_BOT:${telegramUserId}`,
-      ]);
-      const challenge = (
-        await client.query(
-          `UPDATE customer_identity_link_challenges SET telegram_user_id=$2,consumed_at=now() WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp() AND (telegram_user_id IS NULL OR telegram_user_id=$2) RETURNING customer_id`,
-          [tokenHash, telegramUserId],
-        )
-      ).rows[0];
-      if (!challenge) throw new Error('LINK_CHALLENGE_INVALID');
-      let customerId = String(challenge.customer_id);
-      const owners = (
-        await client.query(
-          'SELECT id,email,telegram_user_id FROM customers WHERE id=$1 OR telegram_user_id=$2 ORDER BY id FOR UPDATE',
-          [customerId, telegramUserId],
-        )
-      ).rows;
-      let owner = owners.find((row) => String(row.id) === customerId);
-      if (!owner) throw new Error('CUSTOMER_NOT_FOUND');
-      const botOwner = owners.find((row) => row.telegram_user_id === telegramUserId);
-      if (owner.telegram_user_id && owner.telegram_user_id !== telegramUserId)
-        throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
-      if (botOwner && String(botOwner.id) !== customerId) {
-        // The challenge proves control of both the signed-in web account and
-        // ctx.from.id. Keep the historical Bot customer and its orders intact.
-        // Only an empty web profile may join a Bot-only customer; two business
-        // histories or an already claimed web account require manual review.
-        const guard = (
-          await client.query(
-            `SELECT
-               EXISTS(SELECT 1 FROM orders WHERE customer_id=$1) OR
-               EXISTS(SELECT 1 FROM customer_links WHERE customer_id=$1) OR
-               EXISTS(SELECT 1 FROM customer_order_links WHERE customer_id=$1) OR
-               EXISTS(SELECT 1 FROM customer_web_sessions WHERE customer_id=$1) AS has_history,
-               (SELECT count(*) FROM customer_identities WHERE customer_id=$1 AND provider='SUPABASE')::int AS web_accounts,
-               EXISTS(SELECT 1 FROM customer_identities WHERE customer_id=$1 AND provider='TELEGRAM_BOT') AS web_has_bot,
-               EXISTS(SELECT 1 FROM customer_identities WHERE customer_id=$2 AND provider<>'TELEGRAM_BOT') AS bot_has_web`,
-            [customerId, botOwner.id],
-          )
-        ).rows[0]!;
-        if (
-          guard.has_history ||
-          guard.web_accounts !== 1 ||
-          guard.web_has_bot ||
-          guard.bot_has_web ||
-          botOwner.email
-        )
-          throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
-        const sourceId = customerId;
-        customerId = String(botOwner.id);
-        await client.query('UPDATE customer_identities SET customer_id=$2 WHERE customer_id=$1', [
-          sourceId,
-          customerId,
-        ]);
-        await client.query(
-          'UPDATE customer_auth_sessions SET customer_id=$2 WHERE customer_id=$1',
-          [sourceId, customerId],
-        );
-        // Outstanding OAuth/link transactions still name the old empty profile.
-        // Invalidate them instead of allowing a delayed callback to split it again.
-        await client.query(
-          'UPDATE customer_auth_states SET consumed_at=now() WHERE customer_id=$1 AND consumed_at IS NULL',
-          [sourceId],
-        );
-        await client.query(
-          'UPDATE customer_identity_link_challenges SET expires_at=LEAST(expires_at,now()) WHERE customer_id=$1 AND consumed_at IS NULL',
-          [sourceId],
-        );
-        await client.query('UPDATE customers SET email=$2 WHERE id=$1', [customerId, owner.email]);
-        owner = { ...botOwner, email: owner.email };
-      }
-      if (!botOwner)
-        await client.query('UPDATE customers SET telegram_user_id=$2 WHERE id=$1', [
-          customerId,
-          telegramUserId,
-        ]);
-      const existing = (
-        await client.query(
-          `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE i.provider='TELEGRAM_BOT' AND i.provider_subject=$1`,
-          [telegramUserId],
-        )
-      ).rows[0];
-      if (existing && String(existing.customer_id) !== customerId)
-        throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
-      if (existing) return identity(existing);
-      const created = (
-        await client.query(
-          `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at) VALUES($1,'TELEGRAM_BOT',$2,now()) RETURNING id,customer_id,provider,provider_subject,verified_at`,
-          [customerId, telegramUserId],
-        )
-      ).rows[0]!;
-      return identity({ ...created, email: owner.email });
-    });
+    return this.tx((client) => confirmBotLinkInTransaction(client, tokenHash, telegramUserId));
   }
+}
+
+type LinkExecutor = { query(sql: string, values?: unknown[]): Promise<{ rows: Row[] }> };
+
+export async function confirmBotLinkInTransaction(
+  client: LinkExecutor,
+  tokenHash: string,
+  telegramUserId: string,
+  hasAdditionalHistory?: (db: LinkExecutor, customerId: string) => Promise<boolean>,
+): Promise<CustomerIdentity> {
+  if (!/^[a-f0-9]{64}$/.test(tokenHash) || !/^\d{1,30}$/.test(telegramUserId))
+    throw new Error('CUSTOMER_IDENTITY_SUBJECT_INVALID');
+  const pending = (
+    await client.query(
+      `SELECT customer_id FROM customer_identity_link_challenges
+       WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp()`,
+      [tokenHash],
+    )
+  ).rows[0];
+  if (!pending) throw new Error('LINK_CHALLENGE_INVALID');
+  // Serialize different challenges for the same web account before claiming
+  // a token. Also shares the lock used by authenticated provider linking.
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+    `customer-link:${pending.customer_id}`,
+  ]);
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+    `customer-link:TELEGRAM_BOT:${telegramUserId}`,
+  ]);
+  const challenge = (
+    await client.query(
+      `UPDATE customer_identity_link_challenges SET telegram_user_id=$2,consumed_at=now() WHERE token_hash=$1 AND consumed_at IS NULL AND expires_at>clock_timestamp() AND (telegram_user_id IS NULL OR telegram_user_id=$2) RETURNING customer_id`,
+      [tokenHash, telegramUserId],
+    )
+  ).rows[0];
+  if (!challenge) throw new Error('LINK_CHALLENGE_INVALID');
+  let customerId = String(challenge.customer_id);
+  const owners = (
+    await client.query(
+      'SELECT id,email,telegram_user_id FROM customers WHERE id=$1 OR telegram_user_id=$2 ORDER BY id FOR UPDATE',
+      [customerId, telegramUserId],
+    )
+  ).rows;
+  let owner = owners.find((row) => String(row.id) === customerId);
+  if (!owner) throw new Error('CUSTOMER_NOT_FOUND');
+  const botOwner = owners.find((row) => row.telegram_user_id === telegramUserId);
+  if (owner.telegram_user_id && owner.telegram_user_id !== telegramUserId)
+    throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
+  if (botOwner && String(botOwner.id) !== customerId) {
+    // The challenge proves control of both the signed-in web account and
+    // ctx.from.id. Keep the historical Bot customer and its orders intact.
+    // Only an empty web profile may join a Bot-only customer; two business
+    // histories or an already claimed web account require manual review.
+    const guard = (
+      await client.query(
+        `SELECT
+           EXISTS(SELECT 1 FROM orders WHERE customer_id=$1) OR
+           EXISTS(SELECT 1 FROM customer_links WHERE customer_id=$1) OR
+           EXISTS(SELECT 1 FROM customer_order_links WHERE customer_id=$1) OR
+           EXISTS(SELECT 1 FROM customer_web_sessions WHERE customer_id=$1) AS has_history,
+           (SELECT count(*) FROM customer_identities WHERE customer_id=$1 AND provider='SUPABASE')::int AS web_accounts,
+           EXISTS(SELECT 1 FROM customer_identities WHERE customer_id=$1 AND provider='TELEGRAM_BOT') AS web_has_bot,
+           EXISTS(SELECT 1 FROM customer_identities WHERE customer_id=$2 AND provider<>'TELEGRAM_BOT') AS bot_has_web`,
+        [customerId, botOwner.id],
+      )
+    ).rows[0]!;
+    if (
+      guard.has_history ||
+      guard.web_accounts !== 1 ||
+      guard.web_has_bot ||
+      guard.bot_has_web ||
+      botOwner.email
+    )
+      throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
+    if (await hasAdditionalHistory?.(client, customerId))
+      throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
+    const sourceId = customerId;
+    customerId = String(botOwner.id);
+    await client.query('UPDATE customer_identities SET customer_id=$2 WHERE customer_id=$1', [
+      sourceId,
+      customerId,
+    ]);
+    await client.query(
+      'UPDATE customer_auth_sessions SET customer_id=$2 WHERE customer_id=$1',
+      [sourceId, customerId],
+    );
+    // Outstanding OAuth/link transactions still name the old empty profile.
+    // Invalidate them instead of allowing a delayed callback to split it again.
+    await client.query(
+      'UPDATE customer_auth_states SET consumed_at=now() WHERE customer_id=$1 AND consumed_at IS NULL',
+      [sourceId],
+    );
+    await client.query(
+      'UPDATE customer_identity_link_challenges SET expires_at=LEAST(expires_at,now()) WHERE customer_id=$1 AND consumed_at IS NULL',
+      [sourceId],
+    );
+    await client.query('UPDATE customers SET email=$2 WHERE id=$1', [customerId, owner.email]);
+    owner = { ...botOwner, email: owner.email };
+  }
+  if (!botOwner)
+    await client.query('UPDATE customers SET telegram_user_id=$2 WHERE id=$1', [
+      customerId,
+      telegramUserId,
+    ]);
+  const existing = (
+    await client.query(
+      `SELECT i.id,i.customer_id,i.provider,i.provider_subject,i.verified_at,c.email FROM customer_identities i JOIN customers c ON c.id=i.customer_id WHERE i.provider='TELEGRAM_BOT' AND i.provider_subject=$1`,
+      [telegramUserId],
+    )
+  ).rows[0];
+  if (existing && String(existing.customer_id) !== customerId)
+    throw new Error('ACCOUNT_MERGE_REVIEW_REQUIRED');
+  if (existing) return identity(existing);
+  const created = (
+    await client.query(
+      `INSERT INTO customer_identities(customer_id,provider,provider_subject,verified_at) VALUES($1,'TELEGRAM_BOT',$2,now()) RETURNING id,customer_id,provider,provider_subject,verified_at`,
+      [customerId, telegramUserId],
+    )
+  ).rows[0]!;
+  return identity({ ...created, email: owner.email });
 }

@@ -1,1 +1,0 @@
-export const NATIVE_DOMAIN_RUNTIME = Symbol('NATIVE_DOMAIN_RUNTIME');

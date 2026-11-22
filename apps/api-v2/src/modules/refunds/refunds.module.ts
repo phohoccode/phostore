@@ -7,5 +7,6 @@ import { CustomerRefundService } from './customer-refund.service.js';
   imports: [CustomerAuthModule],
   controllers: [CustomerRefundController],
   providers: [CustomerRefundService],
+  exports: [CustomerRefundService],
 })
 export class RefundsModule {}

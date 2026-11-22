@@ -32,6 +32,7 @@
     "@sumistore/customer": "workspace:*",
     "@sumistore/database": "workspace:*",
     "@sumistore/payments": "workspace:*",
+    "@sumistore/payos": "workspace:*",
     "@sumistore/fulfillment": "workspace:*",
     "@sumistore/security": "workspace:*",
     "@sumistore/sumistore": "workspace:*",

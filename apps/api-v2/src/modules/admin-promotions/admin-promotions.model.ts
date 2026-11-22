@@ -37,7 +37,10 @@ export const promotionInput = z
     )
       ctx.addIssue({ code: 'custom', message: 'INVALID_DISCOUNT_RULE' });
   });
-export const promotionCreate = z.object({ id: z.string().uuid(), rules: promotionInput }).strict();
+export const promotionCreate = z.union([
+  promotionInput,
+  z.object({ id: z.string().uuid(), rules: promotionInput }).strict(),
+]);
 export const promotionReplace = z.object({ revision, rules: promotionInput }).strict();
 export const promotionPatch = z
   .object({
@@ -51,17 +54,16 @@ export const promotionArchive = z.object({ revision }).strict();
 export const promotionQuery = z
   .object({
     page: z.coerce.number().int().min(1).max(10000).default(1),
-    limit: z.coerce.number().int().min(1).max(100).default(25),
+    limit: z.coerce.number().int().min(1).max(100).default(20),
     active: z.enum(['true', 'false']).optional(),
     visibility: z.enum(['PUBLIC', 'PRIVATE']).optional(),
   })
-  .strict()
-  .refine((q) => (q.page - 1) * q.limit <= 10000);
+  .strict();
 export type PromotionRules = z.infer<typeof promotionInput>;
 export type PromotionRow = {
   id: string;
   code: string;
-  discount_type: string;
+  discount_type: PromotionRules['discountType'];
   discount_value: string | number;
   max_discount_vnd: string | number | null;
   min_order_vnd: string | number;
@@ -69,18 +71,32 @@ export type PromotionRow = {
   expires_at: string | Date | null;
   is_active: boolean;
   visibility: string;
-  scope: string;
+  scope: PromotionRules['scope'];
   total_usage_limit: number | null;
   per_customer_limit: number | null;
   revision: number;
+  created_by: string;
+  updated_by: string;
   created_at: string | Date;
   updated_at: string | Date;
   scope_ids: string[];
+  reserved: number;
+  redeemed: number;
+  released: number;
 };
 export const promotionSelect = `SELECT d.id,d.code,d.discount_type,d.discount_value,d.max_discount_vnd,d.min_order_vnd,d.starts_at,d.expires_at,
-  d.is_active,d.visibility,d.scope,d.total_usage_limit,d.per_customer_limit,d.revision,d.created_at,d.updated_at,
-  ARRAY(SELECT COALESCE(s.product_id,s.category_id)::text FROM discount_code_scopes s WHERE s.code_id=d.id ORDER BY COALESCE(s.product_id,s.category_id)) AS scope_ids
-  FROM discount_codes d`;
+  d.is_active,d.visibility,d.scope,d.total_usage_limit,d.per_customer_limit,d.revision,d.created_by,d.updated_by,d.created_at,d.updated_at,
+  ARRAY(SELECT COALESCE(s.product_id,s.category_id)::text FROM discount_code_scopes s WHERE s.code_id=d.id ORDER BY s.id) AS scope_ids,
+  usage.reserved,usage.redeemed,usage.released
+  FROM discount_codes d CROSS JOIN LATERAL (
+    SELECT count(*) FILTER(WHERE state='RESERVED')::int AS reserved,
+           count(*) FILTER(WHERE state='REDEEMED')::int AS redeemed,
+           count(*) FILTER(WHERE state='RELEASED')::int AS released
+    FROM (
+      SELECT state FROM discount_reservations WHERE code_id=d.id
+      UNION ALL SELECT state FROM api_v2_checkout_discount_reservations WHERE code_id=d.id
+    ) reservations
+  ) usage`;
 export function promotionDto(row: PromotionRow) {
   const value = money(row.discount_value),
     minimum = money(row.min_order_vnd),
@@ -103,7 +119,10 @@ export function promotionDto(row: PromotionRow) {
     totalUsageLimit: row.total_usage_limit,
     perCustomerLimit: row.per_customer_limit,
     revision: row.revision,
+    createdBy: row.created_by,
+    updatedBy: row.updated_by,
     createdAt: timestamp(row.created_at),
     updatedAt: timestamp(row.updated_at),
+    usage: { reserved: row.reserved, redeemed: row.redeemed, released: row.released },
   };
 }

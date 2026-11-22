@@ -1,5 +1,6 @@
 import { HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
+import type { PublicCatalogProduct } from '@sumistore/contracts';
 import { API_V2_CONFIG, type ApiV2Config } from '../../common/config/config.js';
 import { DatabaseService, type ReadExecutor } from '../../common/database/database.service.js';
 import { parseQuery, type ProductRow } from './catalog-read.model.js';
@@ -79,7 +80,7 @@ type PublicRow = ProductRow & {
   usage_instructions: string | null;
   warranty_policy: string | null;
   product_type: string | null;
-  purchase_requirements: unknown;
+  purchase_requirements: PublicCatalogProduct['purchaseRequirements'];
   availability_reason: string | null;
   availability_source: string | null;
   availability_status: string | null;
@@ -93,21 +94,12 @@ export class CatalogReadService {
     @Inject(API_V2_CONFIG) private readonly config: ApiV2Config,
   ) {}
 
-  private read<T>(task: (reader: ReadExecutor) => Promise<T>): Promise<T> {
-    return this.database.read(async (reader) => {
-      try {
-        return await task(reader);
-      } catch (error) {
-        if (error instanceof HttpException) throw error;
-        throw error;
-      }
-    });
-  }
-
-  private dto(row: PublicRow) {
+  private dto(row: PublicRow): PublicCatalogProduct {
     const price = money(row.sale_price_vnd);
     if (price === null || price === 0)
       throw new HttpException({ error: { code: 'CATALOG_DATA_INVALID' } }, 503);
+    const lastSyncedAt = iso(row.synced_at);
+    if (!lastSyncedAt) throw new HttpException({ error: { code: 'CATALOG_DATA_INVALID' } }, 503);
     return {
       id: row.id,
       slug: `product-${row.id}`,
@@ -133,26 +125,15 @@ export class CatalogReadService {
           ? money(row.stock_quantity)
           : null,
       productType: row.product_type || 'account',
-      lastSyncedAt: iso(row.synced_at),
+      purchaseRequirements: row.purchase_requirements ?? null,
+      lastSyncedAt,
       ...(row.usage_instructions ? { usageInstructions: row.usage_instructions } : {}),
       ...(row.warranty_policy ? { warrantyPolicy: row.warranty_policy } : {}),
     };
   }
 
   categories() {
-    return this.read(async (reader) => {
-      const result = await reader.query<{ id: string; name: string; product_count: number }>(
-        `SELECT category_id AS id,category_name AS name,count(*)::integer AS product_count
-         FROM (${publicRows}) products WHERE category_id IS NOT NULL
-         GROUP BY category_id,category_name ORDER BY category_name,category_id`,
-      );
-      return result.rows.map((row) => ({
-        id: row.id,
-        slug: `category-${row.id}`,
-        name: row.name,
-        productCount: row.product_count,
-      }));
-    });
+    return this.database.read((reader) => this.categoriesIn(reader));
   }
 
   products(input: unknown) {
@@ -168,7 +149,7 @@ export class CatalogReadService {
       .replaceAll('\\', '\\\\')
       .replaceAll('%', '\\%')
       .replaceAll('_', '\\_');
-    return this.read(async (reader) => {
+    return this.database.read(async (reader) => {
       const result = await reader.query<{ total: number; items: PublicRow[] }>(
         `WITH candidates AS (SELECT * FROM (${publicRows}) public_products WHERE ($1='' OR display_name ILIKE '%'||$1||'%' ESCAPE '\\' OR display_description ILIKE '%'||$1||'%' ESCAPE '\\') AND ($2::uuid IS NULL OR category_id=$2)),
           ${stockCtes('$3')}, filtered AS NOT MATERIALIZED (SELECT * FROM stocked WHERE ($4::text IS NULL OR availability=$4)), page AS (SELECT * FROM filtered ORDER BY ${order} LIMIT $5 OFFSET $6)
@@ -196,7 +177,7 @@ export class CatalogReadService {
   detail(slug: string) {
     const raw = slug.replace(/^product-/, '');
     if (!z.string().uuid().safeParse(raw).success) throw new NotFoundException();
-    return this.read(async (reader) => {
+    return this.database.read(async (reader) => {
       const result = await reader.query<PublicRow>(
         `WITH candidates AS (SELECT * FROM (${publicRows}) products WHERE id=$1), ${stockCtes('$2')} SELECT * FROM stocked`,
         [raw, this.config.API_V2_STOCK_MAX_AGE_SECONDS],
@@ -207,11 +188,9 @@ export class CatalogReadService {
   }
 
   home() {
-    return this.read(async (reader) => {
-      const [categories, products] = await Promise.all([
-        this.categoriesIn(reader),
-        this.productsIn(reader),
-      ]);
+    return this.database.read(async (reader) => {
+      const categories = await this.categoriesIn(reader);
+      const products = await this.productsIn(reader);
       return { categories, products };
     });
   }

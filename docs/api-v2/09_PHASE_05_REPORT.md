@@ -8,7 +8,7 @@ Ngày: 2026-11-20. Phase 5 được triển khai sau khi Phase 4 đạt kiểm t
 - `POST /api/v2/customer/checkout` chỉ mở khi `API_V2_CHECKOUT_ENABLED=true`. Request bắt buộc quote hợp lệ và idempotency key. Server khóa dòng `store_products` bằng `FOR UPDATE`, kiểm tra lại toàn bộ snapshot rồi ghi `api_v2_checkout_intents` và audit trong transaction `SERIALIZABLE`.
 - Cùng idempotency key và cùng payload trả lại cùng intent. Cùng key nhưng quote khác trả `IDEMPOTENCY_CONFLICT`. Xung đột serialization/deadlock/lock timeout chỉ retry transaction nội bộ tối đa hai lần; không retry HTTP supplier/payment.
 - `GET /api/v2/customer/checkout/intents/:id` áp dụng ownership trong DB. Intent bất biến bằng trigger; customer khác nhận404.
-- Bảng V2 riêng có `owner=API_V2`, `state=AWAITING_PAYMENT_ACTIVATION`, `payment_enabled=false`. Không tạo `orders` V1, `payment_intents`, `payments`, `worker_jobs`, `supplier_purchases` hay `checkout_stock_reservations`.
+- Bảng V2 riêng có `owner=API_V2`, `state=AWAITING_PAYMENT_ACTIVATION`, `payment_enabled=false`. Stock reservation nằm trong `phase15-checkout-stock.sql`. Không tạo `orders` V1, `payment_intents`, `payments`, `worker_jobs` hoặc `supplier_purchases`.
 - Customer/product ID là tham chiếu snapshot được xác minh trong transaction; không thêm foreign key chặn thao tác xóa dữ liệu V1. Phase6 phải kiểm tra lại toàn bộ khả năng thanh toán, input, giá và tồn kho trước khi chuyển intent thành đơn có payment.
 
 ## Bảo vệ quyền và dữ liệu

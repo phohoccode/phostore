@@ -4,10 +4,12 @@ import { AdminCatalogController } from './admin-catalog.controller.js';
 import { AdminCatalogParityController } from './admin-catalog-parity.controller.js';
 import { AdminCatalogReadService } from './admin-catalog-read.service.js';
 import { AdminCatalogWriteService } from './admin-catalog-write.service.js';
+import { CatalogSyncModule } from '../catalog/catalog-sync.module.js';
+import { AdminCatalogImageService } from './admin-catalog-image.service.js';
 
 @Module({
-  imports: [AdminAuthModule],
+  imports: [AdminAuthModule, CatalogSyncModule],
   controllers: [AdminCatalogController, AdminCatalogParityController],
-  providers: [AdminCatalogReadService, AdminCatalogWriteService],
+  providers: [AdminCatalogReadService, AdminCatalogWriteService, AdminCatalogImageService],
 })
 export class AdminCatalogModule {}

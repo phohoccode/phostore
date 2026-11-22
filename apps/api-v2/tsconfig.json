@@ -8,12 +8,13 @@
     "emitDecoratorMetadata": true
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.test.ts"],
+  "exclude": ["src/**/*.test.ts", "src/modules/legacy-compat/**"],
   "references": [
     { "path": "../../packages/config" },
     { "path": "../../packages/database" },
     { "path": "../../packages/catalog" },
     { "path": "../../packages/payments" },
+    { "path": "../../packages/payos" },
     { "path": "../../packages/customer" },
     { "path": "../../packages/contracts" },
     { "path": "../../packages/fulfillment" },

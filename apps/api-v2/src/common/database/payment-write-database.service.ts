@@ -12,6 +12,10 @@ import { PaymentV2Error } from '../filters/http-errors.js';
 import type { ReadExecutor } from './database.service.js';
 
 export const paymentInsertGrants = {
+  api_v2_website_checkout_tokens: ['payment_id', 'token'],
+  api_v2_refund_requests: ['payment_id', 'customer_id', 'amount_vnd'],
+  api_v2_refund_events: ['refund_request_id', 'payment_id', 'action', 'actor_subject', 'metadata'],
+  api_v2_checkout_discount_reservations: ['intent_id', 'code_id', 'customer_id', 'snapshot'],
   api_v2_payments: [
     'id',
     'checkout_intent_id',
@@ -21,6 +25,7 @@ export const paymentInsertGrants = {
     'order_code',
     'description',
     'expires_at',
+    'mode',
   ],
   api_v2_payment_inbox: [
     'event_key',
@@ -36,15 +41,36 @@ export const paymentInsertGrants = {
   ],
   api_v2_payment_reviews: ['event_key', 'payment_id', 'reason'],
   api_v2_payment_outbox: ['id', 'payment_id', 'dedupe_key', 'kind'],
+  api_v2_payment_dispatches: ['payment_id', 'operation', 'dispatch_token'],
+  api_v2_payment_instructions: ['payment_id', 'qr_payload', 'checkout_url'],
   audit_logs: ['actor_subject', 'action', 'aggregate_type', 'aggregate_id', 'metadata'],
 };
 export const paymentUpdateGrants = {
+  api_v2_worker_leases: ['updated_at'],
+  api_v2_refund_requests: [
+    'status', 'revision', 'evidence_reference', 'evidence_hash', 'rejection_reason',
+    'manual_refund_amount_vnd', 'manual_refund_method', 'manual_refund_transferred_at',
+    'manual_refund_notes', 'manual_refund_confirmed', 'updated_at',
+  ],
+  discount_codes: ['revision'],
+  api_v2_checkout_stock_reservations: ['expires_at', 'released_at'],
+  api_v2_checkout_discount_reservations: ['state', 'updated_at'],
+  api_v2_payment_dispatches: ['state', 'completed_at', 'last_error', 'lookup_attempts', 'lookup_after'],
   store_products: ['version'],
-  api_v2_payments: ['status', 'receipt_hash', 'needs_review', 'updated_at'],
+  api_v2_payments: [
+    'status',
+    'provider_link_id',
+    'receipt_hash',
+    'needs_review',
+    'cancellation_state',
+    'cancellation_requested_at',
+    'cancellation_reason',
+    'updated_at',
+  ],
   api_v2_payment_inbox: ['processed_at', 'payment_id', 'result'],
 };
 
-/** No grants to V1 money/order/queue state; no provider-link mutation or control approval. */
+/** The payment writer cannot change V1 payment state or approve V2 ownership. */
 @Injectable()
 export class PaymentWriteDatabaseService implements OnApplicationShutdown {
   private readonly pool: ReturnType<typeof createRuntimePool> | undefined;

@@ -1,14 +1,10 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
+import { CatalogError, CatalogOffers } from '@sumistore/catalog';
 import { API_V2_CONFIG, type ApiV2Config } from '../../common/config/config.js';
 import { DatabaseService, type ReadExecutor } from '../../common/database/database.service.js';
 import { requireMembership } from '../../common/auth/admin-auth.js';
-import {
-  adminCatalogQuery,
-  adminProductColumns,
-  adminProductDto,
-  type AdminProductRow,
-} from './admin-catalog.model.js';
+
 
 const supplierId = z.string().regex(/^[a-z][a-z0-9_-]{1,63}$/);
 const operationalQuery = z
@@ -109,6 +105,18 @@ function imageUrl(path: unknown, id: string, config: ApiV2Config): string | null
 
 @Injectable()
 export class AdminCatalogReadService {
+  offers(input: unknown, subject: string) {
+    return this.database.read(async (db) => {
+      await requireMembership(db, subject);
+      try {
+        return await new CatalogOffers(db, this.config.API_V2_STOCK_MAX_AGE_SECONDS).list(input);
+      } catch (error) {
+        if (error instanceof CatalogError) throw new HttpException(error.code, error.httpStatus);
+        throw error;
+      }
+    });
+  }
+
   constructor(
     @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(API_V2_CONFIG) private readonly config: ApiV2Config,
@@ -176,6 +184,18 @@ export class AdminCatalogReadService {
             ? 'UNKNOWN'
             : 'ACTIVE';
     return {
+      supplierAvailability: {
+        status: row.availability_status ?? 'UNKNOWN',
+        reason: row.availability_reason ?? null,
+        source: row.availability_source ?? null,
+        checkedAt: row.availability_checked_at ? iso(row.availability_checked_at) : null,
+        freshness: !row.availability_checked_at
+          ? 'UNKNOWN'
+          : Date.now() - new Date(row.availability_checked_at).getTime() <= 45_000
+            ? 'FRESH'
+            : 'STALE',
+        stockQty: row.availability_stock_qty,
+      },
       id: row.id,
       websiteImageUrl: imageUrl(row.website_image_path, row.id, this.config),
       title: row.display_name,
@@ -183,7 +203,7 @@ export class AdminCatalogReadService {
       usageInstructions: row.usage_instructions,
       warrantyPolicy: row.warranty_policy,
       categoryId: row.category_id,
-      categoryName: row.category_name ?? 'Chưa phân loại',
+      categoryName: row.category_name ?? 'ChÆ°a phÃ¢n loáº¡i',
       salePriceVnd: price,
       supplierCostVnd: cost,
       currency: 'VND',
@@ -397,35 +417,16 @@ export class AdminCatalogReadService {
       : null;
   }
 
-  list(input: unknown, subject: string) {
-    const parsed = adminCatalogQuery.safeParse(input);
-    if (!parsed.success) throw new BadRequestException();
-    const q = parsed.data;
-    const search = q.q.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
+  detailOperational(id: string, subject: string) {
     return this.database.read(async (reader) => {
       await this.member(reader, subject);
-      const result = await reader.query<{ total: number; items: AdminProductRow[] }>(
-        `WITH filtered AS NOT MATERIALIZED (SELECT ${adminProductColumns} FROM store_products WHERE ($1='' OR display_name ILIKE '%'||$1||'%' ESCAPE '\\')),page AS (SELECT * FROM filtered ORDER BY updated_at DESC,id LIMIT $2 OFFSET $3) SELECT (SELECT count(*)::int FROM filtered) AS total,COALESCE((SELECT json_agg(page ORDER BY updated_at DESC,id) FROM page),'[]'::json) AS items`,
-        [search, q.limit, (q.page - 1) * q.limit],
-      );
-      const row = result.rows[0]!;
-      return {
-        items: row.items.map(adminProductDto),
-        total: row.total,
-        page: q.page,
-        limit: q.limit,
-      };
-    });
-  }
-  detail(id: string, subject: string) {
-    return this.database.read(async (reader) => {
-      await this.member(reader, subject);
-      const result = await reader.query<AdminProductRow>(
-        `SELECT ${adminProductColumns} FROM store_products WHERE id=$1`,
+      const result = await reader.query<OperationalRow>(
+        `${operationalSelect} WHERE s.id=$1`,
         [id],
       );
-      if (!result.rows[0]) throw new NotFoundException();
-      return adminProductDto(result.rows[0]);
+      const row = result.rows[0];
+      if (!row) throw new NotFoundException();
+      return this.fullDto(row);
     });
   }
 }

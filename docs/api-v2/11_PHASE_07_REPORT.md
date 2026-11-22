@@ -26,4 +26,4 @@ Ngày: 2026-11-20. Phase 7 tách purchase/fulfillment intent, supplier capabilit
 
 Chỉ hỗ trợ snapshot sản phẩm `account` không có purchase inputs trong foundation; slot/upgrade hoặc requirements chưa được cung cấp phải vào review. Internal relay HMAC xác thực relay được tin cậy, không phải chữ ký do supplier cung cấp. Không có triển khai relay hoặc dispatcher trong phase này; dispatch token/fence ở test do fixture DBA tạo. Chưa có download/Telegram, decrypt API, refund hoặc thao tác giải quyết review thủ công.
 
-Runtime chỉ có một encryption key/version. Trước rotate cần giữ bản sao an toàn các key theo version để phục hồi evidence cũ; chưa có keyring reader/automatic re-encryption. Không thay cùng version bằng key khác hoặc xoá key cũ khi còn ciphertext.
+Runtime hỗ trợ encryption keyring theo version qua `API_V2_FULFILLMENT_KEYRING_FILE`. Trước rotate cần giữ key version cũ để phục hồi evidence cũ. Không thay cùng version bằng key khác hoặc xoá key cũ khi còn ciphertext.

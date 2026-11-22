@@ -16,7 +16,12 @@ export const draftPatch = z
     version: z.number().int().min(1).max(2147483646),
     title: z.string().trim().min(1).max(300).optional(),
     description: z.string().max(10000).nullable().optional(),
+    usageInstructions: z.string().max(10000).nullable().optional(),
+    warrantyPolicy: z.string().max(10000).nullable().optional(),
     salePriceVnd: z.number().int().min(1).safe().nullable().optional(),
+    isPublished: z.boolean().optional(),
+    sortOrder: z.number().int().min(-100000).max(100000).optional(),
+    minimumMarginBps: z.number().int().min(0).max(10000).optional(),
   })
   .strict()
   .refine((patch) => Object.keys(patch).length > 1);

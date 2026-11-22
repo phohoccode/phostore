@@ -1,14 +1,24 @@
-import { Controller, Get, Inject, Param, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Query,
+  Req,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { AdminAuthGuard, AdminRequestIdentity } from '../../common/auth/admin-auth.js';
 import { CustomerAuthGuard, CustomerRequestIdentity } from '../../common/auth/customer-auth.js';
-import { LegacyParityService } from './legacy-parity.service.js';
+import { CustomerV2Error } from '../../common/filters/http-errors.js';
+import { AdminReadService } from './admin-read.service.js';
 
 @Controller('admin')
 @UseGuards(AdminAuthGuard)
-export class LegacyAdminParityController {
+export class AdminReadController {
   constructor(
-    @Inject(LegacyParityService) private readonly parity: LegacyParityService,
+    @Inject(AdminReadService) private readonly parity: AdminReadService,
     @Inject(AdminRequestIdentity) private readonly identity: AdminRequestIdentity,
   ) {}
   @Get('overview') overview(@Query() q: unknown, @Req() r: FastifyRequest) {
@@ -36,22 +46,7 @@ export class LegacyAdminParityController {
     @Query() q: unknown,
     @Req() r: FastifyRequest,
   ) {
-    return this.wrap(this.parity.payments(q, this.identity.subject(r)), r);
-  }
-  @Get('fulfillment') fulfillment(@Query() q: unknown, @Req() r: FastifyRequest) {
-    return this.wrap(this.parity.fulfillment(q, this.identity.subject(r)), r);
-  }
-  @Get('fulfillment/reconciliation') fulfillmentReconciliation(
-    @Query() q: unknown,
-    @Req() r: FastifyRequest,
-  ) {
-    return this.wrap(this.parity.fulfillment(q, this.identity.subject(r)), r);
-  }
-  @Get('fulfillment/health') fulfillmentHealth(@Req() r: FastifyRequest) {
-    return this.wrap(this.parity.fulfillmentHealth(this.identity.subject(r)), r);
-  }
-  @Get('fulfillment/metrics') fulfillmentMetrics(@Req() r: FastifyRequest) {
-    return this.wrap(this.parity.fulfillmentMetrics(this.identity.subject(r)), r);
+    return this.wrap(this.parity.payments(q, this.identity.subject(r), true), r);
   }
   private wrap(data: unknown, request: FastifyRequest) {
     return Promise.resolve(data).then((value) => ({ data: value, requestId: request.id }));
@@ -60,39 +55,34 @@ export class LegacyAdminParityController {
 
 @Controller('customer')
 @UseGuards(CustomerAuthGuard)
-export class LegacyCustomerParityController {
+export class CustomerReadController {
   constructor(
-    @Inject(LegacyParityService) private readonly parity: LegacyParityService,
+    @Inject(AdminReadService) private readonly parity: AdminReadService,
     @Inject(CustomerRequestIdentity) private readonly identity: CustomerRequestIdentity,
   ) {}
   @Get('me') me(@Req() r: FastifyRequest) {
-    return this.wrap(this.parity.customerProfile(this.identity.subject(r)), r);
+    return this.wrapCustomer(this.parity.customerProfile(this.identity.subject(r)), r);
   }
   @Get('overview') overview(@Req() r: FastifyRequest) {
-    return this.wrap(this.parity.customerOverview(this.identity.subject(r)), r);
+    return this.wrapCustomer(this.parity.customerOverview(this.identity.subject(r)), r);
   }
   @Get('dashboard') dashboard(@Req() r: FastifyRequest) {
-    const subject = this.identity.subject(r);
-    return Promise.all([
-      this.parity.customerProfile(subject),
-      this.parity.customerOverview(subject),
-    ]).then(([profile, overview]) => ({ data: { profile, overview }, requestId: r.id }));
+    return this.wrapCustomer(this.parity.customerDashboard(this.identity.subject(r)), r);
   }
   @Get('connections') connections(@Req() r: FastifyRequest) {
-    return this.wrap(this.parity.customerConnections(this.identity.subject(r)), r);
+    return this.wrapCustomer(this.parity.customerConnections(this.identity.subject(r)), r);
   }
   private wrap(data: unknown, request: FastifyRequest) {
     return Promise.resolve(data).then((value) => ({ data: value, requestId: request.id }));
   }
+  private wrapCustomer(data: Promise<unknown>, request: FastifyRequest) {
+    return data
+      .then((value) => ({ data: value, requestId: request.id }))
+      .catch((error: unknown) => {
+        if (error instanceof ServiceUnavailableException)
+          throw new CustomerV2Error('CUSTOMER_DATA_UNAVAILABLE');
+        throw error;
+      });
+  }
 }
 
-@Controller('public')
-export class LegacyPublicParityController {
-  constructor(@Inject(LegacyParityService) private readonly parity: LegacyParityService) {}
-  @Get('promotions') promotions(@Req() r: FastifyRequest) {
-    return this.parity.publicPromotions().then((data) => ({ data, requestId: r.id }));
-  }
-  @Get('announcements') announcements(@Req() r: FastifyRequest) {
-    return this.parity.publicAnnouncements().then((data) => ({ data, requestId: r.id }));
-  }
-}

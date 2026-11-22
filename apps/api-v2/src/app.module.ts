@@ -15,9 +15,11 @@ import { PaymentsModule } from './modules/payments/payments.module.js';
 import { FulfillmentModule } from './modules/fulfillment/fulfillment.module.js';
 import { RefundsModule } from './modules/refunds/refunds.module.js';
 import { WorkerModule } from './modules/worker/worker.module.js';
-import { LegacyParityModule } from './modules/legacy-parity/legacy-parity.module.js';
-import { LegacyRuntimeModule } from './modules/legacy-compat/legacy-runtime.module.js';
-import { NativeDomainModule } from './common/domain/native-domain.module.js';
+import { AdminReadModule } from './modules/admin-read/admin-read.module.js';
+import { AnnouncementsModule } from './modules/announcements/announcements.module.js';
+import { OrderResolutionModule } from './modules/order-resolution/order-resolution.module.js';
+import { BotContentModule } from './modules/bot-content/bot-content.module.js';
+import { TelegramModule } from './modules/telegram/telegram.module.js';
 
 @Module({})
 export class AppModule {
@@ -26,23 +28,25 @@ export class AppModule {
       module: AppModule,
       imports: [
         RuntimeModule.register(config),
-        NativeDomainModule.register(),
+        AdminReadModule,
+        AnnouncementsModule,
+        OrderResolutionModule,
+        BotContentModule,
+        TelegramModule,
         HealthModule,
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [CatalogReadModule]),
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [SupplierReadModule]),
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [AdminCatalogModule]),
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [AdminSettingsModule]),
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [AdminPromotionsModule]),
+        CatalogReadModule,
+        SupplierReadModule,
+        AdminCatalogModule,
+        AdminSettingsModule,
+        AdminPromotionsModule,
         AdminSessionModule,
         AdminAuditModule,
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [OrderReadModule]),
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [CheckoutModule]),
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [PaymentsModule]),
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [FulfillmentModule]),
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [RefundsModule]),
+        OrderReadModule,
+        CheckoutModule,
+        PaymentsModule,
+        FulfillmentModule,
+        RefundsModule,
         WorkerModule,
-        ...(config.API_V2_LEGACY_LOGIC_ENABLED ? [] : [LegacyParityModule]),
-        LegacyRuntimeModule.register(),
       ],
     };
   }

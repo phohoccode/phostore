@@ -12,7 +12,7 @@ import {
 import type { FastifyRequest } from 'fastify';
 import { CustomerAuthGuard, CustomerRequestIdentity } from '../../common/auth/customer-auth.js';
 import { ZodValidationPipe } from '../../common/pipes/validation.js';
-import { idParam } from '../orders/order-read.model.js';
+import { orderReferenceParam } from '../orders/order-read.model.js';
 import { CustomerRefundService } from './customer-refund.service.js';
 
 @Controller('customer/orders')
@@ -26,7 +26,7 @@ export class CustomerRefundController {
   @Post(':id/refund')
   @HttpCode(202)
   async request(
-    @Param(new ZodValidationPipe(idParam)) params: { id: string },
+    @Param(new ZodValidationPipe(orderReferenceParam)) params: { id: string },
     @Body() body: unknown,
     @Req() request: FastifyRequest,
   ) {

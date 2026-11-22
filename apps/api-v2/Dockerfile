@@ -7,6 +7,15 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/api-v2 ./apps/api-v2
 COPY packages/database ./packages/database
 COPY packages/config ./packages/config
+COPY packages/catalog ./packages/catalog
+COPY packages/contracts ./packages/contracts
+COPY packages/customer ./packages/customer
+COPY packages/fulfillment ./packages/fulfillment
+COPY packages/payments ./packages/payments
+COPY packages/payos ./packages/payos
+COPY packages/security ./packages/security
+COPY packages/shared ./packages/shared
+COPY packages/sumistore ./packages/sumistore
 RUN pnpm install --frozen-lockfile
 RUN find apps packages -name '*.tsbuildinfo' -delete
 RUN pnpm --filter @sumistore/api-v2... build

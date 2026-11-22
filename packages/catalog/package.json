@@ -9,6 +9,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./catalog-product-model": {
+      "types": "./dist/catalog-product-model.d.ts",
+      "import": "./dist/catalog-product-model.js"
+    },
+    "./catalog-product-query": {
+      "types": "./dist/catalog-product-query.d.ts",
+      "import": "./dist/catalog-product-query.js"
     }
   },
   "scripts": {

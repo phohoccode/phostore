@@ -2,7 +2,7 @@ import { publicRows, stockCtes } from '../catalog/catalog-read.sql.js';
 
 // Reuse publication + conservative stock gates. Checkout never invokes suppliers.
 export const checkoutProductSql = `WITH candidates AS (
- SELECT pub.*,s.version,p.cost_price_vnd,p.supplier_id,p.supplier_product_id,
+ SELECT pub.*,s.version,s.usage_instructions,s.warranty_policy,p.cost_price_vnd,p.supplier_id,p.supplier_product_id,
  p.id AS source_id,s.supplier_offer_id,p.product_type,p.purchase_requirements,
  jsonb_build_object('deliveryType',o.metadata->>'deliveryType') AS offer_metadata
  FROM (${publicRows}) pub

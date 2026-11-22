@@ -4,7 +4,7 @@ import { AdminAuthGuard, AdminRequestIdentity } from '../../common/auth/admin-au
 import { CustomerAuthGuard, CustomerRequestIdentity } from '../../common/auth/customer-auth.js';
 import { ZodValidationPipe } from '../../common/pipes/validation.js';
 import { emptyQuery } from '../catalog/catalog-read.model.js';
-import { idParam } from './order-read.model.js';
+import { idParam, orderReferenceParam } from './order-read.model.js';
 import { OrderReadService } from './order-read.service.js';
 
 @Controller('admin/orders')
@@ -23,8 +23,8 @@ export class AdminOrderReadController {
   }
   @Get(':id')
   async detail(
-    @Param(new ZodValidationPipe(idParam)) params: { id: string },
-    @Query(new ZodValidationPipe(emptyQuery)) _query: unknown,
+    @Param(new ZodValidationPipe(idParam, 'INVALID_ORDER_ID')) params: { id: string },
+    @Query(new ZodValidationPipe(emptyQuery, 'INVALID_QUERY')) _query: unknown,
     @Req() request: FastifyRequest,
   ) {
     return {
@@ -49,7 +49,7 @@ export class CustomerOrderReadController {
   }
   @Get(':id/delivery')
   async delivery(
-    @Param(new ZodValidationPipe(idParam)) params: { id: string },
+    @Param(new ZodValidationPipe(orderReferenceParam)) params: { id: string },
     @Query(new ZodValidationPipe(emptyQuery)) _query: unknown,
     @Req() request: FastifyRequest,
   ) {
@@ -60,7 +60,7 @@ export class CustomerOrderReadController {
   }
   @Get(':id')
   async detail(
-    @Param(new ZodValidationPipe(idParam)) params: { id: string },
+    @Param(new ZodValidationPipe(orderReferenceParam)) params: { id: string },
     @Query(new ZodValidationPipe(emptyQuery)) _query: unknown,
     @Req() request: FastifyRequest,
   ) {

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 export type SupplierBalanceSource = {
   supplierId: string;
@@ -28,6 +28,7 @@ export class SupplierBalanceSync {
     private readonly pool: Pool,
     private readonly sources: readonly SupplierBalanceSource[],
     private readonly thresholdVnd: number,
+    private readonly bindSnapshot?: (client: PoolClient, snapshotId: string, supplierId: string) => Promise<void>,
   ) {}
 
   async refreshAll(actor = 'system:balance-scheduler'): Promise<SupplierBalanceRefreshResult[]> {
@@ -74,11 +75,12 @@ export class SupplierBalanceSync {
           if (!Number.isSafeInteger(amount) || amount < 0)
             throw new Error('SUPPLIER_INVALID_SCHEMA');
           await client.query('BEGIN');
-          await client.query(
+          const snapshot = await client.query<{ id: string }>(
             `INSERT INTO supplier_balance_snapshots(amount_vnd,threshold_vnd,source,sync_run_id)
-             VALUES($1,$2,$3,$4)`,
+             VALUES($1,$2,$3,$4)${this.bindSnapshot ? ' RETURNING id' : ''}`,
             [amount, this.thresholdVnd, id, run.id],
           );
+          if (this.bindSnapshot) await this.bindSnapshot(client, snapshot.rows[0]!.id, source.supplierId);
           await client.query(
             `UPDATE catalog_sync_runs SET status='SUCCEEDED',completed_at=clock_timestamp(),
              duration_ms=LEAST(2147483647,GREATEST(0,extract(epoch FROM (clock_timestamp()-started_at))*1000))::integer

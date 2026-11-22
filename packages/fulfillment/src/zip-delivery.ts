@@ -93,7 +93,7 @@ export function planZipDelivery(
   // The document transport rejects an empty placeholder; only its part builds bytes.
   const code = order.public_code;
   if (
-    !/^SS[A-Z0-9]{1,32}$/.test(code) ||
+    !/^(?:SS[A-Z0-9]{1,32}|V2-[0-9]{13})$/.test(code) ||
     !Number.isInteger(order.quantity) ||
     order.quantity < 1 ||
     order.quantity > 100

@@ -1,5 +1,11 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+} from '@nestjs/common';
 import { createHash } from 'node:crypto';
+import { API_V2_CONFIG, type ApiV2Config } from '../../common/config/config.js';
 import { DatabaseService, type ReadExecutor } from '../../common/database/database.service.js';
 import { AdminWriteDatabaseService } from '../../common/database/admin-write-database.service.js';
 import { requireOwner, auditMutation } from '../../common/database/admin-mutation.js';
@@ -48,6 +54,7 @@ export class AdminSettingsService {
   constructor(
     @Inject(DatabaseService) private readonly reads: DatabaseService,
     @Inject(AdminWriteDatabaseService) private readonly writes: AdminWriteDatabaseService,
+    @Inject(API_V2_CONFIG) private readonly config: ApiV2Config,
   ) {}
   read(subject: string) {
     return this.reads.read(async (reader) => {
@@ -57,10 +64,19 @@ export class AdminSettingsService {
   }
   update(input: unknown, subject: string, requestId: string) {
     const parsed = settingsPatch.safeParse(input);
-    if (!parsed.success) throw new BadRequestException();
+    if (!parsed.success) throw new AdminMutationError('INVALID_SETTINGS_PATCH');
+    if (!this.config.API_V2_ADMIN_WRITES_ENABLED || !this.config.API_V2_ADMIN_WRITE_DATABASE_URL)
+      throw new AdminMutationError('SETTINGS_WRITE_UNAVAILABLE');
     const patch = parsed.data;
     return this.writes.transaction(async (writer) => {
-      const actorId = await requireOwner(writer, subject);
+      let actorId: string;
+      try {
+        actorId = await requireOwner(writer, subject);
+      } catch (error) {
+        if (error instanceof ForbiddenException)
+          throw new AdminMutationError('ADMIN_OWNER_REQUIRED');
+        throw error;
+      }
       // Lock existing overrides. SERIALIZABLE also detects first-insert races
       // against V1's unversioned upsert, without locking the whole settings table.
       await writer.query(
@@ -95,6 +111,10 @@ export class AdminSettingsService {
         metadata: { keys: changed, previousRevision: current.revision, revision: next.revision },
       });
       return next;
-    }, 'SERIALIZABLE');
+    }, 'SERIALIZABLE').catch((error: unknown) => {
+      if (error instanceof AdminMutationError || error instanceof BadRequestException)
+        throw error;
+      throw new AdminMutationError('SETTINGS_WRITE_FAILED');
+    });
   }
 }

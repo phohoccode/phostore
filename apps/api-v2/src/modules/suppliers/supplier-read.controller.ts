@@ -1,4 +1,14 @@
-import { Controller, Get, Inject, Param, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import { AdminAuthGuard, AdminRequestIdentity } from '../../common/auth/admin-auth.js';
 import { ZodValidationPipe } from '../../common/pipes/validation.js';
@@ -34,6 +44,30 @@ export class SupplierReadController {
   ) {
     return {
       data: await this.suppliers.wallet(params.supplierId, this.auth.subject(request)),
+      requestId: request.id,
+    };
+  }
+}
+
+@Controller('admin/supplier/wallet')
+@UseGuards(AdminAuthGuard)
+export class AdminSupplierWalletController {
+  constructor(
+    @Inject(SupplierReadService) private readonly suppliers: SupplierReadService,
+    @Inject(AdminRequestIdentity) private readonly auth: AdminRequestIdentity,
+  ) {}
+  @Get()
+  async wallet(@Req() request: FastifyRequest) {
+    return {
+      data: await this.suppliers.sumistoreWallet(this.auth.subject(request)),
+      requestId: request.id,
+    };
+  }
+  @Post('refresh')
+  @HttpCode(200)
+  async refresh(@Req() request: FastifyRequest) {
+    return {
+      data: await this.suppliers.refreshWallet(this.auth.subject(request)),
       requestId: request.id,
     };
   }

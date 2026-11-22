@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { QueryResultRow } from 'pg';
 import { z } from 'zod';
 import type { CatalogSourceOfferPage } from '@sumistore/contracts';
 import { CatalogError } from './sync.js';
@@ -19,7 +19,9 @@ export class CatalogOffers {
   private supplierIdsCache: { expiresAt: number; ids: Set<string> } | null = null;
 
   constructor(
-    private readonly pool: Pool,
+    private readonly pool: {
+      query(sql: string, values?: unknown[]): Promise<{ rows: QueryResultRow[] }>;
+    },
     private readonly maxAgeSeconds = 60,
   ) {}
 

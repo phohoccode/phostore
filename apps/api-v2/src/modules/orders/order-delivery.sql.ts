@@ -25,3 +25,18 @@ export const verifiedDeliverySql = `(o.payment_state='PAID' AND o.purchase_state
       )
     )
   ))`;
+
+export const historicalArtifactPartsSql = `EXISTS (
+    SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id AND p.state='SENT'
+  ) AND NOT EXISTS (
+    SELECT 1 FROM fulfillment_delivery_parts p WHERE p.fulfillment_id=f.id
+      AND (p.state='SENT' AND CASE WHEN o.sales_channel='WEBSITE'
+        THEN p.message_id='WEB:'||f.id::text||':'||p.part_no::text
+        ELSE p.message_id ~ '^[1-9][0-9]*$' END) IS NOT TRUE
+  )`;
+
+export const historicalArtifactSql = `(o.payment_state='PAID' AND o.purchase_state='PURCHASED'
+  AND o.fulfillment_state='DELIVERED' AND o.refund_state='NONE'
+  AND EXISTS (SELECT 1 FROM fulfillments f WHERE f.order_id=o.id AND f.state='DELIVERED'
+    AND f.owner_telegram_snapshot IS NOT DISTINCT FROM o.owner_telegram_snapshot
+    AND ${historicalArtifactPartsSql}))`;

@@ -24,9 +24,15 @@ export const checkoutInsertColumns = [
   'total_vnd',
   'supplier_binding_snapshot',
   'quote_expires_at',
+  'discount_snapshot',
+  'owner_telegram_snapshot',
+  'delivery_metadata_snapshot',
 ];
 const inserts = {
   api_v2_checkout_intents: checkoutInsertColumns,
+  api_v2_checkout_purchase_inputs: ['intent_id', 'sealed'],
+  api_v2_checkout_stock_reservations: ['intent_id', 'store_product_id', 'quantity', 'expires_at'],
+  api_v2_checkout_discount_rate_limits: ['customer_id', 'bucket_start', 'request_count'],
   audit_logs: ['actor_subject', 'action', 'aggregate_type', 'aggregate_id', 'metadata'],
 };
 
@@ -57,7 +63,10 @@ export class CheckoutWriteDatabaseService implements OnApplicationShutdown {
     );
     this.pool.on('error', () => undefined);
   }
-  async transaction<T>(task: (db: ReadExecutor) => Promise<T>): Promise<T> {
+  async transaction<T>(
+    task: (db: ReadExecutor) => Promise<T>,
+    isolation: 'SERIALIZABLE' | 'READ COMMITTED' = 'SERIALIZABLE',
+  ): Promise<T> {
     if (!this.pool) throw new CheckoutError('CHECKOUT_DISABLED');
     if (this.closing || this.active >= 4) throw new ServiceUnavailableException();
     this.active++;
@@ -65,7 +74,9 @@ export class CheckoutWriteDatabaseService implements OnApplicationShutdown {
     let discard = false;
     try {
       client = await this.pool.connect();
-      await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE READ WRITE');
+      await client.query(isolation === 'SERIALIZABLE'
+        ? 'BEGIN ISOLATION LEVEL SERIALIZABLE READ WRITE'
+        : 'BEGIN ISOLATION LEVEL READ COMMITTED READ WRITE');
       const permission = await client.query(
         `SELECT NOT (r.rolsuper OR r.rolbypassrls)
         AND NOT has_schema_privilege(current_user,current_schema(),'CREATE')
@@ -74,7 +85,10 @@ export class CheckoutWriteDatabaseService implements OnApplicationShutdown {
             has_table_privilege(current_user,c.oid,'DELETE') OR has_table_privilege(current_user,c.oid,'TRUNCATE') OR
             EXISTS(SELECT 1 FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped AND (
               (has_column_privilege(current_user,c.oid,a.attnum,'INSERT') AND NOT COALESCE(($1::jsonb->c.relname) ? a.attname,false)) OR
-              (has_column_privilege(current_user,c.oid,a.attnum,'UPDATE') AND NOT(c.relname='store_products' AND a.attname='version'))
+              (has_column_privilege(current_user,c.oid,a.attnum,'UPDATE') AND NOT(
+                (c.relname='store_products' AND a.attname='version') OR
+                (c.relname='api_v2_checkout_discount_rate_limits' AND a.attname IN ('bucket_start','request_count'))
+              ))
             ))
           )) AS allowed FROM pg_roles r WHERE r.rolname=current_user`,
         [JSON.stringify(inserts)],

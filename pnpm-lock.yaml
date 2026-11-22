@@ -250,6 +250,9 @@ importers:
       '@sumistore/payments':
         specifier: workspace:*
         version: link:../../packages/payments
+      '@sumistore/payos':
+        specifier: workspace:*
+        version: link:../../packages/payos
       '@sumistore/security':
         specifier: workspace:*
         version: link:../../packages/security

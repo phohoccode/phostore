@@ -12,11 +12,12 @@ import type { ReadExecutor } from '../database/database.service.js';
 import { SupabaseUserVerifier } from './supabase-user.service.js';
 
 export async function requireMembership(reader: ReadExecutor, subject: string) {
-  const result = await reader.query(
+  const result = await reader.query<{ role: 'ADMIN' | 'OWNER' }>(
     `SELECT role FROM admin_users WHERE auth_subject=$1 AND active=true AND role IN ('OWNER','ADMIN')`,
     [subject],
   );
   if (!result.rows[0]) throw new ForbiddenException();
+  return result.rows[0].role;
 }
 @Injectable()
 export class AdminRequestIdentity {

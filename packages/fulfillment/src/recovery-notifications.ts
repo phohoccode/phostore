@@ -8,7 +8,7 @@ import { orderCopyPresentation } from './delivery.js';
 import { botButton, BOT_SUPPORT_TEXT } from '@sumistore/contracts';
 
 // Use the existing cutover/backlog authorization and signed payment receipt.
-const eligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
+export const recoveryNotificationEligibility = `o.payment_state='PAID' AND o.fulfillment_state<>'DELIVERED'
   AND o.payment_mode='LIVE' AND o.sales_channel='TELEGRAM_QR'
   AND o.owner_telegram_snapshot=c.telegram_user_id
   AND o.owner_telegram_snapshot ~ '^[1-9][0-9]{0,15}$'
@@ -234,7 +234,7 @@ export class RecoveryNotificationConsumer {
         FROM recovery_notifications n
         JOIN orders o ON o.id=n.order_id JOIN customers c ON c.id=o.customer_id
           WHERE n.state='PENDING' AND n.event IN ('PAID_RECOVERY','P17_REFUND_REQUESTED','P17_REFUND_REVIEW','P17_REFUND_RECONCILE','P17_REFUND_PENDING_CONFIRMATION','P17_REFUND_REJECTED','P17_REFUND_REFUNDED') AND n.next_attempt_at<=now() AND n.attempts<$1
-          AND ${eligibility}
+          AND ${recoveryNotificationEligibility}
         ORDER BY n.created_at,n.id FOR UPDATE OF n SKIP LOCKED LIMIT 1
       )
       UPDATE recovery_notifications n SET state='SENDING',lease_token=$2,dispatch_started_at=NULL,
@@ -266,7 +266,7 @@ export class RecoveryNotificationConsumer {
        FROM orders o JOIN customers c ON c.id=o.customer_id
        WHERE o.id=n.order_id AND n.id=$1 AND n.state='SENDING' AND n.lease_token=$2
          AND n.lease_expires_at>now() AND n.dispatch_started_at IS NULL
-         AND n.recipient_telegram_snapshot=o.owner_telegram_snapshot AND ${eligibility}
+         AND n.recipient_telegram_snapshot=o.owner_telegram_snapshot AND ${recoveryNotificationEligibility}
        RETURNING n.id`,
       [notice.id, notice.leaseToken],
     );

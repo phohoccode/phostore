@@ -14,7 +14,7 @@ export const bindingSchema = z
     offerId: z.string().uuid().nullable(),
     externalProductId: z.string().min(1).max(200),
     costPriceVnd: z.number().int().safe().positive(),
-    productType: z.literal('account'),
+    productType: z.enum(['account', 'slot', 'upgrade_account']),
     purchaseRequirements: z.record(z.string(), z.unknown()),
     metadata: z.object({ deliveryType: z.enum(['AUTO', 'MANUAL']).nullable().optional() }).strict(),
   })
@@ -50,10 +50,13 @@ export type PurchaseRow = {
   dispatched_at: Date | null;
   confirmed_event_key: string | null;
   provider_reference_hash: string | null;
+  poll_attempts?: number;
+  poll_after?: Date | null;
+  poll_enabled?: boolean;
   created_at: Date;
   updated_at: Date;
 };
-export function dto(p: PurchaseRow, deliveryAvailable = false) {
+export function dto(p: PurchaseRow, deliveryAvailable = false, dispatchEnabled = false) {
   return {
     id: p.id,
     paymentId: p.payment_id,
@@ -62,7 +65,7 @@ export function dto(p: PurchaseRow, deliveryAvailable = false) {
     state: p.state,
     quantity: p.quantity,
     needsReview: p.needs_review,
-    dispatchEnabled: false,
+    dispatchEnabled,
     deliveryAvailable,
     createdAt: timestamp(p.created_at),
     updatedAt: timestamp(p.updated_at),
@@ -91,11 +94,12 @@ export async function audit(
   id: string,
   action: string,
   subject: string | null = null,
+  liveDispatch = false,
 ) {
   await db.query(
     `INSERT INTO audit_logs(actor_subject,action,aggregate_type,aggregate_id,metadata)
-    VALUES($1,$2,'API_V2_PURCHASE',$3,'{"source":"api-v2","liveDispatch":false}')`,
-    [subject, action, id],
+    VALUES($1,$2,'API_V2_PURCHASE',$3,jsonb_build_object('source','api-v2','liveDispatch',$4::boolean))`,
+    [subject, action, id, liveDispatch],
   );
 }
 export async function outbox(

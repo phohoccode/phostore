@@ -1,9 +1,13 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { API_V2_CONFIG, type ApiV2Config } from '../../common/config/config.js';
 import { AdminWriteDatabaseService } from '../../common/database/admin-write-database.service.js';
-import { CustomerV2Error } from '../../common/filters/http-errors.js';
+import { PaymentWriteDatabaseService } from '../../common/database/payment-write-database.service.js';
+import { CustomerV2Error, FulfillmentV2Error } from '../../common/filters/http-errors.js';
+import { checkoutSubject, customerId, type CheckoutCustomer } from '../checkout/checkout.model.js';
+import { requirePaid } from '../fulfillment/fulfillment-eligibility.js';
+import { idParam } from '../orders/order-read.model.js';
 
-const verifiedCapturedPaymentSql = `SELECT p.amount_vnd FROM payment_intents i
+export const verifiedCapturedPaymentSql = `SELECT p.amount_vnd,p.currency FROM payment_intents i
   JOIN payments p ON p.id=i.payment_id AND p.order_id=i.order_id
   JOIN payment_event_inbox e ON e.event_key=p.provider_event_id
   JOIN payment_events a ON a.intent_id=i.id AND a.event_key=e.event_key AND a.kind='WEBHOOK_PAID'
@@ -20,18 +24,93 @@ const verifiedCapturedPaymentSql = `SELECT p.amount_vnd FROM payment_intents i
 export class CustomerRefundService {
   constructor(
     @Inject(AdminWriteDatabaseService) private readonly writer: AdminWriteDatabaseService,
+    @Inject(PaymentWriteDatabaseService) private readonly paymentWriter: PaymentWriteDatabaseService,
     @Inject(API_V2_CONFIG) private readonly config: ApiV2Config,
   ) {}
 
-  request(orderId: string, subject: string) {
+  async request(orderId: string, subject: CheckoutCustomer) {
     if (!this.config.API_V2_CUSTOMER_REFUNDS_ENABLED)
       throw new CustomerV2Error('REFUND_V1_OWNER_ACTIVE');
+    if (this.config.API_V2_PAYMENT_ENABLED) {
+      const request = await this.requestV2(orderId, subject);
+      if (request) return request;
+    }
+    return this.requestV1(orderId, subject);
+  }
+
+  private requestV2(orderId: string, subject: CheckoutCustomer) {
+    const uuid = idParam.safeParse({ id: orderId }).success ? orderId : null;
+    return this.paymentWriter.transaction(async (db) => {
+      const owner = await customerId(db, subject);
+      const payment = (
+        await db.query<{
+          id: string; amount_vnd: string; status: string;
+          needs_review: boolean; order_code: string;
+        }>(
+          `SELECT p.id,p.amount_vnd,p.status,p.needs_review,p.order_code
+           FROM api_v2_payments p JOIN api_v2_checkout_intents q ON q.id=p.checkout_intent_id
+           WHERE (p.id=$1::uuid OR p.checkout_intent_id=$1::uuid OR 'V2-'||p.order_code=$4::text)
+             AND p.customer_id=$2
+             AND ($3::text IS NULL OR (q.owner_telegram_snapshot=$3 AND EXISTS(
+               SELECT 1 FROM customers c WHERE c.id=p.customer_id AND c.telegram_user_id=$3)))
+           ORDER BY (p.id=$1::uuid) DESC NULLS LAST,p.id LIMIT 1 FOR UPDATE OF p`,
+          [uuid, owner, typeof subject === 'string' ? null : subject.subject, orderId],
+        )
+      ).rows[0];
+      if (!payment) return null;
+      if (payment.status !== 'PAID' || payment.needs_review)
+        throw new CustomerV2Error('REFUND_NOT_ELIGIBLE');
+      const existing = (await db.query<{ status: string }>(
+        'SELECT status FROM api_v2_refund_requests WHERE payment_id=$1',
+        [payment.id],
+      )).rows[0];
+      if (existing)
+        return {
+          publicCode: `V2-${payment.order_code}`,
+          resolutionState: existing.status === 'REJECTED' ? 'NEEDS_REVIEW'
+            : existing.status === 'REFUNDED' ? 'REFUNDED' : `REFUND_${existing.status}`,
+          refundStatus: existing.status,
+        };
+      try {
+        await requirePaid(db, payment.id, owner);
+      } catch (error) {
+        if (error instanceof FulfillmentV2Error)
+          throw new CustomerV2Error('PAYMENT_CAPTURE_NOT_VERIFIED');
+        throw error;
+      }
+      const request = (await db.query<{ id: string }>(
+        `INSERT INTO api_v2_refund_requests(payment_id,customer_id,amount_vnd)
+         VALUES($1,$2,$3) RETURNING id`,
+        [payment.id, owner, payment.amount_vnd],
+      )).rows[0]!;
+      await db.query(
+        `INSERT INTO api_v2_refund_events(refund_request_id,payment_id,action,actor_subject)
+         VALUES($1,$2,'REQUESTED',$3)`,
+        [request.id, payment.id, checkoutSubject(subject)],
+      );
+      await db.query(
+        `INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata)
+         VALUES('API_V2_REFUND_REQUESTED','api_v2_refund_request',$1,$2,'{"source":"api-v2"}'::jsonb)`,
+        [request.id, checkoutSubject(subject)],
+      );
+      return {
+        publicCode: `V2-${payment.order_code}`,
+        resolutionState: 'REFUND_REQUESTED',
+        refundStatus: 'REQUESTED',
+      };
+    });
+  }
+
+  private requestV1(orderId: string, subject: CheckoutCustomer) {
+    const uuid = idParam.safeParse({ id: orderId }).success ? orderId : null;
     return this.writer.transaction(async (db) => {
+      const telegram = typeof subject === 'string' ? null : subject.subject;
+      const actor = checkoutSubject(subject);
       const identity = (
         await db.query<{ customer_id: string }>(
           `SELECT customer_id FROM customer_identities
-           WHERE provider='SUPABASE' AND provider_subject=$1 AND verified_at IS NOT NULL`,
-          [subject],
+           WHERE provider=$1 AND provider_subject=$2 AND verified_at IS NOT NULL`,
+          [telegram === null ? 'SUPABASE' : 'TELEGRAM_BOT', telegram ?? subject],
         )
       ).rows[0];
       if (!identity) throw new NotFoundException();
@@ -47,8 +126,11 @@ export class CustomerRefundService {
         }>(
           `SELECT o.id,o.public_code,o.payment_state,o.fulfillment_state,o.refund_state,
              o.total_snapshot_vnd,o.owner_telegram_snapshot
-           FROM orders o WHERE o.id=$1::uuid AND o.customer_id=$2::uuid FOR UPDATE`,
-          [orderId, identity.customer_id],
+           FROM orders o WHERE (o.id=$1::uuid OR o.public_code=$4::text) AND o.customer_id=$2::uuid
+             AND ($3::text IS NULL OR (o.owner_telegram_snapshot=$3 AND EXISTS(
+               SELECT 1 FROM customers c WHERE c.id=o.customer_id AND c.telegram_user_id=$3
+             ))) ORDER BY (o.id=$1::uuid) DESC NULLS LAST,o.id LIMIT 1 FOR UPDATE`,
+          [uuid, identity.customer_id, telegram, orderId],
         )
       ).rows[0];
       if (!order) throw new NotFoundException();
@@ -56,7 +138,7 @@ export class CustomerRefundService {
         await db.query<{ status: string; resolution: string }>(
           `SELECT r.status,p17_resolution_state(o.payment_state,o.purchase_state,o.fulfillment_state,o.refund_state,r.status) AS resolution
            FROM refund_requests r JOIN orders o ON o.id=r.order_id WHERE r.order_id=$1::uuid`,
-          [orderId],
+          [order.id],
         )
       ).rows[0];
       if (existing)
@@ -92,12 +174,12 @@ export class CustomerRefundService {
       await db.query(
         `INSERT INTO refund_request_events(refund_request_id,order_id,action,actor_subject)
          VALUES($1,$2,'REQUESTED',$3)`,
-        [request.id, order.id, subject],
+        [request.id, order.id, actor],
       );
       await db.query(
         `INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata)
          VALUES('P17_REFUND_REQUESTED','refund_request',$1,$2,'{}'::jsonb)`,
-        [request.id, subject],
+        [request.id, actor],
       );
       await db.query(
         `INSERT INTO recovery_notifications(order_id,event,reason_code)

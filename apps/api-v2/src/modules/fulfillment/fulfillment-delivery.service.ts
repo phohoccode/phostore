@@ -1,14 +1,18 @@
-import { createDecipheriv, createHash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { API_V2_CONFIG, type ApiV2Config } from '../../common/config/config.js';
-import { DatabaseService } from '../../common/database/database.service.js';
 import { FulfillmentWriteDatabaseService } from '../../common/database/fulfillment-write-database.service.js';
 import { requireOwner } from '../../common/database/admin-mutation.js';
 import { customerId } from '../checkout/checkout.model.js';
 import { FulfillmentV2Error } from '../../common/filters/http-errors.js';
-import { deliveryAad } from './fulfillment-verifier.js';
+import { openDelivery, type SealedDelivery } from './fulfillment-verifier.js';
 import type { PurchaseRow } from './fulfillment.model.js';
+import { refundBlocksFulfillment, requirePaid } from './fulfillment-eligibility.js';
+import { requeueTelegramDelivery } from './telegram-delivery.service.js';
+import { WebsiteDeliveryService } from './website-delivery.service.js';
+import { HistoricalDeliveryService } from './historical-delivery.service.js';
+import { telegramDeliveryStateSql } from './telegram-delivery.sql.js';
 
 const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
 function safeName(value: string) {
@@ -78,49 +82,39 @@ function zipStore(entries: Record<string, Uint8Array>): Uint8Array {
 @Injectable()
 export class FulfillmentDeliveryService {
   constructor(
-    @Inject(DatabaseService) private readonly reader: DatabaseService,
     @Inject(FulfillmentWriteDatabaseService)
     private readonly writer: FulfillmentWriteDatabaseService,
     @Inject(API_V2_CONFIG) private readonly config: ApiV2Config,
+    @Inject(WebsiteDeliveryService) private readonly websiteDelivery: WebsiteDeliveryService,
+    @Inject(HistoricalDeliveryService) private readonly historicalDelivery: HistoricalDeliveryService,
   ) {}
   private async payload(id: string, subject: string) {
-    return this.reader.read(async (db) => {
+    return this.writer.transaction(async (db) => {
       const owner = await customerId(db, subject);
       const row = (
-        await db.query<
-          PurchaseRow & {
-            ciphertext: Buffer;
-            nonce: Buffer;
-            auth_tag: Buffer;
-            delivery_count: number;
-          }
-        >(
-          'SELECT p.*,d.ciphertext,d.nonce,d.auth_tag,d.delivery_count FROM api_v2_supplier_purchases p JOIN api_v2_delivery_records d ON d.purchase_id=p.id WHERE p.id=$1 AND p.customer_id=$2 AND p.state=$3 AND NOT p.needs_review',
-          [id, owner, 'CONFIRMED'],
+        await db.query<PurchaseRow & SealedDelivery>(
+          `SELECT p.*,d.ciphertext,d.nonce,d.auth_tag,d.key_version,d.delivery_count,d.delivery_hash
+           FROM api_v2_supplier_purchases p JOIN api_v2_delivery_records d ON d.purchase_id=p.id
+           JOIN api_v2_payments v ON v.id=p.payment_id AND v.customer_id=p.customer_id
+           JOIN api_v2_checkout_intents q ON q.id=p.checkout_intent_id AND q.customer_id=p.customer_id
+           WHERE p.id=$1 AND p.customer_id=$2 AND p.state='CONFIRMED' AND NOT p.needs_review
+             AND d.state='SEALED' AND d.event_key=p.confirmed_event_key
+             AND (v.mode='TEST' OR CASE WHEN q.owner_telegram_snapshot IS NULL THEN EXISTS(
+               SELECT 1 FROM api_v2_website_deliveries a WHERE a.purchase_id=p.id AND a.delivery_id=d.id
+                 AND a.state='PUBLISHED'
+             ) ELSE 'DELIVERED'=(
+               SELECT ${telegramDeliveryStateSql} FROM api_v2_telegram_delivery_parts t
+               WHERE t.purchase_id=p.id AND t.delivery_id=d.id AND t.recipient=q.owner_telegram_snapshot
+             ) END)
+           FOR SHARE OF p`,
+          [id, owner],
         )
       ).rows[0];
-      if (!row || !this.config.API_V2_FULFILLMENT_ENCRYPTION_KEY) throw new NotFoundException();
-      try {
-        const decipher = createDecipheriv(
-          'aes-256-gcm',
-          Buffer.from(this.config.API_V2_FULFILLMENT_ENCRYPTION_KEY, 'base64'),
-          row.nonce,
-        );
-        decipher.setAuthTag(row.auth_tag);
-        decipher.setAAD(Buffer.from(deliveryAad(row)));
-        const items = JSON.parse(
-          Buffer.concat([decipher.update(row.ciphertext), decipher.final()]).toString('utf8'),
-        );
-        if (
-          !Array.isArray(items) ||
-          items.length !== row.delivery_count ||
-          items.some((x) => typeof x !== 'string' || x.length > 8192)
-        )
-          throw new Error();
-        return { row, items };
-      } catch {
+      if (!row) throw new NotFoundException();
+      await requirePaid(db, row.payment_id, owner);
+      if (await refundBlocksFulfillment(db, row.payment_id))
         throw new FulfillmentV2Error('PURCHASE_REVIEW_REQUIRED');
-      }
+      return { row, items: openDelivery(this.config, row) };
     });
   }
   async download(id: string, subject: string, reply: FastifyReply) {
@@ -143,18 +137,40 @@ export class FulfillmentDeliveryService {
     return this.writer.transaction(async (db) => {
       await requireOwner(db, subject);
       const eligible = (
-        await db.query(
-          `SELECT p.id FROM api_v2_supplier_purchases p
+        await db.query<PurchaseRow>(
+          `SELECT p.* FROM api_v2_supplier_purchases p
            WHERE p.id=$1 AND p.state='CONFIRMED' AND NOT p.needs_review
-             AND EXISTS (SELECT 1 FROM api_v2_delivery_records d WHERE d.purchase_id=p.id AND d.state='SEALED')`,
+             AND EXISTS (SELECT 1 FROM api_v2_delivery_records d WHERE d.purchase_id=p.id
+               AND d.state='SEALED' AND d.event_key=p.confirmed_event_key)
+           FOR UPDATE OF p`,
           [id],
         )
       ).rows[0];
       if (!eligible) {
         const exists = (await db.query('SELECT 1 FROM api_v2_supplier_purchases WHERE id=$1', [id]))
           .rows[0];
-        if (!exists) throw new NotFoundException();
+        if (!exists) return this.historicalDelivery.retry(db, id, subject);
         throw new FulfillmentV2Error('PURCHASE_REVIEW_REQUIRED');
+      }
+      if (channel === 'WEBSITE' && this.config.API_V2_FULFILLMENT_LIVE_ENABLED) {
+        const published = await this.websiteDelivery.retry(db, id, subject);
+        return {
+          accepted: published,
+          channel,
+          dispatchState: published ? 'PUBLISHED' : 'BLOCKED',
+          telegramSent: false,
+          reason: published ? null : 'DELIVERY_RETRY_UNSAFE',
+        };
+      }
+      if (channel === 'TELEGRAM' && this.config.API_V2_TELEGRAM_DELIVERY_ENABLED) {
+        const accepted = await requeueTelegramDelivery(db, eligible, subject);
+        return {
+          accepted,
+          channel,
+          dispatchState: accepted ? 'QUEUED' : 'BLOCKED',
+          telegramSent: false,
+          reason: accepted ? null : 'DELIVERY_RETRY_UNSAFE',
+        };
       }
       const result = await db.query(
         'INSERT INTO api_v2_delivery_retry_requests(purchase_id,channel,requested_by,dedupe_key) VALUES($1,$2,$3,$4) ON CONFLICT(dedupe_key) DO NOTHING RETURNING id',

@@ -10,6 +10,7 @@ import { API_V2_CONFIG, type ApiV2Config } from '../../common/config/config.js';
 import { requireMembership } from '../../common/auth/admin-auth.js';
 import { DatabaseService, type ReadExecutor } from '../../common/database/database.service.js';
 import { money, timestamp } from '../catalog/catalog-read.model.js';
+import { CatalogSyncService } from '../catalog/catalog-sync.service.js';
 
 const supplierId = z.string().regex(/^[a-z][a-z0-9_-]{1,63}$/);
 const pageQuery = z
@@ -23,6 +24,7 @@ type WalletSnapshot = {
   fetched_at: Date | string | null;
   last_attempt_at: Date | string | null;
   failed: boolean;
+  error_code?: string | null;
 };
 type WalletReader = (reader: ReadExecutor, id: string) => Promise<WalletSnapshot | undefined>;
 const nativeWallet: WalletReader = async (reader, id) => {
@@ -42,11 +44,11 @@ const walletReaders: ReadonlyMap<string, WalletReader> = new Map([
     async (reader: ReadExecutor) => {
       const result = await reader.query<WalletSnapshot>(
         `SELECT snapshot.amount_vnd AS amount,snapshot.checked_at AS fetched_at,
-        latest.started_at AS last_attempt_at,COALESCE(latest.status='FAILED',false) AS failed
+        latest.started_at AS last_attempt_at,latest.error_code,COALESCE(latest.status='FAILED',false) AS failed
        FROM (SELECT 1) anchor
        LEFT JOIN LATERAL (SELECT amount_vnd,checked_at FROM supplier_balance_snapshots
          WHERE source='SUMISTORE' ORDER BY checked_at DESC,id DESC LIMIT 1) snapshot ON true
-       LEFT JOIN LATERAL (SELECT started_at,status FROM catalog_sync_runs WHERE kind='BALANCE'
+       LEFT JOIN LATERAL (SELECT started_at,status,error_code FROM catalog_sync_runs WHERE kind='BALANCE'
          AND (supplier_id='sumistore' OR supplier_id IS NULL) ORDER BY started_at DESC,id DESC LIMIT 1) latest ON true`,
       );
       return result.rows[0];
@@ -61,6 +63,7 @@ export class SupplierReadService {
   constructor(
     @Inject(DatabaseService) private readonly database: DatabaseService,
     @Inject(API_V2_CONFIG) private readonly config: ApiV2Config,
+    @Inject(CatalogSyncService) private readonly sync: CatalogSyncService,
   ) {}
   list(input: unknown, subject: string) {
     const parsed = pageQuery.safeParse(input);
@@ -136,6 +139,41 @@ export class SupplierReadService {
         lastAttemptAt: timestamp(snapshot?.last_attempt_at ?? null),
         snapshotStatus:
           amount === null ? 'UNAVAILABLE' : snapshot?.failed ? 'LAST_READ_FAILED' : 'AVAILABLE',
+      };
+    });
+  }
+
+  async refreshWallet(subject: string) {
+    await this.sync.refreshBalance(subject);
+    return this.sumistoreWallet(subject);
+  }
+
+  sumistoreWallet(subject: string) {
+    return this.database.read(async (db) => {
+      await requireMembership(db, subject);
+      const row = await walletReaders.get('sumistore')!(db, 'sumistore');
+      const lastAttemptAt = timestamp(row?.last_attempt_at ?? null);
+      const checkedAt = timestamp(row?.fetched_at ?? null);
+      const amount = money(row?.amount);
+      const age = checkedAt ? Date.now() - Date.parse(checkedAt) : Infinity;
+      const threshold = this.config.API_V2_LOW_BALANCE_THRESHOLD_VND;
+      return {
+        configured: this.sync.available,
+        lastAttemptAt,
+        refreshAvailableAt: lastAttemptAt
+          ? new Date(Date.parse(lastAttemptAt) + 10_000).toISOString()
+          : null,
+        supplierBalanceVnd: amount,
+        supplierBalanceCheckedAt: checkedAt,
+        lowBalanceThresholdVnd: threshold,
+        isLowBalance: amount === null ? null : amount < threshold,
+        freshness: !checkedAt
+          ? 'UNKNOWN'
+          : row?.failed || age > this.config.API_V2_STOCK_MAX_AGE_SECONDS * 1000
+            ? 'STALE'
+            : 'FRESH',
+        lastErrorCode: row?.error_code ?? null,
+        recentTransactions: [],
       };
     });
   }

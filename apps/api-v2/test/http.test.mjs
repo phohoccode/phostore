@@ -25,7 +25,10 @@ test('Nest Fastify health only exists under api/v2, with validation and safe err
     },
   });
   assert.equal(response.statusCode, 200);
-  assert.deepEqual(response.json(), { data: { status: 'ok' }, requestId: id });
+  assert.equal(response.json().status, 'ok');
+  assert.equal(response.json().service, 'api');
+  assert.equal(response.json().requestId, id);
+  assert.equal(typeof response.json().timestamp, 'string');
   assert.equal(response.headers['cache-control'], 'no-store');
   assert.equal(response.headers['x-request-id'], id);
   assert.equal(response.headers['x-content-type-options'], 'nosniff');
@@ -34,7 +37,11 @@ test('Nest Fastify health only exists under api/v2, with validation and safe err
   assert.equal((await app.inject({ method: 'HEAD', url: '/api/v2/health' })).body, '');
   const ready = await app.inject({ url: '/api/v2/ready' });
   assert.equal(ready.statusCode, 503);
-  assert.equal(ready.json().error.code, 'DEPENDENCY_UNAVAILABLE');
+  assert.deepEqual(ready.json(), {
+    status: 'not_ready',
+    database: 'not_configured',
+    requestId: ready.headers['x-request-id'],
+  });
   for (const path of [
     '/health',
     '/ready',
@@ -62,11 +69,11 @@ test('Nest Fastify health only exists under api/v2, with validation and safe err
   const malformed = await app.inject({
     method: 'GET',
     url: '/api/v2/health',
-    headers: { 'content-type': 'application/json', 'x-request-id': 'fixture-secret' },
+    headers: { 'content-type': 'application/json', 'x-request-id': 'bad!' },
     payload: '{invalid',
   });
   assert.equal(malformed.statusCode, 400);
-  assert.notEqual(malformed.headers['x-request-id'], 'fixture-secret');
+  assert.notEqual(malformed.headers['x-request-id'], 'bad!');
   const oversized = await app.inject({
     method: 'GET',
     url: '/api/v2/health',

@@ -15,10 +15,13 @@ export class HttpShapeValidationPipe implements PipeTransform {
 }
 
 export class ZodValidationPipe implements PipeTransform {
-  constructor(private readonly schema: ZodType) {}
+  constructor(
+    private readonly schema: ZodType,
+    private readonly errorCode = 'INVALID_REQUEST',
+  ) {}
   transform(value: unknown) {
     const result = this.schema.safeParse(value);
-    if (!result.success) throw new BadRequestException();
+    if (!result.success) throw new BadRequestException(this.errorCode);
     return result.data;
   }
 }

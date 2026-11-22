@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, QueryResultRow } from 'pg';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
   CanbosoError,
@@ -21,36 +21,47 @@ export class SupplierReadError extends Error {
   }
 }
 /** Shared source-IP/key budget across runtime replicas using the canonical runtime pool. */
+type QuotaExecutor = { query(sql: string, values?: unknown[]): Promise<{ rows: QueryResultRow[] }> };
+type QuotaTransaction = <T>(fn: (db: QuotaExecutor) => Promise<T>) => Promise<T>;
+
 export class CanbosoDatabaseQuota implements CanbosoQuotaStore {
-  constructor(private readonly pool: Pool) {}
+  constructor(private readonly database: Pool | QuotaTransaction) {}
+
+  private async transaction<T>(task: (db: QuotaExecutor) => Promise<T>) {
+    if (typeof this.database === 'function') return this.database(task);
+    const c = await this.database.connect();
+    try {
+      await c.query('BEGIN');
+      const result = await task(c);
+      await c.query('COMMIT');
+      return result;
+    } catch (error) {
+      await c.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      c.release();
+    }
+  }
+
   async reserve(signal: AbortSignal): Promise<void> {
     for (let tries = 0; tries < 3; tries++) {
       signal.throwIfAborted();
-      const c = await this.pool.connect();
-      let wait = 0;
-      try {
-        await c.query('BEGIN');
-        const result = await c.query(`SELECT CASE WHEN isfinite(blocked_until)
+      const result = await this.transaction(async (db) => {
+        const row = (await db.query(`SELECT CASE WHEN isfinite(blocked_until)
             THEN extract(epoch FROM (blocked_until-clock_timestamp()))*1000 ELSE 0 END blocked,
           CASE WHEN isfinite(next_request_at)
             THEN extract(epoch FROM (next_request_at-clock_timestamp()))*1000 ELSE 0 END wait
-          FROM supplier_read_quota WHERE supplier_id='canboso' FOR UPDATE`);
-        const row = result.rows[0];
-        if (!row) throw new SupplierReadError('CANBOSO_SCHEMA_NOT_READY');
-        if (Number(row.blocked) > 0)
-          throw new CanbosoError('RATE_LIMITED', undefined, 429, Number(row.blocked));
-        wait = Math.max(0, Number(row.wait));
-        if (!wait)
-          await c.query(
+          FROM supplier_read_quota WHERE supplier_id='canboso' FOR UPDATE`)).rows[0];
+        if (row && !(Number(row.blocked) > 0) && !(Number(row.wait) > 0))
+          await db.query(
             "UPDATE supplier_read_quota SET next_request_at=clock_timestamp()+interval '2200 milliseconds' WHERE supplier_id='canboso'",
           );
-        await c.query('COMMIT');
-      } catch (e) {
-        await c.query('ROLLBACK').catch(() => {});
-        throw e;
-      } finally {
-        c.release();
-      }
+        return row;
+      });
+      if (!result) throw new SupplierReadError('CANBOSO_SCHEMA_NOT_READY');
+      if (Number(result.blocked) > 0)
+        throw new CanbosoError('RATE_LIMITED', undefined, 429, Number(result.blocked));
+      const wait = Math.max(0, Number(result.wait));
       if (!wait) return;
       if (wait > 10000) throw new CanbosoError('RATE_LIMITED', undefined, 429, wait);
       await delay(Math.ceil(wait), undefined, { signal });
@@ -58,10 +69,12 @@ export class CanbosoDatabaseQuota implements CanbosoQuotaStore {
     throw new CanbosoError('RATE_LIMITED', undefined, 429, 2200);
   }
   async penalize(retryAfterMs: number): Promise<void> {
-    await this.pool.query(
+    const update = (db: QuotaExecutor) => db.query(
       "UPDATE supplier_read_quota SET blocked_until=GREATEST(blocked_until,clock_timestamp()+make_interval(secs=>$1)) WHERE supplier_id='canboso'",
       [Math.ceil(retryAfterMs / 1000)],
     );
+    if (typeof this.database === 'function') await this.database(update);
+    else await update(this.database);
   }
 }
 export type SupplierReadPage = {
