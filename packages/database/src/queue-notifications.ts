@@ -3,6 +3,7 @@ import { createClient } from 'redis';
 
 export const WORKER_JOB_POSTGRES_CHANNEL = 'phostore_worker_jobs';
 export const WORKER_JOB_REDIS_CHANNEL = 'phostore:v1:worker-jobs';
+const WORKER_JOB_REDIS_COALESCE_KEY = 'phostore:v1:worker-jobs:coalesce';
 
 type RedisClient = ReturnType<typeof createClient>;
 type Logger = {
@@ -14,6 +15,7 @@ export type QueueNotificationMetrics = {
   publishSuccess: number;
   publishFailure: number;
   received: number;
+  coalesced: number;
 };
 
 function log(logger: Logger | undefined, level: 'info' | 'warn', fields: Record<string, unknown>) {
@@ -44,10 +46,15 @@ export function createWorkerJobNotificationRelay(options: {
   let stopped = false;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let metricsTimer: ReturnType<typeof setInterval> | undefined;
-  const metrics: QueueNotificationMetrics = { publishSuccess: 0, publishFailure: 0, received: 0 };
+  const metrics: QueueNotificationMetrics = {
+    publishSuccess: 0,
+    publishFailure: 0,
+    received: 0,
+    coalesced: 0,
+  };
 
   const emitMetrics = () => {
-    if (metrics.received || metrics.publishSuccess || metrics.publishFailure)
+    if (metrics.received || metrics.publishSuccess || metrics.publishFailure || metrics.coalesced)
       log(options.logger, 'info', {
         service: options.service,
         event: 'queue.notification.metrics',
@@ -69,10 +76,19 @@ export function createWorkerJobNotificationRelay(options: {
       return;
     }
     try {
+      const acquired = await publisher.set(WORKER_JOB_REDIS_COALESCE_KEY, '1', {
+        NX: true,
+        PX: 50,
+      });
+      if (acquired !== 'OK') {
+        metrics.coalesced += 1;
+        return;
+      }
       await publisher.publish(WORKER_JOB_REDIS_CHANNEL, 'wake');
       metrics.publishSuccess += 1;
     } catch {
       metrics.publishFailure += 1;
+      await publisher.del(WORKER_JOB_REDIS_COALESCE_KEY).catch(() => undefined);
       log(options.logger, 'warn', {
         service: options.service,
         event: 'queue.notification.publish_failure',
