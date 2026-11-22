@@ -57,7 +57,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
         vuaviaRefresh = (async () => {
           for (const endpoint of ['products', 'balance'] as const) {
             try {
-              await service.refresh(endpoint);
+              await service.refreshMetadata(endpoint);
             } catch {
               console.warn(
                 JSON.stringify({
@@ -82,7 +82,7 @@ export function createCatalogScheduler(options: SchedulerOptions) {
           : ['products', 'balance'];
         for (const endpoint of endpoints) {
           try {
-            await options.canbosoRead.refresh(endpoint);
+            await options.canbosoRead.refreshMetadata(endpoint);
           } catch (error) {
             const rawCode = error instanceof Error ? error.message : '';
             const code = /^[A-Z0-9_:-]{1,80}$/.test(rawCode) ? rawCode : 'CANBOSO_READ_FAILED';

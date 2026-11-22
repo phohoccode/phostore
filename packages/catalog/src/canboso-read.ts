@@ -80,8 +80,10 @@ export type SupplierReadSnapshot = {
   refresh_available_at?: string | null;
   data: SupplierWallet | SupplierReadPage | null;
 };
+type SupplierReadMetadata = Omit<SupplierReadSnapshot, 'data'>;
 export class CanbosoReadService {
   private readonly pending = new Map<CanbosoEndpoint, Promise<SupplierReadSnapshot>>();
+  private readonly pendingMetadata = new Map<CanbosoEndpoint, Promise<SupplierReadMetadata>>();
   constructor(
     private readonly pool: Pool,
     private readonly registry: SupplierRegistry,
@@ -203,14 +205,69 @@ export class CanbosoReadService {
       throw new SupplierReadError('CANBOSO_SNAPSHOT_INVALID');
     return result;
   }
+  /** Refreshes the persisted snapshot without reading its JSONB body back. */
+  refreshMetadata(endpoint: CanbosoEndpoint): Promise<SupplierReadMetadata> {
+    const task = this.pendingMetadata.get(endpoint);
+    if (task) return task;
+    const current = this.refreshOnce(endpoint, false).finally(() =>
+      this.pendingMetadata.delete(endpoint),
+    );
+    this.pendingMetadata.set(endpoint, current);
+    return current;
+  }
   refresh(endpoint: CanbosoEndpoint): Promise<SupplierReadSnapshot> {
     const task = this.pending.get(endpoint);
     if (task) return task;
-    const current = this.refreshOnce(endpoint).finally(() => this.pending.delete(endpoint));
+    const current = this.refreshOnce(endpoint, true).finally(() => this.pending.delete(endpoint));
     this.pending.set(endpoint, current);
     return current;
   }
-  private async refreshOnce(endpoint: CanbosoEndpoint): Promise<SupplierReadSnapshot> {
+  private async snapshotMetadata(endpoint: CanbosoEndpoint): Promise<SupplierReadMetadata> {
+    const row = (
+      await this.pool.query(
+        `SELECT fetched_at,last_attempt_at,error_code
+         FROM supplier_read_state WHERE supplier_id='canboso' AND endpoint=$1`,
+        [endpoint],
+      )
+    ).rows[0];
+    const quota =
+      endpoint === 'balance'
+        ? (
+            await this.pool.query(
+              "SELECT CASE WHEN isfinite(blocked_until) THEN blocked_until ELSE NULL END AS blocked_until FROM supplier_read_quota WHERE supplier_id='canboso'",
+            )
+          ).rows[0]
+        : null;
+    const fetchedAt = row?.fetched_at ? new Date(row.fetched_at).toISOString() : null;
+    const nextAttempt = Math.max(
+      row?.last_attempt_at ? new Date(row.last_attempt_at).getTime() + 60000 : 0,
+      quota?.blocked_until ? new Date(quota.blocked_until).getTime() : 0,
+    );
+    return {
+      supplier_id: 'canboso',
+      fetched_at: fetchedAt,
+      last_attempt_at: row?.last_attempt_at ? new Date(row.last_attempt_at).toISOString() : null,
+      is_stale:
+        !fetchedAt ||
+        !this.configured ||
+        !!row?.error_code ||
+        Date.now() - new Date(fetchedAt).getTime() > 60000,
+      error_code: !this.configured
+        ? 'CANBOSO_NOT_CONFIGURED'
+        : (row?.error_code ?? (!fetchedAt ? 'CANBOSO_SNAPSHOT_NOT_AVAILABLE' : null)),
+      configured: this.configured,
+      refresh_available_at: nextAttempt > 0 ? new Date(nextAttempt).toISOString() : null,
+    };
+  }
+  private async refreshOnce(
+    endpoint: CanbosoEndpoint,
+    includeData: true,
+  ): Promise<SupplierReadSnapshot>;
+  private async refreshOnce(
+    endpoint: CanbosoEndpoint,
+    includeData: false,
+  ): Promise<SupplierReadMetadata>;
+  private async refreshOnce(endpoint: CanbosoEndpoint, includeData: boolean) {
     if (!this.configured) throw new SupplierReadError('CANBOSO_NOT_CONFIGURED');
     const c = await this.pool.connect();
     let locked = false;
@@ -234,7 +291,7 @@ export class CanbosoReadService {
         !previous.error_code &&
         Date.now() - new Date(previous.fetched_at).getTime() < 60000
       )
-        return this.snapshot(endpoint);
+        return includeData ? this.snapshot(endpoint) : this.snapshotMetadata(endpoint);
       if (
         previous?.last_attempt_at &&
         Date.now() - new Date(previous.last_attempt_at).getTime() < 60000
@@ -365,7 +422,7 @@ export class CanbosoReadService {
           e instanceof CanbosoError ? e.retryAfterMs : 0,
         );
       }
-      return this.snapshot(endpoint);
+      return includeData ? this.snapshot(endpoint) : this.snapshotMetadata(endpoint);
     } finally {
       let discard = false;
       if (locked) {

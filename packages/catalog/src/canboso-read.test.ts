@@ -104,6 +104,38 @@ test('CanBoSo product refresh commits atomically and retains the previous snapsh
   assert.equal((await db.pool.query('SELECT count(*)::int n FROM store_products')).rows[0].n, 1);
 });
 
+test('metadata refresh persists CanBoSo data without reading the JSONB snapshot back', async () => {
+  await clearCanboso();
+  const queries: string[] = [];
+  const originalQuery = db.pool.query.bind(db.pool) as (
+    input: unknown,
+    values?: unknown[],
+  ) => Promise<unknown>;
+  db.pool.query = (async (input: unknown, values?: unknown[]) => {
+    queries.push(
+      typeof input === 'string' ? input : String((input as { text?: string }).text ?? ''),
+    );
+    return originalQuery(input, values);
+  }) as typeof db.pool.query;
+  try {
+    const service = harness({ offers: [offer('metadata-only')] });
+    const metadata = await service.refreshMetadata('products');
+    assert.equal('data' in metadata, false);
+    assert.equal(
+      queries.some((query) => /SELECT\s+data[,\s]/i.test(query)),
+      false,
+    );
+    assert.deepEqual((await service.snapshot('products')).data, {
+      items: [offer('metadata-only')],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+  } finally {
+    db.pool.query = originalQuery as typeof db.pool.query;
+  }
+});
+
 test('CanBoSo timeout keeps offers and marks the durable read snapshot stale', async () => {
   await clearCanboso();
   let fail = false;
@@ -116,7 +148,7 @@ test('CanBoSo timeout keeps offers and marks the durable read snapshot stale', a
   await service.refresh('products');
   await ageProducts();
   fail = true;
-  await assert.rejects(service.refresh('products'), /CANBOSO_TIMEOUT_UNKNOWN/);
+  await assert.rejects(service.refreshMetadata('products'), /CANBOSO_TIMEOUT_UNKNOWN/);
   assert.equal(
     (
       await db.pool.query(

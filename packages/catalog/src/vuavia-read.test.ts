@@ -55,6 +55,48 @@ test('migration defaults disabled, independently gates currency and offers, hide
     /VUAVIA_OFFER_NOT_APPROVED/,
   );
 });
+
+test('metadata refresh persists Vuavia data without reading the JSONB snapshot back', async () => {
+  await db.pool.query(
+    "DELETE FROM store_products WHERE supplier_offer_id IN (SELECT id FROM supplier_offers WHERE supplier_id='vuavia')",
+  );
+  await db.pool.query("DELETE FROM supplier_offers WHERE supplier_id='vuavia'");
+  await db.pool.query("DELETE FROM supplier_read_state WHERE supplier_id='vuavia'");
+  const queries: string[] = [];
+  const originalQuery = db.pool.query.bind(db.pool) as (
+    input: unknown,
+    values?: unknown[],
+  ) => Promise<unknown>;
+  db.pool.query = (async (input: unknown, values?: unknown[]) => {
+    queries.push(
+      typeof input === 'string' ? input : String((input as { text?: string }).text ?? ''),
+    );
+    return originalQuery(input, values);
+  }) as typeof db.pool.query;
+  try {
+    const read = service(async () =>
+      ok({ content: [source(701)], totalElements: 1, totalPages: 1, number: 0, size: 100 }),
+    );
+    const metadata = await read.refreshMetadata('products');
+    assert.equal('data' in metadata, false);
+    assert.equal(
+      queries.some((query) => /SELECT\s+data[,\s]/i.test(query)),
+      false,
+    );
+    const snapshot = await read.snapshot('products');
+    assert.equal(Array.isArray(snapshot.data), true);
+    assert.equal((snapshot.data as Array<{ externalId: string }>)[0]?.externalId, '701');
+    await age();
+  } finally {
+    db.pool.query = originalQuery as typeof db.pool.query;
+    await db.pool.query(
+      "DELETE FROM store_products WHERE supplier_offer_id IN (SELECT id FROM supplier_offers WHERE supplier_id='vuavia')",
+    );
+    await db.pool.query("DELETE FROM supplier_offers WHERE supplier_id='vuavia'");
+    await db.pool.query("DELETE FROM supplier_read_state WHERE supplier_id='vuavia'");
+  }
+});
+
 test('atomic multipage upsert keeps supplier identity, Admin overrides, publication and prices intact', async () => {
   await db.pool.query(
     "INSERT INTO supplier_products(supplier_product_id,name,cost_price_vnd,stock_qty,stock_status) VALUES('8','Sumi collision',500,2,'IN_STOCK')",
@@ -191,7 +233,9 @@ test('a later page failure, duplicate IDs or draft insert failure cannot erase s
           size: 100,
         });
       });
-      await assert.rejects(read.refresh('products'));
+      await assert.rejects(
+        outcome === 'network' ? read.refreshMetadata('products') : read.refresh('products'),
+      );
       assert.deepEqual(
         (
           await db.pool.query(

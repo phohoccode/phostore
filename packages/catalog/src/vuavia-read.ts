@@ -3,6 +3,15 @@ import type { Pool } from 'pg';
 import { VuaviaError, type VuaviaSupplierAdapter } from '@sumistore/sumistore';
 import { SupplierReadError } from './canboso-read.js';
 
+type VuaviaMetadata = {
+  supplier_id: 'vuavia';
+  configured: boolean;
+  fetched_at: Date | string | null;
+  last_attempt_at: Date | string | null;
+  is_stale: boolean;
+  error_code: string | null;
+};
+
 /** Uses the existing offer/draft/read-state tables. No delivery bodies are cached. */
 export class VuaviaReadService {
   constructor(
@@ -61,6 +70,8 @@ export class VuaviaReadService {
       )
     ).rows[0];
     return {
+      supplier_id: 'vuavia' as const,
+      configured: this.isConfigured,
       fetched_at: row?.fetched_at ?? null,
       last_attempt_at: row?.last_attempt_at ?? null,
       is_stale:
@@ -70,6 +81,13 @@ export class VuaviaReadService {
         Date.now() - new Date(row.fetched_at).getTime() > 60000,
       error_code: !this.isConfigured ? 'VUAVIA_NOT_CONFIGURED' : (row?.error_code ?? null),
     };
+  }
+  /** Refreshes the persisted snapshot without reading its JSONB body back. */
+  async refreshMetadata(
+    endpoint: 'products' | 'balance' | 'orders',
+    actor = 'system:catalog-scheduler',
+  ) {
+    return this.refreshOnce(endpoint, actor, false);
   }
   async snapshot(endpoint: 'products' | 'balance' | 'orders') {
     const row = (
@@ -101,6 +119,23 @@ export class VuaviaReadService {
     };
   }
   async refresh(endpoint: 'products' | 'balance' | 'orders', actor = 'system:catalog-scheduler') {
+    return this.refreshOnce(endpoint, actor, true);
+  }
+  private async refreshOnce(
+    endpoint: 'products' | 'balance' | 'orders',
+    actor: string,
+    includeData: true,
+  ): Promise<Awaited<ReturnType<VuaviaReadService['snapshot']>>>;
+  private async refreshOnce(
+    endpoint: 'products' | 'balance' | 'orders',
+    actor: string,
+    includeData: false,
+  ): Promise<VuaviaMetadata>;
+  private async refreshOnce(
+    endpoint: 'products' | 'balance' | 'orders',
+    actor: string,
+    includeData: boolean,
+  ) {
     if (!this.isConfigured) throw new SupplierReadError('VUAVIA_NOT_CONFIGURED');
     const c = await this.pool.connect();
     let locked = false;
@@ -201,7 +236,7 @@ export class VuaviaReadService {
         );
         throw new SupplierReadError(code);
       }
-      return this.snapshot(endpoint);
+      return includeData ? this.snapshot(endpoint) : this.snapshotMetadata(endpoint);
     } finally {
       let discard = false;
       if (locked) {

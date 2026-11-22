@@ -298,7 +298,7 @@ test('CanBoSo read snapshots refresh independently of the legacy catalog cadence
   let now = 5_000_000;
   const endpoints: string[] = [];
   const canbosoRead = {
-    refresh: async (endpoint: 'products' | 'balance') => {
+    refreshMetadata: async (endpoint: 'products' | 'balance') => {
       endpoints.push(endpoint);
       return {};
     },
