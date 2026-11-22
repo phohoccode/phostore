@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   Save,
@@ -25,32 +25,17 @@ import { useNotifications } from '@/lib/notifications';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import { SettingSwitch } from '@/components/SettingSwitch';
-import type { AdminDiscountCode, DiscountCodeInput, CatalogProductDto } from '@sumistore/contracts';
-import type { CatalogCategory } from '@/lib/admin-data-provider';
+import type { AdminDiscountCode } from '@sumistore/contracts';
 import { formatVnd } from '@/lib/checkout-client';
 import { StatusBadge } from '@/components/Badge';
+import { useDiscountCatalogPicker } from '@/lib/use-discount-catalog-picker';
+import { useDiscountForm } from '@/lib/use-discount-form';
 
 interface DiscountFormDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   initialData?: AdminDiscountCode | null;
   onSuccess: () => void;
-}
-
-function toLocalDatetimeString(isoString?: string | null): string {
-  if (!isoString) return '';
-  const d = new Date(isoString);
-  if (isNaN(d.getTime())) return '';
-  const offset = d.getTimezoneOffset();
-  const localDate = new Date(d.getTime() - offset * 60000);
-  return localDate.toISOString().slice(0, 16);
-}
-
-function fromLocalDatetimeString(localString: string): string | null {
-  if (!localString.trim()) return null;
-  const d = new Date(localString);
-  if (isNaN(d.getTime())) return null;
-  return d.toISOString();
 }
 
 export function DiscountFormDrawer({
@@ -67,119 +52,77 @@ export function DiscountFormDrawer({
 
   useScrollLock(isOpen);
 
-  const isEditing = Boolean(initialData);
-  const isRulesLocked = useMemo(() => {
-    if (!initialData) return false;
-    return initialData.usage.reserved > 0 || initialData.usage.redeemed > 0;
-  }, [initialData]);
+  const form = useDiscountForm({
+    isOpen,
+    initialData,
+    dataProvider,
+    notifications,
+    onClose,
+    onSuccess,
+  });
+  const {
+    code,
+    setCode,
+    discountType,
+    setDiscountType,
+    discountValue,
+    setDiscountValue,
+    maxDiscountVnd,
+    setMaxDiscountVnd,
+    minOrderVnd,
+    setMinOrderVnd,
+    startsAt,
+    setStartsAt,
+    expiresAt,
+    setExpiresAt,
+    isActive,
+    setIsActive,
+    visibility,
+    setVisibility,
+    scope,
+    setScope,
+    scopeIds,
+    setScopeIds,
+    totalUsageLimit,
+    setTotalUsageLimit,
+    perCustomerLimit,
+    setPerCustomerLimit,
+    errors,
+    isSubmitting,
+    conflictError,
+    isEditing,
+    isRulesLocked,
+    handleSubmit,
+  } = form;
 
-  // Form Fields
-  const [code, setCode] = useState('');
-  const [discountType, setDiscountType] = useState<'PERCENT' | 'FIXED_VND'>('PERCENT');
-  const [discountValue, setDiscountValue] = useState<number>(10);
-  const [maxDiscountVnd, setMaxDiscountVnd] = useState<string>('');
-  const [minOrderVnd, setMinOrderVnd] = useState<number>(0);
-  const [startsAt, setStartsAt] = useState('');
-  const [expiresAt, setExpiresAt] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [visibility, setVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PRIVATE');
-  const [scope, setScope] = useState<'ALL' | 'PRODUCTS' | 'CATEGORIES'>('ALL');
-  const [scopeIds, setScopeIds] = useState<string[]>([]);
-  const [totalUsageLimit, setTotalUsageLimit] = useState<string>('');
-  const [perCustomerLimit, setPerCustomerLimit] = useState<string>('');
-
-  // Catalog Options
-  const [productsList, setProductsList] = useState<CatalogProductDto[]>([]);
-  const [categoriesList, setCategoriesList] = useState<CatalogCategory[]>([]);
   const [catalogSearch, setCatalogSearch] = useState('');
-  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
-
-  // Status
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [conflictError, setConflictError] = useState<string | null>(null);
-
-  // Keyboard escape
+  const [catalogPage, setCatalogPage] = useState(1);
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose();
     }
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
+    if (isOpen) window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
-
-  // Initialize or reset form
   useEffect(() => {
-    if (initialData) {
-      setCode(initialData.code);
-      setDiscountType(initialData.discountType);
-      setDiscountValue(initialData.discountValue);
-      setMaxDiscountVnd(
-        initialData.maxDiscountVnd !== null && initialData.maxDiscountVnd !== undefined
-          ? String(initialData.maxDiscountVnd)
-          : '',
-      );
-      setMinOrderVnd(initialData.minOrderVnd || 0);
-      setStartsAt(toLocalDatetimeString(initialData.startsAt));
-      setExpiresAt(toLocalDatetimeString(initialData.expiresAt));
-      setIsActive(initialData.isActive);
-      setVisibility(initialData.visibility);
-      setScope(initialData.scope);
-      setScopeIds(initialData.scopeIds || []);
-      setTotalUsageLimit(
-        initialData.totalUsageLimit !== null && initialData.totalUsageLimit !== undefined
-          ? String(initialData.totalUsageLimit)
-          : '',
-      );
-      setPerCustomerLimit(
-        initialData.perCustomerLimit !== null && initialData.perCustomerLimit !== undefined
-          ? String(initialData.perCustomerLimit)
-          : '',
-      );
-    } else {
-      setCode('');
-      setDiscountType('PERCENT');
-      setDiscountValue(10);
-      setMaxDiscountVnd('');
-      setMinOrderVnd(0);
-      const now = new Date();
-      setStartsAt(toLocalDatetimeString(now.toISOString()));
-      setExpiresAt('');
-      setIsActive(true);
-      setVisibility('PRIVATE');
-      setScope('ALL');
-      setScopeIds([]);
-      setTotalUsageLimit('');
-      setPerCustomerLimit('');
-    }
-    setErrors({});
-    setConflictError(null);
-  }, [initialData, isOpen]);
+    setCatalogPage(1);
+  }, [catalogSearch, scope]);
 
-  // Load catalog items when scope changes
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if (scope === 'PRODUCTS' && productsList.length === 0) {
-      setIsLoadingCatalog(true);
-      dataProvider
-        .getCatalogProducts({ limit: 100 })
-        .then((res) => setProductsList(res.items))
-        .catch(() => {})
-        .finally(() => setIsLoadingCatalog(false));
-    } else if (scope === 'CATEGORIES' && categoriesList.length === 0) {
-      setIsLoadingCatalog(true);
-      dataProvider
-        .getCatalogCategories()
-        .then((res) => setCategoriesList(res))
-        .catch(() => {})
-        .finally(() => setIsLoadingCatalog(false));
-    }
-  }, [scope, isOpen, dataProvider, productsList.length, categoriesList.length]);
+  const {
+    products: productsList,
+    categories: categoriesList,
+    totalProducts,
+    pageSize: catalogPageSize,
+    isLoading: isLoadingCatalog,
+    error: catalogError,
+  } = useDiscountCatalogPicker({
+    isOpen,
+    scope,
+    search: catalogSearch,
+    page: catalogPage,
+    selectedIds: scope === 'PRODUCTS' ? scopeIds : [],
+    dataProvider,
+  });
 
   const handleCopyId = async () => {
     if (initialData?.id) {
@@ -190,189 +133,9 @@ export function DiscountFormDrawer({
     }
   };
 
-  // Client-side validation
-  const validateForm = (): boolean => {
-    const errs: Record<string, string> = {};
-
-    if (isRulesLocked) {
-      setErrors({});
-      return true;
-    }
-
-    const trimmedCode = code.trim().toUpperCase();
-    if (!trimmedCode) {
-      errs.code = 'Vui lòng nhập mã giảm giá.';
-    } else if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(trimmedCode)) {
-      errs.code =
-        'Mã phải từ 3 đến 32 ký tự, bắt đầu bằng chữ cái hoặc số, chỉ gồm ký tự ASCII (A-Z, 0-9, _, -).';
-    }
-
-    if (discountType === 'PERCENT') {
-      if (!Number.isInteger(discountValue) || discountValue <= 0 || discountValue > 100) {
-        errs.discountValue = 'Tỷ lệ giảm phần trăm phải là số nguyên từ 1 đến 100%.';
-      }
-      if (maxDiscountVnd.trim()) {
-        const maxVal = Number(maxDiscountVnd);
-        if (!Number.isInteger(maxVal) || maxVal <= 0) {
-          errs.maxDiscountVnd = 'Số tiền giảm tối đa phải là số nguyên dương lớn hơn 0.';
-        }
-      }
-    } else {
-      if (!Number.isInteger(discountValue) || discountValue <= 0) {
-        errs.discountValue = 'Số tiền giảm cố định phải là số nguyên dương lớn hơn 0 VNĐ.';
-      }
-    }
-
-    if (!Number.isInteger(minOrderVnd) || minOrderVnd < 0) {
-      errs.minOrderVnd = 'Giá trị đơn tối thiểu không được âm.';
-    }
-
-    if (!startsAt) {
-      errs.startsAt = 'Vui lòng chọn thời điểm bắt đầu hiệu lực.';
-    }
-
-    if (startsAt && expiresAt) {
-      const s = Date.parse(fromLocalDatetimeString(startsAt) || '');
-      const e = Date.parse(fromLocalDatetimeString(expiresAt) || '');
-      if (e <= s) {
-        errs.expiresAt = 'Thời điểm kết thúc phải diễn ra sau thời điểm bắt đầu.';
-      }
-    }
-
-    if (scope === 'PRODUCTS' && scopeIds.length === 0) {
-      errs.scopeIds = 'Vui lòng chọn ít nhất một sản phẩm được áp dụng.';
-    } else if (scope === 'CATEGORIES' && scopeIds.length === 0) {
-      errs.scopeIds = 'Vui lòng chọn ít nhất một danh mục được áp dụng.';
-    }
-
-    if (totalUsageLimit.trim()) {
-      const l = Number(totalUsageLimit);
-      if (!Number.isInteger(l) || l <= 0) {
-        errs.totalUsageLimit = 'Tổng lượt sử dụng phải là số nguyên dương.';
-      }
-    }
-
-    if (perCustomerLimit.trim()) {
-      const p = Number(perCustomerLimit);
-      if (!Number.isInteger(p) || p <= 0) {
-        errs.perCustomerLimit = 'Lượt dùng mỗi khách hàng phải là số nguyên dương.';
-      }
-    }
-
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm() || isSubmitting) return;
-
-    setIsSubmitting(true);
-    setConflictError(null);
-
-    try {
-      if (isEditing && initialData) {
-        if (isRulesLocked) {
-          // Locked rules: only PATCH status & visibility
-          await dataProvider.patchDiscountCode(initialData.id, {
-            revision: initialData.revision,
-            isActive,
-            visibility,
-          });
-          notifications.info('Thành công', 'Đã cập nhật trạng thái mã giảm giá thành công.');
-        } else {
-          // Full update via PUT
-          const isoStarts = fromLocalDatetimeString(startsAt)!;
-          const isoExpires = expiresAt ? fromLocalDatetimeString(expiresAt) : null;
-          const payload: DiscountCodeInput = {
-            code: code.trim().toUpperCase(),
-            discountType,
-            discountValue: Number(discountValue),
-            maxDiscountVnd:
-              discountType === 'PERCENT' && maxDiscountVnd.trim() ? Number(maxDiscountVnd) : null,
-            minOrderVnd: Number(minOrderVnd) || 0,
-            startsAt: isoStarts,
-            expiresAt: isoExpires,
-            isActive,
-            visibility,
-            scope,
-            scopeIds: scope === 'ALL' ? [] : scopeIds,
-            totalUsageLimit: totalUsageLimit.trim() ? Number(totalUsageLimit) : null,
-            perCustomerLimit: perCustomerLimit.trim() ? Number(perCustomerLimit) : null,
-          };
-
-          await dataProvider.updateDiscountCode(initialData.id, {
-            revision: initialData.revision,
-            rules: payload,
-          });
-          notifications.info('Thành công', `Đã cập nhật mã giảm giá ${payload.code} thành công.`);
-        }
-      } else {
-        // Create new
-        const isoStarts = fromLocalDatetimeString(startsAt)!;
-        const isoExpires = expiresAt ? fromLocalDatetimeString(expiresAt) : null;
-        const payload: DiscountCodeInput = {
-          code: code.trim().toUpperCase(),
-          discountType,
-          discountValue: Number(discountValue),
-          maxDiscountVnd:
-            discountType === 'PERCENT' && maxDiscountVnd.trim() ? Number(maxDiscountVnd) : null,
-          minOrderVnd: Number(minOrderVnd) || 0,
-          startsAt: isoStarts,
-          expiresAt: isoExpires,
-          isActive,
-          visibility,
-          scope,
-          scopeIds: scope === 'ALL' ? [] : scopeIds,
-          totalUsageLimit: totalUsageLimit.trim() ? Number(totalUsageLimit) : null,
-          perCustomerLimit: perCustomerLimit.trim() ? Number(perCustomerLimit) : null,
-        };
-
-        await dataProvider.createDiscountCode(payload);
-        notifications.info('Thành công', `Đã tạo mã giảm giá ${payload.code} thành công.`);
-      }
-
-      onSuccess();
-      onClose();
-    } catch (err: any) {
-      if (err?.code === 'DISCOUNT_CONFLICT' || err?.statusCode === 409) {
-        setConflictError(
-          'Xung đột phiên bản dữ liệu: Mã này vừa được chỉnh sửa bởi quản trị viên khác. Vui lòng làm mới danh sách.',
-        );
-      } else if (err?.code === 'DISCOUNT_RULES_LOCKED') {
-        setConflictError(
-          'Quy tắc đã khóa: Mã đã phát sinh lượt thanh toán hoặc giữ chỗ. Chỉ có thể bật/tắt hoặc đổi chế độ hiển thị.',
-        );
-      } else if (err?.code === 'DISCOUNT_DUPLICATE_CODE') {
-        setErrors((prev) => ({
-          ...prev,
-          code: 'Mã giảm giá này đã tồn tại trong hệ thống. Vui lòng chọn mã khác.',
-        }));
-      } else {
-        notifications.error(err);
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const toggleScopeId = (id: string) => {
     setScopeIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   };
-
-  const filteredProducts = useMemo(() => {
-    if (!catalogSearch.trim()) return productsList;
-    const term = catalogSearch.toLowerCase();
-    return productsList.filter(
-      (p) => p.title.toLowerCase().includes(term) || p.id.toLowerCase().includes(term),
-    );
-  }, [productsList, catalogSearch]);
-
-  const filteredCategories = useMemo(() => {
-    if (!catalogSearch.trim()) return categoriesList;
-    const term = catalogSearch.toLowerCase();
-    return categoriesList.filter((c) => c.name.toLowerCase().includes(term));
-  }, [categoriesList, catalogSearch]);
 
   if (!isOpen) return null;
 
@@ -840,15 +603,17 @@ export function DiscountFormDrawer({
                       <p className="text-xs text-slate-400 py-3 text-center">
                         Đang tải danh mục...
                       </p>
+                    ) : catalogError ? (
+                      <p className="text-xs text-rose-600 py-3 text-center">{catalogError}</p>
                     ) : (
                       <div className="max-h-44 overflow-y-auto space-y-1 divide-y divide-slate-100 dark:divide-slate-800/60">
                         {scope === 'PRODUCTS' ? (
-                          filteredProducts.length === 0 ? (
+                          productsList.length === 0 ? (
                             <p className="text-xs text-slate-400 py-2 text-center">
                               Không tìm thấy sản phẩm nào
                             </p>
                           ) : (
-                            filteredProducts.map((p) => {
+                            productsList.map((p) => {
                               const checked = scopeIds.includes(p.id);
                               return (
                                 <label
@@ -878,12 +643,12 @@ export function DiscountFormDrawer({
                               );
                             })
                           )
-                        ) : filteredCategories.length === 0 ? (
+                        ) : categoriesList.length === 0 ? (
                           <p className="text-xs text-slate-400 py-2 text-center">
                             Không tìm thấy danh mục nào
                           </p>
                         ) : (
-                          filteredCategories.map((c) => {
+                          categoriesList.map((c) => {
                             const checked = scopeIds.includes(c.id);
                             return (
                               <label
@@ -911,6 +676,35 @@ export function DiscountFormDrawer({
                             );
                           })
                         )}
+                      </div>
+                    )}
+
+                    {scope === 'PRODUCTS' && totalProducts > catalogPageSize && (
+                      <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
+                        <span>
+                          Trang {catalogPage} / {Math.ceil(totalProducts / catalogPageSize)}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={catalogPage <= 1 || isLoadingCatalog}
+                            onClick={() => setCatalogPage((current) => Math.max(1, current - 1))}
+                            className="rounded-lg border border-slate-200 px-2 py-1 hover:bg-white disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+                          >
+                            Trước
+                          </button>
+                          <button
+                            type="button"
+                            disabled={
+                              catalogPage >= Math.ceil(totalProducts / catalogPageSize) ||
+                              isLoadingCatalog
+                            }
+                            onClick={() => setCatalogPage((current) => current + 1)}
+                            className="rounded-lg border border-slate-200 px-2 py-1 hover:bg-white disabled:opacity-40 dark:border-slate-700 dark:hover:bg-slate-800"
+                          >
+                            Sau
+                          </button>
+                        </div>
                       </div>
                     )}
 
