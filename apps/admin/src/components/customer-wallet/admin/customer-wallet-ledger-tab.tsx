@@ -184,7 +184,7 @@ export function CustomerWalletLedgerTab({
 
       {/* Error state */}
       {error && (
-        <ErrorState title="Không thể tải sổ cái giao dịch" message={error} onRetry={onRefresh} />
+        <ErrorState title="Không thể tải lịch sử giao dịch" message={error} onRetry={onRefresh} />
       )}
 
       {/* Loading Skeleton */}
