@@ -126,6 +126,14 @@ export type ResolutionFooterActionId =
   | 'REJECTED'
   | 'RETRY_DELIVERY';
 
+export type ActiveActionPanel =
+  | null
+  | 'reconcile'
+  | 'manual-refund'
+  | 'reject'
+  | 'verify-refund'
+  | 'retry-delivery';
+
 export interface ResolutionActionPlan {
   isOwner: boolean;
   contractAvailable: boolean;

@@ -18,14 +18,10 @@ import {
   FileText,
   ShieldCheck,
   Ban,
-  ArrowLeft,
   MoreHorizontal,
   Info,
 } from 'lucide-react';
-import type {
-  AdminOrderResolutionDto,
-  AdminOrderDetail,
-} from '@sumistore/contracts';
+import type { AdminOrderResolutionDto, AdminOrderDetail } from '@sumistore/contracts';
 import {
   ActionBadge,
   OrderStatusBadge,
@@ -36,19 +32,14 @@ import {
   inferBadgeToneFromClasses,
 } from './StatusBadge';
 import { DrawerDetailLoadingSkeleton } from './LoadingSkeleton';
-import { Sha256EvidenceInput } from './Sha256EvidenceInput';
-import { Checkbox } from './Checkbox';
 import { ModalDialog } from './ModalDialog';
 import { OperationalTimeline } from './OperationalTimeline';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { useOrderResolutionActions } from '@/lib/use-order-resolution-actions';
-import { ReconcilePanel } from './ReconcilePanel';
-import { ManualRefundPanel } from './ManualRefundPanel';
-import { RejectPanel } from './RejectPanel';
-import { VerifyRefundPanel } from './VerifyRefundPanel';
-import { RetryDeliveryPanel } from './RetryDeliveryPanel';
+import { useOrderResolutionForm } from '@/lib/use-order-resolution-form';
+import { OrderResolutionActionPanels } from './OrderResolutionActionPanels';
 import {
   formatCurrencyVnd,
   formatDateTimeVi,
@@ -71,9 +62,6 @@ interface OrderResolutionDrawerProps {
   onClose: () => void;
   onResolutionUpdated?: (orderId: string) => void;
 }
-
-type ActiveActionPanel =
-  null | 'reconcile' | 'manual-refund' | 'reject' | 'verify-refund' | 'retry-delivery';
 
 function currentLocalDateTimeMax(): string {
   const now = new Date();
@@ -112,83 +100,43 @@ function OrderResolutionSession({
   const [error, setError] = useState<string | null>(null);
 
   const [copied, setCopied] = useState(false);
-  const [activePanel, setActivePanel] = useState<ActiveActionPanel>(null);
-  const [showMobileOverflow, setShowMobileOverflow] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [panelError, setPanelError] = useState<string | null>(null);
+  const resolutionForm = useOrderResolutionForm(resolution);
+  const {
+    activePanel,
+    showMobileOverflow,
+    setShowMobileOverflow,
+    actionError,
+    setActionError,
+    panelError,
+    setPanelError,
+    reconcileReason,
+    setReconcileReason,
+    reconcileReference,
+    setReconcileReference,
+    reconcileHash,
+    setReconcileHash,
+    manualAmount,
+    setManualAmount,
+    manualTransferredAt,
+    setManualTransferredAt,
+    manualReason,
+    setManualReason,
+    manualConfirmed,
+    setManualConfirmed,
+    evidenceReference,
+    setEvidenceReference,
+    evidenceHash,
+    setEvidenceHash,
+    rejectReason,
+    setRejectReason,
+    panelFocusRef,
+    resetForms,
+    closePanel,
+    openPanel,
+  } = resolutionForm;
 
-  // Reconcile fields
-  const [reconcileReason, setReconcileReason] = useState('');
-  const [reconcileReference, setReconcileReference] = useState('');
-  const [reconcileHash, setReconcileHash] = useState('');
-
-  // Manual refund fields
-  const [manualAmount, setManualAmount] = useState('');
-  const [manualTransferredAt, setManualTransferredAt] = useState('');
-  const [manualReason, setManualReason] = useState('');
-  const [manualConfirmed, setManualConfirmed] = useState(false);
-  const [evidenceReference, setEvidenceReference] = useState('');
-  const [evidenceHash, setEvidenceHash] = useState('');
-
-  // Rejection field
-  const [rejectReason, setRejectReason] = useState('');
-
-  const panelFocusRef = useRef<HTMLButtonElement>(null);
-  const lastTriggerRef = useRef<HTMLElement | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
   useEffect(() => () => detailRequest.current?.abort(), []);
-
-  const resetForms = useCallback(() => {
-    setActivePanel(null);
-    setShowMobileOverflow(false);
-    setActionError(null);
-    setPanelError(null);
-    setReconcileReason('');
-    setReconcileReference('');
-    setReconcileHash('');
-    setManualAmount('');
-    setManualTransferredAt('');
-    setManualReason('');
-    setManualConfirmed(false);
-    setEvidenceReference('');
-    setEvidenceHash('');
-    setRejectReason('');
-  }, []);
-
-  const closePanel = useCallback(() => {
-    setActivePanel(null);
-    setPanelError(null);
-    const opener = lastTriggerRef.current;
-    lastTriggerRef.current = null;
-    if (opener && opener.isConnected) {
-      queueMicrotask(() => opener.focus({ preventScroll: true }));
-    }
-  }, []);
-
-  const openPanel = useCallback(
-    (panel: Exclude<ActiveActionPanel, null>, triggerEl?: HTMLElement | null) => {
-      lastTriggerRef.current = triggerEl ?? (document.activeElement as HTMLElement | null);
-      setShowMobileOverflow(false);
-      setPanelError(null);
-      setActionError(null);
-      if (panel === 'manual-refund' && resolution) {
-        const expected =
-          resolution.refundRequest?.amountVnd ??
-          resolution.capturedAmountVnd ??
-          resolution.amountVnd;
-        setManualAmount(expected != null ? String(expected) : '');
-        setManualConfirmed(false);
-      }
-      setActivePanel(panel);
-    },
-    [resolution],
-  );
-
-  useEffect(() => {
-    if (activePanel && panelFocusRef.current) {
-      panelFocusRef.current.focus({ preventScroll: true });
-    }
-  }, [activePanel]);
 
   const fetchDetail = useCallback(
     async (signal?: AbortSignal) => {
@@ -276,7 +224,9 @@ function OrderResolutionSession({
     notifications,
     onResolutionUpdated,
     setResolution,
-    fetchDetail: async () => { await fetchDetail(); },
+    fetchDetail: async () => {
+      await fetchDetail();
+    },
     closePanel,
     reconcileReason,
     reconcileReference,
@@ -424,7 +374,9 @@ function OrderResolutionSession({
             <div className="flex items-start justify-between gap-2 w-full">
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Xử lý đơn & Hoàn tiền</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    Xử lý đơn & Hoàn tiền
+                  </h3>
                   {resolution ? (
                     <>
                       {resolution.resolutionState === 'NONE' &&
@@ -445,7 +397,7 @@ function OrderResolutionSession({
                       {resolution.refundRequest?.status === 'REJECTED' && (
                         <RefundStatusBadge
                           status="REJECTED"
-                                                    labelOverride="Từ chối hoàn"
+                          labelOverride="Từ chối hoàn"
                           toneOverride="neutral"
                           title={
                             resolution.refundRequest.rejectionReason
@@ -495,7 +447,10 @@ function OrderResolutionSession({
                 </div>
 
                 {resolution && (
-                  <p className="text-xs text-slate-600 dark:text-slate-400 truncate" title={productTitle}>
+                  <p
+                    className="text-xs text-slate-600 dark:text-slate-400 truncate"
+                    title={productTitle}
+                  >
                     {productTitle} · SL: <strong>{quantity ?? '—'}</strong> ·{' '}
                     <strong className="text-slate-900 dark:text-slate-100 tabular-nums">
                       {formatCurrencyVnd(resolution.amountVnd, 'Chưa xác định')}
@@ -605,7 +560,9 @@ function OrderResolutionSession({
                       role="status"
                       className="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-950 dark:text-amber-200 space-y-1.5"
                     >
-                      <p className="font-semibold text-amber-900 dark:text-amber-300">Cần đối soát nguồn:</p>
+                      <p className="font-semibold text-amber-900 dark:text-amber-300">
+                        Cần đối soát nguồn:
+                      </p>
                       <p className="leading-relaxed">
                         Đơn đã thanh toán, chưa xác minh kết quả mua nguồn. Cần đối soát trước khi
                         quyết định hoàn tiền.
@@ -645,16 +602,22 @@ function OrderResolutionSession({
                   </h4>
                   <div className="grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Tổng tiền đơn hàng:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Tổng tiền đơn hàng:
+                      </span>
                       <p className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5 tabular-nums">
                         {formatCurrencyVnd(resolution.amountVnd, 'Chưa xác định')}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Thực thu đã xác minh:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Thực thu đã xác minh:
+                      </span>
                       <p
                         className={`font-bold text-sm mt-0.5 tabular-nums ${
-                          verifiedCapturedAmount != null ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'
+                          verifiedCapturedAmount != null
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-700 dark:text-slate-300'
                         }`}
                       >
                         {verifiedCapturedAmount != null
@@ -665,13 +628,17 @@ function OrderResolutionSession({
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Tiền tệ:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Tiền tệ:
+                      </span>
                       <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5">
                         {resolution.capturedCurrency || resolution.currency}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Cập nhật gần nhất:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                        Cập nhật gần nhất:
+                      </span>
                       <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 tabular-nums">
                         {formatDateTimeVi(resolution.lastUpdatedAt)}
                       </p>
@@ -754,13 +721,17 @@ function OrderResolutionSession({
 
                     <div className="grid grid-cols-2 gap-2.5 text-xs">
                       <div>
-                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">Số tiền yêu cầu:</span>
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                          Số tiền yêu cầu:
+                        </span>
                         <p className="font-bold text-slate-900 dark:text-slate-100 text-sm mt-0.5 tabular-nums">
                           {formatCurrencyVnd(resolution.refundRequest.amountVnd)}
                         </p>
                       </div>
                       <div>
-                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">Thời điểm yêu cầu:</span>
+                        <span className="text-slate-400 dark:text-slate-500 text-[11px]">
+                          Thời điểm yêu cầu:
+                        </span>
                         <p className="font-medium text-slate-800 dark:text-slate-200 mt-0.5 text-[11px] tabular-nums">
                           {formatDateTimeVi(resolution.refundRequest.createdAt)}
                         </p>
@@ -794,7 +765,9 @@ function OrderResolutionSession({
 
                     {resolution.recoveryNotice && (
                       <div className="text-[11px] p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">Thông báo khách hàng:</span>{' '}
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
+                          Thông báo khách hàng:
+                        </span>{' '}
                         {formatRecoveryNoticeEventLabel(resolution.recoveryNotice.event)} (
                         {formatRecoveryNoticeStateLabel(resolution.recoveryNotice.state)}) •{' '}
                         {formatShortDateTimeVi(resolution.recoveryNotice.updatedAt)}
@@ -1002,138 +975,48 @@ function OrderResolutionSession({
             </div>
           </div>
 
-          {/* Dedicated Sub-Dialog Panels (Focus-managed overlay inside drawer container) */}
           {activePanel && resolution && (
-            <div
-              role="region"
-              aria-label="Biểu mẫu xác nhận thao tác xử lý"
-              className="absolute inset-0 z-20 bg-white dark:bg-slate-900 flex flex-col animate-fade-in"
-            >
-              {/* Sub-Panel Sticky Header */}
-              <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/80 flex items-center justify-between gap-3 shrink-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <button
-                    ref={panelFocusRef}
-                    type="button"
-                    disabled={actionLoading !== null}
-                    onClick={closePanel}
-                    aria-label="Quay lại chi tiết xử lý"
-                    className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                  </button>
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                      {activePanel === 'reconcile'
-                        ? 'Ghi nhận đối soát nguồn'
-                        : activePanel === 'manual-refund'
-                          ? 'Ghi nhận đã hoàn tiền (thủ công)'
-                          : activePanel === 'reject'
-                            ? 'Từ chối yêu cầu hoàn tiền'
-                            : activePanel === 'verify-refund'
-                              ? 'Xác minh hoàn tiền'
-                              : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE'
-                                ? 'Xác nhận thử cấp quyền Website'
-                                : (resolution as { deliveryChannel?: string })?.deliveryChannel === 'TELEGRAM'
-                                  ? 'Xác nhận thử giao lại Telegram'
-                                  : 'Xác nhận thử giao lại'}
-                    </h4>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
-                      {resolution.publicCode} • Phiên bản #{resolution.revision ?? '—'}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={actionLoading !== null}
-                  onClick={closePanel}
-                  aria-label="Đóng biểu mẫu"
-                  className="p-1.5 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* 1. RECONCILE PANEL */}
-              {activePanel === 'reconcile' && (
-                <ReconcilePanel
-                  resolution={ resolution }
-                  purchaseStage={ purchaseStage }
-                  fulfillmentHref={ fulfillmentHref }
-                  paymentsHref={ paymentsHref }
-                  onClose={ onClose }
-                  reconcileReason={ reconcileReason }
-                  setReconcileReason={ setReconcileReason }
-                  reconcileReference={ reconcileReference }
-                  setReconcileReference={ setReconcileReference }
-                  reconcileHash={ reconcileHash }
-                  setReconcileHash={ setReconcileHash }
-                  actionLoading={ actionLoading }
-                  handleReconcileSubmit={ handleReconcileSubmit }
-                  closePanel={ closePanel }
-                  panelError={ panelError }
-                />
-              )}
-
-              {activePanel === 'manual-refund' && (
-                <ManualRefundPanel
-                  resolution={ resolution }
-                  verifiedCapturedAmount={ verifiedCapturedAmount }
-                  purchaseStage={ purchaseStage }
-                  fulfillmentStage={ fulfillmentStage }
-                  actionPlan={ actionPlan }
-                  manualAmount={ manualAmount }
-                  setManualAmount={ setManualAmount }
-                  manualTransferredAt={ manualTransferredAt }
-                  setManualTransferredAt={ setManualTransferredAt }
-                  evidenceReference={ evidenceReference }
-                  setEvidenceReference={ setEvidenceReference }
-                  evidenceHash={ evidenceHash }
-                  setEvidenceHash={ setEvidenceHash }
-                  manualReason={ manualReason }
-                  setManualReason={ setManualReason }
-                  manualConfirmed={ manualConfirmed }
-                  setManualConfirmed={ setManualConfirmed }
-                  actionLoading={ actionLoading }
-                  handleManualRefundSubmit={ handleManualRefundSubmit }
-                  closePanel={ closePanel }
-                  panelError={ panelError }
-                  currentLocalDateTimeMax={ currentLocalDateTimeMax }
-                />
-              )}
-
-              {activePanel === 'reject' && (
-                <RejectPanel
-                  rejectReason={ rejectReason }
-                  setRejectReason={ setRejectReason }
-                  actionLoading={ actionLoading }
-                  handleRejectSubmit={ handleRejectSubmit }
-                  closePanel={ closePanel }
-                  panelError={ panelError }
-                />
-              )}
-
-              {activePanel === 'verify-refund' && (
-                <VerifyRefundPanel
-                  verifiedCapturedAmount={ verifiedCapturedAmount }
-                  actionLoading={ actionLoading }
-                  handleVerifyRefundSubmit={ handleVerifyRefundSubmit }
-                  closePanel={ closePanel }
-                  panelError={ panelError }
-                />
-              )}
-
-              {activePanel === 'retry-delivery' && (
-                <RetryDeliveryPanel
-                  resolution={ resolution }
-                  actionLoading={ actionLoading }
-                  handleRetryDeliverySubmit={ handleRetryDeliverySubmit }
-                  closePanel={ closePanel }
-                  panelError={ panelError }
-                />
-              )}
-
-            </div>
+            <OrderResolutionActionPanels
+              activePanel={activePanel}
+              resolution={resolution}
+              purchaseStage={purchaseStage}
+              fulfillmentStage={fulfillmentStage}
+              actionPlan={actionPlan}
+              fulfillmentHref={fulfillmentHref}
+              paymentsHref={paymentsHref}
+              verifiedCapturedAmount={verifiedCapturedAmount}
+              panelFocusRef={panelFocusRef}
+              actionLoading={actionLoading}
+              panelError={panelError}
+              onClose={onClose}
+              closePanel={closePanel}
+              reconcileReason={reconcileReason}
+              setReconcileReason={setReconcileReason}
+              reconcileReference={reconcileReference}
+              setReconcileReference={setReconcileReference}
+              reconcileHash={reconcileHash}
+              setReconcileHash={setReconcileHash}
+              handleReconcileSubmit={handleReconcileSubmit}
+              manualAmount={manualAmount}
+              setManualAmount={setManualAmount}
+              manualTransferredAt={manualTransferredAt}
+              setManualTransferredAt={setManualTransferredAt}
+              evidenceReference={evidenceReference}
+              setEvidenceReference={setEvidenceReference}
+              evidenceHash={evidenceHash}
+              setEvidenceHash={setEvidenceHash}
+              manualReason={manualReason}
+              setManualReason={setManualReason}
+              manualConfirmed={manualConfirmed}
+              setManualConfirmed={setManualConfirmed}
+              handleManualRefundSubmit={handleManualRefundSubmit}
+              rejectReason={rejectReason}
+              setRejectReason={setRejectReason}
+              handleRejectSubmit={handleRejectSubmit}
+              handleVerifyRefundSubmit={handleVerifyRefundSubmit}
+              handleRetryDeliverySubmit={handleRetryDeliverySubmit}
+              currentLocalDateTimeMax={currentLocalDateTimeMax}
+            />
           )}
         </div>
       </div>
