@@ -95,12 +95,12 @@ export default function AdminCustomerWalletsPage() {
       const json = await res.json();
       if (!res.ok || json.error) {
         throw new Error(
-          json?.error?.message || json?.error?.code || 'Không thể tải sổ cái giao dịch',
+          json?.error?.message || json?.error?.code || 'Không thể tải lịch sử giao dịch',
         );
       }
       setLedgerItems(json.data?.items || []);
     } catch (err: unknown) {
-      setLedgerError(err instanceof Error ? err.message : 'Lỗi tải sổ cái');
+      setLedgerError(err instanceof Error ? err.message : 'Lỗi tải lịch sử giao dịch');
     } finally {
       setIsLedgerLoading(false);
     }
@@ -160,10 +160,6 @@ export default function AdminCustomerWalletsPage() {
         <PageHeader
           title="Ví khách hàng"
           subtitle="Quản lý yêu cầu nạp tiền, giao dịch, đối soát và hoàn tiền ví."
-          breadcrumbs={[
-            { label: 'Trang chủ', href: '/admin' },
-            { label: 'Ví khách hàng' },
-          ]}
         />
 
         {/* Flat Tabs Navigation */}

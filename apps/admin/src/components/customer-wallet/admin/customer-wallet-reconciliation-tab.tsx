@@ -153,7 +153,7 @@ export function CustomerWalletReconciliationTab({
           onClick={onRefresh}
           disabled={isLoading}
           aria-label="Kiểm tra đối soát ngay"
-          className="inline-flex min-h-[38px] items-center justify-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs active:scale-95 transition disabled:opacity-50 self-start sm:self-auto"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs active:scale-95 transition disabled:opacity-50 self-start sm:self-auto"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
           <span>{isLoading ? 'Đang kiểm tra...' : 'Kiểm tra đối soát'}</span>

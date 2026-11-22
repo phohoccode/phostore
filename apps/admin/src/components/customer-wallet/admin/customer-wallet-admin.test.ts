@@ -211,9 +211,9 @@ describe('CustomerWalletRefundTab', () => {
       }),
     );
     assert.match(markup, /Hoàn tiền đơn hàng vào ví khách hàng/);
-    assert.match(markup, /Mã ID đơn hàng \(UUID\)/);
+    assert.match(markup, /Mã đơn hàng \(UUID\)/);
     assert.match(markup, /Lý do hoàn tiền/);
-    assert.match(markup, /Quy tắc &amp; Cảnh báo an toàn/);
-    assert.match(markup, /Chỉ dành cho đơn WALLET/);
+    assert.match(markup, /Lưu ý trước khi hoàn tiền/);
+    assert.match(markup, /Chỉ áp dụng đơn mua bằng ví/);
   });
 });

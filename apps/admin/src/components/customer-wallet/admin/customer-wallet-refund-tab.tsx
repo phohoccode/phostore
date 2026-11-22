@@ -181,7 +181,7 @@ export function CustomerWalletRefundTab({
                 Hoàn tiền đơn hàng vào ví khách hàng
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Chỉ dành cho đơn hàng thanh toán bằng số dư ví PhoStore đủ điều kiện.
+                Hỗ trợ hoàn lại tiền cho các đơn hàng khách đã mua bằng số dư ví PhoStore.
               </p>
             </div>
           </div>
@@ -194,7 +194,7 @@ export function CustomerWalletRefundTab({
                   htmlFor="refund-order-id"
                   className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                 >
-                  Mã ID đơn hàng (UUID) <span className="text-rose-500">*</span>
+                  Mã đơn hàng (UUID) <span className="text-rose-500">*</span>
                 </label>
                 <button
                   type="button"
@@ -235,7 +235,7 @@ export function CustomerWalletRefundTab({
 
               {cleanOrderId && !isOrderIdValid && (
                 <p className="text-[11px] text-rose-600 dark:text-rose-400">
-                  Mã ID đơn hàng phải có định dạng chuẩn UUID (36 ký tự).
+                  Mã đơn hàng phải đúng định dạng chuẩn 36 ký tự (ví dụ: 123e4567-e89b-12d3-a456-426614174000).
                 </p>
               )}
             </div>
@@ -261,12 +261,12 @@ export function CustomerWalletRefundTab({
                 maxLength={500}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
-                placeholder="Nhập lý do hoàn tiền cụ thể (ví dụ: Nhà cung cấp hết hàng, khách yêu cầu hủy đơn, không giao được tài khoản)..."
+                placeholder="Nhập lý do hoàn tiền (ví dụ: Nhà cung cấp hết hàng, khách yêu cầu hủy, lỗi kích hoạt)..."
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 shadow-2xs focus:border-brand-500 focus:outline-hidden"
               />
               {cleanReason && cleanReason.length < 5 && (
                 <p className="text-[11px] text-rose-600 dark:text-rose-400">
-                  Lý do hoàn tiền phải có ít nhất 5 ký tự.
+                  Lý do hoàn tiền cần ít nhất 5 ký tự để lưu thông tin.
                 </p>
               )}
             </div>
@@ -290,7 +290,7 @@ export function CustomerWalletRefundTab({
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800">
             <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
-              Quy tắc & Cảnh báo an toàn
+              Lưu ý trước khi hoàn tiền
             </h4>
           </div>
 
@@ -300,7 +300,7 @@ export function CustomerWalletRefundTab({
                 1
               </div>
               <p className="leading-relaxed">
-                <strong className="text-slate-900 dark:text-slate-100">Chỉ dành cho đơn WALLET:</strong> Biểu mẫu này chỉ áp dụng hoàn tiền cho các đơn hàng ban đầu được thanh toán bằng số dư ví PhoStore.
+                <strong className="text-slate-900 dark:text-slate-100">Chỉ áp dụng đơn mua bằng ví:</strong> Hệ thống chỉ hỗ trợ hoàn tiền cho các đơn hàng mà khách ban đầu đã dùng số dư ví PhoStore để thanh toán.
               </p>
             </div>
 
@@ -309,7 +309,7 @@ export function CustomerWalletRefundTab({
                 2
               </div>
               <p className="leading-relaxed">
-                <strong className="text-slate-900 dark:text-slate-100">Cộng tiền tự động:</strong> Khi xác nhận, số tiền gốc của đơn hàng sẽ được cộng tức thời vào ví khách hàng và tự động ghi nhận một bút toán <code className="font-mono text-[11px] bg-slate-200/60 dark:bg-slate-800 px-1 py-0.5 rounded">WALLET_REFUND</code>.
+                <strong className="text-slate-900 dark:text-slate-100">Tiền vào ví ngay lập tức:</strong> Sau khi bạn xác nhận, toàn bộ số tiền của đơn hàng sẽ được cộng ngay vào ví khách và lưu vết rõ ràng ở lịch sử giao dịch.
               </p>
             </div>
 
@@ -318,7 +318,7 @@ export function CustomerWalletRefundTab({
                 3
               </div>
               <p className="leading-relaxed">
-                <strong className="text-slate-900 dark:text-slate-100">Tính chất bất biến:</strong> Bút toán sổ cái một khi đã sinh ra không thể xóa hoặc sửa thủ công để đảm bảo tính toàn vẹn tài chính.
+                <strong className="text-slate-900 dark:text-slate-100">Không thể thu hồi sau khi hoàn:</strong> Giao dịch hoàn tiền khi đã gửi đi sẽ không thể hoàn tác hay chỉnh sửa, vui lòng kiểm tra kỹ mã đơn trước khi nhấn gửi.
               </p>
             </div>
 
@@ -327,7 +327,7 @@ export function CustomerWalletRefundTab({
                 4
               </div>
               <p className="leading-relaxed">
-                <strong className="text-slate-900 dark:text-slate-100">Chống lặp thao tác:</strong> Mỗi đơn hàng chỉ có thể được hoàn tiền thành công duy nhất một lần. Hệ thống tự động từ chối nếu đơn đã được hoàn trả.
+                <strong className="text-slate-900 dark:text-slate-100">Không lo hoàn tiền trùng:</strong> Mỗi đơn hàng chỉ có thể hoàn tiền thành công duy nhất 1 lần. Hệ thống sẽ tự động chặn nếu đơn này đã được hoàn trước đó.
               </p>
             </div>
           </div>

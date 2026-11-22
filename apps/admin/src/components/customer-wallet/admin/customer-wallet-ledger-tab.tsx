@@ -125,12 +125,14 @@ export function CustomerWalletLedgerTab({
             {!isLoading && (
               <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
                 {filteredItems.length}
-                {filteredItems.length !== ledgerItems.length ? ` / ${ledgerItems.length}` : ''} bút toán
+                {filteredItems.length !== ledgerItems.length ? ` / ${ledgerItems.length}` : ''} bút
+                toán
               </span>
             )}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Theo dõi biến động số dư theo sổ cái bất biến (Double-entry Ledger).
+            Theo dõi chi tiết mọi biến động số dư, đảm bảo tính minh bạch và toàn vẹn dữ liệu giao
+            dịch.
           </p>
         </div>
 
@@ -170,9 +172,11 @@ export function CustomerWalletLedgerTab({
             onClick={onRefresh}
             disabled={isLoading}
             aria-label="Làm mới danh sách giao dịch"
-            className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 active:scale-95 transition disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-brand-600' : ''}`} />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin text-brand-600' : ''}`}
+            />
             <span>Làm mới</span>
           </button>
         </div>
@@ -180,11 +184,7 @@ export function CustomerWalletLedgerTab({
 
       {/* Error state */}
       {error && (
-        <ErrorState
-          title="Không thể tải sổ cái giao dịch"
-          message={error}
-          onRetry={onRefresh}
-        />
+        <ErrorState title="Không thể tải sổ cái giao dịch" message={error} onRetry={onRefresh} />
       )}
 
       {/* Loading Skeleton */}
