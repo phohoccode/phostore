@@ -311,6 +311,28 @@ test('WALLET order reaches website delivery through the existing worker and rest
   assert.equal((await db.pool.query("SELECT count(*)::int AS n FROM wallet_ledger_entries WHERE source_id=$1 AND direction='DEBIT'", [fixture.orderId])).rows[0]!.n, 1);
 });
 
+test('WALLET supplier timeout preserves the debit and does not repurchase or refund', async () => {
+  scenario = 'timeout';
+  const fixture = await isolatedLivePaidFixture(db.pool, 1, true, {}, 'WEBSITE', 'WALLET');
+  await drain();
+  await drain();
+  assert.equal(posts, 1);
+  assert.equal(sends, 0);
+  const result = await db.pool.query(
+    'SELECT purchase_state,fulfillment_state,refund_state FROM orders WHERE id=$1',
+    [fixture.orderId],
+  );
+  assert.deepEqual(result.rows, [{
+    purchase_state: 'RECONCILING', fulfillment_state: 'NOT_READY', refund_state: 'NONE',
+  }]);
+  await assert.rejects(
+    fixture.payment.refundWalletOrder(fixture.orderId, 'test-owner', 'Uncertain supplier outcome'),
+    { code: 'REFUND_NOT_ELIGIBLE' },
+  );
+  const refunds = await db.pool.query('SELECT id FROM wallet_refunds WHERE order_id=$1', [fixture.orderId]);
+  assert.equal(refunds.rowCount, 0);
+});
+
 test('P01 source binding is immutable and a forged claim cannot dispatch to another supplier', async () => {
   const fixture = await isolatedLivePaidFixture(db.pool, 1);
   const r = await runtime();

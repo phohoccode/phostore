@@ -84,6 +84,7 @@ const paymentRuntime = catalog
       },
       {
         channel: 'WEBSITE',
+        ownsWalletPayments: true,
         customer: {
           callbackSecret: env.BOT_CALLBACK_SECRET ?? '',
           maxAgeSeconds: env.SUPPLIER_DATA_MAX_AGE_SECONDS,

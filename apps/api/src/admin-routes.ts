@@ -12,6 +12,26 @@ import { registerOrderResolutionRoutes } from './order-resolution-routes.js';
 import { registerAdminAnnouncementRoutes } from './announcements-routes.js';
 import { registerAdminDiscountRoutes } from './discount-routes.js';
 import { z } from 'zod';
+
+const walletListFilters = {
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  customerId: z.uuid().optional(),
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+};
+const walletTopupStatuses = [
+  'CREATED', 'PENDING', 'PAID_CREDITED', 'EXPIRED', 'FAILED', 'RECONCILIATION_REQUIRED',
+] as const;
+
+function walletAccount(row: { customer_id: string; available_balance_vnd: string; updated_at: Date }) {
+  return {
+    customerId: row.customer_id,
+    availableBalanceVnd: Number(row.available_balance_vnd),
+    currency: 'VND',
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
 export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
   app.register(
     async (admin: FastifyInstance) => {
@@ -58,6 +78,34 @@ export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
         admin.register(async (scope) =>
           registerOrderResolutionRoutes(scope, options.orderResolution!),
         );
+      admin.get('/wallet-accounts', async (request, reply) => {
+        const pool = options.databasePool;
+        if (!pool)
+          return reply.code(503).send({ error: { code: 'WALLET_ADMIN_UNAVAILABLE' }, requestId: request.id });
+        const parsed = z.object({ limit: walletListFilters.limit }).strict().safeParse(request.query);
+        if (!parsed.success)
+          return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+        const { rows } = await pool.query(
+          'SELECT customer_id,available_balance_vnd,updated_at FROM customer_wallets ORDER BY customer_id LIMIT $1',
+          [parsed.data.limit],
+        );
+        return { data: { items: rows.map(walletAccount) }, requestId: request.id };
+      });
+      admin.get('/wallet-accounts/:customerId', async (request, reply) => {
+        const pool = options.databasePool;
+        if (!pool)
+          return reply.code(503).send({ error: { code: 'WALLET_ADMIN_UNAVAILABLE' }, requestId: request.id });
+        const parsed = z.object({ customerId: z.uuid() }).strict().safeParse(request.params);
+        if (!parsed.success)
+          return reply.code(400).send({ error: { code: 'INVALID_WALLET_ID' }, requestId: request.id });
+        const { rows: [row] } = await pool.query(
+          'SELECT customer_id,available_balance_vnd,updated_at FROM customer_wallets WHERE customer_id=$1',
+          [parsed.data.customerId],
+        );
+        if (!row)
+          return reply.code(404).send({ error: { code: 'WALLET_NOT_FOUND' }, requestId: request.id });
+        return { data: walletAccount(row), requestId: request.id };
+      });
       admin.get('/wallets', async (request, reply) => {
         if (!options.databasePool)
           return reply
@@ -65,26 +113,23 @@ export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
             .send({ error: { code: 'WALLET_ADMIN_UNAVAILABLE' }, requestId: request.id });
         const parsed = z
           .object({
-            limit: z.coerce.number().int().min(1).max(100).default(25),
-            status: z
-              .string()
-              .regex(/^[A-Z_]{1,40}$/)
-              .optional(),
+            ...walletListFilters,
+            status: z.enum(walletTopupStatuses).optional(),
           })
           .strict()
           .safeParse(request.query);
         if (!parsed.success)
           return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
-        const values: unknown[] = [];
-        const where = parsed.data.status ? 'WHERE t.status=$1' : '';
-        if (parsed.data.status) values.push(parsed.data.status);
-        values.push(parsed.data.limit);
+        const { status, customerId, from, to, limit } = parsed.data;
         const topups = await options.databasePool.query(
           `SELECT t.id,t.customer_id,t.amount_vnd,t.currency,t.status,t.payos_order_code,t.expires_at,t.created_at,
-                  w.available_balance_vnd
+                  t.reconciliation_reason,w.available_balance_vnd
            FROM wallet_topups t JOIN customer_wallets w ON w.customer_id=t.customer_id
-           ${where} ORDER BY t.created_at DESC,t.id DESC LIMIT $${values.length}`,
-          values,
+           WHERE ($1::text IS NULL OR t.status=$1) AND ($2::uuid IS NULL OR t.customer_id=$2)
+             AND ($3::timestamptz IS NULL OR t.created_at >= $3)
+             AND ($4::timestamptz IS NULL OR t.created_at < $4)
+           ORDER BY t.created_at DESC,t.id DESC LIMIT $5`,
+          [status ?? null, customerId ?? null, from ?? null, to ?? null, limit],
         );
         return {
           data: {
@@ -94,6 +139,7 @@ export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
               amountVnd: Number(row.amount_vnd),
               currency: 'VND',
               status: String(row.status),
+              reconciliationReason: row.reconciliation_reason,
               payosOrderCode: Number(row.payos_order_code),
               walletBalanceVnd: Number(row.available_balance_vnd),
               expiresAt: new Date(row.expires_at).toISOString(),
@@ -109,15 +155,23 @@ export function registerAdminRoutes(app: FastifyInstance, options: ApiOptions) {
             .code(503)
             .send({ error: { code: 'WALLET_ADMIN_UNAVAILABLE' }, requestId: request.id });
         const parsed = z
-          .object({ limit: z.coerce.number().int().min(1).max(100).default(25) })
+          .object({
+            ...walletListFilters,
+            operationType: z.enum(['TOPUP_CREDIT', 'WALLET_PAYMENT', 'WALLET_REFUND']).optional(),
+          })
           .strict()
           .safeParse(request.query);
         if (!parsed.success)
           return reply.code(400).send({ error: { code: 'INVALID_QUERY' }, requestId: request.id });
+        const { operationType, customerId, from, to, limit } = parsed.data;
         const rows = await options.databasePool.query(
           `SELECT id,customer_id,direction,operation_type,amount_vnd,source_type,source_id,balance_before_vnd,balance_after_vnd,created_at
-           FROM wallet_ledger_entries ORDER BY created_at DESC,id DESC LIMIT $1`,
-          [parsed.data.limit],
+           FROM wallet_ledger_entries
+           WHERE ($1::text IS NULL OR operation_type=$1) AND ($2::uuid IS NULL OR customer_id=$2)
+             AND ($3::timestamptz IS NULL OR created_at >= $3)
+             AND ($4::timestamptz IS NULL OR created_at < $4)
+           ORDER BY created_at DESC,id DESC LIMIT $5`,
+          [operationType ?? null, customerId ?? null, from ?? null, to ?? null, limit],
         );
         return {
           data: {

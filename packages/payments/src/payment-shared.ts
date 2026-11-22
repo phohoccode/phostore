@@ -100,6 +100,7 @@ export type PaymentOptions = {
   logger?: PaymentLogger;
   walletTopupEnabled?: boolean;
   walletCheckoutEnabled?: boolean;
+  ownsWalletPayments?: boolean;
 };
 
 export type PaymentLogger = {

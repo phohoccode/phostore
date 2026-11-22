@@ -131,6 +131,7 @@ export async function isolatedLivePaidFixture(
       returnUrl: 'https://shop.example/return',
       cancelUrl: 'https://shop.example/cancel',
       walletCheckoutEnabled: paymentMethod === 'WALLET',
+      ownsWalletPayments: paymentMethod === 'WALLET',
     },
   );
   const webCustomerId = salesChannel === 'WEBSITE'

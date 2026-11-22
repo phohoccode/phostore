@@ -157,7 +157,7 @@ export class PaymentEngine {
     return refundWalletOrder(this.repository, orderId, actorSubject, reason);
   }
   async reconcileWalletTopups(limit = 20) {
-    if (!this.enabled || this.repository.channel() !== 'WEBSITE') return 0;
+    if (!this.enabled || !this.repository.ownsWalletPayments()) return 0;
     const rows = (
       await this.repository.pool.query(
         `WITH due AS (

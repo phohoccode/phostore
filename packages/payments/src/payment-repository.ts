@@ -194,6 +194,10 @@ export class PaymentRepository {
     return this.options.channel ?? 'TELEGRAM_QR';
   }
 
+  ownsWalletPayments() {
+    return this.channel() === 'WEBSITE' && this.options.ownsWalletPayments === true;
+  }
+
   allow(user: string) {
     if (!this.enabled) throw new PaymentError('QR_CHECKOUT_DISABLED', 503);
     if (this.mode() === 'TEST') {

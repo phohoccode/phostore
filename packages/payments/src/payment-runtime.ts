@@ -171,6 +171,7 @@ export function createPaymentRuntime(
   env: PaymentRuntimeEnv,
   options: {
     channel: 'TELEGRAM_QR' | 'WEBSITE';
+    ownsWalletPayments?: boolean;
     customer: CustomerRepositoryOptions;
     supplierRegistry?: SupplierRegistryType;
   },

@@ -46,7 +46,7 @@ export async function checkout(
   repo.allow(user);
   if (
     paymentMethod === 'WALLET' &&
-    (repo.channel() !== 'WEBSITE' || repo.options.walletCheckoutEnabled !== true || !customerId)
+    (!repo.ownsWalletPayments() || repo.options.walletCheckoutEnabled !== true || !customerId)
   )
     throw new PaymentError('WALLET_DISABLED', 503);
   if (discountCode !== undefined) {
@@ -462,13 +462,19 @@ export async function checkout(
         [oid, snapshot.supplierOfferId || snapshot.supplierProductId, quantity],
       );
     return { r: (await c.query(`${select} WHERE i.id=$1`, [intent.id])).rows[0]!, create: true };
+  }).catch((error: unknown) => {
+    if (error instanceof PaymentError && error.code === 'INSUFFICIENT_BALANCE')
+      repo.log('warn', { event: 'wallet_insufficient_balance' }, 'wallet balance insufficient');
+    throw error;
   });
-  if (reservation.create && paymentMethod === 'WALLET')
+  if (reservation.create && paymentMethod === 'WALLET') {
+    repo.log('info', { event: 'wallet_payment_success' }, 'wallet payment committed');
     return checkoutResult(
       repo,
       await status(repo, String(reservation.r.callback_token), user),
       true,
     );
+  }
   if (reservation.create) return createReserved(repo, reservation.r, user);
   return checkoutResult(
     repo,

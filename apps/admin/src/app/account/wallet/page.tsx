@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { Zap, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import {
@@ -91,7 +92,7 @@ export default function CustomerWalletPage() {
       description="Quản lý số dư tài khoản, nạp tiền 24/7 qua VietQR và theo dõi lịch sử biến động số dư."
     >
       <div className="space-y-6">
-        {/* Wallet Balance Summary Card */}
+        {/* Wallet Balance Summary Hero - Flat UI */}
         <WalletBalanceCard
           balance={balance}
           isLoading={isBalanceLoading}
@@ -101,7 +102,46 @@ export default function CustomerWalletPage() {
           onOpenTopup={() => setIsTopupModalOpen(true)}
         />
 
-        {/* Ledger Transactions Table */}
+        {/* Flat Micro-Features Row */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pb-6 border-b border-slate-200/80 text-xs">
+          <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/60 font-bold">
+              <Zap className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="font-bold text-slate-800 block text-xs">Nạp VietQR 24/7</span>
+              <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
+                Quét mã ngân hàng NAPAS, tiền vào ví tự động trong vài giây.
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 border border-brand-200/60 font-bold">
+              <CheckCircle2 className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="font-bold text-slate-800 block text-xs">Thanh toán 1 chạm</span>
+              <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
+                Trừ số dư đơn hàng ngay tại checkout, kích hoạt tức thì.
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/60 font-bold">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <div>
+              <span className="font-bold text-slate-800 block text-xs">Sổ cái minh bạch</span>
+              <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
+                Lưu vết và đối soát giao dịch chính xác theo thời gian thực.
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Ledger Transactions Table - Flat UI */}
         <WalletTransactionsTable
           transactions={transactions}
           isLoading={isTxLoading}

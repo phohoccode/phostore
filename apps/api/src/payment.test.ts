@@ -1,5 +1,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
 import { PaymentEngine } from '@sumistore/payments';
@@ -36,6 +37,61 @@ function engine() {
     },
   );
 }
+
+test('wallet routes enforce customer scope, admin membership and private responses', async () => {
+  const customer = randomUUID();
+  const other = randomUUID();
+  await db.pool.query('INSERT INTO customers(id,telegram_user_id) VALUES($1,$3),($2,$4)', [
+    customer, other, customer, other,
+  ]);
+  await db.pool.query('INSERT INTO customer_wallets(customer_id) VALUES($1)', [customer]);
+  const topup = (await db.pool.query(
+    `INSERT INTO wallet_topups(customer_id,amount_vnd,status,idempotency_key,payos_order_code,description,expires_at,mode,reconciliation_reason)
+     VALUES($1,10000,'RECONCILIATION_REQUIRED','admin-fixture',2,'WT0123456789ABCDEF',now(),'TEST','TEST_MISMATCH') RETURNING id`,
+    [customer],
+  )).rows[0];
+  const app = createApi({
+    logger: pino({ level: 'silent' }),
+    payments: engine(),
+    databasePool: db.pool,
+    verifyCustomer: async ({ headers }) =>
+      headers.authorization === 'Bearer customer' ? { customerId: customer, subject: customer, email: null }
+        : headers.authorization === 'Bearer other' ? { customerId: other, subject: other, email: null } : null,
+    verifyAdmin: async ({ headers }) =>
+      headers.authorization === 'Bearer admin' ? { subject: 'test:admin', role: 'admin' }
+        : headers.authorization === 'Bearer readonly' ? { denied: 'FORBIDDEN' } : null,
+  });
+  const get = (url: string, role: string) => app.inject({ url, headers: { authorization: `Bearer ${role}` } });
+  try {
+    const own = await get(`/customer/wallet/topups/${topup.id}`, 'customer');
+    assert.equal(own.statusCode, 200);
+    assert.equal(own.headers['cache-control'], 'no-store, private');
+    assert.equal((await get(`/customer/wallet/topups/${topup.id}`, 'other')).statusCode, 404);
+    assert.equal((await get('/admin/wallet-accounts', 'readonly')).statusCode, 403);
+    assert.equal((await get('/admin/wallet-transactions', 'customer')).statusCode, 401);
+    const detail = await get(`/admin/wallet-accounts/${customer}`, 'admin');
+    assert.equal(detail.statusCode, 200);
+    assert.equal(detail.headers['cache-control'], 'no-store, private');
+    assert.equal(detail.json().data.availableBalanceVnd, 0);
+    assert.equal((await get(`/admin/wallet-accounts/${other}`, 'admin')).statusCode, 404);
+    const filtered = await get(`/admin/wallets?status=RECONCILIATION_REQUIRED&customerId=${customer}&from=2025-01-01T00:00:00Z`, 'admin');
+    assert.equal(filtered.statusCode, 200);
+    assert.equal(filtered.json().data.topups[0].reconciliationReason, 'TEST_MISMATCH');
+    assert.equal((await get('/admin/wallets?status=UNKNOWN', 'admin')).statusCode, 400);
+    assert.equal((await get('/admin/wallet-transactions?operationType=TOPUP_CREDIT', 'admin')).statusCode, 200);
+    const forbidden = await app.inject({
+      method: 'POST', url: `/admin/wallet/orders/${randomUUID()}/refund`,
+      headers: { authorization: 'Bearer admin' }, payload: { reason: 'test refund' },
+    });
+    assert.equal(forbidden.statusCode, 403);
+    assert.equal(forbidden.json().error.code, 'OWNER_REQUIRED');
+  } finally {
+    await app.close();
+    await db.pool.query('DELETE FROM wallet_topups WHERE id=$1', [topup.id]);
+    await db.pool.query('DELETE FROM customer_wallets WHERE customer_id=$1', [customer]);
+    await db.pool.query('DELETE FROM customers WHERE id=ANY($1::uuid[])', [[customer, other]]);
+  }
+});
 test('payment admin reads require inherited auth, accept bounded filters and expose only TEST/null-safe DTO', async () => {
   const e = engine(),
     app = createApi({

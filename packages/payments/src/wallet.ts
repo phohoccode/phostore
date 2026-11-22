@@ -77,21 +77,25 @@ export async function walletTransactions(
   const pool = poolOf(db);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100)
     throw new PaymentError('INVALID_LIMIT', 400);
-  const position = cursor?.split('/');
-  if (position && (
-    position.length !== 2 ||
-    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(position[0]!) ||
-    !Number.isFinite(Date.parse(position[0]!)) ||
-    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(position[1]!)
-  )) throw new PaymentError('INVALID_WALLET_CURSOR', 400);
+  const position = cursor === undefined ? null : /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}(?:\d{3})?Z)(?:\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}))?$/i.exec(cursor);
+  const cursorTime = position?.[1];
+  if (cursor !== undefined) {
+    const timestamp = new Date(cursorTime ?? '');
+    if (
+      !cursorTime ||
+      cursorTime.startsWith('0000-') ||
+      !Number.isFinite(timestamp.getTime()) ||
+      timestamp.toISOString().slice(0, 23) !== cursorTime.slice(0, 23)
+    ) throw new PaymentError('INVALID_WALLET_CURSOR', 400);
+  }
   const rows = (
     await pool.query(
       `SELECT id,direction,operation_type,amount_vnd,source_type,source_id,balance_after_vnd,created_at,
               to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time
        FROM wallet_ledger_entries WHERE customer_id=$1
-       AND ($2::timestamptz IS NULL OR (created_at,id) < ($2::timestamptz,$3::uuid))
+       AND ($2::timestamptz IS NULL OR created_at < $2 OR (created_at=$2 AND id < $3::uuid))
        ORDER BY created_at DESC,id DESC LIMIT $4`,
-      [customerId, position?.[0] ?? null, position?.[1] ?? null, limit + 1],
+      [customerId, cursorTime ?? null, position?.[2] ?? null, limit + 1],
     )
   ).rows;
   const items = rows.slice(0, limit).map(mapTransaction);
@@ -146,49 +150,55 @@ export async function walletPayments(db: WalletDb, customerId: string, limit = 2
 }
 
 export async function walletReconciliation(db: WalletDb) {
-  const pool = poolOf(db);
-  const balanceMismatch = await pool.query(
-    `SELECT count(*)::int AS count FROM customer_wallets w
-     WHERE w.available_balance_vnd <> COALESCE((
-       SELECT sum(CASE WHEN l.direction='CREDIT' THEN l.amount_vnd ELSE -l.amount_vnd END)
-       FROM wallet_ledger_entries l WHERE l.customer_id=w.customer_id
-     ),0)`,
-  );
-  const debitMismatch = await pool.query(
-    `SELECT count(*)::int AS count FROM wallet_ledger_entries l
-     LEFT JOIN orders o ON o.id=l.source_id
-     LEFT JOIN payments p ON p.order_id=o.id AND p.provider='WALLET' AND p.status='PAID'
-     WHERE l.operation_type='WALLET_PAYMENT' AND (
-       o.id IS NULL OR o.payment_provider<>'WALLET' OR o.payment_state<>'PAID' OR
-       l.customer_id<>o.customer_id OR l.amount_vnd<>o.total_snapshot_vnd OR
-       p.id IS NULL OR p.amount_vnd<>l.amount_vnd OR p.currency<>'VND'
-     )`,
-  );
-  const topupMismatch = await pool.query(
-    `SELECT count(*)::int AS count FROM wallet_topups t
-     WHERE t.status='PAID_CREDITED' AND NOT EXISTS(
-       SELECT 1 FROM wallet_ledger_entries l
-       WHERE l.source_type='WALLET_TOPUP' AND l.source_id=t.id AND l.operation_type='TOPUP_CREDIT'
-         AND l.customer_id=t.customer_id AND l.amount_vnd=t.amount_vnd
-     )`,
-  );
-  const refundMismatch = await pool.query(
-    `SELECT count(*)::int AS count FROM wallet_refunds r
-     LEFT JOIN wallet_ledger_entries original ON original.id=r.original_debit_id
-     LEFT JOIN wallet_ledger_entries refund ON refund.id=r.refund_ledger_id
-     WHERE original.id IS NULL OR refund.id IS NULL OR
-       original.operation_type<>'WALLET_PAYMENT' OR original.source_type<>'ORDER' OR
-       original.source_id<>r.order_id OR original.customer_id<>r.customer_id OR
-       original.amount_vnd<>r.amount_vnd OR refund.operation_type<>'WALLET_REFUND' OR
-       refund.source_type<>'WALLET_REFUND' OR refund.customer_id<>r.customer_id OR
-       refund.amount_vnd<>r.amount_vnd OR refund.direction<>'CREDIT'`,
-  );
+  const { rows: [row] } = await poolOf(db).query(`
+    WITH expected_debits AS (
+      SELECT o.id,o.customer_id,o.total_snapshot_vnd,p.amount_vnd AS payment_amount
+      FROM orders o LEFT JOIN payments p ON p.order_id=o.id AND p.provider='WALLET'
+        AND p.currency='VND' AND p.status='PAID'
+      WHERE o.payment_provider='WALLET' AND o.payment_state='PAID'
+    ), balances AS (
+      SELECT customer_id,sum(CASE WHEN direction='CREDIT' THEN amount_vnd ELSE -amount_vnd END) AS total
+      FROM wallet_ledger_entries GROUP BY customer_id
+    )
+    SELECT statement_timestamp() AS checked_at,
+      (SELECT count(*) FROM customer_wallets w LEFT JOIN balances b USING(customer_id)
+       WHERE w.available_balance_vnd <> COALESCE(b.total,0)) AS balance_mismatches,
+      (SELECT count(*) FROM expected_debits o
+       FULL JOIN (SELECT * FROM wallet_ledger_entries WHERE operation_type='WALLET_PAYMENT') l
+         ON l.source_id=o.id
+       WHERE o.id IS NULL OR l.id IS NULL OR l.customer_id IS DISTINCT FROM o.customer_id
+         OR l.amount_vnd IS DISTINCT FROM o.total_snapshot_vnd
+         OR l.amount_vnd IS DISTINCT FROM o.payment_amount) AS debit_mismatches,
+      (SELECT count(*) FROM (SELECT * FROM wallet_topups WHERE status='PAID_CREDITED') t
+       FULL JOIN (SELECT * FROM wallet_ledger_entries WHERE operation_type='TOPUP_CREDIT') l
+         ON l.source_id=t.id
+       WHERE t.id IS NULL OR l.id IS NULL OR l.customer_id<>t.customer_id OR l.amount_vnd<>t.amount_vnd
+         OR NOT EXISTS (SELECT 1 FROM payment_event_inbox e WHERE e.order_code=t.payos_order_code
+           AND e.reference=t.payos_reference AND e.link_id=t.payos_payment_link_id
+           AND e.mode=t.mode AND e.currency=t.currency AND e.amount=t.amount_vnd
+           AND e.result='PAID' AND (e.signature_verified OR e.signed_merchant_fingerprint=t.merchant_fingerprint)))
+       AS topup_mismatches,
+      (SELECT count(*) FROM wallet_refunds r
+       FULL JOIN (SELECT * FROM wallet_ledger_entries WHERE operation_type='WALLET_REFUND') l
+         ON l.source_id=r.id AND l.id=r.refund_ledger_id
+       LEFT JOIN wallet_ledger_entries d ON d.id=r.original_debit_id
+       LEFT JOIN orders o ON o.id=r.order_id
+       WHERE r.id IS NULL OR l.id IS NULL OR d.id IS NULL OR o.id IS NULL
+         OR d.operation_type<>'WALLET_PAYMENT' OR d.source_id<>r.order_id
+         OR r.customer_id<>d.customer_id OR r.customer_id<>l.customer_id
+         OR r.amount_vnd<>d.amount_vnd OR r.amount_vnd<>l.amount_vnd
+         OR o.refund_state<>'REFUNDED' OR o.purchase_state<>'PURCHASE_FAILED'
+         OR o.fulfillment_state<>'NOT_READY') AS refund_mismatches,
+      (SELECT count(*) FROM wallet_topups WHERE status='RECONCILIATION_REQUIRED'
+         OR (status='PAID_CREDITED' AND reconciliation_reason IS NOT NULL)) AS topups_requiring_review
+  `);
   return {
-    checkedAt: new Date().toISOString(),
-    balanceMismatchCount: Number(balanceMismatch.rows[0]?.count ?? 0),
-    debitMismatchCount: Number(debitMismatch.rows[0]?.count ?? 0),
-    topupMismatchCount: Number(topupMismatch.rows[0]?.count ?? 0),
-    refundMismatchCount: Number(refundMismatch.rows[0]?.count ?? 0),
+    checkedAt: row.checked_at.toISOString(),
+    balanceMismatchCount: Number(row.balance_mismatches),
+    debitMismatchCount: Number(row.debit_mismatches),
+    topupMismatchCount: Number(row.topup_mismatches),
+    refundMismatchCount: Number(row.refund_mismatches),
+    topupsRequiringReviewCount: Number(row.topups_requiring_review),
   };
 }
 
@@ -230,7 +240,7 @@ export async function createWalletTopup(
     !repo.options.walletTopupEnabled ||
     !repo.enabled ||
     !['LIVE', 'TEST'].includes(repo.mode()) ||
-    repo.channel() !== 'WEBSITE'
+    !repo.ownsWalletPayments()
   )
     throw new PaymentError('WALLET_DISABLED', 503);
   assertCustomer(customerId);
@@ -459,7 +469,7 @@ export async function processWalletTopup(c: PoolClient, repo: PaymentRepository,
 }
 
 export async function expireWalletTopups(repo: PaymentRepository) {
-  if (repo.channel() !== 'WEBSITE') return 0;
+  if (!repo.ownsWalletPayments()) return 0;
   const result = await repo.pool.query(
     `UPDATE wallet_topups SET status='EXPIRED',reconciliation_reason='LOCAL_EXPIRY'
      WHERE status IN ('CREATED','PENDING') AND expires_at<=now()`,
@@ -473,6 +483,7 @@ export async function refundWalletOrder(
   actorSubject: string,
   reason: string,
 ) {
+  if (!repo.ownsWalletPayments()) throw new PaymentError('WALLET_DISABLED', 503);
   if (!/^[0-9a-f-]{36}$/i.test(orderId) || reason.trim().length < 3)
     throw new PaymentError('INVALID_REFUND', 400);
   return repo.tx(async (c) => {
@@ -556,6 +567,11 @@ export async function refundWalletOrder(
         ],
       )
     ).rows[0];
+    await c.query(
+      `INSERT INTO audit_logs(action,aggregate_type,aggregate_id,actor_subject,metadata)
+       VALUES('WALLET_REFUND','order',$1,$2,$3::jsonb)`,
+      [orderId, actorSubject, JSON.stringify({ refundId, reason: reason.trim().slice(0, 500) })],
+    );
     await c.query(
       "UPDATE orders SET refund_state='REFUNDED',order_resolution_state='REFUNDED' WHERE id=$1",
       [orderId],

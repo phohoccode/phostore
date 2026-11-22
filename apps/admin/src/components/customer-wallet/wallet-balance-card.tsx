@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Wallet, RefreshCw, PlusCircle, ArrowUpRight } from 'lucide-react';
+import { Wallet, RefreshCw, PlusCircle } from 'lucide-react';
 import { formatVnd, type CustomerWalletBalance } from '@/lib/customer-wallet-client';
 
 interface WalletBalanceCardProps {
@@ -23,15 +23,20 @@ export function WalletBalanceCard({
 }: WalletBalanceCardProps) {
   if (isLoading && !balance) {
     return (
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs space-y-4 animate-pulse">
-        <div className="flex items-center justify-between">
-          <div className="h-4 w-32 rounded bg-slate-200" />
-          <div className="h-8 w-8 rounded-lg bg-slate-100" />
-        </div>
-        <div className="h-10 w-48 rounded-lg bg-slate-200" />
-        <div className="flex items-center justify-between pt-2">
-          <div className="h-4 w-36 rounded bg-slate-100" />
-          <div className="h-10 w-28 rounded-xl bg-slate-200" />
+      <div className="space-y-4 pb-6 border-b border-slate-200/80 animate-pulse font-sans">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="h-14 w-14 rounded-2xl bg-slate-200" />
+            <div className="space-y-2">
+              <div className="h-3.5 w-28 rounded bg-slate-200" />
+              <div className="h-9 w-44 rounded-lg bg-slate-200" />
+              <div className="h-3 w-32 rounded bg-slate-100" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="h-11 w-11 rounded-xl bg-slate-200" />
+            <div className="h-11 w-32 rounded-xl bg-slate-200" />
+          </div>
         </div>
       </div>
     );
@@ -46,28 +51,32 @@ export function WalletBalanceCard({
     : null;
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-7 shadow-2xs transition-all">
+    <div className="space-y-4 pb-6 border-b border-slate-200/80 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        {/* Balance Info */}
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold uppercase tracking-wider">
-            <Wallet className="h-4 w-4 text-brand-600" />
-            <span>Số dư ví PhoStore</span>
+        {/* Flat Balance Profile Header */}
+        <div className="flex items-center gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
+            <Wallet className="h-7 w-7" />
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 tabular-nums">
-              {formattedAmount}
+          <div className="space-y-0.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+              Số dư ví khả dụng
             </span>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+                {formattedAmount}
+              </span>
+            </div>
+            {updatedDate && (
+              <p className="text-[11px] text-slate-400">
+                Cập nhật lúc: <span className="tabular-nums font-medium text-slate-600">{updatedDate}</span>
+              </p>
+            )}
           </div>
-          {updatedDate && (
-            <p className="text-[11px] text-slate-500">
-              Cập nhật lúc: <span className="tabular-nums font-medium text-slate-600">{updatedDate}</span>
-            </p>
-          )}
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2.5 pt-2 sm:pt-0">
+        <div className="flex items-center gap-2.5 self-start sm:self-center">
           <button
             type="button"
             onClick={onRefresh}
@@ -84,7 +93,7 @@ export function WalletBalanceCard({
           <button
             type="button"
             onClick={onOpenTopup}
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-2xs hover:bg-brand-700 active:scale-95 transition"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-brand-500 hover:bg-brand-600 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-2xs active:scale-95 transition"
           >
             <PlusCircle className="h-4 w-4 shrink-0" />
             <span>Nạp thêm tiền</span>
@@ -93,12 +102,12 @@ export function WalletBalanceCard({
       </div>
 
       {error && (
-        <div className="mt-4 rounded-xl bg-rose-50 border border-rose-200/80 p-3 text-xs text-rose-700 flex items-center justify-between">
+        <div className="rounded-xl border-l-2 border-rose-500 bg-rose-50/60 p-3.5 text-xs text-rose-700 flex items-center justify-between">
           <span>{error}</span>
           <button
             type="button"
             onClick={onRefresh}
-            className="font-semibold underline ml-2 hover:text-rose-900"
+            className="font-bold underline ml-2 hover:text-rose-900"
           >
             Thử lại
           </button>

@@ -222,7 +222,7 @@ export default function AdminCustomerWalletsPage() {
     >
       <div className="space-y-6">
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div className="sm:flex grid grid-cols-2 flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
           <button
             type="button"
             onClick={() => setActiveTab('topups')}

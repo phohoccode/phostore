@@ -38,6 +38,8 @@ Request:
 
 Số tiền hợp lệ hiện là `10_000..10_000_000` VND. Response top-up `PENDING` chứa `checkoutUrl`, `qrPayload`, `payosOrderCode` và `expiresAt`. QR/redirect không phải bằng chứng cộng tiền.
 
+Request lặp với cùng `idempotencyKey` và số tiền trả về intent hiện tại. Tái sử dụng key với số tiền khác trả `CHECKOUT_CONFLICT` (`409`). Vượt năm intent mới trong một phút trả `WALLET_TOPUP_RATE_LIMITED` (`429`). Khi flag top-up tắt, tạo intent trả `WALLET_DISABLED` (`503`).
+
 ### `GET /customer/wallet/topups/:id`
 
 Chỉ đọc top-up thuộc customer hiện tại.
@@ -50,10 +52,21 @@ Danh sách đơn có `payment_provider='WALLET'`, không trả về dữ liệu 
 
 `POST /checkout` nhận thêm `paymentMethod` là `PAYOS_QR` hoặc `WALLET`. Khi bỏ trường này, hành vi cũ là `PAYOS_QR`. Backend luôn tính lại quote, discount, stock và total.
 
+```json
+{
+  "productId": "8ba5d700-97a6-4a62-90ec-f4c633b8dac8",
+  "quantity": 1,
+  "idempotencyKey": "wallet-checkout-20261122-01",
+  "paymentMethod": "WALLET"
+}
+```
+
+Checkout WALLET thành công trả `data.status = "PAID"`, `data.paymentMethod = "WALLET"` và mã đơn trong `data.publicCode`. Nếu dùng coupon, gửi `discountCode` cùng `quoteToken` từ `/checkout/quote`.
+
 Lỗi chính gồm `WALLET_DISABLED`, `INSUFFICIENT_BALANCE`, `QUOTE_CHANGED`, `PAYMENT_RECONCILIATION_REQUIRED`, `PAYMENT_ALREADY_COMPLETED` nếu route/domain hiện hành phát sinh.
 
 ## Admin routes
 
-Các route dưới `/admin` giữ RBAC hiện tại. `GET /admin/wallets`, `GET /admin/wallet-transactions`, `GET /admin/wallet-reconciliation` là read-only. `POST /admin/wallet/orders/:id/refund` yêu cầu role `owner`, body `{ "reason": "..." }`, và chỉ refund đơn WALLET đủ điều kiện fulfillment/purchase.
+Các route dưới `/admin` giữ RBAC hiện tại và là read-only trừ refund. `GET /admin/wallet-accounts?limit=25` và `GET /admin/wallet-accounts/:customerId` đọc số dư theo customer. `GET /admin/wallets` hỗ trợ `status`, `customerId`, `from`, `to`. `GET /admin/wallet-transactions` hỗ trợ `operationType`, `customerId`, `from`, `to`. `GET /admin/wallet-reconciliation` trả các bộ đếm mismatch. `POST /admin/wallet/orders/:id/refund` yêu cầu role `owner`, body `{ "reason": "..." }`, và chỉ refund đơn WALLET đủ điều kiện fulfillment/purchase.
 
 Không có endpoint set balance trực tiếp, P2P transfer, withdrawal hoặc top-up cho customer khác.

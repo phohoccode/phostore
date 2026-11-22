@@ -37,22 +37,6 @@ export async function ingestTrusted(
   if (!repo.enabled || repo.provider.mode !== repo.mode())
     throw new PaymentError('PAYMENT_PROCESSING_DISABLED', 503);
   if (
-    repo.mode() === 'LIVE' &&
-    fact.status === 'PAID' &&
-    (source !== 'WEBHOOK' || !signatureVerified)
-  ) {
-    const topup = (
-      await repo.pool.query('SELECT id FROM wallet_topups WHERE payos_order_code=$1', [
-        fact.orderCode,
-      ])
-    ).rows[0];
-    if (
-      !topup ||
-      (source === 'RECONCILE' && fact.signedMerchantFingerprint !== repo.provider.merchantFingerprint)
-    )
-      throw new PaymentError('VERIFIED_PAYMENT_WEBHOOK_REQUIRED', 422);
-  }
-  if (
     !Number.isSafeInteger(fact.orderCode) ||
     fact.orderCode <= 0 ||
     !Number.isSafeInteger(fact.amount) ||
@@ -69,11 +53,28 @@ export async function ingestTrusted(
     !['PAID', 'PENDING', 'EXPIRED', 'CANCELED', 'PAYMENT_REVIEW'].includes(fact.status)
   )
     throw new PaymentError('INVALID_PAYMENT_FACT');
+  const requiresWalletProof =
+    repo.mode() === 'LIVE' && fact.status === 'PAID' && !signatureVerified;
+  const ownsWalletPayments = repo.ownsWalletPayments();
+  if (!ownsWalletPayments || requiresWalletProof) {
+    const topup = await repo.pool.query('SELECT id FROM wallet_topups WHERE payos_order_code=$1', [
+      fact.orderCode,
+    ]);
+    if (topup.rowCount && !ownsWalletPayments)
+      throw new PaymentError('WALLET_EVENT_OWNER_REQUIRED', 503);
+    if (requiresWalletProof && (
+      !topup.rowCount || source !== 'RECONCILE' ||
+      fact.signedMerchantFingerprint !== repo.provider.merchantFingerprint
+    )) throw new PaymentError('VERIFIED_PAYMENT_WEBHOOK_REQUIRED', 422);
+  }
   // The provider event key is the replay identity. Keep it independent of
   // source (WEBHOOK vs RECONCILE) and payload formatting so a replay cannot
   // create a second capture or job.
   const eventKey = hash(fact.eventKey);
-  // Durable verified projection: no account numbers, descriptions, raw response or signature retained.
+  // Keep only our description tokens or a marker for mismatched provider text.
+  const description = fact.description == null ? null
+    : /^(?:[A-Za-z0-9]{1,32} )?(?:SS|WT)[A-F0-9]{16}$/.test(fact.description)
+      ? fact.description : 'UNRECOGNIZED';
   await repo.pool.query(
     `INSERT INTO payment_event_inbox(event_key,source,order_code,link_id,reference,amount,link_amount,currency,remote_status,mode,signature_verified,remote_description,remote_created_at,signed_merchant_fingerprint)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
@@ -91,11 +92,7 @@ export async function ingestTrusted(
       fact.status,
       repo.mode(),
       signatureVerified,
-      fact.description &&
-      (/^(?:[A-Za-z0-9]{1,32} )?SS[A-F0-9]{16}$/.test(fact.description) ||
-        /^(?:[A-Za-z0-9]{1,32} )?WT[A-F0-9]{16}$/.test(fact.description))
-        ? fact.description
-        : null,
+      description,
       fact.createdAt && Number.isFinite(Date.parse(fact.createdAt)) ? fact.createdAt : null,
       fact.signedMerchantFingerprint ?? null,
     ],
@@ -124,12 +121,14 @@ export async function drain(repo: PaymentRepository, limit = 100) {
     const processed = await repo.tx(async (c) => {
       const e = (
         await c.query(
-          'SELECT * FROM payment_event_inbox WHERE processed_at IS NULL AND mode=$1 ORDER BY received_at,id FOR UPDATE SKIP LOCKED LIMIT 1',
-          [repo.mode()],
+          `SELECT e.* FROM payment_event_inbox e WHERE e.processed_at IS NULL AND e.mode=$1
+             AND ($2::boolean OR NOT EXISTS (SELECT 1 FROM wallet_topups t WHERE t.payos_order_code=e.order_code))
+           ORDER BY e.received_at,e.id FOR UPDATE OF e SKIP LOCKED LIMIT 1`,
+          [repo.mode(), repo.ownsWalletPayments()],
         )
       ).rows[0];
       if (!e) return false;
-      if (await processWalletTopup(c, repo, e)) return true;
+      if (repo.ownsWalletPayments() && await processWalletTopup(c, repo, e)) return true;
       const r = (
         await c.query(`${select} WHERE i.order_code=$1 FOR UPDATE OF i,o,p`, [e.order_code])
       ).rows[0];
