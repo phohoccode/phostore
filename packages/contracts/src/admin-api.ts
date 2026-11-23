@@ -1,16 +1,13 @@
-import type { CatalogProductDto, CatalogSupplierId } from './catalog.js';
+import type { CatalogProductDto, CatalogScopeQuery } from './catalog.js';
 import type { PaymentStatus } from './payment.js';
 import type { FulfillmentStatus } from './fulfillment.js';
 
 /** Shared wire requests. Browser UI sentinels and projections belong to the browser provider. */
-export type CatalogProductQuery = {
+export type CatalogProductQuery = CatalogScopeQuery & {
   page?: number;
   limit?: number;
-  search?: string;
-  categoryId?: string;
   status?: CatalogProductDto['status'] | 'IN_STOCK' | 'UNPRICED' | 'ATTENTION';
   sort?: 'default' | 'price_desc' | 'price_asc' | 'profit_desc' | 'stock_desc';
-  supplierId?: CatalogSupplierId;
   ids?: string[];
 };
 

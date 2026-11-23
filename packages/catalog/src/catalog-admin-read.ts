@@ -6,6 +6,22 @@ import { catalogProductSelect } from './catalog-product-query.js';
 import { CatalogError } from './sync-types.js';
 import type { CatalogSupplierRegistry } from './catalog-supplier-registry.js';
 
+function categoryGroupKey(column: string): string {
+  return `lower(btrim(regexp_replace(${column},'[[:space:]]+',' ','g')))`;
+}
+
+function catalogScopeWhere(categoryGroupId: string | undefined): string {
+  const categoryFilter = categoryGroupId
+    ? `c.id IN (
+         SELECT member.id FROM categories member
+         JOIN categories selected ON ${categoryGroupKey('member.name')} = ${categoryGroupKey('selected.name')}
+         WHERE selected.id=$2::uuid
+       )`
+    : '($2::uuid IS NULL OR c.id=$2)';
+  return `WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%')
+    AND ${categoryFilter} AND ($3::text IS NULL OR source.supplier_id=$3)`;
+}
+
 function catalogStatsQuery(where: string): string {
   return `WITH bounded AS MATERIALIZED (
     SELECT sale_price_vnd,cost_price_vnd,reviewed_cost_price_vnd,margin_floor_bps,
@@ -82,7 +98,8 @@ export class CatalogAdminRead {
       return { items, page: 1, limit: items.length, total: items.length };
     }
     // Fetch bounded catalog rows for exact derived-status filtering; SQL still restricts search/category.
-    const where = `WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3)`;
+    const where = catalogScopeWhere(q.categoryGroupId);
+    const scope = [q.search, q.categoryGroupId ?? q.categoryId ?? null, q.supplierId ?? null];
     const paged = q.status === undefined && q.sort === 'default';
     const rows = await this.pool.query(
       paged
@@ -100,8 +117,8 @@ export class CatalogAdminRead {
            ) product ON true ORDER BY product.sort_order,product.id`
         : `${catalogProductSelect} ${where} ORDER BY s.sort_order,s.id LIMIT 10001`,
       paged
-        ? [q.search, q.categoryId ?? null, q.supplierId ?? null, q.limit, (q.page - 1) * q.limit]
-        : [q.search, q.categoryId ?? null, q.supplierId ?? null],
+        ? [...scope, q.limit, (q.page - 1) * q.limit]
+        : scope,
     );
     if (paged) {
       const total = Number(rows.rows[0]?.total_count ?? 0);
@@ -153,12 +170,12 @@ export class CatalogAdminRead {
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
     const q = parsed.data;
     if (q.supplierId) await this.suppliers.requireKnownSupplier(q.supplierId);
-    const where = `WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%') AND ($2::uuid IS NULL OR c.id=$2) AND ($3::text IS NULL OR source.supplier_id=$3)`;
+    const where = catalogScopeWhere(q.categoryGroupId);
     const evaluatedAt = new Date();
     const row = (
       await this.pool.query(catalogStatsQuery(where), [
         q.search,
-        q.categoryId ?? null,
+        q.categoryGroupId ?? q.categoryId ?? null,
         q.supplierId ?? null,
         this.policy.minMarginBps,
         evaluatedAt.toISOString(),
@@ -188,7 +205,8 @@ export class CatalogAdminRead {
     if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
     if (parsed.data.supplierId) await this.suppliers.requireKnownSupplier(parsed.data.supplierId);
     const r = await this.pool.query(
-      `SELECT c.id,c.name,c.active,c.fetched_at,count(s.id)::integer AS product_count
+      `SELECT c.id,c.name,c.active,c.fetched_at,count(s.id)::integer AS product_count,
+        ${categoryGroupKey('c.name')} AS group_key
       FROM categories c
       LEFT JOIN catalog_supplier_projection source ON source.category_id=c.id
       LEFT JOIN store_products s ON COALESCE(s.supplier_product_id,s.supplier_offer_id)=source.id
@@ -200,6 +218,7 @@ export class CatalogAdminRead {
     return r.rows.map((c) => ({
       id: c.id,
       name: c.name,
+      groupKey: c.group_key,
       active: c.active,
       productCount: c.product_count,
       lastSyncedAt: c.fetched_at ? iso(c.fetched_at) : null,

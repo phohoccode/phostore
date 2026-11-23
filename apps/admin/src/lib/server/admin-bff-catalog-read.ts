@@ -9,8 +9,10 @@ export async function dispatchCatalogRead(input: AdminBffContext): Promise<NextR
   if (path[0] !== 'catalog' && key !== 'supplier/wallet') return null;
   const catalogQueryKeys: Record<string, string[]> = {
     'catalog/suppliers': [],
-    'catalog/products': ['page', 'limit', 'search', 'categoryId', 'status', 'sort', 'supplierId'],
-    'catalog/products/stats': ['supplierId', 'search', 'categoryId'],
+    'catalog/products': [
+      'page', 'limit', 'search', 'categoryId', 'categoryGroupId', 'status', 'sort', 'supplierId',
+    ],
+    'catalog/products/stats': ['supplierId', 'search', 'categoryId', 'categoryGroupId'],
     'catalog/categories': ['supplierId'],
     'catalog/offers': ['supplierId', 'search', 'imported', 'page', 'limit'],
   };
@@ -79,6 +81,7 @@ export async function dispatchCatalogRead(input: AdminBffContext): Promise<NextR
       limit,
       search,
       categoryId,
+      categoryGroupId: searchParams.get('categoryGroupId') || undefined,
       status,
       sort,
       supplierId,
@@ -93,6 +96,7 @@ export async function dispatchCatalogRead(input: AdminBffContext): Promise<NextR
       supplierId,
       search: searchParams.get('search') || undefined,
       categoryId: searchParams.get('categoryId') || undefined,
+      categoryGroupId: searchParams.get('categoryGroupId') || undefined,
     });
     return successResponse(data, requestId);
   }

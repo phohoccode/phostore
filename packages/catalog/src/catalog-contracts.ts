@@ -15,32 +15,33 @@ export const productPatchSchema = z
   })
   .strict()
   .refine((p) => Object.keys(p).length > 1);
-export const listQuerySchema = z
-  .object({
+export const supplierFilterSchema = z
+  .object({ supplierId: z.string().regex(SUPPLIER_ID_PATTERN).optional() })
+  .strict();
+const catalogScopeFields = supplierFilterSchema.extend({
+  search: z.string().max(200).default(''),
+  categoryId: z.string().uuid().optional(),
+  categoryGroupId: z.string().uuid().optional(),
+});
+const hasSingleCategoryFilter = (q: z.infer<typeof catalogScopeFields>) =>
+  !q.categoryId || !q.categoryGroupId;
+export const listQuerySchema = catalogScopeFields
+  .extend({
     page: z.coerce.number().int().min(1).max(100000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(25),
-    search: z.string().max(200).default(''),
-    categoryId: z.string().uuid().optional(),
     status: z
       .enum(['ACTIVE', 'DISABLED', 'IN_STOCK', 'OUT_OF_STOCK', 'UNKNOWN', 'UNPRICED', 'ATTENTION'])
       .optional(),
     sort: z
       .enum(['default', 'price_desc', 'price_asc', 'profit_desc', 'stock_desc'])
       .default('default'),
-    supplierId: z.string().regex(SUPPLIER_ID_PATTERN).optional(),
     ids: z.preprocess(
       (value) => (typeof value === 'string' ? value.split(',').filter(Boolean) : value),
       z.array(z.string().uuid()).max(50).optional(),
     ),
   })
-  .strict();
-export const supplierFilterSchema = z
-  .object({ supplierId: z.string().regex(SUPPLIER_ID_PATTERN).optional() })
-  .strict();
-export const catalogScopeSchema = supplierFilterSchema.extend({
-  search: z.string().max(200).default(''),
-  categoryId: z.string().uuid().optional(),
-});
+  .refine(hasSingleCategoryFilter);
+export const catalogScopeSchema = catalogScopeFields.refine(hasSingleCategoryFilter);
 export const publicCatalogListQuerySchema = z
   .object({
     q: z.string().trim().max(100).default(''),

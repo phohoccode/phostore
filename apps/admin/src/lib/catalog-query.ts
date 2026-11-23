@@ -34,7 +34,7 @@ export function parseCatalogQuery(query: string): CatalogQueryState {
   return {
     supplier: supplier === 'sumistore' || supplier === 'canboso' || supplier === 'vuavia' ? supplier : 'ALL',
     search: (p.get('search') ?? '').slice(0, 200),
-    category: supplier === 'canboso' ? 'ALL' : p.get('category') || 'ALL',
+    category: p.get('category') || 'ALL',
     status: ['ACTIVE', 'DISABLED', 'IN_STOCK', 'OUT_OF_STOCK', 'UNPRICED', 'ATTENTION'].includes(
       status,
     )

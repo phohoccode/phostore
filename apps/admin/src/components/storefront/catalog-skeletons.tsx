@@ -340,15 +340,15 @@ export function HomePageSkeleton() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
           {/* Category Quick Tabs with static prefix and pulsing pills */}
           <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
               <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] mr-1 hidden sm:inline">
                 Danh mục:
               </span>
-              <span className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white shadow-2xs whitespace-nowrap">
+              <span className="control-compact catalog-category-chip" data-active="true">
                 Tất cả danh mục
               </span>
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-7 w-24 rounded-lg bg-slate-200 animate-pulse shrink-0" />
+                <div key={i} className="control-compact w-24 bg-slate-200 animate-pulse shrink-0" />
               ))}
             </div>
           </div>

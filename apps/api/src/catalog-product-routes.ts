@@ -42,7 +42,11 @@ export function registerCatalogProductRoutes(app: FastifyInstance, api: CatalogA
       if (!parsed.success) throw new CatalogError('INVALID_QUERY', 400);
       const load = () => api.repository.stats(parsed.data);
       const role = request.adminIdentity?.role;
-      return role && !parsed.data.supplierId && !parsed.data.search && !parsed.data.categoryId
+      return role &&
+        !parsed.data.supplierId &&
+        !parsed.data.search &&
+        !parsed.data.categoryId &&
+        !parsed.data.categoryGroupId
         ? catalogCache(api, 'catalog-admin', ['product-stats', role], 15, statsCache, load)
         : load();
     })(),

@@ -108,13 +108,14 @@ export default async function CustomerHomePage() {
             {/* Category Quick Tabs */}
             {categories.length > 0 && (
               <div className="flex items-center justify-between border-b border-slate-200 pb-4">
-                <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
                   <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] mr-1 hidden sm:inline">
                     Danh mục:
                   </span>
                   <Link
                     href="/products"
-                    className="control bg-slate-900 px-3 font-semibold text-white shadow-2xs whitespace-nowrap justify-center"
+                    className="control-compact catalog-category-chip"
+                    data-active="true"
                   >
                     Tất cả danh mục
                   </Link>
@@ -122,7 +123,7 @@ export default async function CustomerHomePage() {
                     <Link
                       key={cat.id || cat.slug}
                       href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                      className="control bg-white border border-slate-200 px-3 font-semibold text-slate-600 hover:border-brand-300 hover:text-brand-700 transition whitespace-nowrap shadow-2xs justify-center"
+                      className="control-compact catalog-category-chip"
                     >
                       {cat.name}
                     </Link>

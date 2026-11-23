@@ -95,6 +95,18 @@
     padding-block: 0.25rem;
   }
 
+  .catalog-category-chip {
+    @apply justify-center whitespace-nowrap px-3 font-semibold transition;
+  }
+
+  .catalog-category-chip[data-active="true"] {
+    @apply bg-brand-500 text-white;
+  }
+
+  .catalog-category-chip:not([data-active="true"]) {
+    @apply bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900;
+  }
+
   .control,
   .control-icon,
   .control-segment-start,

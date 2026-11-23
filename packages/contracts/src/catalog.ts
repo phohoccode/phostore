@@ -85,6 +85,7 @@ export type CatalogScopeQuery = {
   supplierId?: CatalogSupplierId;
   search?: string;
   categoryId?: string;
+  categoryGroupId?: string;
 };
 export type CatalogOfferQuery = {
   supplierId?: CatalogSupplierId;
@@ -146,6 +147,7 @@ export type CatalogWalletDto = {
 export type CatalogCategoryDto = {
   id: string;
   name: string;
+  groupKey?: string;
   active: boolean;
   productCount: number;
   lastSyncedAt: string | null;

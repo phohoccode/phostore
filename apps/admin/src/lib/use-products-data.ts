@@ -81,7 +81,7 @@ export function useProductsData(options: ProductsDataOptions) {
           {
             supplierId: supplierFilter === 'ALL' ? undefined : supplierFilter,
             search: debouncedSearch.trim() || undefined,
-            categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
+            categoryGroupId: selectedCategory === 'ALL' ? undefined : selectedCategory,
           },
           { signal },
         );
@@ -138,7 +138,7 @@ export function useProductsData(options: ProductsDataOptions) {
             page,
             limit,
             search: debouncedSearch.trim() || undefined,
-            categoryId: selectedCategory === 'ALL' ? undefined : selectedCategory,
+            categoryGroupId: selectedCategory === 'ALL' ? undefined : selectedCategory,
             status: statusFilter === 'ALL' ? undefined : statusFilter,
             sort: sortField,
             supplierId: supplierFilter === 'ALL' ? undefined : supplierFilter,

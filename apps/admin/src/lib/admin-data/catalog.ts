@@ -94,6 +94,7 @@ export function createCatalogDataProvider(client: AdminQueryClient): CatalogData
       if (query?.limit) sp.set('limit', String(query.limit));
       if (query?.search) sp.set('search', query.search);
       if (query?.categoryId) sp.set('categoryId', query.categoryId);
+      if (query?.categoryGroupId) sp.set('categoryGroupId', query.categoryGroupId);
       if (query?.status && query.status !== 'ALL') sp.set('status', query.status);
       if (query?.sort && query.sort !== 'default') sp.set('sort', query.sort);
       if (query?.supplierId) sp.set('supplierId', query.supplierId);
@@ -108,7 +109,7 @@ export function createCatalogDataProvider(client: AdminQueryClient): CatalogData
       const query = queryOrOptions as CatalogScopeQuery | undefined;
       const requestOptions = options ?? (queryOrOptions as RequestOptions | undefined);
       const sp = new URLSearchParams();
-      for (const key of ['supplierId', 'search', 'categoryId'] as const)
+      for (const key of ['supplierId', 'search', 'categoryId', 'categoryGroupId'] as const)
         if (query?.[key] !== undefined) sp.set(key, String(query[key]));
       const suffix = sp.toString() ? `?${sp}` : '';
       return client.request<CatalogProductStatsDto>(`catalog/products/stats${suffix}`, {

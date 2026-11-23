@@ -148,11 +148,9 @@ export function CatalogFilters({
             <button
               type="button"
               onClick={() => onSelectCategory(undefined)}
-              className={`control-compact px-3 font-semibold whitespace-nowrap transition justify-center ${
-                !selectedCategory
-                  ? 'bg-brand-500 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-              }`}
+              className="control-compact catalog-category-chip"
+              data-active={!selectedCategory}
+              aria-pressed={!selectedCategory}
             >
               Tất cả
             </button>
@@ -163,11 +161,9 @@ export function CatalogFilters({
                   key={cat.id || cat.slug}
                   type="button"
                   onClick={() => onSelectCategory(active ? undefined : cat.slug)}
-                  className={`control-compact px-3 font-semibold whitespace-nowrap transition justify-center ${
-                    active
-                      ? 'bg-brand-500 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-                  }`}
+                  className="control-compact catalog-category-chip"
+                  data-active={active}
+                  aria-pressed={active}
                 >
                   {cat.name}
                   {cat.productCount !== undefined && (

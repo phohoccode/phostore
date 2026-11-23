@@ -26,6 +26,20 @@ export function ProductFilters(props: ProductFiltersProps) {
     onSortChange,
     onStatusChange,
   } = props;
+  const categoryGroups = new Map<string, { id: string; name: string; productCount: number }>();
+  let selectedGroup = selectedCategory;
+  for (const category of categoriesList) {
+    const key = category.groupKey ?? category.name;
+    const group = categoryGroups.get(key) ?? {
+      id: category.id,
+      name: category.name.trim(),
+      productCount: 0,
+    };
+    group.productCount += category.productCount;
+    categoryGroups.set(key, group);
+    if (category.id === selectedCategory) selectedGroup = group.id;
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -59,17 +73,17 @@ export function ProductFilters(props: ProductFiltersProps) {
           </span>
           <select
             aria-label="Danh mục"
-            value={selectedCategory}
-            disabled={categoriesList.length === 0}
+            value={selectedGroup}
+            disabled={categoryGroups.size === 0}
             onChange={(e) => onCategoryChange(e.target.value)}
             className="form-field min-w-0 flex-1 sm:flex-none max-w-full bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 px-3 text-xs text-slate-700 dark:text-slate-200 font-medium cursor-pointer shadow-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <option value="ALL">
-              {categoriesList.length === 0
+              {categoryGroups.size === 0
                 ? 'Tất cả danh mục'
-                : `Tất cả danh mục (${categoriesList.length})`}
+                : `Tất cả danh mục (${categoryGroups.size})`}
             </option>
-            {categoriesList.map((c) => (
+            {Array.from(categoryGroups.values(), (c) => (
               <option key={c.id} value={c.id}>
                 {c.name} ({c.productCount})
               </option>

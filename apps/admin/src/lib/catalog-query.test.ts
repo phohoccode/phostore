@@ -3,22 +3,19 @@ import test from 'node:test';
 import { parseCatalogQuery, serializeCatalogQuery } from './catalog-query';
 
 test('catalog query round-trips supported filters and pagination', () => {
-  const state = parseCatalogQuery(
-    '?supplier=canboso&search=slot&category=ignored&status=UNPRICED&sort=price_desc&page=3&limit=50',
-  );
+  const category = '53c12657-8c82-4ef9-93b4-d5b4bdf9fc23';
+  const query = `supplier=canboso&search=slot&category=${category}&status=UNPRICED&sort=price_desc&page=3&limit=50`;
+  const state = parseCatalogQuery(query);
   assert.deepEqual(state, {
     supplier: 'canboso',
     search: 'slot',
-    category: 'ALL',
+    category,
     status: 'UNPRICED',
     sort: 'price_desc',
     page: 3,
     limit: 50,
   });
-  assert.equal(
-    serializeCatalogQuery(state),
-    'supplier=canboso&search=slot&status=UNPRICED&sort=price_desc&page=3&limit=50',
-  );
+  assert.equal(serializeCatalogQuery(state), query);
 });
 
 test('catalog query rejects invalid values and keeps supplier changes category-safe', () => {
