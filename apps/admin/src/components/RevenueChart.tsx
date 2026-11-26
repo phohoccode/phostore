@@ -40,8 +40,8 @@ export function RevenueChart({ data }: RevenueChartProps) {
 
   if (isAllZero) {
     return (
-      <div className="h-60 sm:h-64 w-full flex flex-col items-center justify-center text-center p-6 text-slate-400 dark:text-slate-500">
-        <TrendingUp className="w-8 h-8 stroke-1 text-slate-300 dark:text-slate-600 mb-2" />
+      <div className="min-h-[200px] h-[200px] w-full flex flex-col items-center justify-center text-center px-4 py-4 text-slate-400 dark:text-slate-500">
+        <TrendingUp className="w-7 h-7 stroke-1 text-slate-300 dark:text-slate-600 mb-1.5 shrink-0" />
         <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
           Chưa có phát sinh doanh thu trong khung giờ này
         </p>
@@ -53,7 +53,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
   }
 
   return (
-    <div className="h-60 sm:h-64 w-full pt-4">
+    <div className="min-h-[200px] h-[200px] w-full pt-3">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={data}
@@ -106,7 +106,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
               if (active && payload && payload.length) {
                 const pData = payload[0].payload as ChartDataPoint;
                 return (
-                  <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-none p-3 text-xs space-y-1.5 font-sans">
+                  <div className="bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-none p-3 text-xs space-y-1.5 font-sans shadow-none">
                     <p className="font-semibold text-slate-700 dark:text-slate-200">
                       Khung giờ: <span className="tabular-nums">{pData.time}</span>
                     </p>

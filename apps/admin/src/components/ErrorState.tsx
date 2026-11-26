@@ -20,7 +20,7 @@ export function ErrorState({
 }: ErrorStateProps) {
   const displayMessage = message || description || 'Không tải được dữ liệu.';
   return (
-    <div className="flex items-center justify-center w-full">
+    <div className="flex items-center justify-center w-full min-h-[50dvh]">
       <div
         className={`rounded-none border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/30 p-8 text-center flex flex-col items-center justify-center ${className}`}
       >

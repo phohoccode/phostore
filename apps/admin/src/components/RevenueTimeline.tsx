@@ -55,24 +55,24 @@ export function RevenueTimeline({
   }, [provider, handleAuthError, range, channel, retry]);
 
   return (
-    <section className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-4 sm:p-5 flex flex-col justify-between">
+    <section className="rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none p-4 sm:p-5 flex flex-col justify-between">
       <div className="space-y-3">
         {/* Header & Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#E2E8F0] dark:border-slate-800">
           <div>
-            <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Doanh thu & Lợi nhuận
             </h3>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Biểu đồ trực quan theo khung thời gian và kênh bán
             </p>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             <select
               aria-label="Kênh doanh thu"
               value={channel}
               onChange={(event) => setChannel(event.target.value as typeof channel)}
-              className="form-field-compact border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium cursor-pointer"
+              className="inline-flex items-center h-8 rounded-none border border-[#E2E8F0] dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium leading-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
             >
               <option value="ALL">Tất cả kênh</option>
               <option value="TELEGRAM_QR">Telegram QR</option>
@@ -84,7 +84,7 @@ export function RevenueTimeline({
               aria-label="Khoảng thời gian doanh thu"
               value={range}
               onChange={(event) => setRange(event.target.value as OverviewTimelineRange)}
-              className="form-field-compact border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium cursor-pointer"
+              className="inline-flex items-center h-8 rounded-none border border-[#E2E8F0] dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium leading-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
             >
               <option value="today">Hôm nay</option>
               <option value="last7days">7 ngày qua</option>
@@ -93,26 +93,26 @@ export function RevenueTimeline({
           </div>
         </div>
 
-        {/* Compact Financial Stats Strip */}
+        {/* 3-Column Financial Stats Strip */}
         {(totalRevenue !== undefined || totalCost !== undefined || totalProfit !== undefined) && (
-          <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-slate-100 dark:border-slate-800 text-xs">
-            <div className="min-w-0">
+          <div className="grid grid-cols-3 divide-x divide-[#E2E8F0] dark:divide-slate-800 py-2.5 border-b border-[#E2E8F0] dark:border-slate-800 text-xs">
+            <div className="min-w-0 pr-3">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                 Tổng thu khách
               </span>
-              <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate block">
+              <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate block mt-0.5">
                 {formatCurrencyVnd(totalRevenue)}
               </span>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 px-3">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                 Giá vốn ước tính
               </span>
-              <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate block">
+              <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate block mt-0.5">
                 {formatCurrencyVnd(totalCost, 'Chưa rõ')}
               </span>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 pl-3">
               <div className="flex items-center gap-1">
                 <span className="text-[11px] text-emerald-800 dark:text-emerald-400 block truncate">
                   Lãi gộp
@@ -126,7 +126,7 @@ export function RevenueTimeline({
                     </span>
                   )}
               </div>
-              <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums truncate block">
+              <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums truncate block mt-0.5">
                 {formatCurrencyVnd(totalProfit, 'Chưa rõ')}
               </span>
             </div>

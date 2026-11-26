@@ -13,15 +13,14 @@ import {
   CheckCircle2,
   AlertTriangle,
   Settings,
+  PackageX,
+  ShoppingBag,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
-import { PageHeader } from '@/components/PageHeader';
-import { KpiCard } from '@/components/KpiCard';
 import { RevenueTimeline } from '@/components/RevenueTimeline';
 import { OrdersTable } from '@/components/OrdersTable';
 import { ActionBadge, StatusBadge } from '@/components/StatusBadge';
 import { DashboardLoadingSkeleton, OrdersTableSkeleton } from '@/components/LoadingSkeleton';
-import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
 import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
@@ -250,183 +249,193 @@ export default function DashboardOverviewPage() {
   const hasSystemWarning =
     !hasSystemError && (overview?.botHealth === 'DEGRADED' || paymentMode === 'TEST');
 
+  const activeWallets = supplierWallets.filter((w) => w.configured);
+  const lowBalanceWallets = activeWallets.filter(
+    (w) => w.threshold?.isBelowThreshold || w.isPrimaryZero,
+  );
+  const errorWallets = activeWallets.filter((w) => w.statusTone === 'danger');
+
+  const walletAlertSummary =
+    lowBalanceWallets.length > 0 && errorWallets.length > 0
+      ? `${lowBalanceWallets.length} ví sắp hết tiền, ${errorWallets.length} ví lỗi kết nối`
+      : lowBalanceWallets.length > 0
+        ? `${lowBalanceWallets.length} ví sắp hết tiền (${lowBalanceWallets.map((w) => w.supplierName).join(', ')})`
+        : errorWallets.length > 0
+          ? `${errorWallets.length} ví lỗi kết nối (${errorWallets.map((w) => w.supplierName).join(', ')})`
+          : null;
+
   return (
     <AdminShell title="Tổng quan" isLoading={isLoading && !overview}>
-      <div className="space-y-6">
-        {/* Unified Page Header with Header Integrated Status */}
-        <PageHeader
-          title="Tổng quan hoạt động"
-          subtitle={
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-              <span>Số liệu hôm nay theo giờ Việt Nam</span>
-              <span className="hidden sm:inline text-slate-300 dark:text-slate-700">·</span>
+      <div className="space-y-5">
+        {/* Flat Header */}
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              Tổng quan hoạt động
+            </h1>
 
-              {/* Integrated System Status */}
-              <div className="relative inline-flex items-center" ref={statusRef}>
-                {isLoading && !overview ? (
-                  <span className="inline-flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
-                    <span className="w-1.5 h-1.5 rounded-none bg-slate-300 dark:bg-slate-600 animate-pulse" />
-                    <span>Đang kiểm tra trạng thái</span>
+            {/* Integrated System Status Pill (h-6 rounded-none) */}
+            <div className="relative inline-flex items-center" ref={statusRef}>
+              {isLoading && !overview ? (
+                <span className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-none bg-slate-100 dark:bg-slate-800 text-xs font-medium text-slate-500 dark:text-slate-400 leading-none">
+                  <span className="w-1.5 h-1.5 rounded-none bg-slate-400 animate-pulse shrink-0" />
+                  <span>Đang kiểm tra</span>
+                </span>
+              ) : isSystemHealthy ? (
+                <button
+                  type="button"
+                  onClick={() => setStatusDetailsOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-none bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 text-xs font-medium text-emerald-700 dark:text-emerald-300 leading-none hover:bg-emerald-100/70 dark:hover:bg-emerald-900/50 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                  aria-expanded={statusDetailsOpen}
+                  aria-haspopup="dialog"
+                  title="Hệ thống ổn định. Nhấn để xem chi tiết các dịch vụ"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span>Hệ thống ổn định</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStatusDetailsOpen((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 h-6 px-2.5 rounded-none border text-xs font-medium leading-none transition-colors cursor-pointer focus:outline-none focus:ring-2 ${
+                    hasSystemError
+                      ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 hover:bg-rose-100/70 focus:ring-rose-500/40'
+                      : hasSystemWarning
+                        ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 hover:bg-amber-100/70 focus:ring-amber-500/40'
+                        : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 focus:ring-slate-400/40'
+                  }`}
+                  aria-expanded={statusDetailsOpen}
+                  aria-haspopup="dialog"
+                  title="Nhấn để xem chi tiết dịch vụ vận hành"
+                >
+                  {hasSystemError ? (
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
+                  ) : hasSystemWarning ? (
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  )}
+                  <span>
+                    {hasSystemError
+                      ? 'Gián đoạn vận hành'
+                      : hasSystemWarning
+                        ? 'Có cảnh báo vận hành'
+                        : 'Chưa xác minh dịch vụ'}
                   </span>
-                ) : isSystemHealthy ? (
-                  <button
-                    type="button"
-                    onClick={() => setStatusDetailsOpen((prev) => !prev)}
-                    className="control-compact inline-flex items-center gap-1 px-1.5 -mx-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group text-left focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    aria-expanded={statusDetailsOpen}
-                    aria-haspopup="dialog"
-                    title="Hệ thống ổn định. Nhấn để xem chi tiết các dịch vụ"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                      Hệ thống ổn định
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 transition-transform ${statusDetailsOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+              )}
+
+              {/* Dropdown / Popover for service details */}
+              {statusDetailsOpen && overview && (
+                <div
+                  role="dialog"
+                  aria-label="Chi tiết trạng thái vận hành"
+                  className="absolute left-0 top-full mt-2 w-72 rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none p-3.5 z-30 space-y-2.5 text-xs font-normal text-slate-700 dark:text-slate-200"
+                >
+                  <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0] dark:border-slate-800">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      Chi tiết dịch vụ
                     </span>
-                  </button>
-                ) : (
-                  <div className="inline-flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setStatusDetailsOpen((prev) => !prev)}
-                      className={`control-compact inline-flex items-center gap-1 px-1.5 -mx-1.5 transition-colors cursor-pointer text-left focus:outline-none focus:ring-1 ${
-                        hasSystemError
-                          ? 'hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 focus:ring-rose-500'
-                          : hasSystemWarning
-                            ? 'hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-400 focus:ring-amber-500'
-                            : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 focus:ring-slate-400'
-                      }`}
-                      aria-expanded={statusDetailsOpen}
-                      aria-haspopup="dialog"
-                      title="Nhấn để xem chi tiết dịch vụ vận hành"
+                    <Link
+                      href="/admin/settings"
+                      onClick={() => setStatusDetailsOpen(false)}
+                      className="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 inline-flex items-center gap-0.5 transition-colors"
                     >
-                      {hasSystemError ? (
-                        <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-                      ) : hasSystemWarning ? (
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                      ) : (
-                        <AlertCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      )}
-                      <span className="font-medium underline decoration-dotted underline-offset-2">
-                        {hasSystemError
-                          ? 'Gián đoạn vận hành'
-                          : hasSystemWarning
-                            ? 'Có cảnh báo vận hành'
-                            : 'Chưa xác minh dịch vụ'}
-                      </span>
-                      <ChevronDown
-                        className={`w-3 h-3 transition-transform ${statusDetailsOpen ? 'rotate-180' : ''}`}
-                      />
-                    </button>
+                      <span>Cài đặt vận hành</span>
+                      <ChevronRight className="w-3 h-3 shrink-0" />
+                    </Link>
                   </div>
-                )}
 
-                {/* Dropdown / Popover for service details */}
-                {statusDetailsOpen && overview && (
-                  <div
-                    role="dialog"
-                    aria-label="Chi tiết trạng thái vận hành"
-                    className="absolute left-0 top-full mt-2 w-72 rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 z-30 space-y-2.5 text-xs font-normal text-slate-700 dark:text-slate-200"
-                  >
-                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
-                      <span className="font-semibold text-slate-900 dark:text-slate-100">
-                        Chi tiết dịch vụ
+                  <div className="space-y-2">
+                    {/* Service 1: Background Worker */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-600 dark:text-slate-400">
+                        Tiến trình nền (Worker):
                       </span>
-                      <Link
-                        href="/admin/settings"
-                        onClick={() => setStatusDetailsOpen(false)}
-                        className="text-[11px] font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 inline-flex items-center gap-0.5 transition-colors"
-                      >
-                        <span>Cài đặt vận hành</span>
-                        <ChevronRight className="w-3 h-3" />
-                      </Link>
-                    </div>
-
-                    <div className="space-y-2">
-                      {/* Service 1: Background Worker */}
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600 dark:text-slate-400">
-                          Tiến trình nền (Worker):
-                        </span>
-                        <StatusBadge
-                          tone={
-                            overview.botHealth === 'ONLINE'
-                              ? 'success'
-                              : overview.botHealth === 'DEGRADED'
-                                ? 'warning'
-                                : overview.botHealth === 'OFFLINE'
-                                  ? 'danger'
-                                  : 'neutral'
-                          }
-                          className="text-[10px]"
-                        >
-                          {overview.botHealth === 'ONLINE'
-                            ? 'Đang chạy'
+                      <StatusBadge
+                        tone={
+                          overview.botHealth === 'ONLINE'
+                            ? 'success'
                             : overview.botHealth === 'DEGRADED'
-                              ? 'Có cảnh báo'
+                              ? 'warning'
                               : overview.botHealth === 'OFFLINE'
-                                ? 'Đã dừng'
-                                : 'Chưa rõ'}
-                        </StatusBadge>
-                      </div>
+                                ? 'danger'
+                                : 'neutral'
+                        }
+                      >
+                        {overview.botHealth === 'ONLINE'
+                          ? 'Đang chạy'
+                          : overview.botHealth === 'DEGRADED'
+                            ? 'Có cảnh báo'
+                            : overview.botHealth === 'OFFLINE'
+                              ? 'Đã dừng'
+                              : 'Chưa rõ'}
+                      </StatusBadge>
+                    </div>
 
-                      {/* Service 2: QR Payment */}
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-600 dark:text-slate-400">
-                          Cổng thanh toán QR:
-                        </span>
-                        <StatusBadge
-                          tone={
-                            paymentMode === 'LIVE'
-                              ? 'success'
-                              : paymentMode === 'TEST'
-                                ? 'warning'
-                                : paymentMode === 'DISABLED'
-                                  ? 'danger'
-                                  : 'neutral'
-                          }
-                          className="text-[10px]"
-                        >
-                          {paymentMode === 'LIVE'
-                            ? 'Đang hoạt động'
+                    {/* Service 2: QR Payment */}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-600 dark:text-slate-400">
+                        Cổng thanh toán QR:
+                      </span>
+                      <StatusBadge
+                        tone={
+                          paymentMode === 'LIVE'
+                            ? 'success'
                             : paymentMode === 'TEST'
-                              ? 'Kiểm thử'
+                              ? 'warning'
                               : paymentMode === 'DISABLED'
-                                ? 'Đã tắt'
-                                : 'Chưa xác minh'}
-                        </StatusBadge>
-                      </div>
+                                ? 'danger'
+                                : 'neutral'
+                        }
+                      >
+                        {paymentMode === 'LIVE'
+                          ? 'Đang hoạt động'
+                          : paymentMode === 'TEST'
+                            ? 'Kiểm thử'
+                            : paymentMode === 'DISABLED'
+                              ? 'Đã tắt'
+                              : 'Chưa xác minh'}
+                      </StatusBadge>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
             </div>
-          }
-          actions={
-            <div className="flex items-center gap-2">
-              <Link
-                href="/admin/settings"
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-                title="Cài đặt vận hành hệ thống"
-              >
-                <Settings className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-                <span className="hidden sm:inline">Cài đặt vận hành</span>
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  void fetchData();
-                  void refreshBadges({ force: true });
-                }}
-                disabled={isRefreshing}
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-              >
-                <RefreshCw
-                  className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isRefreshing ? 'animate-spin' : ''}`}
-                />
-                <span>Làm mới</span>
-              </button>
-            </div>
-          }
-        />
+
+            <span className="w-full sm:w-auto text-xs text-slate-500 dark:text-slate-400 sm:border-l sm:border-[#E2E8F0] dark:sm:border-slate-800 sm:pl-2.5">
+              Số liệu hôm nay theo giờ Việt Nam
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+            <Link
+              href="/admin/settings"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-none border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold leading-none text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-none transition-colors whitespace-nowrap"
+              title="Cài đặt vận hành hệ thống"
+            >
+              <Settings className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+              <span className="hidden sm:inline">Cài đặt vận hành</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                void fetchData();
+                void refreshBadges({ force: true });
+              }}
+              disabled={isRefreshing}
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-none border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold leading-none text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 shadow-none transition-colors disabled:opacity-50 whitespace-nowrap"
+            >
+              <RefreshCw
+                className={`w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 ${isRefreshing ? 'animate-spin' : ''}`}
+              />
+              <span>Làm mới</span>
+            </button>
+          </div>
+        </header>
 
         {/* Loading State */}
         {!overview && !error && <DashboardLoadingSkeleton />}
@@ -443,264 +452,247 @@ export default function DashboardOverviewPage() {
         {/* Loaded data */}
         {overview && (
           <>
-            {/* 1. 4 Core KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <KpiCard
-                title="Doanh thu hôm nay"
-                value={formatCurrencyVnd(overview.revenueVnd)}
-                subtext={
-                  overview.grossProfitVnd === null
-                    ? 'Chưa xác định giá vốn'
-                    : `Lãi gộp ước tính: ${formatCurrencyVnd(overview.grossProfitVnd)}`
-                }
-                icon={DollarSign}
-                variant="default"
-              />
-
-              <KpiCard
-                title="Đơn hàng hôm nay"
-                value={overview.ordersToday.toString()}
-                subtext={`Đã thanh toán: ${overview.paidOrdersToday} | Giao: ${overview.deliveredOrdersToday}`}
-                icon={ShoppingCart}
-                variant={overview.ordersToday > 0 ? 'success' : 'default'}
-              />
-
-              <KpiCard
-                title="Cần xử lý ngay"
-                value={overview.attentionOrders.toString()}
-                subtext={
-                  overview.attentionOrders > 0
-                    ? 'Cần đối soát hoặc kiểm tra lỗi'
-                    : 'Không có đơn cần xử lý hôm nay'
-                }
-                icon={AlertCircle}
-                variant={overview.attentionOrders > 0 ? 'warning' : 'default'}
-              />
-
-              {/* KPI 4: Ví nhà cung cấp cần chú ý */}
-              {(() => {
-                const activeWallets = supplierWallets.filter((w) => w.configured);
-                const lowBalanceWallets = activeWallets.filter(
-                  (w) => w.threshold?.isBelowThreshold || w.isPrimaryZero,
-                );
-                const errorWallets = activeWallets.filter((w) => w.statusTone === 'danger');
-                const attentionCount = lowBalanceWallets.length + errorWallets.length;
-
-                const kpiValue =
-                  attentionCount > 0
-                    ? `${attentionCount} ví`
-                    : activeWallets.length > 0
-                      ? '0 ví'
-                      : 'Chưa cấu hình';
-
-                const kpiSubtext =
-                  lowBalanceWallets.length > 0 && errorWallets.length > 0
-                    ? `${lowBalanceWallets.length} ví sắp hết tiền, ${errorWallets.length} ví lỗi kết nối`
-                    : lowBalanceWallets.length > 0
-                      ? `${lowBalanceWallets.map((w) => w.supplierName).join(', ')} sắp hết tiền`
-                      : errorWallets.length > 0
-                        ? `${errorWallets.map((w) => w.supplierName).join(', ')} lỗi kết nối`
-                        : activeWallets.length > 0
-                          ? `Tất cả ${activeWallets.length} nguồn đủ hạn mức`
-                          : 'Chưa thiết lập ví nhà cung cấp';
-
-                const kpiVariant =
-                  errorWallets.length > 0
-                    ? 'danger'
-                    : lowBalanceWallets.length > 0
-                      ? 'warning'
-                      : activeWallets.length > 0
-                        ? 'success'
-                        : 'default';
-
-                const kpiBadge =
-                  errorWallets.length > 0
-                    ? 'Lỗi ví'
-                    : lowBalanceWallets.length > 0
-                      ? 'Cần nạp'
-                      : activeWallets.length > 0
-                        ? 'Ổn định'
-                        : undefined;
-
-                return (
-                  <Link
-                    href="/admin/wallet"
-                    className="block group focus:outline-none focus:ring-2 focus:ring-brand-500 rounded-none tap-feedback"
-                    title="Nhấn để xem chi tiết ví nhà cung cấp"
-                  >
-                    <KpiCard
-                      title="Ví Cần Chú Ý"
-                      value={walletsLoading && supplierWallets.length === 0 ? '—' : kpiValue}
-                      subtext={walletsLoading ? 'Đang cập nhật ví nhà cung cấp…' : kpiSubtext}
-                      icon={Wallet}
-                      variant={kpiVariant}
-                      badge={walletsLoading ? undefined : kpiBadge}
-                      note="Xem ví ↗"
-                    />
-                  </Link>
-                );
-              })()}
-            </div>
-
-            {/* 2. Dải Cần chú ý (1 hàng gọn gàng) */}
+            {/* Tầng 1: Thanh KPI hợp nhất (1 Container phẳng chia 4 cột) */}
             <section
-              aria-label="Cảnh báo vận hành"
-              className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+              aria-label="Chỉ số KPI hôm nay"
+              className="rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none overflow-hidden grid grid-cols-1 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-[#E2E8F0] dark:divide-slate-800"
             >
-              {/* 2.1. Đã thanh toán chưa giao */}
-              <Link
-                href="/admin/fulfillment"
-                className="rounded-none p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-brand-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-brand-500"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-none bg-blue-500 shrink-0" />
-                    <span className="truncate">Đã thanh toán · Chưa giao</span>
-                  </div>
-                  <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
-                    {operationalAlerts.paidUndeliveredCount === null
-                      ? '—'
-                      : `${operationalAlerts.paidUndeliveredCount} đơn`}
-                  </div>
+              {/* Cột 1: DOANH THU HÔM NAY */}
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <DollarSign className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
+                  <span className="truncate">DOANH THU HÔM NAY</span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {operationalAlerts.paidUndeliveredCount !== null &&
-                    operationalAlerts.paidUndeliveredCount > 0 && (
-                      <ActionBadge tone="info" className="text-[10px]">
-                        Chờ giao
-                      </ActionBadge>
-                    )}
-                  <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors" />
+                <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight truncate">
+                  {formatCurrencyVnd(overview.revenueVnd)}
                 </div>
-              </Link>
-
-              {/* 2.2. Chờ đối soát */}
-              <Link
-                href="/admin/fulfillment?status=RECONCILING"
-                className="rounded-none p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-amber-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-none bg-amber-500 shrink-0" />
-                    <span className="truncate">Chờ đối soát</span>
-                  </div>
-                  <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
-                    {operationalAlerts.reconcilingCount === null
-                      ? '—'
-                      : `${operationalAlerts.reconcilingCount} đơn`}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {operationalAlerts.reconcilingCount !== null &&
-                    operationalAlerts.reconcilingCount > 0 && (
-                      <ActionBadge tone="warning" className="text-[10px]">
-                        Cần xử lý
-                      </ActionBadge>
-                    )}
-                  <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors" />
-                </div>
-              </Link>
-
-              {/* 2.3. Sản phẩm nguồn tạm hết hàng */}
-              <Link
-                href="/admin/products?status=OUT_OF_STOCK"
-                className="rounded-none p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-slate-400 dark:hover:border-slate-600 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-slate-400"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-none bg-slate-400 shrink-0" />
-                    <span className="truncate">Nguồn tạm hết hàng</span>
-                  </div>
-                  <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
-                    {operationalAlerts.outOfStockCount === null
-                      ? '—'
-                      : `${operationalAlerts.outOfStockCount} sản phẩm`}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <ActionBadge tone="neutral" className="text-[10px]">
-                    Theo dõi
-                  </ActionBadge>
-                  <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-slate-300 transition-colors" />
-                </div>
-              </Link>
-            </section>
-
-            {/* 3. Bảng Đơn hàng mới nhất (Ưu tiên ngay sau dải cảnh báo) */}
-            <section aria-label="Đơn hàng mới nhất" className="space-y-3">
-              <div className="flex items-center justify-between pb-1">
-                <div>
-                  <h3 className="text-base font-semibold text-slate-800 dark:text-slate-100">
-                    Đơn hàng mới nhất
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    5 đơn gần nhất cần theo dõi
-                  </p>
-                </div>
-
-                <Link
-                  href="/admin/orders"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition-colors"
-                >
-                  <span>Xem toàn bộ đơn</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </Link>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {overview.grossProfitVnd === null
+                    ? 'Lãi gộp ước tính: 0 đ'
+                    : `Lãi gộp ước tính: ${formatCurrencyVnd(overview.grossProfitVnd)}`}
+                </p>
               </div>
 
-              {ordersError ? (
-                <ErrorState
-                  title="Không thể tải đơn hàng mới nhất"
-                  description={ordersError}
-                  onRetry={() => void fetchData()}
-                />
-              ) : ordersLoading && recentOrders.length === 0 ? (
-                <OrdersTableSkeleton rows={5} showPagination={false} />
-              ) : recentOrders.length === 0 ? (
-                <EmptyState title="Chưa có đơn hàng." />
-              ) : (
-                <OrdersTable
-                  orders={recentOrders}
-                  isFetching={ordersLoading}
-                  onSelectOrder={handleSelectOrder}
-                  hideToolbar
-                />
-              )}
+              {/* Cột 2: ĐƠN HÀNG HÔM NAY */}
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <ShoppingCart className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span className="truncate">ĐƠN HÀNG HÔM NAY</span>
+                </div>
+                <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight">
+                  {overview.ordersToday}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                  Đã thanh toán: {overview.paidOrdersToday} · Giao: {overview.deliveredOrdersToday}
+                </p>
+              </div>
+
+              {/* Cột 3: CẦN XỬ LÝ NGAY */}
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <AlertCircle
+                    className={`w-4 h-4 shrink-0 ${
+                      overview.attentionOrders > 0
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                  />
+                  <span className="truncate">CẦN XỬ LÝ NGAY</span>
+                </div>
+                <div
+                  className={`text-xl sm:text-2xl font-bold tabular-nums tracking-tight ${
+                    overview.attentionOrders > 0
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-slate-900 dark:text-slate-100'
+                  }`}
+                >
+                  {overview.attentionOrders}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {overview.attentionOrders > 0
+                    ? 'Cần đối soát hoặc kiểm tra lỗi'
+                    : 'Không có đơn cần xử lý hôm nay'}
+                </p>
+              </div>
+
+              {/* Cột 4: NGUỒN TẠM HẾT HÀNG */}
+              <div className="p-4 sm:p-5 flex flex-col justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <PackageX className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" />
+                  <span className="truncate">NGUỒN TẠM HẾT HÀNG</span>
+                </div>
+                <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight truncate">
+                  {operationalAlerts.outOfStockCount === null
+                    ? '—'
+                    : `${operationalAlerts.outOfStockCount} sản phẩm`}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                    Kho nhà cung cấp
+                  </span>
+                  <Link
+                    href="/admin/products?status=OUT_OF_STOCK"
+                    className="inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-none border border-[#E2E8F0] dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold leading-none text-slate-700 dark:text-slate-200 transition-colors shrink-0 whitespace-nowrap"
+                  >
+                    <span>Theo dõi</span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </Link>
+                </div>
+              </div>
             </section>
 
-            {/* 4. Khu vực Phân tích + Nhà cung cấp (Desktop chia 60/40 ~ col 7/5) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Cột trái (7/12 ~ 60%): Biểu đồ Doanh thu & Lợi nhuận compact */}
-              <div className="lg:col-span-7">
+            {/* Tầng 2: Thanh trạng thái đơn hàng nhanh (Compact Action Bar) */}
+            <section aria-label="Trạng thái đơn hàng nhanh" className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/admin/fulfillment"
+                className="inline-flex items-center gap-2 h-8 px-3.5 rounded-none border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium leading-none text-slate-700 dark:text-slate-200 shadow-none transition-colors whitespace-nowrap"
+              >
+                <span className="w-1.5 h-1.5 rounded-none bg-blue-500 shrink-0" />
+                <span>Đã thanh toán · Chưa giao</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                  (
+                  {operationalAlerts.paidUndeliveredCount === null
+                    ? '—'
+                    : `${operationalAlerts.paidUndeliveredCount} đơn`}
+                  )
+                </span>
+                {operationalAlerts.paidUndeliveredCount !== null &&
+                  operationalAlerts.paidUndeliveredCount > 0 && (
+                    <ActionBadge tone="info">
+                      Chờ giao
+                    </ActionBadge>
+                  )}
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </Link>
+
+              <Link
+                href="/admin/fulfillment?status=RECONCILING"
+                className="inline-flex items-center gap-2 h-8 px-3.5 rounded-none border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-medium leading-none text-slate-700 dark:text-slate-200 shadow-none transition-colors whitespace-nowrap"
+              >
+                <span className="w-1.5 h-1.5 rounded-none bg-amber-500 shrink-0" />
+                <span>Chờ đối soát</span>
+                <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                  (
+                  {operationalAlerts.reconcilingCount === null
+                    ? '—'
+                    : `${operationalAlerts.reconcilingCount} đơn`}
+                  )
+                </span>
+                {operationalAlerts.reconcilingCount !== null &&
+                  operationalAlerts.reconcilingCount > 0 && (
+                    <ActionBadge tone="warning">
+                      Cần xử lý
+                    </ActionBadge>
+                  )}
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              </Link>
+            </section>
+
+            {/* Tầng 3: Lưới nội dung chính 2 cột bất đối xứng (8 / 4) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              {/* Cột trái (lg:col-span-8 — xếp dọc 2 khối) */}
+              <div className="lg:col-span-8 space-y-5">
+                {/* Khối 1: Doanh thu & Lợi nhuận */}
                 <RevenueTimeline
                   revenueVnd={overview.revenueVnd}
                   supplierCostVnd={overview.supplierCostVnd}
                   grossProfitVnd={overview.grossProfitVnd}
                 />
+
+                {/* Khối 2: Đơn hàng mới nhất (Flat Card đồng bộ) */}
+                <section
+                  aria-label="Đơn hàng mới nhất"
+                  className="rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none overflow-hidden"
+                >
+                  <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        Đơn hàng mới nhất
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        5 đơn gần nhất cần theo dõi
+                      </p>
+                    </div>
+
+                    <Link
+                      href="/admin/orders"
+                      className="inline-flex items-center gap-1 h-7 px-2 rounded-none text-xs font-semibold leading-none text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors shrink-0 whitespace-nowrap"
+                    >
+                      <span>Xem toàn bộ đơn</span>
+                      <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                    </Link>
+                  </div>
+
+                  {ordersError ? (
+                    <div className="p-5">
+                      <ErrorState
+                        title="Không thể tải đơn hàng mới nhất"
+                        description={ordersError}
+                        onRetry={() => void fetchData()}
+                      />
+                    </div>
+                  ) : ordersLoading && recentOrders.length === 0 ? (
+                    <div className="p-4">
+                      <OrdersTableSkeleton rows={5} showPagination={false} />
+                    </div>
+                  ) : recentOrders.length === 0 ? (
+                    <div className="px-5 py-8 flex flex-col sm:flex-row items-center justify-center gap-3 text-center sm:text-left">
+                      <ShoppingBag className="w-5 h-5 text-slate-400 dark:text-slate-500 shrink-0" />
+                      <div className="space-y-0.5">
+                        <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                          Chưa có đơn hàng nào hôm nay
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Đơn hàng mới từ Website và Telegram Bot sẽ hiển thị tại đây.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <OrdersTable
+                      orders={recentOrders}
+                      isFetching={ordersLoading}
+                      onSelectOrder={handleSelectOrder}
+                      hideToolbar
+                      embedded
+                    />
+                  )}
+                </section>
               </div>
 
-              {/* Cột phải (5/12 ~ 40%): Ví nhà cung cấp compact list */}
+              {/* Cột phải (lg:col-span-4): Ví nhà cung cấp */}
               <section
                 aria-label="Ví nhà cung cấp"
-                className="lg:col-span-5 rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden flex flex-col justify-between"
+                className="lg:col-span-4 rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none overflow-hidden flex flex-col justify-between"
               >
                 <div>
                   {/* Header */}
-                  <div className="p-4 sm:px-5 sm:py-3.5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 gap-3">
-                    <div className="flex items-center gap-2">
+                  <div className="px-5 py-4 flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
                       <Wallet className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
-                      <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
                         Ví nhà cung cấp ({supplierWallets.length})
                       </h3>
                     </div>
 
                     <Link
                       href="/admin/wallet"
-                      className="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 flex items-center gap-1 transition-colors"
+                      className="inline-flex items-center gap-1 h-7 px-2 rounded-none text-xs font-semibold leading-none text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-950/40 transition-colors shrink-0 whitespace-nowrap"
                     >
                       <span>Quản lý ví</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                     </Link>
                   </div>
+
+                  {/* Dải cảnh báo gộp mỏng ngay dưới header */}
+                  {!walletsLoading && walletAlertSummary && (
+                    <div
+                      role="status"
+                      className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 px-4 py-2 text-xs font-medium border-b border-rose-200/70 dark:border-rose-900/50 flex items-center gap-2"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{walletAlertSummary}</span>
+                    </div>
+                  )}
 
                   {supplierWallets.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
@@ -711,11 +703,11 @@ export default function DashboardOverviewPage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                    <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                       {displayedWallets.map((wallet) => (
                         <div
                           key={wallet.supplierId}
-                          className="p-3 sm:px-4 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors flex items-center justify-between gap-3"
+                          className="px-4 py-3.5 sm:px-5 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors flex items-center justify-between gap-3"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 min-w-0">
@@ -726,7 +718,7 @@ export default function DashboardOverviewPage() {
                                 {wallet.supplierName}
                               </Link>
                               {wallet.isStale && (
-                                <ActionBadge tone="warning" className="shrink-0 text-[10px]">
+                                <ActionBadge tone="warning" className="shrink-0">
                                   Dữ liệu cũ
                                 </ActionBadge>
                               )}
@@ -738,7 +730,7 @@ export default function DashboardOverviewPage() {
                             </span>
                           </div>
 
-                          <div className="text-right shrink-0 space-y-1">
+                          <div className="flex flex-col items-end gap-1 shrink-0 text-right">
                             <div className="text-xs font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                               {wallet.hasData && wallet.primaryAmountFormatted !== null ? (
                                 wallet.primaryAmountFormatted
@@ -760,11 +752,9 @@ export default function DashboardOverviewPage() {
                                 </span>
                               )}
                             </div>
-                            <div>
-                              <StatusBadge tone={wallet.statusTone} className="text-[10px]">
-                                {wallet.statusLabel}
-                              </StatusBadge>
-                            </div>
+                            <StatusBadge tone={wallet.statusTone} className="h-5">
+                              {wallet.statusLabel}
+                            </StatusBadge>
                           </div>
                         </div>
                       ))}
@@ -774,7 +764,7 @@ export default function DashboardOverviewPage() {
 
                 {/* Footer bar if > 5 items */}
                 {hasMoreWallets && (
-                  <div className="p-3 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-800/20 flex items-center justify-between text-xs px-4">
+                  <div className="px-5 py-3 border-t border-[#E2E8F0] dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 flex items-center justify-between text-xs">
                     <span className="text-slate-500 dark:text-slate-400 text-[11px]">
                       Hiển thị 5 trong số {supplierWallets.length} ví
                     </span>
@@ -783,7 +773,7 @@ export default function DashboardOverviewPage() {
                       className="inline-flex items-center gap-1 font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition-colors text-xs"
                     >
                       <span>Xem tất cả ({supplierWallets.length})</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                     </Link>
                   </div>
                 )}

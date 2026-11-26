@@ -93,27 +93,27 @@ export function TablePaginationSkeleton({
 }
 
 /**
- * Shared chart body skeleton matching RevenueChart (`h-60 sm:h-64 w-full pt-4`).
+ * Shared chart body skeleton matching RevenueChart (`min-h-[200px] h-[200px] w-full pt-3`).
  */
 export function RevenueChartBodySkeleton() {
-  const barHeights = ['h-20', 'h-28', 'h-24', 'h-36', 'h-28', 'h-40', 'h-32'];
+  const barHeights = ['h-16', 'h-24', 'h-20', 'h-28', 'h-24', 'h-32', 'h-24'];
 
   return (
     <div
-      className="h-60 sm:h-64 w-full pt-4 animate-pulse"
+      className="min-h-[200px] h-[200px] w-full pt-3 animate-pulse"
       role="status"
       aria-busy="true"
       aria-label="Đang tải biểu đồ doanh thu"
     >
-      <div className="h-full w-full rounded-none bg-slate-50/70 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-4 flex flex-col justify-between">
-        <div className="flex-1 flex items-end justify-between gap-3 pt-4 pb-2 px-2 border-b border-slate-200/70 dark:border-slate-800">
+      <div className="h-full w-full rounded-none bg-slate-50/70 dark:bg-slate-800/50 border border-[#E2E8F0] dark:border-slate-800 p-4 flex flex-col justify-between">
+        <div className="flex-1 flex items-end justify-between gap-3 pt-2 pb-2 px-2 border-b border-[#E2E8F0] dark:border-slate-800">
           {barHeights.map((hClass, idx) => (
             <div key={idx} className="flex-1 flex flex-col items-center justify-end gap-1.5 h-full">
               <div className={`w-full max-w-[36px] ${hClass} bg-slate-200/80 dark:bg-slate-700/80 rounded-none`} />
             </div>
           ))}
         </div>
-        <div className="pt-2.5 flex items-center justify-between gap-2 px-2">
+        <div className="pt-2 flex items-center justify-between gap-2 px-2">
           {Array.from({ length: 7 }).map((_, idx) => (
             <div key={idx} className="h-2.5 w-8 bg-slate-200/80 dark:bg-slate-700/80 rounded-none" />
           ))}
@@ -124,28 +124,28 @@ export function RevenueChartBodySkeleton() {
 }
 
 /**
- * Shared RevenueTimeline skeleton matching RevenueTimeline.tsx (`pb-2 border-b` header + `h-60 sm:h-64 w-full pt-4` chart).
+ * Shared RevenueTimeline skeleton matching RevenueTimeline.tsx.
  */
 export function RevenueTimelineSkeleton({ includeWrapper = true }: { includeWrapper?: boolean }) {
   const body = (
     <div className="animate-pulse space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#E2E8F0] dark:border-slate-800">
         <div className="space-y-1.5">
           <div className="h-4 w-40 bg-slate-200 dark:bg-slate-700 rounded-none" />
           <div className="h-3 w-56 bg-slate-100 dark:bg-slate-800 rounded-none" />
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-          <div className="form-field-compact w-40 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800" />
-          <div className="form-field-compact w-28 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800" />
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="h-8 w-36 rounded-none bg-slate-100 dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-800" />
+          <div className="h-8 w-28 rounded-none bg-slate-100 dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-800" />
         </div>
       </div>
 
       {/* 3-stat strip skeleton */}
-      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-none bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+      <div className="grid grid-cols-3 divide-x divide-[#E2E8F0] dark:divide-slate-800 py-2.5 border-b border-[#E2E8F0] dark:border-slate-800">
         {[0, 1, 2].map((index) => (
-          <div key={index} className="grid min-w-0 h-8 content-center gap-1">
+          <div key={index} className="grid min-w-0 h-8 content-center gap-1 px-3 first:pl-0 last:pr-0">
             <div className="h-2.5 w-16 max-w-full bg-slate-200 dark:bg-slate-700 rounded-none" />
-            <div className="h-3 w-20 max-w-full bg-slate-200 dark:bg-slate-700 rounded-none" />
+            <div className="h-3.5 w-20 max-w-full bg-slate-200 dark:bg-slate-700 rounded-none" />
           </div>
         ))}
       </div>
@@ -159,11 +159,10 @@ export function RevenueTimelineSkeleton({ includeWrapper = true }: { includeWrap
   }
 
   return (
-    <section className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-4 sm:p-5">
+    <section className="rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none p-4 sm:p-5">
       {body}
-      <div className="grid h-9 sm:h-6 content-end justify-items-end sm:justify-items-start gap-1 animate-pulse" aria-hidden="true">
+      <div className="grid h-6 content-end justify-items-end sm:justify-items-start gap-1 animate-pulse pt-2" aria-hidden="true">
         <div className="h-2 w-4/5 rounded-none bg-slate-100 dark:bg-slate-800" />
-        <div className="h-2 w-1/2 rounded-none bg-slate-100 dark:bg-slate-800 sm:hidden" />
       </div>
     </section>
   );
@@ -219,80 +218,76 @@ export function LoadingSkeletonTable({ rows = 5 }: { rows?: number }) {
  */
 export function DashboardLoadingSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải tổng quan">
-      {/* 1. 4 Core KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="space-y-5 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải tổng quan">
+      {/* Tầng 1: Unified 4-Column KPI Bar */}
+      <div className="rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none overflow-hidden grid grid-cols-1 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-[#E2E8F0] dark:divide-slate-800">
         {Array.from({ length: 4 }).map((_, i) => (
-          <KpiCardSkeleton key={i} />
+          <div key={i} className="p-4 sm:p-5 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700 shrink-0" />
+              <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded-none" />
+            </div>
+            <div className="h-7 w-24 bg-slate-200 dark:bg-slate-700 rounded-none" />
+            <div className="h-3 w-36 bg-slate-100 dark:bg-slate-800 rounded-none" />
+          </div>
         ))}
       </div>
 
-      {/* 2. Dải Cần chú ý (1 hàng, 3 cột) */}
-      <section aria-label="Cảnh báo vận hành" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div
-            key={i}
-            className="p-3 sm:px-4 sm:py-3 rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none flex items-center justify-between gap-3"
-          >
-            <div className="space-y-1.5 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <div className="w-1.5 h-1.5 rounded-none bg-slate-200 dark:bg-slate-700 shrink-0" />
-                <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded-none" />
-              </div>
-              <div className="h-5 w-20 bg-slate-200 dark:bg-slate-700 rounded-none" />
-            </div>
-            <div className="skeleton-badge w-12 bg-slate-100 dark:bg-slate-800 shrink-0" />
-          </div>
-        ))}
-      </section>
+      {/* Tầng 2: Compact Action Pills */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="h-8 w-52 rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800" />
+        <div className="h-8 w-40 rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800" />
+      </div>
 
-      {/* 3. Bảng Đơn hàng mới nhất (ngay sau dải cảnh báo) */}
-      <section aria-label="Đơn hàng mới nhất" className="space-y-3">
-        <div className="flex items-center justify-between pb-1">
-          <div className="space-y-1">
-            <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-none" />
-            <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded-none" />
-          </div>
-          <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded-none" />
-        </div>
-        <OrdersTableSkeleton rows={5} showPagination={false} />
-      </section>
-
-      {/* 4. Khu vực Phân tích + Nhà cung cấp (Desktop 60/40 ~ col 7/5) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Cột trái: Chart Skeleton */}
-        <div className="lg:col-span-7">
+      {/* Tầng 3: Asymmetric 8 / 4 Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="lg:col-span-8 space-y-5">
           <RevenueTimelineSkeleton />
-        </div>
 
-        {/* Cột phải: Supplier Wallets Skeleton */}
-        <section
-          aria-label="Ví nhà cung cấp"
-          className="lg:col-span-5 rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden flex flex-col justify-between"
-        >
-          <div>
-            <div className="p-4 sm:px-5 sm:py-3.5 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 gap-3">
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700 shrink-0" />
-                <div className="h-4 w-32 bg-slate-200 dark:bg-slate-700 rounded-none" />
+          <section
+            aria-label="Đơn hàng mới nhất"
+            className="rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-none" />
+                <div className="h-3 w-28 bg-slate-100 dark:bg-slate-800 rounded-none" />
               </div>
-              <div className="h-4 w-20 bg-slate-100 dark:bg-slate-800 rounded-none" />
+              <div className="h-4 w-24 bg-slate-100 dark:bg-slate-800 rounded-none" />
             </div>
-
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="p-3 sm:px-4 flex items-center justify-between gap-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="h-3.5 w-24 bg-slate-200 dark:bg-slate-700 rounded-none" />
-                    <div className="h-3 w-28 bg-slate-100 dark:bg-slate-800 rounded-none" />
-                  </div>
-                  <div className="space-y-1 text-right shrink-0">
-                    <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-700 rounded-none ml-auto" />
-                    <div className="skeleton-badge w-16 bg-slate-100 dark:bg-slate-800 ml-auto" />
-                  </div>
-                </div>
+            <div className="p-5 space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="h-9 w-full bg-slate-50 dark:bg-slate-800/50 rounded-none" />
               ))}
             </div>
+          </section>
+        </div>
+
+        <section
+          aria-label="Ví nhà cung cấp"
+          className="lg:col-span-4 rounded-none bg-white dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 shadow-none overflow-hidden"
+        >
+          <div className="px-5 py-4 flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 gap-3">
+            <div className="flex items-center gap-2">
+              <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700 shrink-0" />
+              <div className="h-4 w-32 bg-slate-200 dark:bg-slate-700 rounded-none" />
+            </div>
+            <div className="h-4 w-20 bg-slate-100 dark:bg-slate-800 rounded-none" />
+          </div>
+
+          <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="p-4 flex items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="h-3.5 w-24 bg-slate-200 dark:bg-slate-700 rounded-none" />
+                  <div className="h-3 w-28 bg-slate-100 dark:bg-slate-800 rounded-none" />
+                </div>
+                <div className="space-y-1 text-right shrink-0">
+                  <div className="h-3.5 w-20 bg-slate-200 dark:bg-slate-700 rounded-none ml-auto" />
+                  <div className="h-5 w-16 bg-slate-100 dark:bg-slate-800 rounded-none ml-auto" />
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       </div>

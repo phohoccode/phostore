@@ -56,6 +56,7 @@ interface OrdersTableProps {
   onSortChange?: (field: 'createdAt' | 'amountVnd', asc: boolean) => void;
   attentionCount?: number;
   pagination?: Omit<TablePaginationProps, 'variant'>;
+  embedded?: boolean;
 }
 
 export function OrdersTable({
@@ -77,6 +78,7 @@ export function OrdersTable({
   onSortChange,
   attentionCount,
   pagination,
+  embedded = false,
 }: OrdersTableProps) {
   const [localSearch, setLocalSearch] = useState('');
   const search = searchValue ?? localSearch;
@@ -351,7 +353,13 @@ export function OrdersTable({
           className={`space-y-4 transition-opacity duration-200 ${isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}
         >
           {/* Desktop Table View */}
-          <div className="hidden md:block rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden">
+          <div
+            className={
+              embedded
+                ? 'hidden md:block overflow-hidden'
+                : 'hidden md:block rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden'
+            }
+          >
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
@@ -553,16 +561,24 @@ export function OrdersTable({
           </div>
 
           {/* Mobile Card List View */}
-          <div className="md:hidden space-y-3">
+          <div className={embedded ? 'md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800' : 'md:hidden space-y-3'}>
             {sortedOrders.map((order) => (
               <div
                 key={order.id}
                 onClick={() => onSelectOrder(order)}
-                className={`p-4 rounded-none border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 tap-feedback cursor-pointer transition-transform ${
-                  order.status === 'RECONCILING'
-                    ? 'border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/20'
-                    : 'border-slate-200/70 dark:border-slate-800'
-                }`}
+                className={
+                  embedded
+                    ? `p-4 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 space-y-3 cursor-pointer transition-colors ${
+                        order.status === 'RECONCILING'
+                          ? 'bg-amber-50/20 dark:bg-amber-950/20'
+                          : ''
+                      }`
+                    : `p-4 rounded-none border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 tap-feedback cursor-pointer transition-transform ${
+                        order.status === 'RECONCILING'
+                          ? 'border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/20'
+                          : 'border-slate-200/70 dark:border-slate-800'
+                      }`
+                }
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">

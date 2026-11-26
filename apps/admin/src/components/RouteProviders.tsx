@@ -61,7 +61,6 @@ function SurfaceProviders({ children }: { children: React.ReactNode }) {
           <AdminPwaProvider>
             <PwaNetworkBanner />
             <CartProvider>
-              <DotPatternBackground />
               {children}
             </CartProvider>
           </AdminPwaProvider>
