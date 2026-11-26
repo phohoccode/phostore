@@ -87,12 +87,15 @@
 
   .control,
   .control-large,
-  .control-tab {
-    padding-block: 0.375rem;
-  }
-
-  .control-compact {
-    padding-block: 0.25rem;
+  .control-compact,
+  .control-tab,
+  .control-icon,
+  .control-icon-compact,
+  .control-inset,
+  .control-segment-start,
+  .control-segment-end {
+    padding-block: 0;
+    line-height: 1;
   }
 
   .catalog-category-chip {
@@ -109,19 +112,20 @@
 
   .control,
   .control-icon,
+  .control-inset,
   .control-segment-start,
-  .control-segment-end,
-  .control-tab {
-    min-height: var(--control-height);
+  .control-segment-end {
+    height: var(--control-height);
   }
 
   .control-compact,
-  .control-icon-compact {
-    min-height: var(--control-compact-height);
+  .control-icon-compact,
+  .control-tab {
+    height: var(--control-compact-height);
   }
 
   .control-large {
-    min-height: var(--control-large-height);
+    height: var(--control-large-height);
   }
 
   .control-icon,
@@ -140,15 +144,8 @@
     width: var(--control-height);
   }
 
-  .control-icon,
-  .control-segment-start,
-  .control-segment-end {
-    height: var(--control-height);
-  }
-
   .control-icon-compact {
     width: var(--control-compact-height);
-    height: var(--control-compact-height);
   }
 
   .control-text {
@@ -171,19 +168,23 @@
   }
 
   .form-field,
-  .form-field-compact,
+  .form-field-compact {
+    border-radius: var(--control-radius);
+    padding-block: 0;
+    line-height: 1.25;
+  }
+
   .form-textarea {
     border-radius: var(--control-radius);
     padding-block: 0.5rem;
   }
 
   .form-field {
-    min-height: var(--control-height);
+    height: var(--control-height);
   }
 
   .form-field-compact {
-    min-height: var(--control-compact-height);
-    padding-block: 0.25rem;
+    height: var(--control-compact-height);
   }
 
   .form-textarea {
@@ -216,7 +217,7 @@
 @media (max-width: 639px), (pointer: coarse) {
   :root {
     --control-height: var(--control-touch-height);
-    --control-compact-height: var(--control-touch-height);
+    --control-compact-height: 2.25rem;
   }
 }
 

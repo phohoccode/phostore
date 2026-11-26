@@ -176,7 +176,7 @@ export function CartView() {
 
           {/* Clear Cart with Inline Confirmation */}
           {showClearConfirm ? (
-            <div className="flex items-center gap-2 self-start sm:self-auto rounded-none border border-rose-200 bg-rose-50/60 p-1.5 px-3">
+            <div className="flex items-center gap-2 self-start sm:self-auto rounded-none border border-rose-200 bg-rose-50/60 h-[var(--control-height)] px-3">
               <span className="text-xs text-rose-700 font-medium">Xác nhận xóa hết?</span>
               <button
                 type="button"

@@ -488,7 +488,7 @@ export function CustomerHeader() {
                     <span>{item.label}</span>
                   </div>
                   {item.badge !== null && (
-                    <span className="rounded-none bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">
+                    <span className="inline-flex items-center justify-center h-5 min-w-5 rounded-none bg-brand-600 px-1.5 text-[10px] font-bold leading-none text-white tabular-nums">
                       {item.badge}
                     </span>
                   )}
@@ -512,7 +512,7 @@ export function CustomerHeader() {
                 <span>Thông báo</span>
               </div>
               {unreadCenterCount > 0 && (
-                <span className="rounded-none bg-rose-500 px-2 py-0.5 text-xs font-bold text-white">
+                <span className="inline-flex items-center justify-center h-5 min-w-5 rounded-none bg-rose-500 px-1.5 text-[10px] font-bold leading-none text-white tabular-nums">
                   {unreadCenterCount > 9 ? '9+' : unreadCenterCount}
                 </span>
               )}

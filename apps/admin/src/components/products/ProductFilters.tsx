@@ -181,6 +181,7 @@ export function ProductFilters(props: ProductFiltersProps) {
         ].map((tab) => (
           <FilterChip
             key={tab.id}
+            size="sm"
             label={tab.label}
             count={tab.count}
             countTone={tab.countTone}

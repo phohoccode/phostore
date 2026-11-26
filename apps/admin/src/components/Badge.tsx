@@ -37,7 +37,7 @@ export const BADGE_TONE_STYLES: Record<BadgeTone, BadgeToneStyle> = {
 };
 
 export const BADGE_BASE_CLASS =
-  'inline-flex min-h-[var(--badge-height)] items-center gap-1.5 whitespace-nowrap shrink-0 align-middle px-2 py-0.5 rounded-none text-[10px] font-bold leading-4 transition-colors';
+  'inline-flex h-[var(--badge-height)] items-center gap-1.5 whitespace-nowrap shrink-0 align-middle px-2 py-0.5 rounded-none text-[10px] font-bold leading-none transition-colors';
 
 export function inferBadgeToneFromClasses(classes: string | undefined): BadgeTone {
   if (!classes) return 'neutral';

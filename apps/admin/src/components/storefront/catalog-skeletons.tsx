@@ -143,11 +143,11 @@ export function CatalogPageSkeleton() {
 
         {/* Category Pills: Static All Tag + Dynamic Skeleton Tags */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
-          <span className="rounded-none bg-slate-900 px-3 py-1.5 font-semibold text-white whitespace-nowrap">
+          <span className="control-compact catalog-category-chip bg-slate-900 text-white whitespace-nowrap">
             Tất cả
           </span>
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-7 w-24 rounded-none bg-slate-200 animate-pulse shrink-0" />
+            <div key={i} className="control-compact w-24 bg-slate-200 animate-pulse shrink-0" />
           ))}
         </div>
       </div>

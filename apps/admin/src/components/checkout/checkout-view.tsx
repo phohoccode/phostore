@@ -760,7 +760,7 @@ export function CheckoutView() {
                     <Wallet className="h-4 w-4 text-brand-600" />
                     <span className="text-sm font-bold text-slate-900">Số dư ví</span>
                     {session?.authenticated && walletBalance !== null && (
-                      <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-none tabular-nums">
+                      <span className="inline-flex items-center h-5 text-xs font-semibold text-slate-700 bg-slate-100 px-2 rounded-none leading-none tabular-nums">
                         Khả dụng: {formatVnd(walletBalance)}
                       </span>
                     )}

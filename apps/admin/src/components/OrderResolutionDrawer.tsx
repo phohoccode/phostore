@@ -466,7 +466,7 @@ function OrderResolutionSession({
                   disabled={isLoading || actionLoading !== null}
                   title="Tải lại chi tiết"
                   aria-label="Tải lại chi tiết"
-                  className="control-icon-compact text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 justify-center"
+                  className="control-icon text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50 justify-center"
                 >
                   <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
                 </button>

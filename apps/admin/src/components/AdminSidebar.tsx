@@ -224,7 +224,7 @@ export function AdminSidebar({
                 </div>
                 {item.badge ? (
                   <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-none border whitespace-nowrap shrink-0 ${item.badgeColor}`}
+                    className={`inline-flex items-center h-5 text-[10px] font-semibold px-2 rounded-none border leading-none whitespace-nowrap shrink-0 ${item.badgeColor}`}
                   >
                     {item.badge}
                   </span>

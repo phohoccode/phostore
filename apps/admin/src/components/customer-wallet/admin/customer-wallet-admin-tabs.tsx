@@ -92,7 +92,7 @@ export function CustomerWalletAdminTabs({
               <span>{tab.label}</span>
               {typeof tab.badge !== 'undefined' && (
                 <span
-                  className={`inline-flex items-center justify-center rounded-none px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                  className={`inline-flex items-center justify-center h-5 min-w-5 rounded-none px-1.5 text-[10px] font-bold leading-none tabular-nums ${
                     tab.badgeTone === 'danger'
                       ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
                       : isActive

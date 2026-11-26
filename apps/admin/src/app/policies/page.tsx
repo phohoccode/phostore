@@ -139,7 +139,7 @@ export default function PoliciesIndexPage() {
                       <div className="flex h-10 w-10 items-center justify-center rounded-none bg-brand-50 text-brand-700 border border-brand-200/60 group-hover:bg-brand-500 group-hover:text-white transition">
                         <Icon className="h-5 w-5" />
                       </div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-none px-2 py-0.5">
+                      <span className="inline-flex items-center h-5 text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-none px-2 leading-none">
                         {policy.badge}
                       </span>
                     </div>

@@ -392,17 +392,17 @@ function OrdersContent() {
           <button
             type="button"
             onClick={() => handleTabChange('orders')}
-            className={`control inline-flex items-center gap-2 px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            className={`control-compact inline-flex items-center gap-2 px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activeTab === 'orders'
                 ? 'bg-brand-500 text-white'
                 : 'text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            <ShoppingCart className="w-4 h-4" />
+            <ShoppingCart className="w-4 h-4 shrink-0" />
             <span>Tất cả đơn hàng</span>
             {!isLoading && (
               <span
-                className={`px-1.5 py-0.5 rounded-none text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center h-5 min-w-5 px-1.5 rounded-none text-[10px] font-bold leading-none whitespace-nowrap shrink-0 tabular-nums ${
                   activeTab === 'orders'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -416,17 +416,17 @@ function OrdersContent() {
           <button
             type="button"
             onClick={() => handleTabChange('resolutions')}
-            className={`control inline-flex items-center gap-2 px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+            className={`control-compact inline-flex items-center gap-2 px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
               activeTab === 'resolutions'
                 ? 'bg-brand-500 text-white'
                 : 'text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            <ShieldAlert className="w-4 h-4" />
+            <ShieldAlert className="w-4 h-4 shrink-0" />
             <span>Đơn cần xử lý & Hoàn tiền</span>
             {resolutionTotalCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 rounded-none text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                className={`inline-flex items-center justify-center h-5 min-w-5 px-1.5 rounded-none text-[10px] font-bold leading-none whitespace-nowrap shrink-0 tabular-nums ${
                   activeTab === 'resolutions'
                     ? 'bg-white/20 text-white'
                     : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
@@ -545,7 +545,7 @@ function OrdersContent() {
 
                 {/* Overdue 24h Filter Toggle */}
                 <label
-                  className={`inline-flex items-center gap-2 cursor-pointer select-none h-9 px-3 rounded-none border text-xs transition-colors ${
+                  className={`control inline-flex items-center gap-2 cursor-pointer select-none px-3 border text-xs transition-colors ${
                     isOverdueOnly
                       ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                       : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'

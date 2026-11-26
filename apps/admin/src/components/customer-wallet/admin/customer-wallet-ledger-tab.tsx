@@ -110,7 +110,7 @@ export function CustomerWalletLedgerTab({
               Lịch sử giao dịch ví
             </h2>
             {!isLoading && (
-              <span className="inline-flex items-center rounded-none bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+              <span className="inline-flex items-center h-6 rounded-none bg-slate-100 dark:bg-slate-800 px-2.5 text-xs font-semibold leading-none text-slate-600 dark:text-slate-300 tabular-nums">
                 {filteredItems.length}
                 {filteredItems.length !== ledgerItems.length ? ` / ${ledgerItems.length}` : ''} bút
                 toán

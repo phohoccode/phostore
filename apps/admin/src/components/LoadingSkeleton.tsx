@@ -480,8 +480,8 @@ export function OrdersLoadingSkeleton({ rows = 8 }: { rows?: number }) {
     <div className="space-y-5 animate-pulse">
       {/* Navigation Tabs matching orders/page.tsx */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
-        <div className="control w-36 bg-slate-200 dark:bg-slate-700 shrink-0" />
-        <div className="control w-48 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 shrink-0" />
+        <div className="control-compact w-36 bg-slate-200 dark:bg-slate-700 shrink-0" />
+        <div className="control-compact w-48 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-800 shrink-0" />
       </div>
 
       {/* Filters + Table matching OrdersTable */}
@@ -603,7 +603,7 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
             </div>
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
               <div className="control flex-1 bg-slate-200 dark:bg-slate-700" />
-              <div className="control-icon-compact bg-slate-100 dark:bg-slate-800 shrink-0" />
+              <div className="control-icon bg-slate-100 dark:bg-slate-800 shrink-0" />
               <div className="control w-20 bg-slate-100 dark:bg-slate-800 shrink-0" />
             </div>
           </div>
@@ -643,7 +643,7 @@ export function ProductsLoadingSkeleton() {
           {tabWidths.map((wClass, i) => (
             <div
               key={i}
-              className={`control ${wClass} ${
+              className={`control-compact ${wClass} ${
                 i === 0 ? 'bg-slate-200 dark:bg-slate-700' : 'bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800'
               }`}
             />
@@ -735,7 +735,7 @@ export function PaymentsLoadingSkeleton() {
       {/* Filters, Tabs & Search Container (Inline Toolbar) */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-none">
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-none">
             <div className="control-compact w-24 bg-white dark:bg-slate-900" />
             <div className="control-compact w-36 bg-slate-200/60 dark:bg-slate-700/60" />
           </div>
@@ -828,7 +828,7 @@ export function FulfillmentLoadingSkeleton() {
       {/* Filters, Tabs & Search Container (Inline Toolbar) */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-none">
+          <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-none">
             <div className="control-compact w-36 bg-white dark:bg-slate-900" />
             <div className="control-compact w-40 bg-slate-200/60 dark:bg-slate-700/60" />
           </div>

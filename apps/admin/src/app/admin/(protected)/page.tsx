@@ -550,7 +550,7 @@ export default function DashboardOverviewPage() {
               {/* 2.1. Đã thanh toán chưa giao */}
               <Link
                 href="/admin/fulfillment"
-                className="control p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-brand-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="rounded-none p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-brand-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-brand-500"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -577,7 +577,7 @@ export default function DashboardOverviewPage() {
               {/* 2.2. Chờ đối soát */}
               <Link
                 href="/admin/fulfillment?status=RECONCILING"
-                className="control p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-amber-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="rounded-none p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-amber-500/60 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -604,7 +604,7 @@ export default function DashboardOverviewPage() {
               {/* 2.3. Sản phẩm nguồn tạm hết hàng */}
               <Link
                 href="/admin/products?status=OUT_OF_STOCK"
-                className="control p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-slate-400 dark:hover:border-slate-600 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-slate-400"
+                className="rounded-none p-4 border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 hover:border-slate-400 dark:hover:border-slate-600 shadow-none transition-colors group flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-slate-400"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">

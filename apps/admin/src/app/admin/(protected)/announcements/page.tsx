@@ -595,7 +595,7 @@ export default function AnnouncementsAdminPage() {
                       </p>
                       {item.ctaLabel && (
                         <div className="pt-0.5">
-                          <span className="inline-flex items-center gap-1 text-[11px] text-brand-600 dark:text-brand-400 font-medium bg-brand-50/60 dark:bg-brand-950/40 px-2 py-0.5 rounded-none border border-brand-200/50 dark:border-brand-900/50">
+                          <span className="inline-flex items-center gap-1 h-5 max-w-full truncate text-[11px] text-brand-600 dark:text-brand-400 font-medium leading-none bg-brand-50/60 dark:bg-brand-950/40 px-2 rounded-none border border-brand-200/50 dark:border-brand-900/50">
                             <span>CTA: {item.ctaLabel}</span>
                             {item.ctaUrl && <span className="text-slate-400">({item.ctaUrl})</span>}
                           </span>

@@ -219,14 +219,14 @@ export function OrdersTable({
                 <div
                   role="radiogroup"
                   aria-label="Trường ngày lọc"
-                  className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-none text-xs shrink-0"
+                  className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-none text-xs shrink-0"
                 >
                   <button
                     type="button"
                     role="radio"
                     aria-checked={dateField === 'createdAt'}
                     onClick={() => onDateFieldChange('createdAt')}
-                    className={`control px-2.5 text-xs transition-colors justify-center ${
+                    className={`control-compact px-2.5 text-xs transition-colors justify-center ${
                       dateField === 'createdAt'
                         ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
@@ -240,7 +240,7 @@ export function OrdersTable({
                     role="radio"
                     aria-checked={dateField === 'paidAt'}
                     onClick={() => onDateFieldChange('paidAt')}
-                    className={`control px-2.5 text-xs transition-colors justify-center ${
+                    className={`control-compact px-2.5 text-xs transition-colors justify-center ${
                       dateField === 'paidAt'
                         ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-brand-300 font-semibold'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'

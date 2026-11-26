@@ -294,7 +294,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               <button
                 type="button"
                 onClick={() => switchChannel('ALL')}
-                className={`control px-3 text-xs font-semibold transition justify-center ${
+                className={`control-compact px-3 text-xs font-semibold transition justify-center ${
                   selectedChannel === 'ALL'
                     ? 'bg-white text-slate-900'
                     : 'text-slate-600 hover:text-slate-900'
@@ -305,7 +305,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               <button
                 type="button"
                 onClick={() => switchChannel('WEBSITE')}
-                className={`control px-3 text-xs font-semibold transition justify-center ${
+                className={`control-compact px-3 text-xs font-semibold transition justify-center ${
                   selectedChannel === 'WEBSITE'
                     ? 'bg-white text-emerald-800'
                     : 'text-slate-600 hover:text-slate-900'
@@ -316,7 +316,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
               <button
                 type="button"
                 onClick={() => switchChannel('TELEGRAM_QR')}
-                className={`control px-3 text-xs font-semibold transition justify-center ${
+                className={`control-compact px-3 text-xs font-semibold transition justify-center ${
                   selectedChannel === 'TELEGRAM_QR'
                     ? 'bg-white text-[#0088cc]'
                     : 'text-slate-600 hover:text-slate-900'

@@ -222,7 +222,7 @@ export function AnnouncementPreviewDialog({
                   key={p}
                   type="button"
                   onClick={() => setActiveTab(p)}
-                  className={`control px-3 text-xs font-semibold transition-colors flex items-center gap-1.5 ${
+                  className={`control-compact px-3 text-xs font-semibold transition-colors flex items-center gap-1.5 ${
                     activeTab === p
                       ? 'bg-brand-500 text-white'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'
@@ -394,9 +394,9 @@ export function AnnouncementPreviewDialog({
                         Đã hiểu
                       </button>
                       {ctaLabel && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-none bg-brand-500 text-white text-xs font-semibold">
+                        <span className="control inline-flex items-center gap-1 px-3 bg-brand-500 text-white text-xs font-semibold">
                           <span>{ctaLabel}</span>
-                          <ArrowRight className="w-3 h-3" />
+                          <ArrowRight className="w-3 h-3 shrink-0" />
                         </span>
                       )}
                     </div>

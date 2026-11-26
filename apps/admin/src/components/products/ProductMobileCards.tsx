@@ -158,10 +158,10 @@ export function ProductMobileCards({
                 disabled={checkingStockId !== null || isSyncing || mutatingId === product.id}
                 aria-label="Kiểm tra lại tồn kho nguồn"
                 title="Kiểm tra lại tồn kho nguồn"
-                className="control-icon-compact border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors justify-center"
+                className="control-icon border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors justify-center"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 ${
+                  className={`w-4 h-4 ${
                     checkingStockId === product.id ? 'animate-spin text-brand-600' : ''
                   }`}
                 />

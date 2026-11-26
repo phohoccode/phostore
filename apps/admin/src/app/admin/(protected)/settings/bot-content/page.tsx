@@ -26,7 +26,7 @@ export default function BotContentPage() {
             <span>Tham số Hệ thống</span>
           </Link>
 
-          <div className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold border-b-2 border-brand-500 text-brand-700 -mb-px dark:text-brand-400">
+          <div className="control-tab inline-flex items-center gap-2 px-4 text-xs font-semibold border-b-2 border-brand-500 text-brand-700 -mb-px dark:text-brand-400">
             <Bot className="w-4 h-4" />
             <span>Nội dung Bot Telegram</span>
           </div>

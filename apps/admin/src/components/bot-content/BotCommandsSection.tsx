@@ -66,7 +66,7 @@ export function BotCommandsSection({
               {/* Command Identifier & Badge */}
               <div className="w-full md:w-56 shrink-0 space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-none border border-slate-200/80 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700">
+                  <span className="inline-flex items-center h-6 font-mono text-xs sm:text-sm font-bold leading-none text-slate-900 bg-slate-100 px-2.5 rounded-none border border-slate-200/80 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700">
                     /{commandName}
                   </span>
 

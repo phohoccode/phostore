@@ -274,7 +274,7 @@ export function ProductTable({
                           e.stopPropagation();
                           openEditDrawer(product);
                         }}
-                        className="control inline-flex items-center gap-1 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors"
+                        className="control-compact inline-flex items-center gap-1 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                         <span>{isUnpriced ? 'Đặt giá' : 'Sửa giá'}</span>

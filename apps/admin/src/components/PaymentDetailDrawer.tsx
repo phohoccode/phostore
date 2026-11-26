@@ -214,7 +214,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                       <CreditCard className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                       Chi tiết Giao dịch payOS
                     </span>
-                    <span className="text-xs font-mono font-bold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/40 px-2.5 py-1 rounded-none border border-brand-200 dark:border-brand-800">
+                    <span className="inline-flex items-center h-6 text-xs font-mono font-bold leading-none text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/40 px-2.5 rounded-none border border-brand-200 dark:border-brand-800">
                       {formatCurrencyVnd(payment.amountVnd)}
                     </span>
                   </div>
