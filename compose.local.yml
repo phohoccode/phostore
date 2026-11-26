@@ -1,0 +1,55 @@
+# Local full-stack Docker Compose override.
+# Usage:
+#   docker compose --env-file .env -f compose.yml -f compose.production.yml -f compose.local.yml --profile bot --profile redis-cache up -d --build
+services:
+  postgres:
+    networks: [internal]
+
+  api:
+    environment:
+      DATABASE_URL: postgresql://sumistore:sumistore_dev_only@postgres:5432/sumistore
+      REDIS_URL: redis://redis:6379
+      ADMIN_ALLOWED_ORIGINS: http://localhost:${SUMISTORE_ADMIN_PORT_HOST:-13000},http://127.0.0.1:${SUMISTORE_ADMIN_PORT_HOST:-13000},http://localhost:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  admin:
+    ports:
+      - '127.0.0.1:3000:3000'
+    environment:
+      DATABASE_URL: postgresql://sumistore:sumistore_dev_only@postgres:5432/sumistore
+      ADMIN_SESSION_SECURE_COOKIE: 'false'
+      CUSTOMER_AUTH_TRUSTED_PROXY_HOPS: '1'
+      ADMIN_ALLOWED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000,http://localhost:${SUMISTORE_ADMIN_PORT_HOST:-13000},http://127.0.0.1:${SUMISTORE_ADMIN_PORT_HOST:-13000}
+      CUSTOMER_WEB_BASE_URL: http://localhost:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+  worker:
+    environment:
+      DATABASE_URL: postgresql://sumistore:sumistore_dev_only@postgres:5432/sumistore
+      REDIS_URL: redis://redis:6379
+    networks: [internal, cache]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  bot:
+    environment:
+      DATABASE_URL: postgresql://sumistore:sumistore_dev_only@postgres:5432/sumistore
+      REDIS_URL: redis://redis:6379
+      CUSTOMER_WEB_BASE_URL: https://shop.example.com
+    networks: [internal, cache]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy

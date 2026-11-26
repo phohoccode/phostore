@@ -92,7 +92,7 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
             {/* Step 1: Thanh toán */}
             <div className="flex flex-col items-center text-center space-y-1.5">
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                className={`w-7 h-7 rounded-none flex items-center justify-center text-xs font-bold transition-colors ${
                   isPaidOrBeyond
                     ? 'bg-brand-500 text-white'
                     : 'bg-amber-100 text-amber-800 border border-amber-300'
@@ -116,7 +116,7 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
             {/* Step 2: Chuẩn bị sản phẩm */}
             <div className="flex flex-col items-center text-center space-y-1.5">
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                className={`w-7 h-7 rounded-none flex items-center justify-center text-xs font-bold transition-colors ${
                   isDelivered
                     ? 'bg-brand-500 text-white'
                     : isProcessingOrBeyond
@@ -146,7 +146,7 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
             {/* Step 3: Đã giao */}
             <div className="flex flex-col items-center text-center space-y-1.5">
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                className={`w-7 h-7 rounded-none flex items-center justify-center text-xs font-bold transition-colors ${
                   isDelivered
                     ? 'bg-brand-500 text-white'
                     : 'bg-slate-100 text-slate-400'
@@ -173,7 +173,7 @@ export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
       )}
 
       {/* Contextual Description */}
-      <p className="text-xs text-slate-600 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100 leading-relaxed">
+      <p className="text-xs text-slate-600 bg-slate-50/80 p-2.5 rounded-none border border-slate-100 leading-relaxed">
         {meta.stepDescription}
       </p>
     </div>

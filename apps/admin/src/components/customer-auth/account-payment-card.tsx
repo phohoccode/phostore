@@ -154,11 +154,11 @@ export function AccountPaymentCard({
         <div className="space-y-4">
           {/* VietQR Canvas: Minimal white protective backing for optical camera reading only */}
           <div className="flex flex-col items-center justify-center py-2 text-center">
-            <div className="inline-block p-2.5 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
+            <div className="inline-block p-2.5 bg-white rounded-none border border-slate-200/80 shadow-2xs">
               <canvas
                 ref={canvasRef}
                 aria-label="Mã QR thanh toán VietQR"
-                className="block max-w-full rounded"
+                className="block max-w-full rounded-none"
               />
             </div>
             <span className="mt-2.5 text-[11px] font-semibold text-slate-700">

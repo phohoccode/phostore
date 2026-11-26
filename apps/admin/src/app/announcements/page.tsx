@@ -200,7 +200,7 @@ export default function AnnouncementsPage() {
                 <span>{tab.label}</span>
                 {count > 0 && (
                   <span
-                    className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
+                    className={`ml-0.5 px-1.5 py-0.2 rounded-none text-[10px] font-bold tabular-nums ${
                       isActive
                         ? 'bg-brand-500 text-white'
                         : tab.id === 'UNREAD'
@@ -220,7 +220,7 @@ export default function AnnouncementsPage() {
         {isLoading || isFilterLoading ? (
           <AnnouncementsListSkeleton showToolbar={false} />
         ) : error ? (
-          <div className="my-6 rounded-2xl border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 p-6 text-center space-y-3">
+          <div className="my-6 rounded-none border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/20 p-6 text-center space-y-3">
             <AlertCircle className="h-8 w-8 text-rose-500 mx-auto" />
             <h3 className="text-sm font-bold text-rose-800 dark:text-rose-300">
               Không thể tải danh sách thông báo
@@ -240,8 +240,8 @@ export default function AnnouncementsPage() {
             </button>
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="py-16 sm:py-20 text-center rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400 mb-3">
+          <div className="py-16 sm:py-20 text-center rounded-none border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+            <div className="w-12 h-12 rounded-none bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400 mb-3">
               <Bell className="w-6 h-6 text-slate-400 dark:text-slate-500" />
             </div>
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">
@@ -264,7 +264,7 @@ export default function AnnouncementsPage() {
           </div>
         ) : (
           /* Strict Flat UI: Single Container with Dividers (Linear Inbox) */
-          <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-2xs">
+          <div className="rounded-none border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-2xs">
             {filteredItems.map((item) => {
               const isRead = isCenterItemRead(item.id, item.revision);
 

@@ -23,19 +23,19 @@ export function WalletBalanceCard({
 }: WalletBalanceCardProps) {
   if (isLoading && !balance) {
     return (
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs animate-pulse font-sans">
+      <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs animate-pulse font-sans">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="h-14 w-14 rounded-2xl bg-slate-200" />
+            <div className="h-14 w-14 rounded-none bg-slate-200" />
             <div className="space-y-2">
-              <div className="h-3.5 w-28 rounded bg-slate-200" />
-              <div className="h-9 w-44 rounded-lg bg-slate-200" />
-              <div className="h-3 w-32 rounded bg-slate-100" />
+              <div className="h-3.5 w-28 rounded-none bg-slate-200" />
+              <div className="h-9 w-44 rounded-none bg-slate-200" />
+              <div className="h-3 w-32 rounded-none bg-slate-100" />
             </div>
           </div>
           <div className="flex items-center gap-2.5">
-            <div className="h-11 w-11 rounded-xl bg-slate-200" />
-            <div className="h-11 w-36 rounded-xl bg-slate-200" />
+            <div className="h-11 w-11 rounded-none bg-slate-200" />
+            <div className="h-11 w-36 rounded-none bg-slate-200" />
           </div>
         </div>
       </div>
@@ -51,11 +51,11 @@ export function WalletBalanceCard({
     : null;
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs font-sans">
+    <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Balance Profile Header */}
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
             <Wallet className="h-7 w-7" />
           </div>
           <div className="space-y-0.5">
@@ -102,7 +102,7 @@ export function WalletBalanceCard({
       </div>
 
       {error && (
-        <div className="mt-4 rounded-xl border-l-2 border-rose-500 bg-rose-50/60 p-3.5 text-xs text-rose-700 flex items-center justify-between">
+        <div className="mt-4 rounded-none border-l-2 border-rose-500 bg-rose-50/60 p-3.5 text-xs text-rose-700 flex items-center justify-between">
           <span>{error}</span>
           <button
             type="button"

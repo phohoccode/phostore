@@ -104,8 +104,8 @@ export default function CustomerWalletPage() {
 
         {/* Flat Micro-Features Row */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pb-6 border-b border-slate-200/80 text-xs">
-          <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200/60 font-bold">
+          <div className="flex items-start gap-3 rounded-none bg-slate-50 p-3.5 border border-slate-100">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none bg-emerald-50 text-emerald-600 border border-emerald-200/60 font-bold">
               <Zap className="h-4 w-4" />
             </div>
             <div>
@@ -116,8 +116,8 @@ export default function CustomerWalletPage() {
             </div>
           </div>
 
-          <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 border border-brand-200/60 font-bold">
+          <div className="flex items-start gap-3 rounded-none bg-slate-50 p-3.5 border border-slate-100">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 border border-brand-200/60 font-bold">
               <CheckCircle2 className="h-4 w-4" />
             </div>
             <div>
@@ -128,8 +128,8 @@ export default function CustomerWalletPage() {
             </div>
           </div>
 
-          <div className="flex items-start gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-100">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-200/60 font-bold">
+          <div className="flex items-start gap-3 rounded-none bg-slate-50 p-3.5 border border-slate-100">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none bg-blue-50 text-blue-600 border border-blue-200/60 font-bold">
               <ShieldCheck className="h-4 w-4" />
             </div>
             <div>

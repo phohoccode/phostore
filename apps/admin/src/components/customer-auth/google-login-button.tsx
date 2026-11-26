@@ -111,7 +111,7 @@ export function GoogleLoginButton({
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-3 text-xs text-amber-900 animate-fadeIn"
+          className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50/90 p-3 text-xs text-amber-900 animate-fadeIn"
         >
           <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
           <p className="leading-relaxed">{errorMessage}</p>

@@ -16,7 +16,7 @@ const fieldBorder = 'border-slate-500/80 dark:border-slate-500';
 
 function LoginAlert({ children }: { children: React.ReactNode }) {
   return (
-    <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm leading-6 text-rose-900 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
+    <div role="alert" className="flex items-start gap-2.5 rounded-none border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm leading-6 text-rose-900 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
       <AlertCircle className="mt-1 size-4 shrink-0 text-rose-700 dark:text-rose-300" aria-hidden="true" />
       <div>{children}</div>
     </div>
@@ -215,7 +215,7 @@ export function LoginForm() {
               if (event.target === event.currentTarget) setShowHelpModal(false);
             }}
           >
-            <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+            <div className="w-full max-w-sm rounded-none border border-slate-200 bg-white p-6 text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-base font-semibold">Hỗ trợ đăng nhập quản trị</h2>
                 <button

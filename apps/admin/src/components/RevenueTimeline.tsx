@@ -55,7 +55,7 @@ export function RevenueTimeline({
   }, [provider, handleAuthError, range, channel, retry]);
 
   return (
-    <section className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-4 sm:p-5 flex flex-col justify-between">
+    <section className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none p-4 sm:p-5 flex flex-col justify-between">
       <div className="space-y-3">
         {/* Header & Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100 dark:border-slate-800">
@@ -95,7 +95,7 @@ export function RevenueTimeline({
 
         {/* Compact Financial Stats Strip */}
         {(totalRevenue !== undefined || totalCost !== undefined || totalProfit !== undefined) && (
-          <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-xs">
+          <div className="grid grid-cols-3 gap-2 p-2.5 rounded-none bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-xs">
             <div className="min-w-0">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                 Tổng thu khách

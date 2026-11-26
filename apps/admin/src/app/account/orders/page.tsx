@@ -290,7 +290,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
           {/* Quick Filter: Channels & Ready to download view */}
           <div className="flex flex-wrap items-center gap-2">
             {/* Channel Tabs */}
-            <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-xl bg-slate-100 p-1">
+            <div className="flex max-w-full items-center gap-1 overflow-x-auto scrollbar-none rounded-none bg-slate-100 p-1">
               <button
                 type="button"
                 onClick={() => switchChannel('ALL')}
@@ -394,25 +394,25 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                   className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between px-1"
                 >
                   <div className="flex items-start gap-3.5">
-                    <div className="h-11 w-11 shrink-0 rounded-xl bg-slate-200" />
+                    <div className="h-11 w-11 shrink-0 rounded-none bg-slate-200" />
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
-                        <div className="h-4 w-48 rounded bg-slate-200" />
+                        <div className="h-4 w-48 rounded-none bg-slate-200" />
                         <div className="skeleton-badge w-24 bg-slate-200" />
                       </div>
                       <div className="flex items-center gap-2">
-                        <div className="h-3 w-20 rounded bg-slate-200" />
-                        <div className="h-3 w-16 rounded bg-slate-200" />
-                        <div className="h-4 w-24 rounded bg-slate-200" />
-                        <div className="h-3 w-28 rounded bg-slate-200" />
+                        <div className="h-3 w-20 rounded-none bg-slate-200" />
+                        <div className="h-3 w-16 rounded-none bg-slate-200" />
+                        <div className="h-4 w-24 rounded-none bg-slate-200" />
+                        <div className="h-3 w-28 rounded-none bg-slate-200" />
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between sm:justify-end gap-4 self-end sm:self-center">
                     <div className="text-right space-y-1">
-                      <div className="h-4 w-24 rounded bg-slate-200" />
-                      <div className="h-2.5 w-16 rounded bg-slate-200" />
+                      <div className="h-4 w-24 rounded-none bg-slate-200" />
+                      <div className="h-2.5 w-16 rounded-none bg-slate-200" />
                     </div>
                     <div className="control w-20 bg-slate-200" />
                   </div>
@@ -470,7 +470,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                     className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 hover:bg-slate-50/70 px-1 transition sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="flex items-start gap-3.5">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 font-bold text-sm border border-brand-200/80">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold text-sm border border-brand-200/80">
                         <Package className="h-5 w-5" />
                       </div>
                       <div>

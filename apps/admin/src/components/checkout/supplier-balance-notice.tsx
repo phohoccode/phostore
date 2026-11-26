@@ -127,7 +127,7 @@ export function SupplierBalanceNotice({
             aria-modal="true"
             aria-labelledby="balance-notice-modal-title"
             aria-describedby="balance-notice-modal-desc"
-            className="m-auto w-full max-w-md shrink-0 rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800 space-y-4"
+            className="m-auto w-full max-w-md shrink-0 rounded-none border border-slate-200 bg-white p-5 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold">
@@ -169,7 +169,7 @@ export function SupplierBalanceNotice({
   return (
     <div
       role="alert"
-      className={`rounded-xl border ${
+      className={`rounded-none border ${
         isInsufficient
           ? 'border-amber-200 bg-amber-50/80 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200'
           : 'border-slate-200 bg-slate-50/90 text-slate-800 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-200'

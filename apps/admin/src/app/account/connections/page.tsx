@@ -103,17 +103,17 @@ export default function AccountConnectionsPage() {
                   >
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-2">
-                        <div className="h-4 w-36 rounded bg-slate-200" />
+                        <div className="h-4 w-36 rounded-none bg-slate-200" />
                         <div className="skeleton-badge w-24 bg-slate-200" />
                       </div>
-                      <div className="h-3 w-64 rounded bg-slate-200" />
+                      <div className="h-3 w-64 rounded-none bg-slate-200" />
                     </div>
-                    <div className="h-4 w-28 rounded bg-slate-200 self-end sm:self-center" />
+                    <div className="h-4 w-28 rounded-none bg-slate-200 self-end sm:self-center" />
                   </div>
                 ))}
               </div>
             ) : error ? (
-              <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+              <div className="flex items-center justify-between rounded-none border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
                 <div className="flex items-center gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
                   <span>{error}</span>

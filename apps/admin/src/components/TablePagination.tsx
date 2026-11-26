@@ -32,7 +32,7 @@ export function TablePagination({
   const containerClass =
     variant === 'attached'
       ? 'p-4 border-t border-slate-200/70 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 flex flex-wrap items-center justify-between gap-2 text-xs'
-      : 'px-4 py-3 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-2 text-xs shadow-none';
+      : 'px-4 py-3 rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-2 text-xs shadow-none';
 
   return (
     <div className={containerClass}>

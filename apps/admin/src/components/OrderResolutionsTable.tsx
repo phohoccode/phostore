@@ -53,8 +53,8 @@ export function OrderResolutionsTable({
   // Never render empty state while actively loading initial data
   if (!isLoading && items.length === 0) {
     return (
-      <div className="bg-white/70 dark:bg-slate-900/70 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-none p-8 text-center">
-        <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-3">
+      <div className="bg-white/70 dark:bg-slate-900/70 rounded-none border border-slate-200/70 dark:border-slate-800 shadow-none p-8 text-center">
+        <div className="w-12 h-12 rounded-none bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-3">
           <Clock className="w-6 h-6" />
         </div>
         <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">Không có đơn cần xử lý</h3>
@@ -66,7 +66,7 @@ export function OrderResolutionsTable({
   }
 
   return (
-    <div className={`bg-white/70 dark:bg-slate-900/70 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden transition-opacity duration-200 ${
+    <div className={`bg-white/70 dark:bg-slate-900/70 rounded-none border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden transition-opacity duration-200 ${
       isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
     }`}>
       {/* Desktop Table View */}

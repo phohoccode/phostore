@@ -143,6 +143,7 @@ export const themeInitScript = `(function() {
   try {
     var p = window.location.pathname;
     var isAdmin = p === '/admin' || p.indexOf('/admin/') === 0 || p === '/admin/login';
+    document.documentElement.dataset.surface = isAdmin ? 'admin' : 'customer';
     if (!isAdmin) {
       document.documentElement.classList.remove('dark');
       return;

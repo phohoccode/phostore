@@ -8,7 +8,7 @@ export default function WalletLoading() {
       <div className="space-y-6">
         <div>
           <PageHeaderSkeleton actionWidths={[]} />
-          <div className="h-3.5 w-60 bg-slate-100 dark:bg-slate-800 rounded mt-1 animate-pulse" />
+          <div className="h-3.5 w-60 bg-slate-100 dark:bg-slate-800 rounded-none mt-1 animate-pulse" />
         </div>
         <WalletLoadingSkeleton />
       </div>

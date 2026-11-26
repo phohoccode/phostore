@@ -31,7 +31,7 @@ export function ProductGrid({
 
   if (error && products.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-3xl border border-red-200 bg-red-50/70 p-8 text-center sm:p-12">
+      <div className="flex flex-col items-center justify-center rounded-none border border-red-200 bg-red-50/70 p-8 text-center sm:p-12">
         <AlertCircle className="h-10 w-10 text-red-500" />
         <h3 className="mt-3 text-base font-bold text-red-900">Không thể tải danh sách sản phẩm</h3>
         <p className="mt-1 text-xs text-red-600 max-w-md mx-auto">{error}</p>
@@ -51,8 +51,8 @@ export function ProductGrid({
 
   if (products.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-8 text-center sm:p-14 shadow-card">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+      <div className="flex flex-col items-center justify-center rounded-none border border-slate-200/90 bg-white p-8 text-center sm:p-14 shadow-card">
+        <div className="flex h-14 w-14 items-center justify-center rounded-none bg-slate-100 text-slate-400">
           <PackageX className="h-7 w-7" />
         </div>
         <h3 className="mt-4 text-base font-bold text-slate-800">{emptyTitle}</h3>

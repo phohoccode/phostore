@@ -311,11 +311,11 @@ export function AnnouncementFormDrawer({
         />
 
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-lg max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-t-2xl sm:rounded-none relative overflow-hidden">
+          <div className="w-full sm:w-screen sm:max-w-lg max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-none sm:rounded-none relative overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
-              <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+              <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-none mx-auto mb-2.5 sm:hidden shrink-0" />
               <div className="flex items-center justify-between gap-2 w-full">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -379,7 +379,7 @@ export function AnnouncementFormDrawer({
             <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/50 dark:bg-slate-950/20">
               {/* Conflict Error Notice */}
               {conflictError && (
-                <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex gap-2.5 items-start dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-200 shadow-xs">
+                <div className="p-4 rounded-none bg-rose-50 border border-rose-200 text-rose-800 text-xs flex gap-2.5 items-start dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-200 shadow-xs">
                   <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div className="flex-1 space-y-1">
                     <p className="font-bold">Xung đột phiên bản dữ liệu</p>
@@ -389,7 +389,7 @@ export function AnnouncementFormDrawer({
               )}
 
               {/* CARD 1: THÔNG TIN NỘI DUNG */}
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <FileText className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Thông tin nội dung
@@ -461,7 +461,7 @@ export function AnnouncementFormDrawer({
               </div>
 
               {/* CARD 2: PHÂN LOẠI & VỊ TRÍ HIỂN THỊ */}
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Layers className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Phân loại & Vị trí phát hành
@@ -544,7 +544,7 @@ export function AnnouncementFormDrawer({
                           key={item.p}
                           type="button"
                           onClick={() => togglePlacement(item.p)}
-                          className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                          className={`p-3 rounded-none border text-left transition-all flex flex-col justify-between ${
                             isChecked
                               ? 'bg-brand-50/60 dark:bg-brand-950/40 border-brand-500 text-brand-900 dark:text-brand-200 shadow-2xs'
                               : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
@@ -554,7 +554,7 @@ export function AnnouncementFormDrawer({
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold">{item.label}</span>
                               <span
-                                className={`w-3.5 h-3.5 flex-shrink-0 rounded flex items-center justify-center border text-[10px] ${
+                                className={`w-3.5 h-3.5 flex-shrink-0 rounded-none flex items-center justify-center border text-[10px] ${
                                   isChecked
                                     ? 'bg-brand-600 border-brand-600 text-white'
                                     : 'border-slate-300 dark:border-slate-600'
@@ -600,7 +600,7 @@ export function AnnouncementFormDrawer({
               </div>
 
               {/* CARD 3: ĐIỀU HƯỚNG & HÀNH ĐỘNG (CTA) */}
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
+              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <ExternalLink className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Nút hành động (CTA Button) — Tùy chọn
@@ -648,7 +648,7 @@ export function AnnouncementFormDrawer({
               </div>
 
               {/* CARD 4: LỊCH TRÌNH HIỂN THỊ */}
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
+              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Lịch trình hiển thị (Giờ địa phương)

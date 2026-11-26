@@ -42,8 +42,8 @@ export function CustomerPaymentCard({ order }: { order: CustomerOrderWebView }) 
 
       {pending && payment.qrPayload && (
         <div className="grid gap-4 sm:grid-cols-[auto,1fr] sm:items-center">
-          <div className="mx-auto rounded-xl border border-slate-200 bg-white p-2">
-            <canvas ref={canvasRef} className="max-w-full rounded-lg" aria-label="Mã QR thanh toán" />
+          <div className="mx-auto rounded-none border border-slate-200 bg-white p-2">
+            <canvas ref={canvasRef} className="max-w-full rounded-none" aria-label="Mã QR thanh toán" />
           </div>
           <div className="space-y-3 text-sm text-slate-700">
             <div className="flex items-center justify-between gap-3">
@@ -63,13 +63,13 @@ export function CustomerPaymentCard({ order }: { order: CustomerOrderWebView }) 
       )}
 
       {pending && !payment.qrPayload && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+        <p className="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
           QR chưa sẵn sàng. Vui lòng bấm “Cập nhật trạng thái” để đọc lại dữ liệu thanh toán.
         </p>
       )}
 
       {review && (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+        <p className="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
           Giao dịch đang được kiểm tra. Bạn không cần thanh toán lại trong lúc hệ thống đang xử lý.
         </p>
       )}

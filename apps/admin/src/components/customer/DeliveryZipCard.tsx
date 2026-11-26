@@ -56,7 +56,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
     return (
       <div className="border-l-4 border-rose-500 bg-rose-50/60 p-4 space-y-2">
         <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-none bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
             <AlertCircle className="w-4 h-4" />
           </div>
           <div className="space-y-1">
@@ -77,7 +77,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
     return (
       <div className="border-l-4 border-amber-400 bg-amber-50/50 p-4 space-y-2">
         <div className="flex items-start gap-3">
-          <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-none bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
             <Clock className="w-4 h-4 animate-spin-slow" />
           </div>
           <div className="space-y-1 flex-1">
@@ -101,7 +101,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
       {/* Header */}
       <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80">
         <div className="flex items-center gap-2 text-emerald-800">
-          <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-700">
+          <div className="w-7 h-7 rounded-none bg-emerald-100 flex items-center justify-center text-emerald-700">
             <Archive className="w-4 h-4" />
           </div>
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900">
@@ -116,7 +116,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
       {/* File Info Row */}
       <div className="py-2.5 border-b border-slate-100 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-none bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
             <Archive className="w-4 h-4" />
           </div>
           <div className="min-w-0">

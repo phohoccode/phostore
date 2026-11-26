@@ -2,21 +2,17 @@ import type { Pool } from 'pg';
 import type { CatalogProductDto } from '@sumistore/contracts';
 import { listQuerySchema, catalogScopeSchema, supplierFilterSchema } from './catalog-contracts.js';
 import { catalogProductDto, iso, type CatalogPolicy } from './catalog-product-model.js';
-import { catalogProductSelect } from './catalog-product-query.js';
+import {
+  catalogProductSelect,
+  categoryGroupKey,
+  categoryGroupMemberSql,
+} from './catalog-product-query.js';
 import { CatalogError } from './sync-types.js';
 import type { CatalogSupplierRegistry } from './catalog-supplier-registry.js';
 
-function categoryGroupKey(column: string): string {
-  return `lower(btrim(regexp_replace(${column},'[[:space:]]+',' ','g')))`;
-}
-
 function catalogScopeWhere(categoryGroupId: string | undefined): string {
   const categoryFilter = categoryGroupId
-    ? `c.id IN (
-         SELECT member.id FROM categories member
-         JOIN categories selected ON ${categoryGroupKey('member.name')} = ${categoryGroupKey('selected.name')}
-         WHERE selected.id=$2::uuid
-       )`
+    ? categoryGroupMemberSql('c.id', '$2::uuid')
     : '($2::uuid IS NULL OR c.id=$2)';
   return `WHERE ($1='' OR s.display_name ILIKE '%'||$1||'%' OR source.name ILIKE '%'||$1||'%' OR source.supplier_product_id ILIKE '%'||$1||'%')
     AND ${categoryFilter} AND ($3::text IS NULL OR source.supplier_id=$3)`;

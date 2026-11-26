@@ -127,7 +127,7 @@ export function PolicyLayout({
           </header>
 
           {/* Compliance Disclaimer Notice */}
-          <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 leading-relaxed space-y-1.5">
+          <div className="rounded-none border border-slate-200 bg-white p-4 text-xs text-slate-600 leading-relaxed space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold text-slate-800">
               <ShieldCheck className="h-4 w-4 text-brand-600 shrink-0" />
               <span>Quy chế hoạt động & Thông báo pháp lý</span>
@@ -147,7 +147,7 @@ export function PolicyLayout({
             <article className="lg:col-span-8 space-y-6">
               {/* Mobile Table of Contents */}
               {tableOfContents && tableOfContents.length > 0 && (
-                <div className="lg:hidden rounded-xl border border-slate-200/90 bg-white p-4 space-y-2.5">
+                <div className="lg:hidden rounded-none border border-slate-200/90 bg-white p-4 space-y-2.5">
                   <div className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                     <BookOpen className="h-3.5 w-3.5 text-brand-600" />
                     <span>Mục lục nội dung</span>
@@ -170,7 +170,7 @@ export function PolicyLayout({
               )}
 
               {/* Policy Body */}
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 space-y-8">
+              <div className="rounded-none border border-slate-200/90 bg-white p-6 sm:p-8 space-y-8">
                 {children}
               </div>
             </article>
@@ -179,7 +179,7 @@ export function PolicyLayout({
             <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-24">
               {/* Desktop Table of Contents */}
               {tableOfContents && tableOfContents.length > 0 && (
-                <div className="hidden lg:block rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3">
+                <div className="hidden lg:block rounded-none border border-slate-200/90 bg-white p-5 space-y-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5 border-b border-slate-100 pb-2">
                     <BookOpen className="h-3.5 w-3.5 text-brand-600" />
                     <span>Mục lục trang này</span>
@@ -202,7 +202,7 @@ export function PolicyLayout({
               )}
 
               {/* All Policies Links */}
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3">
+              <div className="rounded-none border border-slate-200/90 bg-white p-5 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 border-b border-slate-100 pb-2">
                   Danh mục chính sách
                 </h3>
@@ -234,7 +234,7 @@ export function PolicyLayout({
               </div>
 
               {/* Support Contact Box */}
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3">
+              <div className="rounded-none border border-slate-200/90 bg-white p-5 space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
                   <HelpCircle className="h-3.5 w-3.5 text-brand-600" />
                   <span>Cần hỗ trợ giải đáp?</span>

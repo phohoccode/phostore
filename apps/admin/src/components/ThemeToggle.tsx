@@ -51,7 +51,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-elevated p-1.5 z-50 animate-in fade-in-50 zoom-in-95">
+        <div className="absolute right-0 mt-2 w-44 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-none shadow-elevated p-1.5 z-50 animate-in fade-in-50 zoom-in-95">
           <div className="px-2 py-1 mb-1 border-b border-slate-100 dark:border-slate-800">
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Chế độ hiển thị

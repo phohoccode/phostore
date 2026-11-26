@@ -17,7 +17,7 @@ export function RetryDeliveryPanel(props: RetryDeliveryPanelProps) {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 space-y-2 text-xs">
+        <div className="p-4 rounded-none bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 space-y-2 text-xs">
           <div className="font-bold text-amber-900 dark:text-amber-300">
             {(resolution as { deliveryChannel?: string })?.deliveryChannel === 'WEBSITE'
               ? 'Xác nhận cấp lại quyền nhận hàng trên Website'
@@ -51,7 +51,7 @@ export function RetryDeliveryPanel(props: RetryDeliveryPanelProps) {
         {panelError && (
           <p
             role="alert"
-            className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium"
+            className="p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium"
           >
             {panelError}
           </p>

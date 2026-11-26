@@ -23,7 +23,7 @@ export function CustomerAuthCard({
       <div className="mb-6 text-center">
         <Link
           href="/"
-          className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl shadow-md shadow-brand-500/25 transition tap-feedback"
+          className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-none shadow-md shadow-brand-500/25 transition tap-feedback"
         >
           <Image
             src="/icons/icon-192x192.png"
@@ -31,7 +31,7 @@ export function CustomerAuthCard({
             width={48}
             height={48}
             priority
-            className="h-12 w-12 rounded-2xl object-contain"
+            className="h-12 w-12 rounded-none object-contain"
           />
         </Link>
         <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">

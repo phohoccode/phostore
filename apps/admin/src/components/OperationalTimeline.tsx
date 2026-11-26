@@ -61,9 +61,9 @@ export function OperationalTimeline({
                   className="absolute top-[8px] bottom-0 w-0.5 bg-slate-200 dark:bg-slate-700"
                 />
               )}
-              <span className="relative z-10 mt-[1px] flex items-center justify-center w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-900 shrink-0">
+              <span className="relative z-10 mt-[1px] flex items-center justify-center w-3.5 h-3.5 rounded-none bg-white dark:bg-slate-900 shrink-0">
                 <span
-                  className={`w-2.5 h-2.5 rounded-full ${
+                  className={`w-2.5 h-2.5 rounded-none ${
                     isDone
                       ? 'bg-emerald-500'
                       : isFail
@@ -104,7 +104,7 @@ export function OperationalTimeline({
 
               {step.note && (
                 <p
-                  className={`text-[11px] p-1.5 rounded-lg border ${
+                  className={`text-[11px] p-1.5 rounded-none border ${
                     isFail
                       ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 font-medium'
                       : isCurr

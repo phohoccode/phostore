@@ -19,7 +19,7 @@ export default function ProductNotFound() {
       <main className="flex-1 flex items-center justify-center px-4 py-16 sm:py-24">
         <div className="max-w-md w-full text-center space-y-6 animate-fade-in">
           {/* Visual Icon Badge */}
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-brand-50 border border-brand-200/80 text-brand-600 shadow-xs shadow-brand-500/10 mx-auto">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-none bg-brand-50 border border-brand-200/80 text-brand-600 shadow-xs shadow-brand-500/10 mx-auto">
             <PackageSearch className="w-10 h-10 stroke-[1.6]" />
           </div>
 

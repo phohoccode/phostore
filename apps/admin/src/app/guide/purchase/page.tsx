@@ -48,29 +48,29 @@ export default function PurchaseGuidePage() {
             PhoStore áp dụng quy trình mua sắm số hóa hoàn toàn tự động, giúp Quý khách tiếp nhận công cụ và tài nguyên lập trình chỉ trong vòng chưa đầy 1 phút:
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-center space-y-1">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-500 font-bold text-white text-xs mx-auto">
+            <div className="rounded-none border border-slate-200 bg-slate-50/70 p-3 text-center space-y-1">
+              <span className="flex h-7 w-7 items-center justify-center rounded-none bg-brand-500 font-bold text-white text-xs mx-auto">
                 1
               </span>
               <span className="font-semibold text-xs text-slate-800 block">Chọn sản phẩm</span>
               <span className="text-[11px] text-slate-500">Xem thông số & mô tả</span>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-center space-y-1">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-500 font-bold text-white text-xs mx-auto">
+            <div className="rounded-none border border-slate-200 bg-slate-50/70 p-3 text-center space-y-1">
+              <span className="flex h-7 w-7 items-center justify-center rounded-none bg-brand-500 font-bold text-white text-xs mx-auto">
                 2
               </span>
               <span className="font-semibold text-xs text-slate-800 block">Tạo mã VietQR</span>
               <span className="text-[11px] text-slate-500">Báo giá cố định 0 ₫ phí</span>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-center space-y-1">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-500 font-bold text-white text-xs mx-auto">
+            <div className="rounded-none border border-slate-200 bg-slate-50/70 p-3 text-center space-y-1">
+              <span className="flex h-7 w-7 items-center justify-center rounded-none bg-brand-500 font-bold text-white text-xs mx-auto">
                 3
               </span>
               <span className="font-semibold text-xs text-slate-800 block">Quét mã Banking</span>
               <span className="text-[11px] text-slate-500">Tự động nhận diện 24/7</span>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-center space-y-1">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-500 font-bold text-white text-xs mx-auto">
+            <div className="rounded-none border border-slate-200 bg-slate-50/70 p-3 text-center space-y-1">
+              <span className="flex h-7 w-7 items-center justify-center rounded-none bg-brand-500 font-bold text-white text-xs mx-auto">
                 4
               </span>
               <span className="font-semibold text-xs text-slate-800 block">Nhận hàng ngay</span>
@@ -168,7 +168,7 @@ export default function PurchaseGuidePage() {
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
             7. Những lưu ý quan trọng khi mua hàng
           </h2>
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-2 text-xs text-amber-950">
+          <div className="rounded-none border border-amber-200 bg-amber-50/70 p-4 space-y-2 text-xs text-amber-950">
             <span className="font-bold block">Để đảm bảo quyền lợi tối đa:</span>
             <ul className="list-disc pl-4 space-y-1 text-amber-900">
               <li>Không sửa đổi nội dung chuyển khoản khi thực hiện thanh toán ngân hàng.</li>

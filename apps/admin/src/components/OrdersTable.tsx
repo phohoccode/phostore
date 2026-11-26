@@ -219,7 +219,7 @@ export function OrdersTable({
                 <div
                   role="radiogroup"
                   aria-label="Trường ngày lọc"
-                  className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl text-xs shrink-0"
+                  className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-none text-xs shrink-0"
                 >
                   <button
                     type="button"
@@ -351,7 +351,7 @@ export function OrdersTable({
           className={`space-y-4 transition-opacity duration-200 ${isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'}`}
         >
           {/* Desktop Table View */}
-          <div className="hidden md:block rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden">
+          <div className="hidden md:block rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-left text-xs">
                 <thead className="bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">
@@ -558,7 +558,7 @@ export function OrdersTable({
               <div
                 key={order.id}
                 onClick={() => onSelectOrder(order)}
-                className={`p-4 rounded-xl border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 tap-feedback cursor-pointer transition-transform ${
+                className={`p-4 rounded-none border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 tap-feedback cursor-pointer transition-transform ${
                   order.status === 'RECONCILING'
                     ? 'border-amber-300 dark:border-amber-800 bg-amber-50/20 dark:bg-amber-950/20'
                     : 'border-slate-200/70 dark:border-slate-800'

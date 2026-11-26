@@ -25,11 +25,11 @@ import { StatusBadge } from '@/components/Badge';
  */
 export function ProductCardSkeleton() {
   return (
-    <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-subtle">
+    <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-none border border-slate-200/80 bg-white shadow-subtle">
       {/* 1. Full-Bleed Thumbnail Skeleton (0 padding with card border) */}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 border-b border-slate-100 flex items-center justify-center shrink-0">
         <div className="flex flex-col items-center justify-center text-slate-300">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-200/80 animate-pulse" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-none bg-slate-200/80 animate-pulse" />
         </div>
 
         {/* Badges Skeleton */}
@@ -45,13 +45,13 @@ export function ProductCardSkeleton() {
       <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
         <div className="space-y-1.5">
           <div className="space-y-1.5 animate-pulse">
-            <div className="h-5 w-4/5 rounded bg-slate-200" />
-            <div className="h-5 w-3/5 rounded bg-slate-200" />
+            <div className="h-5 w-4/5 rounded-none bg-slate-200" />
+            <div className="h-5 w-3/5 rounded-none bg-slate-200" />
           </div>
 
           <div className="pt-1 space-y-1 animate-pulse">
-            <div className="h-3 w-full rounded bg-slate-100" />
-            <div className="h-3 w-4/5 rounded bg-slate-100" />
+            <div className="h-3 w-full rounded-none bg-slate-100" />
+            <div className="h-3 w-4/5 rounded-none bg-slate-100" />
           </div>
         </div>
 
@@ -61,7 +61,7 @@ export function ProductCardSkeleton() {
             <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-slate-400 block mb-0.5">
               Giá niêm yết
             </span>
-            <div className="h-6 w-24 rounded bg-slate-200 animate-pulse" />
+            <div className="h-6 w-24 rounded-none bg-slate-200 animate-pulse" />
           </div>
 
           <div
@@ -115,7 +115,7 @@ export function CatalogPageSkeleton() {
       </div>
 
       {/* 2. Filters Bar: Real Static Controls + Dynamic Category Pills Skeleton */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle space-y-4">
+      <div className="rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Static Search Input UI */}
           <div className="relative flex-1">
@@ -143,11 +143,11 @@ export function CatalogPageSkeleton() {
 
         {/* Category Pills: Static All Tag + Dynamic Skeleton Tags */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
-          <span className="rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white shadow-2xs whitespace-nowrap">
+          <span className="rounded-none bg-slate-900 px-3 py-1.5 font-semibold text-white shadow-2xs whitespace-nowrap">
             Tất cả
           </span>
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-7 w-24 rounded-lg bg-slate-200 animate-pulse shrink-0" />
+            <div key={i} className="h-7 w-24 rounded-none bg-slate-200 animate-pulse shrink-0" />
           ))}
         </div>
       </div>
@@ -178,17 +178,17 @@ export function ProductDetailSkeleton() {
           Sản phẩm
         </Link>
         <span className="text-slate-300">/</span>
-        <div className="h-4 w-32 rounded bg-slate-200 animate-pulse shrink-0" />
+        <div className="h-4 w-32 rounded-none bg-slate-200 animate-pulse shrink-0" />
       </nav>
 
       {/* Above The Fold Section: Gallery (Left ~45%) & Purchase Info (Right ~55%) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-start">
         {/* Left Column: 16:10 Aspect Ratio Image Skeleton */}
         <div className="lg:col-span-5 w-full">
-          <div className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden bg-slate-50 border border-slate-200/80 shadow-2xs flex items-center justify-center">
+          <div className="relative w-full aspect-[16/10] rounded-none overflow-hidden bg-slate-50 border border-slate-200/80 shadow-2xs flex items-center justify-center">
             <div className="flex flex-col items-center justify-center text-slate-300">
-              <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-slate-200/80 animate-pulse mb-3" />
-              <div className="h-3 w-24 rounded bg-slate-200/80 animate-pulse" />
+              <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-none bg-slate-200/80 animate-pulse mb-3" />
+              <div className="h-3 w-24 rounded-none bg-slate-200/80 animate-pulse" />
             </div>
           </div>
         </div>
@@ -197,32 +197,32 @@ export function ProductDetailSkeleton() {
         <div className="lg:col-span-7 flex flex-col space-y-4 sm:space-y-5">
           {/* Category Classification Skeleton */}
           <div className="flex items-center gap-2 animate-pulse">
-            <div className="h-3.5 w-24 rounded bg-slate-200" />
-            <div className="h-4 w-16 rounded bg-slate-200" />
+            <div className="h-3.5 w-24 rounded-none bg-slate-200" />
+            <div className="h-4 w-16 rounded-none bg-slate-200" />
           </div>
 
           {/* Title Skeleton (2 lines) */}
           <div className="space-y-2 animate-pulse">
-            <div className="h-7 sm:h-8 w-4/5 rounded bg-slate-200" />
-            <div className="h-7 sm:h-8 w-3/5 rounded bg-slate-200" />
+            <div className="h-7 sm:h-8 w-4/5 rounded-none bg-slate-200" />
+            <div className="h-7 sm:h-8 w-3/5 rounded-none bg-slate-200" />
           </div>
 
           {/* Price Box Skeleton with Integrated Stock */}
-          <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-row items-end justify-between gap-2.5 sm:gap-4 animate-pulse">
+          <div className="rounded-none bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-row items-end justify-between gap-2.5 sm:gap-4 animate-pulse">
             <div>
               <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
                 Giá niêm yết
               </span>
-              <div className="mt-1 h-8 w-36 rounded bg-slate-200" />
+              <div className="mt-1 h-8 w-36 rounded-none bg-slate-200" />
             </div>
-            <div className="h-6 w-28 rounded-lg bg-slate-200" />
+            <div className="h-6 w-28 rounded-none bg-slate-200" />
           </div>
 
           {/* Trust Highlights Skeleton */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 py-3 border-y border-slate-100 animate-pulse">
-            <div className="h-4 w-full rounded bg-slate-200" />
-            <div className="h-4 w-full rounded bg-slate-200" />
-            <div className="h-4 w-full rounded bg-slate-200" />
+            <div className="h-4 w-full rounded-none bg-slate-200" />
+            <div className="h-4 w-full rounded-none bg-slate-200" />
+            <div className="h-4 w-full rounded-none bg-slate-200" />
           </div>
 
           {/* Stepper & Actions Skeleton */}
@@ -246,40 +246,40 @@ export function ProductDetailSkeleton() {
       <section className="border-t border-slate-200/80 pt-8 sm:pt-12">
         <div className="max-w-[840px] mx-auto space-y-8 sm:space-y-10">
           <div className="border-b border-slate-100 pb-3 animate-pulse">
-            <div className="h-6 w-48 rounded bg-slate-200 mb-1" />
-            <div className="h-3.5 w-72 rounded bg-slate-200" />
+            <div className="h-6 w-48 rounded-none bg-slate-200 mb-1" />
+            <div className="h-3.5 w-72 rounded-none bg-slate-200" />
           </div>
 
           <div className="space-y-3 animate-pulse">
-            <div className="h-4 w-full rounded bg-slate-200" />
-            <div className="h-4 w-11/12 rounded bg-slate-200" />
-            <div className="h-4 w-4/5 rounded bg-slate-200" />
-            <div className="h-4 w-5/6 rounded bg-slate-200" />
-            <div className="h-20 w-full rounded-xl bg-slate-100 border border-slate-200/60" />
-            <div className="h-4 w-3/4 rounded bg-slate-200" />
+            <div className="h-4 w-full rounded-none bg-slate-200" />
+            <div className="h-4 w-11/12 rounded-none bg-slate-200" />
+            <div className="h-4 w-4/5 rounded-none bg-slate-200" />
+            <div className="h-4 w-5/6 rounded-none bg-slate-200" />
+            <div className="h-20 w-full rounded-none bg-slate-100 border border-slate-200/60" />
+            <div className="h-4 w-3/4 rounded-none bg-slate-200" />
           </div>
 
           {/* Guides Section Skeleton */}
           <div className="border-t border-slate-100 pt-6 space-y-5 sm:space-y-6">
             <div>
               <div className="flex items-center gap-2 mb-2 text-slate-900 animate-pulse">
-                <div className="h-4 w-4 rounded bg-slate-200" />
-                <div className="h-4 w-44 rounded bg-slate-200" />
+                <div className="h-4 w-4 rounded-none bg-slate-200" />
+                <div className="h-4 w-44 rounded-none bg-slate-200" />
               </div>
               <div className="pl-4 sm:pl-6 border-l-2 border-slate-200 space-y-1.5 animate-pulse">
-                <div className="h-3.5 w-3/4 rounded bg-slate-200" />
-                <div className="h-3.5 w-1/2 rounded bg-slate-200" />
+                <div className="h-3.5 w-3/4 rounded-none bg-slate-200" />
+                <div className="h-3.5 w-1/2 rounded-none bg-slate-200" />
               </div>
             </div>
 
             <div>
               <div className="flex items-center gap-2 mb-2 text-slate-900 animate-pulse">
-                <div className="h-4 w-4 rounded bg-slate-200" />
-                <div className="h-4 w-44 rounded bg-slate-200" />
+                <div className="h-4 w-4 rounded-none bg-slate-200" />
+                <div className="h-4 w-44 rounded-none bg-slate-200" />
               </div>
               <div className="pl-4 sm:pl-6 border-l-2 border-slate-200 space-y-1.5 animate-pulse">
-                <div className="h-3.5 w-3/4 rounded bg-slate-200" />
-                <div className="h-3.5 w-2/3 rounded bg-slate-200" />
+                <div className="h-3.5 w-3/4 rounded-none bg-slate-200" />
+                <div className="h-3.5 w-2/3 rounded-none bg-slate-200" />
               </div>
             </div>
           </div>
@@ -299,7 +299,7 @@ export function HomePageSkeleton() {
       {/* 1. Hero Section - 100% Static Real UI */}
       <section className="relative overflow-hidden border-b border-slate-200/80 bg-white py-16 sm:py-24">
         {/* Subtle background glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-full pointer-events-none" />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-none pointer-events-none" />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
           <StatusBadge tone="brand" icon={<Sparkles className="h-3.5 w-3.5 text-brand-600" />}>
@@ -387,8 +387,8 @@ export function HomePageSkeleton() {
           </div>
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+            <div className="rounded-none border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-none bg-emerald-100 text-emerald-700">
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <h4 className="text-base font-bold text-slate-900">Bản quyền chính hãng</h4>
@@ -398,8 +398,8 @@ export function HomePageSkeleton() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+            <div className="rounded-none border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-none bg-blue-100 text-blue-700">
                 <Zap className="h-6 w-6" />
               </div>
               <h4 className="text-base font-bold text-slate-900">Bàn giao số an toàn</h4>
@@ -409,8 +409,8 @@ export function HomePageSkeleton() {
               </p>
             </div>
 
-            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+            <div className="rounded-none border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-none bg-purple-100 text-purple-700">
                 <Send className="h-6 w-6" />
               </div>
               <h4 className="text-base font-bold text-slate-900">Hỗ trợ Telegram 24/7</h4>

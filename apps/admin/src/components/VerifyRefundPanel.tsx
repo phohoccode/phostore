@@ -23,7 +23,7 @@ export function VerifyRefundPanel(props: VerifyRefundPanelProps) {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-        <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-2 text-xs">
+        <div className="p-4 rounded-none bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-2 text-xs">
           <div className="flex items-center gap-1.5 font-bold text-emerald-900 dark:text-emerald-300">
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>Xác minh hoàn tiền qua kênh tin cậy</span>
@@ -38,7 +38,7 @@ export function VerifyRefundPanel(props: VerifyRefundPanelProps) {
         {panelError && (
           <p
             role="alert"
-            className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium"
+            className="p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium"
           >
             {panelError}
           </p>

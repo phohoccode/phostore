@@ -212,7 +212,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
 
   if (!isAvailable) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+      <div className="rounded-none border border-slate-200 bg-slate-50/70 p-4 space-y-3">
         <div className="flex items-center gap-2 text-slate-700">
           <PackageX className="h-4 w-4 text-slate-400" />
           <span className="text-xs sm:text-sm font-bold">

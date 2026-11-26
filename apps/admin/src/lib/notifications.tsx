@@ -118,7 +118,7 @@ export const Toast = React.forwardRef<HTMLDivElement, { item: Notification }>(fu
       data-toast={isPresent ? item.kind : undefined}
       data-toast-exiting={!isPresent || undefined}
       data-pending={item.pending || undefined}
-      className={`toast-surface ${isPresent ? 'pointer-events-auto' : 'pointer-events-none'} relative w-full min-w-0 rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 pr-[3.625rem] dark:border-slate-700/80 dark:bg-slate-900`}
+      className={`toast-surface ${isPresent ? 'pointer-events-auto' : 'pointer-events-none'} relative w-full min-w-0 rounded-none border border-slate-200/80 bg-white px-4 py-3.5 pr-[3.625rem] dark:border-slate-700/80 dark:bg-slate-900`}
     >
       <div aria-hidden="true" className="flex items-start gap-2.5">
         <Icon className={`mt-px size-5 shrink-0 ${iconColor}`} />

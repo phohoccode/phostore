@@ -277,7 +277,7 @@ export function WalletTopupModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="wallet-topup-title"
-          className="relative z-10 w-full max-w-lg rounded-2xl sm:rounded-3xl bg-white shadow-2xl border border-slate-200/90 p-6 sm:p-7 max-h-[92vh] overflow-y-auto font-sans animate-dialog-modal flex flex-col"
+          className="relative z-10 w-full max-w-lg rounded-none sm:rounded-none bg-white shadow-2xl border border-slate-200/90 p-6 sm:p-7 max-h-[92vh] overflow-y-auto font-sans animate-dialog-modal flex flex-col"
         >
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -371,7 +371,7 @@ export function WalletTopupModal({
             </div>
 
             {submitError && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-start gap-2">
+              <div className="rounded-none bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-start gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>{submitError}</span>
               </div>
@@ -406,7 +406,7 @@ export function WalletTopupModal({
             {/* Success state */}
             {isTerminalSuccess ? (
               <div className="py-6 text-center space-y-4">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-none bg-emerald-100 text-emerald-600">
                   <CheckCircle2 className="h-10 w-10" />
                 </div>
                 <div className="space-y-1">
@@ -431,7 +431,7 @@ export function WalletTopupModal({
               <>
                 {/* Reconciliation alert */}
                 {isReconcile && (
-                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-800 space-y-2">
+                  <div className="rounded-none bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-800 space-y-2">
                     <div className="flex items-center gap-2 font-bold text-amber-900">
                       <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
                       <span>Giao dịch đang được đối soát</span>
@@ -454,7 +454,7 @@ export function WalletTopupModal({
 
                 {/* Expired alert */}
                 {isExpired && !isReconcile && (
-                  <div className="rounded-xl bg-slate-100 border border-slate-200 p-3.5 text-xs text-slate-700 flex items-center justify-between">
+                  <div className="rounded-none bg-slate-100 border border-slate-200 p-3.5 text-xs text-slate-700 flex items-center justify-between">
                     <span>Mã thanh toán này đã hết hạn hiệu lực.</span>
                     <button
                       type="button"
@@ -467,11 +467,11 @@ export function WalletTopupModal({
                 )}
 
                 {/* QR Canvas Container */}
-                <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-3">
-                  <div className="relative p-2 bg-white rounded-xl shadow-xs border border-slate-200">
-                    <canvas ref={canvasRef} className="block mx-auto rounded-lg" />
+                <div className="flex flex-col items-center justify-center p-4 rounded-none bg-slate-50 border border-slate-100 space-y-3">
+                  <div className="relative p-2 bg-white rounded-none shadow-xs border border-slate-200">
+                    <canvas ref={canvasRef} className="block mx-auto rounded-none" />
                     {isExpired && (
-                      <div className="absolute inset-0 bg-white/90 backdrop-blur-2xs flex flex-col items-center justify-center rounded-xl p-4 text-center">
+                      <div className="absolute inset-0 bg-white/90 backdrop-blur-2xs flex flex-col items-center justify-center rounded-none p-4 text-center">
                         <Clock className="h-8 w-8 text-slate-400 mb-1" />
                         <span className="text-xs font-bold text-slate-700">Mã QR hết hạn</span>
                       </div>
@@ -490,7 +490,7 @@ export function WalletTopupModal({
 
                 {/* Transfer Details with One-click Copy */}
                 <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white">
+                  <div className="flex items-center justify-between p-2.5 rounded-none border border-slate-200 bg-white">
                     <div>
                       <span className="text-[11px] text-slate-400 block">Số tiền nạp</span>
                       <span className="font-bold text-sm text-slate-900 tabular-nums">
@@ -516,7 +516,7 @@ export function WalletTopupModal({
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 bg-white">
+                  <div className="flex items-center justify-between p-2.5 rounded-none border border-slate-200 bg-white">
                     <div>
                       <span className="text-[11px] text-slate-400 block">Mã đơn / Nội dung</span>
                       <span className="font-mono font-bold text-xs text-slate-900">

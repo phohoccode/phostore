@@ -36,12 +36,12 @@ export function WalletTransactionsTable({
     return (
       <div className="space-y-4 font-sans animate-pulse" aria-busy="true" aria-label="Đang tải lịch sử giao dịch">
         <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
-          <div className="h-5 w-44 rounded bg-slate-200 dark:bg-slate-700" />
-          <div className="h-4 w-16 rounded bg-slate-100 dark:bg-slate-800" />
+          <div className="h-5 w-44 rounded-none bg-slate-200 dark:bg-slate-700" />
+          <div className="h-4 w-16 rounded-none bg-slate-100 dark:bg-slate-800" />
         </div>
         <div className="space-y-3 pt-2">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-12 w-full rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+            <div key={i} className="h-12 w-full rounded-none bg-slate-100 dark:bg-slate-800/60" />
           ))}
         </div>
       </div>
@@ -60,7 +60,7 @@ export function WalletTransactionsTable({
   };
 
   const renderOperationIcon = (operationType: string, isCredit: boolean) => {
-    const iconClass = `h-9 w-9 shrink-0 flex items-center justify-center rounded-xl border ${
+    const iconClass = `h-9 w-9 shrink-0 flex items-center justify-center rounded-none border ${
       isCredit
         ? 'bg-emerald-50 text-emerald-600 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800/60'
         : 'bg-slate-100 text-slate-600 border-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
@@ -107,7 +107,7 @@ export function WalletTransactionsTable({
 
       {/* Flat Alert Banner with Left Border Accent */}
       {error && (
-        <div className="my-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-xl border-l-2 border-rose-500 bg-rose-50/60 dark:bg-rose-950/30 p-4 text-xs text-rose-800 dark:text-rose-300">
+        <div className="my-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-none border-l-2 border-rose-500 bg-rose-50/60 dark:bg-rose-950/30 p-4 text-xs text-rose-800 dark:text-rose-300">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span>{error}</span>

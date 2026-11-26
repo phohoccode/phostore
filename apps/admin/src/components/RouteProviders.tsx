@@ -29,10 +29,12 @@ function SurfaceProviders({ children }: { children: React.ReactNode }) {
   // behavior while the storefront is built under the public root.
   const isAdminRoute = pathname === '/admin' || pathname?.startsWith('/admin/');
 
-  // Customer pages must strictly stay in light mode.
+  // Customer pages must strictly stay in light mode and use square corners.
   // Strip 'dark' class from <html> whenever on a non-admin route.
   useEffect(() => {
-    if (!isAdminRoute && pathname !== '/admin/login') {
+    const isCustomer = !isAdminRoute && pathname !== '/admin/login';
+    document.documentElement.dataset.surface = isCustomer ? 'customer' : 'admin';
+    if (isCustomer) {
       document.documentElement.classList.remove('dark');
     }
   }, [isAdminRoute, pathname]);

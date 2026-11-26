@@ -76,7 +76,7 @@ export function BotPreviewModal({
     <Portal>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
         <div
-          className="relative w-full max-w-lg bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-scale-up dark:bg-slate-900 dark:border-slate-800"
+          className="relative w-full max-w-lg bg-white rounded-none shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-scale-up dark:bg-slate-900 dark:border-slate-800"
           role="dialog"
           aria-modal="true"
           aria-labelledby="preview-modal-title"
@@ -84,7 +84,7 @@ export function BotPreviewModal({
           {/* Modal Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/70">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-100 dark:bg-brand-950/50 dark:text-brand-400 dark:border-brand-900">
+              <div className="w-8 h-8 rounded-none bg-brand-50 text-brand-600 flex items-center justify-center border border-brand-100 dark:bg-brand-950/50 dark:text-brand-400 dark:border-brand-900">
                 <Eye className="w-4 h-4" />
               </div>
               <div>
@@ -118,9 +118,9 @@ export function BotPreviewModal({
           {/* Modal Body / Mock Telegram Interface */}
           <div className="p-5 overflow-y-auto space-y-4 bg-slate-100/50 dark:bg-slate-950/50 flex-1">
             {/* Telegram Chat Simulation Header */}
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/80 border border-slate-200/60 text-xs text-slate-500 dark:bg-slate-800/80 dark:border-slate-700/60 dark:text-slate-400">
+            <div className="flex items-center justify-between px-3 py-2 rounded-none bg-white/80 border border-slate-200/60 text-xs text-slate-500 dark:bg-slate-800/80 dark:border-slate-700/60 dark:text-slate-400">
               <div className="flex items-center gap-2">
-                <div className="w-5 h-5 rounded-full bg-brand-500 text-white flex items-center justify-center text-[10px] font-bold">
+                <div className="w-5 h-5 rounded-none bg-brand-500 text-white flex items-center justify-center text-[10px] font-bold">
                   S
                 </div>
                 <span className="font-medium text-slate-700 dark:text-slate-200">PhoStore Bot</span>
@@ -130,11 +130,11 @@ export function BotPreviewModal({
 
             {/* Simulated Chat Message Bubble */}
             <div className="flex items-start gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-brand-500 text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-xs mt-0.5">
+              <div className="w-8 h-8 rounded-none bg-brand-500 text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-xs mt-0.5">
                 <Bot className="w-4 h-4" />
               </div>
 
-              <div className="flex-1 max-w-[92%] rounded-2xl rounded-tl-sm bg-white p-4 shadow-subtle border border-slate-200/80 text-sm text-slate-800 leading-relaxed space-y-2 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200">
+              <div className="flex-1 max-w-[92%] rounded-none rounded-none bg-white p-4 shadow-subtle border border-slate-200/80 text-sm text-slate-800 leading-relaxed space-y-2 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200">
                 {isLoading ? (
                   <div className="flex items-center justify-center py-6 text-slate-400 text-xs gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-brand-500" />

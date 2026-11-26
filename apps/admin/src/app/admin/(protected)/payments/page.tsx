@@ -224,7 +224,7 @@ function PaymentsContent() {
         />
 
         {deepLinkNotice && (
-          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200">
+          <div className="p-3 rounded-none bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200">
             <span>{deepLinkNotice}</span>
             <button
               type="button"
@@ -295,7 +295,7 @@ function PaymentsContent() {
             {/* Filters, Tabs & Search (Inline Toolbar) */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-xl dark:bg-slate-800">
+                <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 rounded-none dark:bg-slate-800">
                   <button
                     type="button"
                     onClick={() => {
@@ -324,7 +324,7 @@ function PaymentsContent() {
                   >
                     <span>Hộp thư Đối soát</span>
                     {summary && summary.reviewCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
+                      <span className="px-1.5 py-0.5 rounded-none text-[10px] font-bold bg-amber-100 text-amber-800 tabular-nums dark:bg-amber-900/60 dark:text-amber-300">
                         {summary.reviewCount}
                       </span>
                     )}
@@ -427,7 +427,7 @@ function PaymentsContent() {
               />
             ) : (
               <div
-                className={`rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden transition-opacity duration-200 ${
+                className={`rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden transition-opacity duration-200 ${
                   isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
                 }`}
               >

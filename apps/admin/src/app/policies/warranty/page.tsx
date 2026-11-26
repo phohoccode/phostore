@@ -49,7 +49,7 @@ export default function WarrantyPolicyPage() {
           <p>
             Thời hạn bảo hành bắt đầu được tính từ thời điểm đơn hàng chuyển sang trạng thái <strong>&ldquo;Đã giao hàng&rdquo;</strong> (bàn giao thành công).
           </p>
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+          <div className="rounded-none border border-slate-200 bg-slate-50/70 p-4 space-y-2">
             <span className="font-semibold text-slate-800 block text-xs uppercase tracking-wider">
               Tra cứu thời hạn bảo hành cụ thể:
             </span>

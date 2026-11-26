@@ -34,7 +34,7 @@ function ExpandableSection({ title, icon, content, defaultExpanded = true }: Sec
         aria-expanded={isOpen}
       >
         <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+          <div className="w-6 h-6 rounded-none bg-slate-100 text-slate-600 flex items-center justify-center">
             {icon}
           </div>
           <span className="text-xs sm:text-sm font-bold text-slate-800">

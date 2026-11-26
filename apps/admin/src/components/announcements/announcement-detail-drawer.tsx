@@ -112,11 +112,11 @@ export function AnnouncementDetailDrawer({
 
         {/* Slide-over surface (bottom sheet on mobile, slide from right on tablet/desktop) */}
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-lg lg:max-w-xl max-h-[92vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl flex flex-col border-t border-slate-200 dark:border-slate-800 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-800 rounded-t-2xl sm:rounded-none relative overflow-hidden">
+          <div className="w-full sm:w-screen sm:max-w-lg lg:max-w-xl max-h-[92vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl flex flex-col border-t border-slate-200 dark:border-slate-800 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-800 rounded-none sm:rounded-none relative overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
-              <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2 sm:hidden shrink-0" />
+              <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-none mx-auto mb-2 sm:hidden shrink-0" />
 
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 flex-wrap">

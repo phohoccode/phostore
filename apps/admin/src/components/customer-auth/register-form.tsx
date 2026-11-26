@@ -136,7 +136,7 @@ export function RegisterForm() {
   if (isPendingVerification) {
     return (
       <div className="space-y-6 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-200">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-brand-50 text-brand-600 border border-brand-200">
           <Mail className="h-7 w-7" />
         </div>
 
@@ -145,12 +145,12 @@ export function RegisterForm() {
           <p className="text-sm text-slate-600 leading-relaxed">
             Hệ thống đã gửi liên kết kích hoạt đến địa chỉ:
           </p>
-          <p className="font-semibold text-slate-900 bg-slate-50 py-1.5 px-3 rounded-lg border border-slate-200 inline-block text-xs sm:text-sm">
+          <p className="font-semibold text-slate-900 bg-slate-50 py-1.5 px-3 rounded-none border border-slate-200 inline-block text-xs sm:text-sm">
             {email}
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4 text-xs text-slate-600 text-left space-y-2">
+        <div className="rounded-none border border-slate-200/90 bg-slate-50/60 p-4 text-xs text-slate-600 text-left space-y-2">
           <p className="font-semibold text-slate-800">Các bước tiếp theo:</p>
           <ol className="list-decimal list-inside space-y-1 text-slate-600">
             <li>Mở hộp thư đến (và kiểm tra cả mục Thư rác / Spam).</li>
@@ -161,7 +161,7 @@ export function RegisterForm() {
 
         {resendMessage && (
           <div
-            className={`flex items-start gap-2 rounded-xl p-3 text-xs text-left ${
+            className={`flex items-start gap-2 rounded-none p-3 text-xs text-left ${
               resendStatus === 'sent'
                 ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border border-rose-200 bg-rose-50 text-rose-800'
@@ -223,7 +223,7 @@ export function RegisterForm() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 animate-fadeIn"
+          className="flex items-start gap-2.5 rounded-none border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 animate-fadeIn"
         >
           <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
           <p className="leading-relaxed">{errorMessage}</p>

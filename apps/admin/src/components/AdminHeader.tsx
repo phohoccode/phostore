@@ -180,16 +180,16 @@ export function AdminHeader({
             onClick={() => setShowNotifications(!showNotifications)}
             aria-label={`Thông báo cần xử lý (${attentionCount})`}
             aria-expanded={showNotifications}
-            className="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 relative focus:outline-hidden transition-colors"
+            className="p-2 rounded-none text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 relative focus:outline-hidden transition-colors"
           >
             <Bell className="w-5 h-5" />
             {attentionCount > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-none bg-amber-500 ring-2 ring-white dark:ring-slate-900" />
             )}
           </button> */}
 
           {showNotifications && (
-            <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-elevated p-3 z-50 animate-in fade-in-50 zoom-in-95">
+            <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-none shadow-elevated p-3 z-50 animate-in fade-in-50 zoom-in-95">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                   Thông báo cần chú ý ({attentionCount})
@@ -201,7 +201,7 @@ export function AdminHeader({
                     Không có đơn hàng nào cần xử lý ngay.
                   </p>
                 ) : (
-                  <p className="text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-xl font-medium border border-amber-200/60 dark:border-amber-800/60 leading-relaxed">
+                  <p className="text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 p-2.5 rounded-none font-medium border border-amber-200/60 dark:border-amber-800/60 leading-relaxed">
                     Có {attentionCount} đơn hàng hoặc giao dịch cần xử lý trong hệ thống.
                   </p>
                 )}
@@ -219,7 +219,7 @@ export function AdminHeader({
             aria-label="Menu tài khoản quản trị"
             className="control justify-center gap-2 border border-slate-200/80 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors py-0 max-sm:w-[var(--control-height)] sm:pl-2 sm:pr-2.5"
           >
-            <div className="w-7 h-7 rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 flex items-center justify-center font-bold text-xs">
+            <div className="w-7 h-7 rounded-none bg-brand-50 text-brand-700 dark:bg-brand-950/60 dark:text-brand-300 flex items-center justify-center font-bold text-xs">
               {user?.role === 'OWNER' ? 'OW' : 'AD'}
             </div>
             <div className="hidden sm:block text-left">
@@ -233,11 +233,11 @@ export function AdminHeader({
           </button>
 
           {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-elevated p-2 z-50 animate-in fade-in-50 zoom-in-95">
+            <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-none shadow-elevated p-2 z-50 animate-in fade-in-50 zoom-in-95">
               <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
                 <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{user?.name || 'Quản trị viên'}</p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email}</p>
-                <div className="mt-1.5 inline-flex items-center gap-1 text-xs text-brand-700 dark:text-brand-300 font-medium bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 rounded-full w-fit border border-brand-200/60 dark:border-brand-800/60 whitespace-nowrap shrink-0">
+                <div className="mt-1.5 inline-flex items-center gap-1 text-xs text-brand-700 dark:text-brand-300 font-medium bg-brand-50 dark:bg-brand-950/60 px-2 py-0.5 rounded-none w-fit border border-brand-200/60 dark:border-brand-800/60 whitespace-nowrap shrink-0">
                   <ShieldCheck className="w-3 h-3 shrink-0" />
                   <span>Quyền {user?.role}</span>
                 </div>

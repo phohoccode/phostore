@@ -114,12 +114,12 @@ export function SupplierWalletCard({
       role="region"
       aria-labelledby={titleId}
       aria-busy={isRefreshing}
-      className={`min-w-0 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-5 shadow-none flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
+      className={`min-w-0 rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-5 shadow-none flex flex-col justify-between space-y-4 h-full transition-all ${className}`}
     >
       {/* 1. COMPACT HEADER */}
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-400 shrink-0">
+          <div className="w-8 h-8 rounded-none bg-slate-100 dark:bg-slate-800 border border-slate-200/60 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-400 shrink-0">
             <Wallet className="w-4 h-4" />
           </div>
           <h3 id={titleId} className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
@@ -217,25 +217,25 @@ export function SupplierWalletCard({
 
 export function SupplierWalletCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-5 shadow-none space-y-4 h-full flex flex-col justify-between animate-pulse">
+    <div className="rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 p-5 shadow-none space-y-4 h-full flex flex-col justify-between animate-pulse">
       <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-slate-200 dark:bg-slate-800 shrink-0" />
-          <div className="h-4 w-24 bg-slate-200 dark:bg-slate-800 rounded" />
+          <div className="w-8 h-8 rounded-none bg-slate-200 dark:bg-slate-800 shrink-0" />
+          <div className="h-4 w-24 bg-slate-200 dark:bg-slate-800 rounded-none" />
         </div>
-        <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-full" />
+        <div className="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-none" />
       </div>
 
       <div className="space-y-1.5 py-1">
-        <div className="h-3 w-28 bg-slate-200 dark:bg-slate-800 rounded" />
-        <div className="h-8 w-44 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+        <div className="h-3 w-28 bg-slate-200 dark:bg-slate-800 rounded-none" />
+        <div className="h-8 w-44 bg-slate-200 dark:bg-slate-800 rounded-none" />
       </div>
 
-      <div className="h-4 w-48 bg-slate-100 dark:bg-slate-800/60 rounded" />
+      <div className="h-4 w-48 bg-slate-100 dark:bg-slate-800/60 rounded-none" />
 
       <div className="border-t border-slate-100 dark:border-slate-800 pt-3 flex items-center justify-between">
-        <div className="h-3 w-36 bg-slate-100 dark:bg-slate-800/60 rounded" />
-        <div className="h-8 w-24 bg-slate-200 dark:bg-slate-800 rounded-lg" />
+        <div className="h-3 w-36 bg-slate-100 dark:bg-slate-800/60 rounded-none" />
+        <div className="h-8 w-24 bg-slate-200 dark:bg-slate-800 rounded-none" />
       </div>
     </div>
   );

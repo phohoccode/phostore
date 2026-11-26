@@ -103,7 +103,7 @@ export function Sha256EvidenceInput({
           Độ dài: {trimmed.length} / 64 ký tự {validHex ? '• Hợp lệ' : ''}
         </span>
       </div>
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/60 p-2.5 space-y-2">
+      <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/60 p-2.5 space-y-2">
         <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
           Chứng từ được băm <strong>SHA-256 ngay trên trình duyệt</strong> để đối chiếu toàn vẹn
           (ảnh chụp/biên lai gốc <strong>không gửi</strong> lên máy chủ). Chọn ảnh chụp màn hình

@@ -134,7 +134,7 @@ export default function CustomerOrderOpenPage() {
           // Ready to open confirmation screen
           <div className="py-8 px-4 space-y-6 text-center animate-fade-in">
             {/* Visual Icon */}
-            <div className="w-16 h-16 mx-auto rounded-2xl bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 shadow-xs">
+            <div className="w-16 h-16 mx-auto rounded-none bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 shadow-xs">
               <PackageCheck className="w-8 h-8" />
             </div>
 

@@ -16,11 +16,11 @@ export function SettingSwitch({ checked, onChange, label, disabled = false }: Se
       aria-label={label}
       onClick={onChange}
       disabled={disabled}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'}`}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${checked ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'}`}
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`}
+        className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white shadow-xs transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`}
       />
     </button>
   );

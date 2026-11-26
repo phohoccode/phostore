@@ -120,7 +120,7 @@ export function CartView() {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 font-sans">
         <div className="mx-auto max-w-md text-center py-12 space-y-5">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-none bg-slate-100 text-slate-400">
             <ShoppingCart className="h-8 w-8" />
           </div>
           <div>
@@ -176,7 +176,7 @@ export function CartView() {
 
           {/* Clear Cart with Inline Confirmation */}
           {showClearConfirm ? (
-            <div className="flex items-center gap-2 self-start sm:self-auto rounded-xl border border-rose-200 bg-rose-50/60 p-1.5 px-3">
+            <div className="flex items-center gap-2 self-start sm:self-auto rounded-none border border-rose-200 bg-rose-50/60 p-1.5 px-3">
               <span className="text-xs text-rose-700 font-medium">Xác nhận xóa hết?</span>
               <button
                 type="button"
@@ -215,7 +215,7 @@ export function CartView() {
         <div className="lg:col-span-8 space-y-6">
           {/* Concise Multi-item Guidance Banner */}
           {isMultiItem && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs text-slate-700">
+            <div className="flex items-start gap-2.5 rounded-none border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs text-slate-700">
               <AlertCircle className="h-4 w-4 shrink-0 text-slate-500 mt-0.5" />
               <p className="leading-relaxed">
                 Hiện tại, mỗi lần thanh toán chỉ áp dụng cho một sản phẩm. Các sản phẩm khác vẫn
@@ -243,7 +243,7 @@ export function CartView() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     {/* Left: Product Info (NO UUIDs shown) */}
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80 shadow-2xs">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80 shadow-2xs">
                         #{idx + 1}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -415,7 +415,7 @@ export function CartView() {
           {/* Flat Trust Strip */}
           <div className="py-4 border-y border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80">
             <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none bg-emerald-50 text-emerald-600">
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <div>
@@ -424,7 +424,7 @@ export function CartView() {
               </div>
             </div>
             <div className="flex items-center gap-3 pt-3 sm:pt-0 sm:pl-4">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none bg-blue-50 text-blue-600">
                 <Zap className="h-4 w-4" />
               </div>
               <div>
@@ -433,7 +433,7 @@ export function CartView() {
               </div>
             </div>
             <div className="flex items-center gap-3 pt-3 sm:pt-0 sm:pl-4">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-600">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-none bg-purple-50 text-purple-600">
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
@@ -522,7 +522,7 @@ export function CartView() {
                 isRetrying={isQuoting}
               />
             ) : quoteError ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
+              <div className="rounded-none border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
                   <span>Không thể tạo báo giá</span>
@@ -562,7 +562,7 @@ export function CartView() {
                 </div>
               ) : isMultiItem ? (
                 /* Multi-item: Short Contextual Note (No disabled confusing button) */
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs text-slate-600 space-y-1">
+                <div className="rounded-none border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs text-slate-600 space-y-1">
                   <p className="font-semibold text-slate-800">Thanh toán theo từng sản phẩm</p>
                   <p className="leading-relaxed text-[11px] text-slate-500">
                     Vui lòng bấm{' '}

@@ -28,7 +28,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const hasValidImage = Boolean(thumbnailSrc && !imageError);
 
   return (
-    <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-subtle transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-elevated">
+    <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-none border border-slate-200/80 bg-white shadow-subtle transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-elevated">
       {/* 1. Full-Bleed Studio Thumbnail (0 padding with card border, clickable) */}
       <Link
         href={productUrl}
@@ -48,7 +48,7 @@ export function ProductCard({ product }: ProductCardProps) {
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 flex items-center justify-center">
             <div className="flex flex-col items-center justify-center text-slate-400 select-none">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white shadow-2xs border border-slate-200/70 text-slate-500 transition-transform duration-300 group-hover:scale-105">
+              <div className="flex h-11 w-11 items-center justify-center rounded-none bg-white shadow-2xs border border-slate-200/70 text-slate-500 transition-transform duration-300 group-hover:scale-105">
                 <Package className="h-5 w-5 text-slate-400" strokeWidth={1.5} />
               </div>
               <span className="mt-2 text-[11px] font-medium tracking-wide text-slate-400">
@@ -90,7 +90,7 @@ export function ProductCard({ product }: ProductCardProps) {
           <h3 className="text-[15px] sm:text-base font-semibold text-slate-900 group-hover:text-brand-700 transition-colors duration-200 line-clamp-2 leading-snug">
             <Link
               href={productUrl}
-              className="hover:text-brand-700 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
+              className="hover:text-brand-700 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-none"
             >
               {product.title}
             </Link>

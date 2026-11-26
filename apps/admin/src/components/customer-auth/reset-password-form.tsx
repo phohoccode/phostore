@@ -104,7 +104,7 @@ export function ResetPasswordForm() {
   if (!session?.authenticated) {
     return (
       <div className="space-y-6 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 border border-amber-200">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-amber-50 text-amber-600 border border-amber-200">
           <AlertCircle className="h-7 w-7" />
         </div>
 
@@ -132,7 +132,7 @@ export function ResetPasswordForm() {
   if (isSuccess) {
     return (
       <div className="space-y-6 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-emerald-50 text-emerald-600 border border-emerald-200">
           <CheckCircle2 className="h-7 w-7" />
         </div>
 
@@ -162,7 +162,7 @@ export function ResetPasswordForm() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 animate-fadeIn"
+          className="flex items-start gap-2.5 rounded-none border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 animate-fadeIn"
         >
           <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
           <p className="leading-relaxed">{errorMessage}</p>

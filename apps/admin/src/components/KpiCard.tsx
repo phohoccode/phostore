@@ -56,7 +56,7 @@ export function KpiCard({
 
   return (
     <div
-      className={`rounded-2xl p-4 sm:p-5 border transition-all duration-200 shadow-none ${variantStyles.card}`}
+      className={`rounded-none p-4 sm:p-5 border transition-all duration-200 shadow-none ${variantStyles.card}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5 min-w-0">
@@ -72,7 +72,7 @@ export function KpiCard({
             )}
           </div>
         </div>
-        <div className={`p-2.5 rounded-xl shrink-0 ${variantStyles.iconBox}`}>
+        <div className={`p-2.5 rounded-none shrink-0 ${variantStyles.iconBox}`}>
           <Icon className="w-5 h-5" aria-hidden="true" />
         </div>
       </div>

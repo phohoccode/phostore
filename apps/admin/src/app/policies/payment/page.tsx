@@ -85,7 +85,7 @@ export default function PaymentPolicyPage() {
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
             3. Biểu phí & Tính toàn vẹn giá bán
           </h2>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-1.5">
+          <div className="rounded-none border border-emerald-200 bg-emerald-50/60 p-4 space-y-1.5">
             <span className="font-bold text-emerald-950 block">Miễn phí giao dịch hoàn toàn:</span>
             <p className="text-xs text-emerald-900">
               PhoStore không thu bất kỳ khoản phụ phí thanh toán nào. Số tiền hiển thị trên đơn hàng
@@ -108,7 +108,7 @@ export default function PaymentPolicyPage() {
             Mã VietQR do hệ thống tạo ra đã được cấu hình sẵn nội dung chuyển khoản tự động tương ứng
             với mã đơn hàng của Quý khách.
           </p>
-          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
+          <div className="rounded-none border border-amber-200 bg-amber-50/70 p-4 space-y-1.5">
             <span className="font-bold text-amber-950 block">Lưu ý quan trọng:</span>
             <p className="text-xs text-amber-900 leading-relaxed">
               Nếu Quý khách chuyển khoản bằng hình thức nhập tay số tài khoản (không quét QR), Quý

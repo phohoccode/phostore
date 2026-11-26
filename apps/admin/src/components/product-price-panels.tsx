@@ -11,7 +11,7 @@ export function ProductPriceConflictPanel({
   onRefetchLatest?: () => void;
 }) {
   return (
-    <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 ring-1 ring-rose-200 dark:ring-rose-900/40 space-y-2 text-xs text-rose-950 dark:text-rose-200 animate-fade-in">
+    <div className="p-3.5 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 ring-1 ring-rose-200 dark:ring-rose-900/40 space-y-2 text-xs text-rose-950 dark:text-rose-200 animate-fade-in">
       <div className="flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-300">
         <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400" />
         <span>Xung đột phiên bản dữ liệu</span>
@@ -32,7 +32,7 @@ export function ProductPriceConflictPanel({
 
 export function ProductPriceOnboardingPanel() {
   return (
-    <div className="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/60 dark:ring-amber-900/40 space-y-1.5 text-xs text-amber-950 dark:text-amber-200">
+    <div className="p-3.5 rounded-none bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 ring-1 ring-amber-200/60 dark:ring-amber-900/40 space-y-1.5 text-xs text-amber-950 dark:text-amber-200">
       <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-300">
         <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
         <span>Sản phẩm mới đồng bộ — Chưa thiết lập giá</span>
@@ -47,7 +47,7 @@ export function ProductPriceOnboardingPanel() {
 export function SupplierPriceWarningPanel({ product }: { product: AdminProduct }) {
   if (!product.supplierPriceChangeNote) return null;
   return (
-    <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+    <div className="p-3 rounded-none bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
       <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
       <div>
         <span className="font-semibold">{product.supplierPriceChangeNote}</span>

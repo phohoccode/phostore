@@ -76,7 +76,7 @@ test('StatusBadge, ActionBadge, CategoryBadge, and FilterChip enforce unified ge
   );
   assert.match(statusHtml, /\bpx-2\b/);
   assert.match(statusHtml, /\bpy-0\.5\b/);
-  assert.match(statusHtml, /\brounded\b/);
+  assert.match(statusHtml, /\brounded-none\b/);
   assert.match(statusHtml, /text-\[10px\]/);
   assert.match(statusHtml, /font-bold/);
   assert.ok(!statusHtml.includes('border-'), 'StatusBadge should use the compact no-border style');
@@ -88,7 +88,7 @@ test('StatusBadge, ActionBadge, CategoryBadge, and FilterChip enforce unified ge
   );
   assert.match(actionHtml, /\bpx-2\b/);
   assert.match(actionHtml, /\bpy-0\.5\b/);
-  assert.match(actionHtml, /\brounded\b/);
+  assert.match(actionHtml, /\brounded-none\b/);
   assert.ok(!actionHtml.includes('border-'), 'ActionBadge should use the compact no-border style');
   assert.ok(!actionHtml.includes('w-1.5 h-1.5'), 'ActionBadge must not render a status dot');
 
@@ -97,7 +97,7 @@ test('StatusBadge, ActionBadge, CategoryBadge, and FilterChip enforce unified ge
   );
   assert.match(categoryHtml, /\bpx-2\b/);
   assert.match(categoryHtml, /\bpy-0\.5\b/);
-  assert.match(categoryHtml, /\brounded\b/);
+  assert.match(categoryHtml, /\brounded-none\b/);
   assert.ok(
     !categoryHtml.includes('border-'),
     'CategoryBadge should use the compact no-border style',

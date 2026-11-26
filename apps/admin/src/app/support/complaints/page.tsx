@@ -50,7 +50,7 @@ export default function ComplaintsPage() {
           </h2>
           <p>Khách hàng có thể gửi khiếu nại hoặc phản ánh chất lượng dịch vụ thông qua các kênh sau:</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+            <div className="rounded-none border border-slate-200 bg-slate-50/70 p-4 space-y-2">
               <span className="font-bold text-slate-900 block text-xs uppercase tracking-wider">
                 Kênh trực tuyến nhanh (Telegram):
               </span>
@@ -68,7 +68,7 @@ export default function ComplaintsPage() {
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2">
+            <div className="rounded-none border border-slate-200 bg-slate-50/70 p-4 space-y-2">
               <span className="font-bold text-slate-900 block text-xs uppercase tracking-wider">
                 Khu vực quản trị đơn hàng:
               </span>

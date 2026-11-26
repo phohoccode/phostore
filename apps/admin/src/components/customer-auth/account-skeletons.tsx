@@ -33,7 +33,7 @@ export function AccountOverviewSkeleton() {
       <div className="space-y-4 pb-6 border-b border-slate-200/80">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 font-bold text-xl border border-brand-200/80">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold text-xl border border-brand-200/80">
               P
             </div>
             <div>
@@ -45,7 +45,7 @@ export function AccountOverviewSkeleton() {
               </div>
               <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
                 <span>Mã khách hàng:</span>
-                <span className="inline-block h-3.5 w-24 rounded bg-slate-200 animate-pulse font-mono" />
+                <span className="inline-block h-3.5 w-24 rounded-none bg-slate-200 animate-pulse font-mono" />
               </p>
             </div>
           </div>
@@ -65,7 +65,7 @@ export function AccountOverviewSkeleton() {
             <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px] block">
               Địa chỉ email
             </span>
-            <div className="h-4 w-36 rounded bg-slate-200 animate-pulse mt-1" />
+            <div className="h-4 w-36 rounded-none bg-slate-200 animate-pulse mt-1" />
           </div>
           <div>
             <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px] block">
@@ -81,8 +81,8 @@ export function AccountOverviewSkeleton() {
               Phương thức đăng nhập
             </span>
             <div className="mt-1 flex flex-wrap gap-1.5 animate-pulse">
-              <div className="h-5 w-16 rounded bg-slate-200" />
-              <div className="h-5 w-16 rounded bg-slate-200" />
+              <div className="h-5 w-16 rounded-none bg-slate-200" />
+              <div className="h-5 w-16 rounded-none bg-slate-200" />
             </div>
           </div>
         </div>
@@ -96,7 +96,7 @@ export function AccountOverviewSkeleton() {
           </h3>
           <span className="text-xs font-medium text-slate-400 flex items-center gap-1">
             <span>Tổng chi tiêu:</span>
-            <span className="inline-block h-4 w-16 rounded bg-slate-200 animate-pulse" />
+            <span className="inline-block h-4 w-16 rounded-none bg-slate-200 animate-pulse" />
           </span>
         </div>
 
@@ -104,14 +104,14 @@ export function AccountOverviewSkeleton() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-subtle"
+              className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle"
             >
               <div className="flex items-center justify-between text-slate-400">
-                <div className="h-3.5 w-20 rounded bg-slate-200 animate-pulse" />
-                <div className="h-4 w-4 rounded-full bg-slate-100 animate-pulse" />
+                <div className="h-3.5 w-20 rounded-none bg-slate-200 animate-pulse" />
+                <div className="h-4 w-4 rounded-none bg-slate-100 animate-pulse" />
               </div>
-              <div className="mt-2 h-7 w-12 rounded bg-slate-200 animate-pulse" />
-              <div className="mt-1 h-3 w-20 rounded bg-slate-100 animate-pulse" />
+              <div className="mt-2 h-7 w-12 rounded-none bg-slate-200 animate-pulse" />
+              <div className="mt-1 h-3 w-20 rounded-none bg-slate-100 animate-pulse" />
             </div>
           ))}
         </div>
@@ -142,22 +142,22 @@ export function AccountOverviewSkeleton() {
               className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0 px-1"
             >
               <div className="flex items-start sm:items-center gap-3">
-                <div className="h-10 w-10 shrink-0 rounded-xl bg-slate-200" />
+                <div className="h-10 w-10 shrink-0 rounded-none bg-slate-200" />
                 <div className="min-w-0 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="h-4 w-44 max-w-full rounded bg-slate-200" />
+                    <div className="h-4 w-44 max-w-full rounded-none bg-slate-200" />
                     <div className="skeleton-badge w-20 bg-slate-200" />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="h-3 w-16 rounded bg-slate-200" />
-                    <div className="h-3 w-12 rounded bg-slate-200" />
-                    <div className="h-3.5 w-20 rounded bg-slate-200" />
-                    <div className="h-3 w-28 rounded bg-slate-200" />
+                    <div className="h-3 w-16 rounded-none bg-slate-200" />
+                    <div className="h-3 w-12 rounded-none bg-slate-200" />
+                    <div className="h-3.5 w-20 rounded-none bg-slate-200" />
+                    <div className="h-3 w-28 rounded-none bg-slate-200" />
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-3 self-end sm:self-center">
-                <div className="h-4 w-20 rounded bg-slate-200" />
+                <div className="h-4 w-20 rounded-none bg-slate-200" />
                 <div className="control-compact w-16 bg-slate-200" />
               </div>
             </div>
@@ -173,7 +173,7 @@ export function AccountOverviewSkeleton() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Link
             href="/account/orders"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -188,7 +188,7 @@ export function AccountOverviewSkeleton() {
 
           <Link
             href="/account/settings"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-emerald-600 transition-colors">
@@ -203,7 +203,7 @@ export function AccountOverviewSkeleton() {
 
           <Link
             href="/account/connections"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">
@@ -218,7 +218,7 @@ export function AccountOverviewSkeleton() {
 
           <Link
             href="/account/security"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -245,21 +245,21 @@ export function OrdersListSkeleton() {
     <div className="space-y-6">
       {/* 1. Flat Filters Bar */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-          <span className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-2xs whitespace-nowrap">
+        <div className="flex items-center gap-1 rounded-none bg-slate-100 p-1">
+          <span className="rounded-none bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-2xs whitespace-nowrap">
             Tất cả kênh
           </span>
-          <span className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 whitespace-nowrap">
+          <span className="rounded-none px-3 py-1.5 text-xs font-semibold text-slate-600 whitespace-nowrap">
             Website PhoStore
           </span>
-          <span className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 whitespace-nowrap">
+          <span className="rounded-none px-3 py-1.5 text-xs font-semibold text-slate-600 whitespace-nowrap">
             Telegram Bot
           </span>
         </div>
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative min-w-[170px]">
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs">
+            <div className="flex items-center justify-between rounded-none border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs">
               <span>Tất cả trạng thái</span>
               <Filter className="h-3.5 w-3.5 text-slate-400" />
             </div>
@@ -293,24 +293,24 @@ export function OrdersListSkeleton() {
               className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between px-1"
             >
               <div className="flex items-start gap-3.5">
-                <div className="h-11 w-11 shrink-0 rounded-xl bg-slate-200" />
+                <div className="h-11 w-11 shrink-0 rounded-none bg-slate-200" />
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <div className="h-4.5 w-52 rounded bg-slate-200" />
+                    <div className="h-4.5 w-52 rounded-none bg-slate-200" />
                     <div className="skeleton-badge w-24 bg-slate-200" />
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="h-3.5 w-20 rounded bg-slate-200" />
-                    <div className="h-3.5 w-16 rounded bg-slate-200" />
-                    <div className="h-3.5 w-28 rounded bg-slate-200" />
+                    <div className="h-3.5 w-20 rounded-none bg-slate-200" />
+                    <div className="h-3.5 w-16 rounded-none bg-slate-200" />
+                    <div className="h-3.5 w-28 rounded-none bg-slate-200" />
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center justify-between sm:justify-end gap-4 self-end sm:self-center">
                 <div className="text-right space-y-1">
-                  <div className="h-4 w-24 rounded bg-slate-200" />
-                  <div className="h-2.5 w-16 rounded bg-slate-200" />
+                  <div className="h-4 w-24 rounded-none bg-slate-200" />
+                  <div className="h-2.5 w-16 rounded-none bg-slate-200" />
                 </div>
                 <div className="control-compact w-20 bg-slate-200" />
               </div>
@@ -322,10 +322,10 @@ export function OrdersListSkeleton() {
         <div className="mt-6 flex items-center justify-between border-t border-slate-200/80 pt-4 text-xs text-slate-500">
           <span>Trang 1</span>
           <div className="flex gap-2">
-            <span className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-400 cursor-not-allowed">
+            <span className="rounded-none border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-400 cursor-not-allowed">
               Trước
             </span>
-            <span className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-400 cursor-not-allowed">
+            <span className="rounded-none border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-400 cursor-not-allowed">
               Sau
             </span>
           </div>
@@ -345,19 +345,19 @@ export function OrderDetailSkeleton() {
       {/* Open Header Section Skeleton */}
       <div className="border-b border-slate-200/80 pb-5 space-y-3">
         <div className="flex items-center gap-2">
-          <div className="h-4 w-32 rounded bg-slate-200 animate-pulse" />
+          <div className="h-4 w-32 rounded-none bg-slate-200 animate-pulse" />
           <span className="text-slate-300">/</span>
-          <div className="h-4 w-28 rounded bg-slate-200 animate-pulse" />
+          <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse" />
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
-              <div className="h-7 w-48 rounded-lg bg-slate-200 animate-pulse" />
+              <div className="h-7 w-48 rounded-none bg-slate-200 animate-pulse" />
               <div className="skeleton-badge w-24 bg-slate-200 animate-pulse" />
             </div>
-            <div className="h-3.5 w-36 rounded bg-slate-100 animate-pulse" />
+            <div className="h-3.5 w-36 rounded-none bg-slate-100 animate-pulse" />
           </div>
-          <div className="h-7 w-28 rounded-lg bg-slate-100 animate-pulse" />
+          <div className="h-7 w-28 rounded-none bg-slate-100 animate-pulse" />
         </div>
       </div>
 
@@ -367,26 +367,26 @@ export function OrderDetailSkeleton() {
         <div className="divide-y divide-slate-200/80 lg:col-span-7 xl:col-span-8">
           {/* Section 1: Product */}
           <div className="pb-8 space-y-4">
-            <div className="h-3.5 w-32 rounded bg-slate-200 animate-pulse" />
+            <div className="h-3.5 w-32 rounded-none bg-slate-200 animate-pulse" />
             <div className="flex items-start gap-3.5">
-              <div className="h-12 w-12 shrink-0 rounded-xl bg-slate-200 animate-pulse" />
+              <div className="h-12 w-12 shrink-0 rounded-none bg-slate-200 animate-pulse" />
               <div className="space-y-2 flex-1">
-                <div className="h-5 w-56 rounded bg-slate-200 animate-pulse" />
-                <div className="h-3.5 w-40 rounded bg-slate-100 animate-pulse" />
+                <div className="h-5 w-56 rounded-none bg-slate-200 animate-pulse" />
+                <div className="h-3.5 w-40 rounded-none bg-slate-100 animate-pulse" />
               </div>
             </div>
           </div>
 
           {/* Section 2: Progress */}
           <div className="py-8 space-y-4">
-            <div className="h-3.5 w-36 rounded bg-slate-200 animate-pulse" />
+            <div className="h-3.5 w-36 rounded-none bg-slate-200 animate-pulse" />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="flex items-start gap-3">
-                  <div className="h-7 w-7 rounded-full bg-slate-200 animate-pulse shrink-0" />
+                  <div className="h-7 w-7 rounded-none bg-slate-200 animate-pulse shrink-0" />
                   <div className="space-y-1.5 flex-1">
-                    <div className="h-4 w-24 rounded bg-slate-200 animate-pulse" />
-                    <div className="h-3 w-28 rounded bg-slate-100 animate-pulse" />
+                    <div className="h-4 w-24 rounded-none bg-slate-200 animate-pulse" />
+                    <div className="h-3 w-28 rounded-none bg-slate-100 animate-pulse" />
                   </div>
                 </div>
               ))}
@@ -395,10 +395,10 @@ export function OrderDetailSkeleton() {
 
           {/* Section 3: Delivery */}
           <div className="py-8 space-y-4">
-            <div className="h-4 w-44 rounded bg-slate-200 animate-pulse" />
+            <div className="h-4 w-44 rounded-none bg-slate-200 animate-pulse" />
             <div className="border-l-2 border-slate-200 pl-4 py-3 space-y-2 animate-pulse">
-              <div className="h-4 w-60 rounded bg-slate-200" />
-              <div className="h-3.5 w-80 rounded bg-slate-100" />
+              <div className="h-4 w-60 rounded-none bg-slate-200" />
+              <div className="h-3.5 w-80 rounded-none bg-slate-100" />
             </div>
           </div>
         </div>
@@ -406,21 +406,21 @@ export function OrderDetailSkeleton() {
         {/* Right Column Payment Skeleton */}
         <div className="space-y-5 lg:col-span-5 xl:col-span-4 lg:border-l lg:border-slate-200/80 lg:pl-8">
           <div className="border-b border-slate-200/80 pb-4 space-y-2">
-            <div className="h-3.5 w-28 rounded bg-slate-200 animate-pulse" />
-            <div className="h-8 w-40 rounded bg-slate-200 animate-pulse" />
+            <div className="h-3.5 w-28 rounded-none bg-slate-200 animate-pulse" />
+            <div className="h-8 w-40 rounded-none bg-slate-200 animate-pulse" />
           </div>
           <div className="flex flex-col items-center justify-center py-4 space-y-3">
-            <div className="h-48 w-48 rounded-xl bg-slate-200 animate-pulse" />
-            <div className="h-3.5 w-32 rounded bg-slate-100 animate-pulse" />
+            <div className="h-48 w-48 rounded-none bg-slate-200 animate-pulse" />
+            <div className="h-3.5 w-32 rounded-none bg-slate-100 animate-pulse" />
           </div>
           <div className="divide-y divide-slate-200/70">
             <div className="py-2.5 flex justify-between">
-              <div className="h-4 w-20 rounded bg-slate-200 animate-pulse" />
-              <div className="h-4 w-24 rounded bg-slate-200 animate-pulse" />
+              <div className="h-4 w-20 rounded-none bg-slate-200 animate-pulse" />
+              <div className="h-4 w-24 rounded-none bg-slate-200 animate-pulse" />
             </div>
             <div className="py-2.5 flex justify-between">
-              <div className="h-4 w-20 rounded bg-slate-200 animate-pulse" />
-              <div className="h-4 w-28 rounded bg-slate-200 animate-pulse" />
+              <div className="h-4 w-20 rounded-none bg-slate-200 animate-pulse" />
+              <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse" />
             </div>
           </div>
         </div>
@@ -452,15 +452,15 @@ export function PurchasesSkeleton() {
             className="flex flex-col gap-4 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between px-2"
           >
             <div className="flex items-start gap-3.5">
-              <div className="h-11 w-11 shrink-0 rounded-xl bg-slate-200" />
+              <div className="h-11 w-11 shrink-0 rounded-none bg-slate-200" />
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <div className="h-4.5 w-48 rounded bg-slate-200" />
+                  <div className="h-4.5 w-48 rounded-none bg-slate-200" />
                   <div className="skeleton-badge w-24 bg-slate-200" />
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="h-3.5 w-24 rounded bg-slate-200" />
-                  <div className="h-3.5 w-32 rounded bg-slate-200" />
+                  <div className="h-3.5 w-24 rounded-none bg-slate-200" />
+                  <div className="h-3.5 w-32 rounded-none bg-slate-200" />
                 </div>
               </div>
             </div>
@@ -494,9 +494,9 @@ export function AccountSettingsSkeleton() {
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
                 Mã khách hàng (Customer ID)
               </span>
-              <div className="h-5 w-36 rounded bg-slate-200 animate-pulse font-mono mt-1" />
+              <div className="h-5 w-36 rounded-none bg-slate-200 animate-pulse font-mono mt-1" />
             </div>
-            <div className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-400 shadow-2xs">
+            <div className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-none border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-400 shadow-2xs">
               <Copy className="h-3.5 w-3.5" />
               <span>Sao chép ID</span>
             </div>
@@ -508,7 +508,7 @@ export function AccountSettingsSkeleton() {
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
                 Địa chỉ email đăng ký
               </span>
-              <div className="h-5 w-48 rounded bg-slate-200 animate-pulse mt-1" />
+              <div className="h-5 w-48 rounded-none bg-slate-200 animate-pulse mt-1" />
             </div>
             <StatusBadge
               tone="success"
@@ -525,7 +525,7 @@ export function AccountSettingsSkeleton() {
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
                 Ngày tạo tài khoản
               </span>
-              <div className="h-4 w-32 rounded bg-slate-200 animate-pulse mt-1" />
+              <div className="h-4 w-32 rounded-none bg-slate-200 animate-pulse mt-1" />
             </div>
           </div>
         </div>
@@ -540,7 +540,7 @@ export function AccountSettingsSkeleton() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Link
             href="/account/security"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -555,7 +555,7 @@ export function AccountSettingsSkeleton() {
 
           <Link
             href="/account/connections"
-            className="group rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">
@@ -602,7 +602,7 @@ export function AccountConnectionsSkeleton() {
                 Xác thực tài khoản qua email và mật khẩu an toàn.
               </p>
             </div>
-            <div className="h-4 w-28 rounded bg-slate-200 animate-pulse self-end sm:self-center" />
+            <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse self-end sm:self-center" />
           </div>
 
           {/* Tài khoản Google */}
@@ -616,7 +616,7 @@ export function AccountConnectionsSkeleton() {
                 Đăng nhập nhanh một chạm sử dụng Google OAuth.
               </p>
             </div>
-            <div className="h-4 w-28 rounded bg-slate-200 animate-pulse self-end sm:self-center" />
+            <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse self-end sm:self-center" />
           </div>
 
           {/* Telegram OIDC */}
@@ -630,7 +630,7 @@ export function AccountConnectionsSkeleton() {
                 Xác thực đăng nhập web thông qua cổng Telegram OIDC.
               </p>
             </div>
-            <div className="h-4 w-28 rounded bg-slate-200 animate-pulse self-end sm:self-center" />
+            <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse self-end sm:self-center" />
           </div>
 
           {/* Telegram Bot */}
@@ -644,7 +644,7 @@ export function AccountConnectionsSkeleton() {
                 Đồng bộ hóa đơn hàng trực tiếp với bot quản trị Telegram.
               </p>
             </div>
-            <div className="h-4 w-28 rounded bg-slate-200 animate-pulse self-end sm:self-center" />
+            <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse self-end sm:self-center" />
           </div>
         </div>
       </div>
@@ -688,12 +688,12 @@ export function AccountSecuritySkeleton() {
 
         <div className="space-y-4 pt-2">
           <div className="space-y-1.5">
-            <div className="h-3.5 w-28 rounded bg-slate-200 animate-pulse" />
+            <div className="h-3.5 w-28 rounded-none bg-slate-200 animate-pulse" />
             <div className="form-field w-full bg-slate-100 animate-pulse" />
           </div>
 
           <div className="space-y-1.5">
-            <div className="h-3.5 w-36 rounded bg-slate-200 animate-pulse" />
+            <div className="h-3.5 w-36 rounded-none bg-slate-200 animate-pulse" />
             <div className="form-field w-full bg-slate-100 animate-pulse" />
           </div>
 
@@ -715,10 +715,10 @@ export function AccountSecuritySkeleton() {
         </div>
 
         <div className="space-y-3 pt-1">
-          <div className="h-4 w-full rounded bg-slate-100 animate-pulse" />
-          <div className="h-4 w-full rounded bg-slate-100 animate-pulse" />
-          <div className="h-4 w-full rounded bg-slate-100 animate-pulse" />
-          <div className="h-4 w-3/4 rounded bg-slate-100 animate-pulse" />
+          <div className="h-4 w-full rounded-none bg-slate-100 animate-pulse" />
+          <div className="h-4 w-full rounded-none bg-slate-100 animate-pulse" />
+          <div className="h-4 w-full rounded-none bg-slate-100 animate-pulse" />
+          <div className="h-4 w-3/4 rounded-none bg-slate-100 animate-pulse" />
           <div className="pt-2">
             <div className="control w-44 bg-slate-200 animate-pulse" />
           </div>

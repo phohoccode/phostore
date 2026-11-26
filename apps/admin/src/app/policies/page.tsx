@@ -132,14 +132,14 @@ export default function PoliciesIndexPage() {
                 <Link
                   key={policy.href}
                   href={policy.href}
-                  className="group rounded-2xl border border-slate-200/90 bg-white p-5 space-y-3 shadow-2xs hover:border-brand-500/50 hover:shadow-subtle transition flex flex-col justify-between"
+                  className="group rounded-none border border-slate-200/90 bg-white p-5 space-y-3 shadow-2xs hover:border-brand-500/50 hover:shadow-subtle transition flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700 border border-brand-200/60 group-hover:bg-brand-500 group-hover:text-white transition">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-none bg-brand-50 text-brand-700 border border-brand-200/60 group-hover:bg-brand-500 group-hover:text-white transition">
                         <Icon className="h-5 w-5" />
                       </div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded-none px-2 py-0.5">
                         {policy.badge}
                       </span>
                     </div>
@@ -163,7 +163,7 @@ export default function PoliciesIndexPage() {
           </div>
 
           {/* Help Banner */}
-          <div className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-none border border-slate-200/90 bg-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1.5 max-w-xl">
               <h3 className="text-sm sm:text-base font-bold text-slate-900">
                 Bạn cần hỗ trợ thêm thông tin hoặc giải đáp thắc mắc?

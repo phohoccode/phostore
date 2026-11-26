@@ -24,7 +24,7 @@ export function RejectPanel(props: RejectPanelProps) {
   return (
     <form onSubmit={handleRejectSubmit} className="flex-1 flex flex-col min-h-0">
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-        <div className="p-3.5 rounded-2xl bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-950 dark:text-rose-200 space-y-1.5">
+        <div className="p-3.5 rounded-none bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-950 dark:text-rose-200 space-y-1.5">
           <div className="flex items-center gap-1.5 font-bold text-rose-900 dark:text-rose-300">
             <Ban className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
             <span>Lưu ý thông báo khách hàng</span>
@@ -55,7 +55,7 @@ export function RejectPanel(props: RejectPanelProps) {
         {panelError && (
           <p
             role="alert"
-            className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium"
+            className="p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium"
           >
             {panelError}
           </p>

@@ -264,7 +264,7 @@ export function BotContentManager() {
     <div className="space-y-6">
       {/* Non-Owner Notice */}
       {!isOwner && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-3 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200">
+        <div className="p-4 rounded-none bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-3 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200">
           <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <p className="font-semibold">Chế độ xem cấu hình (Chỉ đọc):</p>
@@ -277,7 +277,7 @@ export function BotContentManager() {
 
       {/* Revision Conflict Alert */}
       {hasRevisionConflict && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start justify-between gap-3 animate-fade-in dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200">
+        <div className="p-4 rounded-none bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start justify-between gap-3 animate-fade-in dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
@@ -395,9 +395,9 @@ export function BotContentManager() {
           {/* Sticky Unsaved Changes Save Bar */}
           {hasUnsavedChanges && (
             <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-full max-w-2xl px-4 animate-slide-up">
-              <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-900/95 backdrop-blur-md text-white shadow-2xl border border-slate-700/80 flex items-center justify-between gap-4">
+              <div className="p-3.5 sm:p-4 rounded-none bg-slate-900/95 backdrop-blur-md text-white shadow-2xl border border-slate-700/80 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                  <div className="w-2.5 h-2.5 rounded-none bg-amber-400 animate-pulse shrink-0" />
                   <span className="text-xs sm:text-sm font-medium truncate">
                     Có <strong>{modifiedKeys.length}</strong> thay đổi chưa lưu
                   </span>

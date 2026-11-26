@@ -102,8 +102,11 @@ function getRepo(): CustomerIdentityRepository {
   }
   return new CustomerIdentityRepository(pool);
 }
+function isSecureCookie(): boolean {
+  return process.env.NODE_ENV === 'production' && process.env.APP_ENV !== 'development';
+}
 function cookieName(): string {
-  return process.env.NODE_ENV === 'production' ? PROD_COOKIE : LOCAL_COOKIE;
+  return isSecureCookie() ? PROD_COOKIE : LOCAL_COOKIE;
 }
 export function safeCustomerRedirect(value: string | null | undefined): string {
   if (
@@ -141,7 +144,7 @@ export function customerRateLimitKey(request: Request, action: string): string {
       ? forwarded[forwarded.length - hops]
       : undefined;
   const address = candidate && isIP(candidate) ? candidate.toLowerCase() : 'unknown';
-  if (process.env.NODE_ENV === 'production' && address === 'unknown')
+  if (isSecureCookie() && address === 'unknown')
     throw new Error('AUTH_PROXY_CONFIG_INVALID');
   return `${action}:${address.slice(0, 128)}`;
 }
@@ -380,14 +383,14 @@ export async function createCustomerSession(
   });
   response.cookies.set(cookieName(), rawSession, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     sameSite: 'lax',
     path: '/',
     maxAge: ttl,
   });
   response.cookies.set(CSRF_COOKIE, csrfToken, {
     httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     sameSite: 'lax',
     path: '/',
     maxAge: ttl,
@@ -511,14 +514,14 @@ export async function revokeCustomerSession(
   if (raw) await getRepo().revokeSession(digest(raw));
   response.cookies.set(cookieName(), '', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     sameSite: 'lax',
     path: '/',
     maxAge: 0,
   });
   response.cookies.set(CSRF_COOKIE, '', {
     httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     sameSite: 'lax',
     path: '/',
     maxAge: 0,
@@ -766,7 +769,7 @@ export async function completeTelegramLogin(
   if (!subject) throw new Error('TELEGRAM_IDENTITY_CLAIM_INVALID');
   response.cookies.set(TELEGRAM_PKCE_COOKIE, '', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     sameSite: 'lax',
     path: '/',
     maxAge: 0,
@@ -791,7 +794,7 @@ export async function completeGoogleLogin(
   await createCustomerSession(response, auth, null, 'google', false);
   response.cookies.set(GOOGLE_PKCE_COOKIE, '', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     sameSite: 'lax',
     path: '/',
     maxAge: 0,
@@ -887,7 +890,7 @@ export async function resetPasswordForSession(
   );
   response.cookies.set(cookieName(), rotated, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isSecureCookie(),
     sameSite: 'lax',
     path: '/',
     maxAge: Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000)),

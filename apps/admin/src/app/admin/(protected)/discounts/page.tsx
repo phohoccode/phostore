@@ -244,7 +244,7 @@ export default function DiscountsAdminPage() {
 
             <span className="text-xs text-slate-500 font-medium dark:text-slate-400 ml-1">
               {isLoading || isFetching ? (
-                <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded" />
+                <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded-none" />
               ) : (
                 <>
                   Tìm thấy{' '}
@@ -278,7 +278,7 @@ export default function DiscountsAdminPage() {
             }}
           />
         ) : (
-          <div className="bg-white/70 dark:bg-slate-900/70 rounded-2xl lg:border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden">
+          <div className="bg-white/70 dark:bg-slate-900/70 rounded-none lg:border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden">
             <DiscountTable
               items={filteredItems}
               onViewDetail={(item) => {
@@ -347,7 +347,7 @@ export default function DiscountsAdminPage() {
         isLoading={isDeactivating}
         details={
           deactivateTarget && (
-            <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-100 dark:border-slate-700/60">
+            <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 p-3 rounded-none border border-slate-100 dark:border-slate-700/60">
               <strong>Mã giảm giá:</strong> {deactivateTarget.code}
             </p>
           )

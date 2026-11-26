@@ -236,7 +236,7 @@ export function DiscountTable({
           return (
             <div
               key={item.id}
-              className="bg-white/70 dark:bg-slate-900/70 rounded-xl border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 shadow-none"
+              className="bg-white/70 dark:bg-slate-900/70 rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 shadow-none"
             >
               {/* Header: Code & Status */}
               <div className="flex items-center justify-between">
@@ -279,7 +279,7 @@ export function DiscountTable({
               </div>
 
               {/* Scope & Usage */}
-              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-lg">
+              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 dark:bg-slate-800/50 p-2.5 rounded-none">
                 <div>
                   <span className="text-[10px] text-slate-400 block uppercase">Phạm vi</span>
                   <DiscountScopeBadge scope={item.scope} scopeIds={item.scopeIds} />

@@ -33,7 +33,7 @@ export function StorefrontFooter() {
                 width={36}
                 height={36}
                 priority
-                className="h-9 w-9 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+                className="h-9 w-9 rounded-none shadow-sm shadow-brand-500/20 object-contain"
               />
               <div>
                 <span className="text-base font-bold tracking-tight text-slate-900 block leading-tight">
@@ -239,7 +239,7 @@ export function StorefrontFooter() {
               </div>
             ) : (
               <div className="space-y-2.5 text-xs text-slate-500 leading-relaxed">
-                <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+                <p className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-none p-2.5">
                   Website đang trong quá trình hoàn thiện hồ sơ thông báo website thương mại điện tử
                   bán hàng với cơ quan quản lý nhà nước có thẩm quyền theo quy định.
                 </p>

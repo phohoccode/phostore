@@ -52,7 +52,7 @@ export function PasswordRecoveryForm() {
   if (isSubmitted) {
     return (
       <div className="space-y-6 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-emerald-50 text-emerald-600 border border-emerald-200">
           <CheckCircle2 className="h-7 w-7" />
         </div>
 
@@ -65,7 +65,7 @@ export function PasswordRecoveryForm() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200/90 bg-slate-50/60 p-4 text-xs text-slate-600 text-left space-y-2">
+        <div className="rounded-none border border-slate-200/90 bg-slate-50/60 p-4 text-xs text-slate-600 text-left space-y-2">
           <p className="font-semibold text-slate-800">Lưu ý quan trọng:</p>
           <ul className="list-disc list-inside space-y-1 text-slate-600">
             <li>Liên kết đặt lại mật khẩu có hiệu lực trong vòng 15 phút.</li>
@@ -104,7 +104,7 @@ export function PasswordRecoveryForm() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 animate-fadeIn"
+          className="flex items-start gap-2.5 rounded-none border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 animate-fadeIn"
         >
           <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
           <p className="leading-relaxed">{errorMessage}</p>

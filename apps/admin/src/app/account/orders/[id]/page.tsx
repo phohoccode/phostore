@@ -184,7 +184,7 @@ export default function OrderDetailPage() {
     return (
       <AccountShell title="Chi tiết đơn hàng">
         <div className="py-12 text-center font-sans">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 mb-3">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-rose-50 text-rose-500 mb-3">
             <AlertCircle className="h-8 w-8" />
           </div>
           <h3 className="text-lg font-bold text-slate-900">Không tìm thấy đơn hàng</h3>
@@ -346,7 +346,7 @@ export default function OrderDetailPage() {
               </span>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
                     <Package className="h-6 w-6" />
                   </div>
                   <div className="min-w-0">
@@ -386,7 +386,7 @@ export default function OrderDetailPage() {
                 {/* Step 1: Payment */}
                 <div className="flex items-start gap-3">
                   <div
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-none text-xs font-bold ${
                       order.paymentState === 'PAID'
                         ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
                         : 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -407,7 +407,7 @@ export default function OrderDetailPage() {
                 {/* Step 2: Source Purchase */}
                 <div className="flex items-start gap-3">
                   <div
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-none text-xs font-bold ${
                       order.purchaseState === 'PURCHASED'
                         ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
                         : order.purchaseState === 'PURCHASING' || order.purchaseState === 'QUEUED'
@@ -436,7 +436,7 @@ export default function OrderDetailPage() {
                 {/* Step 3: Fulfillment */}
                 <div className="flex items-start gap-3">
                   <div
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-none text-xs font-bold ${
                       order.fulfillmentState === 'DELIVERED'
                         ? 'bg-emerald-100 text-emerald-700 border border-emerald-300'
                         : 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -474,15 +474,15 @@ export default function OrderDetailPage() {
 
               {isDeliveryLoading ? (
                 <div className="border-l-2 border-slate-200 pl-4 py-3 space-y-2 animate-pulse">
-                  <div className="h-4 w-48 rounded bg-slate-200" />
-                  <div className="h-3 w-64 rounded bg-slate-200" />
+                  <div className="h-4 w-48 rounded-none bg-slate-200" />
+                  <div className="h-3 w-64 rounded-none bg-slate-200" />
                 </div>
               ) : isAvailable ? (
                 /* State: AVAILABLE -> Render Download CTA */
                 <div className="border-l-2 border-emerald-500 bg-emerald-50/30 pl-4 py-4 pr-2 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex items-start gap-3.5">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-emerald-600 text-white shadow-sm">
                         <Download className="h-5 w-5" />
                       </div>
                       <div>
@@ -651,7 +651,7 @@ export default function OrderDetailPage() {
             {/* 5. Flat Section: Customer Support Assistance */}
             <div className="pt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2AABEE]/10 text-[#0088cc]">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-none bg-[#2AABEE]/10 text-[#0088cc]">
                   <HelpCircle className="h-4.5 w-4.5" />
                 </div>
                 <div>

@@ -121,7 +121,7 @@ export function LoginForm() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 animate-fadeIn"
+          className="flex items-start gap-2.5 rounded-none border border-rose-200 bg-rose-50/90 p-3 text-xs text-rose-800 animate-fadeIn"
         >
           <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
           <p className="leading-relaxed">{errorMessage}</p>

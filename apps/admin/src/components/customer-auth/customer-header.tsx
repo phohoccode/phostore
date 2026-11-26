@@ -173,7 +173,7 @@ export function CustomerHeader() {
             width={36}
             height={36}
             priority
-            className="h-9 w-9 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+            className="h-9 w-9 rounded-none shadow-sm shadow-brand-500/20 object-contain"
           />
           <div>
             <span className="font-extrabold tracking-tight text-slate-900 text-base">PhoStore</span>
@@ -200,7 +200,7 @@ export function CustomerHeader() {
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>{item.label}</span>
                 {item.badge !== null && (
-                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-none bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
                     {item.badge}
                   </span>
                 )}
@@ -231,7 +231,7 @@ export function CustomerHeader() {
                 aria-haspopup="menu"
                 aria-label="Menu tài khoản"
               >
-                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-100 text-brand-700 font-bold text-[10px] shrink-0">
+                <div className="flex h-5 w-5 items-center justify-center rounded-none bg-brand-100 text-brand-700 font-bold text-[10px] shrink-0">
                   {session.email ? (
                     session.email.charAt(0).toUpperCase()
                   ) : (
@@ -256,12 +256,12 @@ export function CustomerHeader() {
                   ref={dropdownRef}
                   role="menu"
                   aria-label="Tài khoản cá nhân"
-                  className="absolute right-0 top-full mt-2 w-64 origin-top-right rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-elevated z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none"
+                  className="absolute right-0 top-full mt-2 w-64 origin-top-right rounded-none border border-slate-200/90 bg-white p-1.5 shadow-elevated z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none"
                 >
                   {/* Account Header Info */}
                   <div className="px-3 py-2.5 border-b border-slate-100">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-50 border border-brand-200/70 text-brand-700 font-bold text-sm shrink-0">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-none bg-brand-50 border border-brand-200/70 text-brand-700 font-bold text-sm shrink-0">
                         {session.email ? (
                           session.email.charAt(0).toUpperCase()
                         ) : (
@@ -397,7 +397,7 @@ export function CustomerHeader() {
           >
             <Bell className="h-5 w-5" strokeWidth={1.75} />
             {unreadCenterCount > 0 && (
-              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
                 {unreadCenterCount > 9 ? '9+' : unreadCenterCount}
               </span>
             )}
@@ -410,7 +410,7 @@ export function CustomerHeader() {
           >
             <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
             {isLoaded && totalQuantity > 0 && (
-              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
                 {totalQuantity > 99 ? '99+' : totalQuantity}
               </span>
             )}
@@ -488,7 +488,7 @@ export function CustomerHeader() {
                     <span>{item.label}</span>
                   </div>
                   {item.badge !== null && (
-                    <span className="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">
+                    <span className="rounded-none bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">
                       {item.badge}
                     </span>
                   )}
@@ -512,7 +512,7 @@ export function CustomerHeader() {
                 <span>Thông báo</span>
               </div>
               {unreadCenterCount > 0 && (
-                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white">
+                <span className="rounded-none bg-rose-500 px-2 py-0.5 text-xs font-bold text-white">
                   {unreadCenterCount > 9 ? '9+' : unreadCenterCount}
                 </span>
               )}
@@ -524,8 +524,8 @@ export function CustomerHeader() {
                 <div className="my-2 border-t border-slate-100 pt-2" />
 
                 {/* Mobile User Profile Header */}
-                <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2 mb-1">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-100 text-brand-700 font-bold text-xs shrink-0">
+                <div className="flex items-center gap-2.5 rounded-none bg-slate-50 px-3 py-2 mb-1">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-none bg-brand-100 text-brand-700 font-bold text-xs shrink-0">
                     {session.email ? (
                       session.email.charAt(0).toUpperCase()
                     ) : (

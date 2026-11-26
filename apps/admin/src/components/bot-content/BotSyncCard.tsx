@@ -29,7 +29,7 @@ export function BotSyncCard({
   const isUpToDate = status === 'SYNCED' && syncedRevision === currentRevision;
 
   return (
-    <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4 dark:bg-slate-900 dark:border-slate-800">
+    <div className="rounded-none bg-white border border-slate-200/90 shadow-subtle p-5 space-y-4 dark:bg-slate-900 dark:border-slate-800">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Left info */}
         <div className="space-y-1.5 flex-1">
@@ -83,7 +83,7 @@ export function BotSyncCard({
           </div>
 
           {status === 'FAILED' && sync?.errorCode && (
-            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2 mt-2 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-300">
+            <div className="p-2.5 rounded-none bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2 mt-2 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-300">
               <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
               <div>
                 <span>Chưa đồng bộ được. Kiểm tra kết nối Bot rồi thử lại.</span>
@@ -131,7 +131,7 @@ export function BotSyncCard({
       </div>
 
       {/* Note distinguishing Save vs Sync */}
-      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed flex items-start gap-2 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
+      <div className="p-3 rounded-none bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 leading-relaxed flex items-start gap-2 dark:bg-slate-800/60 dark:border-slate-800 dark:text-slate-400">
         <span className="font-bold text-slate-700 dark:text-slate-300 shrink-0">Lưu ý:</span>
         <span>
           <strong>Lưu nội dung</strong> áp dụng cho tin nhắn Bot trong tối đa 15 giây. Đổi mô tả

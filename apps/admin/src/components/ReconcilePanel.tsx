@@ -46,7 +46,7 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
   return (
     <form onSubmit={handleReconcileSubmit} className="flex-1 flex flex-col min-h-0">
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-        <div className="p-3.5 rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-950 dark:text-amber-200 space-y-2">
+        <div className="p-3.5 rounded-none border border-amber-200 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/40 text-xs text-amber-950 dark:text-amber-200 space-y-2">
           <div className="font-semibold text-amber-900 dark:text-amber-300">Tình trạng nguồn hàng hiện tại</div>
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <div>
@@ -139,7 +139,7 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
         {panelError && (
           <p
             role="alert"
-            className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium"
+            className="p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-700 dark:text-rose-400 font-medium"
           >
             {panelError}
           </p>

@@ -155,7 +155,7 @@ export function AnnouncementModal() {
           aria-modal="true"
           aria-labelledby="announcement-modal-title"
           aria-describedby="announcement-modal-body"
-          className="relative z-10 w-full max-w-lg sm:max-w-xl max-h-[85vh] sm:max-h-[88vh] flex flex-col rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-dialog-modal focus:outline-none"
+          className="relative z-10 w-full max-w-lg sm:max-w-xl max-h-[85vh] sm:max-h-[88vh] flex flex-col rounded-none sm:rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-dialog-modal focus:outline-none"
         >
           {/* Fixed Header Bar */}
           <div

@@ -206,13 +206,13 @@ export default function SettingsPage() {
       aria-label={label}
       onClick={onChange}
       disabled={disabled}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
         checked ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
       }`}
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+        className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white shadow-xs transition-transform ${
           checked ? 'translate-x-6' : 'translate-x-1'
         }`}
       />
@@ -292,13 +292,13 @@ export default function SettingsPage() {
           }
           onClick={() => void toggleSupplierSales(supplierId)}
           disabled={disabled}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-none transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
             status?.enabled ? 'bg-brand-500' : 'bg-slate-300 dark:bg-slate-700'
           }`}
         >
           <span
             aria-hidden="true"
-            className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+            className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white shadow-xs transition-transform ${
               status?.enabled ? 'translate-x-6' : 'translate-x-1'
             }`}
           />
@@ -391,7 +391,7 @@ export default function SettingsPage() {
             {!isLoading && !error && flags && (
               <div className="space-y-5">
                 {/* Core Feature Flags Grid */}
-                <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+                <div className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
                   {/* Sales Maintenance */}
                   <div className="p-4 sm:p-4.5 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
@@ -612,14 +612,14 @@ export default function SettingsPage() {
                         Sau khoảng thời gian này, hệ thống sẽ yêu cầu cập nhật lại giá và số lượng.
                       </p>
                     </div>
-                    <div className="font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg tabular-nums">
+                    <div className="font-semibold text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-none tabular-nums">
                       {flags.supplierDataMaxAgeSeconds} giây
                     </div>
                   </div>
                 </div>
 
                 {/* Theme Settings Card */}
-                <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 shadow-none space-y-3.5">
+                <div className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 shadow-none space-y-3.5">
                   <div className="space-y-1">
                     <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                       Giao diện
@@ -656,14 +656,14 @@ export default function SettingsPage() {
                           key={item.key}
                           type="button"
                           onClick={() => setTheme(item.key)}
-                          className={`flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all ${
+                          className={`flex items-start gap-3 p-3.5 rounded-none border text-left transition-all ${
                             active
                               ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500'
                               : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/50 dark:bg-slate-800/50'
                           }`}
                         >
                           <div
-                            className={`p-2 rounded-lg ${active ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}
+                            className={`p-2 rounded-none ${active ? 'bg-brand-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}`}
                           >
                             <Icon className="w-4 h-4" />
                           </div>

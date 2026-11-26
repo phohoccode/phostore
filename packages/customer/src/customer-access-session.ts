@@ -52,7 +52,8 @@ export function customerFrontendOrigin(
   url: string | undefined,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
-  const local = env.NODE_ENV !== 'production' && env.APP_ENV !== 'production';
+  const local =
+    env.APP_ENV !== 'production' && (env.NODE_ENV !== 'production' || env.APP_ENV === 'development');
   return customerWebOrigin(url || (local ? 'http://localhost:3000' : undefined), local);
 }
 

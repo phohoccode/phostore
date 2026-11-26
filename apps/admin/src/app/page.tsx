@@ -52,7 +52,7 @@ export default async function CustomerHomePage() {
         {/* 1. Hero Section */}
         <section className="relative overflow-hidden border-b border-slate-200/80 bg-white/70 backdrop-blur-[2px] py-12 sm:py-20 lg:py-24">
           {/* Subtle background glow */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-full pointer-events-none" />
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-none pointer-events-none" />
 
           <div className="relative mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
             <StatusBadge tone="brand" icon={<Sparkles className="h-3.5 w-3.5 text-brand-600" />}>
@@ -159,7 +159,7 @@ export default async function CustomerHomePage() {
 
             {/* Products List */}
             {products.length === 0 ? (
-              <div className="rounded-3xl border border-slate-200/90 bg-white p-12 text-center shadow-card">
+              <div className="rounded-none border border-slate-200/90 bg-white p-12 text-center shadow-card">
                 <Package className="mx-auto h-12 w-12 text-slate-300" />
                 <h3 className="mt-3 text-base font-bold text-slate-800">
                   Danh mục sản phẩm đang được cập nhật
@@ -191,8 +191,8 @@ export default async function CustomerHomePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <div className="rounded-none border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-none bg-emerald-100 text-emerald-700">
                   <ShieldCheck className="h-6 w-6" />
                 </div>
                 <h4 className="text-base font-bold text-slate-900">Bản quyền chính hãng</h4>
@@ -202,8 +202,8 @@ export default async function CustomerHomePage() {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+              <div className="rounded-none border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-none bg-blue-100 text-blue-700">
                   <Zap className="h-6 w-6" />
                 </div>
                 <h4 className="text-base font-bold text-slate-900">Bàn giao số an toàn</h4>
@@ -213,8 +213,8 @@ export default async function CustomerHomePage() {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+              <div className="rounded-none border border-slate-200/80 bg-slate-50/60 p-6 space-y-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-none bg-purple-100 text-purple-700">
                   <Send className="h-6 w-6" />
                 </div>
                 <h4 className="text-base font-bold text-slate-900">Hỗ trợ Telegram 24/7</h4>

@@ -43,7 +43,7 @@ export function ProductMobileCards({
           <div
             key={product.id}
             onClick={(e) => handleRowClick(e, product)}
-            className={`p-4 rounded-xl border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors ${
+            className={`p-4 rounded-none border bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3 cursor-pointer hover:border-slate-300 dark:hover:border-slate-700 transition-colors ${
               isUnpriced ? 'border-amber-200 dark:border-amber-800 bg-amber-50/10 dark:bg-amber-950/20' : 'border-slate-200/70 dark:border-slate-800'
             }`}
           >
@@ -77,7 +77,7 @@ export function ProductMobileCards({
             </div>
 
             {product.supplierPriceChangeNote && (
-              <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-[11px] text-amber-800 dark:text-amber-300 font-medium border border-amber-200 dark:border-amber-800/60">
+              <div className="p-2 rounded-none bg-amber-50 dark:bg-amber-950/60 text-[11px] text-amber-800 dark:text-amber-300 font-medium border border-amber-200 dark:border-amber-800/60">
                 {product.supplierPriceChangeNote}
               </div>
             )}

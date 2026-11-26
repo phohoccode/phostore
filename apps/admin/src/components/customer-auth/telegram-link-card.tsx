@@ -187,7 +187,7 @@ export function TelegramLinkCard() {
         {botLinkError && (
           <div
             role="alert"
-            className="mb-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+            className="mb-4 flex items-start gap-2.5 rounded-none border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
           >
             <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
             <p className="leading-relaxed">{botLinkError}</p>
@@ -195,7 +195,7 @@ export function TelegramLinkCard() {
         )}
 
         {telegramOidcLinked && !telegramBotLinked && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
+          <div className="mb-4 flex items-start gap-2.5 rounded-none border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
             <p className="leading-relaxed">
               Bạn đã đăng nhập bằng Telegram Web (OIDC). Để đồng bộ đơn hàng và nhận thông báo từ Bot,
@@ -205,7 +205,7 @@ export function TelegramLinkCard() {
         )}
 
         {telegramBotLinked ? (
-          <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          <div className="flex items-start gap-3 rounded-none border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
             <div>
               <p className="font-semibold">Telegram đã được liên kết</p>
@@ -215,7 +215,7 @@ export function TelegramLinkCard() {
             </div>
           </div>
         ) : botPayload && timeLeftSeconds && timeLeftSeconds > 0 ? (
-          <div className="space-y-4 rounded-xl border border-[#2AABEE]/30 bg-sky-50/50 p-5">
+          <div className="space-y-4 rounded-none border border-[#2AABEE]/30 bg-sky-50/50 p-5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-700">Mã liên kết một lần đã sẵn sàng</span>
               <StatusBadge
@@ -256,12 +256,12 @@ export function TelegramLinkCard() {
             </div>
 
             {botCommand && (
-              <div className="rounded-lg border border-sky-100 bg-white p-3">
+              <div className="rounded-none border border-sky-100 bg-white p-3">
                 <p className="text-[11px] text-slate-500">
                   Nếu Telegram chỉ gửi <code>/start</code>, hãy gửi lệnh đầy đủ này trong cuộc trò chuyện với bot:
                 </p>
                 <div className="mt-2 flex items-center gap-2">
-                  <code className="min-w-0 flex-1 truncate rounded bg-slate-100 px-2.5 py-2 text-[11px] text-slate-700">
+                  <code className="min-w-0 flex-1 truncate rounded-none bg-slate-100 px-2.5 py-2 text-[11px] text-slate-700">
                     {botCommand}
                   </code>
                   <button
@@ -324,21 +324,21 @@ export function TelegramLinkCard() {
           </p>
 
           {telegramOidcLinked && (
-            <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-800">
+            <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-800">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
               <p>Đã đăng nhập bằng Telegram Web (OIDC).</p>
             </div>
           )}
 
           {oidcStatus === 'unavailable' && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-amber-800">
+            <div className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50 p-2.5 text-amber-800">
               <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
               <p>Đăng nhập Telegram OIDC hiện chưa khả dụng. Vui lòng sử dụng phương thức liên kết qua Bot Telegram ở trên.</p>
             </div>
           )}
 
           {oidcStatus === 'available' && oidcUrl && (
-            <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-800">
+            <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-800">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
               <p>Cổng OIDC đã sẵn sàng. Bạn có thể nhấn để hoàn tất liên kết.</p>
               <a

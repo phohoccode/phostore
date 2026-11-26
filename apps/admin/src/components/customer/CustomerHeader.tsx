@@ -21,7 +21,7 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
             alt="PhoStore Logo"
             width={32}
             height={32}
-            className="w-8 h-8 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+            className="w-8 h-8 rounded-none shadow-sm shadow-brand-500/20 object-contain"
           />
           <div>
             <div className="flex items-center gap-1.5">

@@ -175,7 +175,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
         <div className="mx-auto max-w-lg px-4 py-16 sm:px-6 font-sans">
           <div className="text-center py-12 space-y-5">
             <div
-              className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
+              className={`mx-auto flex h-14 w-14 items-center justify-center rounded-none ${
                 isAuthRequired || isNetworkOrUnavailable
                   ? 'bg-amber-50 text-amber-600'
                   : 'bg-rose-50 text-rose-600'
@@ -310,7 +310,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       {/* STATE 1: TERMINAL SUCCESS (PAID) */}
       {isTerminalSuccess && (
         <div className="space-y-6 text-center max-w-2xl mx-auto py-8">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 shadow-sm">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-none bg-emerald-100 text-emerald-600 shadow-sm">
             <CheckCircle2 className="h-8 w-8" />
           </div>
 
@@ -326,7 +326,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           </div>
 
           {/* Paid Order Summary */}
-          <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 text-left space-y-2.5 text-xs">
+          <div className="rounded-none border border-slate-200/90 bg-slate-50/70 p-4 text-left space-y-2.5 text-xs">
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Mã đơn hàng:</span>
               <strong className="font-mono text-slate-900 text-sm">{payment.publicCode}</strong>
@@ -372,7 +372,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           </div>
 
           {/* Fulfillment note */}
-          <div className="rounded-xl border border-brand-200/80 bg-brand-50/40 p-3.5 text-xs text-brand-900 text-left space-y-1">
+          <div className="rounded-none border border-brand-200/80 bg-brand-50/40 p-3.5 text-xs text-brand-900 text-left space-y-1">
             <div className="flex items-center gap-1.5 font-bold text-brand-800">
               <ShieldCheck className="h-4 w-4 text-brand-600 shrink-0" />
               <span>Quy trình giao nhận sản phẩm</span>
@@ -407,8 +407,8 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           {/* Left Column: Dedicated VietQR Action - Flat */}
           <div className="md:col-span-5 flex flex-col items-center space-y-4">
-            <div className="p-3 bg-white rounded-xl border border-slate-200/80 shadow-2xs">
-              <canvas ref={canvasRef} className="max-w-full rounded-lg" aria-label="Mã VietQR" />
+            <div className="p-3 bg-white rounded-none border border-slate-200/80 shadow-2xs">
+              <canvas ref={canvasRef} className="max-w-full rounded-none" aria-label="Mã VietQR" />
             </div>
 
             <div className="text-center">
@@ -421,7 +421,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             </div>
 
             {/* Countdown timer */}
-            <div className="flex w-full items-center justify-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2">
+            <div className="flex w-full items-center justify-center gap-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 rounded-none px-3 py-2">
               <Clock className="h-4 w-4 text-amber-600 shrink-0" />
               <span>Hiệu lực thanh toán:</span>
               <span className="font-mono text-sm font-bold">{formatCountdown(timeLeftSec)}</span>
@@ -489,7 +489,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
 
               {/* Discount Details if applied */}
               {payment.appliedCode && (
-                <div className="py-2.5 flex items-center justify-between text-xs bg-emerald-50/60 dark:bg-emerald-950/30 px-3 rounded-lg border border-emerald-200/60 dark:border-emerald-800/60">
+                <div className="py-2.5 flex items-center justify-between text-xs bg-emerald-50/60 dark:bg-emerald-950/30 px-3 rounded-none border border-emerald-200/60 dark:border-emerald-800/60">
                   <span className="text-emerald-700 dark:text-emerald-300 font-medium">
                     Đã áp dụng mã <strong className="font-mono">{payment.appliedCode.code}</strong>:
                   </span>
@@ -538,7 +538,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
             </div>
 
             {/* Crucial Note Alert: Subtle left accent border instead of heavy nested card */}
-            <div className="border-l-4 border-amber-400 bg-amber-50/50 rounded-r-xl p-3.5 text-xs text-amber-900 space-y-1">
+            <div className="border-l-4 border-amber-400 bg-amber-50/50 rounded-none p-3.5 text-xs text-amber-900 space-y-1">
               <div className="flex items-center gap-1.5 font-bold">
                 <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
                 <span>Lưu ý quan trọng khi chuyển khoản</span>
@@ -580,7 +580,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       {/* STATE 3: REVIEW / RECONCILING */}
       {isReview && (
         <div className="space-y-5 text-center max-w-xl mx-auto py-8">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-amber-50 text-amber-600">
             <Clock className="h-7 w-7 animate-pulse" />
           </div>
           <div className="space-y-1.5">
@@ -617,7 +617,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       {/* STATE 4: EXPIRED / CANCELED / FAILED */}
       {isFailedOrExpired && (
         <div className="space-y-5 text-center max-w-xl mx-auto py-8">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-rose-50 text-rose-600">
             <XCircle className="h-7 w-7" />
           </div>
           <div className="space-y-1.5">

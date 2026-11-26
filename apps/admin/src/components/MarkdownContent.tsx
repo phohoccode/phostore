@@ -52,7 +52,7 @@ export const sharedMarkdownComponents: Components = {
         href={href}
         target={isExternal ? '_blank' : undefined}
         rel={isExternal ? 'noopener noreferrer' : undefined}
-        className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-xs break-all"
+        className="font-medium text-brand-600 underline underline-offset-2 hover:text-brand-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 rounded-none break-all"
         {...props}
       >
         {children}
@@ -158,7 +158,7 @@ export const sharedMarkdownComponents: Components = {
 
   table({ children, ...props }) {
     return (
-      <div className="my-3 w-full overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div className="my-3 w-full overflow-x-auto rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table
           className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left text-xs sm:text-sm"
           {...props}
@@ -202,7 +202,7 @@ export const sharedMarkdownComponents: Components = {
 
   pre({ children, ...props }) {
     return (
-      <div className="my-3 w-full overflow-x-auto rounded-xl bg-slate-900 border border-slate-800 text-slate-100 shadow-2xs">
+      <div className="my-3 w-full overflow-x-auto rounded-none bg-slate-900 border border-slate-800 text-slate-100 shadow-2xs">
         <pre className="p-3.5 text-xs sm:text-sm font-mono leading-relaxed overflow-x-auto" {...props}>
           {children}
         </pre>
@@ -221,7 +221,7 @@ export const sharedMarkdownComponents: Components = {
     }
     return (
       <code
-        className="rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] sm:text-xs font-mono text-slate-800 dark:text-slate-200 break-words border border-slate-200/60 dark:border-slate-700"
+        className="rounded-none bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] sm:text-xs font-mono text-slate-800 dark:text-slate-200 break-words border border-slate-200/60 dark:border-slate-700"
         {...props}
       >
         {children}

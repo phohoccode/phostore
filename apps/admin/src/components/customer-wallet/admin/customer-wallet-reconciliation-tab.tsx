@@ -169,34 +169,34 @@ export function CustomerWalletReconciliationTab({
       {/* Loading Skeleton */}
       {isLoading && !data && !error && (
         <div className="space-y-6 animate-pulse" role="status" aria-busy="true" aria-label="Đang tải kết quả đối soát">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-slate-200/80 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 p-5">
             <div className="flex min-w-0 items-start gap-3.5">
-              <div className="h-11 w-11 shrink-0 rounded-xl bg-slate-200 dark:bg-slate-800" />
+              <div className="h-11 w-11 shrink-0 rounded-none bg-slate-200 dark:bg-slate-800" />
               <div className="min-w-0 space-y-1.5">
-                <div className="h-4 w-48 max-w-full rounded bg-slate-200 dark:bg-slate-700" />
-                <div className="h-3 w-80 max-w-full rounded bg-slate-100 dark:bg-slate-800" />
+                <div className="h-4 w-48 max-w-full rounded-none bg-slate-200 dark:bg-slate-700" />
+                <div className="h-3 w-80 max-w-full rounded-none bg-slate-100 dark:bg-slate-800" />
               </div>
             </div>
-            <div className="h-3 w-44 max-w-full rounded bg-slate-200 dark:bg-slate-800" />
+            <div className="h-3 w-44 max-w-full rounded-none bg-slate-200 dark:bg-slate-800" />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             {metricCards.map((card) => (
-              <div key={card.id} className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
+              <div key={card.id} className="rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="h-3.5 w-32 max-w-full rounded bg-slate-200 dark:bg-slate-700" />
-                  <div className="h-7 w-7 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-3.5 w-32 max-w-full rounded-none bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-7 w-7 shrink-0 rounded-none bg-slate-100 dark:bg-slate-800" />
                 </div>
-                <div className="my-3 h-8 w-8 rounded bg-slate-200 dark:bg-slate-700" />
+                <div className="my-3 h-8 w-8 rounded-none bg-slate-200 dark:bg-slate-700" />
                 <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
                 <div className="mt-1 space-y-1">
-                  <div className="h-3 w-full rounded bg-slate-100 dark:bg-slate-800" />
-                  <div className="h-3 w-3/4 rounded bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-3 w-full rounded-none bg-slate-100 dark:bg-slate-800" />
+                  <div className="h-3 w-3/4 rounded-none bg-slate-100 dark:bg-slate-800" />
                 </div>
               </div>
             ))}
           </div>
-          <div className="control w-full rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 px-5">
-            <div className="h-3.5 w-56 max-w-full rounded bg-slate-200 dark:bg-slate-700" />
+          <div className="control w-full rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 px-5">
+            <div className="h-3.5 w-56 max-w-full rounded-none bg-slate-200 dark:bg-slate-700" />
           </div>
         </div>
       )}
@@ -205,10 +205,10 @@ export function CustomerWalletReconciliationTab({
       {!isLoading && !error && (
         <>
           {isHealthy && (
-            <div className="rounded-2xl border-emerald-500 border border-slate-200/80 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-5 shadow-2xs">
+            <div className="rounded-none border-emerald-500 border border-slate-200/80 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-5 shadow-2xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
                     <CheckCircle2 className="h-6 w-6" />
                   </div>
                   <div>
@@ -234,10 +234,10 @@ export function CustomerWalletReconciliationTab({
           )}
 
           {hasIssues && (
-            <div className="rounded-2xl border-l-4 border-amber-500 border border-slate-200/80 dark:border-slate-800 bg-amber-50/50 dark:bg-amber-950/20 p-5 shadow-2xs">
+            <div className="rounded-none border-l-4 border-amber-500 border border-slate-200/80 dark:border-slate-800 bg-amber-50/50 dark:bg-amber-950/20 p-5 shadow-2xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
                     <AlertTriangle className="h-6 w-6" />
                   </div>
                   <div>
@@ -263,7 +263,7 @@ export function CustomerWalletReconciliationTab({
           )}
 
           {!hasData && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-5 text-center space-y-2">
+            <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-5 text-center space-y-2">
               <Info className="mx-auto h-8 w-8 text-slate-400" />
               <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                 Chưa có dữ liệu đối soát
@@ -284,7 +284,7 @@ export function CustomerWalletReconciliationTab({
               return (
                 <div
                   key={card.id}
-                  className={`rounded-2xl border p-4 shadow-2xs transition-colors flex flex-col justify-between ${
+                  className={`rounded-none border p-4 shadow-2xs transition-colors flex flex-col justify-between ${
                     card.isIssue
                       ? card.severity === 'danger'
                         ? 'border-rose-300 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20'
@@ -297,7 +297,7 @@ export function CustomerWalletReconciliationTab({
                       {card.title}
                     </span>
                     <div
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-none ${
                         card.isIssue
                           ? card.severity === 'danger'
                             ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300'
@@ -342,7 +342,7 @@ export function CustomerWalletReconciliationTab({
           </div>
 
           {/* Technical Details Collapsible */}
-          <details className="group rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs">
+          <details className="group rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs">
             <summary className="control cursor-pointer px-5 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40 select-none transition">
               <div className="flex items-center gap-2">
                 <span>Xem dữ liệu kỹ thuật (JSON đối soát chi tiết)</span>
@@ -374,7 +374,7 @@ export function CustomerWalletReconciliationTab({
                 </button>
               </div>
 
-              <pre className="rounded-xl bg-slate-900 text-slate-100 p-4 text-xs font-mono overflow-x-auto max-h-80 border border-slate-800">
+              <pre className="rounded-none bg-slate-900 text-slate-100 p-4 text-xs font-mono overflow-x-auto max-h-80 border border-slate-800">
                 {JSON.stringify(data ?? { status: 'NO_DATA' }, null, 2)}
               </pre>
             </div>

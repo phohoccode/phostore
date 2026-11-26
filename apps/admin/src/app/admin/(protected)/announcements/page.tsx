@@ -327,7 +327,7 @@ export default function AnnouncementsAdminPage() {
 
             <span className="text-xs text-slate-500 font-medium dark:text-slate-400 ml-1">
               {isLoading || isFetching ? (
-                <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded" />
+                <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded-none" />
               ) : (
                 <>
                   Tìm thấy{' '}
@@ -363,7 +363,7 @@ export default function AnnouncementsAdminPage() {
         ) : (
           <div className="space-y-4">
             {/* Desktop Table View */}
-            <div className="hidden md:block bg-white/70 dark:bg-slate-900/70 rounded-2xl border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden">
+            <div className="hidden md:block bg-white/70 dark:bg-slate-900/70 rounded-none border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -552,7 +552,7 @@ export default function AnnouncementsAdminPage() {
                 return (
                   <div
                     key={item.id}
-                    className="p-4 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3"
+                    className="p-4 rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none space-y-3"
                   >
                     {/* Header: Kind + Placements + Status */}
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -595,7 +595,7 @@ export default function AnnouncementsAdminPage() {
                       </p>
                       {item.ctaLabel && (
                         <div className="pt-0.5">
-                          <span className="inline-flex items-center gap-1 text-[11px] text-brand-600 dark:text-brand-400 font-medium bg-brand-50/60 dark:bg-brand-950/40 px-2 py-0.5 rounded-md border border-brand-200/50 dark:border-brand-900/50">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-brand-600 dark:text-brand-400 font-medium bg-brand-50/60 dark:bg-brand-950/40 px-2 py-0.5 rounded-none border border-brand-200/50 dark:border-brand-900/50">
                             <span>CTA: {item.ctaLabel}</span>
                             {item.ctaUrl && <span className="text-slate-400">({item.ctaUrl})</span>}
                           </span>
@@ -604,7 +604,7 @@ export default function AnnouncementsAdminPage() {
                     </div>
 
                     {/* Schedule & Priority Metadata */}
-                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50/70 dark:bg-slate-800/40 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800/80">
+                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50/70 dark:bg-slate-800/40 p-2.5 rounded-none border border-slate-100 dark:border-slate-800/80">
                       <div>
                         <span className="text-[10px] text-slate-400 dark:text-slate-500 block uppercase font-medium">
                           Lịch hiển thị
@@ -731,7 +731,7 @@ export default function AnnouncementsAdminPage() {
         isLoading={isArchiving}
         details={
           archiveTarget && (
-            <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 p-3 rounded-xl border border-slate-100 dark:border-slate-700/60">
+            <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 p-3 rounded-none border border-slate-100 dark:border-slate-700/60">
               <strong>Tiêu đề:</strong> {archiveTarget.title}
             </p>
           )

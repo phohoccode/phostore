@@ -32,7 +32,7 @@ export default function DeliveryPolicyPage() {
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
             1. Đặc thù sản phẩm số & Phạm vi giao nhận
           </h2>
-          <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-1.5">
+          <div className="rounded-none border border-blue-200 bg-blue-50/60 p-4 space-y-1.5">
             <span className="font-bold text-blue-950 block">Phân phối hoàn toàn trên không gian số:</span>
             <p className="text-xs text-blue-900">
               Các sản phẩm và dịch vụ được cung cấp trên website PhoStore là <strong>hàng hóa và dịch vụ số</strong> (digital goods).

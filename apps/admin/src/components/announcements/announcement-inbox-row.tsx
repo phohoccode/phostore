@@ -85,7 +85,7 @@ const rowMarkdownComponents: Components = {
   ),
   pre: ({ children }) => <span>{children}</span>,
   code: ({ children }) => (
-    <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.5 text-[11px] font-mono text-slate-800 dark:text-slate-200">
+    <code className="rounded-none bg-slate-100 dark:bg-slate-800 px-1 py-0.5 text-[11px] font-mono text-slate-800 dark:text-slate-200">
       {children}
     </code>
   ),
@@ -122,7 +122,7 @@ export function AnnouncementInboxRow({ item, isRead, onClick }: AnnouncementInbo
     >
       {/* Category Icon */}
       <div
-        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105 ${meta.iconBoxClass}`}
+        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-none flex items-center justify-center shrink-0 border transition-transform group-hover:scale-105 ${meta.iconBoxClass}`}
       >
         <KindIcon className="w-4 h-4 sm:w-5 sm:h-5" />
       </div>
@@ -133,7 +133,7 @@ export function AnnouncementInboxRow({ item, isRead, onClick }: AnnouncementInbo
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           {!isRead && (
             <span
-              className="w-2 h-2 rounded-full bg-brand-500 shrink-0"
+              className="w-2 h-2 rounded-none bg-brand-500 shrink-0"
               title="Thông báo mới chưa xem"
               aria-hidden="true"
             />

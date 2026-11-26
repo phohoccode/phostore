@@ -110,7 +110,7 @@ export function CustomerWalletLedgerTab({
               Lịch sử giao dịch ví
             </h2>
             {!isLoading && (
-              <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+              <span className="inline-flex items-center rounded-none bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
                 {filteredItems.length}
                 {filteredItems.length !== ledgerItems.length ? ` / ${ledgerItems.length}` : ''} bút
                 toán
@@ -176,16 +176,16 @@ export function CustomerWalletLedgerTab({
 
       {/* Loading Skeleton */}
       {isLoading && ledgerItems.length === 0 && !error && (
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs divide-y divide-slate-100 dark:divide-slate-800 animate-pulse">
+        <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs divide-y divide-slate-100 dark:divide-slate-800 animate-pulse">
           <div className="h-11 bg-slate-50 dark:bg-slate-800/50" />
           {[1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="flex items-center justify-between p-4 gap-4">
-              <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-32 rounded-none bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-24 rounded-none bg-slate-200 dark:bg-slate-800" />
               <div className="skeleton-badge w-28 bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-20 rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-28 rounded bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-20 rounded-none bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-32 rounded-none bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-28 rounded-none bg-slate-200 dark:bg-slate-800" />
             </div>
           ))}
         </div>
@@ -206,7 +206,7 @@ export function CustomerWalletLedgerTab({
 
       {/* Data Table */}
       {!error && filteredItems.length > 0 && (
-        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs">
+        <div className="rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">

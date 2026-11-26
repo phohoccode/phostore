@@ -57,14 +57,16 @@ export class CustomerCatalog {
   async categories(): Promise<CustomerCategory[]> {
     const eligible = this.eligibleWhere();
     const rows = await this.pool.query(
-      `SELECT p.category_id AS id, c.name, COUNT(*)::int AS product_count
+      `SELECT (array_agg(c.id ORDER BY btrim(regexp_replace(c.name, '[[:space:]]+', ' ', 'g')), c.id))[1] AS id,
+              (array_agg(btrim(regexp_replace(c.name, '[[:space:]]+', ' ', 'g')) ORDER BY btrim(regexp_replace(c.name, '[[:space:]]+', ' ', 'g')), c.id))[1] AS name,
+              COUNT(*)::int AS product_count
        FROM store_products s
        JOIN catalog_supplier_projection p ON p.id=COALESCE(s.supplier_product_id,s.supplier_offer_id)
        JOIN suppliers source_supplier ON source_supplier.id=p.supplier_id
        JOIN categories c ON c.id=p.category_id
        WHERE ${eligible.where}
-       GROUP BY p.category_id,c.id,c.name
-       ORDER BY c.name,c.id`,
+       GROUP BY lower(btrim(regexp_replace(c.name, '[[:space:]]+', ' ', 'g')))
+       ORDER BY name, id`,
       eligible.values,
     );
     return rows.rows.map((row) => ({
@@ -98,7 +100,11 @@ export class CustomerCatalog {
         categoryId: null,
       };
     const start = (page - 1) * this.options.pageSize!;
-    const extra = category ? [`p.category_id=$4`] : [];
+    const extra = category
+      ? [
+          `p.category_id IN (SELECT member.id FROM categories member JOIN categories selected ON lower(btrim(regexp_replace(member.name,'[[:space:]]+',' ','g')))=lower(btrim(regexp_replace(selected.name,'[[:space:]]+',' ','g'))) WHERE selected.id=$4::uuid)`,
+        ]
+      : [];
     const eligible = this.eligibleWhere(1, extra);
     const values = category
       ? [...eligible.values, category, this.options.pageSize! + 1, start]

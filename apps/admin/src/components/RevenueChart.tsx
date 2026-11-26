@@ -106,13 +106,13 @@ export function RevenueChart({ data }: RevenueChartProps) {
               if (active && payload && payload.length) {
                 const pData = payload[0].payload as ChartDataPoint;
                 return (
-                  <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-3 shadow-elevated text-xs space-y-1.5 font-sans">
+                  <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-none p-3 shadow-elevated text-xs space-y-1.5 font-sans">
                     <p className="font-semibold text-slate-700 dark:text-slate-200">
                       Khung giờ: <span className="tabular-nums">{pData.time}</span>
                     </p>
                     <div className="flex items-center justify-between gap-4">
                       <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                        <span className="w-2 h-2 rounded-full bg-brand-500" />
+                        <span className="w-2 h-2 rounded-none bg-brand-500" />
                         Doanh thu:
                       </span>
                       <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
@@ -121,7 +121,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
                     </div>
                     <div className="flex items-center justify-between gap-4">
                       <span className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                        <span className="w-2 h-2 rounded-full bg-sky-500" />
+                        <span className="w-2 h-2 rounded-none bg-sky-500" />
                         Lợi nhuận gộp ước tính:
                       </span>
                       <span className="font-bold text-brand-700 dark:text-brand-400 tabular-nums">

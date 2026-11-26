@@ -1,6 +1,25 @@
 /** Shared Admin product row shape; source gating stays in the database projection. */
 export const titleApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'title'))`;
 export const descriptionApproved = `(EXISTS(SELECT 1 FROM audit_logs a WHERE a.aggregate_id=s.id AND a.action='STORE_PRODUCT_UPDATED' AND (a.metadata->'fields') ? 'description'))`;
+
+/** Normalize category names into a canonical grouping key shared across Admin and Storefront. */
+export function categoryGroupKey(column: string): string {
+  return `lower(btrim(regexp_replace(${column},'[[:space:]]+',' ','g')))`;
+}
+
+/** Normalize a category display label by collapsing internal whitespace and trimming edges. */
+export function categoryDisplayNameSql(column: string): string {
+  return `btrim(regexp_replace(${column},'[[:space:]]+',' ','g'))`;
+}
+
+/** SQL predicate matching any category sharing the selected category's normalized name. */
+export function categoryGroupMemberSql(
+  column: string,
+  selectedParam: string,
+  activeOnly = false,
+): string {
+  return `${column} IN (SELECT member.id FROM categories member JOIN categories selected ON ${categoryGroupKey('member.name')} = ${categoryGroupKey('selected.name')} WHERE ${activeOnly ? 'member.active=true AND ' : ''}selected.id=${selectedParam})`;
+}
 const sourceJoin = `JOIN catalog_supplier_projection source ON source.id=COALESCE(s.supplier_product_id,s.supplier_offer_id)
  LEFT JOIN supplier_offers so ON so.id=s.supplier_offer_id
  LEFT JOIN suppliers supplier_gate ON supplier_gate.id=source.supplier_id`;

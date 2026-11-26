@@ -235,7 +235,7 @@ export default function CustomersPage() {
             </select>
             <span className="text-xs text-slate-500 font-medium dark:text-slate-400">
               {isLoading ? (
-                <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded align-middle" />
+                <span className="inline-block w-16 h-3.5 bg-slate-200 dark:bg-slate-800 animate-pulse rounded-none align-middle" />
               ) : (
                 <>
                   Tìm thấy <strong className="text-slate-800 dark:text-slate-200 tabular-nums">{totalCount}</strong> hồ
@@ -268,26 +268,26 @@ export default function CustomersPage() {
           <div className="space-y-4">
             {/* Quick Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="p-4 rounded-2xl bg-white/70 border border-slate-200/70 shadow-none flex items-center justify-between dark:bg-slate-900/70 dark:border-slate-800">
+              <div className="p-4 rounded-none bg-white/70 border border-slate-200/70 shadow-none flex items-center justify-between dark:bg-slate-900/70 dark:border-slate-800">
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng số khách hàng</p>
                   <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
                     {totalCount}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-none bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 flex items-center justify-center">
                   <Users className="w-5 h-5" />
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white/70 border border-slate-200/70 shadow-none flex items-center justify-between dark:bg-slate-900/70 dark:border-slate-800">
+              <div className="p-4 rounded-none bg-white/70 border border-slate-200/70 shadow-none flex items-center justify-between dark:bg-slate-900/70 dark:border-slate-800">
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Chi tiêu trang hiện tại</p>
                   <p className="text-2xl font-bold text-brand-700 dark:text-brand-400 tabular-nums mt-0.5">
                     {formatCurrencyVnd(totalSpentAll, 'Chưa xác định')}
                   </p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-none bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 flex items-center justify-center">
                   <ShoppingBag className="w-5 h-5" />
                 </div>
               </div>
@@ -295,7 +295,7 @@ export default function CustomersPage() {
 
             {/* Table */}
             <div
-              className={`rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden transition-opacity duration-200 ${
+              className={`rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden transition-opacity duration-200 ${
                 isFetching ? 'opacity-60 pointer-events-none' : 'opacity-100'
               }`}
             >

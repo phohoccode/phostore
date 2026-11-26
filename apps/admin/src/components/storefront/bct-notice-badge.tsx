@@ -34,7 +34,7 @@ export function BctNoticeBadge({ config, className = '' }: BctNoticeBadgeProps) 
         aria-label="Kiểm tra thông tin website đã thông báo tại Cổng thông tin Quản lý hoạt động TMĐT - Bộ Công Thương"
         className="control group inline-flex items-center gap-2 border border-blue-200/90 bg-blue-50/70 px-3 text-xs text-blue-900 hover:bg-blue-100/80 hover:border-blue-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       >
-        <div className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-600 text-white shrink-0">
+        <div className="flex h-6 w-6 items-center justify-center rounded-none bg-blue-600 text-white shrink-0">
           <ShieldCheck className="h-4 w-4" />
         </div>
         <div className="text-left leading-tight">

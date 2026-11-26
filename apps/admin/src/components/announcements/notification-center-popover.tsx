@@ -50,7 +50,7 @@ const popoverMarkdownComponents: Components = {
   ),
   pre: ({ children }) => <span>{children}</span>,
   code: ({ children }) => (
-    <code className="rounded bg-slate-100 dark:bg-slate-800 px-1 py-0.5 text-[10px] font-mono text-slate-800 dark:text-slate-200">
+    <code className="rounded-none bg-slate-100 dark:bg-slate-800 px-1 py-0.5 text-[10px] font-mono text-slate-800 dark:text-slate-200">
       {children}
     </code>
   ),
@@ -164,7 +164,7 @@ export function NotificationCenterPopover() {
       >
         <Bell className="h-4 w-4" strokeWidth={1.8} />
         {unreadCenterCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums shadow-xs">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums shadow-xs">
             {unreadCenterCount > 9 ? '9+' : unreadCenterCount}
           </span>
         )}
@@ -176,14 +176,14 @@ export function NotificationCenterPopover() {
           ref={dropdownRef}
           role="dialog"
           aria-label="Trung tâm thông báo"
-          className="absolute right-0 top-full mt-2 w-[calc(100vw-24px)] sm:w-[380px] max-w-[380px] origin-top-right rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-elevated z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none overflow-hidden"
+          className="absolute right-0 top-full mt-2 w-[calc(100vw-24px)] sm:w-[380px] max-w-[380px] origin-top-right rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-elevated z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none overflow-hidden"
         >
           {/* Header: Title, Unread Count, Mark All Read & Close */}
           <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-800/40">
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-900 dark:text-slate-100 text-sm">Thông báo</span>
               {unreadCenterCount > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold tabular-nums">
+                <span className="px-1.5 py-0.5 rounded-none bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 text-[10px] font-bold tabular-nums">
                   {unreadCenterCount} mới
                 </span>
               )}
@@ -243,9 +243,9 @@ export function NotificationCenterPopover() {
           <div className="max-h-[360px] overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800 scrollbar-thin">
             {isLoading && centerAnnouncements.length === 0 ? (
               <div className="p-4 space-y-3">
-                <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded animate-pulse w-3/4" />
-                <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded animate-pulse w-full" />
-                <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded animate-pulse w-1/2" />
+                <div className="h-4 bg-slate-100 dark:bg-slate-800 rounded-none animate-pulse w-3/4" />
+                <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded-none animate-pulse w-full" />
+                <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded-none animate-pulse w-1/2" />
               </div>
             ) : error ? (
               <div className="p-6 text-center space-y-2">
@@ -285,7 +285,7 @@ export function NotificationCenterPopover() {
                   >
                     {/* Subtle Category Icon Box (No uppercase text badge) */}
                     <div
-                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border mt-0.5 ${meta.iconBoxClass}`}
+                      className={`w-8 h-8 rounded-none flex items-center justify-center shrink-0 border mt-0.5 ${meta.iconBoxClass}`}
                     >
                       <Icon className="w-4 h-4" />
                     </div>
@@ -295,7 +295,7 @@ export function NotificationCenterPopover() {
                       <div className="flex items-center gap-1.5 justify-between">
                         <div className="flex items-center gap-1.5 min-w-0">
                           {!isRead && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-brand-500 shrink-0" />
+                            <span className="w-1.5 h-1.5 rounded-none bg-brand-500 shrink-0" />
                           )}
                           <h4
                             className={`text-xs tracking-tight line-clamp-2 leading-snug ${

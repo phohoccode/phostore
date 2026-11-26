@@ -93,11 +93,11 @@ export function CustomerDetailDrawer({
         />
 
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-lg max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-t-2xl sm:rounded-none relative overflow-hidden">
+          <div className="w-full sm:w-screen sm:max-w-lg max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-none sm:rounded-none relative overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
-              <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto mb-2.5 sm:hidden shrink-0" />
+              <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-none mx-auto mb-2.5 sm:hidden shrink-0" />
               <div className="flex items-center justify-between w-full">
                 <div>
                   <div className="flex items-center gap-2">
@@ -147,7 +147,7 @@ export function CustomerDetailDrawer({
               ) : (
                 <>
                   {/* Customer Identity Card */}
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
+                  <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
                     <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                       <User className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                       Thông tin tài khoản & bảo mật
@@ -198,7 +198,7 @@ export function CustomerDetailDrawer({
 
                   {/* Financial & Order Metric KPIs */}
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-1">
+                    <div className="p-3.5 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 space-y-1">
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                         <ShoppingBag className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                         Tổng đơn hàng
@@ -211,7 +211,7 @@ export function CustomerDetailDrawer({
                       </p>
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 space-y-1">
+                    <div className="p-3.5 rounded-none bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 space-y-1">
                       <span className="text-[11px] text-emerald-800 dark:text-emerald-300 flex items-center gap-1">
                         <CreditCard className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                         Chi tiêu đơn thật
@@ -230,7 +230,7 @@ export function CustomerDetailDrawer({
                   </div>
 
                   {/* Recent Orders List */}
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
+                  <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
                     <div className="flex items-center justify-between">
                       <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                         <ShoppingBag className="w-4 h-4 text-slate-500 dark:text-slate-400" />

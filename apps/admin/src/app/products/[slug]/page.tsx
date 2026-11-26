@@ -155,7 +155,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               </h1>
 
               {/* Price Box in Flat UI with Integrated Real Inventory Status */}
-              <div className="rounded-xl bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-row items-end justify-between gap-2.5 sm:gap-4">
+              <div className="rounded-none bg-slate-50/80 border border-slate-100 p-3.5 sm:p-4 flex flex-row items-end justify-between gap-2.5 sm:gap-4">
                 <div>
                   <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
                     Giá niêm yết

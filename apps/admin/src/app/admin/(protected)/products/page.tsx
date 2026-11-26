@@ -77,7 +77,7 @@ export default function ProductsPage() {
         {metadataError && (
           <p
             role="alert"
-            className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-xl border border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-900"
+            className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-none border border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-900"
           >
             {metadataError}
           </p>

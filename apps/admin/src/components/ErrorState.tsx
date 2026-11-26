@@ -20,11 +20,11 @@ export function ErrorState({
 }: ErrorStateProps) {
   const displayMessage = message || description || 'Không tải được dữ liệu.';
   return (
-    <div className="min-h-dvh flex items-center justify-center w-full">
+    <div className="flex items-center justify-center w-full">
       <div
-        className={`rounded-2xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/30 p-8 text-center flex flex-col items-center justify-center ${className}`}
+        className={`rounded-none border border-rose-200 dark:border-rose-900/60 bg-rose-50/40 dark:bg-rose-950/30 p-8 text-center flex flex-col items-center justify-center ${className}`}
       >
-        <div className="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-3 border border-rose-200 dark:border-rose-800/60">
+        <div className="w-12 h-12 rounded-none bg-rose-100 dark:bg-rose-900/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mb-3 border border-rose-200 dark:border-rose-800/60">
           <AlertTriangle className="w-6 h-6" aria-hidden="true" />
         </div>
         <h3 className="text-base font-semibold text-rose-900 dark:text-rose-200 mb-1">{title}</h3>

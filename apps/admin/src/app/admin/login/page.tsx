@@ -11,7 +11,7 @@ function PhoStoreLogo() {
         width={40}
         height={40}
         priority
-        className="size-10 rounded-lg"
+        className="size-10 rounded-none"
       />
       <span className="text-lg font-bold tracking-tight">PhoStore</span>
     </div>
@@ -65,11 +65,11 @@ export default function AdminLoginPage() {
                 <span className="sr-only">Đang tải biểu mẫu đăng nhập</span>
                 {[0, 1].map((row) => (
                   <div key={row} className="space-y-2 animate-pulse">
-                    <div className="h-5 w-32 rounded bg-slate-100 dark:bg-slate-800" />
+                    <div className="h-5 w-32 rounded-none bg-slate-100 dark:bg-slate-800" />
                     <div className="form-field h-12 bg-slate-100 dark:bg-slate-800" />
                   </div>
                 ))}
-                <div className="h-5 w-40 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                <div className="h-5 w-40 animate-pulse rounded-none bg-slate-100 dark:bg-slate-800" />
                 <div className="control-large w-full animate-pulse bg-slate-100 dark:bg-slate-800" />
               </div>
             }

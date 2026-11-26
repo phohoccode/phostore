@@ -128,7 +128,7 @@ export function CustomerWalletRefundTab({
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Success Notification */}
       {successMessage && (
-        <div className="rounded-2xl border-l-4 border-emerald-500 border border-slate-200 dark:border-slate-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div className="rounded-none border-l-4 border-emerald-500 border border-slate-200 dark:border-slate-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             <div>
@@ -155,7 +155,7 @@ export function CustomerWalletRefundTab({
 
       {/* Error Notification */}
       {errorMessage && (
-        <div className="rounded-2xl border-l-4 border-rose-500 border border-slate-200 dark:border-slate-800 bg-rose-50/70 dark:bg-rose-950/30 p-4 sm:p-5 flex items-start gap-3 shadow-2xs">
+        <div className="rounded-none border-l-4 border-rose-500 border border-slate-200 dark:border-slate-800 bg-rose-50/70 dark:bg-rose-950/30 p-4 sm:p-5 flex items-start gap-3 shadow-2xs">
           <AlertCircle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
           <div>
             <h4 className="text-sm font-bold text-rose-900 dark:text-rose-200">
@@ -171,9 +171,9 @@ export function CustomerWalletRefundTab({
       {/* 2-Column Operational Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Form */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 shadow-2xs space-y-5">
+        <div className="lg:col-span-7 rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 shadow-2xs space-y-5">
           <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
               <RotateCcw className="h-5 w-5" />
             </div>
             <div>
@@ -288,7 +288,7 @@ export function CustomerWalletRefundTab({
         </div>
 
         {/* Right Column: Operational Guidelines & Safety */}
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-6 space-y-4">
+        <div className="lg:col-span-5 rounded-none border border-slate-200/90 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 p-6 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/80 dark:border-slate-800">
             <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400" />
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">
@@ -298,7 +298,7 @@ export function CustomerWalletRefundTab({
 
           <div className="space-y-3.5 text-xs text-slate-600 dark:text-slate-300">
             <div className="flex items-start gap-2.5">
-              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
+              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-none bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
                 1
               </div>
               <p className="leading-relaxed">
@@ -307,7 +307,7 @@ export function CustomerWalletRefundTab({
             </div>
 
             <div className="flex items-start gap-2.5">
-              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
+              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-none bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
                 2
               </div>
               <p className="leading-relaxed">
@@ -316,7 +316,7 @@ export function CustomerWalletRefundTab({
             </div>
 
             <div className="flex items-start gap-2.5">
-              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
+              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-none bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
                 3
               </div>
               <p className="leading-relaxed">
@@ -325,7 +325,7 @@ export function CustomerWalletRefundTab({
             </div>
 
             <div className="flex items-start gap-2.5">
-              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
+              <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-none bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-[10px]">
                 4
               </div>
               <p className="leading-relaxed">

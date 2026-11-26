@@ -116,7 +116,7 @@ export function BotMessagesSection({
   return (
     <div className="space-y-4">
       {/* Category Tabs & Search Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle dark:bg-slate-900 dark:border-slate-800">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-4 rounded-none bg-white border border-slate-200/90 shadow-subtle dark:bg-slate-900 dark:border-slate-800">
         {/* Category Pills */}
         <div role="group" aria-label="Lọc nhóm tin nhắn bot" className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
           {categories.map((cat) => (
@@ -147,7 +147,7 @@ export function BotMessagesSection({
 
       {/* Empty Search Result */}
       {filteredFields.length === 0 && (
-        <div className="p-8 text-center rounded-2xl bg-white border border-slate-200/90 shadow-subtle space-y-2 dark:bg-slate-900 dark:border-slate-800">
+        <div className="p-8 text-center rounded-none bg-white border border-slate-200/90 shadow-subtle space-y-2 dark:bg-slate-900 dark:border-slate-800">
           <MessageSquare className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Không tìm thấy nội dung phù hợp</p>
           <p className="text-xs text-slate-400 dark:text-slate-500">Hãy thử tìm với từ khóa khác hoặc chuyển danh mục.</p>
@@ -155,7 +155,7 @@ export function BotMessagesSection({
       )}
 
       {/* Fields List */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
+      <div className="rounded-none bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
         {filteredFields.map((field) => {
           const currentValue = values[field.key] ?? field.value;
           const isOverridden = field.overridden || currentValue !== field.default;
@@ -189,7 +189,7 @@ export function BotMessagesSection({
                     <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                       {field.description}
                     </span>
-                    <code className="text-[11px] font-mono text-slate-400 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                    <code className="text-[11px] font-mono text-slate-400 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-none">
                       {field.key}
                     </code>
 
@@ -281,7 +281,7 @@ export function BotMessagesSection({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 dark:text-slate-500">
                   <div className="flex items-center gap-2">
                     {field.variables.length > 0 && (
-                      <span className="text-brand-700 bg-brand-50 border border-brand-200 dark:text-brand-300 dark:bg-brand-950/50 dark:border-brand-800 px-2 py-0.5 rounded-full text-[10px]">
+                      <span className="text-brand-700 bg-brand-50 border border-brand-200 dark:text-brand-300 dark:bg-brand-950/50 dark:border-brand-800 px-2 py-0.5 rounded-none text-[10px]">
                         Biến hỗ trợ:{' '}
                         <code className="font-mono font-semibold">
                           {field.variables.map((v) => `{${v}}`).join(', ')}

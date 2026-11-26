@@ -27,7 +27,7 @@ export function BotCommandsSection({
   return (
     <div className="space-y-4">
       {/* Informational Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-subtle dark:bg-slate-900 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-none bg-white border border-slate-200/90 shadow-subtle dark:bg-slate-900 dark:border-slate-800">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <Terminal className="w-4 h-4 text-brand-600 dark:text-brand-400" />
@@ -42,7 +42,7 @@ export function BotCommandsSection({
       </div>
 
       {/* Commands List Grid */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
+      <div className="rounded-none bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
         {commandFields.map((field) => {
           const commandItem = botCommandRegistry.find(
             (c) => `commands.${c.command}.description` === field.key,
@@ -66,7 +66,7 @@ export function BotCommandsSection({
               {/* Command Identifier & Badge */}
               <div className="w-full md:w-56 shrink-0 space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/80 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700">
+                  <span className="font-mono text-xs sm:text-sm font-bold text-slate-900 bg-slate-100 px-2.5 py-1 rounded-none border border-slate-200/80 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-700">
                     /{commandName}
                   </span>
 

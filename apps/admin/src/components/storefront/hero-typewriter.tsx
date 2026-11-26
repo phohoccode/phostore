@@ -160,7 +160,7 @@ export function HeroTypewriter({
   const renderCursor = () => (
     <span
       className={cn(
-        'inline-block w-[2.5px] h-[0.82em] ml-1 rounded-full translate-y-[1px] transition-opacity duration-300 ease-out',
+        'inline-block w-[2.5px] h-[0.82em] ml-1 rounded-none translate-y-[1px] transition-opacity duration-300 ease-out',
         cursorClassName,
         isTyping ? 'animate-typewriter-cursor' : 'opacity-80',
       )}

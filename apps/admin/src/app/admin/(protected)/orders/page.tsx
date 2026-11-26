@@ -369,7 +369,7 @@ function OrdersContent() {
 
         {/* Deep-link lookup warning if order missing/gone */}
         {deepLinkNotice && (
-          <div className="p-3.5 rounded-2xl border border-amber-200 bg-amber-50 flex items-center justify-between gap-3 text-xs text-amber-900">
+          <div className="p-3.5 rounded-none border border-amber-200 bg-amber-50 flex items-center justify-between gap-3 text-xs text-amber-900">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>{deepLinkNotice}</span>
@@ -402,7 +402,7 @@ function OrdersContent() {
             <span>Tất cả đơn hàng</span>
             {!isLoading && (
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                className={`px-1.5 py-0.5 rounded-none text-[10px] font-bold whitespace-nowrap shrink-0 ${
                   activeTab === 'orders'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -426,7 +426,7 @@ function OrdersContent() {
             <span>Đơn cần xử lý & Hoàn tiền</span>
             {resolutionTotalCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 ${
+                className={`px-1.5 py-0.5 rounded-none text-[10px] font-bold whitespace-nowrap shrink-0 ${
                   activeTab === 'resolutions'
                     ? 'bg-white/20 text-white'
                     : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
@@ -545,7 +545,7 @@ function OrdersContent() {
 
                 {/* Overdue 24h Filter Toggle */}
                 <label
-                  className={`inline-flex items-center gap-2 cursor-pointer select-none h-9 px-3 rounded-xl border text-xs transition-colors ${
+                  className={`inline-flex items-center gap-2 cursor-pointer select-none h-9 px-3 rounded-none border text-xs transition-colors ${
                     isOverdueOnly
                       ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                       : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
@@ -567,7 +567,7 @@ function OrdersContent() {
               <div className="flex items-center gap-2">
                 <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                   {isResolutionLoading ? (
-                    <span className="inline-block w-14 h-3.5 bg-slate-200 dark:bg-slate-700 animate-pulse rounded align-middle" />
+                    <span className="inline-block w-14 h-3.5 bg-slate-200 dark:bg-slate-700 animate-pulse rounded-none align-middle" />
                   ) : (
                     <>
                       Tổng:{' '}

@@ -15,7 +15,7 @@ export function CustomerOrderSkeleton() {
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="space-y-1">
             <span className="text-xs font-semibold text-slate-500">Mã đơn hàng:</span>
-            <div className="h-5 w-32 bg-slate-200 rounded animate-pulse" />
+            <div className="h-5 w-32 bg-slate-200 rounded-none animate-pulse" />
           </div>
           <div className="skeleton-badge w-24 bg-slate-200 animate-pulse" />
         </div>
@@ -23,15 +23,15 @@ export function CustomerOrderSkeleton() {
         {/* 3 Step Track: Static step labels + pulsing step indicators */}
         <div className="grid grid-cols-3 gap-2 pt-1 text-center">
           <div className="flex flex-col items-center space-y-1">
-            <div className="w-7 h-7 rounded-full bg-slate-200 animate-pulse" />
+            <div className="w-7 h-7 rounded-none bg-slate-200 animate-pulse" />
             <span className="text-[11px] font-medium text-slate-600">1. Khởi tạo</span>
           </div>
           <div className="flex flex-col items-center space-y-1">
-            <div className="w-7 h-7 rounded-full bg-slate-200 animate-pulse" />
+            <div className="w-7 h-7 rounded-none bg-slate-200 animate-pulse" />
             <span className="text-[11px] font-medium text-slate-600">2. Thanh toán</span>
           </div>
           <div className="flex flex-col items-center space-y-1">
-            <div className="w-7 h-7 rounded-full bg-slate-200 animate-pulse" />
+            <div className="w-7 h-7 rounded-none bg-slate-200 animate-pulse" />
             <span className="text-[11px] font-medium text-slate-600">3. Bàn giao</span>
           </div>
         </div>
@@ -47,10 +47,10 @@ export function CustomerOrderSkeleton() {
         </div>
         <div className="py-2.5 border-b border-slate-100 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-slate-200 shrink-0 animate-pulse" />
+            <div className="w-9 h-9 rounded-none bg-slate-200 shrink-0 animate-pulse" />
             <div className="space-y-1.5">
-              <div className="h-4 w-40 bg-slate-200 rounded animate-pulse" />
-              <div className="h-3 w-56 bg-slate-100 rounded animate-pulse" />
+              <div className="h-4 w-40 bg-slate-200 rounded-none animate-pulse" />
+              <div className="h-3 w-56 bg-slate-100 rounded-none animate-pulse" />
             </div>
           </div>
         </div>
@@ -64,9 +64,9 @@ export function CustomerOrderSkeleton() {
           </h4>
         </div>
         <div className="space-y-2 animate-pulse">
-          <div className="h-4 w-full bg-slate-200 rounded" />
-          <div className="h-4 w-3/4 bg-slate-200 rounded" />
-          <div className="h-3 w-40 bg-slate-100 rounded" />
+          <div className="h-4 w-full bg-slate-200 rounded-none" />
+          <div className="h-4 w-3/4 bg-slate-200 rounded-none" />
+          <div className="h-3 w-40 bg-slate-100 rounded-none" />
         </div>
       </div>
 

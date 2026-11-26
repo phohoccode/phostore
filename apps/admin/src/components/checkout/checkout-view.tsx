@@ -297,7 +297,7 @@ export function CheckoutView() {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 font-sans">
         <div className="mx-auto max-w-md text-center py-12 space-y-5">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-amber-50 text-amber-600">
             <Lock className="h-7 w-7" />
           </div>
           <div>
@@ -333,7 +333,7 @@ export function CheckoutView() {
     return (
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 font-sans">
         <div className="mx-auto max-w-md text-center py-12 space-y-5">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-none bg-slate-100 text-slate-400">
             <ShoppingBag className="h-7 w-7" />
           </div>
           <div>
@@ -394,7 +394,7 @@ export function CheckoutView() {
               className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80 shadow-2xs">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80 shadow-2xs">
                   #{idx + 1}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -533,7 +533,7 @@ export function CheckoutView() {
             </div>
 
             <div className="flex items-start gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 border border-brand-200 font-bold shadow-2xs">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 border border-brand-200 font-bold shadow-2xs">
                 <Package className="h-7 w-7" />
               </div>
               <div className="min-w-0 flex-1">
@@ -582,7 +582,7 @@ export function CheckoutView() {
                 </span>
                 <div className="space-y-1.5 text-xs">
                   {singleItem.purchaseInputs.customerEmail && (
-                    <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">
+                    <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-none">
                       <span className="text-slate-500">Email kích hoạt:</span>
                       <span className="font-mono font-medium">
                         {singleItem.purchaseInputs.customerEmail}
@@ -590,7 +590,7 @@ export function CheckoutView() {
                     </div>
                   )}
                   {singleItem.purchaseInputs.slotMonths && (
-                    <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-lg">
+                    <div className="flex items-center justify-between text-slate-700 bg-slate-50 px-3 py-2 rounded-none">
                       <span className="text-slate-500">Thời hạn gói:</span>
                       <span className="font-medium">
                         {singleItem.purchaseInputs.slotMonths} tháng
@@ -599,7 +599,7 @@ export function CheckoutView() {
                   )}
                   {singleItem.purchaseInputs.customerAccounts &&
                     singleItem.purchaseInputs.customerAccounts.length > 0 && (
-                      <div className="space-y-1 bg-slate-50 p-3 rounded-lg">
+                      <div className="space-y-1 bg-slate-50 p-3 rounded-none">
                         <span className="text-slate-500 block mb-1">
                           Tài khoản nâng cấp ({singleItem.purchaseInputs.customerAccounts.length}):
                         </span>
@@ -619,7 +619,7 @@ export function CheckoutView() {
 
             {/* Price change notice if applicable */}
             {isPriceChanged && serverLine && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 space-y-1">
+              <div className="rounded-none border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 space-y-1">
                 <p className="font-semibold">Đơn giá đã được cập nhật từ máy chủ</p>
                 <p className="text-[11px] leading-relaxed text-amber-800">
                   Đơn giá thực tế hiện tại là{' '}
@@ -631,7 +631,7 @@ export function CheckoutView() {
 
             {/* Stock insufficient notice if applicable */}
             {isOutOfStock && serverLine && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
+              <div className="rounded-none border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
                   <span>Tồn kho không đủ</span>
@@ -707,7 +707,7 @@ export function CheckoutView() {
               {/* Option 1: VietQR payOS */}
               <label
                 onClick={() => setPaymentMethod('PAYOS_QR')}
-                className={`flex items-start gap-3.5 p-3.5 rounded-xl border cursor-pointer transition ${
+                className={`flex items-start gap-3.5 p-3.5 rounded-none border cursor-pointer transition ${
                   paymentMethod === 'PAYOS_QR'
                     ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-500'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
@@ -741,7 +741,7 @@ export function CheckoutView() {
               {/* Option 2: Customer Wallet */}
               <label
                 onClick={() => setPaymentMethod('WALLET')}
-                className={`flex items-start gap-3.5 p-3.5 rounded-xl border cursor-pointer transition ${
+                className={`flex items-start gap-3.5 p-3.5 rounded-none border cursor-pointer transition ${
                   paymentMethod === 'WALLET'
                     ? 'border-brand-600 bg-brand-50/50 ring-1 ring-brand-500'
                     : 'border-slate-200 bg-white hover:bg-slate-50'
@@ -760,7 +760,7 @@ export function CheckoutView() {
                     <Wallet className="h-4 w-4 text-brand-600" />
                     <span className="text-sm font-bold text-slate-900">Số dư ví</span>
                     {session?.authenticated && walletBalance !== null && (
-                      <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums">
+                      <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-none tabular-nums">
                         Khả dụng: {formatVnd(walletBalance)}
                       </span>
                     )}
@@ -907,7 +907,7 @@ export function CheckoutView() {
                 backLabel="Quay lại giỏ hàng"
               />
             ) : submitError ? (
-              <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
+              <div className="rounded-none border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
                   <span>
@@ -939,7 +939,7 @@ export function CheckoutView() {
                 backLabel="Quay lại giỏ hàng"
               />
             ) : quoteError && !submitError ? (
-              <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 space-y-1">
+              <div className="rounded-none border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                   <span>Cảnh báo báo giá</span>

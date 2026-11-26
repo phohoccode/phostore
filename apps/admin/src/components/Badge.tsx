@@ -37,7 +37,7 @@ export const BADGE_TONE_STYLES: Record<BadgeTone, BadgeToneStyle> = {
 };
 
 export const BADGE_BASE_CLASS =
-  'inline-flex min-h-[var(--badge-height)] items-center gap-1.5 whitespace-nowrap shrink-0 align-middle px-2 py-0.5 rounded text-[10px] font-bold leading-4 transition-colors';
+  'inline-flex min-h-[var(--badge-height)] items-center gap-1.5 whitespace-nowrap shrink-0 align-middle px-2 py-0.5 rounded-none text-[10px] font-bold leading-4 transition-colors';
 
 export function inferBadgeToneFromClasses(classes: string | undefined): BadgeTone {
   if (!classes) return 'neutral';
@@ -210,7 +210,7 @@ export function FilterChip({
       <span>{label}</span>
       {count !== undefined && count !== null && (
         <span
-          className={`inline-flex items-center justify-center h-[18px] min-w-[20px] px-1.5 rounded-full text-[10px] font-bold leading-none tabular-nums ${
+          className={`inline-flex items-center justify-center h-[18px] min-w-[20px] px-1.5 rounded-none text-[10px] font-bold leading-none tabular-nums ${
             selected ? 'bg-white text-slate-900' : FILTER_CHIP_COUNT_TONE[countTone]
           }`}
         >

@@ -58,10 +58,10 @@ export function CatalogFilters({
   };
 
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle">
+    <div className="space-y-4 rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle">
       {categoryError && (
         <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
           role="alert"
           aria-live="polite"
         >

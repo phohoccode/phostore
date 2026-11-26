@@ -128,7 +128,7 @@ export default function CustomerOrderDetailPage() {
           </div>
         )}
 
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-subtle space-y-6">
+        <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-7 shadow-subtle space-y-6">
           {loading ? (
             <CustomerOrderSkeleton />
           ) : errorCode ? (

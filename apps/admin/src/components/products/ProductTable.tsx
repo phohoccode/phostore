@@ -32,7 +32,7 @@ export function ProductTable({
   mutatingId,
 }: ProductListProps) {
   return (
-    <div className="hidden md:block rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden">
+    <div className="hidden md:block rounded-none border border-slate-200/70 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 shadow-none overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[700px] text-left text-xs">
           <thead className="bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200/70 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[11px] whitespace-nowrap">

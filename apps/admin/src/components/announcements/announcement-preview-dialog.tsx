@@ -152,7 +152,7 @@ export function AnnouncementPreviewDialog({
           role="dialog"
           aria-modal="true"
           aria-label="Xem trước trực quan thông báo"
-          className="relative z-10 w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-dialog-modal"
+          className="relative z-10 w-full max-w-4xl rounded-none sm:rounded-none border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-dialog-modal"
         >
           {/* Top Control Bar */}
           <div className="px-5 py-3.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap">
@@ -167,7 +167,7 @@ export function AnnouncementPreviewDialog({
 
             <div className="flex items-center gap-2 justify-between w-full">
               {/* Device Switcher */}
-              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-none border border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => setDevice('DESKTOP')}
@@ -242,16 +242,16 @@ export function AnnouncementPreviewDialog({
             <div
               className={`transition-all duration-200 mx-auto ${
                 device === 'MOBILE'
-                  ? 'w-[375px] min-h-[500px] border-4 border-slate-700 rounded-3xl bg-surface-bg shadow-xl overflow-hidden'
-                  : 'w-full max-w-3xl min-h-[420px] rounded-2xl border border-slate-200 bg-surface-bg shadow-md overflow-hidden'
+                  ? 'w-[375px] min-h-[500px] border-4 border-slate-700 rounded-none bg-surface-bg shadow-xl overflow-hidden'
+                  : 'w-full max-w-3xl min-h-[420px] rounded-none border border-slate-200 bg-surface-bg shadow-md overflow-hidden'
               }`}
             >
               {/* Simulated Browser Header */}
               <div className="px-4 py-2 bg-slate-200/70 dark:bg-slate-800 border-b border-slate-300/80 dark:border-slate-700 flex items-center gap-2 text-[10px] text-slate-500">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block" />
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block" />
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block" />
-                <span className="ml-2 px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[9px] flex-1 truncate">
+                <span className="w-2.5 h-2.5 rounded-none bg-rose-400 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-none bg-amber-400 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-none bg-emerald-400 inline-block" />
+                <span className="ml-2 px-2 py-0.5 rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[9px] flex-1 truncate">
                   https://phostore.vn
                 </span>
               </div>
@@ -262,7 +262,7 @@ export function AnnouncementPreviewDialog({
                 {activeTab === 'BAR' && (
                   <div className="space-y-3">
                     <div
-                      className={`rounded-xl px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 sm:gap-3 overflow-hidden ${meta.barContainer}`}
+                      className={`rounded-none px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 sm:gap-3 overflow-hidden ${meta.barContainer}`}
                     >
                       {/* Left Badge */}
                       <div className="flex items-center gap-1.5 shrink-0 z-10">
@@ -308,11 +308,11 @@ export function AnnouncementPreviewDialog({
                     </div>
 
                     {/* Header mock */}
-                    <div className="h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-between px-4">
+                    <div className="h-12 rounded-none bg-white border border-slate-200 flex items-center justify-between px-4">
                       <span className="font-extrabold text-sm text-slate-800">PhoStore</span>
                       <div className="flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-lg bg-slate-100" />
-                        <span className="w-6 h-6 rounded-lg bg-slate-100" />
+                        <span className="w-6 h-6 rounded-none bg-slate-100" />
+                        <span className="w-6 h-6 rounded-none bg-slate-100" />
                       </div>
                     </div>
                   </div>
@@ -321,7 +321,7 @@ export function AnnouncementPreviewDialog({
                 {/* TAB 2: Notification Center Simulation */}
                 {activeTab === 'CENTER' && (
                   <div className="space-y-3">
-                    <div className="bg-white rounded-2xl border border-slate-200 shadow-md p-4 max-w-sm mx-auto">
+                    <div className="bg-white rounded-none border border-slate-200 shadow-md p-4 max-w-sm mx-auto">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                         <div className="flex items-center gap-2">
                           <Bell className="w-4 h-4 text-slate-700" />
@@ -330,7 +330,7 @@ export function AnnouncementPreviewDialog({
                         <span className="text-[10px] text-brand-600 font-semibold">Đã xem tất cả</span>
                       </div>
 
-                      <div className="py-3 flex items-start bg-brand-50/20 rounded-xl p-2 mt-2">
+                      <div className="py-3 flex items-start bg-brand-50/20 rounded-none p-2 mt-2">
                         <div className="flex-1 min-w-0 space-y-1">
                           <div className="flex items-center gap-1.5">
                             <StatusBadge
@@ -359,7 +359,7 @@ export function AnnouncementPreviewDialog({
 
                 {/* TAB 3: Announcement Modal Simulation */}
                 {activeTab === 'MODAL' && (
-                  <div className="relative rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden max-w-md mx-auto max-h-[360px] flex flex-col">
+                  <div className="relative rounded-none border border-slate-200 bg-white shadow-xl overflow-hidden max-w-md mx-auto max-h-[360px] flex flex-col">
                     <div
                       className={`px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0 ${meta.modalHeader}`}
                     >
@@ -394,7 +394,7 @@ export function AnnouncementPreviewDialog({
                         Đã hiểu
                       </button>
                       {ctaLabel && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-500 text-white text-xs font-semibold shadow-2xs">
+                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-none bg-brand-500 text-white text-xs font-semibold shadow-2xs">
                           <span>{ctaLabel}</span>
                           <ArrowRight className="w-3 h-3" />
                         </span>

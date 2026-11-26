@@ -100,7 +100,7 @@ export function AdminDialog({
           role="dialog"
           aria-modal="true"
           aria-label={accessibleLabel}
-          className={`relative z-10 w-full ${SIZE_CLASSES[size]} rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-dialog-modal flex flex-col max-h-[92vh] ${className}`}
+          className={`relative z-10 w-full ${SIZE_CLASSES[size]} rounded-none sm:rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-dialog-modal flex flex-col max-h-[92vh] ${className}`}
         >
           {/* Header if title or close button provided */}
           {(title || showCloseButton) && (
@@ -232,7 +232,7 @@ export function AdminConfirmDialog({
     >
       <div className="flex items-start gap-3.5">
         <div
-          className={`w-11 h-11 rounded-2xl ${config.iconBg} ${config.iconColor} flex items-center justify-center shrink-0 shadow-2xs`}
+          className={`w-11 h-11 rounded-none ${config.iconBg} ${config.iconColor} flex items-center justify-center shrink-0 shadow-2xs`}
         >
           {icon || <DefaultIconComponent className="w-5 h-5" />}
         </div>

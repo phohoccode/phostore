@@ -168,7 +168,7 @@ export function AdminSidebar({
               width={36}
               height={36}
               priority
-              className="h-9 w-9 rounded-xl shadow-sm shadow-brand-500/20 object-contain"
+              className="h-9 w-9 rounded-none shadow-sm shadow-brand-500/20 object-contain"
             />
             <div>
               <div className="flex items-center gap-1.5">
@@ -224,7 +224,7 @@ export function AdminSidebar({
                 </div>
                 {item.badge ? (
                   <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${item.badgeColor}`}
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-none border whitespace-nowrap shrink-0 ${item.badgeColor}`}
                   >
                     {item.badge}
                   </span>

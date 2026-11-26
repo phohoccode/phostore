@@ -265,7 +265,7 @@ export default function DashboardOverviewPage() {
               <div className="relative inline-flex items-center" ref={statusRef}>
                 {isLoading && !overview ? (
                   <span className="inline-flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300 dark:bg-slate-600 animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-none bg-slate-300 dark:bg-slate-600 animate-pulse" />
                     <span>Đang kiểm tra trạng thái</span>
                   </span>
                 ) : isSystemHealthy ? (
@@ -324,7 +324,7 @@ export default function DashboardOverviewPage() {
                   <div
                     role="dialog"
                     aria-label="Chi tiết trạng thái vận hành"
-                    className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-elevated p-3 z-30 space-y-2.5 text-xs font-normal text-slate-700 dark:text-slate-200"
+                    className="absolute left-0 top-full mt-2 w-72 rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-elevated p-3 z-30 space-y-2.5 text-xs font-normal text-slate-700 dark:text-slate-200"
                   >
                     <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
                       <span className="font-semibold text-slate-900 dark:text-slate-100">
@@ -525,7 +525,7 @@ export default function DashboardOverviewPage() {
                 return (
                   <Link
                     href="/admin/wallet"
-                    className="block group focus:outline-none focus:ring-2 focus:ring-brand-500 rounded-2xl tap-feedback"
+                    className="block group focus:outline-none focus:ring-2 focus:ring-brand-500 rounded-none tap-feedback"
                     title="Nhấn để xem chi tiết ví nhà cung cấp"
                   >
                     <KpiCard
@@ -554,7 +554,7 @@ export default function DashboardOverviewPage() {
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-none bg-blue-500 shrink-0" />
                     <span className="truncate">Đã thanh toán · Chưa giao</span>
                   </div>
                   <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
@@ -581,7 +581,7 @@ export default function DashboardOverviewPage() {
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-none bg-amber-500 shrink-0" />
                     <span className="truncate">Chờ đối soát</span>
                   </div>
                   <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
@@ -608,7 +608,7 @@ export default function DashboardOverviewPage() {
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                    <span className="w-1.5 h-1.5 rounded-none bg-slate-400 shrink-0" />
                     <span className="truncate">Nguồn tạm hết hàng</span>
                   </div>
                   <div className="text-lg font-bold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
@@ -656,7 +656,7 @@ export default function DashboardOverviewPage() {
               ) : ordersLoading && recentOrders.length === 0 ? (
                 <OrdersTableSkeleton rows={5} showPagination={false} />
               ) : recentOrders.length === 0 ? (
-                <div className="rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-8 shadow-none">
+                <div className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-8 shadow-none">
                   <EmptyState title="Chưa có đơn hàng." />
                 </div>
               ) : (
@@ -683,7 +683,7 @@ export default function DashboardOverviewPage() {
               {/* Cột phải (5/12 ~ 40%): Ví nhà cung cấp compact list */}
               <section
                 aria-label="Ví nhà cung cấp"
-                className="lg:col-span-5 rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden flex flex-col justify-between"
+                className="lg:col-span-5 rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 shadow-none overflow-hidden flex flex-col justify-between"
               >
                 <div>
                   {/* Header */}

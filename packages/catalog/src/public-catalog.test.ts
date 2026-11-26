@@ -14,13 +14,13 @@ after(async () => {
 });
 const policy = { minMarginBps: 1000, maxAgeSeconds: 3600, lowBalanceVnd: 1000 };
 
-async function fixture() {
+async function fixture(categoryName = 'Public test') {
   const category = randomUUID(),
     supplier = randomUUID(),
     product = randomUUID();
   await db.pool.query(
-    `INSERT INTO categories(id,supplier_category_id,name) VALUES($1,$2,'Public test')`,
-    [category, randomUUID()],
+    `INSERT INTO categories(id,supplier_category_id,name) VALUES($1,$2,$3)`,
+    [category, randomUUID(), categoryName],
   );
   await db.pool.query(
     `INSERT INTO supplier_products(id,supplier_product_id,category_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active,synced_at)
@@ -155,7 +155,7 @@ test('public catalog hides SumiStore products when the source sales gate is disa
 });
 
 test('home categories and products share a repeatable snapshot during concurrent catalog changes', async () => {
-  const { category, supplier, product } = await fixture();
+  const { category, supplier, product } = await fixture('Public snapshot test');
   let changed = false;
   const wrapped = {
     async connect() {
@@ -163,7 +163,7 @@ test('home categories and products share a repeatable snapshot during concurrent
       return {
         async query(sql: string, values?: unknown[]) {
           const result = await client.query(sql, values);
-          if (sql.includes('GROUP BY c.id,c.name') && !changed) {
+          if (sql.includes('COUNT(s.id)::integer AS product_count') && !changed) {
             changed = true;
             await db.pool.query('UPDATE categories SET active=false WHERE id=$1', [category]);
           }
@@ -231,5 +231,49 @@ test('traffic counters and 16 request leases are shared across repository instan
       )
     ).rows[0].n,
     0,
+  );
+});
+
+test('public categories deduplicate matching names across suppliers and list returns all matching products', async () => {
+  await db.pool.query('TRUNCATE categories, audit_logs CASCADE');
+  const catA = randomUUID(),
+    catB = randomUUID(),
+    supA = randomUUID(),
+    supB = randomUUID(),
+    prodA = randomUUID(),
+    prodB = randomUUID();
+  await db.pool.query(
+    `INSERT INTO categories(id,supplier_category_id,name) VALUES($1,$2,'CapCut'),($3,$4,'  capcut  ')`,
+    [catA, randomUUID(), catB, randomUUID()],
+  );
+  await db.pool.query(
+    `INSERT INTO supplier_products(id,supplier_product_id,category_id,name,cost_price_vnd,stock_qty,stock_status,supplier_active,synced_at)
+     VALUES($1,$2,$3,'Source A',1000,5,'IN_STOCK',true,now()),
+           ($4,$5,$6,'Source B',1000,5,'IN_STOCK',true,now())`,
+    [supA, randomUUID(), catA, supB, randomUUID(), catB],
+  );
+  await db.pool.query(
+    `INSERT INTO store_products(id,supplier_product_id,display_name,sale_price_vnd,sellable,overrides_updated_at)
+     VALUES($1,$2,'CapCut Pro A',2000,true,now()),
+           ($3,$4,'CapCut Pro B',2000,true,now())`,
+    [prodA, supA, prodB, supB],
+  );
+  await db.pool.query(
+    `INSERT INTO audit_logs(action,aggregate_type,aggregate_id,metadata)
+     VALUES('STORE_PRODUCT_UPDATED','store_product',$1,'{"fields":["title"]}'),
+           ('STORE_PRODUCT_UPDATED','store_product',$2,'{"fields":["title"]}')`,
+    [prodA, prodB],
+  );
+  const repo = new CatalogRepository(db.pool, policy);
+  const categories = await repo.publicCategories();
+  assert.equal(categories.length, 1);
+  assert.equal(categories[0]?.name, 'CapCut');
+  assert.equal(categories[0]?.productCount, 2);
+
+  const page = await repo.publicList({ category: categories[0]!.slug });
+  assert.equal(page.total, 2);
+  assert.deepEqual(
+    page.items.map((item) => item.id).sort(),
+    [prodA, prodB].sort(),
   );
 });

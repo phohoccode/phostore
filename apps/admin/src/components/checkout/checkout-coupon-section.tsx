@@ -103,9 +103,9 @@ export function CheckoutCouponSection({
 
       {/* Applied Code Banner */}
       {appliedCode ? (
-        <div className="flex items-center justify-between p-3 rounded-xl border border-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/40 dark:border-emerald-800 text-xs">
+        <div className="flex items-center justify-between p-3 rounded-none border border-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/40 dark:border-emerald-800 text-xs">
           <div className="flex items-center gap-2 min-w-0 pr-2">
-            <div className="w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
+            <div className="w-6 h-6 rounded-none bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <Check className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
@@ -182,7 +182,7 @@ export function CheckoutCouponSection({
 
       {/* Public Promotions Drawer / Dropdown */}
       {showPromotions && (
-        <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 text-xs">
+        <div className="p-3 rounded-none border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2 text-xs">
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             <span>Danh sách ưu đãi công khai</span>
             {publicPromotions.length > 0 && <span>{publicPromotions.length} mã khả dụng</span>}
@@ -204,7 +204,7 @@ export function CheckoutCouponSection({
                 return (
                   <div
                     key={promo.code}
-                    className="flex items-center justify-between p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shadow-2xs"
+                    className="flex items-center justify-between p-2.5 rounded-none bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shadow-2xs"
                   >
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-1.5">

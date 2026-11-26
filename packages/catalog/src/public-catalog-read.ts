@@ -9,7 +9,13 @@ import { z } from 'zod';
 import { reconcileStock } from './stock-reconciliation.js';
 import { productImagePublicUrl } from './website-image-storage.js';
 import { publicCatalogListQuerySchema } from './catalog-contracts.js';
-import { titleApproved, descriptionApproved } from './catalog-product-query.js';
+import {
+  titleApproved,
+  descriptionApproved,
+  categoryGroupKey,
+  categoryDisplayNameSql,
+  categoryGroupMemberSql,
+} from './catalog-product-query.js';
 import { safeMoney, iso, type CatalogRow as Row } from './catalog-product-model.js';
 import { CatalogError } from './sync-types.js';
 
@@ -72,20 +78,23 @@ export class PublicCatalogRead {
         AND ${titleApproved}
         AND (p.category_id IS NULL OR c.id IS NOT NULL)
         AND ($1='' OR s.display_name ILIKE '%'||$1||'%' ESCAPE '\\' OR (${descriptionApproved} AND s.display_description ILIKE '%'||$1||'%' ESCAPE '\\'))
-        AND ($2::uuid IS NULL OR c.id=$2)`,
+        AND ($2::uuid IS NULL OR ${categoryGroupMemberSql('c.id', '$2::uuid', true)})`,
       params: [escapeLike(search), categoryId],
     };
   }
   async categories(executor: Pick<Pool, 'query'> = this.pool): Promise<PublicCatalogCategory[]> {
     const r = await executor.query(
-      `SELECT c.id,c.name,COUNT(s.id)::integer AS product_count
+      `SELECT (array_agg(c.id ORDER BY ${categoryDisplayNameSql('c.name')},c.id))[1] AS id,
+              (array_agg(${categoryDisplayNameSql('c.name')} ORDER BY ${categoryDisplayNameSql('c.name')},c.id))[1] AS name,
+              COUNT(s.id)::integer AS product_count
        FROM categories c
        JOIN catalog_supplier_projection p ON p.category_id=c.id
        JOIN store_products s ON COALESCE(s.supplier_product_id,s.supplier_offer_id)=p.id
        JOIN suppliers source_supplier ON source_supplier.id=p.supplier_id
        WHERE c.active=true AND s.sellable=true AND s.sale_price_vnd IS NOT NULL AND s.sale_price_vnd>0
          AND p.supplier_active=true AND source_supplier.status='ENABLED' AND ${titleApproved}
-       GROUP BY c.id,c.name ORDER BY c.name,c.id`,
+       GROUP BY ${categoryGroupKey('c.name')}
+       ORDER BY name,id`,
     );
     return r.rows.map((row) => ({
       id: row.id,
