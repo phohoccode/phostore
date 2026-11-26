@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { getSiteLegalConfig, isBctVerified, type BctVerificationConfig } from '@/config/site-legal';
 import { ShieldCheck } from 'lucide-react';

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, Suspense, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Package,
@@ -16,7 +17,11 @@ import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
 import { PurchaseStatusBadge, DeliveryStatusBadge } from '@/components/StatusBadge';
-import { FulfillmentDetailDrawer } from '@/components/FulfillmentDetailDrawer';
+
+const FulfillmentDetailDrawer = dynamic(
+  () => import('@/components/FulfillmentDetailDrawer').then((m) => m.FulfillmentDetailDrawer),
+  { ssr: false },
+);
 import {
   FulfillmentLoadingSkeleton,
   FulfillmentTableSkeleton,

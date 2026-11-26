@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Bell,
@@ -15,9 +16,17 @@ import {
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
 import type { AnnouncementDto, AnnouncementKind } from '@sumistore/contracts';
 import { formatShortDateTimeVi } from '@/lib/formatters';
-import { MarkdownContent } from '@/components/MarkdownContent';
-import { AnnouncementDetailDrawer } from './announcement-detail-drawer';
 import type { Components } from 'react-markdown';
+
+const MarkdownContent = dynamic(
+  () => import('@/components/MarkdownContent').then((m) => m.MarkdownContent),
+  { ssr: false },
+);
+
+const AnnouncementDetailDrawer = dynamic(
+  () => import('./announcement-detail-drawer').then((m) => m.AnnouncementDetailDrawer),
+  { ssr: false },
+);
 
 const popoverMarkdownComponents: Components = {
   h1: ({ children }) => (
@@ -351,16 +360,15 @@ export function NotificationCenterPopover() {
       )}
 
       {/* Slide-over Detail Drawer (Opens when any notification is clicked) */}
-      <AnnouncementDetailDrawer
-        announcement={selectedAnnouncement}
-        isOpen={Boolean(selectedAnnouncement)}
-        onClose={() => setSelectedAnnouncement(null)}
-        isRead={Boolean(
-          selectedAnnouncement &&
-            isCenterItemRead(selectedAnnouncement.id, selectedAnnouncement.revision),
-        )}
-        onMarkRead={markCenterRead}
-      />
+      {selectedAnnouncement && (
+        <AnnouncementDetailDrawer
+          announcement={selectedAnnouncement}
+          isOpen={Boolean(selectedAnnouncement)}
+          onClose={() => setSelectedAnnouncement(null)}
+          isRead={isCenterItemRead(selectedAnnouncement.id, selectedAnnouncement.revision)}
+          onMarkRead={markCenterRead}
+        />
+      )}
     </div>
   );
 }

@@ -1,10 +1,15 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { RefreshCw } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/StatusBadge';
-import { ProductPriceDrawer } from '@/components/ProductPriceDrawer';
+
+const ProductPriceDrawer = dynamic(
+  () => import('@/components/ProductPriceDrawer').then((m) => m.ProductPriceDrawer),
+  { ssr: false },
+);
 
 import { ProductsLoadingSkeleton, ProductsTableSkeleton } from '@/components/LoadingSkeleton';
 import { EmptyState } from '@/components/EmptyState';
@@ -263,17 +268,19 @@ export default function ProductsPage() {
       </div>
 
       {/* Product Drawer */}
-      <ProductPriceDrawer
-        product={selectedProduct}
-        isOpen={drawerOpen}
-        isLoading={isRefetchingProduct}
-        isSaving={isSaving}
-        conflictError={conflictError}
-        onRefetchLatest={refetchLatest}
-        onClose={closeDrawer}
-        onSave={handleSaveProduct}
-        onImageUpdated={handleImageUpdated}
-      />
+      {drawerOpen && (
+        <ProductPriceDrawer
+          product={selectedProduct}
+          isOpen={drawerOpen}
+          isLoading={isRefetchingProduct}
+          isSaving={isSaving}
+          conflictError={conflictError}
+          onRefetchLatest={refetchLatest}
+          onClose={closeDrawer}
+          onSave={handleSaveProduct}
+          onImageUpdated={handleImageUpdated}
+        />
+      )}
     </AdminShell>
   );
 }

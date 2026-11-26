@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import {
   X,
   Eye,
@@ -23,8 +24,16 @@ import { useNotifications } from '@/lib/notifications';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { StatusBadge } from '@/components/Badge';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
-import { AnnouncementPreviewDialog } from './announcement-preview-dialog';
-import { AdminConfirmDialog } from '@/components/AdminDialog';
+
+const AnnouncementPreviewDialog = dynamic(
+  () => import('./announcement-preview-dialog').then((m) => m.AnnouncementPreviewDialog),
+  { ssr: false },
+);
+
+const AdminConfirmDialog = dynamic(
+  () => import('@/components/AdminDialog').then((m) => m.AdminConfirmDialog),
+  { ssr: false },
+);
 import type {
   AdminAnnouncementDto,
   AnnouncementInput,
@@ -732,29 +741,33 @@ export function AnnouncementFormDrawer({
       </div>
 
       {/* Visual Preview Dialog */}
-      <AnnouncementPreviewDialog
-        isOpen={showPreview}
-        onClose={() => setShowPreview(false)}
-        title={title}
-        body={body}
-        kind={kind}
-        placements={placements}
-        ctaLabel={ctaLabel}
-        ctaUrl={ctaUrl}
-      />
+      {showPreview && (
+        <AnnouncementPreviewDialog
+          isOpen={showPreview}
+          onClose={() => setShowPreview(false)}
+          title={title}
+          body={body}
+          kind={kind}
+          placements={placements}
+          ctaLabel={ctaLabel}
+          ctaUrl={ctaUrl}
+        />
+      )}
 
       {/* Confirm Publish Dialog with smooth modal animation */}
-      <AdminConfirmDialog
-        isOpen={confirmPublishOpen}
-        onClose={() => setConfirmPublishOpen(false)}
-        onConfirm={handlePublishConfirmed}
-        intent={placements.includes('MODAL') ? 'warning' : 'brand'}
-        title="Xác nhận phát hành thông báo"
-        description="Thông báo sẽ được kích hoạt công khai theo thời gian bắt đầu đã định."
-        confirmText="Xác nhận phát hành"
-        cancelText="Hủy bỏ"
-        isLoading={isSubmitting}
-      />
+      {confirmPublishOpen && (
+        <AdminConfirmDialog
+          isOpen={confirmPublishOpen}
+          onClose={() => setConfirmPublishOpen(false)}
+          onConfirm={handlePublishConfirmed}
+          intent={placements.includes('MODAL') ? 'warning' : 'brand'}
+          title="Xác nhận phát hành thông báo"
+          description="Thông báo sẽ được kích hoạt công khai theo thời gian bắt đầu đã định."
+          confirmText="Xác nhận phát hành"
+          cancelText="Hủy bỏ"
+          isLoading={isSubmitting}
+        />
+      )}
     </Portal>
   );
 }

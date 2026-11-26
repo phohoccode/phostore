@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
 import { AccountOverview } from '@/components/customer-auth/account-overview';

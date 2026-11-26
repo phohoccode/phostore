@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import Link from 'next/link';
 import { Send, ShieldCheck, Mail, Phone, MapPin, Building2, HelpCircle } from 'lucide-react';
@@ -32,7 +30,8 @@ export function StorefrontFooter() {
                 alt="PhoStore Logo"
                 width={36}
                 height={36}
-                priority
+                loading="lazy"
+                decoding="async"
                 className="h-9 w-9 rounded-none object-contain"
               />
               <div>

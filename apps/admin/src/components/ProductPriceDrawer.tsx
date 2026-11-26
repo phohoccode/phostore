@@ -612,6 +612,10 @@ export function ProductPriceDrawer({
                           <img
                             src={previewUrl || currentImageUrl!}
                             alt={product.title}
+                            width={640}
+                            height={400}
+                            loading="lazy"
+                            decoding="async"
                             className={`w-full h-full object-cover transition-opacity duration-200 ${
                               isUploadingImage ? 'opacity-40' : 'opacity-100'
                             }`}

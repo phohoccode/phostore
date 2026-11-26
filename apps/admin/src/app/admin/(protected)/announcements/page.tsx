@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Megaphone,
   Search,
@@ -25,10 +26,28 @@ import { TablePagination } from '@/components/TablePagination';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
-import { AnnouncementFormDrawer } from '@/components/announcements/announcement-form-drawer';
-import { AnnouncementPreviewDialog } from '@/components/announcements/announcement-preview-dialog';
-import { AdminConfirmDialog } from '@/components/AdminDialog';
 import { formatShortDateTimeVi } from '@/lib/formatters';
+
+const AnnouncementFormDrawer = dynamic(
+  () =>
+    import('@/components/announcements/announcement-form-drawer').then(
+      (m) => m.AnnouncementFormDrawer,
+    ),
+  { ssr: false },
+);
+
+const AnnouncementPreviewDialog = dynamic(
+  () =>
+    import('@/components/announcements/announcement-preview-dialog').then(
+      (m) => m.AnnouncementPreviewDialog,
+    ),
+  { ssr: false },
+);
+
+const AdminConfirmDialog = dynamic(
+  () => import('@/components/AdminDialog').then((m) => m.AdminConfirmDialog),
+  { ssr: false },
+);
 import type {
   AdminAnnouncementDto,
   AnnouncementComputedState,
@@ -697,12 +716,14 @@ export default function AnnouncementsAdminPage() {
       </div>
 
       {/* Creation / Edit Drawer */}
-      <AnnouncementFormDrawer
-        isOpen={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        initialData={editingItem}
-        onSaved={() => void fetchAnnouncements()}
-      />
+      {drawerOpen && (
+        <AnnouncementFormDrawer
+          isOpen={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          initialData={editingItem}
+          onSaved={() => void fetchAnnouncements()}
+        />
+      )}
 
       {/* Visual Preview Modal */}
       {previewItem && (
@@ -719,24 +740,24 @@ export default function AnnouncementsAdminPage() {
       )}
 
       {/* Confirm Archive Dialog with smooth animation and modal backdrop */}
-      <AdminConfirmDialog
-        isOpen={Boolean(archiveTarget)}
-        onClose={() => setArchiveTarget(null)}
-        onConfirm={handleArchive}
-        intent="danger"
-        title="Ẩn thông báo khỏi Website?"
-        description="Thông báo sẽ không còn xuất hiện trên Website của khách hàng nữa."
-        confirmText="Xác nhận ẩn"
-        cancelText="Hủy bỏ"
-        isLoading={isArchiving}
-        details={
-          archiveTarget && (
+      {archiveTarget && (
+        <AdminConfirmDialog
+          isOpen={Boolean(archiveTarget)}
+          onClose={() => setArchiveTarget(null)}
+          onConfirm={handleArchive}
+          intent="danger"
+          title="Ẩn thông báo khỏi Website?"
+          description="Thông báo sẽ không còn xuất hiện trên Website của khách hàng nữa."
+          confirmText="Xác nhận ẩn"
+          cancelText="Hủy bỏ"
+          isLoading={isArchiving}
+          details={
             <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 p-3 rounded-none border border-slate-100 dark:border-slate-700/60">
               <strong>Tiêu đề:</strong> {archiveTarget.title}
             </p>
-          )
-        }
-      />
+          }
+        />
+      )}
     </AdminShell>
   );
 }

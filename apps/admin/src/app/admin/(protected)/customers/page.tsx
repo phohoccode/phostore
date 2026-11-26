@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { Users, Search, RefreshCw, ShieldCheck, ShoppingBag, Clock } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
@@ -10,7 +11,11 @@ import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { TablePagination } from '@/components/TablePagination';
 import { friendlyError } from '@/lib/admin-feedback';
-import { CustomerDetailDrawer } from '@/components/CustomerDetailDrawer';
+
+const CustomerDetailDrawer = dynamic(
+  () => import('@/components/CustomerDetailDrawer').then((m) => m.CustomerDetailDrawer),
+  { ssr: false },
+);
 import { formatCurrencyVnd, formatShortDateTimeVi } from '@/lib/formatters';
 import { AdminCustomer } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
@@ -374,17 +379,19 @@ export default function CustomersPage() {
           </div>
         )}
         {/* Customer Detail Drawer */}
-        <CustomerDetailDrawer
-          customer={selectedCustomer}
-          customerDetail={customerDetail}
-          isLoadingDetail={detailLoading}
-          isOpen={Boolean(selectedCustomer)}
-          onClose={() => {
-            detailRequestRef.current++;
-            setSelectedCustomer(null);
-            setCustomerDetail(null);
-          }}
-        />
+        {selectedCustomer && (
+          <CustomerDetailDrawer
+            customer={selectedCustomer}
+            customerDetail={customerDetail}
+            isLoadingDetail={detailLoading}
+            isOpen={Boolean(selectedCustomer)}
+            onClose={() => {
+              detailRequestRef.current++;
+              setSelectedCustomer(null);
+              setCustomerDetail(null);
+            }}
+          />
+        )}
       </div>
     </AdminShell>
   );

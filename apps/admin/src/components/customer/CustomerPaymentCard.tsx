@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import QRCode from 'qrcode';
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, RefreshCw } from 'lucide-react';
 import type { CustomerOrderWebView } from '@sumistore/contracts';
 import { formatCurrencyVnd, formatIctDateTime } from '@/lib/customer/formatters';
@@ -12,13 +11,25 @@ export function CustomerPaymentCard({ order }: { order: CustomerOrderWebView }) 
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !payment?.qrPayload) return;
-    QRCode.toCanvas(canvas, payment.qrPayload, {
-      width: 240,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#0f172a', light: '#ffffff' },
-    }).catch(() => undefined);
+    const qrPayload = payment?.qrPayload;
+    if (!canvas || !qrPayload) return;
+
+    let cancelled = false;
+    void import('qrcode')
+      .then(({ default: QRCode }) => {
+        if (cancelled) return;
+        return QRCode.toCanvas(canvas, qrPayload, {
+          width: 240,
+          margin: 2,
+          errorCorrectionLevel: 'M',
+          color: { dark: '#0f172a', light: '#ffffff' },
+        });
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
   }, [payment?.qrPayload]);
 
   if (!payment) return null;

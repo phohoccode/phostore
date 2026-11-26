@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import QRCode from 'qrcode';
 import {
   X,
   Copy,
@@ -148,25 +147,39 @@ export function WalletTopupModal({
 
   // Render QR Canvas when topupData is available
   useEffect(() => {
-    if (step !== 'qr' || !topupData?.qrPayload || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const qrPayload = topupData?.qrPayload;
+    if (step !== 'qr' || !qrPayload || !canvas) return;
 
-    QRCode.toCanvas(
-      canvasRef.current,
-      topupData.qrPayload,
-      {
-        width: 220,
-        margin: 2,
-        color: {
-          dark: '#0f172a',
-          light: '#ffffff',
-        },
-      },
-      (err) => {
-        if (err) {
-          console.error('[QRCode] Failed to render VietQR canvas', err);
-        }
-      },
-    );
+    let cancelled = false;
+    void import('qrcode')
+      .then(({ default: QRCode }) => {
+        if (cancelled) return;
+        QRCode.toCanvas(
+          canvas,
+          qrPayload,
+          {
+            width: 220,
+            margin: 2,
+            color: {
+              dark: '#0f172a',
+              light: '#ffffff',
+            },
+          },
+          (err) => {
+            if (err) {
+              console.error('[QRCode] Failed to render VietQR canvas', err);
+            }
+          },
+        );
+      })
+      .catch((err) => {
+        console.error('[QRCode] Failed to load QRCode module', err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [step, topupData?.qrPayload]);
 
   // Countdown timer for Top-up expiration

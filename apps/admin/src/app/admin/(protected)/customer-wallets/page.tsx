@@ -1,15 +1,37 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { useAdminAuth } from '@/lib/auth-context';
 import { CustomerWalletAdminTabs } from '@/components/customer-wallet/admin/customer-wallet-admin-tabs';
 import { CustomerWalletTopupsTab } from '@/components/customer-wallet/admin/customer-wallet-topups-tab';
-import { CustomerWalletLedgerTab } from '@/components/customer-wallet/admin/customer-wallet-ledger-tab';
-import { CustomerWalletReconciliationTab } from '@/components/customer-wallet/admin/customer-wallet-reconciliation-tab';
-import { CustomerWalletRefundTab } from '@/components/customer-wallet/admin/customer-wallet-refund-tab';
+
+const CustomerWalletLedgerTab = dynamic(
+  () =>
+    import('@/components/customer-wallet/admin/customer-wallet-ledger-tab').then(
+      (m) => m.CustomerWalletLedgerTab,
+    ),
+  { ssr: false },
+);
+
+const CustomerWalletReconciliationTab = dynamic(
+  () =>
+    import('@/components/customer-wallet/admin/customer-wallet-reconciliation-tab').then(
+      (m) => m.CustomerWalletReconciliationTab,
+    ),
+  { ssr: false },
+);
+
+const CustomerWalletRefundTab = dynamic(
+  () =>
+    import('@/components/customer-wallet/admin/customer-wallet-refund-tab').then(
+      (m) => m.CustomerWalletRefundTab,
+    ),
+  { ssr: false },
+);
 import type {
   AdminWalletTopupItem,
   AdminWalletLedgerItem,

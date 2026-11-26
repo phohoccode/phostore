@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, Suspense, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   CreditCard,
@@ -15,7 +16,11 @@ import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { KpiCard } from '@/components/KpiCard';
 import { PaymentStatusBadge } from '@/components/StatusBadge';
-import { PaymentDetailDrawer } from '@/components/PaymentDetailDrawer';
+
+const PaymentDetailDrawer = dynamic(
+  () => import('@/components/PaymentDetailDrawer').then((m) => m.PaymentDetailDrawer),
+  { ssr: false },
+);
 import {
   PageHeaderSkeleton,
   PaymentsLoadingSkeleton,

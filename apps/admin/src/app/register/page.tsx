@@ -1,5 +1,3 @@
-'use client';
-
 import React, { Suspense } from 'react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { CustomerAuthCard } from '@/components/customer-auth/customer-auth-card';

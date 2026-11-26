@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import QRCode from 'qrcode';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -42,15 +41,27 @@ export function AccountPaymentCard({
   // Render QR
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !payment?.qrPayload) return;
-    QRCode.toCanvas(canvas, payment.qrPayload, {
-      width: 220,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#0f172a', light: '#ffffff' },
-    }).catch((err) => {
-      console.error('[QRCode] Failed to render VietQR canvas', err);
-    });
+    const qrPayload = payment?.qrPayload;
+    if (!canvas || !qrPayload) return;
+
+    let cancelled = false;
+    void import('qrcode')
+      .then(({ default: QRCode }) => {
+        if (cancelled) return;
+        return QRCode.toCanvas(canvas, qrPayload, {
+          width: 220,
+          margin: 2,
+          errorCorrectionLevel: 'M',
+          color: { dark: '#0f172a', light: '#ffffff' },
+        });
+      })
+      .catch((err) => {
+        console.error('[QRCode] Failed to render VietQR canvas', err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [payment?.qrPayload]);
 
   // Countdown timer

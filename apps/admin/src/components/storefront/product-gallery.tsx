@@ -81,6 +81,8 @@ export function ProductGallery({
                   alt={`${title} - ảnh ${idx + 1}`}
                   fill
                   sizes="80px"
+                  loading="lazy"
+                  decoding="async"
                   className="object-contain p-1"
                 />
               </button>

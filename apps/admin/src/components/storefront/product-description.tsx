@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { MarkdownContent, type MarkdownContentProps } from '@/components/MarkdownContent';
 

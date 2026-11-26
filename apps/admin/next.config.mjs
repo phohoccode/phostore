@@ -71,6 +71,9 @@ const nextConfig = {
     ],
   },
   reactStrictMode: true,
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'recharts', 'framer-motion', '@sumistore/contracts'],
+  },
   async headers() {
     const adminPageHeaders = [
       { key: 'Cache-Control', value: 'private, no-store, no-cache, must-revalidate' },

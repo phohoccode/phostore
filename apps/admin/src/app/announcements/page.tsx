@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Bell,
@@ -17,9 +18,16 @@ import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { AnnouncementsListSkeleton } from '@/components/announcements/announcements-skeleton';
 import { AnnouncementInboxRow } from '@/components/announcements/announcement-inbox-row';
-import { AnnouncementDetailDrawer } from '@/components/announcements/announcement-detail-drawer';
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
 import type { AnnouncementDto, AnnouncementKind } from '@sumistore/contracts';
+
+const AnnouncementDetailDrawer = dynamic(
+  () =>
+    import('@/components/announcements/announcement-detail-drawer').then(
+      (m) => m.AnnouncementDetailDrawer,
+    ),
+  { ssr: false },
+);
 
 type FilterTab = 'ALL' | 'UNREAD' | AnnouncementKind;
 
@@ -282,16 +290,15 @@ export default function AnnouncementsPage() {
       </main>
 
       {/* Slide-over Detail Drawer / Sheet */}
-      <AnnouncementDetailDrawer
-        announcement={selectedAnnouncement}
-        isOpen={Boolean(selectedAnnouncement)}
-        onClose={() => setSelectedAnnouncement(null)}
-        isRead={Boolean(
-          selectedAnnouncement &&
-            isCenterItemRead(selectedAnnouncement.id, selectedAnnouncement.revision),
-        )}
-        onMarkRead={markCenterRead}
-      />
+      {selectedAnnouncement && (
+        <AnnouncementDetailDrawer
+          announcement={selectedAnnouncement}
+          isOpen={Boolean(selectedAnnouncement)}
+          onClose={() => setSelectedAnnouncement(null)}
+          isRead={isCenterItemRead(selectedAnnouncement.id, selectedAnnouncement.revision)}
+          onMarkRead={markCenterRead}
+        />
+      )}
 
       <StorefrontFooter />
     </div>

@@ -5,7 +5,6 @@ import { CheckoutPaymentSkeleton } from './checkout-skeletons';
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import QRCode from 'qrcode';
 import {
   CheckCircle2,
   Clock,
@@ -53,25 +52,39 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
 
   // Render QR Code onto canvas
   useEffect(() => {
-    if (!payment?.qrPayload || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const qrPayload = payment?.qrPayload;
+    if (!qrPayload || !canvas) return;
 
-    QRCode.toCanvas(
-      canvasRef.current,
-      payment.qrPayload,
-      {
-        width: 240,
-        margin: 2,
-        color: {
-          dark: '#0f172a',
-          light: '#ffffff',
-        },
-      },
-      (err) => {
-        if (err) {
-          console.error('[QRCode] Failed to render VietQR canvas', err);
-        }
-      },
-    );
+    let cancelled = false;
+    void import('qrcode')
+      .then(({ default: QRCode }) => {
+        if (cancelled) return;
+        QRCode.toCanvas(
+          canvas,
+          qrPayload,
+          {
+            width: 240,
+            margin: 2,
+            color: {
+              dark: '#0f172a',
+              light: '#ffffff',
+            },
+          },
+          (err) => {
+            if (err) {
+              console.error('[QRCode] Failed to render VietQR canvas', err);
+            }
+          },
+        );
+      })
+      .catch((err) => {
+        console.error('[QRCode] Failed to load QRCode module', err);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [payment?.qrPayload]);
 
   // Countdown timer calculation

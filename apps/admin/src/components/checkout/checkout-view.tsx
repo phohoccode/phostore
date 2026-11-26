@@ -3,6 +3,7 @@
 import { CheckoutFormSkeleton } from './checkout-skeletons';
 
 import React, { useEffect, useState, useCallback, useId } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -35,7 +36,11 @@ import { CheckoutCouponSection } from './checkout-coupon-section';
 import { CategoryBadge, StatusBadge } from '@/components/Badge';
 import { SupplierBalanceNotice, isSupplierBalanceCode } from './supplier-balance-notice';
 import { fetchCustomerWallet } from '@/lib/customer-wallet-client';
-import { WalletTopupModal } from '@/components/customer-wallet/wallet-topup-modal';
+
+const WalletTopupModal = dynamic(
+  () => import('@/components/customer-wallet/wallet-topup-modal').then((m) => m.WalletTopupModal),
+  { ssr: false },
+);
 
 type CheckoutSubmitState = 'idle' | 'creating' | 'navigating';
 
@@ -1032,16 +1037,18 @@ export function CheckoutView() {
       </form>
 
       {/* Quick Top-up Modal for Insufficient Wallet Balance */}
-      <WalletTopupModal
-        isOpen={isTopupModalOpen}
-        onClose={() => setIsTopupModalOpen(false)}
-        onSuccess={() => {
-          setIsTopupModalOpen(false);
-          loadWalletBalance();
-        }}
-        csrfToken={session?.csrfToken}
-        initialAmount={Math.max(10_000, payableAmount - (walletBalance ?? 0))}
-      />
+      {isTopupModalOpen && (
+        <WalletTopupModal
+          isOpen={isTopupModalOpen}
+          onClose={() => setIsTopupModalOpen(false)}
+          onSuccess={() => {
+            setIsTopupModalOpen(false);
+            loadWalletBalance();
+          }}
+          csrfToken={session?.csrfToken}
+          initialAmount={Math.max(10_000, payableAmount - (walletBalance ?? 0))}
+        />
+      )}
     </div>
   );
 }

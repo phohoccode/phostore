@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { Zap, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
 import { useCustomerAuth } from '@/lib/customer-auth-context';
@@ -12,7 +13,11 @@ import {
 } from '@/lib/customer-wallet-client';
 import { WalletBalanceCard } from '@/components/customer-wallet/wallet-balance-card';
 import { WalletTransactionsTable } from '@/components/customer-wallet/wallet-transactions-table';
-import { WalletTopupModal } from '@/components/customer-wallet/wallet-topup-modal';
+
+const WalletTopupModal = dynamic(
+  () => import('@/components/customer-wallet/wallet-topup-modal').then((m) => m.WalletTopupModal),
+  { ssr: false },
+);
 
 export default function CustomerWalletPage() {
   const { session } = useCustomerAuth();
@@ -152,12 +157,14 @@ export default function CustomerWalletPage() {
         />
 
         {/* PayOS VietQR Top-up Modal */}
-        <WalletTopupModal
-          isOpen={isTopupModalOpen}
-          onClose={() => setIsTopupModalOpen(false)}
-          onSuccess={handleTopupSuccess}
-          csrfToken={session?.csrfToken}
-        />
+        {isTopupModalOpen && (
+          <WalletTopupModal
+            isOpen={isTopupModalOpen}
+            onClose={() => setIsTopupModalOpen(false)}
+            onSuccess={handleTopupSuccess}
+            csrfToken={session?.csrfToken}
+          />
+        )}
       </div>
     </AccountShell>
   );

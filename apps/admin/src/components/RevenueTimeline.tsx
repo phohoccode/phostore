@@ -1,14 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import type { OverviewTimelineRange } from '@sumistore/contracts';
 import type { ChartDataPoint } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { revenueTimelineView, summarizeRevenueTimeline } from '@/lib/revenue-timeline-view';
 import { formatCurrencyVnd } from '@/lib/formatters';
-import { RevenueChart } from './RevenueChart';
 import { ErrorState } from './ErrorState';
 import { RevenueChartBodySkeleton } from './LoadingSkeleton';
+
+const RevenueChart = dynamic(
+  () => import('./RevenueChart').then((m) => m.RevenueChart),
+  { ssr: false, loading: () => <RevenueChartBodySkeleton /> },
+);
 
 export interface RevenueTimelineProps {
   revenueVnd?: number;

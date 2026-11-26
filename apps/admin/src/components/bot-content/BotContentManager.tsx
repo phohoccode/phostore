@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Terminal,
   MessageSquare,
@@ -21,10 +22,18 @@ import { AdminApiError, AdminConflictError } from '@/lib/admin-errors';
 import { BotSyncCard } from './BotSyncCard';
 import { BotCommandsSection } from './BotCommandsSection';
 import { BotMessagesSection } from './BotMessagesSection';
-import { BotPreviewModal } from './BotPreviewModal';
-import { BotResetDialog } from './BotResetDialog';
 import { BotContentLoadingSkeleton } from './BotContentLoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
+
+const BotPreviewModal = dynamic(
+  () => import('./BotPreviewModal').then((m) => m.BotPreviewModal),
+  { ssr: false },
+);
+
+const BotResetDialog = dynamic(
+  () => import('./BotResetDialog').then((m) => m.BotResetDialog),
+  { ssr: false },
+);
 
 export function BotContentManager() {
   const { user, handleAuthError } = useAdminAuth();

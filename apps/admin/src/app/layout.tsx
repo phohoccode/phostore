@@ -6,7 +6,7 @@ import { themeInitScript } from '@/lib/theme-context';
 import NextTopLoader from 'nextjs-toploader';
 
 const beVietnamPro = Be_Vietnam_Pro({
-  weight: ['300', '400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600', '700', '800'],
   subsets: ['latin', 'vietnamese'],
   display: 'swap',
   variable: '--font-be-vietnam-pro',

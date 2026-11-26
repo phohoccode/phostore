@@ -1,22 +1,41 @@
 'use client';
 import { useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { AdminAuthProvider, useAdminAuth } from '@/lib/auth-context';
 import { AdminBadgesProvider } from '@/lib/admin-badges-context';
-import { NotificationsProvider, Toaster } from '@/lib/notifications';
+import { NotificationsProvider } from '@/lib/notifications';
 import { PwaProvider } from '@/lib/pwa-context';
 import { PwaNetworkBanner } from '@/components/PwaNetworkBanner';
 import { CartProvider } from '@/lib/cart-context';
 import { CustomerAuthProvider } from '@/lib/customer-auth-context';
-import { CustomerAnnouncementsProvider } from '@/lib/customer-announcements-context';
-import { AnnouncementModal } from '@/components/announcements/announcement-modal';
+import {
+  CustomerAnnouncementsProvider,
+  useCustomerAnnouncements,
+} from '@/lib/customer-announcements-context';
 import { DotPatternBackground } from '@/components/storefront/dot-pattern';
 import { ThemeProvider } from '@/lib/theme-context';
+
+const LazyToaster = dynamic(
+  () => import('@/lib/notifications-toaster').then((m) => m.Toaster),
+  { ssr: false },
+);
+
+const LazyAnnouncementModal = dynamic(
+  () => import('@/components/announcements/announcement-modal').then((m) => m.AnnouncementModal),
+  { ssr: false },
+);
+
+function AnnouncementModalGate() {
+  const { modalAnnouncement } = useCustomerAnnouncements();
+  if (!modalAnnouncement) return null;
+  return <LazyAnnouncementModal />;
+}
 
 export function RouteProviders({ children }: { children: React.ReactNode }) {
   return (
     <NotificationsProvider>
-      <Toaster />
+      <LazyToaster />
       <SurfaceProviders>{children}</SurfaceProviders>
     </NotificationsProvider>
   );
@@ -45,7 +64,7 @@ function SurfaceProviders({ children }: { children: React.ReactNode }) {
         <CustomerAuthProvider>
           <CartProvider>
             <CustomerAnnouncementsProvider>
-              <AnnouncementModal />
+              <AnnouncementModalGate />
               <DotPatternBackground />
               {children}
             </CustomerAnnouncementsProvider>

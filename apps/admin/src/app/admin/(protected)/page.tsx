@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   DollarSign,
@@ -23,8 +24,12 @@ import { ActionBadge, StatusBadge } from '@/components/StatusBadge';
 import { DashboardLoadingSkeleton, OrdersTableSkeleton } from '@/components/LoadingSkeleton';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
-import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
 import { formatCurrencyVnd } from '@/lib/formatters';
+
+const OrderDetailDrawer = dynamic(
+  () => import('@/components/OrderDetailDrawer').then((m) => m.OrderDetailDrawer),
+  { ssr: false },
+);
 import { AdminOrder, AdminOverview } from '@/types/dashboard-view';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useAdminBadges } from '@/lib/admin-badges-context';

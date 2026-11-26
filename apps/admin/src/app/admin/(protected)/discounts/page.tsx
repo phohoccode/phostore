@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Tag,
   Search,
@@ -16,12 +17,24 @@ import { TablePagination } from '@/components/TablePagination';
 import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notifications';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
-import { AdminConfirmDialog } from '@/components/AdminDialog';
 import { DiscountTable } from '@/components/discounts/discount-table';
-import { DiscountFormDrawer } from '@/components/discounts/discount-form-drawer';
-import { DiscountDetailDrawer } from '@/components/discounts/discount-detail-drawer';
 import { DiscountsTableSkeleton } from '@/components/LoadingSkeleton';
 import type { AdminDiscountCode } from '@sumistore/contracts';
+
+const AdminConfirmDialog = dynamic(
+  () => import('@/components/AdminDialog').then((m) => m.AdminConfirmDialog),
+  { ssr: false },
+);
+
+const DiscountFormDrawer = dynamic(
+  () => import('@/components/discounts/discount-form-drawer').then((m) => m.DiscountFormDrawer),
+  { ssr: false },
+);
+
+const DiscountDetailDrawer = dynamic(
+  () => import('@/components/discounts/discount-detail-drawer').then((m) => m.DiscountDetailDrawer),
+  { ssr: false },
+);
 
 export default function DiscountsAdminPage() {
   const { handleAuthError } = useAdminAuth();
@@ -308,51 +321,55 @@ export default function DiscountsAdminPage() {
       </div>
 
       {/* Creation / Edit Drawer */}
-      <DiscountFormDrawer
-        isOpen={isFormOpen}
-        onClose={() => {
-          setIsFormOpen(false);
-          setEditingItem(null);
-        }}
-        initialData={editingItem}
-        onSuccess={() => void fetchDiscounts()}
-      />
+      {isFormOpen && (
+        <DiscountFormDrawer
+          isOpen={isFormOpen}
+          onClose={() => {
+            setIsFormOpen(false);
+            setEditingItem(null);
+          }}
+          initialData={editingItem}
+          onSuccess={() => void fetchDiscounts()}
+        />
+      )}
 
       {/* Detail Drawer */}
-      <DiscountDetailDrawer
-        isOpen={isDetailOpen}
-        onClose={() => {
-          setIsDetailOpen(false);
-          setViewingItem(null);
-        }}
-        code={viewingItem}
-        onEdit={(item) => {
-          setIsDetailOpen(false);
-          setEditingItem(item);
-          setIsFormOpen(true);
-        }}
-        onToggleActive={handleToggleActive}
-      />
+      {isDetailOpen && (
+        <DiscountDetailDrawer
+          isOpen={isDetailOpen}
+          onClose={() => {
+            setIsDetailOpen(false);
+            setViewingItem(null);
+          }}
+          code={viewingItem}
+          onEdit={(item) => {
+            setIsDetailOpen(false);
+            setEditingItem(item);
+            setIsFormOpen(true);
+          }}
+          onToggleActive={handleToggleActive}
+        />
+      )}
 
       {/* Confirm Deactivate Dialog with exact styling matching announcements */}
-      <AdminConfirmDialog
-        isOpen={Boolean(deactivateTarget)}
-        onClose={() => setDeactivateTarget(null)}
-        onConfirm={handleDeactivateConfirm}
-        intent="warning"
-        title="Tạm tắt mã giảm giá?"
-        description="Mã sẽ tạm thời bị vô hiệu hóa trên Website của khách hàng. Các đơn hàng đang giữ chỗ trước đó vẫn được bảo vệ đến khi hết hạn."
-        confirmText="Tạm tắt mã"
-        cancelText="Hủy bỏ"
-        isLoading={isDeactivating}
-        details={
-          deactivateTarget && (
+      {deactivateTarget && (
+        <AdminConfirmDialog
+          isOpen={Boolean(deactivateTarget)}
+          onClose={() => setDeactivateTarget(null)}
+          onConfirm={handleDeactivateConfirm}
+          intent="warning"
+          title="Tạm tắt mã giảm giá?"
+          description="Mã sẽ tạm thời bị vô hiệu hóa trên Website của khách hàng. Các đơn hàng đang giữ chỗ trước đó vẫn được bảo vệ đến khi hết hạn."
+          confirmText="Tạm tắt mã"
+          cancelText="Hủy bỏ"
+          isLoading={isDeactivating}
+          details={
             <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 p-3 rounded-none border border-slate-100 dark:border-slate-700/60">
               <strong>Mã giảm giá:</strong> {deactivateTarget.code}
             </p>
-          )
-        }
-      />
+          }
+        />
+      )}
     </AdminShell>
   );
 }

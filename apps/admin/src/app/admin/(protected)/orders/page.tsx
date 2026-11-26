@@ -1,15 +1,28 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, Suspense, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { RefreshCw, ShieldAlert, ShoppingCart, AlertTriangle } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
 import { PageHeader } from '@/components/PageHeader';
 import { OrdersTable } from '@/components/OrdersTable';
-import { OrderDetailDrawer } from '@/components/OrderDetailDrawer';
-import { OrderResolutionsTable } from '@/components/OrderResolutionsTable';
-import { OrderResolutionDrawer } from '@/components/OrderResolutionDrawer';
 import { OrdersLoadingSkeleton, PageHeaderSkeleton } from '@/components/LoadingSkeleton';
+
+const OrderDetailDrawer = dynamic(
+  () => import('@/components/OrderDetailDrawer').then((m) => m.OrderDetailDrawer),
+  { ssr: false },
+);
+
+const OrderResolutionsTable = dynamic(
+  () => import('@/components/OrderResolutionsTable').then((m) => m.OrderResolutionsTable),
+  { ssr: false },
+);
+
+const OrderResolutionDrawer = dynamic(
+  () => import('@/components/OrderResolutionDrawer').then((m) => m.OrderResolutionDrawer),
+  { ssr: false },
+);
 import { Checkbox } from '@/components/Checkbox';
 import { ErrorState } from '@/components/ErrorState';
 import { friendlyError } from '@/lib/admin-feedback';
@@ -632,15 +645,16 @@ function OrdersContent() {
         )}
 
         {/* Resolution Drawer (accessible from both Tab 1 OrderDetailDrawer and Tab 2 list) */}
-        <OrderResolutionDrawer
-          orderId={selectedResolutionId}
-          isOpen={resolutionDrawerOpen}
-          onClose={() => {
-            setResolutionDrawerOpen(false);
-            if (tabParam === 'resolutions' && orderIdParam) {
-              clearOrderDeepLinkParams();
-            }
-          }}
+        {resolutionDrawerOpen && (
+          <OrderResolutionDrawer
+            orderId={selectedResolutionId}
+            isOpen={resolutionDrawerOpen}
+            onClose={() => {
+              setResolutionDrawerOpen(false);
+              if (tabParam === 'resolutions' && orderIdParam) {
+                clearOrderDeepLinkParams();
+              }
+            }}
           onResolutionUpdated={async (updatedOrderId) => {
             if (!mounted.current) return;
             const latest = latestListRefresh.current;
@@ -656,6 +670,7 @@ function OrdersContent() {
             ]);
           }}
         />
+        )}
       </div>
     </AdminShell>
   );
