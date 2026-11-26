@@ -311,7 +311,7 @@ export function CheckoutView() {
           <div className="space-y-3 pt-2">
             <Link
               href={`/login?returnUrl=${encodeURIComponent('/checkout')}`}
-              className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+              className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
               <LogIn className="h-4 w-4" />
               <span>Đăng nhập ngay</span>
@@ -347,7 +347,7 @@ export function CheckoutView() {
           <div className="pt-2">
             <Link
               href="/products"
-              className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+              className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
               <Package className="h-4 w-4" />
               <span>Xem danh mục sản phẩm</span>
@@ -394,7 +394,7 @@ export function CheckoutView() {
               className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80 shadow-2xs">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80">
                   #{idx + 1}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -431,7 +431,7 @@ export function CheckoutView() {
                 <button
                   type="button"
                   onClick={() => handleSelectSingleSKU(item.productId)}
-                  className="control inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 text-xs font-semibold shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  className="control inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   <Zap className="h-3.5 w-3.5" />
                   <span>Thanh toán riêng sản phẩm này</span>
@@ -533,7 +533,7 @@ export function CheckoutView() {
             </div>
 
             <div className="flex items-start gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 border border-brand-200 font-bold shadow-2xs">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 border border-brand-200 font-bold">
                 <Package className="h-7 w-7" />
               </div>
               <div className="min-w-0 flex-1">
@@ -954,7 +954,7 @@ export function CheckoutView() {
                 type="submit"
                 disabled={submitState !== 'idle' || isQuoting || isCheckoutBlocked}
                 aria-busy={submitState !== 'idle'}
-                className="control-large inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="control-large inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-sm font-bold text-white hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 {submitState === 'creating' ? (
                   <>

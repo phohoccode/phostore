@@ -154,7 +154,7 @@ export function CustomerWalletReconciliationTab({
           onClick={onRefresh}
           disabled={isLoading}
           aria-label="Kiểm tra đối soát ngay"
-          className="control inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 px-4 text-xs font-semibold text-white shadow-2xs transition disabled:opacity-50 self-start sm:self-auto"
+          className="control inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 px-4 text-xs font-semibold text-white transition disabled:opacity-50 self-start sm:self-auto"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
           <span>{isLoading ? 'Đang kiểm tra...' : 'Kiểm tra đối soát'}</span>
@@ -205,7 +205,7 @@ export function CustomerWalletReconciliationTab({
       {!isLoading && !error && (
         <>
           {isHealthy && (
-            <div className="rounded-none border-emerald-500 border border-slate-200/80 dark:border-slate-800 bg-emerald-50/50 dark:bg-emerald-950/20 p-5 shadow-2xs">
+            <div className="rounded-none border-l-4 border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20 p-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3.5">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
@@ -234,7 +234,7 @@ export function CustomerWalletReconciliationTab({
           )}
 
           {hasIssues && (
-            <div className="rounded-none border-l-4 border-amber-500 border border-slate-200/80 dark:border-slate-800 bg-amber-50/50 dark:bg-amber-950/20 p-5 shadow-2xs">
+            <div className="rounded-none border-l-4 border-amber-500 bg-amber-50/50 dark:bg-amber-950/20 p-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-start sm:items-center gap-3.5">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
@@ -284,7 +284,7 @@ export function CustomerWalletReconciliationTab({
               return (
                 <div
                   key={card.id}
-                  className={`rounded-none border p-4 shadow-2xs transition-colors flex flex-col justify-between ${
+                  className={`rounded-none border p-4 transition-colors flex flex-col justify-between ${
                     card.isIssue
                       ? card.severity === 'danger'
                         ? 'border-rose-300 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/20'
@@ -342,7 +342,7 @@ export function CustomerWalletReconciliationTab({
           </div>
 
           {/* Technical Details Collapsible */}
-          <details className="group rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs">
+          <details className="group rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden">
             <summary className="control cursor-pointer px-5 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40 select-none transition">
               <div className="flex items-center gap-2">
                 <span>Xem dữ liệu kỹ thuật (JSON đối soát chi tiết)</span>
@@ -374,7 +374,7 @@ export function CustomerWalletReconciliationTab({
                 </button>
               </div>
 
-              <pre className="rounded-none bg-slate-900 text-slate-100 p-4 text-xs font-mono overflow-x-auto max-h-80 border border-slate-800">
+              <pre className="rounded-none bg-slate-900 text-slate-100 p-4 text-xs font-mono overflow-x-auto max-h-80">
                 {JSON.stringify(data ?? { status: 'NO_DATA' }, null, 2)}
               </pre>
             </div>

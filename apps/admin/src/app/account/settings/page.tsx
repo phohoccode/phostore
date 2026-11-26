@@ -93,7 +93,7 @@ export default function AccountSettingsPage() {
                   <button
                     type="button"
                     onClick={copyId}
-                    className="control inline-flex items-center gap-1.5 self-start sm:self-center border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                    className="control inline-flex items-center gap-1.5 self-start sm:self-center border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                   >
                     {copied ? (
                       <>
@@ -154,7 +154,7 @@ export default function AccountSettingsPage() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Link
                   href="/account/security"
-                  className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+                  className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 hover:border-brand-400 transition-colors flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -169,7 +169,7 @@ export default function AccountSettingsPage() {
 
                 <Link
                   href="/account/connections"
-                  className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
+                  className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 hover:border-[#2AABEE] transition-colors flex flex-col justify-between"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">

@@ -23,7 +23,7 @@ export function WalletBalanceCard({
 }: WalletBalanceCardProps) {
   if (isLoading && !balance) {
     return (
-      <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs animate-pulse font-sans">
+      <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-6 animate-pulse font-sans">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="h-14 w-14 rounded-none bg-slate-200" />
@@ -51,11 +51,11 @@ export function WalletBalanceCard({
     : null;
 
   return (
-    <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-6 shadow-2xs font-sans">
+    <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-6 font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* Balance Profile Header */}
         <div className="flex items-center gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold">
             <Wallet className="h-7 w-7" />
           </div>
           <div className="space-y-0.5">
@@ -93,7 +93,7 @@ export function WalletBalanceCard({
           <button
             type="button"
             onClick={onOpenTopup}
-            className="control inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 px-5 text-xs sm:text-sm font-semibold text-white shadow-2xs transition"
+            className="control inline-flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 px-5 text-xs sm:text-sm font-semibold text-white transition"
           >
             <PlusCircle className="h-4 w-4 shrink-0" />
             <span>Nạp thêm tiền</span>

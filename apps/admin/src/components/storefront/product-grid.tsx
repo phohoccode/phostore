@@ -39,7 +39,7 @@ export function ProductGrid({
           <button
             type="button"
             onClick={onRetry}
-            className="control mt-5 inline-flex items-center gap-1.5 bg-red-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-red-700 transition"
+            className="control mt-5 inline-flex items-center gap-1.5 bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 transition"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Thử lại</span>
@@ -51,7 +51,7 @@ export function ProductGrid({
 
   if (products.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-none border border-slate-200/90 bg-white p-8 text-center sm:p-14 shadow-card">
+      <div className="flex flex-col items-center justify-center rounded-none border border-slate-200/90 bg-white p-8 text-center sm:p-14">
         <div className="flex h-14 w-14 items-center justify-center rounded-none bg-slate-100 text-slate-400">
           <PackageX className="h-7 w-7" />
         </div>

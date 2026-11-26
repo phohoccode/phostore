@@ -221,7 +221,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               {isAuthRequired ? (
                 <Link
                   href={`/login?returnUrl=${encodeURIComponent(`/checkout/${token}`)}`}
-                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 transition"
                 >
                   <Lock className="h-4 w-4" />
                   <span>Đăng nhập tài khoản</span>
@@ -229,7 +229,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               ) : isPermissionDenied ? (
                 <Link
                   href="/account/orders"
-                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 transition"
                 >
                   <span>Xem đơn hàng của tôi</span>
                 </Link>
@@ -237,7 +237,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 <button
                   type="button"
                   onClick={refresh}
-                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                  className="control inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 transition"
                 >
                   <RefreshCw className="h-4 w-4" />
                   <span>Thử tải lại</span>
@@ -310,7 +310,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
       {/* STATE 1: TERMINAL SUCCESS (PAID) */}
       {isTerminalSuccess && (
         <div className="space-y-6 text-center max-w-2xl mx-auto py-8">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-none bg-emerald-100 text-emerald-600 shadow-sm">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-none bg-emerald-100 text-emerald-600">
             <CheckCircle2 className="h-8 w-8" />
           </div>
 
@@ -387,7 +387,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Link
               href={`/account/orders/${encodeURIComponent(payment.publicCode)}`}
-              className="control inline-flex flex-1 items-center justify-center gap-2 bg-slate-900 px-5 text-xs sm:text-sm font-bold text-white shadow-sm hover:bg-slate-800 transition"
+              className="control inline-flex flex-1 items-center justify-center gap-2 bg-slate-900 px-5 text-xs sm:text-sm font-bold text-white hover:bg-slate-800 transition"
             >
               <FileText className="h-4 w-4" />
               <span>Xem đơn hàng & nhận sản phẩm</span>
@@ -407,7 +407,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
           {/* Left Column: Dedicated VietQR Action - Flat */}
           <div className="md:col-span-5 flex flex-col items-center space-y-4">
-            <div className="p-3 bg-white rounded-none border border-slate-200/80 shadow-2xs">
+            <div className="p-3 bg-white rounded-none border border-slate-200/80">
               <canvas ref={canvasRef} className="max-w-full rounded-none" aria-label="Mã VietQR" />
             </div>
 
@@ -471,7 +471,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 <button
                   type="button"
                   onClick={handleCopyAmount}
-                  className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
+                  className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   {copiedAmount ? (
                     <>
@@ -512,7 +512,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="control inline-flex items-center gap-1.5 bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 transition shadow-2xs shrink-0"
+                  className="control inline-flex items-center gap-1.5 bg-slate-900 px-3.5 text-xs font-semibold text-white hover:bg-slate-800 transition shrink-0"
                 >
                   {copiedCode ? (
                     <>

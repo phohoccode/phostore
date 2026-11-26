@@ -58,10 +58,10 @@ export function CatalogFilters({
   };
 
   return (
-    <div className="space-y-4 rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle">
+    <div className="space-y-4 rounded-none border border-slate-200/90 bg-white p-4 sm:p-5">
       {categoryError && (
         <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-none border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-none border-l-2 border-amber-500 bg-amber-50/70 px-3 py-2.5 text-xs text-amber-900"
           role="alert"
           aria-live="polite"
         >
@@ -86,7 +86,7 @@ export function CatalogFilters({
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Tìm kiếm công cụ, phần mềm, tài nguyên..."
-            className="form-field w-full border border-slate-200 bg-slate-50/70 px-3.5 pl-9 pr-[calc(var(--control-height)+0.25rem)] text-xs sm:text-sm text-slate-900 placeholder-slate-400 shadow-2xs transition"
+            className="form-field w-full border border-slate-200 bg-slate-50/70 px-3.5 pl-9 pr-[calc(var(--control-height)+0.25rem)] text-xs sm:text-sm text-slate-900 placeholder-slate-400 transition"
           />
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           {localSearch && (
@@ -110,7 +110,7 @@ export function CatalogFilters({
               onChange={(e) =>
                 onSelectAvailability((e.target.value as PublicCatalogAvailability) || undefined)
               }
-              className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs"
+              className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-semibold text-slate-700"
               aria-label="Lọc theo trạng thái còn hàng"
             >
               <option value="">Tất cả trạng thái</option>
@@ -126,7 +126,7 @@ export function CatalogFilters({
             <select
               value={selectedSort}
               onChange={(e) => onSelectSort(e.target.value as CatalogSortOption)}
-              className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-semibold text-slate-700 shadow-2xs"
+              className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-semibold text-slate-700"
               aria-label="Sắp xếp danh sách"
             >
               <option value="newest">Mới nhất</option>

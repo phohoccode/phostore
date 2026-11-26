@@ -132,7 +132,7 @@ export default function PoliciesIndexPage() {
                 <Link
                   key={policy.href}
                   href={policy.href}
-                  className="group rounded-none border border-slate-200/90 bg-white p-5 space-y-3 shadow-2xs hover:border-brand-500/50 hover:shadow-subtle transition flex flex-col justify-between"
+                  className="group rounded-none border border-slate-200/90 bg-white p-5 space-y-3 hover:border-brand-500/50 transition flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -178,7 +178,7 @@ export default function PoliciesIndexPage() {
                 href="https://t.me/phohoccode"
                 target="_blank"
                 rel="noreferrer"
-                className="control inline-flex items-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition shrink-0"
+                className="control inline-flex items-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white hover:bg-[#229ED9] transition shrink-0"
               >
                 <Send className="h-4 w-4" />
                 <span>Liên hệ Telegram @phohoccode</span>

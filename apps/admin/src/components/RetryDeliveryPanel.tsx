@@ -71,7 +71,7 @@ export function RetryDeliveryPanel(props: RetryDeliveryPanelProps) {
           type="submit"
           disabled={actionLoading !== null}
           onClick={handleRetryDeliverySubmit}
-          className="control px-4 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          className="control px-4 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           {actionLoading === 'RETRY_DELIVERY' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
           <span>Xác nhận thử giao lại</span>

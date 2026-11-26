@@ -27,7 +27,7 @@ export function VuaviaSalesApprovalDialog({
     >
       <div className="flex h-full overflow-y-auto bg-slate-900/60 p-4">
         <form
-          className="m-auto w-full max-w-lg shrink-0 space-y-4 rounded-none bg-white p-5 text-sm text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100"
+          className="m-auto w-full max-w-lg shrink-0 space-y-4 rounded-none border border-slate-200 dark:border-slate-800 bg-white p-5 text-sm text-slate-900 dark:bg-slate-900 dark:text-slate-100"
           aria-busy={busy}
           onSubmit={(event) => {
             event.preventDefault();

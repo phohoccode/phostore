@@ -28,7 +28,7 @@ export function ProductCard({ product }: ProductCardProps) {
   const hasValidImage = Boolean(thumbnailSrc && !imageError);
 
   return (
-    <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-none border border-slate-200/80 bg-white shadow-subtle transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:shadow-elevated">
+    <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-none border border-slate-200/80 bg-white transition-colors duration-200 hover:border-brand-500">
       {/* 1. Full-Bleed Studio Thumbnail (0 padding with card border, clickable) */}
       <Link
         href={productUrl}
@@ -48,7 +48,7 @@ export function ProductCard({ product }: ProductCardProps) {
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 flex items-center justify-center">
             <div className="flex flex-col items-center justify-center text-slate-400 select-none">
-              <div className="flex h-11 w-11 items-center justify-center rounded-none bg-white shadow-2xs border border-slate-200/70 text-slate-500 transition-transform duration-300 group-hover:scale-105">
+              <div className="flex h-11 w-11 items-center justify-center rounded-none bg-white border border-slate-200/70 text-slate-500 transition-transform duration-300 group-hover:scale-105">
                 <Package className="h-5 w-5 text-slate-400" strokeWidth={1.5} />
               </div>
               <span className="mt-2 text-[11px] font-medium tracking-wide text-slate-400">
@@ -132,7 +132,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
           <Link
             href={productUrl}
-            className="control-compact inline-flex items-center gap-1.5 border border-slate-200/90 bg-slate-50/80 px-3.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-brand-600 hover:text-white hover:border-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:border-brand-600 group-hover:shadow transition-all duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="control-compact inline-flex items-center gap-1.5 border border-slate-200/90 bg-slate-50/80 px-3.5 text-xs font-semibold text-slate-700 hover:bg-brand-600 hover:text-white hover:border-brand-600 group-hover:bg-brand-600 group-hover:text-white group-hover:border-brand-600 transition-all duration-200 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             aria-label={`Xem chi tiết ${product.title}`}
           >
             <span>Chi tiết</span>

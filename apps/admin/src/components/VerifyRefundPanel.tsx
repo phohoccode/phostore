@@ -58,7 +58,7 @@ export function VerifyRefundPanel(props: VerifyRefundPanelProps) {
           type="submit"
           disabled={actionLoading !== null}
           onClick={handleVerifyRefundSubmit}
-          className="control px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          className="control px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           {actionLoading === 'REFUNDED' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
           <span>Xác minh ngay</span>

@@ -181,7 +181,7 @@ export function ProductPriceDrawer({
         />
 
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-md h-[90vh] sm:h-full max-h-[90vh] sm:max-h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-none sm:rounded-none relative overflow-hidden">
+          <div className="w-full sm:w-screen sm:max-w-md h-[90vh] sm:h-full max-h-[90vh] sm:max-h-full bg-white dark:bg-slate-900 flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 rounded-none relative overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
@@ -303,8 +303,8 @@ export function ProductPriceDrawer({
                     )}
                   </div>
 
-                  {/* Multi-Supplier Info & Purchase Requirements Card */}
-                  <div className="p-3.5 rounded-none bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 shadow-xs space-y-2.5">
+                  {/* Multi-Supplier Info & Purchase Requirements Section */}
+                  <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-2.5">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                         <Layers className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
@@ -392,7 +392,7 @@ export function ProductPriceDrawer({
 
                   {/* Usage Instructions & Warranty Policy (if provided by supplier contract) */}
                   {(product.usageInstructions || product.warrantyPolicy) && (
-                    <div className="p-3.5 rounded-none bg-slate-50/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                    <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-2.5 text-xs">
                       <span className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5 text-[11px]">
                         <FileText className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
                         Chính sách & Hướng dẫn từ nguồn
@@ -402,7 +402,7 @@ export function ProductPriceDrawer({
                           <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
                             Hướng dẫn sử dụng:
                           </span>
-                          <p className="text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-800 p-2.5 rounded-none border border-slate-200 dark:border-slate-700 leading-relaxed font-sans">
+                          <p className="text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-slate-50/80 dark:bg-slate-800/50 border-l-2 border-slate-300 dark:border-slate-600 p-2.5 rounded-none leading-relaxed font-sans">
                             {product.usageInstructions}
                           </p>
                         </div>
@@ -412,7 +412,7 @@ export function ProductPriceDrawer({
                           <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block">
                             Chính sách bảo hành:
                           </span>
-                          <p className="text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-white dark:bg-slate-800 p-2.5 rounded-none border border-slate-200 dark:border-slate-700 leading-relaxed font-sans">
+                          <p className="text-[11px] text-slate-700 dark:text-slate-300 whitespace-pre-wrap bg-slate-50/80 dark:bg-slate-800/50 border-l-2 border-slate-300 dark:border-slate-600 p-2.5 rounded-none leading-relaxed font-sans">
                             {product.warrantyPolicy}
                           </p>
                         </div>
@@ -463,15 +463,15 @@ export function ProductPriceDrawer({
                     )}
                   </div>
 
-                  {/* Margin Calculation Preview Card */}
-                  <div className="space-y-3 p-4 rounded-none border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/50 shadow-xs">
+                  {/* Margin Calculation Preview Section */}
+                  <div className="space-y-3 pb-5 border-b border-slate-200/80 dark:border-slate-800">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                       <TrendingUp className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                       Dự kiến lợi nhuận
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                      <div className="p-3 rounded-none bg-slate-50/80 dark:bg-slate-800/50">
                         <span className="text-slate-400 dark:text-slate-500 text-[11px]">
                           Lợi nhuận gộp/đơn:
                         </span>
@@ -488,7 +488,7 @@ export function ProductPriceDrawer({
                         </div>
                       </div>
 
-                      <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                      <div className="p-3 rounded-none bg-slate-50/80 dark:bg-slate-800/50">
                         <span className="text-slate-400 dark:text-slate-500 text-[11px]">
                           Tỷ suất lợi nhuận:
                         </span>
@@ -507,7 +507,7 @@ export function ProductPriceDrawer({
                     </div>
 
                     {isLossMaking && (
-                      <div className="p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-[11px] text-rose-800 dark:text-rose-300 flex items-center gap-2">
+                      <div className="px-3 py-2.5 rounded-none bg-rose-50/80 dark:bg-rose-950/40 border-l-2 border-rose-500 text-[11px] text-rose-800 dark:text-rose-300 flex items-center gap-2">
                         <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
                         <span>
                           Cảnh báo bán lỗ: Giá bán mới thấp hơn hoặc bằng giá vốn (
@@ -543,8 +543,8 @@ export function ProductPriceDrawer({
                     </div>
                   </div>
 
-                  {/* Website Product Image Section (Card-Based Admin UI) */}
-                  <div className="space-y-3 p-4 rounded-none border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-800/50 shadow-xs">
+                  {/* Website Product Image Section (Flat UI) */}
+                  <div className="space-y-3 pt-2 border-t border-slate-200/80 dark:border-slate-800">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                         <ImageIcon className="w-4 h-4 text-brand-600 dark:text-brand-400" />
@@ -558,7 +558,7 @@ export function ProductPriceDrawer({
 
                     {/* Feedback banners */}
                     {imageError && (
-                      <div className="p-2.5 rounded-none bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-[11px] text-rose-700 dark:text-rose-400 flex items-center justify-between animate-fade-in">
+                      <div className="px-3 py-2.5 rounded-none bg-rose-50/80 dark:bg-rose-950/40 border-l-2 border-rose-500 text-[11px] text-rose-700 dark:text-rose-400 flex items-center justify-between animate-fade-in">
                         <div className="flex items-center gap-1.5">
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
                           <span>{imageError}</span>
@@ -575,7 +575,7 @@ export function ProductPriceDrawer({
                     )}
 
                     {imageSuccess && (
-                      <div className="p-2.5 rounded-none bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center justify-between animate-fade-in">
+                      <div className="px-3 py-2.5 rounded-none bg-emerald-50/80 dark:bg-emerald-950/40 border-l-2 border-emerald-500 text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center justify-between animate-fade-in">
                         <div className="flex items-center gap-1.5">
                           <CheckCircle className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           <span>{imageSuccess}</span>
@@ -703,7 +703,7 @@ export function ProductPriceDrawer({
                         }`}
                       >
                         <div className="flex flex-col items-center justify-center space-y-1.5">
-                          <div className="w-9 h-9 rounded-none bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500 shadow-xs">
+                          <div className="w-9 h-9 rounded-none bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500">
                             <UploadCloud className="w-5 h-5 text-brand-600 dark:text-brand-400" />
                           </div>
                           <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -819,7 +819,7 @@ export function ProductPriceDrawer({
                       onClick={() => setStatus(status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE')}
                       className={`control px-3 text-xs font-semibold transition-colors justify-center ${
                         status === 'ACTIVE'
-                          ? 'bg-emerald-600 text-white shadow-xs'
+                          ? 'bg-emerald-600 text-white'
                           : 'bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
                     >
@@ -862,7 +862,7 @@ export function ProductPriceDrawer({
                       isSaving ||
                       (status === 'ACTIVE' && (!isValidNumber || currentNumericPrice <= 0))
                     }
-                    className="control flex-1 px-4 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-2"
+                    className="control flex-1 px-4 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-2"
                   >
                     {isSaving ? (
                       <>
@@ -880,7 +880,7 @@ export function ProductPriceDrawer({
             {/* Confirm Discard Modal Overlay */}
             {showDiscardConfirm && (
               <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-dialog-backdrop">
-                <div className="bg-white dark:bg-slate-900 rounded-none p-5 border border-slate-200 dark:border-slate-800 shadow-xl max-w-sm w-full space-y-3 animate-dialog-modal">
+                <div className="bg-white dark:bg-slate-900 rounded-none p-5 border border-slate-200 dark:border-slate-800 max-w-sm w-full space-y-3 animate-dialog-modal">
                   <div className="w-10 h-10 rounded-none bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-200 dark:border-amber-800/60">
                     <AlertTriangle className="w-5 h-5" />
                   </div>
@@ -907,7 +907,7 @@ export function ProductPriceDrawer({
                         setShowDiscardConfirm(false);
                         onClose();
                       }}
-                      className="control flex-1 px-3 bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white shadow-xs transition-colors justify-center"
+                      className="control flex-1 px-3 bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white transition-colors justify-center"
                     >
                       Hủy thay đổi
                     </button>

@@ -202,7 +202,7 @@ export const sharedMarkdownComponents: Components = {
 
   pre({ children, ...props }) {
     return (
-      <div className="my-3 w-full overflow-x-auto rounded-none bg-slate-900 border border-slate-800 text-slate-100 shadow-2xs">
+      <div className="my-3 w-full overflow-x-auto rounded-none bg-slate-900 border border-slate-800 text-slate-100">
         <pre className="p-3.5 text-xs sm:text-sm font-mono leading-relaxed overflow-x-auto" {...props}>
           {children}
         </pre>

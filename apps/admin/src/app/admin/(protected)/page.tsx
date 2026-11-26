@@ -324,7 +324,7 @@ export default function DashboardOverviewPage() {
                   <div
                     role="dialog"
                     aria-label="Chi tiết trạng thái vận hành"
-                    className="absolute left-0 top-full mt-2 w-72 rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-elevated p-3 z-30 space-y-2.5 text-xs font-normal text-slate-700 dark:text-slate-200"
+                    className="absolute left-0 top-full mt-2 w-72 rounded-none bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 z-30 space-y-2.5 text-xs font-normal text-slate-700 dark:text-slate-200"
                   >
                     <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
                       <span className="font-semibold text-slate-900 dark:text-slate-100">
@@ -404,7 +404,7 @@ export default function DashboardOverviewPage() {
             <div className="flex items-center gap-2">
               <Link
                 href="/admin/settings"
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                 title="Cài đặt vận hành hệ thống"
               >
                 <Settings className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
@@ -417,7 +417,7 @@ export default function DashboardOverviewPage() {
                   void refreshBadges({ force: true });
                 }}
                 disabled={isRefreshing}
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -656,9 +656,7 @@ export default function DashboardOverviewPage() {
               ) : ordersLoading && recentOrders.length === 0 ? (
                 <OrdersTableSkeleton rows={5} showPagination={false} />
               ) : recentOrders.length === 0 ? (
-                <div className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-8 shadow-none">
-                  <EmptyState title="Chưa có đơn hàng." />
-                </div>
+                <EmptyState title="Chưa có đơn hàng." />
               ) : (
                 <OrdersTable
                   orders={recentOrders}

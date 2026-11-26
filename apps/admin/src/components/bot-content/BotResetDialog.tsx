@@ -46,7 +46,7 @@ export function BotResetDialog({
     <Portal>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
         <div
-          className="relative w-full max-w-md bg-white rounded-none shadow-xl border border-slate-200 overflow-hidden animate-scale-up dark:bg-slate-900 dark:border-slate-800"
+          className="relative w-full max-w-md bg-white rounded-none border border-slate-200 overflow-hidden animate-scale-up dark:bg-slate-900 dark:border-slate-800"
           role="dialog"
           aria-modal="true"
           aria-labelledby="reset-dialog-title"
@@ -75,7 +75,7 @@ export function BotResetDialog({
 
           {/* Content */}
           <div className="p-5 space-y-4">
-            <div className="p-3.5 rounded-none bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900 flex items-start gap-2.5 dark:bg-amber-950/40 dark:border-amber-900/60 dark:text-amber-200">
+            <div className="p-3.5 rounded-none bg-amber-50/70 border-l-2 border-amber-500 text-xs text-amber-900 flex items-start gap-2.5 dark:bg-amber-950/40 dark:text-amber-200">
               <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <p className="font-semibold">
@@ -92,7 +92,7 @@ export function BotResetDialog({
             {!isAll && defaultValue && (
               <div className="space-y-1">
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Giá trị mặc định sẽ khôi phục:</span>
-                <div className="p-3 rounded-none bg-slate-50 border border-slate-200 text-xs text-slate-600 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300 max-h-32 overflow-y-auto whitespace-pre-wrap font-sans">
+                <div className="p-3 rounded-none bg-slate-50/80 border-l-2 border-slate-300 dark:border-slate-600 text-xs text-slate-600 dark:bg-slate-800/60 dark:text-slate-300 max-h-32 overflow-y-auto whitespace-pre-wrap font-sans">
                   {defaultValue}
                 </div>
               </div>
@@ -114,7 +114,7 @@ export function BotResetDialog({
               type="button"
               onClick={onConfirm}
               disabled={isResetting}
-              className="control inline-flex items-center gap-1.5 px-4 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold transition-all shadow-xs disabled:opacity-50"
+              className="control inline-flex items-center gap-1.5 px-4 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold transition-all disabled:opacity-50"
             >
               {isResetting ? (
                 <>

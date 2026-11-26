@@ -72,7 +72,7 @@ export function RevenueTimeline({
               aria-label="Kênh doanh thu"
               value={channel}
               onChange={(event) => setChannel(event.target.value as typeof channel)}
-              className="form-field-compact border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium shadow-xs cursor-pointer"
+              className="form-field-compact border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium cursor-pointer"
             >
               <option value="ALL">Tất cả kênh</option>
               <option value="TELEGRAM_QR">Telegram QR</option>
@@ -84,7 +84,7 @@ export function RevenueTimeline({
               aria-label="Khoảng thời gian doanh thu"
               value={range}
               onChange={(event) => setRange(event.target.value as OverviewTimelineRange)}
-              className="form-field-compact border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium shadow-xs cursor-pointer"
+              className="form-field-compact border border-slate-200 dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium cursor-pointer"
             >
               <option value="today">Hôm nay</option>
               <option value="last7days">7 ngày qua</option>
@@ -95,7 +95,7 @@ export function RevenueTimeline({
 
         {/* Compact Financial Stats Strip */}
         {(totalRevenue !== undefined || totalCost !== undefined || totalProfit !== undefined) && (
-          <div className="grid grid-cols-3 gap-2 p-2.5 rounded-none bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-xs">
+          <div className="grid grid-cols-3 gap-2 py-2.5 border-y border-slate-100 dark:border-slate-800 text-xs">
             <div className="min-w-0">
               <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
                 Tổng thu khách

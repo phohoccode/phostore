@@ -121,7 +121,7 @@ export function CustomerWalletTopupsTab({
               value={statusFilter}
               onChange={(e) => onStatusFilterChange(e.target.value)}
               aria-label="Lọc theo trạng thái yêu cầu nạp"
-              className="form-field w-full appearance-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 pr-8 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs"
+              className="form-field w-full appearance-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3.5 pr-8 text-xs font-semibold text-slate-700 dark:text-slate-200"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option value="PAID_CREDITED">Đã nạp thành công</option>
@@ -140,7 +140,7 @@ export function CustomerWalletTopupsTab({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Tìm mã đơn hoặc khách hàng..."
-              className="form-field w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 pl-8 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 shadow-2xs"
+              className="form-field w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 pl-8 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400"
             />
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           </div>
@@ -170,7 +170,7 @@ export function CustomerWalletTopupsTab({
 
       {/* Loading Skeleton */}
       {isLoading && topups.length === 0 && !error && (
-        <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs divide-y divide-slate-100 dark:divide-slate-800 animate-pulse">
+        <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 animate-pulse">
           <div className="h-11 bg-slate-50 dark:bg-slate-800/50" />
           {[1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="flex items-center justify-between p-4 gap-4">
@@ -200,7 +200,7 @@ export function CustomerWalletTopupsTab({
 
       {/* Data Table */}
       {!error && filteredTopups.length > 0 && (
-        <div className="rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden shadow-2xs">
+        <div className="rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">

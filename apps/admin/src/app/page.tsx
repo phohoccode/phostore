@@ -85,7 +85,7 @@ export default async function CustomerHomePage() {
             <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
               <Link
                 href="/products"
-                className="control-large inline-flex items-center justify-center gap-2 bg-brand-500 px-6 text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition"
+                className="control-large inline-flex items-center justify-center gap-2 bg-brand-500 px-6 text-sm font-semibold text-white hover:bg-brand-600 transition"
               >
                 <ShoppingBag className="h-4 w-4" />
                 <span>Khám phá sản phẩm</span>
@@ -94,7 +94,7 @@ export default async function CustomerHomePage() {
 
               <Link
                 href="/account/orders"
-                className="control-large inline-flex items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                className="control-large inline-flex items-center justify-center gap-2 border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
                 <span>Tra cứu đơn hàng</span>
               </Link>
@@ -150,7 +150,7 @@ export default async function CustomerHomePage() {
 
               <Link
                 href="/products"
-                className="control inline-flex shrink-0 items-center gap-1 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                className="control inline-flex shrink-0 items-center gap-1 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
                 <span>Xem tất cả ({products.length})</span>
                 <ArrowRight className="h-3 w-3 text-slate-400" />
@@ -159,7 +159,7 @@ export default async function CustomerHomePage() {
 
             {/* Products List */}
             {products.length === 0 ? (
-              <div className="rounded-none border border-slate-200/90 bg-white p-12 text-center shadow-card">
+              <div className="rounded-none border border-slate-200/90 bg-white p-12 text-center">
                 <Package className="mx-auto h-12 w-12 text-slate-300" />
                 <h3 className="mt-3 text-base font-bold text-slate-800">
                   Danh mục sản phẩm đang được cập nhật

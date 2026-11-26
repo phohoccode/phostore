@@ -116,7 +116,7 @@ export function FulfillmentDetailDrawer({
       />
 
       <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-        <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-none sm:rounded-none relative overflow-hidden">
+        <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 rounded-none relative overflow-hidden">
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
             <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-none mx-auto mb-2.5 sm:hidden shrink-0" />
@@ -194,7 +194,7 @@ export function FulfillmentDetailDrawer({
                 )}
 
                 {isPolicyBlocked && (
-                  <div className="p-4 rounded-none bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 ring-1 ring-amber-200 dark:ring-amber-900/40 space-y-2">
+                  <div className="p-4 rounded-none bg-amber-50/90 dark:bg-amber-950/40 border-l-2 border-amber-500 space-y-2">
                     <div className="flex items-center gap-2 text-amber-950 dark:text-amber-200 font-bold text-xs">
                       <AlertOctagon className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
                       <span>Cảnh báo tuân thủ: Bán hàng số trong Telegram Bot</span>
@@ -209,10 +209,10 @@ export function FulfillmentDetailDrawer({
                 {/* Decision Guidance Box */}
                 {showGuidance && decisionMeta && (
                   <div
-                    className={`p-4 rounded-none border ring-1 space-y-2.5 ${
+                    className={`p-4 rounded-none border-l-2 space-y-2.5 ${
                       decisionMeta.warningLevel === 'danger'
-                        ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 ring-rose-200 dark:ring-rose-900/40'
-                        : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 ring-amber-200 dark:ring-amber-900/40'
+                        ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-500'
+                        : 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-500'
                     }`}
                   >
                     <div className="flex items-center gap-2 font-bold text-xs">
@@ -245,8 +245,8 @@ export function FulfillmentDetailDrawer({
                   </div>
                 )}
 
-                {/* Primary Order & Fulfillment Card */}
-                <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+                {/* Primary Order & Fulfillment Section */}
+                <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                       <Package className="w-4 h-4 text-brand-600 dark:text-brand-400" />
@@ -370,7 +370,7 @@ export function FulfillmentDetailDrawer({
                   </div>
 
                   {fulfillment.safeReasonCode && (
-                    <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+                    <div className="px-3 py-2.5 rounded-none bg-slate-50/80 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-600 text-xs space-y-1">
                       <p className="text-[11px] text-slate-700 dark:text-slate-300 font-medium">
                         {fulfillment.safeReasonMessage ||
                           domainReasonLabel(fulfillment.safeReasonCode)}
@@ -379,7 +379,7 @@ export function FulfillmentDetailDrawer({
                   )}
 
                   {fulfillment.recoveryNotification && (
-                    <div className="p-3 rounded-none bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-[11px] text-blue-900 dark:text-blue-200 flex items-start gap-2">
+                    <div className="px-3 py-2.5 rounded-none bg-blue-50/70 dark:bg-blue-950/40 border-l-2 border-blue-500 text-[11px] text-blue-900 dark:text-blue-200 flex items-start gap-2">
                       <Bell className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                       <div>
                         <span className="font-semibold">Thông báo khôi phục cho khách:</span>{' '}
@@ -396,7 +396,7 @@ export function FulfillmentDetailDrawer({
                 </div>
 
                 {/* Security & Privacy Invariant Banner */}
-                <div className="p-4 rounded-none border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 space-y-2">
+                <div className="p-3.5 rounded-none border-l-2 border-brand-500 bg-slate-50/80 dark:bg-slate-800/40 space-y-1.5">
                   <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200 font-bold text-xs">
                     <Lock className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" />
                     <span>Nội dung giao hàng được bảo vệ</span>
@@ -521,7 +521,7 @@ export function FulfillmentDetailDrawer({
                 <Link
                   href={`/admin/products?search=${encodeURIComponent(fulfillment.productTitle)}`}
                   onClick={onClose}
-                  className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+                  className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold inline-flex items-center gap-1.5 transition-colors"
                 >
                   <Package className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                   <span>Kiểm tra tồn kho</span>
@@ -532,7 +532,7 @@ export function FulfillmentDetailDrawer({
                     type="button"
                     disabled={actionLoading !== null}
                     onClick={() => setConfirmAction('retry-delivery')}
-                    className="control px-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                    className="control px-3 bg-brand-600 hover:bg-brand-700 text-white font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                   >
                     <RefreshCw
                       className={`w-3.5 h-3.5 ${actionLoading === 'retry-delivery' ? 'animate-spin' : ''}`}
@@ -546,7 +546,7 @@ export function FulfillmentDetailDrawer({
                     type="button"
                     disabled={actionLoading !== null}
                     onClick={() => setConfirmAction('manual-review')}
-                    className="control px-3 border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-300 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                    className="control px-3 border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-900 dark:text-amber-300 font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                   >
                     <ShieldAlert
                       className={`w-3.5 h-3.5 text-amber-700 dark:text-amber-400 ${actionLoading === 'manual-review' ? 'animate-spin' : ''}`}

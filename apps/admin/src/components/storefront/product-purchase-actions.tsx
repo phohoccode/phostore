@@ -231,7 +231,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
             href={telegramInquiryUrl}
             target="_blank"
             rel="noreferrer"
-            className="control inline-flex items-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            className="control inline-flex items-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
           >
             <Send className="h-3.5 w-3.5" />
             <span>Liên hệ qua Telegram @phohoccode</span>
@@ -258,7 +258,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
         {/* Row 1 on mobile: Stepper + Add to Cart */}
         <div className="flex items-center gap-2.5 sm:contents">
           {/* Quantity Stepper */}
-          <div className="flex shrink-0 items-center rounded-[var(--control-radius)] bg-white ring-1 ring-inset ring-slate-200 shadow-2xs">
+          <div className="flex shrink-0 items-center rounded-[var(--control-radius)] bg-white border border-slate-200">
             <button
               type="button"
               onClick={handleDecrement}
@@ -294,7 +294,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
             onClick={handleAddToCart}
             disabled={isUnknown || isSubmitting || isAdding}
             title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
-            className="control flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 border border-slate-200/90 bg-white px-2.5 sm:px-5 text-xs sm:text-sm font-semibold text-slate-800 shadow-2xs hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="control flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 border border-slate-200/90 bg-white px-2.5 sm:px-5 text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-50 hover:border-slate-300 disabled:opacity-40 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
           >
             <ShoppingCart className="h-4 w-4 text-slate-600 shrink-0" />
             <span className="whitespace-nowrap">Thêm vào giỏ</span>
@@ -308,7 +308,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           disabled={isUnknown || isSubmitting}
           aria-busy={isSubmitting}
           title={isUnknown ? 'Sản phẩm cần liên hệ kỹ thuật trước khi đặt mua' : undefined}
-          className="control w-full sm:flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 px-6 text-sm font-bold text-white shadow-sm hover:bg-brand-700 active:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+          className="control w-full sm:flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 px-6 text-sm font-bold text-white hover:bg-brand-700 active:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
         >
           <ShoppingCart className="h-4 w-4 shrink-0 fill-current" />
           <span>{isSubmitting ? 'Đang kiểm tra khả năng cung cấp...' : 'Mua ngay'}</span>

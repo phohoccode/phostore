@@ -169,8 +169,8 @@ export function PolicyLayout({
                 </div>
               )}
 
-              {/* Policy Body */}
-              <div className="rounded-none border border-slate-200/90 bg-white p-6 sm:p-8 space-y-8">
+              {/* Policy Body - Flat UI */}
+              <div className="pt-2 space-y-8">
                 {children}
               </div>
             </article>
@@ -248,7 +248,7 @@ export function PolicyLayout({
                     href="https://t.me/phohoccode"
                     target="_blank"
                     rel="noreferrer"
-                    className="control inline-flex w-full items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition"
+                    className="control inline-flex w-full items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white hover:bg-[#229ED9] transition"
                   >
                     <Send className="h-3.5 w-3.5" />
                     <span>Nhắn tin Telegram @phohoccode</span>

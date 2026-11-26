@@ -236,7 +236,7 @@ export default function AnnouncementsAdminPage() {
                 type="button"
                 onClick={() => void fetchAnnouncements()}
                 disabled={isLoading || isFetching}
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
@@ -250,7 +250,7 @@ export default function AnnouncementsAdminPage() {
                   setEditingItem(null);
                   setDrawerOpen(true);
                 }}
-                className="control inline-flex items-center gap-1.5 px-3.5 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors"
+                className="control inline-flex items-center gap-1.5 px-3.5 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tạo thông báo mới</span>
@@ -604,7 +604,7 @@ export default function AnnouncementsAdminPage() {
                     </div>
 
                     {/* Schedule & Priority Metadata */}
-                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50/70 dark:bg-slate-800/40 p-2.5 rounded-none border border-slate-100 dark:border-slate-800/80">
+                    <div className="grid grid-cols-2 gap-2 text-[11px] border-y border-slate-100 dark:border-slate-800/80 py-2.5">
                       <div>
                         <span className="text-[10px] text-slate-400 dark:text-slate-500 block uppercase font-medium">
                           Lịch hiển thị

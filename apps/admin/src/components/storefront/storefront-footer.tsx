@@ -33,7 +33,7 @@ export function StorefrontFooter() {
                 width={36}
                 height={36}
                 priority
-                className="h-9 w-9 rounded-none shadow-sm shadow-brand-500/20 object-contain"
+                className="h-9 w-9 rounded-none object-contain"
               />
               <div>
                 <span className="text-base font-bold tracking-tight text-slate-900 block leading-tight">
@@ -60,7 +60,7 @@ export function StorefrontFooter() {
                   href={legalConfig.telegramSupportUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="control inline-flex items-center gap-2 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  className="control inline-flex items-center gap-2 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
                   <Send className="h-3.5 w-3.5" />
                   <span>Hỗ trợ Telegram {legalConfig.telegramSupportUsername}</span>

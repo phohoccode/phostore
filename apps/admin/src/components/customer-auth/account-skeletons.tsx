@@ -53,7 +53,7 @@ export function AccountOverviewSkeleton() {
           <div className="flex items-center gap-2">
             <Link
               href="/account/settings"
-              className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+              className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <span>Xem thông tin tài khoản</span>
             </Link>
@@ -104,7 +104,7 @@ export function AccountOverviewSkeleton() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle"
+              className="rounded-none border border-slate-200/90 bg-white p-4"
             >
               <div className="flex items-center justify-between text-slate-400">
                 <div className="h-3.5 w-20 rounded-none bg-slate-200 animate-pulse" />
@@ -173,7 +173,7 @@ export function AccountOverviewSkeleton() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Link
             href="/account/orders"
-            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 hover:border-brand-400 transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -188,7 +188,7 @@ export function AccountOverviewSkeleton() {
 
           <Link
             href="/account/settings"
-            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 hover:border-emerald-400 transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-emerald-600 transition-colors">
@@ -203,7 +203,7 @@ export function AccountOverviewSkeleton() {
 
           <Link
             href="/account/connections"
-            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 hover:border-[#2AABEE] transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">
@@ -218,7 +218,7 @@ export function AccountOverviewSkeleton() {
 
           <Link
             href="/account/security"
-            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 hover:border-brand-400 transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -246,7 +246,7 @@ export function OrdersListSkeleton() {
       {/* 1. Flat Filters Bar */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-1 rounded-none bg-slate-100 p-1">
-          <span className="rounded-none bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 shadow-2xs whitespace-nowrap">
+          <span className="rounded-none bg-white px-3 py-1.5 text-xs font-semibold text-slate-900 whitespace-nowrap">
             Tất cả kênh
           </span>
           <span className="rounded-none px-3 py-1.5 text-xs font-semibold text-slate-600 whitespace-nowrap">
@@ -259,7 +259,7 @@ export function OrdersListSkeleton() {
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative min-w-[170px]">
-            <div className="flex items-center justify-between rounded-none border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs">
+            <div className="flex items-center justify-between rounded-none border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700">
               <span>Tất cả trạng thái</span>
               <Filter className="h-3.5 w-3.5 text-slate-400" />
             </div>
@@ -271,7 +271,7 @@ export function OrdersListSkeleton() {
               type="text"
               readOnly
               placeholder="Tìm mã đơn hoặc sản phẩm..."
-              className="form-field w-full border border-slate-200 bg-slate-50/50 px-3 pl-8 text-xs text-slate-400 placeholder:text-slate-400 cursor-not-allowed shadow-2xs"
+              className="form-field w-full border border-slate-200 bg-slate-50/50 px-3 pl-8 text-xs text-slate-400 placeholder:text-slate-400 cursor-not-allowed"
             />
           </div>
         </div>
@@ -496,7 +496,7 @@ export function AccountSettingsSkeleton() {
               </span>
               <div className="h-5 w-36 rounded-none bg-slate-200 animate-pulse font-mono mt-1" />
             </div>
-            <div className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-none border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-400 shadow-2xs">
+            <div className="inline-flex items-center gap-1.5 self-start sm:self-center rounded-none border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-400">
               <Copy className="h-3.5 w-3.5" />
               <span>Sao chép ID</span>
             </div>
@@ -540,7 +540,7 @@ export function AccountSettingsSkeleton() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Link
             href="/account/security"
-            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 hover:border-brand-400 transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -555,7 +555,7 @@ export function AccountSettingsSkeleton() {
 
           <Link
             href="/account/connections"
-            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4.5 sm:p-5 hover:border-[#2AABEE] transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">

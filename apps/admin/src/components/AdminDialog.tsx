@@ -100,7 +100,7 @@ export function AdminDialog({
           role="dialog"
           aria-modal="true"
           aria-label={accessibleLabel}
-          className={`relative z-10 w-full ${SIZE_CLASSES[size]} rounded-none sm:rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-dialog-modal flex flex-col max-h-[92vh] ${className}`}
+          className={`relative z-10 w-full ${SIZE_CLASSES[size]} rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden animate-dialog-modal flex flex-col max-h-[92vh] ${className}`}
         >
           {/* Header if title or close button provided */}
           {(title || showCloseButton) && (
@@ -177,25 +177,25 @@ const INTENT_CONFIG: Record<
     iconBg: 'bg-rose-50 dark:bg-rose-950/40',
     iconColor: 'text-rose-600 dark:text-rose-400',
     defaultIcon: Archive,
-    buttonClass: 'bg-rose-600 hover:bg-rose-700 text-white shadow-xs focus-visible:ring-rose-500',
+    buttonClass: 'bg-rose-600 hover:bg-rose-700 text-white focus-visible:ring-rose-500',
   },
   brand: {
     iconBg: 'bg-brand-50 dark:bg-brand-950/40',
     iconColor: 'text-brand-600 dark:text-brand-400',
     defaultIcon: Send,
-    buttonClass: 'bg-brand-500 hover:bg-brand-600 text-white shadow-xs focus-visible:ring-brand-500',
+    buttonClass: 'bg-brand-500 hover:bg-brand-600 text-white focus-visible:ring-brand-500',
   },
   warning: {
     iconBg: 'bg-amber-50 dark:bg-amber-950/40',
     iconColor: 'text-amber-600 dark:text-amber-400',
     defaultIcon: AlertTriangle,
-    buttonClass: 'bg-amber-600 hover:bg-amber-700 text-white shadow-xs focus-visible:ring-amber-500',
+    buttonClass: 'bg-amber-600 hover:bg-amber-700 text-white focus-visible:ring-amber-500',
   },
   info: {
     iconBg: 'bg-sky-50 dark:bg-sky-950/40',
     iconColor: 'text-sky-600 dark:text-sky-400',
     defaultIcon: Info,
-    buttonClass: 'bg-sky-600 hover:bg-sky-700 text-white shadow-xs focus-visible:ring-sky-500',
+    buttonClass: 'bg-sky-600 hover:bg-sky-700 text-white focus-visible:ring-sky-500',
   },
 };
 
@@ -232,7 +232,7 @@ export function AdminConfirmDialog({
     >
       <div className="flex items-start gap-3.5">
         <div
-          className={`w-11 h-11 rounded-none ${config.iconBg} ${config.iconColor} flex items-center justify-center shrink-0 shadow-2xs`}
+          className={`w-11 h-11 rounded-none ${config.iconBg} ${config.iconColor} flex items-center justify-center shrink-0`}
         >
           {icon || <DefaultIconComponent className="w-5 h-5" />}
         </div>

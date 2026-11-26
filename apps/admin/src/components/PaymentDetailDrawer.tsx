@@ -87,7 +87,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
       />
 
       <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-        <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-none sm:rounded-none relative overflow-hidden">
+        <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 rounded-none relative overflow-hidden">
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
             <div className="w-10 h-1 bg-slate-300 dark:bg-slate-700 rounded-none mx-auto mb-2.5 sm:hidden shrink-0" />
@@ -156,7 +156,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
 
                 {/* Reconciliation / Failure Alert Banner */}
                 {showReviewAlert && reconMeta && (
-                  <div className="rounded-none p-4 bg-rose-50/80 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 ring-1 ring-rose-200 dark:ring-rose-900/40 space-y-3">
+                  <div className="rounded-none p-4 bg-rose-50/80 dark:bg-rose-950/40 border-l-2 border-rose-500 space-y-3">
                     <div className="flex items-center gap-2 text-rose-950 dark:text-rose-200 font-bold text-sm">
                       <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
                       <span>
@@ -167,7 +167,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                     </div>
                     <p className="text-xs text-rose-900 dark:text-rose-300 leading-relaxed">{reconMeta.description}</p>
 
-                    <div className="p-3 rounded-none bg-white/90 dark:bg-slate-800/90 border border-rose-200 dark:border-rose-800/60 text-xs text-slate-800 dark:text-slate-200 space-y-2">
+                    <div className="pt-2.5 border-t border-rose-200/70 dark:border-rose-800/60 text-xs text-slate-800 dark:text-slate-200 space-y-1.5">
                       <div className="flex items-center gap-1.5 font-semibold text-rose-900 dark:text-rose-300">
                         <Info className="w-4 h-4 text-rose-600 dark:text-rose-400" />
                         Lưu ý khi xử lý thanh toán
@@ -179,16 +179,16 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                       </p>
 
                       {reconMeta.actionGuidance && (
-                        <div className="border-t border-rose-100 dark:border-rose-800/60 pt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400">
                           <strong>Hướng dẫn xử lý:</strong> {reconMeta.actionGuidance}
-                        </div>
+                        </p>
                       )}
                     </div>
                   </div>
                 )}
 
                 {isPending && (
-                  <div className="rounded-none p-3.5 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                  <div className="rounded-none p-3.5 bg-amber-50/80 dark:bg-amber-950/40 border-l-2 border-amber-500 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
                     <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">
@@ -207,8 +207,8 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                   </div>
                 )}
 
-                {/* Transaction Overview Card */}
-                <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+                {/* Transaction Overview Section */}
+                <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                       <CreditCard className="w-4 h-4 text-brand-600 dark:text-brand-400" />
@@ -330,14 +330,14 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                 </div>
 
                 {/* Security Verification & Integrity Indicators */}
-                <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
+                <div className="space-y-3">
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     Xác minh webhook & ghi nhận giao dịch
                   </h4>
 
-                  <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between p-2.5 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
+                  <div className="divide-y divide-slate-200/80 dark:divide-slate-800 border-y border-slate-200/80 dark:border-slate-800 text-xs">
+                    <div className="flex items-center justify-between py-2.5">
                       <div className="flex items-center gap-2">
                         <FileCheck2
                           className={`w-4 h-4 ${
@@ -377,7 +377,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                       </StatusBadge>
                     </div>
 
-                    <div className="flex items-center justify-between p-2.5 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
+                    <div className="flex items-center justify-between py-2.5">
                       <div className="flex items-center gap-2">
                         <Database className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                         <div>

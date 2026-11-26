@@ -112,7 +112,7 @@ export function AnnouncementDetailDrawer({
 
         {/* Slide-over surface (bottom sheet on mobile, slide from right on tablet/desktop) */}
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-lg lg:max-w-xl max-h-[92vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl flex flex-col border-t border-slate-200 dark:border-slate-800 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-800 rounded-none sm:rounded-none relative overflow-hidden">
+          <div className="w-full sm:w-screen sm:max-w-lg lg:max-w-xl max-h-[92vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 flex flex-col border-t border-slate-200 dark:border-slate-800 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-800 rounded-none sm:rounded-none relative overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
@@ -167,7 +167,7 @@ export function AnnouncementDetailDrawer({
                   prefetch={false}
                   target={announcement.ctaUrl.startsWith('http') ? '_blank' : undefined}
                   rel={announcement.ctaUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
-                  className="control inline-flex items-center justify-center gap-2 px-4 bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs sm:text-sm transition-all shadow-2xs"
+                  className="control inline-flex items-center justify-center gap-2 px-4 bg-brand-500 hover:bg-brand-600 text-white font-semibold text-xs sm:text-sm transition-all"
                 >
                   <span>{announcement.ctaLabel}</span>
                   <ArrowRight className="w-4 h-4" />

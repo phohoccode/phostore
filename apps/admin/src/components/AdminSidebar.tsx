@@ -151,7 +151,7 @@ export function AdminSidebar({
       {/* Sidebar container */}
       <aside
         className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 flex flex-col transition-transform duration-280 ease-[cubic-bezier(0.16,1,0.3,1)] lg:translate-x-0 ${
-          isOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+          isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
@@ -168,7 +168,7 @@ export function AdminSidebar({
               width={36}
               height={36}
               priority
-              className="h-9 w-9 rounded-none shadow-sm shadow-brand-500/20 object-contain"
+              className="h-9 w-9 rounded-none object-contain"
             />
             <div>
               <div className="flex items-center gap-1.5">
@@ -208,7 +208,7 @@ export function AdminSidebar({
                 aria-current={item.active ? 'page' : undefined}
                 className={`control flex items-center justify-between px-3 text-xs font-medium transition-colors ${
                   item.active
-                    ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-900 dark:text-brand-200 font-semibold border border-brand-200/60 dark:border-brand-800/60 shadow-xs'
+                    ? 'bg-brand-50 dark:bg-brand-950/50 text-brand-900 dark:text-brand-200 font-semibold border border-brand-200/60 dark:border-brand-800/60'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60 border border-transparent hover:border-slate-200 dark:hover:border-slate-700'
                 }`}
               >

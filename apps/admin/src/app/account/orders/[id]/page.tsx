@@ -198,14 +198,14 @@ export default function OrderDetailPage() {
                 hasLoadedRef.current = false;
                 void loadData();
               }}
-              className="control inline-flex items-center gap-1.5 bg-slate-900 px-4 text-xs font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+              className="control inline-flex items-center gap-1.5 bg-slate-900 px-4 text-xs font-semibold text-white hover:bg-slate-800 transition"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Thử lại</span>
             </button>
             <Link
               href="/account/orders"
-              className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+              className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Về danh sách đơn hàng</span>
@@ -346,7 +346,7 @@ export default function OrderDetailPage() {
               </span>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold border border-brand-200/80 shadow-2xs">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-600 font-bold border border-brand-200/80">
                     <Package className="h-6 w-6" />
                   </div>
                   <div className="min-w-0">
@@ -482,7 +482,7 @@ export default function OrderDetailPage() {
                 <div className="border-l-2 border-emerald-500 bg-emerald-50/30 pl-4 py-4 pr-2 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div className="flex items-start gap-3.5">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-emerald-600 text-white shadow-sm">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-none bg-emerald-600 text-white">
                         <Download className="h-5 w-5" />
                       </div>
                       <div>
@@ -498,7 +498,7 @@ export default function OrderDetailPage() {
                       type="button"
                       onClick={handleDownload}
                       disabled={isDownloading}
-                      className="control inline-flex shrink-0 items-center justify-center gap-2 bg-emerald-600 px-5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50 transition"
+                      className="control inline-flex shrink-0 items-center justify-center gap-2 bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition"
                     >
                       {isDownloading ? (
                         <>
@@ -515,9 +515,9 @@ export default function OrderDetailPage() {
                   </div>
 
                   {downloadError && (
-                    <div className="border-l-2 border-rose-400 bg-rose-50/60 p-2.5 text-xs text-rose-700 font-medium">
+                    <p role="alert" className="text-xs text-rose-700 font-medium pt-1">
                       {downloadError}
-                    </div>
+                    </p>
                   )}
 
                   <div className="pt-2 border-t border-emerald-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-emerald-800">
@@ -555,7 +555,7 @@ export default function OrderDetailPage() {
                       type="button"
                       onClick={() => void loadData({ isManual: true })}
                       disabled={isRefreshing}
-                      className="control inline-flex shrink-0 items-center justify-center gap-1.5 border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-900 shadow-2xs hover:bg-amber-100/50 transition self-start sm:self-auto disabled:opacity-50"
+                      className="control inline-flex shrink-0 items-center justify-center gap-1.5 border border-amber-300 bg-white px-3.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/50 transition self-start sm:self-auto disabled:opacity-50"
                     >
                       <RotateCcw className={`h-3 w-3 ${isRefreshing ? 'animate-spin' : ''}`} />
                       <span>{isRefreshing ? 'Đang tải...' : 'Làm mới'}</span>
@@ -580,7 +580,7 @@ export default function OrderDetailPage() {
                       href={supportTelegramUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="control inline-flex shrink-0 items-center justify-center gap-1.5 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition self-start sm:self-auto"
+                      className="control inline-flex shrink-0 items-center justify-center gap-1.5 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white hover:bg-[#229ED9] transition self-start sm:self-auto"
                     >
                       <Send className="h-3 w-3" />
                       <span>Hỗ trợ Telegram</span>
@@ -666,7 +666,7 @@ export default function OrderDetailPage() {
                 href={supportTelegramUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="control inline-flex items-center justify-center gap-1.5 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition shrink-0 self-start sm:self-auto"
+                className="control inline-flex items-center justify-center gap-1.5 bg-[#2AABEE] px-3.5 text-xs font-semibold text-white hover:bg-[#229ED9] transition shrink-0 self-start sm:self-auto"
               >
                 <Send className="h-3 w-3" />
                 <span>Hỗ trợ Telegram</span>

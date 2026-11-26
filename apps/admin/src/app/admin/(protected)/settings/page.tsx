@@ -212,7 +212,7 @@ export default function SettingsPage() {
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white shadow-xs transition-transform ${
+        className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white transition-transform ${
           checked ? 'translate-x-6' : 'translate-x-1'
         }`}
       />
@@ -298,7 +298,7 @@ export default function SettingsPage() {
         >
           <span
             aria-hidden="true"
-            className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white shadow-xs transition-transform ${
+            className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white transition-transform ${
               status?.enabled ? 'translate-x-6' : 'translate-x-1'
             }`}
           />
@@ -332,7 +332,7 @@ export default function SettingsPage() {
                   void refreshBadges({ force: true });
                 }}
                 disabled={isLoading}
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-xs disabled:opacity-50"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isLoading ? 'animate-spin' : ''}`}
@@ -618,8 +618,8 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                {/* Theme Settings Card */}
-                <div className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 shadow-none space-y-3.5">
+                {/* Theme Settings Section */}
+                <div className="pt-5 border-t border-slate-200 dark:border-slate-800 space-y-3.5">
                   <div className="space-y-1">
                     <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
                       Giao diện

@@ -154,7 +154,7 @@ export function AccountPaymentCard({
         <div className="space-y-4">
           {/* VietQR Canvas: Minimal white protective backing for optical camera reading only */}
           <div className="flex flex-col items-center justify-center py-2 text-center">
-            <div className="inline-block p-2.5 bg-white rounded-none border border-slate-200/80 shadow-2xs">
+            <div className="inline-block p-2.5 bg-white rounded-none border border-slate-200/80">
               <canvas
                 ref={canvasRef}
                 aria-label="Mã QR thanh toán VietQR"
@@ -194,7 +194,7 @@ export function AccountPaymentCard({
               <button
                 type="button"
                 onClick={copyAmount}
-                className="control-compact inline-flex items-center gap-1 border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-2xs"
+                className="control-compact inline-flex items-center gap-1 border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
               >
                 {copiedAmount ? (
                   <>
@@ -222,7 +222,7 @@ export function AccountPaymentCard({
               <button
                 type="button"
                 onClick={copyCode}
-                className="control-compact inline-flex items-center gap-1 bg-slate-900 px-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition shadow-2xs shrink-0"
+                className="control-compact inline-flex items-center gap-1 bg-slate-900 px-2.5 text-xs font-semibold text-white hover:bg-slate-800 transition shrink-0"
               >
                 {copiedCode ? (
                   <>

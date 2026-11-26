@@ -259,7 +259,7 @@ export function OrderDetailDrawer({
       />
 
       <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-        <div className="w-full sm:w-screen sm:max-w-lg max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-none sm:rounded-none relative overflow-hidden">
+        <div className="w-full sm:w-screen sm:max-w-lg max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 rounded-none relative overflow-hidden">
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
             {/* Mobile Drag Handle Indicator */}
@@ -322,12 +322,12 @@ export function OrderDetailDrawer({
                 {/* Paid-but-undelivered / Recovery Alert Banner */}
                 {paidUndelivered ? (
                   <div
-                    className={`rounded-none p-4 border ring-1 space-y-2.5 ${
+                    className={`rounded-none p-4 border-l-2 space-y-2 ${
                       paidUndelivered.badgeClass.includes('rose')
-                        ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 ring-rose-200 dark:ring-rose-900/40'
+                        ? 'bg-rose-50/90 dark:bg-rose-950/40 border-rose-500'
                         : paidUndelivered.badgeClass.includes('amber')
-                          ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800 ring-amber-200 dark:ring-amber-900/40'
-                          : 'bg-blue-50/90 dark:bg-blue-950/40 border-blue-300 dark:border-blue-800 ring-blue-200 dark:ring-blue-900/40'
+                          ? 'bg-amber-50/90 dark:bg-amber-950/40 border-amber-500'
+                          : 'bg-blue-50/90 dark:bg-blue-950/40 border-blue-500'
                     }`}
                   >
                     <div className="flex items-center gap-2 font-bold text-xs">
@@ -346,13 +346,13 @@ export function OrderDetailDrawer({
                       {paidUndelivered.subtext}
                     </p>
                     {order.errorReason && (
-                      <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-white/80 dark:bg-slate-800/80 p-2 rounded-none border border-slate-200/80 dark:border-slate-700">
+                      <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70">
                         Lý do: {domainReasonLabel(order.errorReason)}
                       </p>
                     )}
                   </div>
                 ) : isReconciling ? (
-                  <div className="rounded-none p-4 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 ring-1 ring-amber-200 dark:ring-amber-900/40 space-y-2.5">
+                  <div className="rounded-none p-4 bg-amber-50/80 dark:bg-amber-950/40 border-l-2 border-amber-500 space-y-2">
                     <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-bold text-sm">
                       <ShieldAlert className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
                       <span>Đơn hàng cần đối soát</span>
@@ -363,7 +363,7 @@ export function OrderDetailDrawer({
                     </p>
                   </div>
                 ) : order.status === 'DELIVERY_FAILED' ? (
-                  <div className="rounded-none p-4 bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 ring-1 ring-rose-200 dark:ring-rose-900/40 space-y-2.5">
+                  <div className="rounded-none p-4 bg-rose-50/90 dark:bg-rose-950/40 border-l-2 border-rose-500 space-y-2">
                     <div className="flex items-center gap-2 text-rose-950 dark:text-rose-200 font-bold text-sm">
                       <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
                       <span>Chưa gửi được hàng cho khách</span>
@@ -374,8 +374,8 @@ export function OrderDetailDrawer({
                   </div>
                 ) : null}
 
-                {/* Order summary card */}
-                <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
+                {/* Order summary section */}
+                <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                     <ShoppingBag className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                     Thông tin sản phẩm & thanh toán
@@ -468,8 +468,8 @@ export function OrderDetailDrawer({
                   </div>
                 </div>
 
-                {/* Fulfillment Status & Deep Link Card */}
-                <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
+                {/* Fulfillment Status & Deep Link Section */}
+                <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                     <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                       <Truck className="w-4 h-4 text-brand-600 dark:text-brand-400" />
@@ -515,17 +515,17 @@ export function OrderDetailDrawer({
                   )}
 
                   {order.safeReasonCode === 'DETAIL_UNAVAILABLE' && (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 rounded-none px-2.5 py-1.5">
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400 bg-amber-50/70 dark:bg-amber-950/40 border-l-2 border-amber-400 px-2.5 py-1.5">
                       Chưa có hồ sơ vận hành chi tiết cho đơn này trong hệ thống.
                     </p>
                   )}
                 </div>
 
-                {/* Live Catalog Stock Check Card */}
+                {/* Live Catalog Stock Check Section */}
                 {stockPanelOpen && (
                   <div
                     ref={stockSectionRef}
-                    className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs"
+                    className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3"
                   >
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
                       <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
@@ -552,7 +552,7 @@ export function OrderDetailDrawer({
                       </div>
                     ) : stockError ? (
                       <div className="space-y-2 text-xs">
-                        <p className="text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900/60 rounded-none p-2.5">
+                        <p className="text-rose-700 dark:text-rose-400 bg-rose-50/70 dark:bg-rose-950/40 border-l-2 border-rose-500 p-2.5">
                           {stockError}
                         </p>
                         {order.storeProductId && (
@@ -587,7 +587,7 @@ export function OrderDetailDrawer({
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 rounded-none p-2.5">
+                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50/80 dark:bg-slate-800/40 p-2.5">
                           <div>
                             <span className="text-slate-400 dark:text-slate-500 block">Tồn kho ghi nhận:</span>
                             <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -614,7 +614,7 @@ export function OrderDetailDrawer({
                         {stockResult.product.availableStock !== null &&
                           stockResult.product.availableStock !== undefined &&
                           stockResult.product.availableStock < order.quantity && (
-                            <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 rounded-none px-2.5 py-1.5">
+                            <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-950/40 border-l-2 border-amber-400 px-2.5 py-1.5">
                               Số lượng tồn kho hiện tại ({stockResult.product.availableStock}) nhỏ
                               hơn số lượng đơn đặt ({order.quantity}).
                             </p>
@@ -622,7 +622,7 @@ export function OrderDetailDrawer({
 
                         {(!stockResult.product.stockStatus ||
                           stockResult.product.stockStatus === 'UNKNOWN') && (
-                          <p className="text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-none px-2.5 py-1.5">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-400 bg-slate-50/80 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-600 px-2.5 py-1.5">
                             Chưa có xác nhận tồn kho mới từ nhà cung cấp; hệ thống không tự đánh dấu
                             còn hàng.
                           </p>
@@ -632,8 +632,8 @@ export function OrderDetailDrawer({
                   </div>
                 )}
 
-                {/* Customer details card */}
-                <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3 bg-white dark:bg-slate-800/50 shadow-xs">
+                {/* Customer details section */}
+                <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                     <User className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                     Thông tin người mua
@@ -669,12 +669,12 @@ export function OrderDetailDrawer({
 
                 {/* Delivered content if completed */}
                 {order.deliveredContent && (
-                  <div className="rounded-none border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/40 dark:bg-emerald-950/30 p-4 space-y-2">
+                  <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-2">
                     <h4 className="text-xs font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       Nội dung đã giao cho khách
                     </h4>
-                    <div className="p-2.5 rounded-none bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800/60 font-mono text-xs text-slate-800 dark:text-slate-100 break-all">
+                    <div className="p-3 rounded-none bg-emerald-50/50 dark:bg-emerald-950/30 border-l-2 border-emerald-500 font-mono text-xs text-slate-800 dark:text-slate-100 break-all">
                       {order.deliveredContent}
                     </div>
                   </div>
@@ -710,7 +710,7 @@ export function OrderDetailDrawer({
                 type="button"
                 disabled={stockLoading || stockSyncing}
                 onClick={handleCheckStock}
-                className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+                className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
               >
                 <ShoppingBag className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                 <span>{stockLoading ? 'Đang kiểm tra...' : 'Kiểm tra tồn kho'}</span>
@@ -719,7 +719,7 @@ export function OrderDetailDrawer({
               <Link
                 href={fulfillmentHref}
                 onClick={onClose}
-                className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+                className="control px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-400 font-semibold inline-flex items-center gap-1.5 transition-colors"
               >
                 <Truck className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
                 <span>Mở Vận hành đơn</span>
@@ -739,7 +739,7 @@ export function OrderDetailDrawer({
                       onClose();
                       onOpenResolution(order.id);
                     }}
-                    className="control px-3 border border-purple-200 dark:border-purple-800/80 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-800 dark:text-purple-300 font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
+                    className="control px-3 border border-purple-200 dark:border-purple-800/80 bg-purple-50 dark:bg-purple-950/60 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-800 dark:text-purple-300 font-semibold inline-flex items-center gap-1.5 transition-colors"
                   >
                     <ShieldAlert className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
                     <span>Xử lý & Hoàn tiền</span>

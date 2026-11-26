@@ -27,7 +27,7 @@ export function BotCommandsSection({
   return (
     <div className="space-y-4">
       {/* Informational Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-none bg-white border border-slate-200/90 shadow-subtle dark:bg-slate-900 dark:border-slate-800">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-none bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <Terminal className="w-4 h-4 text-brand-600 dark:text-brand-400" />
@@ -42,7 +42,7 @@ export function BotCommandsSection({
       </div>
 
       {/* Commands List Grid */}
-      <div className="rounded-none bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
+      <div className="rounded-none bg-white border border-slate-200/90 divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
         {commandFields.map((field) => {
           const commandItem = botCommandRegistry.find(
             (c) => `commands.${c.command}.description` === field.key,

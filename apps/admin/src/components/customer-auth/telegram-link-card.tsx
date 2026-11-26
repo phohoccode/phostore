@@ -237,7 +237,7 @@ export function TelegramLinkCard() {
                 onClick={(event) => { if (!botDeepLink) event.preventDefault(); }}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="control flex items-center justify-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#229ED9]"
+                className="control flex items-center justify-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white transition hover:bg-[#229ED9]"
               >
                 <Send className="h-4 w-4 fill-white" />
                 <span>Mở Telegram Bot để xác nhận</span>
@@ -256,7 +256,7 @@ export function TelegramLinkCard() {
             </div>
 
             {botCommand && (
-              <div className="rounded-none border border-sky-100 bg-white p-3">
+              <div className="border-t border-sky-200/70 pt-3">
                 <p className="text-[11px] text-slate-500">
                   Nếu Telegram chỉ gửi <code>/start</code>, hãy gửi lệnh đầy đủ này trong cuộc trò chuyện với bot:
                 </p>
@@ -295,7 +295,7 @@ export function TelegramLinkCard() {
               type="button"
               onClick={handleStartBotLink}
               disabled={isInitiating}
-              className="control flex items-center justify-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#229ED9] focus-visible:outline-2 focus-visible:outline-[#2AABEE] disabled:opacity-60"
+              className="control flex items-center justify-center gap-2 bg-[#2AABEE] px-5 text-xs font-semibold text-white transition hover:bg-[#229ED9] focus-visible:outline-2 focus-visible:outline-[#2AABEE] disabled:opacity-60"
             >
               {isInitiating ? (
                 <Loader2 className="h-4 w-4 animate-spin text-white" />

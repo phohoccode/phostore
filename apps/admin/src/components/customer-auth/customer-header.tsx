@@ -173,7 +173,7 @@ export function CustomerHeader() {
             width={36}
             height={36}
             priority
-            className="h-9 w-9 rounded-none shadow-sm shadow-brand-500/20 object-contain"
+            className="h-9 w-9 rounded-none object-contain"
           />
           <div>
             <span className="font-extrabold tracking-tight text-slate-900 text-base">PhoStore</span>
@@ -191,7 +191,7 @@ export function CustomerHeader() {
                 className={cn(
                   'control relative inline-flex items-center gap-1.5 px-3 text-xs font-medium transition border',
                   item.isActive
-                    ? 'bg-brand-50 text-brand-800 font-semibold border-brand-200/80 shadow-2xs'
+                    ? 'bg-brand-50 text-brand-800 font-semibold border-brand-200/80'
                     : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50',
                 )}
@@ -200,7 +200,7 @@ export function CustomerHeader() {
                 <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                 <span>{item.label}</span>
                 {item.badge !== null && (
-                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-none bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+                  <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-none bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums">
                     {item.badge}
                   </span>
                 )}
@@ -223,7 +223,7 @@ export function CustomerHeader() {
                 className={cn(
                   'control inline-flex items-center gap-2 px-2.5 text-xs font-medium transition border',
                   userMenuOpen || isAccountActive
-                    ? 'bg-brand-50 text-brand-800 border-brand-200/80 shadow-2xs font-semibold'
+                    ? 'bg-brand-50 text-brand-800 border-brand-200/80 font-semibold'
                     : 'border-slate-200/80 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50',
                 )}
@@ -256,7 +256,7 @@ export function CustomerHeader() {
                   ref={dropdownRef}
                   role="menu"
                   aria-label="Tài khoản cá nhân"
-                  className="absolute right-0 top-full mt-2 w-64 origin-top-right rounded-none border border-slate-200/90 bg-white p-1.5 shadow-elevated z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none"
+                  className="absolute right-0 top-full mt-2 w-64 origin-top-right rounded-none border border-slate-200/90 bg-white p-1.5 z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none"
                 >
                   {/* Account Header Info */}
                   <div className="px-3 py-2.5 border-b border-slate-100">
@@ -376,7 +376,7 @@ export function CustomerHeader() {
               </Link>
               <Link
                 href="/register"
-                className="control inline-flex items-center gap-1.5 bg-brand-500 px-3.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-600"
+                className="control inline-flex items-center gap-1.5 bg-brand-500 px-3.5 text-xs font-semibold text-white transition hover:bg-brand-600"
               >
                 <span>Tạo tài khoản</span>
                 <ArrowRight className="h-3 w-3" />
@@ -397,7 +397,7 @@ export function CustomerHeader() {
           >
             <Bell className="h-5 w-5" strokeWidth={1.75} />
             {unreadCenterCount > 0 && (
-              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-rose-500 px-1 text-[10px] font-bold text-white tabular-nums">
                 {unreadCenterCount > 9 ? '9+' : unreadCenterCount}
               </span>
             )}
@@ -410,7 +410,7 @@ export function CustomerHeader() {
           >
             <ShoppingCart className="h-5 w-5" strokeWidth={1.75} />
             {isLoaded && totalQuantity > 0 && (
-              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums shadow-xs">
+              <span className="absolute top-1 right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-brand-600 px-1 text-[10px] font-bold text-white tabular-nums">
                 {totalQuantity > 99 ? '99+' : totalQuantity}
               </span>
             )}
@@ -460,7 +460,7 @@ export function CustomerHeader() {
         aria-label="Menu điều hướng di động"
         aria-hidden={!mobileMenuOpen}
         className={cn(
-          'absolute top-full inset-x-0 z-40 border-b bg-white md:hidden shadow-xl grid transition-[grid-template-rows,opacity,transform,border-color,visibility] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+          'absolute top-full inset-x-0 z-40 border-b bg-white md:hidden grid transition-[grid-template-rows,opacity,transform,border-color,visibility] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
           mobileMenuOpen
             ? 'visible grid-rows-[1fr] opacity-100 translate-y-0 border-slate-200 pointer-events-auto'
             : 'invisible grid-rows-[0fr] opacity-0 -translate-y-2 border-transparent pointer-events-none',
@@ -613,7 +613,7 @@ export function CustomerHeader() {
                 <Link
                   href="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="control-large inline-flex items-center justify-center bg-brand-500 px-3 text-center text-sm font-semibold text-white shadow-sm hover:bg-brand-600"
+                  className="control-large inline-flex items-center justify-center bg-brand-500 px-3 text-center text-sm font-semibold text-white hover:bg-brand-600"
                 >
                   Tạo tài khoản mới
                 </Link>

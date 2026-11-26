@@ -116,7 +116,7 @@ export function BotMessagesSection({
   return (
     <div className="space-y-4">
       {/* Category Tabs & Search Bar */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-4 rounded-none bg-white border border-slate-200/90 shadow-subtle dark:bg-slate-900 dark:border-slate-800">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 p-4 rounded-none bg-white border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800">
         {/* Category Pills */}
         <div role="group" aria-label="Lọc nhóm tin nhắn bot" className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
           {categories.map((cat) => (
@@ -147,7 +147,7 @@ export function BotMessagesSection({
 
       {/* Empty Search Result */}
       {filteredFields.length === 0 && (
-        <div className="p-8 text-center rounded-none bg-white border border-slate-200/90 shadow-subtle space-y-2 dark:bg-slate-900 dark:border-slate-800">
+        <div className="p-8 text-center rounded-none bg-white border border-slate-200/90 space-y-2 dark:bg-slate-900 dark:border-slate-800">
           <MessageSquare className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
           <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">Không tìm thấy nội dung phù hợp</p>
           <p className="text-xs text-slate-400 dark:text-slate-500">Hãy thử tìm với từ khóa khác hoặc chuyển danh mục.</p>
@@ -155,7 +155,7 @@ export function BotMessagesSection({
       )}
 
       {/* Fields List */}
-      <div className="rounded-none bg-white border border-slate-200/90 shadow-subtle divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
+      <div className="rounded-none bg-white border border-slate-200/90 divide-y divide-slate-100 overflow-hidden dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800">
         {filteredFields.map((field) => {
           const currentValue = values[field.key] ?? field.value;
           const isOverridden = field.overridden || currentValue !== field.default;

@@ -291,7 +291,7 @@ export function BotContentManager() {
           <button
             type="button"
             onClick={() => loadData()}
-            className="control inline-flex items-center gap-1.5 px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 transition-colors shadow-xs"
+            className="control inline-flex items-center gap-1.5 px-3 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shrink-0 transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Tải lại dữ liệu</span>
@@ -360,7 +360,7 @@ export function BotContentManager() {
                 onClick={() => loadData()}
                 disabled={isLoading}
                 title="Làm mới dữ liệu từ máy chủ"
-                className="control-icon-compact border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 justify-center"
+                className="control-icon-compact border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-colors dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 justify-center"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
@@ -395,7 +395,7 @@ export function BotContentManager() {
           {/* Sticky Unsaved Changes Save Bar */}
           {hasUnsavedChanges && (
             <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-full max-w-2xl px-4 animate-slide-up">
-              <div className="p-3.5 sm:p-4 rounded-none bg-slate-900/95 backdrop-blur-md text-white shadow-2xl border border-slate-700/80 flex items-center justify-between gap-4">
+              <div className="p-3.5 sm:p-4 rounded-none bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-2.5 h-2.5 rounded-none bg-amber-400 animate-pulse shrink-0" />
                   <span className="text-xs sm:text-sm font-medium truncate">
@@ -417,7 +417,7 @@ export function BotContentManager() {
                     type="button"
                     onClick={handleSave}
                     disabled={isSaving || !isOwner}
-                    className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white text-xs font-bold transition-all shadow-sm shadow-brand-500/30 disabled:opacity-50"
+                    className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white text-xs font-bold transition-all disabled:opacity-50"
                   >
                     {isSaving ? (
                       <>

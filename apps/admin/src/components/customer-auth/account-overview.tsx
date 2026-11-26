@@ -134,7 +134,7 @@ export function AccountOverview() {
           <div className="flex items-center gap-2">
             <Link
               href="/account/settings"
-              className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+              className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               <span>Xem thông tin tài khoản</span>
             </Link>
@@ -212,7 +212,7 @@ export function AccountOverview() {
         {isOverviewLoading ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {/* Total orders */}
-            <div className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div className="rounded-none border border-slate-200/90 bg-white p-4">
               <div className="flex items-center justify-between text-slate-500">
                 <span className="text-xs font-semibold">Tổng đơn hàng</span>
                 <ShoppingBag className="h-4 w-4 text-slate-400" />
@@ -222,7 +222,7 @@ export function AccountOverview() {
             </div>
 
             {/* Paid orders */}
-            <div className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div className="rounded-none border border-slate-200/90 bg-white p-4">
               <div className="flex items-center justify-between text-blue-600">
                 <span className="text-xs font-semibold">Đã thanh toán</span>
                 <CreditCard className="h-4 w-4 text-blue-500" />
@@ -232,7 +232,7 @@ export function AccountOverview() {
             </div>
 
             {/* Delivered orders */}
-            <div className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div className="rounded-none border border-slate-200/90 bg-white p-4">
               <div className="flex items-center justify-between text-emerald-600">
                 <span className="text-xs font-semibold">Đã giao hàng</span>
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -242,7 +242,7 @@ export function AccountOverview() {
             </div>
 
             {/* Pending orders */}
-            <div className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div className="rounded-none border border-slate-200/90 bg-white p-4">
               <div className="flex items-center justify-between text-amber-600">
                 <span className="text-xs font-semibold">Đang xử lý</span>
                 <Clock className="h-4 w-4 text-amber-500" />
@@ -269,7 +269,7 @@ export function AccountOverview() {
         ) : overview ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {/* Total orders */}
-            <div className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div className="rounded-none border border-slate-200/90 bg-white p-4">
               <div className="flex items-center justify-between text-slate-500">
                 <span className="text-xs font-semibold">Tổng đơn hàng</span>
                 <ShoppingBag className="h-4 w-4 text-slate-400" />
@@ -281,7 +281,7 @@ export function AccountOverview() {
             </div>
 
             {/* Paid orders */}
-            <div className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div className="rounded-none border border-slate-200/90 bg-white p-4">
               <div className="flex items-center justify-between text-blue-600">
                 <span className="text-xs font-semibold">Đã thanh toán</span>
                 <CreditCard className="h-4 w-4 text-blue-500" />
@@ -293,7 +293,7 @@ export function AccountOverview() {
             </div>
 
             {/* Delivered orders */}
-            <div className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div className="rounded-none border border-slate-200/90 bg-white p-4">
               <div className="flex items-center justify-between text-emerald-600">
                 <span className="text-xs font-semibold">Đã giao hàng</span>
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
@@ -305,7 +305,7 @@ export function AccountOverview() {
             </div>
 
             {/* Pending orders */}
-            <div className="rounded-none border border-slate-200/90 bg-white p-4 shadow-subtle">
+            <div className="rounded-none border border-slate-200/90 bg-white p-4">
               <div className="flex items-center justify-between text-amber-600">
                 <span className="text-xs font-semibold">Đang xử lý</span>
                 <Clock className="h-4 w-4 text-amber-500" />
@@ -393,7 +393,7 @@ export function AccountOverview() {
               <div className="mt-4">
                 <Link
                   href="/"
-                  className="control inline-flex items-center gap-1.5 bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-600 transition"
+                  className="control inline-flex items-center gap-1.5 bg-brand-500 px-4 text-xs font-semibold text-white hover:bg-brand-600 transition"
                 >
                   <span>Khám phá sản phẩm ngay</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -444,7 +444,7 @@ export function AccountOverview() {
                       </span>
                       <Link
                         href={`/account/orders/${order.publicCode}`}
-                        className="control-compact inline-flex items-center gap-1 border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+                        className="control-compact inline-flex items-center gap-1 border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
                       >
                         <span>Chi tiết</span>
                         <ArrowRight className="h-3 w-3 text-slate-400" />
@@ -467,7 +467,7 @@ export function AccountOverview() {
           {/* Order History & Digital Assets */}
           <Link
             href="/account/orders"
-            className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 hover:border-brand-400 transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">
@@ -483,7 +483,7 @@ export function AccountOverview() {
           {/* Settings */}
           <Link
             href="/account/settings"
-            className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-emerald-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 hover:border-emerald-400 transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-emerald-600 transition-colors">
@@ -499,7 +499,7 @@ export function AccountOverview() {
           {/* Connections */}
           <Link
             href="/account/connections"
-            className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-[#2AABEE] hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 hover:border-[#2AABEE] transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-[#0088cc] transition-colors">
@@ -515,7 +515,7 @@ export function AccountOverview() {
           {/* Security */}
           <Link
             href="/account/security"
-            className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 shadow-subtle hover:border-brand-400 hover:shadow-md transition-all flex flex-col justify-between"
+            className="group rounded-none border border-slate-200/90 bg-white p-4 sm:p-5 hover:border-brand-400 transition-colors flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-800 group-hover:text-brand-600 transition-colors">

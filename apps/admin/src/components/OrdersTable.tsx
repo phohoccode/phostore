@@ -228,7 +228,7 @@ export function OrdersTable({
                     onClick={() => onDateFieldChange('createdAt')}
                     className={`control px-2.5 text-xs transition-colors justify-center ${
                       dateField === 'createdAt'
-                        ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-xs font-semibold'
+                        ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                     }`}
                     title="Lọc thời gian theo thời điểm tạo đơn"
@@ -242,7 +242,7 @@ export function OrdersTable({
                     onClick={() => onDateFieldChange('paidAt')}
                     className={`control px-2.5 text-xs transition-colors justify-center ${
                       dateField === 'paidAt'
-                        ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-brand-300 shadow-xs font-semibold'
+                        ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-brand-300 font-semibold'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                     }`}
                     title="Lọc thời gian theo thời điểm xác nhận thanh toán (paidAt)"

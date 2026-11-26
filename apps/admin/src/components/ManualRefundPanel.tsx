@@ -62,7 +62,7 @@ export function ManualRefundPanel(props: ManualRefundPanelProps) {
   return (
     <form onSubmit={handleManualRefundSubmit} className="flex-1 flex flex-col min-h-0">
       <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-        <div className="p-3.5 rounded-none border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 space-y-2 text-xs">
+        <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800 space-y-2 text-xs">
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <div>
               <span className="text-slate-500 dark:text-slate-400 block">Thực thu đã xác minh:</span>
@@ -94,14 +94,14 @@ export function ManualRefundPanel(props: ManualRefundPanelProps) {
               <span className="font-medium text-slate-800 dark:text-slate-200">{fulfillmentStage?.label}</span>
             </div>
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed pt-1.5 border-t border-slate-200/80 dark:border-slate-700">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed pt-1.5 border-t border-slate-200/80 dark:border-slate-800">
             Hệ thống không hỗ trợ hoàn tiền tự động qua payOS. Thao tác này ghi nhận chuyển khoản
             thủ công sang trạng thái <strong>Đang chờ xác nhận</strong> (không tự đánh dấu Đã hoàn).
           </p>
         </div>
 
         {actionPlan.manualTransferFrozenNote && (
-          <div className="p-3 rounded-none bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-900 dark:text-amber-200">
+          <div className="px-3 py-2.5 rounded-none bg-amber-50/70 dark:bg-amber-950/40 border-l-2 border-amber-500 text-[11px] text-amber-900 dark:text-amber-200">
             {actionPlan.manualTransferFrozenNote}
           </div>
         )}
@@ -232,7 +232,7 @@ export function ManualRefundPanel(props: ManualRefundPanelProps) {
         <button
           type="submit"
           disabled={actionLoading !== null}
-          className="control px-4 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          className="control px-4 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           {actionLoading === 'RECORD_MANUAL_REFUND' && (
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />

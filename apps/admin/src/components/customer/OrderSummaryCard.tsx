@@ -49,7 +49,7 @@ export function OrderSummaryCard({ order }: OrderSummaryCardProps) {
 
         {/* Expiration callout for pending payments */}
         {isPending && order.expiresAt && (
-          <div className="p-3 rounded-none bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+          <div className="p-3 rounded-none bg-amber-50/70 border-l-2 border-amber-500 text-xs text-amber-900 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold">Hạn hoàn tất thanh toán:</p>

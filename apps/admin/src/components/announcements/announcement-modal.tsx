@@ -155,7 +155,7 @@ export function AnnouncementModal() {
           aria-modal="true"
           aria-labelledby="announcement-modal-title"
           aria-describedby="announcement-modal-body"
-          className="relative z-10 w-full max-w-lg sm:max-w-xl max-h-[85vh] sm:max-h-[88vh] flex flex-col rounded-none sm:rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden animate-dialog-modal focus:outline-none"
+          className="relative z-10 w-full max-w-lg sm:max-w-xl max-h-[85vh] sm:max-h-[88vh] flex flex-col rounded-none sm:rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden animate-dialog-modal focus:outline-none"
         >
           {/* Fixed Header Bar */}
           <div
@@ -200,7 +200,7 @@ export function AnnouncementModal() {
             <button
               type="button"
               onClick={handleClose}
-              className="control px-4 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/70 hover:text-slate-900 dark:hover:text-slate-100 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 justify-center"
+              className="control px-4 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/70 hover:text-slate-900 dark:hover:text-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 justify-center"
             >
               Đã hiểu
             </button>
@@ -209,7 +209,7 @@ export function AnnouncementModal() {
               <Link
                 href={modalAnnouncement.ctaUrl}
                 onClick={handleClose}
-                className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+                className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
               >
                 <span>{modalAnnouncement.ctaLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5" />

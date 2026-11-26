@@ -175,7 +175,7 @@ export default function DiscountsAdminPage() {
                 type="button"
                 onClick={() => void fetchDiscounts()}
                 disabled={isLoading || isFetching}
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 text-slate-500 ${isFetching ? 'animate-spin' : ''}`}
@@ -189,7 +189,7 @@ export default function DiscountsAdminPage() {
                   setEditingItem(null);
                   setIsFormOpen(true);
                 }}
-                className="control inline-flex items-center gap-1.5 px-3.5 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors"
+                className="control inline-flex items-center gap-1.5 px-3.5 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors"
               >
                 <Plus className="w-4 h-4" />
                 <span>Tạo mã mới</span>

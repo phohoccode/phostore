@@ -135,7 +135,7 @@ export function CartView() {
           <div className="pt-2">
             <Link
               href="/products"
-              className="control inline-flex w-full items-center justify-center gap-2 bg-brand-500 px-6 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition"
+              className="control inline-flex w-full items-center justify-center gap-2 bg-brand-500 px-6 text-xs sm:text-sm font-semibold text-white hover:bg-brand-600 transition"
             >
               <Package className="h-4 w-4" />
               <span>Khám phá sản phẩm ngay</span>
@@ -243,7 +243,7 @@ export function CartView() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     {/* Left: Product Info (NO UUIDs shown) */}
                     <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80 shadow-2xs">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-brand-50 text-brand-700 font-bold text-xs border border-brand-200/80">
                         #{idx + 1}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -305,7 +305,7 @@ export function CartView() {
                     {/* Right: Quantity Stepper, Line Total, Actions */}
                     <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
                       {/* Quantity Stepper with >=44px Touch Target */}
-                      <div className="flex shrink-0 items-center rounded-[var(--control-radius)] bg-slate-50/70 ring-1 ring-inset ring-slate-200 shadow-2xs">
+                      <div className="flex shrink-0 items-center rounded-[var(--control-radius)] bg-slate-50/70 ring-1 ring-inset ring-slate-200">
                         <button
                           type="button"
                           onClick={() => updateQuantity(item.productId, item.quantity - 1)}
@@ -369,7 +369,7 @@ export function CartView() {
                         </button>
                         <Link
                           href={`/checkout/${checkoutDraft.paymentToken}`}
-                          className="control inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white px-3.5 text-xs font-semibold shadow-2xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                          className="control inline-flex items-center justify-center gap-1.5 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white px-3.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                         >
                           <QrCode className="h-3.5 w-3.5" />
                           <span>Xem đơn đang chờ thanh toán</span>
@@ -384,7 +384,7 @@ export function CartView() {
                         onClick={() => handleCheckoutSingle(item.productId)}
                         disabled={maxStock === 0 || checkingItemId !== null}
                         aria-busy={checkingItemId === item.productId}
-                        className="control w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 text-xs font-semibold shadow-2xs transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                        className="control w-full sm:w-auto inline-flex items-center justify-center gap-1.5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white px-4 text-xs font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                       >
                         {maxStock === 0 ? (
                           <span>Tạm hết hàng</span>
@@ -545,7 +545,7 @@ export function CartView() {
                 <div className="space-y-2">
                   <Link
                     href={`/login?returnUrl=${encodeURIComponent('/cart')}`}
-                    className="control-large inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-slate-800 transition"
+                    className="control-large inline-flex w-full items-center justify-center gap-2 bg-slate-900 px-6 text-xs sm:text-sm font-semibold text-white hover:bg-slate-800 transition"
                   >
                     <LogIn className="h-4 w-4" />
                     <span>Đăng nhập để thanh toán</span>
@@ -584,7 +584,7 @@ export function CartView() {
                     checkingItemId !== null
                   }
                   aria-busy={isQuoting || checkingItemId !== null}
-                  className="control-large inline-flex w-full items-center justify-center gap-2 bg-brand-500 px-6 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-brand-600 transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                  className="control-large inline-flex w-full items-center justify-center gap-2 bg-brand-500 px-6 text-xs sm:text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 >
                   {isQuoting || checkingItemId !== null ? (
                     <>

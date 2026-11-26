@@ -152,7 +152,7 @@ export function AnnouncementPreviewDialog({
           role="dialog"
           aria-modal="true"
           aria-label="Xem trước trực quan thông báo"
-          className="relative z-10 w-full max-w-4xl rounded-none sm:rounded-none border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-dialog-modal"
+          className="relative z-10 w-full max-w-4xl rounded-none border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 flex flex-col max-h-[92vh] overflow-hidden animate-dialog-modal"
         >
           {/* Top Control Bar */}
           <div className="px-5 py-3.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 flex-wrap">
@@ -173,7 +173,7 @@ export function AnnouncementPreviewDialog({
                   onClick={() => setDevice('DESKTOP')}
                   className={`control-compact inline-flex items-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
                     device === 'DESKTOP'
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-2xs'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
                   }`}
                 >
@@ -185,7 +185,7 @@ export function AnnouncementPreviewDialog({
                   onClick={() => setDevice('MOBILE')}
                   className={`control-compact inline-flex items-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
                     device === 'MOBILE'
-                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-2xs'
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100'
                       : 'text-slate-500 hover:text-slate-900 dark:text-slate-400'
                   }`}
                 >
@@ -224,7 +224,7 @@ export function AnnouncementPreviewDialog({
                   onClick={() => setActiveTab(p)}
                   className={`control px-3 text-xs font-semibold transition-colors flex items-center gap-1.5 ${
                     activeTab === p
-                      ? 'bg-brand-500 text-white shadow-2xs'
+                      ? 'bg-brand-500 text-white'
                       : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -242,8 +242,8 @@ export function AnnouncementPreviewDialog({
             <div
               className={`transition-all duration-200 mx-auto ${
                 device === 'MOBILE'
-                  ? 'w-[375px] min-h-[500px] border-4 border-slate-700 rounded-none bg-surface-bg shadow-xl overflow-hidden'
-                  : 'w-full max-w-3xl min-h-[420px] rounded-none border border-slate-200 bg-surface-bg shadow-md overflow-hidden'
+                  ? 'w-[375px] min-h-[500px] border-4 border-slate-700 rounded-none bg-surface-bg overflow-hidden'
+                  : 'w-full max-w-3xl min-h-[420px] rounded-none border border-slate-200 bg-surface-bg overflow-hidden'
               }`}
             >
               {/* Simulated Browser Header */}
@@ -321,7 +321,7 @@ export function AnnouncementPreviewDialog({
                 {/* TAB 2: Notification Center Simulation */}
                 {activeTab === 'CENTER' && (
                   <div className="space-y-3">
-                    <div className="bg-white rounded-none border border-slate-200 shadow-md p-4 max-w-sm mx-auto">
+                    <div className="bg-white rounded-none border border-slate-200 p-4 max-w-sm mx-auto">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                         <div className="flex items-center gap-2">
                           <Bell className="w-4 h-4 text-slate-700" />
@@ -359,7 +359,7 @@ export function AnnouncementPreviewDialog({
 
                 {/* TAB 3: Announcement Modal Simulation */}
                 {activeTab === 'MODAL' && (
-                  <div className="relative rounded-none border border-slate-200 bg-white shadow-xl overflow-hidden max-w-md mx-auto max-h-[360px] flex flex-col">
+                  <div className="relative rounded-none border border-slate-200 bg-white overflow-hidden max-w-md mx-auto max-h-[360px] flex flex-col">
                     <div
                       className={`px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0 ${meta.modalHeader}`}
                     >
@@ -394,7 +394,7 @@ export function AnnouncementPreviewDialog({
                         Đã hiểu
                       </button>
                       {ctaLabel && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-none bg-brand-500 text-white text-xs font-semibold shadow-2xs">
+                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-none bg-brand-500 text-white text-xs font-semibold">
                           <span>{ctaLabel}</span>
                           <ArrowRight className="w-3 h-3" />
                         </span>

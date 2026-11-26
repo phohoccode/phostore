@@ -12,7 +12,7 @@ interface CustomerHeaderProps {
 
 export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
   return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200/90 shadow-subtle px-4 sm:px-6 py-3.5 transition-all">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200/90 px-4 sm:px-6 py-3.5 transition-all">
       <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
         {/* Brand Identity */}
         <div className="flex items-center gap-2.5">
@@ -21,7 +21,7 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
             alt="PhoStore Logo"
             width={32}
             height={32}
-            className="w-8 h-8 rounded-none shadow-sm shadow-brand-500/20 object-contain"
+            className="w-8 h-8 rounded-none object-contain"
           />
           <div>
             <div className="flex items-center gap-1.5">
@@ -43,7 +43,7 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
           {telegramBotUrl ? (
             <a
               href={telegramBotUrl}
-              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors shadow-xs"
+              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors"
             >
               <Send className="w-3.5 h-3.5 text-sky-500" />
               <span>Về Telegram</span>
@@ -60,7 +60,7 @@ export function CustomerHeader({ telegramBotUrl }: CustomerHeaderProps) {
                   }
                 }
               }}
-              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors shadow-xs"
+              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors"
             >
               <Send className="w-3.5 h-3.5 text-sky-500" />
               <span>Về Telegram</span>

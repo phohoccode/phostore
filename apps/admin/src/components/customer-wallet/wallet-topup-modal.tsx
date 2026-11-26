@@ -277,7 +277,7 @@ export function WalletTopupModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="wallet-topup-title"
-          className="relative z-10 w-full max-w-lg rounded-none sm:rounded-none bg-white shadow-2xl border border-slate-200/90 p-6 sm:p-7 max-h-[92vh] overflow-y-auto font-sans animate-dialog-modal flex flex-col"
+          className="relative z-10 w-full max-w-lg rounded-none bg-white border border-slate-200/90 p-6 sm:p-7 max-h-[92vh] overflow-y-auto font-sans animate-dialog-modal flex flex-col"
         >
         {/* Modal Header */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -331,7 +331,7 @@ export function WalletTopupModal({
                       onClick={() => handleSelectPreset(preset)}
                       className={`control border px-3 text-xs font-bold transition justify-center ${
                         isSelected
-                          ? 'border-brand-600 bg-brand-50 text-brand-700 shadow-2xs'
+                          ? 'border-brand-600 bg-brand-50 text-brand-700'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
                       }`}
                     >
@@ -371,7 +371,7 @@ export function WalletTopupModal({
             </div>
 
             {submitError && (
-              <div className="rounded-none bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 flex items-start gap-2">
+              <div className="rounded-none bg-rose-50/80 border-l-2 border-rose-500 p-3 text-xs text-rose-700 flex items-start gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                 <span>{submitError}</span>
               </div>
@@ -382,7 +382,7 @@ export function WalletTopupModal({
               <button
                 type="submit"
                 disabled={isSubmitting || amountVnd < MIN_AMOUNT || amountVnd > MAX_AMOUNT}
-                className="control w-full bg-brand-600 px-5 text-sm font-semibold text-white shadow-2xs hover:bg-brand-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                className="control w-full bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {isSubmitting ? (
                   <>
@@ -422,7 +422,7 @@ export function WalletTopupModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="control w-full bg-slate-900 px-5 text-xs font-semibold text-white shadow-2xs hover:bg-slate-800 transition justify-center"
+                  className="control w-full bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800 transition justify-center"
                 >
                   Hoàn tất
                 </button>
@@ -431,7 +431,7 @@ export function WalletTopupModal({
               <>
                 {/* Reconciliation alert */}
                 {isReconcile && (
-                  <div className="rounded-none bg-amber-50 border border-amber-200 p-3.5 text-xs text-amber-800 space-y-2">
+                  <div className="rounded-none bg-amber-50/80 border-l-2 border-amber-500 p-3.5 text-xs text-amber-800 space-y-2">
                     <div className="flex items-center gap-2 font-bold text-amber-900">
                       <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
                       <span>Giao dịch đang được đối soát</span>
@@ -454,7 +454,7 @@ export function WalletTopupModal({
 
                 {/* Expired alert */}
                 {isExpired && !isReconcile && (
-                  <div className="rounded-none bg-slate-100 border border-slate-200 p-3.5 text-xs text-slate-700 flex items-center justify-between">
+                  <div className="rounded-none bg-slate-100 border-l-2 border-slate-400 p-3.5 text-xs text-slate-700 flex items-center justify-between">
                     <span>Mã thanh toán này đã hết hạn hiệu lực.</span>
                     <button
                       type="button"
@@ -467,8 +467,8 @@ export function WalletTopupModal({
                 )}
 
                 {/* QR Canvas Container */}
-                <div className="flex flex-col items-center justify-center p-4 rounded-none bg-slate-50 border border-slate-100 space-y-3">
-                  <div className="relative p-2 bg-white rounded-none shadow-xs border border-slate-200">
+                <div className="flex flex-col items-center justify-center py-2 space-y-3">
+                  <div className="relative p-2 bg-white rounded-none border border-slate-200">
                     <canvas ref={canvasRef} className="block mx-auto rounded-none" />
                     {isExpired && (
                       <div className="absolute inset-0 bg-white/90 backdrop-blur-2xs flex flex-col items-center justify-center rounded-none p-4 text-center">
@@ -489,8 +489,8 @@ export function WalletTopupModal({
                 </div>
 
                 {/* Transfer Details with One-click Copy */}
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between p-2.5 rounded-none border border-slate-200 bg-white">
+                <div className="divide-y divide-slate-200/80 border-y border-slate-200/80 text-xs">
+                  <div className="flex items-center justify-between py-2.5">
                     <div>
                       <span className="text-[11px] text-slate-400 block">Số tiền nạp</span>
                       <span className="font-bold text-sm text-slate-900 tabular-nums">
@@ -516,7 +516,7 @@ export function WalletTopupModal({
                     </button>
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 rounded-none border border-slate-200 bg-white">
+                  <div className="flex items-center justify-between py-2.5">
                     <div>
                       <span className="text-[11px] text-slate-400 block">Mã đơn / Nội dung</span>
                       <span className="font-mono font-bold text-xs text-slate-900">

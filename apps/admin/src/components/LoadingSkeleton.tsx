@@ -736,7 +736,7 @@ export function PaymentsLoadingSkeleton() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-none">
-            <div className="control-compact w-24 bg-white dark:bg-slate-900 shadow-xs" />
+            <div className="control-compact w-24 bg-white dark:bg-slate-900" />
             <div className="control-compact w-36 bg-slate-200/60 dark:bg-slate-700/60" />
           </div>
           <div className="h-4 w-32 bg-slate-100 dark:bg-slate-800 rounded-none" />
@@ -829,7 +829,7 @@ export function FulfillmentLoadingSkeleton() {
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 p-0.5 bg-slate-100 dark:bg-slate-800 rounded-none">
-            <div className="control-compact w-36 bg-white dark:bg-slate-900 shadow-xs" />
+            <div className="control-compact w-36 bg-white dark:bg-slate-900" />
             <div className="control-compact w-40 bg-slate-200/60 dark:bg-slate-700/60" />
           </div>
           <div className="h-4 w-28 bg-slate-100 dark:bg-slate-800 rounded-none" />
@@ -1283,7 +1283,7 @@ export function SettingsLoadingSkeleton() {
       </div>
 
       {/* Theme Settings Card Skeleton */}
-      <div className="rounded-none bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 p-4 sm:p-5 shadow-none space-y-3.5">
+      <div className="rounded-none bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 pb-5 space-y-3.5">
         <div className="space-y-1">
           <div className="h-3 w-20 bg-slate-200 dark:bg-slate-700 rounded-none" />
           <div className="h-3 w-48 bg-slate-100 dark:bg-slate-800 rounded-none" />
@@ -1565,13 +1565,13 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: Three-State Triple Grid */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
             <div className="h-3.5 w-44 bg-slate-200 dark:bg-slate-700 rounded-none pb-1" />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {['Thanh toán', 'Mua nguồn', 'Giao hàng'].map((label, i) => (
                 <div
                   key={i}
-                  className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2"
+                  className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 space-y-2"
                 >
                   <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded-none" />
                   <div className="skeleton-badge w-20 bg-slate-200 dark:bg-slate-700" />
@@ -1582,7 +1582,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 3: Refund Request Card */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700" />
@@ -1600,7 +1600,7 @@ export function DrawerDetailLoadingSkeleton({
                 <div className="h-3.5 w-32 bg-slate-100 dark:bg-slate-800 rounded-none" />
               </div>
             </div>
-            <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5">
+            <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border-l-2 border-slate-300 dark:border-slate-700 space-y-1.5">
               <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded-none" />
               <div className="h-3 w-full bg-slate-100 dark:bg-slate-800 rounded-none" />
             </div>
@@ -1615,7 +1615,7 @@ export function DrawerDetailLoadingSkeleton({
       {type === 'customer' && (
         <>
           {/* Card 1: Identity & Security Card */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-48 bg-slate-200 dark:bg-slate-700 rounded-none" />
@@ -1641,7 +1641,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: 3-Column Financial & Order Metrics */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded-none" />
@@ -1650,7 +1650,7 @@ export function DrawerDetailLoadingSkeleton({
               {['Tổng chi tiêu', 'Tổng đơn hàng', 'Đơn thành công'].map((_, i) => (
                 <div
                   key={i}
-                  className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-2"
+                  className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 space-y-2"
                 >
                   <div className="h-2.5 w-18 bg-slate-200 dark:bg-slate-700 rounded-none" />
                   <div className="h-5 w-16 bg-slate-200 dark:bg-slate-700 rounded-none" />
@@ -1661,7 +1661,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 3: Recent Orders List */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700" />
@@ -1669,11 +1669,11 @@ export function DrawerDetailLoadingSkeleton({
               </div>
               <div className="h-3 w-16 bg-slate-100 dark:bg-slate-800 rounded-none" />
             </div>
-            <div className="space-y-2 pt-1">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-100 dark:border-slate-800">
               {Array.from({ length: 3 }).map((_, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800"
+                  className="flex items-center justify-between py-3"
                 >
                   <div className="space-y-1">
                     <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded-none" />
@@ -1766,7 +1766,7 @@ export function DrawerDetailLoadingSkeleton({
       {type === 'payment' && (
         <>
           {/* Card 1: Transaction Overview Card */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3.5 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700" />
@@ -1795,17 +1795,17 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: Security & Verification Card */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
               <div className="w-4 h-4 rounded-none bg-slate-200 dark:bg-slate-700" />
               <div className="h-3.5 w-48 bg-slate-200 dark:bg-slate-700 rounded-none" />
             </div>
-            <div className="space-y-2 pt-1">
-              <div className="flex items-center justify-between p-2.5 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between py-2.5">
                 <div className="h-3.5 w-36 bg-slate-200 dark:bg-slate-700 rounded-none" />
                 <div className="skeleton-badge w-20 bg-slate-100 dark:bg-slate-800" />
               </div>
-              <div className="flex items-center justify-between p-2.5 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between py-2.5">
                 <div className="h-3.5 w-32 bg-slate-200 dark:bg-slate-700 rounded-none" />
                 <div className="skeleton-badge w-24 bg-slate-100 dark:bg-slate-800" />
               </div>
@@ -1841,17 +1841,17 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 2: Price Input & Margin Projection */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
             <div className="space-y-1.5">
               <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded-none" />
               <div className="form-field w-full bg-slate-100 dark:bg-slate-800" />
             </div>
             <div className="grid grid-cols-2 gap-3 pt-1">
-              <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
+              <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 space-y-1">
                 <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded-none" />
                 <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded-none" />
               </div>
-              <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
+              <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 space-y-1">
                 <div className="h-2.5 w-16 bg-slate-200 dark:bg-slate-700 rounded-none" />
                 <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded-none" />
               </div>
@@ -1859,7 +1859,7 @@ export function DrawerDetailLoadingSkeleton({
           </div>
 
           {/* Card 3: Custom Title & Description Inputs */}
-          <div className="rounded-none border border-slate-200/70 dark:border-slate-800 p-4 space-y-3 bg-white/70 dark:bg-slate-900/70 shadow-none">
+          <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
             <div className="space-y-1.5">
               <div className="h-3.5 w-24 bg-slate-200 dark:bg-slate-700 rounded-none" />
               <div className="form-field w-full bg-slate-100 dark:bg-slate-800" />

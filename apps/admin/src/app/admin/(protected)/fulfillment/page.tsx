@@ -266,7 +266,7 @@ function FulfillmentContent() {
                 void refreshBadges({ force: true });
               }}
               disabled={isLoading || isFetching}
-              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${isFetching ? 'animate-spin' : ''}`}
@@ -373,7 +373,7 @@ function FulfillmentContent() {
                     }}
                     className={`control-compact px-3 text-xs font-semibold transition-all justify-center ${
                       activeTab === 'all'
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                        ? 'bg-white text-slate-900 dark:bg-slate-900 dark:text-white'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                     }`}
                   >
@@ -387,7 +387,7 @@ function FulfillmentContent() {
                     }}
                     className={`control-compact px-3 text-xs font-semibold transition-all flex items-center gap-1.5 ${
                       activeTab === 'reconciliation'
-                        ? 'bg-white text-amber-800 shadow-xs dark:bg-slate-900 dark:text-amber-400'
+                        ? 'bg-white text-amber-800 dark:bg-slate-900 dark:text-amber-400'
                         : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                     }`}
                   >

@@ -102,7 +102,7 @@ export function DiscountDetailDrawer({
         />
 
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-none sm:rounded-none relative overflow-hidden">
+          <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 rounded-none relative overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
@@ -148,9 +148,9 @@ export function DiscountDetailDrawer({
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/50 dark:bg-slate-950/20">
-              {/* Highlight Card: Mã & Mức giảm */}
-              <div className="rounded-none border border-brand-200/70 dark:border-brand-900/60 p-4 space-y-3 bg-gradient-to-br from-brand-50/50 via-white to-slate-50/40 dark:from-brand-950/30 dark:via-slate-800/60 dark:to-slate-900/40 shadow-xs">
+            <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-white dark:bg-slate-900">
+              {/* Highlight Section: Mã & Mức giảm */}
+              <div className="rounded-none border-l-2 border-brand-500 p-4 space-y-3 bg-brand-50/40 dark:bg-brand-950/25">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
                     Mã khuyến mãi
@@ -168,7 +168,7 @@ export function DiscountDetailDrawer({
                   <button
                     type="button"
                     onClick={handleCopyCode}
-                    className="control inline-flex items-center gap-1.5 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-2xs hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+                    className="control inline-flex items-center gap-1.5 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                   >
                     {copiedCode ? (
                       <>
@@ -194,8 +194,8 @@ export function DiscountDetailDrawer({
                 </div>
               </div>
 
-              {/* CARD 1: SỐ LIỆU SỬ DỤNG THỰC TẾ */}
-              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              {/* SECTION 1: SỐ LIỆU SỬ DỤNG THỰC TẾ */}
+              <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-slate-500 dark:text-slate-400" />
@@ -207,7 +207,7 @@ export function DiscountDetailDrawer({
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5">
-                  <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-center">
+                  <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/50 text-center">
                     <span className="text-[11px] text-slate-400 block mb-0.5">Đã thanh toán</span>
                     <span className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       {code.usage.redeemed}
@@ -215,7 +215,7 @@ export function DiscountDetailDrawer({
                     <span className="text-[10px] text-slate-400 block mt-0.5">đơn hoàn tất</span>
                   </div>
 
-                  <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-center">
+                  <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/50 text-center">
                     <span className="text-[11px] text-slate-400 block mb-0.5">Đang giữ chỗ</span>
                     <span className="text-lg sm:text-xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
                       {code.usage.reserved}
@@ -223,7 +223,7 @@ export function DiscountDetailDrawer({
                     <span className="text-[10px] text-slate-400 block mt-0.5">chờ thanh toán</span>
                   </div>
 
-                  <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-center">
+                  <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/50 text-center">
                     <span className="text-[11px] text-slate-400 block mb-0.5">Đã giải phóng</span>
                     <span className="text-lg sm:text-xl font-bold text-slate-600 dark:text-slate-300 tabular-nums">
                       {code.usage.released}
@@ -232,7 +232,7 @@ export function DiscountDetailDrawer({
                   </div>
                 </div>
 
-                <div className="p-3 rounded-none bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-2">
+                <div className="pt-2 space-y-2 text-xs">
                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                     <span>Tổng lượt đã tiêu thụ:</span>
                     <strong className="text-slate-900 dark:text-slate-100 tabular-nums">
@@ -263,34 +263,34 @@ export function DiscountDetailDrawer({
                 </div>
               </div>
 
-              {/* CARD 2: ĐIỀU KIỆN ÁP DỤNG */}
-              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              {/* SECTION 2: ĐIỀU KIỆN ÁP DỤNG */}
+              <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Layers className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Điều kiện & Phạm vi
                 </h4>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-700 rounded-none overflow-hidden text-xs">
-                  <div className="p-3 flex items-center justify-between">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border-y border-slate-200/80 dark:border-slate-800 text-xs">
+                  <div className="py-2.5 flex items-center justify-between">
                     <span className="text-slate-500 dark:text-slate-400">Đơn hàng tối thiểu:</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
                       {code.minOrderVnd > 0 ? formatVnd(code.minOrderVnd) : 'Không yêu cầu (0 ₫)'}
                     </span>
                   </div>
 
-                  <div className="p-3 flex items-center justify-between">
+                  <div className="py-2.5 flex items-center justify-between">
                     <span className="text-slate-500 dark:text-slate-400">Phạm vi áp dụng:</span>
                     <DiscountScopeBadge scope={code.scope} scopeIds={code.scopeIds} />
                   </div>
 
-                  <div className="p-3 flex items-center justify-between">
+                  <div className="py-2.5 flex items-center justify-between">
                     <span className="text-slate-500 dark:text-slate-400">Thời gian bắt đầu:</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
                       {formatDateTimeVi(code.startsAt)}
                     </span>
                   </div>
 
-                  <div className="p-3 flex items-center justify-between">
+                  <div className="py-2.5 flex items-center justify-between">
                     <span className="text-slate-500 dark:text-slate-400">Thời gian kết thúc:</span>
                     <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
                       {code.expiresAt ? formatDateTimeVi(code.expiresAt) : 'Vô thời hạn'}
@@ -299,14 +299,14 @@ export function DiscountDetailDrawer({
                 </div>
               </div>
 
-              {/* CARD 3: NHẬT KÝ HỆ THỐNG */}
-              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              {/* SECTION 3: NHẬT KÝ HỆ THỐNG */}
+              <div className="space-y-3">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Nhật ký hệ thống (Audit Trail)
                 </h4>
 
-                <div className="p-3 rounded-none bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/70 space-y-2 text-xs">
+                <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
                     <span>Người tạo:</span>
                     <span className="font-mono text-slate-700 dark:text-slate-300">
@@ -364,7 +364,7 @@ export function DiscountDetailDrawer({
                     onClose();
                     onEdit(code);
                   }}
-                  className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors"
+                  className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors"
                 >
                   <Edit className="w-3.5 h-3.5" />
                   <span>Chỉnh sửa</span>

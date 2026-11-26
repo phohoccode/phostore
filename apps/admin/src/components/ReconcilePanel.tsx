@@ -158,7 +158,7 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
         <button
           type="submit"
           disabled={actionLoading !== null}
-          className="control px-4 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          className="control px-4 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           {actionLoading === 'RECONCILE' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
           <span>{actionLoading === 'RECONCILE' ? 'Đang lưu…' : 'Lưu ghi nhận đối soát'}</span>

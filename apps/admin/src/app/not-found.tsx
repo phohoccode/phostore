@@ -19,7 +19,7 @@ export default function GlobalNotFound() {
       <main className="flex-1 flex items-center justify-center px-4 py-16 sm:py-24">
         <div className="max-w-md w-full text-center space-y-6 animate-fade-in">
           {/* Visual Icon Badge */}
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-none bg-brand-50 border border-brand-200/80 text-brand-600 shadow-xs shadow-brand-500/10 mx-auto">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-none bg-brand-50 border border-brand-200/80 text-brand-600 mx-auto">
             <Compass className="w-10 h-10 stroke-[1.6]" />
           </div>
 
@@ -38,7 +38,7 @@ export default function GlobalNotFound() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
               href="/products"
-              className="control w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 text-xs font-semibold text-white bg-brand-500 hover:bg-brand-600 active:bg-brand-700 shadow-xs transition-colors cursor-pointer"
+              className="control w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 text-xs font-semibold text-white bg-brand-500 hover:bg-brand-600 active:bg-brand-700 transition-colors cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" />
               <span>Khám phá sản phẩm</span>
@@ -46,7 +46,7 @@ export default function GlobalNotFound() {
 
             <Link
               href="/"
-              className="control w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 shadow-2xs transition-colors cursor-pointer"
+              className="control w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 transition-colors cursor-pointer"
             >
               <Home className="w-4 h-4" />
               <span>Về trang chủ</span>

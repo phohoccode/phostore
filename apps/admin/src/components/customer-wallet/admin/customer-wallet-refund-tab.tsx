@@ -128,7 +128,7 @@ export function CustomerWalletRefundTab({
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Success Notification */}
       {successMessage && (
-        <div className="rounded-none border-l-4 border-emerald-500 border border-slate-200 dark:border-slate-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <div className="rounded-none border-l-2 border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             <div>
@@ -155,7 +155,7 @@ export function CustomerWalletRefundTab({
 
       {/* Error Notification */}
       {errorMessage && (
-        <div className="rounded-none border-l-4 border-rose-500 border border-slate-200 dark:border-slate-800 bg-rose-50/70 dark:bg-rose-950/30 p-4 sm:p-5 flex items-start gap-3 shadow-2xs">
+        <div className="rounded-none border-l-2 border-rose-500 bg-rose-50/70 dark:bg-rose-950/30 p-4 sm:p-5 flex items-start gap-3">
           <AlertCircle className="h-5 w-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
           <div>
             <h4 className="text-sm font-bold text-rose-900 dark:text-rose-200">
@@ -171,7 +171,7 @@ export function CustomerWalletRefundTab({
       {/* 2-Column Operational Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Form */}
-        <div className="lg:col-span-7 rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 shadow-2xs space-y-5">
+        <div className="lg:col-span-7 rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-5">
           <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100 dark:border-slate-800">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-none bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
               <RotateCcw className="h-5 w-5" />
@@ -225,7 +225,7 @@ export function CustomerWalletRefundTab({
                   placeholder="Ví dụ: 123e4567-e89b-12d3-a456-426614174000"
                   aria-invalid={Boolean(cleanOrderId && !isOrderIdValid)}
                   data-valid={Boolean(cleanOrderId && isOrderIdValid)}
-                  className={`form-field w-full border bg-white dark:bg-slate-900 px-3.5 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder-slate-400 shadow-2xs ${
+                  className={`form-field w-full border bg-white dark:bg-slate-900 px-3.5 text-xs font-mono text-slate-900 dark:text-slate-100 placeholder-slate-400 ${
                     cleanOrderId
                       ? isOrderIdValid
                         ? 'border-emerald-500'
@@ -264,7 +264,7 @@ export function CustomerWalletRefundTab({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="Nhập lý do hoàn tiền (ví dụ: Nhà cung cấp hết hàng, khách yêu cầu hủy, lỗi kích hoạt)..."
-                className="form-textarea w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 shadow-2xs"
+                className="form-textarea w-full border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400"
               />
               {cleanReason && cleanReason.length < 5 && (
                 <p className="text-[11px] text-rose-600 dark:text-rose-400">
@@ -278,7 +278,7 @@ export function CustomerWalletRefundTab({
               <button
                 type="submit"
                 disabled={!isFormValid || isSubmitting}
-                className="control w-full bg-rose-600 hover:bg-rose-700 text-xs sm:text-sm font-bold text-white shadow-2xs transition disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2"
+                className="control w-full bg-rose-600 hover:bg-rose-700 text-xs sm:text-sm font-bold text-white transition disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>Xác nhận hoàn tiền vào ví khách hàng</span>

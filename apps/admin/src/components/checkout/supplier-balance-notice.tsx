@@ -67,7 +67,7 @@ export function SupplierBalanceNotice({
         href={effectiveSupportUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="control inline-flex items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white shadow-2xs hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+        className="control inline-flex items-center justify-center gap-2 bg-[#2AABEE] px-4 text-xs font-semibold text-white hover:bg-[#229ED9] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
       >
         <Send className="h-3.5 w-3.5 shrink-0" />
         <span>Liên hệ Telegram</span>
@@ -127,7 +127,7 @@ export function SupplierBalanceNotice({
             aria-modal="true"
             aria-labelledby="balance-notice-modal-title"
             aria-describedby="balance-notice-modal-desc"
-            className="m-auto w-full max-w-md shrink-0 rounded-none border border-slate-200 bg-white p-5 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800 space-y-4"
+            className="m-auto w-full max-w-md shrink-0 rounded-none border border-slate-200 bg-white p-5 text-slate-900 dark:bg-slate-900 dark:text-slate-100 dark:border-slate-800 space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold">

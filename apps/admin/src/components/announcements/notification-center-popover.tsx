@@ -164,7 +164,7 @@ export function NotificationCenterPopover() {
       >
         <Bell className="h-4 w-4" strokeWidth={1.8} />
         {unreadCenterCount > 0 && (
-          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums shadow-xs">
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-rose-500 px-1 text-[9px] font-bold text-white tabular-nums">
             {unreadCenterCount > 9 ? '9+' : unreadCenterCount}
           </span>
         )}
@@ -176,7 +176,7 @@ export function NotificationCenterPopover() {
           ref={dropdownRef}
           role="dialog"
           aria-label="Trung tâm thông báo"
-          className="absolute right-0 top-full mt-2 w-[calc(100vw-24px)] sm:w-[380px] max-w-[380px] origin-top-right rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-elevated z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none overflow-hidden"
+          className="absolute right-0 top-full mt-2 w-[calc(100vw-24px)] sm:w-[380px] max-w-[380px] origin-top-right rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 z-50 animate-in fade-in-50 zoom-in-95 duration-150 focus:outline-none overflow-hidden"
         >
           {/* Header: Title, Unread Count, Mark All Read & Close */}
           <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/60 dark:bg-slate-800/40">

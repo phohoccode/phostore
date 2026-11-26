@@ -134,7 +134,7 @@ export default function CustomerOrderOpenPage() {
           // Ready to open confirmation screen
           <div className="py-8 px-4 space-y-6 text-center animate-fade-in">
             {/* Visual Icon */}
-            <div className="w-16 h-16 mx-auto rounded-none bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600 shadow-xs">
+            <div className="w-16 h-16 mx-auto rounded-none bg-brand-50 border border-brand-100 flex items-center justify-center text-brand-600">
               <PackageCheck className="w-8 h-8" />
             </div>
 
@@ -164,7 +164,7 @@ export default function CustomerOrderOpenPage() {
                 type="button"
                 onClick={handleOpenOrder}
                 disabled={loading}
-                className="control-large w-full inline-flex items-center justify-center gap-2 px-6 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white font-bold text-sm transition-all shadow-sm shadow-brand-500/25 disabled:opacity-60 disabled:cursor-not-allowed select-none"
+                className="control-large w-full inline-flex items-center justify-center gap-2 px-6 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white font-bold text-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed select-none"
               >
                 {loading ? (
                   <>

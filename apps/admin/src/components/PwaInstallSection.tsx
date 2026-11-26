@@ -61,7 +61,7 @@ export function PwaInstallSection() {
           <button
             type="button"
             onClick={() => void applyUpdate()}
-            className="control inline-flex items-center justify-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors shrink-0"
+            className="control inline-flex items-center justify-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors shrink-0"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Cập nhật ngay</span>
@@ -73,7 +73,7 @@ export function PwaInstallSection() {
         <div className="p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-none bg-brand-50 dark:bg-brand-950/60 border border-brand-200/70 dark:border-brand-800/70 text-brand-700 dark:text-brand-300 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-none bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 flex items-center justify-center shrink-0">
                 <MonitorSmartphone className="w-5 h-5" aria-hidden="true" />
               </div>
               <div className="space-y-0.5">
@@ -91,7 +91,7 @@ export function PwaInstallSection() {
                 type="button"
                 onClick={() => void handleInstallClick()}
                 disabled={isInstalling}
-                className="control inline-flex items-center justify-center gap-2 px-4 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 shrink-0"
+                className="control inline-flex items-center justify-center gap-2 px-4 bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors disabled:opacity-50 shrink-0"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{isInstalling ? 'Đang mở...' : 'Cài ứng dụng'}</span>
@@ -109,7 +109,7 @@ export function PwaInstallSection() {
           </div>
 
           {installMode === 'ios-safari-guide' && (
-            <div className="rounded-none bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 p-3.5 space-y-2 text-xs text-slate-700 dark:text-slate-300">
+            <div className="rounded-none bg-slate-50/80 dark:bg-slate-800/40 border-l-2 border-brand-500 p-3.5 space-y-2 text-xs text-slate-700 dark:text-slate-300">
               <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
                 <Smartphone className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
                 <span>Hướng dẫn cài trên iPhone / iPad (Safari)</span>
@@ -139,7 +139,7 @@ export function PwaInstallSection() {
           )}
 
           {installMode === 'ios-other-browser-guide' && (
-            <div className="rounded-none bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 p-3.5 space-y-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <div className="rounded-none bg-slate-50/80 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-600 p-3.5 space-y-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200">
                 <Smartphone className="w-4 h-4 text-brand-600 dark:text-brand-400 shrink-0" aria-hidden="true" />
                 <span>Cài đặt trên iPhone / iPad</span>
@@ -154,7 +154,7 @@ export function PwaInstallSection() {
           )}
 
           {installMode === 'android-browser-guide' && (
-            <div className="rounded-none bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <div className="rounded-none bg-slate-50/80 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-600 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               <Info className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
               <p>
                 Trên Android Chrome/Edge: mở menu trình duyệt (
@@ -167,7 +167,7 @@ export function PwaInstallSection() {
           )}
 
           {installMode === 'desktop-browser-guide' && (
-            <div className="rounded-none bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <div className="rounded-none bg-slate-50/80 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-600 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               <Info className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
               <p>
                 Trên Chrome/Edge máy tính: nhấn biểu tượng <strong className="text-slate-800 dark:text-slate-200">Cài đặt</strong> trên thanh địa chỉ hoặc mở menu trình duyệt{' '}
@@ -178,7 +178,7 @@ export function PwaInstallSection() {
           )}
 
           {installMode === 'unsupported' && (
-            <div className="rounded-none bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <div className="rounded-none bg-slate-50/80 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-600 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               <Info className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
               <p>
                 Trình duyệt hiện tại không hỗ trợ cài đặt Web App. Vui lòng sử dụng Chrome, Edge (Android/Windows/macOS) hoặc Safari (iPhone/iPad).

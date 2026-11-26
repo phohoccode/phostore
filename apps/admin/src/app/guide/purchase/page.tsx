@@ -168,7 +168,7 @@ export default function PurchaseGuidePage() {
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
             7. Những lưu ý quan trọng khi mua hàng
           </h2>
-          <div className="rounded-none border border-amber-200 bg-amber-50/70 p-4 space-y-2 text-xs text-amber-950">
+          <div className="rounded-none border-l-2 border-amber-500 bg-amber-50/70 p-4 space-y-2 text-xs text-amber-950">
             <span className="font-bold block">Để đảm bảo quyền lợi tối đa:</span>
             <ul className="list-disc pl-4 space-y-1 text-amber-900">
               <li>Không sửa đổi nội dung chuyển khoản khi thực hiện thanh toán ngân hàng.</li>

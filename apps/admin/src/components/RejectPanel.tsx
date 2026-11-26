@@ -74,7 +74,7 @@ export function RejectPanel(props: RejectPanelProps) {
         <button
           type="submit"
           disabled={actionLoading !== null || rejectReason.trim().length < 3}
-          className="control px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+          className="control px-4 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           {actionLoading === 'REJECTED' && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
           <span>Xác nhận từ chối</span>

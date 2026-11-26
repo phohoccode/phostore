@@ -148,7 +148,7 @@ export default function AnnouncementsPage() {
               <button
                 type="button"
                 onClick={markAllCenterRead}
-                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
                 title="Đánh dấu tất cả thông báo là đã xem"
               >
                 <CheckCheck className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
@@ -160,7 +160,7 @@ export default function AnnouncementsPage() {
               type="button"
               onClick={() => void handleRefresh()}
               disabled={isLoading || isFilterLoading}
-              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              className="control inline-flex items-center gap-1.5 px-3 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               title="Làm mới danh sách thông báo"
             >
               <RotateCcw
@@ -233,14 +233,14 @@ export default function AnnouncementsPage() {
             <button
               type="button"
               onClick={() => void handleRefresh()}
-              className="control inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 px-4 text-xs font-semibold text-white shadow-xs transition-colors"
+              className="control inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 px-4 text-xs font-semibold text-white transition-colors"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Thử lại</span>
             </button>
           </div>
         ) : filteredItems.length === 0 ? (
-          <div className="py-16 sm:py-20 text-center rounded-none border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+          <div className="py-16 sm:py-20 text-center rounded-none border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900">
             <div className="w-12 h-12 rounded-none bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400 mb-3">
               <Bell className="w-6 h-6 text-slate-400 dark:text-slate-500" />
             </div>
@@ -264,7 +264,7 @@ export default function AnnouncementsPage() {
           </div>
         ) : (
           /* Strict Flat UI: Single Container with Dividers (Linear Inbox) */
-          <div className="rounded-none border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-2xs">
+          <div className="rounded-none border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
             {filteredItems.map((item) => {
               const isRead = isCenterItemRead(item.id, item.revision);
 

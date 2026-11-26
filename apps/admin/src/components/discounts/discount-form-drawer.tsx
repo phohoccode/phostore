@@ -155,7 +155,7 @@ export function DiscountFormDrawer({
         />
 
         <div className="fixed inset-x-0 bottom-0 sm:inset-y-0 sm:right-0 sm:left-auto max-w-full flex flex-col justify-end sm:justify-start sm:flex-row sm:pl-6 sm:pl-10 animate-drawer-responsive">
-          <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 shadow-2xl dark:shadow-[-20px_0_50px_rgba(0,0,0,0.85)] flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 dark:ring-1 dark:ring-white/10 rounded-none sm:rounded-none relative overflow-hidden">
+          <div className="w-full sm:w-screen sm:max-w-xl max-h-[90vh] sm:max-h-full sm:h-full bg-white dark:bg-slate-900 flex flex-col border-t border-slate-200 dark:border-slate-700/80 sm:border-t-0 sm:border-l sm:border-slate-200 dark:sm:border-slate-700/80 rounded-none relative overflow-hidden">
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               {/* Mobile Drag Handle Indicator */}
@@ -212,11 +212,11 @@ export function DiscountFormDrawer({
             <form
               id="discount-drawer-form"
               onSubmit={handleSubmit}
-              className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/50 dark:bg-slate-950/20"
+              className="flex-1 overflow-y-auto p-5 space-y-5 bg-white dark:bg-slate-900"
             >
               {/* Conflict Error Notice */}
               {conflictError && (
-                <div className="p-4 rounded-none bg-rose-50 border border-rose-200 text-rose-800 text-xs flex gap-2.5 items-start dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-200 shadow-xs">
+                <div className="p-3.5 rounded-none bg-rose-50/80 border-l-2 border-rose-500 text-rose-800 text-xs flex gap-2.5 items-start dark:bg-rose-950/60 dark:text-rose-200">
                   <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                   <div className="flex-1 space-y-1">
                     <p className="font-bold">Xung đột phiên bản dữ liệu</p>
@@ -227,7 +227,7 @@ export function DiscountFormDrawer({
 
               {/* Locked Rules Notice */}
               {isRulesLocked && (
-                <div className="p-4 rounded-none bg-sky-50 border border-sky-200 text-sky-800 text-xs flex gap-2.5 items-start dark:bg-sky-950/60 dark:border-sky-800 dark:text-sky-200 shadow-xs">
+                <div className="p-3.5 rounded-none bg-sky-50/80 border-l-2 border-sky-500 text-sky-800 text-xs flex gap-2.5 items-start dark:bg-sky-950/60 dark:text-sky-200">
                   <Lock className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
                   <div className="flex-1 space-y-1">
                     <p className="font-bold">Quy tắc đã khóa bảo vệ lịch sử</p>
@@ -241,8 +241,8 @@ export function DiscountFormDrawer({
                 </div>
               )}
 
-              {/* CARD 1: THÔNG TIN MÃ & MỨC GIẢM */}
-              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              {/* SECTION 1: THÔNG TIN MÃ & MỨC GIẢM */}
+              <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Tag className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Thông tin mã & Mức giảm
@@ -289,7 +289,7 @@ export function DiscountFormDrawer({
                         onClick={() => setDiscountType('PERCENT')}
                         className={`control px-3 text-xs font-medium border text-center transition justify-center ${
                           discountType === 'PERCENT'
-                            ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold shadow-2xs'
+                            ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
                             : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
                         } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
                       >
@@ -304,7 +304,7 @@ export function DiscountFormDrawer({
                         }}
                         className={`control px-3 text-xs font-medium border text-center transition justify-center ${
                           discountType === 'FIXED_VND'
-                            ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold shadow-2xs'
+                            ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
                             : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
                         } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
                       >
@@ -376,8 +376,8 @@ export function DiscountFormDrawer({
                 )}
               </div>
 
-              {/* CARD 2: THỜI HẠN & HIỂN THỊ */}
-              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              {/* SECTION 2: THỜI HẠN & HIỂN THỊ */}
+              <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Thời gian hiệu lực & Hiển thị
@@ -448,7 +448,7 @@ export function DiscountFormDrawer({
                     <label
                       className={`flex items-start gap-2.5 p-3 rounded-none border cursor-pointer transition ${
                         visibility === 'PRIVATE'
-                          ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40 shadow-2xs'
+                          ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/40'
                           : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
                       }`}
                     >
@@ -474,7 +474,7 @@ export function DiscountFormDrawer({
                     <label
                       className={`flex items-start gap-2.5 p-3 rounded-none border cursor-pointer transition ${
                         visibility === 'PUBLIC'
-                          ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/40 shadow-2xs'
+                          ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/40'
                           : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
                       }`}
                     >
@@ -520,8 +520,8 @@ export function DiscountFormDrawer({
                 </div>
               </div>
 
-              {/* CARD 3: PHẠM VI ÁP DỤNG */}
-              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              {/* SECTION 3: PHẠM VI ÁP DỤNG */}
+              <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3.5">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Layers className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Phạm vi áp dụng
@@ -537,7 +537,7 @@ export function DiscountFormDrawer({
                     }}
                     className={`py-2 px-2.5 text-xs font-medium rounded-none border text-center transition flex flex-col items-center gap-1 ${
                       scope === 'ALL'
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold shadow-2xs'
+                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
                     } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
                   >
@@ -550,7 +550,7 @@ export function DiscountFormDrawer({
                     onClick={() => setScope('PRODUCTS')}
                     className={`py-2 px-2.5 text-xs font-medium rounded-none border text-center transition flex flex-col items-center gap-1 ${
                       scope === 'PRODUCTS'
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold shadow-2xs'
+                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
                     } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
                   >
@@ -563,7 +563,7 @@ export function DiscountFormDrawer({
                     onClick={() => setScope('CATEGORIES')}
                     className={`py-2 px-2.5 text-xs font-medium rounded-none border text-center transition flex flex-col items-center gap-1 ${
                       scope === 'CATEGORIES'
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold shadow-2xs'
+                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50'
                     } ${isRulesLocked ? 'opacity-60 cursor-not-allowed' : ''}`}
                   >
@@ -720,8 +720,8 @@ export function DiscountFormDrawer({
                 )}
               </div>
 
-              {/* CARD 4: GIỚI HẠN SỬ DỤNG & ĐIỀU KIỆN ĐƠN */}
-              <div className="rounded-none border border-slate-200 dark:border-slate-700/80 p-4 space-y-3.5 bg-white dark:bg-slate-800/50 shadow-xs">
+              {/* SECTION 4: GIỚI HẠN SỬ DỤNG & ĐIỀU KIỆN ĐƠN */}
+              <div className="space-y-3.5">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-slate-500 dark:text-slate-400" />
                   Hạn ngạch & Đơn tối thiểu
@@ -830,7 +830,7 @@ export function DiscountFormDrawer({
                   type="submit"
                   form="discount-drawer-form"
                   disabled={isSubmitting}
-                  className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white shadow-xs transition-colors disabled:opacity-50"
+                  className="control inline-flex items-center gap-1.5 px-4 bg-brand-500 hover:bg-brand-600 text-xs font-semibold text-white transition-colors disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>

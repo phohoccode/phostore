@@ -128,7 +128,7 @@ export default function CustomerOrderDetailPage() {
           </div>
         )}
 
-        <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-7 shadow-subtle space-y-6">
+        <div className="rounded-none border border-slate-200/90 bg-white p-5 sm:p-7 space-y-6">
           {loading ? (
             <CustomerOrderSkeleton />
           ) : errorCode ? (
@@ -144,7 +144,7 @@ export default function CustomerOrderDetailPage() {
               <OrderStatusBanner order={order} />
               <CustomerPaymentCard order={order} />
               {order.canCancel && (
-                <p className="border-l-4 border-slate-300 bg-slate-50 p-3 text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
+                <p className="border-l-2 border-slate-300 bg-slate-50/70 p-3 text-xs text-slate-600 flex flex-wrap items-center gap-1.5">
                   <span>Muốn hủy đơn chưa thanh toán? Quay lại Telegram Bot, mở</span>
                   <span className="font-semibold text-slate-800">Đơn hàng</span>
                   <ChevronRight className="h-3 w-3 text-slate-400 inline shrink-0" />

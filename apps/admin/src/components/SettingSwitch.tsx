@@ -20,7 +20,7 @@ export function SettingSwitch({ checked, onChange, label, disabled = false }: Se
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white shadow-xs transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`}
+        className={`pointer-events-none inline-block h-4 w-4 rounded-none bg-white transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`}
       />
     </button>
   );

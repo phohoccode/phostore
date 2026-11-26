@@ -159,7 +159,7 @@ export function CheckoutCouponSection({
               type="button"
               onClick={handleApply}
               disabled={!inputCode.trim() || isQuoting || disabled}
-              className="control inline-flex items-center justify-center px-4 text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 dark:bg-brand-500 dark:hover:bg-brand-600 shadow-2xs transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+              className="control inline-flex items-center justify-center px-4 text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 dark:bg-brand-500 dark:hover:bg-brand-600 transition disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
             >
               {isQuoting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Áp dụng</span>}
             </button>
@@ -198,13 +198,13 @@ export function CheckoutCouponSection({
               Hiện chưa có mã ưu đãi công khai nào.
             </p>
           ) : (
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
+            <div className="divide-y divide-slate-200/80 dark:divide-slate-700 max-h-48 overflow-y-auto bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700">
               {publicPromotions.map((promo) => {
                 const isSelected = appliedCode?.code === promo.code;
                 return (
                   <div
                     key={promo.code}
-                    className="flex items-center justify-between p-2.5 rounded-none bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shadow-2xs"
+                    className="flex items-center justify-between p-2.5"
                   >
                     <div className="min-w-0 pr-2">
                       <div className="flex items-center gap-1.5">
@@ -231,7 +231,7 @@ export function CheckoutCouponSection({
                       className={`control-compact px-2.5 text-[11px] font-semibold transition justify-center ${
                         isSelected
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 cursor-default'
-                          : 'bg-brand-500 hover:bg-brand-600 text-white shadow-2xs'
+                          : 'bg-brand-500 hover:bg-brand-600 text-white'
                       }`}
                     >
                       {isSelected ? 'Đang dùng' : 'Dùng mã'}

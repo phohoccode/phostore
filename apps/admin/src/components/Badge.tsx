@@ -201,7 +201,7 @@ export function FilterChip({
       aria-pressed={selected}
       className={`${sizeClass} gap-1.5 text-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 ${
         selected
-          ? 'bg-brand-500 text-white font-semibold border border-brand-500 shadow-xs'
+          ? 'bg-brand-500 text-white font-semibold border border-brand-500'
           : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
       } ${className}`}
       {...buttonProps}

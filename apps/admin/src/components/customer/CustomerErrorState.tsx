@@ -66,7 +66,7 @@ export function CustomerErrorState({
           <button
             type="button"
             onClick={onRetry}
-            className="control w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors shadow-xs"
+            className="control w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
             <span>Thử lại</span>
@@ -76,7 +76,7 @@ export function CustomerErrorState({
         <button
           type="button"
           onClick={handleReturnTelegram}
-          className="control w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white text-xs font-bold transition-all shadow-sm shadow-brand-500/20"
+          className="control w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white text-xs font-bold transition-all"
         >
           <Send className="w-3.5 h-3.5" />
           <span>Về Telegram</span>

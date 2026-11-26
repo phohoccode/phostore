@@ -28,7 +28,7 @@ export function AnnouncementsListSkeleton({ showToolbar = true }: { showToolbar?
       )}
 
       {/* 2. Flat Rows Container Skeleton */}
-      <div className="rounded-none border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden shadow-2xs">
+      <div className="rounded-none border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
         {[1, 2, 3, 4, 5].map((i) => (
           <div
             key={i}

@@ -77,7 +77,7 @@ export function ProductMobileCards({
             </div>
 
             {product.supplierPriceChangeNote && (
-              <div className="p-2 rounded-none bg-amber-50 dark:bg-amber-950/60 text-[11px] text-amber-800 dark:text-amber-300 font-medium border border-amber-200 dark:border-amber-800/60">
+              <div className="px-2.5 py-1.5 rounded-none bg-amber-50/80 dark:bg-amber-950/50 text-[11px] text-amber-800 dark:text-amber-300 font-medium border-l-2 border-amber-400">
                 {product.supplierPriceChangeNote}
               </div>
             )}
@@ -144,7 +144,7 @@ export function ProductMobileCards({
                   e.stopPropagation();
                   openEditDrawer(product);
                 }}
-                className="control flex-1 px-3 bg-slate-900 dark:bg-brand-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs hover:bg-slate-800 dark:hover:bg-brand-500 transition-colors"
+                className="control flex-1 px-3 bg-slate-900 dark:bg-brand-600 text-white font-semibold text-xs flex items-center justify-center gap-1.5 hover:bg-slate-800 dark:hover:bg-brand-500 transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>{isUnpriced ? 'Thiết lập giá' : 'Chỉnh sửa giá'}</span>

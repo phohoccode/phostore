@@ -106,7 +106,7 @@ export function RevenueChart({ data }: RevenueChartProps) {
               if (active && payload && payload.length) {
                 const pData = payload[0].payload as ChartDataPoint;
                 return (
-                  <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-none p-3 shadow-elevated text-xs space-y-1.5 font-sans">
+                  <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-none p-3 text-xs space-y-1.5 font-sans">
                     <p className="font-semibold text-slate-700 dark:text-slate-200">
                       Khung giờ: <span className="tabular-nums">{pData.time}</span>
                     </p>

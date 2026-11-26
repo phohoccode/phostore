@@ -88,7 +88,7 @@ export function PasswordRecoveryForm() {
 
           <Link
             href="/login"
-            className="control flex w-full items-center justify-center gap-2 bg-brand-500 px-4 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-600"
+            className="control flex w-full items-center justify-center gap-2 bg-brand-500 px-4 text-xs font-semibold text-white transition hover:bg-brand-600"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>Quay lại đăng nhập</span>
@@ -145,7 +145,7 @@ export function PasswordRecoveryForm() {
         <button
           type="submit"
           disabled={isLoading}
-          className="control flex w-full items-center justify-center gap-2 bg-brand-500 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
+          className="control flex w-full items-center justify-center gap-2 bg-brand-500 px-4 text-sm font-semibold text-white transition hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isLoading ? (
             <Loader2 className="h-4 w-4 animate-spin text-white" />

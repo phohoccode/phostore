@@ -63,13 +63,13 @@ export function CustomerPaymentCard({ order }: { order: CustomerOrderWebView }) 
       )}
 
       {pending && !payment.qrPayload && (
-        <p className="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+        <p className="rounded-none border-l-2 border-amber-500 bg-amber-50/70 p-3 text-xs leading-relaxed text-amber-900">
           QR chưa sẵn sàng. Vui lòng bấm “Cập nhật trạng thái” để đọc lại dữ liệu thanh toán.
         </p>
       )}
 
       {review && (
-        <p className="rounded-none border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+        <p className="rounded-none border-l-2 border-amber-500 bg-amber-50/70 p-3 text-xs leading-relaxed text-amber-900">
           Giao dịch đang được kiểm tra. Bạn không cần thanh toán lại trong lúc hệ thống đang xử lý.
         </p>
       )}
