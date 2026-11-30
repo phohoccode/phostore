@@ -1,4 +1,4 @@
-/** Baseline is enforced; stricter script rules start in report-only mode for Next hydration. */
+/** Enforced baseline CSP; omit Report-Only until per-request nonces are wired for Next hydration. */
 export function websiteSecurityHeaders(production = false) {
   const directives = [
     "default-src 'self'",
@@ -17,12 +17,6 @@ export function websiteSecurityHeaders(production = false) {
   ];
   return [
     { key: 'Content-Security-Policy', value: directives.join('; ') },
-    {
-      key: 'Content-Security-Policy-Report-Only',
-      value: directives
-        .map((d) => (d.startsWith('script-src') ? "script-src 'self'" : d))
-        .join('; '),
-    },
     { key: 'X-Frame-Options', value: 'DENY' },
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
