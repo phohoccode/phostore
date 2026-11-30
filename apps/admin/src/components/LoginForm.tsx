@@ -167,7 +167,7 @@ export function LoginForm() {
             </div>
 
             <div>
-              <label className="inline-flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
+              <label className="inline-flex min-h-11 sm:min-h-10 cursor-pointer items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300">
                 <Checkbox checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} />
                 Ghi nhớ phiên đăng nhập
               </label>

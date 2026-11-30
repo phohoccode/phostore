@@ -198,7 +198,7 @@ export default function AnnouncementsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => handleTabChange(tab.id)}
-                className={`control-tab inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold transition-all border-b-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
+                className={`control-tab min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 text-xs font-semibold transition-all border-b-2 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 ${
                   isActive
                     ? 'border-brand-500 text-brand-700 dark:text-brand-300 bg-brand-50/50 dark:bg-brand-950/30 font-bold'
                     : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-100/60 dark:hover:bg-slate-800/40'

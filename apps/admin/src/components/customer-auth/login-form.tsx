@@ -172,7 +172,7 @@ export function LoginForm() {
             </label>
             <Link
               href="/forgot-password"
-              className="text-xs text-brand-600 hover:text-brand-700 hover:underline transition"
+              className="inline-flex min-h-[44px] sm:min-h-0 items-center px-1 -mr-1 -my-2.5 sm:my-0 sm:px-0 text-xs text-brand-600 hover:text-brand-700 hover:underline transition"
             >
               Quên mật khẩu?
             </Link>
@@ -233,7 +233,7 @@ export function LoginForm() {
         Chưa có tài khoản?{' '}
         <Link
           href={`/register${nextPath !== '/account' ? `?next=${encodeURIComponent(nextPath)}` : ''}`}
-          className="font-semibold text-brand-600 hover:text-brand-700 hover:underline"
+          className="inline-flex min-h-[44px] sm:min-h-0 items-center px-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline"
         >
           Tạo tài khoản
         </Link>

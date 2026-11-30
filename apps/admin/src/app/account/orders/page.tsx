@@ -19,6 +19,7 @@ import {
   Link2,
 } from 'lucide-react';
 import { AccountShell } from '@/components/customer-auth/account-shell';
+import { StyledSelect } from '@/components/StyledSelect';
 import {
   fetchCustomerOrders,
   fetchCustomerConnections,
@@ -329,24 +330,18 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
 
           {/* Status Select & Search */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <div className="relative min-w-[180px]">
-              <select
-                value={selectedStatus}
-                onChange={(e) => {
-                  setSelectedStatus(e.target.value);
-                  setPage(1);
-                }}
-                className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-medium text-slate-700"
-                aria-label="Lọc theo trạng thái đơn hàng"
-              >
-                {STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <Filter className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            </div>
+            <StyledSelect
+              value={selectedStatus}
+              onChange={(val) => {
+                setSelectedStatus(val);
+                setPage(1);
+              }}
+              options={STATUS_OPTIONS}
+              ariaLabel="Lọc theo trạng thái đơn hàng"
+              icon={<Filter className="h-3.5 w-3.5" />}
+              wrapperClassName="min-w-[180px]"
+              className="font-medium"
+            />
 
             <div className="relative min-w-[220px]">
               <input

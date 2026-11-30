@@ -161,7 +161,7 @@ export function PasswordRecoveryForm() {
       <div className="text-center text-xs text-slate-500">
         <Link
           href="/login"
-          className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline"
+          className="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1 px-2 font-semibold text-brand-600 hover:text-brand-700 hover:underline"
         >
           <ArrowLeft className="h-3 w-3" />
           <span>Quay lại đăng nhập</span>

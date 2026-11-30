@@ -2,11 +2,25 @@
 
 import React, { useState, useEffect } from 'react';
 import { Search, X, Filter, ArrowUpDown } from 'lucide-react';
+import { StyledSelect } from '@/components/StyledSelect';
 import {
   type PublicCatalogCategory,
   type PublicCatalogAvailability,
   type CatalogSortOption,
 } from '@/lib/catalog-client';
+
+const AVAILABILITY_OPTIONS = [
+  { value: '', label: 'Tất cả trạng thái' },
+  { value: 'AVAILABLE', label: 'Còn hàng' },
+  { value: 'OUT_OF_STOCK', label: 'Tạm hết hàng' },
+  { value: 'UNKNOWN', label: 'Kiểm tra khi đặt' },
+] as const;
+
+const SORT_OPTIONS = [
+  { value: 'newest', label: 'Mới nhất' },
+  { value: 'price_asc', label: 'Giá: Thấp đến cao' },
+  { value: 'price_desc', label: 'Giá: Cao đến thấp' },
+] as const;
 
 interface CatalogFiltersProps {
   categories: PublicCatalogCategory[];
@@ -103,38 +117,25 @@ export function CatalogFilters({
 
         {/* Dropdowns for Availability & Sorting */}
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Availability Select */}
-          <div className="relative min-w-[140px] flex-1 sm:flex-initial">
-            <select
-              value={selectedAvailability || ''}
-              onChange={(e) =>
-                onSelectAvailability((e.target.value as PublicCatalogAvailability) || undefined)
-              }
-              className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-semibold text-slate-700"
-              aria-label="Lọc theo trạng thái còn hàng"
-            >
-              <option value="">Tất cả trạng thái</option>
-              <option value="AVAILABLE">Còn hàng</option>
-              <option value="OUT_OF_STOCK">Tạm hết hàng</option>
-              <option value="UNKNOWN">Kiểm tra khi đặt</option>
-            </select>
-            <Filter className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          </div>
+          <StyledSelect
+            value={selectedAvailability || ''}
+            onChange={(val) =>
+              onSelectAvailability((val as PublicCatalogAvailability) || undefined)
+            }
+            options={AVAILABILITY_OPTIONS}
+            ariaLabel="Lọc theo trạng thái còn hàng"
+            icon={<Filter className="h-3.5 w-3.5" />}
+            wrapperClassName="min-w-[165px] flex-1 sm:flex-initial"
+          />
 
-          {/* Sort Select */}
-          <div className="relative min-w-[150px] flex-1 sm:flex-initial">
-            <select
-              value={selectedSort}
-              onChange={(e) => onSelectSort(e.target.value as CatalogSortOption)}
-              className="form-field w-full appearance-none border border-slate-200 bg-white px-3 pr-8 text-xs font-semibold text-slate-700"
-              aria-label="Sắp xếp danh sách"
-            >
-              <option value="newest">Mới nhất</option>
-              <option value="price_asc">Giá: Thấp đến cao</option>
-              <option value="price_desc">Giá: Cao đến thấp</option>
-            </select>
-            <ArrowUpDown className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          </div>
+          <StyledSelect
+            value={selectedSort}
+            onChange={(val) => onSelectSort(val as CatalogSortOption)}
+            options={SORT_OPTIONS}
+            ariaLabel="Sắp xếp danh sách"
+            icon={<ArrowUpDown className="h-3.5 w-3.5" />}
+            wrapperClassName="min-w-[165px] flex-1 sm:flex-initial"
+          />
         </div>
       </div>
 

@@ -78,6 +78,10 @@ const POLICY_NAV_LINKS = [
   },
 ];
 
+function formatTocLabel(index: number, title: string): string {
+  return `${index + 1}. ${title.replace(/^\d+\.\s*/, '')}`;
+}
+
 export function PolicyLayout({
   badge = 'Chính sách & Quy định',
   title,
@@ -97,17 +101,23 @@ export function PolicyLayout({
           {/* Breadcrumb Navigation */}
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs text-slate-500 overflow-x-auto scrollbar-none py-1"
+            className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500 py-1"
           >
-            <Link href="/" className="hover:text-slate-800 transition shrink-0">
+            <Link
+              href="/"
+              className="inline-flex min-h-[36px] sm:min-h-0 items-center hover:text-slate-800 transition shrink-0"
+            >
               Trang chủ
             </Link>
             <ChevronRight className="h-3 w-3 text-slate-400 shrink-0" />
-            <Link href="/policies" className="hover:text-slate-800 transition shrink-0">
+            <Link
+              href="/policies"
+              className="inline-flex min-h-[36px] sm:min-h-0 items-center hover:text-slate-800 transition shrink-0"
+            >
               Chính sách
             </Link>
             <ChevronRight className="h-3 w-3 text-slate-400 shrink-0" />
-            <span className="text-brand-700 font-semibold truncate shrink-0">{title}</span>
+            <span className="text-brand-700 font-semibold min-w-0 break-words">{title}</span>
           </nav>
 
           {/* Header Banner */}
@@ -119,9 +129,9 @@ export function PolicyLayout({
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-3xl">
               {description}
             </p>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400 pt-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 pt-1">
               <span>Cập nhật lần cuối: {lastUpdated}</span>
-              <span>•</span>
+              <span className="hidden sm:inline" aria-hidden="true">•</span>
               <span>Nền tảng thương mại điện tử PhoStore</span>
             </div>
           </header>
@@ -153,14 +163,14 @@ export function PolicyLayout({
                     <span>Mục lục nội dung</span>
                   </div>
                   <nav aria-label="Mục lục trên thiết bị di động">
-                    <ol className="space-y-1.5 text-xs text-slate-600">
+                    <ol className="list-none space-y-1 text-xs text-slate-600">
                       {tableOfContents.map((item, idx) => (
                         <li key={item.id}>
                           <a
                             href={`#${item.id}`}
-                            className="hover:text-brand-700 hover:underline block py-0.5"
+                            className="hover:text-brand-700 hover:underline block py-1.5"
                           >
-                            {idx + 1}. {item.title}
+                            {formatTocLabel(idx, item.title)}
                           </a>
                         </li>
                       ))}
@@ -185,14 +195,14 @@ export function PolicyLayout({
                     <span>Mục lục trang này</span>
                   </h3>
                   <nav aria-label="Mục lục trang">
-                    <ol className="space-y-1.5 text-xs text-slate-600">
+                    <ol className="list-none space-y-1.5 text-xs text-slate-600">
                       {tableOfContents.map((item, idx) => (
                         <li key={item.id}>
                           <a
                             href={`#${item.id}`}
                             className="hover:text-brand-700 hover:underline line-clamp-1 py-0.5 block"
                           >
-                            {idx + 1}. {item.title}
+                            {formatTocLabel(idx, item.title)}
                           </a>
                         </li>
                       ))}

@@ -61,7 +61,7 @@ export function CustomerHeader() {
     const observer = new ResizeObserver(updateHeight);
     observer.observe(header);
 
-    const desktop = window.matchMedia('(min-width: 768px)');
+    const desktop = window.matchMedia('(min-width: 1024px)');
     const closeOnDesktop = () => {
       if (desktop.matches) setMobileMenuOpen(false);
     };
@@ -166,7 +166,7 @@ export function CustomerHeader() {
       <AnnouncementBar />
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
         {/* Brand Logo & Name */}
-        <Link href="/" className="flex items-center gap-2.5 transition hover:opacity-90">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 whitespace-nowrap transition hover:opacity-90">
           <Image
             src="/icons/icon-192x192.png"
             alt="PhoStore Logo"
@@ -181,7 +181,7 @@ export function CustomerHeader() {
         </Link>
 
         {/* Desktop Navigation (4 Primary Tabs + Account Area) */}
-        <nav className="hidden items-center gap-1.5 md:flex" aria-label="Điều hướng chính">
+        <nav className="hidden items-center gap-1.5 lg:flex" aria-label="Điều hướng chính">
           {primaryNavItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -189,7 +189,7 @@ export function CustomerHeader() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'control relative inline-flex items-center gap-1.5 px-3 text-xs font-medium transition border',
+                  'control relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium transition border',
                   item.isActive
                     ? 'bg-brand-50 text-brand-800 font-semibold border-brand-200/80'
                     : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900',
@@ -362,11 +362,11 @@ export function CustomerHeader() {
             </div>
           ) : !isLoading ? (
             /* Unauthenticated State */
-            <div className="flex items-center gap-2 ml-1">
+            <div className="flex shrink-0 items-center gap-2 ml-1">
               <Link
                 href="/login"
                 className={cn(
-                  'control px-3 text-xs font-medium transition border justify-center',
+                  'control shrink-0 whitespace-nowrap px-3 text-xs font-medium transition border justify-center',
                   pathname === '/login'
                     ? 'bg-slate-100 text-slate-900 border-slate-200'
                     : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900',
@@ -376,7 +376,7 @@ export function CustomerHeader() {
               </Link>
               <Link
                 href="/register"
-                className="control inline-flex items-center gap-1.5 bg-brand-500 px-3.5 text-xs font-semibold text-white transition hover:bg-brand-600"
+                className="control inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap bg-brand-500 px-3.5 text-xs font-semibold text-white transition hover:bg-brand-600"
               >
                 <span>Tạo tài khoản</span>
                 <ArrowRight className="h-3 w-3" />
@@ -389,7 +389,7 @@ export function CustomerHeader() {
         </nav>
 
         {/* Mobile Actions: Notifications + Cart Icon Button + Menu Hamburger */}
-        <div className="flex items-center gap-1 md:hidden">
+        <div className="flex items-center gap-1 lg:hidden">
           <Link
             href="/announcements"
             className="control-icon relative flex items-center justify-center text-slate-600 hover:text-slate-900 transition active:bg-slate-100"
@@ -448,7 +448,7 @@ export function CustomerHeader() {
         onClick={() => setMobileMenuOpen(false)}
         aria-hidden="true"
         className={cn(
-          'absolute top-full inset-x-0 h-[max(0px,calc(100dvh-var(--mobile-menu-top,4rem)))] bg-slate-900/25 backdrop-blur-xs z-30 md:hidden transition-opacity duration-300 ease-out motion-reduce:transition-none',
+          'absolute top-full inset-x-0 h-[max(0px,calc(100dvh-var(--mobile-menu-top,4rem)))] bg-slate-900/25 backdrop-blur-xs z-30 lg:hidden transition-opacity duration-300 ease-out motion-reduce:transition-none',
           mobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none',
         )}
       />
@@ -460,7 +460,7 @@ export function CustomerHeader() {
         aria-label="Menu điều hướng di động"
         aria-hidden={!mobileMenuOpen}
         className={cn(
-          'absolute top-full inset-x-0 z-40 border-b bg-white md:hidden grid transition-[grid-template-rows,opacity,transform,border-color,visibility] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+          'absolute top-full inset-x-0 z-40 border-b bg-white lg:hidden grid transition-[grid-template-rows,opacity,transform,border-color,visibility] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
           mobileMenuOpen
             ? 'visible grid-rows-[1fr] opacity-100 translate-y-0 border-slate-200 pointer-events-auto'
             : 'invisible grid-rows-[0fr] opacity-0 -translate-y-2 border-transparent pointer-events-none',

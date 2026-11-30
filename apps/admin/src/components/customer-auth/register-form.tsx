@@ -371,7 +371,7 @@ export function RegisterForm() {
         Đã có tài khoản?{' '}
         <Link
           href="/login"
-          className="font-semibold text-brand-600 hover:text-brand-700 hover:underline"
+          className="inline-flex min-h-[44px] sm:min-h-0 items-center px-1 font-semibold text-brand-600 hover:text-brand-700 hover:underline"
         >
           Đăng nhập
         </Link>

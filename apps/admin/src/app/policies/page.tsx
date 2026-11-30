@@ -101,13 +101,16 @@ export default function PoliciesIndexPage() {
           {/* Breadcrumb */}
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs text-slate-500 overflow-x-auto scrollbar-none py-1"
+            className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500 py-1"
           >
-            <Link href="/" className="hover:text-slate-800 transition shrink-0">
+            <Link
+              href="/"
+              className="inline-flex min-h-[36px] sm:min-h-0 items-center hover:text-slate-800 transition shrink-0"
+            >
               Trang chủ
             </Link>
             <ChevronRight className="h-3 w-3 text-slate-400 shrink-0" />
-            <span className="text-brand-700 font-semibold truncate shrink-0">
+            <span className="text-brand-700 font-semibold min-w-0 break-words">
               Trung tâm Chính sách & Quy định
             </span>
           </nav>
