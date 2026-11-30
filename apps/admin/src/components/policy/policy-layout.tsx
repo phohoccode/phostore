@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { MagicDotBackground } from '@/components/storefront/magic-dot-background';
 import { StatusBadge } from '@/components/Badge';
 
 export interface PolicyTocItem {
@@ -121,18 +122,21 @@ export function PolicyLayout({
           </nav>
 
           {/* Header Banner */}
-          <header className="border-b border-slate-200/80 pb-6 space-y-3">
-            <StatusBadge tone="brand">{badge}</StatusBadge>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">
-              {title}
-            </h1>
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-3xl">
-              {description}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 pt-1">
-              <span>Cập nhật lần cuối: {lastUpdated}</span>
-              <span className="hidden sm:inline" aria-hidden="true">•</span>
-              <span>Nền tảng thương mại điện tử PhoStore</span>
+          <header className="relative overflow-hidden border border-slate-200/80 bg-white px-5 py-6 sm:px-7 sm:py-7">
+            <MagicDotBackground preset="compact" surface="light" />
+            <div className="relative z-[1] space-y-3">
+              <StatusBadge tone="brand">{badge}</StatusBadge>
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900">
+                {title}
+              </h1>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-3xl">
+                {description}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 pt-1">
+                <span>Cập nhật lần cuối: {lastUpdated}</span>
+                <span className="hidden sm:inline" aria-hidden="true">•</span>
+                <span>Nền tảng thương mại điện tử PhoStore</span>
+              </div>
             </div>
           </header>
 

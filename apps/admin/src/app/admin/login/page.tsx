@@ -1,10 +1,11 @@
 import React, { Suspense } from 'react';
 import Image from 'next/image';
 import { LoginForm } from '@/components/LoginForm';
+import { MagicDotBackground } from '@/components/storefront/magic-dot-background';
 
 function PhoStoreLogo() {
   return (
-    <div className="flex items-center gap-3">
+    <div className="relative z-[1] flex items-center gap-3">
       <Image
         src="/icons/icon-192x192.png"
         alt=""
@@ -25,12 +26,9 @@ export default function AdminLoginPage() {
         aria-labelledby="admin-brand-heading"
         className="relative hidden grid-rows-[auto_1fr_auto] gap-12 overflow-hidden bg-brand-100 px-12 py-10 text-brand-950 dark:bg-brand-950 dark:text-brand-50 lg:grid xl:px-16 xl:py-12"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-0 right-0 h-64 w-72 bg-[radial-gradient(circle,currentColor_1px,transparent_1.25px)] bg-[length:16px_16px] text-brand-800/20 [mask-image:linear-gradient(135deg,transparent_15%,black)] dark:text-brand-300/25"
-        />
+        <MagicDotBackground preset="hero" surface="auto" />
         <PhoStoreLogo />
-        <div className="relative self-center">
+        <div className="relative z-[1] self-center">
           <h2 id="admin-brand-heading" className="text-4xl font-semibold leading-[1.24] tracking-tight xl:text-5xl">
             Quản lý tập trung.
             <br />
@@ -40,7 +38,7 @@ export default function AdminLoginPage() {
             Nền tảng quản trị bán hàng và vận hành dành cho PhoStore.
           </p>
         </div>
-        <footer className="relative text-xs font-medium text-brand-800 dark:text-brand-200">© PhoStore</footer>
+        <footer className="relative z-[1] text-xs font-medium text-brand-800 dark:text-brand-200">© PhoStore</footer>
       </section>
 
       <section className="flex min-w-0 flex-col px-5 py-8 sm:px-6 sm:py-12 lg:py-10">

@@ -58,6 +58,14 @@ function SurfaceProviders({ children }: { children: React.ReactNode }) {
     }
   }, [isAdminRoute, pathname]);
 
+  const hasSectionDotBackground =
+    pathname === '/' ||
+    pathname === '/products' ||
+    pathname === '/login' ||
+    pathname === '/register' ||
+    pathname === '/forgot-password' ||
+    pathname === '/announcements';
+
   if (!isAdminRoute && pathname !== '/admin/login') {
     return (
       <PwaProvider mode="customer">
@@ -65,7 +73,7 @@ function SurfaceProviders({ children }: { children: React.ReactNode }) {
           <CartProvider>
             <CustomerAnnouncementsProvider>
               <AnnouncementModalGate />
-              <DotPatternBackground />
+              {!hasSectionDotBackground && <DotPatternBackground />}
               {children}
             </CustomerAnnouncementsProvider>
           </CartProvider>

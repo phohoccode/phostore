@@ -17,6 +17,7 @@ import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { ProductCard } from '@/components/storefront/product-card';
 import { HeroTypewriter } from '@/components/storefront/hero-typewriter';
+import { MagicDotBackground } from '@/components/storefront/magic-dot-background';
 import { CatalogAutoRefresh } from '@/components/storefront/catalog-auto-refresh';
 import { serverFetchPublicCatalog } from '@/lib/server/catalog-api';
 import type { PublicCatalogHome } from '@/lib/catalog-client';
@@ -50,11 +51,12 @@ export default async function CustomerHomePage() {
 
       <main className="flex-1">
         {/* 1. Hero Section */}
-        <section className="relative overflow-hidden border-b border-slate-200/80 bg-white/70 backdrop-blur-[2px] py-12 sm:py-20 lg:py-24">
+        <section className="relative overflow-hidden border-b border-slate-200/80 bg-white py-12 sm:py-20 lg:py-24">
+          <MagicDotBackground preset="hero" surface="light" />
           {/* Subtle background glow */}
           <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-brand-500/10 blur-[100px] rounded-none pointer-events-none" />
 
-          <div className="relative mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
+          <div className="relative z-[1] mx-auto max-w-7xl px-4 sm:px-6 text-center space-y-6">
             <StatusBadge tone="brand" icon={<Sparkles className="h-3.5 w-3.5 text-brand-600" />}>
               Khám phá thế giới công nghệ số
             </StatusBadge>
@@ -103,8 +105,9 @@ export default async function CustomerHomePage() {
         </section>
 
         {/* 2. Featured Products & Categories Section */}
-        <section className="py-12 sm:py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
+        <section className="relative overflow-hidden bg-surface-bg py-12 sm:py-16">
+          <MagicDotBackground preset="section" surface="light" />
+          <div className="relative z-[1] mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
             {/* Category Quick Tabs */}
             {categories.length > 0 && (
               <div className="flex items-center justify-between border-b border-slate-200 pb-4">
@@ -179,8 +182,9 @@ export default async function CustomerHomePage() {
         </section>
 
         {/* 3. Value Pillars / Guarantees */}
-        <section className="border-t border-slate-200/80 bg-white py-12 sm:py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        <section className="relative overflow-hidden border-t border-slate-200/80 bg-white py-12 sm:py-16">
+          <MagicDotBackground preset="compact" surface="light" />
+          <div className="relative z-[1] mx-auto max-w-7xl px-4 sm:px-6">
             <div className="text-center max-w-2xl mx-auto mb-10 space-y-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-brand-600">
                 Lợi thế nền tảng

@@ -7,6 +7,7 @@ import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
 import { CatalogFilters } from '@/components/storefront/catalog-filters';
 import { ProductGrid } from '@/components/storefront/product-grid';
+import { MagicDotBackground } from '@/components/storefront/magic-dot-background';
 import {
   fetchCatalogCategories,
   fetchCatalogProducts,
@@ -260,8 +261,9 @@ export default function CatalogProductsPage() {
     <div className="relative z-10 min-h-screen text-slate-900 flex flex-col font-sans">
       <CustomerHeader />
 
-      <main className="flex-1 py-8 sm:py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
+      <main className="relative overflow-hidden flex-1 py-8 sm:py-12 bg-surface-bg">
+        <MagicDotBackground preset="section" surface="light" />
+        <div className="relative z-[1] mx-auto max-w-7xl px-4 sm:px-6 space-y-8">
           {/* Header & Breadcrumb */}
           <div>
             <div className="flex items-center gap-2 mb-2 text-xs text-slate-500">

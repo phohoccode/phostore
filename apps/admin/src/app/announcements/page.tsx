@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CustomerHeader } from '@/components/customer-auth/customer-header';
 import { StorefrontFooter } from '@/components/storefront/storefront-footer';
+import { MagicDotBackground } from '@/components/storefront/magic-dot-background';
 import { AnnouncementsListSkeleton } from '@/components/announcements/announcements-skeleton';
 import { AnnouncementInboxRow } from '@/components/announcements/announcement-inbox-row';
 import { useCustomerAnnouncements } from '@/lib/customer-announcements-context';
@@ -126,7 +127,9 @@ export default function AnnouncementsPage() {
     <div className="relative z-10 min-h-screen text-slate-900 dark:text-slate-100 flex flex-col font-sans bg-surface-bg dark:bg-slate-950">
       <CustomerHeader />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
+      <main className="relative overflow-hidden flex-1 w-full">
+        <MagicDotBackground preset="compact" surface="auto" />
+        <div className="relative z-[1] max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
         {/* Breadcrumb Navigation */}
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <Link href="/" className="hover:text-slate-800 dark:hover:text-slate-200 transition-colors">
@@ -287,6 +290,7 @@ export default function AnnouncementsPage() {
             })}
           </div>
         )}
+        </div>
       </main>
 
       {/* Slide-over Detail Drawer / Sheet */}
