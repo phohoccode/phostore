@@ -8,6 +8,7 @@ import { useAdminAuth, useAdminDataProvider } from '@/lib/auth-context';
 import { revenueTimelineView, summarizeRevenueTimeline } from '@/lib/revenue-timeline-view';
 import { formatCurrencyVnd } from '@/lib/formatters';
 import { ErrorState } from './ErrorState';
+import { CssCountUp } from './CssCountUp';
 import { RevenueChartBodySkeleton } from './LoadingSkeleton';
 
 const RevenueChart = dynamic(
@@ -106,7 +107,10 @@ export function RevenueTimeline({
                 Tổng thu khách
               </span>
               <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate block mt-0.5">
-                {formatCurrencyVnd(totalRevenue)}
+                <CssCountUp
+                  key={`rev-${range}-${channel}-${totalRevenue ?? 'none'}`}
+                  value={formatCurrencyVnd(totalRevenue)}
+                />
               </span>
             </div>
             <div className="min-w-0 px-3">
@@ -114,7 +118,11 @@ export function RevenueTimeline({
                 Giá vốn ước tính
               </span>
               <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums truncate block mt-0.5">
-                {formatCurrencyVnd(totalCost, 'Chưa rõ')}
+                <CssCountUp
+                  key={`cost-${range}-${channel}-${totalCost ?? 'none'}`}
+                  value={formatCurrencyVnd(totalCost, 'Chưa rõ')}
+                  delayMs={40}
+                />
               </span>
             </div>
             <div className="min-w-0 pl-3">
@@ -127,12 +135,20 @@ export function RevenueTimeline({
                   totalRevenue !== undefined &&
                   totalRevenue > 0 && (
                     <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 shrink-0">
-                      {Math.round((totalProfit / totalRevenue) * 100)}%
+                      <CssCountUp
+                        key={`margin-${range}-${channel}-${totalProfit}`}
+                        value={`${Math.round((totalProfit / totalRevenue) * 100)}%`}
+                        delayMs={80}
+                      />
                     </span>
                   )}
               </div>
               <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums truncate block mt-0.5">
-                {formatCurrencyVnd(totalProfit, 'Chưa rõ')}
+                <CssCountUp
+                  key={`profit-${range}-${channel}-${totalProfit ?? 'none'}`}
+                  value={formatCurrencyVnd(totalProfit, 'Chưa rõ')}
+                  delayMs={80}
+                />
               </span>
             </div>
           </div>

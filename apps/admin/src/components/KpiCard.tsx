@@ -3,6 +3,7 @@
 import React from 'react';
 import { LucideIcon } from 'lucide-react';
 import { StatusBadge } from './Badge';
+import { CssCountUp } from './CssCountUp';
 
 interface KpiCardProps {
   title: string;
@@ -65,7 +66,7 @@ export function KpiCard({
           </p>
           <div className="flex items-baseline gap-2 flex-wrap">
             <span className={`text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${variantStyles.valueColor}`}>
-              {value}
+              <CssCountUp value={value} />
             </span>
             {badge && (
               <StatusBadge tone="warning" className="shrink-0">{badge}</StatusBadge>

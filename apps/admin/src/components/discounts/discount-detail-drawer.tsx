@@ -32,6 +32,7 @@ import {
   DiscountScopeBadge,
 } from './discount-status-badge';
 import { StatusBadge } from '@/components/Badge';
+import { CssCountUp } from '@/components/CssCountUp';
 
 interface DiscountDetailDrawerProps {
   isOpen: boolean;
@@ -210,7 +211,7 @@ export function DiscountDetailDrawer({
                   <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/50 text-center">
                     <span className="text-[11px] text-slate-400 block mb-0.5">Đã thanh toán</span>
                     <span className="text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                      {code.usage.redeemed}
+                      <CssCountUp value={code.usage.redeemed} />
                     </span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">đơn hoàn tất</span>
                   </div>
@@ -218,7 +219,7 @@ export function DiscountDetailDrawer({
                   <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/50 text-center">
                     <span className="text-[11px] text-slate-400 block mb-0.5">Đang giữ chỗ</span>
                     <span className="text-lg sm:text-xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-                      {code.usage.reserved}
+                      <CssCountUp value={code.usage.reserved} delayMs={40} />
                     </span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">chờ thanh toán</span>
                   </div>
@@ -226,7 +227,7 @@ export function DiscountDetailDrawer({
                   <div className="p-3 rounded-none bg-slate-50 dark:bg-slate-800/50 text-center">
                     <span className="text-[11px] text-slate-400 block mb-0.5">Đã giải phóng</span>
                     <span className="text-lg sm:text-xl font-bold text-slate-600 dark:text-slate-300 tabular-nums">
-                      {code.usage.released}
+                      <CssCountUp value={code.usage.released} delayMs={80} />
                     </span>
                     <span className="text-[10px] text-slate-400 block mt-0.5">hủy / hết hạn</span>
                   </div>

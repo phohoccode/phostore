@@ -18,6 +18,7 @@ import {
   ShoppingBag,
 } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { CssCountUp } from '@/components/CssCountUp';
 import { RevenueTimeline } from '@/components/RevenueTimeline';
 import { OrdersTable } from '@/components/OrdersTable';
 import { ActionBadge, StatusBadge } from '@/components/StatusBadge';
@@ -469,7 +470,7 @@ export default function DashboardOverviewPage() {
                   <span className="truncate">DOANH THU HÔM NAY</span>
                 </div>
                 <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight truncate">
-                  {formatCurrencyVnd(overview.revenueVnd)}
+                  <CssCountUp value={formatCurrencyVnd(overview.revenueVnd)} />
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                   {overview.grossProfitVnd === null
@@ -485,7 +486,7 @@ export default function DashboardOverviewPage() {
                   <span className="truncate">ĐƠN HÀNG HÔM NAY</span>
                 </div>
                 <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight">
-                  {overview.ordersToday}
+                  <CssCountUp value={overview.ordersToday} delayMs={40} />
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
                   Đã thanh toán: {overview.paidOrdersToday} · Giao: {overview.deliveredOrdersToday}
@@ -511,7 +512,7 @@ export default function DashboardOverviewPage() {
                       : 'text-slate-900 dark:text-slate-100'
                   }`}
                 >
-                  {overview.attentionOrders}
+                  <CssCountUp value={overview.attentionOrders} delayMs={80} />
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                   {overview.attentionOrders > 0
@@ -527,9 +528,14 @@ export default function DashboardOverviewPage() {
                   <span className="truncate">NGUỒN TẠM HẾT HÀNG</span>
                 </div>
                 <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tabular-nums tracking-tight truncate">
-                  {operationalAlerts.outOfStockCount === null
-                    ? '—'
-                    : `${operationalAlerts.outOfStockCount} sản phẩm`}
+                  <CssCountUp
+                    value={
+                      operationalAlerts.outOfStockCount === null
+                        ? '—'
+                        : `${operationalAlerts.outOfStockCount} sản phẩm`
+                    }
+                    delayMs={120}
+                  />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-slate-500 dark:text-slate-400 truncate">

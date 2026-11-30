@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Wallet, RefreshCw, PlusCircle } from 'lucide-react';
+import { CssCountUp } from '@/components/CssCountUp';
 import { formatVnd, type CustomerWalletBalance } from '@/lib/customer-wallet-client';
 
 interface WalletBalanceCardProps {
@@ -64,7 +65,7 @@ export function WalletBalanceCard({
             </span>
             <div className="flex items-baseline gap-2">
               <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 tabular-nums">
-                {formattedAmount}
+                <CssCountUp value={formattedAmount} />
               </span>
             </div>
             {updatedDate && (

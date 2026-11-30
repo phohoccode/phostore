@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { Users, Search, RefreshCw, ShieldCheck, ShoppingBag, Clock } from 'lucide-react';
 import { AdminShell } from '@/components/AdminShell';
+import { CssCountUp } from '@/components/CssCountUp';
 import { PageHeader } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/Badge';
 import { CustomersLoadingSkeleton } from '@/components/LoadingSkeleton';
@@ -277,7 +278,7 @@ export default function CustomersPage() {
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tổng số khách hàng</p>
                   <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">
-                    {totalCount}
+                    <CssCountUp value={totalCount} />
                   </p>
                 </div>
                 <div className="w-10 h-10 rounded-none bg-brand-50 text-brand-700 dark:bg-brand-950/50 dark:text-brand-300 flex items-center justify-center">
@@ -289,7 +290,7 @@ export default function CustomersPage() {
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Chi tiêu trang hiện tại</p>
                   <p className="text-2xl font-bold text-brand-700 dark:text-brand-400 tabular-nums mt-0.5">
-                    {formatCurrencyVnd(totalSpentAll, 'Chưa xác định')}
+                    <CssCountUp value={formatCurrencyVnd(totalSpentAll, 'Chưa xác định')} delayMs={50} />
                   </p>
                 </div>
                 <div className="w-10 h-10 rounded-none bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 flex items-center justify-center">

@@ -31,6 +31,7 @@ import {
 import { useCustomerAuth } from '@/lib/customer-auth-context';
 import { fetchCustomerWallet } from '@/lib/customer-wallet-client';
 import { AccountOverviewSkeleton } from './account-skeletons';
+import { CssCountUp } from '@/components/CssCountUp';
 import { StatusBadge, inferBadgeToneFromClasses, CategoryBadge } from '@/components/Badge';
 
 export function AccountOverview() {
@@ -274,7 +275,7 @@ export function AccountOverview() {
                 <ShoppingBag className="h-4 w-4 text-slate-400" />
               </div>
               <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-                {overview.orderCount}
+                <CssCountUp value={overview.orderCount} />
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">Toàn bộ lịch sử</p>
             </div>
@@ -286,7 +287,7 @@ export function AccountOverview() {
                 <CreditCard className="h-4 w-4 text-blue-500" />
               </div>
               <p className="mt-2 text-2xl font-bold tracking-tight text-blue-700 tabular-nums">
-                {overview.paidOrderCount}
+                <CssCountUp value={overview.paidOrderCount} delayMs={40} />
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">Giao dịch hoàn tất</p>
             </div>
@@ -298,7 +299,7 @@ export function AccountOverview() {
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
               </div>
               <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-700 tabular-nums">
-                {overview.deliveredOrderCount}
+                <CssCountUp value={overview.deliveredOrderCount} delayMs={80} />
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">Sẵn sàng tải xuống</p>
             </div>
@@ -310,7 +311,7 @@ export function AccountOverview() {
                 <Clock className="h-4 w-4 text-amber-500" />
               </div>
               <p className="mt-2 text-2xl font-bold tracking-tight text-amber-700 tabular-nums">
-                {overview.pendingOrderCount}
+                <CssCountUp value={overview.pendingOrderCount} delayMs={120} />
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">Chờ thanh toán / bàn giao</p>
             </div>

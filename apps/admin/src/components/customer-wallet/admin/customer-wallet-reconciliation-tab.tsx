@@ -18,6 +18,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/Badge';
+import { CssCountUp } from '@/components/CssCountUp';
 import { ErrorState } from '@/components/ErrorState';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import type { WalletReconciliationData } from './customer-wallet-admin.types';
@@ -276,7 +277,7 @@ export function CustomerWalletReconciliationTab({
 
           {/* 5 Metric Tiles */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-            {metricCards.map((card) => {
+            {metricCards.map((card, index) => {
               const Icon = card.icon;
               const hasCount = card.count !== null;
 
@@ -318,7 +319,7 @@ export function CustomerWalletReconciliationTab({
                           : 'text-slate-900 dark:text-slate-100'
                       }`}
                     >
-                      {hasCount ? card.count : '—'}
+                      <CssCountUp value={hasCount ? card.count : '—'} delayMs={index * 40} />
                     </span>
                   </div>
 

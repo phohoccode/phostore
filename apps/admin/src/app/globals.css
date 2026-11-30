@@ -560,3 +560,191 @@ noscript .hero-typewriter-animated {
   }
 }
 
+/* =========================================================================
+ * Pure CSS Count-Up Animation (@property + @keyframes + CSS counter())
+ * ========================================================================= */
+@property --count-num {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: true;
+}
+
+@property --count-b {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: true;
+}
+
+@property --count-m {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: true;
+}
+
+@property --count-k {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: true;
+}
+
+@property --count-u {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: true;
+}
+
+@counter-style count-pad3 {
+  system: extends decimal;
+  pad: 3 "0";
+}
+
+@keyframes cssCountUpKeyframe {
+  from {
+    --count-num: 0;
+  }
+  to {
+    --count-num: var(--count-target, 0);
+  }
+}
+
+.css-count-up {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.css-count-visual {
+  display: none;
+}
+
+.css-count-affix {
+  white-space: pre;
+}
+
+@supports (animation-composition: replace) and (content: "a" / "") and
+  (width: calc(round(down, 1.5, 1) * 1px)) and (width: calc(mod(5, 3) * 1px)) {
+  .css-count-up[data-count-animated="true"] .css-count-fallback {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  .css-count-up[data-count-animated="true"] .css-count-visual {
+    display: inline-flex;
+    align-items: baseline;
+    animation: cssCountUpKeyframe var(--count-duration, 700ms) cubic-bezier(0.16, 1, 0.3, 1)
+      var(--count-delay, 0ms) both;
+    --count-b: round(down, var(--count-num) / 1000000000, 1);
+    --count-m: mod(round(down, var(--count-num) / 1000000, 1), 1000);
+    --count-k: mod(round(down, var(--count-num) / 1000, 1), 1000);
+    --count-u: mod(var(--count-num), 1000);
+    counter-reset:
+      count-num var(--count-num)
+      count-b var(--count-b)
+      count-m var(--count-m)
+      count-k var(--count-k)
+      count-u var(--count-u);
+  }
+
+  /* Simple ungrouped integer counter (0..999+) */
+  .css-count-simple::after {
+    content: counter(count-num);
+  }
+
+  /* Grouped vi-VN thousand-separated segments (up to 999.999.999.999) */
+  .css-count-seg {
+    display: inline-block;
+    line-height: inherit;
+  }
+
+  .css-count-seg-b {
+    --show-seg: clamp(0, var(--count-b), 1);
+    font-size: calc(var(--show-seg) * 1em);
+    opacity: var(--show-seg);
+  }
+  .css-count-seg-b::after {
+    content: counter(count-b) ".";
+  }
+
+  .css-count-seg-m-raw {
+    --has-m: clamp(0, round(down, var(--count-num) / 1000000, 1), 1);
+    --has-b: clamp(0, var(--count-b), 1);
+    --show-seg: calc(var(--has-m) * (1 - var(--has-b)));
+    font-size: calc(var(--show-seg) * 1em);
+    opacity: var(--show-seg);
+  }
+  .css-count-seg-m-raw::after {
+    content: counter(count-m) ".";
+  }
+
+  .css-count-seg-m-pad {
+    --show-seg: clamp(0, var(--count-b), 1);
+    font-size: calc(var(--show-seg) * 1em);
+    opacity: var(--show-seg);
+  }
+  .css-count-seg-m-pad::after {
+    content: counter(count-m, count-pad3) ".";
+  }
+
+  .css-count-seg-k-raw {
+    --has-k: clamp(0, round(down, var(--count-num) / 1000, 1), 1);
+    --has-m: clamp(0, round(down, var(--count-num) / 1000000, 1), 1);
+    --show-seg: calc(var(--has-k) * (1 - var(--has-m)));
+    font-size: calc(var(--show-seg) * 1em);
+    opacity: var(--show-seg);
+  }
+  .css-count-seg-k-raw::after {
+    content: counter(count-k) ".";
+  }
+
+  .css-count-seg-k-pad {
+    --show-seg: clamp(0, round(down, var(--count-num) / 1000000, 1), 1);
+    font-size: calc(var(--show-seg) * 1em);
+    opacity: var(--show-seg);
+  }
+  .css-count-seg-k-pad::after {
+    content: counter(count-k, count-pad3) ".";
+  }
+
+  .css-count-seg-u-raw {
+    --has-k: clamp(0, round(down, var(--count-num) / 1000, 1), 1);
+    --show-seg: calc(1 - var(--has-k));
+    font-size: calc(var(--show-seg) * 1em);
+    opacity: var(--show-seg);
+  }
+  .css-count-seg-u-raw::after {
+    content: counter(count-u);
+  }
+
+  .css-count-seg-u-pad {
+    --show-seg: clamp(0, round(down, var(--count-num) / 1000, 1), 1);
+    font-size: calc(var(--show-seg) * 1em);
+    opacity: var(--show-seg);
+  }
+  .css-count-seg-u-pad::after {
+    content: counter(count-u, count-pad3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .css-count-up[data-count-animated="true"] .css-count-fallback {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: inherit;
+  }
+  .css-count-up[data-count-animated="true"] .css-count-visual {
+    display: none !important;
+    animation: none !important;
+  }
+}
+

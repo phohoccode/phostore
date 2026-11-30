@@ -10,6 +10,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
+import { CssCountUp } from '@/components/CssCountUp';
 import type { SupplierWalletViewModel } from '@/lib/supplier-wallet';
 
 export interface SupplierWalletCardProps {
@@ -142,7 +143,7 @@ export function SupplierWalletCard({
         </span>
         <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight tabular-nums break-words">
           {viewModel.primaryAmountFormatted !== null ? (
-            viewModel.primaryAmountFormatted
+            <CssCountUp value={viewModel.primaryAmountFormatted} />
           ) : (
             <span className="text-slate-400 dark:text-slate-500 text-xl sm:text-2xl font-medium">Chưa có dữ liệu</span>
           )}
