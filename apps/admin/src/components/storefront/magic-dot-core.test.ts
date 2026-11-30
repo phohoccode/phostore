@@ -85,10 +85,11 @@ test('presets preserve 22px spacing across sections and tune light/dark baseOpac
   assert.equal(hero.spacing, 22);
   assert.equal(section.spacing, 22);
   assert.equal(compact.spacing, 22);
-  assert.ok(hero.baseOpacity >= 0.18 && hero.baseOpacity <= 0.22);
-  assert.ok(darkHero.baseOpacity >= 0.14 && darkHero.baseOpacity <= 0.18);
-  assert.ok(compact.baseOpacity >= 0.14 && compact.baseOpacity <= 0.18);
-  assert.equal(MAGIC_DOT_PRESETS.hero.activeOpacity, 0.75);
+  assert.ok(hero.baseOpacity >= 0.08 && hero.baseOpacity <= 0.14);
+  assert.ok(darkHero.baseOpacity < hero.baseOpacity && darkHero.baseOpacity >= 0.07);
+  assert.ok(compact.baseOpacity >= 0.06 && compact.baseOpacity <= 0.12);
+  assert.ok(hero.activeOpacity >= 0.35 && hero.activeOpacity <= 0.45);
+  assert.equal(MAGIC_DOT_PRESETS.hero.activeOpacity, 0.42);
 });
 
 test('computeDotGrid centers grid symmetrically within container bounds', () => {
