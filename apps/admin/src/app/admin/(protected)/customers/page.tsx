@@ -106,7 +106,7 @@ export default function CustomersPage() {
           id: c.customerRef,
           telegramId:
             c.telegramIdMasked ??
-            (c.identityState === 'REDACTED' ? 'Bảo mật PII' : 'Chưa ghi nhận'),
+            (c.identityState === 'REDACTED' ? 'Đã ẩn thông tin cá nhân' : 'Chưa ghi nhận'),
           customerLabel: c.displayName,
           username: c.username ?? undefined,
           identityState: c.identityState,
@@ -233,7 +233,7 @@ export default function CustomersPage() {
               className="form-field bg-white/80 border border-slate-200/80 px-3 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-900/80 dark:border-slate-800 dark:text-slate-200 shadow-none"
             >
               <option value="ALL">Tất cả kênh</option>
-              <option value="TELEGRAM_QR">Telegram QR</option>
+              <option value="TELEGRAM_QR">Telegram Bot</option>
               <option value="TELEGRAM_STARS">Telegram Stars</option>
               <option value="WEBSITE">Website</option>
               <option value="UNKNOWN">Kênh chưa xác định</option>
@@ -347,7 +347,7 @@ export default function CustomersPage() {
                             tone="neutral"
                             icon={<ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
                           >
-                            {c.identityState === 'REDACTED' ? 'PII đã ẩn' : 'ID che một phần'}
+                            {c.identityState === 'REDACTED' ? 'Đã ẩn thông tin cá nhân' : 'ID che một phần'}
                           </StatusBadge>
                         </td>
                         <td className="py-2.5 px-3.5 text-center font-semibold text-slate-800 dark:text-slate-200 tabular-nums whitespace-nowrap">

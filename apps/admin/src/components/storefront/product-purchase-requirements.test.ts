@@ -108,7 +108,7 @@ test('validatePurchaseInputs: unknown product type blocks checkout unconditional
   });
   assert.equal(res.isValid, false);
   assert.ok(res.errors.general);
-  assert.match(res.errors.general, /hỗ trợ trực tiếp|chưa sẵn sàng/i);
+  assert.match(res.errors.general, /bộ phận hỗ trợ|kiểm tra trước khi mua/i);
 });
 
 test('ProductPurchaseRequirements: renders null when no requirements exist', () => {

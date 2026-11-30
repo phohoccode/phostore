@@ -520,7 +520,7 @@ export function ProductsTableSkeleton({ rows = 8 }: { rows?: number }) {
                 <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Tên sản phẩm</th>
                 <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Danh mục</th>
                 <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giá vốn</th>
-                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giá bán Bot</th>
+                <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Giá bán</th>
                 <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Lãi gộp (VND / %)</th>
                 <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Nguồn hàng</th>
                 <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Kinh doanh</th>
@@ -676,7 +676,7 @@ export function PaymentsTableSkeleton({ rows = 8 }: { rows?: number }) {
             <tr className="bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200/70 dark:border-slate-800 text-slate-500 font-semibold uppercase text-[11px] tracking-wider whitespace-nowrap">
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã đơn</th>
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Sản phẩm</th>
-              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">payOS Order</th>
+              <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Mã giao dịch payOS</th>
               <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">Số tiền</th>
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Trạng thái</th>
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">Thời gian</th>

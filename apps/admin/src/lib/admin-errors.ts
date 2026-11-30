@@ -61,7 +61,7 @@ export class AdminSupplierConsentMissingError extends AdminApiError {
 
 export class AdminBackendUnavailableError extends AdminApiError {
   constructor(
-    message = 'Không thể kết nối tới máy chủ quản trị backend. Vui lòng kiểm tra dịch vụ.',
+    message = 'Không thể kết nối tới máy chủ quản trị. Vui lòng kiểm tra dịch vụ.',
   ) {
     super(message, 503, 'BACKEND_UNAVAILABLE');
     this.name = 'AdminBackendUnavailableError';

@@ -263,7 +263,7 @@ export function AccountSecurity() {
           <div className="border-b border-slate-200/80 pb-3">
             <h2 className="text-sm font-bold text-slate-900">Xác thực Google & Telegram</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Tài khoản của bạn được liên kết và quản lý qua Google OAuth và Telegram an toàn.
+              Tài khoản của bạn được liên kết và bảo vệ qua Google và Telegram.
             </p>
           </div>
 
@@ -280,8 +280,8 @@ export function AccountSecurity() {
                   </StatusBadge>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Tài khoản của bạn được đăng nhập qua{' '}
-                  <strong className="text-slate-800">Google OAuth</strong> và{' '}
+                  Tài khoản của bạn đang đăng nhập qua{' '}
+                  <strong className="text-slate-800">Google</strong> và{' '}
                   <strong className="text-slate-800">Telegram</strong>. Không cần mật khẩu PhoStore.
                 </p>
               </div>
@@ -310,7 +310,7 @@ export function AccountSecurity() {
           <div className="border-b border-slate-200/80 pb-3">
             <h2 className="text-sm font-bold text-slate-900">Xác thực tài khoản Google</h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Tài khoản của bạn được liên kết và quản lý qua Google OAuth an toàn.
+              Tài khoản của bạn được liên kết an toàn qua tài khoản Google.
             </p>
           </div>
 
@@ -350,8 +350,8 @@ export function AccountSecurity() {
                   ) : (
                     'Google'
                   )}
-                  ) đăng nhập nhanh một chạm qua Google OAuth. Bạn không cần ghi nhớ hoặc nhập mật
-                  khẩu trên PhoStore.
+                  ) đăng nhập nhanh bằng tài khoản Google. Bạn không cần ghi nhớ hoặc nhập mật
+                  khẩu riêng trên PhoStore.
                 </p>
               </div>
             </div>
@@ -430,7 +430,7 @@ export function AccountSecurity() {
             <div className="space-y-1">
               <h3 className="text-sm font-bold text-slate-900">Xác thực mạng xã hội</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Tài khoản được đăng nhập qua phương thức xác thực bên ngoài. Không cần mật khẩu
+                Bạn đang đăng nhập bằng tài khoản liên kết (Google/Telegram), không cần mật khẩu riêng của
                 PhoStore.
               </p>
             </div>
@@ -470,9 +470,9 @@ export function AccountSecurity() {
 
         <div className="divide-y divide-slate-200/80 text-xs text-slate-600 mb-6">
           <div className="flex items-center justify-between py-2.5 gap-3">
-            <span className="text-slate-500 shrink-0">Cơ chế xác thực</span>
+            <span className="text-slate-500 shrink-0">Trạng thái bảo mật</span>
             <span className="font-semibold text-slate-800 text-right">
-              Supabase Auth + Session mã hóa Server
+              Đăng nhập an toàn (đã mã hóa)
             </span>
           </div>
           <div className="flex items-center justify-between py-2.5 gap-3">
@@ -489,7 +489,7 @@ export function AccountSecurity() {
                           if (norm === 'SUPABASE') {
                             return session?.hasPassword ? 'Email / Mật khẩu' : null;
                           }
-                          return p;
+                          return 'Tài khoản liên kết';
                         })
                         .filter(Boolean),
                     ),
@@ -497,13 +497,13 @@ export function AccountSecurity() {
                   (session?.hasPassword ? 'Email / Mật khẩu' : 'Đăng nhập mạng xã hội')
                 : isLoadingSession
                   ? 'Đang tải…'
-                  : 'Chưa có thông tin định danh'}
+                  : 'Chưa có thông tin tài khoản'}
             </span>
           </div>
           <div className="flex items-center justify-between py-2.5 gap-3">
-            <span className="text-slate-500 shrink-0">Bảo vệ CSRF</span>
+            <span className="text-slate-500 shrink-0">Bảo vệ phiên đăng nhập</span>
             <span className="font-semibold text-emerald-700 text-right">
-              Đã kích hoạt (Double-submit token)
+              Đang bật
             </span>
           </div>
           <div className="flex items-center justify-between py-2.5 gap-3">

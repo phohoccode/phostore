@@ -258,7 +258,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   <span>Mô tả chi tiết sản phẩm</span>
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Thông tin kỹ thuật, định dạng bàn giao và quyền lợi bản quyền được cấp phát.
+                  Thông tin chi tiết, hình thức nhận hàng và quyền lợi đi kèm của sản phẩm.
                 </p>
               </div>
 

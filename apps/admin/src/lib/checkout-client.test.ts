@@ -123,7 +123,7 @@ test('getCheckoutErrorMessage provides clear Vietnamese messages for business er
   );
   assert.equal(
     getCheckoutErrorMessage('MULTI_ITEM_CHECKOUT_UNSUPPORTED'),
-    'Hệ thống hiện tại xử lý thanh toán từng sản phẩm cho mỗi đơn hàng để đảm bảo cấp phát tài nguyên tự động.',
+    'Hiện tại mỗi đơn hàng chỉ thanh toán được 1 sản phẩm để hệ thống giao hàng tự động chính xác hơn.',
   );
   assert.equal(
     getCheckoutErrorMessage('QUANTITY_UNAVAILABLE'),
@@ -139,11 +139,11 @@ test('getCheckoutErrorMessage provides clear Vietnamese messages for business er
   );
   assert.equal(
     getCheckoutErrorMessage('SUPPLIER_BALANCE_INSUFFICIENT'),
-    'Hệ thống hiện chưa thể xử lý đơn hàng này. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.',
+    'Sản phẩm này tạm thời chưa thể thanh toán tự động. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.',
   );
   assert.equal(
     getCheckoutErrorMessage('SUPPLIER_BALANCE_UNAVAILABLE'),
-    'Chưa thể kiểm tra khả năng cung cấp. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.',
+    'Chưa thể kiểm tra tình trạng đặt hàng lúc này. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.',
   );
 });
 
@@ -287,7 +287,7 @@ test('checkout preserves maintenance codes from string and object error response
     global.fetch = async () => Response.json({ error: {} }, { status: 503 });
     await assert.rejects(
       createCheckout({ productId: 'prod-002', quantity: 1, idempotencyKey: 'server-test' }),
-      { code: 'HTTP_503', message: 'Máy chủ thanh toán đang gặp sự cố. Vui lòng thử lại sau.' },
+      { code: 'HTTP_503', message: 'Hệ thống thanh toán đang bận. Vui lòng thử lại sau giây lát.' },
     );
   } finally {
     global.fetch = originalFetch;

@@ -523,7 +523,7 @@ export default function OrderDetailPage() {
                   <div className="pt-2 border-t border-emerald-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-emerald-800">
                     <span className="flex items-center gap-1.5">
                       <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span>Dữ liệu được bảo mật bằng tiêu chuẩn mã hóa AES-256-GCM.</span>
+                      <span>Thông tin sản phẩm của bạn được bảo mật an toàn.</span>
                     </span>
                     <Link
                       href="/account/orders"
@@ -545,8 +545,8 @@ export default function OrderDetailPage() {
                           Đang chuẩn bị gói tài nguyên bản quyền
                         </h4>
                         <p className="mt-0.5 text-xs text-amber-800 leading-relaxed">
-                          Đơn hàng đã thanh toán thành công. Worker đang xử lý mua nguồn và niêm
-                          phong gói dữ liệu bản quyền.
+                          Đơn hàng đã thanh toán thành công. Hệ thống đang chuẩn bị sản phẩm cho
+                          bạn, vui lòng đợi trong giây lát.
                         </p>
                       </div>
                     </div>
@@ -595,7 +595,7 @@ export default function OrderDetailPage() {
                       ? 'Vui lòng hoàn tất thanh toán theo mã QR bên cạnh để hệ thống tự động cấp phát gói bản quyền số.'
                       : order.state === 'CANCELED' || order.state === 'EXPIRED'
                         ? 'Đơn hàng đã hết hạn thanh toán hoặc bị hủy. Không có tài nguyên bàn giao.'
-                        : 'Đơn hàng chưa đủ điều kiện tải xuống tài liệu.'}
+                        : 'Sản phẩm chỉ có thể tải về sau khi đơn hàng được thanh toán và giao thành công.'}
                   </p>
                 </div>
               )}

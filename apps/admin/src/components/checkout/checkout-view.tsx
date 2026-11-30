@@ -514,7 +514,7 @@ export function CheckoutView() {
             icon={<Clock className="h-3.5 w-3.5 text-slate-400" />}
             className="self-start sm:self-auto"
           >
-            Chưa tạo yêu cầu thanh toán
+            Chờ xác nhận đơn hàng
           </StatusBadge>
         </div>
       </div>
@@ -625,7 +625,7 @@ export function CheckoutView() {
             {/* Price change notice if applicable */}
             {isPriceChanged && serverLine && (
               <div className="rounded-none border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900 space-y-1">
-                <p className="font-semibold">Đơn giá đã được cập nhật từ máy chủ</p>
+                <p className="font-semibold">Giá sản phẩm vừa được cập nhật</p>
                 <p className="text-[11px] leading-relaxed text-amber-800">
                   Đơn giá thực tế hiện tại là{' '}
                   <strong className="tabular-nums">{formatVnd(serverLine.unitPriceVnd)}</strong>{' '}
@@ -893,7 +893,7 @@ export function CheckoutView() {
                   <span className="block text-sm font-bold text-slate-900">
                     Tổng tiền thanh toán:
                   </span>
-                  <span className="text-[11px] text-slate-400">Cố định theo mã đơn payOS</span>
+                  <span className="text-[11px] text-slate-400">Giá đã xác nhận, không phát sinh thêm phí</span>
                 </div>
                 <span className="text-2xl font-bold tracking-tight text-brand-700 tabular-nums">
                   {formatVnd(quote ? quote.totalVnd : finalTotalVnd)}
@@ -918,7 +918,7 @@ export function CheckoutView() {
                   <span>
                     {submitErrorCode === 'SALES_MAINTENANCE'
                       ? 'Cửa hàng tạm dừng nhận đơn'
-                      : 'Không thể tạo cổng thanh toán'}
+                      : 'Không thể tạo mã thanh toán'}
                   </span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-rose-700">{submitError}</p>
@@ -947,7 +947,7 @@ export function CheckoutView() {
               <div className="rounded-none border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                  <span>Cảnh báo báo giá</span>
+                  <span>Lưu ý về giá sản phẩm</span>
                 </div>
                 <p className="text-[11px] leading-relaxed">{quoteError}</p>
               </div>

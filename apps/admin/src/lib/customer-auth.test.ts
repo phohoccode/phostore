@@ -58,7 +58,7 @@ test('Telegram Bot link configuration rejects a missing or malformed username be
   assert.deepEqual(authErrorResponse(new Error('TELEGRAM_BOT_NOT_CONFIGURED')), {
     status: 503,
     code: 'TELEGRAM_BOT_NOT_CONFIGURED',
-    message: 'Telegram Bot hiện chưa được cấu hình đúng.',
+    message: 'Liên kết Telegram tạm thời chưa sẵn sàng.',
   });
   if (previous.username === undefined) delete process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
   else process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME = previous.username;

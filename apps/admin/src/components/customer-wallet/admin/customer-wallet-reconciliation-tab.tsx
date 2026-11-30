@@ -89,7 +89,7 @@ export function CustomerWalletReconciliationTab({
       id: 'balanceMismatch',
       title: 'Sai lệch số dư ví',
       count: reconciliation?.balanceMismatchCount ?? null,
-      description: 'Số ví có số dư hiện tại lệch tổng biến động sổ cái',
+      description: 'Số ví có số dư hiện tại không khớp lịch sử cộng trừ',
       icon: Scale,
       isIssue: (reconciliation?.balanceMismatchCount ?? 0) > 0,
       severity: 'danger' as const,
@@ -98,7 +98,7 @@ export function CustomerWalletReconciliationTab({
       id: 'debitMismatch',
       title: 'Sai lệch ghi nợ',
       count: reconciliation?.debitMismatchCount ?? null,
-      description: 'Đơn WALLET thanh toán thành công lệch bút toán nợ',
+      description: 'Đơn thanh toán bằng ví bị lệch giao dịch trừ tiền',
       icon: CreditCard,
       isIssue: (reconciliation?.debitMismatchCount ?? 0) > 0,
       severity: 'danger' as const,
@@ -107,7 +107,7 @@ export function CustomerWalletReconciliationTab({
       id: 'topupMismatch',
       title: 'Sai lệch nạp tiền',
       count: reconciliation?.topupMismatchCount ?? null,
-      description: 'Giao dịch nạp payOS hoàn tất lệch bút toán có sổ cái',
+      description: 'Giao dịch nạp payOS đã trả nhưng chưa cộng đúng vào ví',
       icon: PlusCircle,
       isIssue: (reconciliation?.topupMismatchCount ?? 0) > 0,
       severity: 'danger' as const,
@@ -116,7 +116,7 @@ export function CustomerWalletReconciliationTab({
       id: 'refundMismatch',
       title: 'Sai lệch hoàn tiền',
       count: reconciliation?.refundMismatchCount ?? null,
-      description: 'Giao dịch hoàn tiền không khớp đơn hoặc bút toán ví',
+      description: 'Giao dịch hoàn tiền không khớp đơn hoặc lịch sử ví',
       icon: RotateCcw,
       isIssue: (reconciliation?.refundMismatchCount ?? 0) > 0,
       severity: 'danger' as const,
@@ -144,8 +144,7 @@ export function CustomerWalletReconciliationTab({
             </h2>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Kiểm tra tính nhất quán giữa số dư ví khả dụng và các bút toán sổ cái trong cơ sở dữ
-            liệu.
+            Kiểm tra xem số dư ví hiện tại có khớp với toàn bộ lịch sử nạp, mua và hoàn tiền hay không.
           </p>
         </div>
 
@@ -216,8 +215,8 @@ export function CustomerWalletReconciliationTab({
                       Không phát hiện sai lệch số dư
                     </h3>
                     <p className="text-xs text-emerald-800/80 dark:text-emerald-300/80 mt-0.5">
-                      Toàn bộ số dư ví khách hàng, bút toán ghi nợ thanh toán, giao dịch nạp tiền và
-                      hoàn tiền đều khớp 100% với dữ liệu sổ cái.
+                      Toàn bộ số dư ví khách hàng, giao dịch trừ tiền, nạp tiền và hoàn tiền đều
+                      khớp 100% với lịch sử hệ thống.
                     </p>
                   </div>
                 </div>
@@ -245,8 +244,8 @@ export function CustomerWalletReconciliationTab({
                       Phát hiện {totalMismatches} vấn đề cần rà soát
                     </h3>
                     <p className="text-xs text-amber-800/90 dark:text-amber-300/80 mt-0.5">
-                      Ghi nhận có sự bất đồng bộ giữa số dư ví và các bút toán liên quan. Vui lòng
-                      rà soát chi tiết từng chỉ số bên dưới.
+                      Ghi nhận có sự chênh lệch giữa số dư ví và lịch sử giao dịch. Vui lòng rà
+                      soát chi tiết từng chỉ số bên dưới.
                     </p>
                   </div>
                 </div>
@@ -269,8 +268,8 @@ export function CustomerWalletReconciliationTab({
                 Chưa có dữ liệu đối soát
               </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Nhấn &quot;Kiểm tra đối soát&quot; để thực hiện rà soát tự động tính nhất quán số dư
-                ví trong cơ sở dữ liệu.
+                Nhấn &quot;Kiểm tra đối soát&quot; để rà soát tự động tính khớp nhau của số dư ví
+                trong hệ thống.
               </p>
             </div>
           )}
@@ -345,7 +344,7 @@ export function CustomerWalletReconciliationTab({
           <details className="group rounded-none border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden">
             <summary className="control cursor-pointer px-5 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/40 select-none transition">
               <div className="flex items-center gap-2">
-                <span>Xem dữ liệu kỹ thuật (JSON đối soát chi tiết)</span>
+                <span>Xem dữ liệu chi tiết cho bộ phận kỹ thuật</span>
               </div>
               <ChevronDown className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180" />
             </summary>
@@ -353,7 +352,7 @@ export function CustomerWalletReconciliationTab({
             <div className="p-5 border-t border-slate-100 dark:border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] text-slate-400">
-                  Dữ liệu phản hồi gốc từ Fastify API V1 (`/admin/wallet-reconciliation`)
+                  Dữ liệu chi tiết dùng khi cần gửi cho bộ phận kỹ thuật kiểm tra
                 </span>
                 <button
                   type="button"
@@ -368,7 +367,7 @@ export function CustomerWalletReconciliationTab({
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" />
-                      <span>Sao chép JSON</span>
+                      <span>Sao chép dữ liệu</span>
                     </>
                   )}
                 </button>

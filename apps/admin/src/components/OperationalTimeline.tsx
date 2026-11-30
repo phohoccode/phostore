@@ -118,7 +118,7 @@ export function OperationalTimeline({
 
               {step.referenceHash && (
                 <p className="text-[10px] text-slate-400 dark:text-slate-500 font-mono truncate" title={step.referenceHash}>
-                  Mã đối chiếu (hash): {step.referenceHash.slice(0, 16)}…
+                  Mã xác thực chứng từ: {step.referenceHash.slice(0, 16)}…
                 </p>
               )}
             </div>

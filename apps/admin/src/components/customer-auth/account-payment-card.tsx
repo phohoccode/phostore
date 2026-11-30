@@ -258,7 +258,7 @@ export function AccountPaymentCard({
               rel="noreferrer"
               className="control inline-flex w-full items-center justify-center gap-1.5 border border-slate-200 bg-white text-xs font-semibold text-brand-700 hover:bg-brand-50 hover:border-brand-200 transition"
             >
-              <span>Mở trang thanh toán dự phòng</span>
+              <span>Mở trang thanh toán trên trình duyệt</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           )}

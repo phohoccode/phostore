@@ -13,13 +13,13 @@ const CALLBACK_ERROR_MAP: Record<string, string> = {
   AUTH_STATE_INVALID: 'Liên kết xác thực không hợp lệ hoặc đã hết hạn.',
   AUTH_INVALID_CREDENTIALS: 'Email hoặc mật khẩu không đúng.',
   AUTH_RATE_LIMITED: 'Quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.',
-  AUTH_PROVIDER_NOT_CONFIGURED: 'Dịch vụ xác thực hiện chưa được cấu hình.',
+  AUTH_PROVIDER_NOT_CONFIGURED: 'Tính năng đăng nhập tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
   TELEGRAM_LOGIN_UNAVAILABLE: 'Đăng nhập Telegram hiện chưa khả dụng.',
   GOOGLE_LOGIN_UNAVAILABLE: 'Đăng nhập Google hiện chưa khả dụng.',
-  GOOGLE_IDENTITY_CLAIM_INVALID: 'Không xác minh được danh tính Google.',
+  GOOGLE_IDENTITY_CLAIM_INVALID: 'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại.',
   ACCOUNT_MERGE_REVIEW_REQUIRED:
-    'Tài khoản này đã được liên kết với một khách hàng khác. Vui lòng liên hệ hỗ trợ.',
-  AUTH_CALLBACK_INVALID: 'Không thể xác thực thông tin đăng nhập từ liên kết.',
+    'Tài khoản này đã được liên kết với một tài khoản khác. Vui lòng liên hệ hỗ trợ.',
+  AUTH_CALLBACK_INVALID: 'Liên kết đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng thử đăng nhập lại.',
 };
 
 export function LoginForm() {

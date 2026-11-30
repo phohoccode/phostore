@@ -57,7 +57,7 @@ export default function DeliveryPolicyPage() {
               <strong>Cấp phát trực tiếp trên trang chi tiết đơn hàng:</strong> Sau khi cổng payOS xác nhận thanh toán, hệ thống hiển thị trực tiếp dữ liệu bản quyền, thông tin đăng nhập hoặc hướng dẫn kích hoạt ngay trên giao diện web.
             </li>
             <li>
-              <strong>Tải về gói tệp tin bảo mật (.ZIP):</strong> Đối với các gói tài nguyên dạng file, hệ thống cấp một liên kết tải an toàn kèm mã xác thực session (CSRF và bearer mã hóa server) để khách hàng tải tệp tin về thiết bị cá nhân.
+              <strong>Tải về gói tệp tin bảo mật (.ZIP):</strong> Đối với các gói tài nguyên dạng file, hệ thống chỉ cho phép tải tệp trực tiếp từ phiên đăng nhập hợp lệ của chính bạn để đảm bảo an toàn.
             </li>
             <li>
               <strong>Tra cứu và tải lại tại Khu vực khách hàng:</strong> Khách hàng có thể truy cập bất kỳ lúc nào vào mục{' '}
@@ -108,7 +108,7 @@ export default function DeliveryPolicyPage() {
             5. Xử lý sự cố chậm trễ hoặc giao hàng gián đoạn
           </h2>
           <p>
-            Trường hợp khách hàng đã thanh toán thành công nhưng đơn hàng gặp sự cố gián đoạn (ví dụ: kho nhà cung cấp tạm khóa API, lỗi đường truyền hoặc timeout kết nối):
+            Trường hợp khách hàng đã thanh toán thành công nhưng đơn hàng gặp sự cố gián đoạn (ví dụ: hệ thống đối tác tạm gián đoạn, lỗi đường truyền hoặc nghẽn mạng):
           </p>
           <ul className="list-disc pl-5 space-y-2 text-slate-600">
             <li>

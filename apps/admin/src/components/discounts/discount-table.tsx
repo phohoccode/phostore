@@ -77,7 +77,7 @@ export function DiscountTable({
                 Đã dùng / Giới hạn
               </th>
               <th scope="col" className="py-3 px-4">
-                Phiên bản
+                Lần sửa
               </th>
               <th scope="col" className="py-3 px-4 text-right">
                 Thao tác
@@ -175,8 +175,8 @@ export function DiscountTable({
 
                   {/* Revision */}
                   <td className="py-3.5 px-4 whitespace-nowrap text-slate-500 text-[11px]">
-                    <span className="font-mono text-slate-700 dark:text-slate-300 font-bold">
-                      v{item.revision}
+                    <span className="text-slate-700 dark:text-slate-300 font-bold">
+                      #{item.revision}
                     </span>
                   </td>
 
@@ -257,7 +257,7 @@ export function DiscountTable({
                   </button>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-slate-400 text-[10px]">v{item.revision}</span>
+                  <span className="text-slate-400 text-[10px]">#{item.revision}</span>
                   <DiscountStatusBadge code={item} />
                 </div>
               </div>

@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 const TOC = [
   { id: 'tong-quan-quy-trinh', title: '1. Tổng quan quy trình mua hàng nhanh' },
   { id: 'buoc-1-chon-san-pham', title: '2. Bước 1: Chọn sản phẩm & Xem mô tả' },
-  { id: 'buoc-2-gio-hang', title: '3. Bước 2: Giỏ hàng & Báo giá tức thì' },
+  { id: 'buoc-2-gio-hang', title: '3. Bước 2: Giỏ hàng & Kiểm tra đơn hàng' },
   { id: 'buoc-3-thanh-toan-vietqr', title: '4. Bước 3: Quét mã VietQR chuyển khoản 24/7' },
   { id: 'buoc-4-nhan-tai-nguyen', title: '5. Bước 4: Nhận bản quyền & Tải gói tệp tin (.ZIP)' },
   { id: 'buoc-5-quan-ly-don-hang', title: '6. Bước 5: Quản lý bản quyền tại Khu vực khách hàng' },
@@ -101,7 +101,7 @@ export default function PurchaseGuidePage() {
         {/* Section 3 */}
         <section id="buoc-2-gio-hang" className="space-y-3">
           <h2 className="text-base sm:text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">
-            3. Bước 2: Giỏ hàng & Báo giá tức thì
+            3. Bước 2: Giỏ hàng & Kiểm tra đơn hàng
           </h2>
           <p>
             Tại trang{' '}
@@ -111,7 +111,7 @@ export default function PurchaseGuidePage() {
             , Quý khách kiểm tra số lượng và đơn giá niêm yết.
           </p>
           <p>
-            Hệ thống áp dụng báo giá theo thời gian thực (snapshot version). Quý khách bấm nút <strong>&ldquo;Tiến hành đặt hàng&rdquo;</strong> để sang màn hình xác nhận thanh toán.
+            Hệ thống luôn cập nhật đúng giá mới nhất tại thời điểm đặt mua. Quý khách bấm nút <strong>&ldquo;Thanh toán sản phẩm này&rdquo;</strong> để sang bước xác nhận thanh toán.
           </p>
         </section>
 

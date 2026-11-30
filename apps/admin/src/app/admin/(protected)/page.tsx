@@ -358,7 +358,7 @@ export default function DashboardOverviewPage() {
                     {/* Service 1: Background Worker */}
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-slate-600 dark:text-slate-400">
-                        Tiến trình nền (Worker):
+                        Hệ thống xử lý đơn tự động:
                       </span>
                       <StatusBadge
                         tone={

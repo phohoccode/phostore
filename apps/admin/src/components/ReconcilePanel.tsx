@@ -56,15 +56,15 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
               </span>
             </div>
             <div>
-              <span className="text-amber-800/80 dark:text-amber-400/80 block">Số lần worker thử:</span>
+              <span className="text-amber-800/80 dark:text-amber-400/80 block">Số lần hệ thống đã thử:</span>
               <span className="font-semibold text-amber-950 dark:text-amber-200 tabular-nums">
                 {resolution.supplierEvidenceRedacted?.attemptCount ?? 0} lần
               </span>
             </div>
           </div>
           <p className="text-[11px] text-amber-900/90 dark:text-amber-300/90 leading-relaxed pt-1 border-t border-amber-200/70 dark:border-amber-800/60">
-            Chưa có API tra cứu trạng thái tự động từ SumiStore. Thao tác này lưu ghi nhận đối soát
-            vào lịch sử kiểm toán và <strong>không tự gọi mua lại</strong> hay mở khóa hoàn tiền
+            Hiện chưa hỗ trợ kiểm tra tự động đơn này với SumiStore. Thao tác này lưu ghi nhận đối
+            soát vào lịch sử đơn hàng và <strong>không tự gọi mua lại</strong> hay mở khóa hoàn tiền
             ngay.
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
@@ -103,7 +103,7 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
           </label>
 
           <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 space-y-1">
-            <span>Mã hồ sơ/chứng từ đã che thông tin nhạy cảm *</span>
+            <span>Mã hồ sơ / mã giao dịch đối chiếu *</span>
             <input
               type="text"
               required
@@ -116,14 +116,14 @@ export function ReconcilePanel(props: ReconcilePanelProps) {
           </label>
 
           <Sha256EvidenceInput
-            label="SHA-256 chứng từ *"
+            label="Mã xác thực chứng từ *"
             value={reconcileHash}
             onChange={setReconcileHash}
             disabled={actionLoading !== null}
             canGenerateFromFields={
               Boolean(reconcileReference.trim()) && reconcileReason.trim().length >= 3
             }
-            emptyFieldsHint="Hãy nhập kết quả đối soát và mã hồ sơ trước khi tạo SHA-256 từ nội dung."
+            emptyFieldsHint="Hãy nhập kết quả kiểm tra và mã hồ sơ trước khi tạo mã xác thực."
             onBuildTextPayload={() =>
               [
                 'RECONCILE',

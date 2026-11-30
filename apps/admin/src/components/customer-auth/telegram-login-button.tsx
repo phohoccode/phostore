@@ -28,14 +28,14 @@ export function TelegramLoginButton({ next, onUnavailable }: TelegramLoginButton
       } else {
         throw new CustomerAuthError(
           'AUTH_PROVIDER_NOT_CONFIGURED',
-          'Không nhận được đường dẫn đăng nhập Telegram.',
+          'Chưa thể mở đăng nhập Telegram lúc này. Vui lòng thử lại sau.',
           503,
         );
       }
     } catch (err) {
       setIsLoading(false);
       let msg =
-        'Đăng nhập Telegram hiện chưa khả dụng trên môi trường này. Vui lòng sử dụng email.';
+        'Đăng nhập bằng Telegram tạm thời chưa mở. Vui lòng đăng nhập bằng Email.';
       if (err instanceof CustomerAuthError) {
         if (
           err.code === 'TELEGRAM_LOGIN_UNAVAILABLE' ||
@@ -81,7 +81,7 @@ export function TelegramLoginButton({ next, onUnavailable }: TelegramLoginButton
         <div className="flex items-start gap-1.5 px-1 text-[11px] text-slate-500">
           <Info className="h-3.5 w-3.5 shrink-0 text-slate-400 mt-0.5" />
           <p className="leading-tight">
-            Đăng nhập Telegram hỗ trợ kết nối đơn hàng từ Telegram Bot sau khi xác minh danh tính.
+            Đăng nhập bằng Telegram giúp tự động đồng bộ các đơn hàng bạn đã mua qua Telegram Bot.
           </p>
         </div>
       )}

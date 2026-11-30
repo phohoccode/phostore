@@ -70,7 +70,7 @@ export function PasswordRecoveryForm() {
           <ul className="list-disc list-inside space-y-1 text-slate-600">
             <li>Liên kết đặt lại mật khẩu có hiệu lực trong vòng 15 phút.</li>
             <li>Kiểm tra cả thư mục Thư rác / Spam nếu bạn không thấy email.</li>
-            <li>Để bảo mật, hệ thống không thông báo cụ thể tài khoản có tồn tại hay không.</li>
+            <li>Vì lý do bảo mật, email khôi phục chỉ được gửi nếu địa chỉ này đã được đăng ký trước đó.</li>
           </ul>
         </div>
 

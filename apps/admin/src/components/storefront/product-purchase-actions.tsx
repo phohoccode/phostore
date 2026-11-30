@@ -311,7 +311,7 @@ export function ProductPurchaseActions({ product }: ProductPurchaseActionsProps)
           className="control w-full sm:flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 px-6 text-sm font-bold text-white hover:bg-brand-700 active:bg-brand-800 disabled:opacity-40 disabled:cursor-not-allowed transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
         >
           <ShoppingCart className="h-4 w-4 shrink-0 fill-current" />
-          <span>{isSubmitting ? 'Đang kiểm tra khả năng cung cấp...' : 'Mua ngay'}</span>
+          <span>{isSubmitting ? 'Đang kiểm tra tình trạng hàng...' : 'Mua ngay'}</span>
         </button>
       </div>
 

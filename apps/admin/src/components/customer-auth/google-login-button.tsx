@@ -73,7 +73,7 @@ export function GoogleLoginButton({
       }
     } catch (err) {
       setIsLoading(false);
-      let msg = 'Đăng nhập Google hiện chưa khả dụng trên môi trường này. Vui lòng sử dụng Email hoặc Telegram.';
+      let msg = 'Đăng nhập bằng Google tạm thời chưa mở. Vui lòng đăng nhập bằng Email hoặc Telegram.';
       if (err instanceof CustomerAuthError) {
         if (
           err.code === 'GOOGLE_LOGIN_UNAVAILABLE' ||

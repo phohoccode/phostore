@@ -31,7 +31,7 @@ export function RejectPanel(props: RejectPanelProps) {
           </div>
           <p className="text-[11px] leading-relaxed text-rose-900 dark:text-rose-300">
             Lý do từ chối sẽ được gửi trực tiếp cho khách hàng và lưu vĩnh viễn vào lịch sử đơn
-            hàng. Không nhập thông tin nội bộ, token hoặc khóa bảo mật.
+            hàng. Không nhập mật khẩu, mã bí mật hoặc thông tin nội bộ.
           </p>
         </div>
 

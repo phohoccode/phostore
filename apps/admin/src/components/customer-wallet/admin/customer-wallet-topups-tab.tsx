@@ -16,6 +16,7 @@ import { StatusBadge } from '@/components/Badge';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { formatCurrencyVnd } from '@/lib/formatters';
+import { domainReasonLabel } from '@/lib/admin-display';
 import { useAdminClipboard } from '@/lib/use-admin-clipboard';
 import type { AdminWalletTopupItem } from './customer-wallet-admin.types';
 
@@ -82,8 +83,8 @@ export function CustomerWalletTopupsTab({
           <div className="flex flex-col items-center gap-1">
             <StatusBadge tone="danger">Cần đối soát</StatusBadge>
             {reason && (
-              <span className="text-[10px] text-rose-600 dark:text-rose-400 font-mono">
-                {reason}
+              <span className="text-[10px] text-rose-600 dark:text-rose-400">
+                {domainReasonLabel(reason)}
               </span>
             )}
           </div>
@@ -93,7 +94,7 @@ export function CustomerWalletTopupsTab({
       case 'FAILED':
         return <StatusBadge tone="danger">Thất bại</StatusBadge>;
       default:
-        return <StatusBadge tone="neutral">{status}</StatusBadge>;
+        return <StatusBadge tone="neutral">Đang cập nhật</StatusBadge>;
     }
   };
 

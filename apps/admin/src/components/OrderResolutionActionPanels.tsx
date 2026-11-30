@@ -93,7 +93,7 @@ export function OrderResolutionActionPanels(props: OrderResolutionActionPanelsPr
               {panelTitle(activePanel, resolution)}
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
-              {resolution.publicCode} • Phiên bản #{resolution.revision ?? '—'}
+              {resolution.publicCode} • Lần cập nhật #{resolution.revision ?? '—'}
             </p>
           </div>
         </div>

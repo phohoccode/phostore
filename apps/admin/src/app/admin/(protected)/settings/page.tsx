@@ -173,8 +173,8 @@ export default function SettingsPage() {
         notifications.warning(
           'Đã lưu cấu hình, chờ áp dụng',
           patch.purchaseEnabled !== undefined
-            ? 'Khởi động lại API, Bot và Worker để áp dụng cấu hình nhập hàng cho Telegram và website.'
-            : 'Khởi động lại API và Bot để áp dụng cấu hình thanh toán cho Telegram và website.',
+            ? 'Khởi động lại hệ thống để áp dụng cấu hình nhập hàng cho Telegram và website.'
+            : 'Khởi động lại hệ thống để áp dụng cấu hình thanh toán cho Telegram và website.',
         );
       } else {
         notifications.success('settingsSave');
@@ -426,8 +426,7 @@ export default function SettingsPage() {
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Cho phép mua hàng từ nhà cung cấp và tạo đơn mới. Khi tắt, đơn cũ vẫn tra
-                        cứu được; việc mua và giao hàng tự động tạm dừng sau khi khởi động lại API,
-                        Bot và Worker.
+                        cứu được; việc mua và giao hàng tự động tạm dừng sau khi khởi động lại hệ thống.
                       </p>
                     </div>
                     {renderSettingSwitch(
@@ -497,7 +496,7 @@ export default function SettingsPage() {
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
                         Điều khiển thanh toán payOS chung cho Telegram và website. Cấu hình đã lưu
-                        áp dụng sau khi khởi động lại API và Bot.
+                        áp dụng sau khi khởi động lại hệ thống.
                       </p>
                     </div>
                     {renderSettingSwitch(
@@ -518,9 +517,8 @@ export default function SettingsPage() {
                         <StatusBadge tone="info">Chỉ Bot Telegram</StatusBadge>
                       </div>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Cho phép Bot nhận tin nhắn và nút bấm của khách. Áp dụng ở vòng nhận tin
-                        tiếp theo; website không bị ảnh hưởng. Dịch vụ Bot phải được bật nhận tin
-                        trong cấu hình triển khai.
+                        Cho phép Bot nhận tin nhắn và nút bấm của khách. Áp dụng ở lượt nhận tin
+                        tiếp theo; website không bị ảnh hưởng (yêu cầu Bot đang được bật nhận tin).
                       </p>
                     </div>
                     {renderSettingSwitch(

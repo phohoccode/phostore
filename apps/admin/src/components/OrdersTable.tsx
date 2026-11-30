@@ -247,7 +247,7 @@ export function OrdersTable({
                         ? 'bg-white dark:bg-slate-700 text-brand-700 dark:text-brand-300 font-semibold'
                         : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                     }`}
-                    title="Lọc thời gian theo thời điểm xác nhận thanh toán (paidAt)"
+                    title="Lọc thời gian theo lúc khách thanh toán thành công"
                   >
                     Ngày thanh toán
                   </button>

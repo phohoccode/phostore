@@ -164,20 +164,20 @@ function getFriendlyErrorMessage(code: string, status: number): string {
     case 'CUSTOMER_ORDER_NOT_FOUND':
       return 'Không tìm thấy đơn hàng yêu cầu hoặc đơn hàng không thuộc tài khoản của bạn.';
     case 'CUSTOMER_PAGINATION_INVALID':
-      return 'Tham số phân trang không hợp lệ.';
+      return 'Số trang không hợp lệ. Vui lòng tải lại danh sách.';
     case 'CUSTOMER_CHANNEL_INVALID':
-      return 'Kênh bán hàng không hợp lệ.';
+      return 'Bộ lọc nơi đặt hàng không hợp lệ. Vui lòng chọn lại.';
     case 'CUSTOMER_STATUS_INVALID':
       return 'Bộ lọc trạng thái đơn hàng không hợp lệ.';
     case 'CUSTOMER_DATA_UNAVAILABLE':
     case 'CUSTOMER_API_UNAVAILABLE':
-      return 'Dịch vụ dữ liệu khách hàng tạm thời gián đoạn. Vui lòng thử lại sau.';
+      return 'Không thể tải thông tin tài khoản lúc này. Vui lòng thử lại sau giây lát.';
     case 'CUSTOMER_DELIVERY_REVIEW':
-      return 'Đơn hàng đang cần đối soát giao hàng. Vui lòng liên hệ hỗ trợ.';
+      return 'Đơn hàng đang được kiểm tra lại quá trình giao sản phẩm. Vui lòng liên hệ hỗ trợ để được xử lý nhanh.';
     case 'CUSTOMER_ARTIFACT_UNAVAILABLE':
-      return 'Tệp bàn giao chưa khả dụng trên Website.';
+      return 'Sản phẩm chưa sẵn sàng để tải về trên web. Vui lòng đợi thêm ít phút hoặc liên hệ hỗ trợ.';
     default:
-      if (status >= 500) return 'Máy chủ đang bảo trì. Vui lòng thử lại sau giây lát.';
+      if (status >= 500) return 'Hệ thống đang bận hoặc gặp sự cố tạm thời. Vui lòng thử lại sau giây lát.';
       return 'Đã có lỗi xảy ra trong quá trình xử lý yêu cầu.';
   }
 }
@@ -267,7 +267,7 @@ export async function downloadCustomerOrderArtifact(
   if (!csrf) {
     throw new CustomerDashboardError(
       'CSRF_TOKEN_MISSING',
-      'Không tìm thấy mã bảo mật CSRF. Vui lòng làm mới trang và thử lại.',
+      'Phiên làm việc đã hết hạn. Vui lòng tải lại trang rồi thử tải xuống lại.',
       403,
     );
   }
@@ -447,7 +447,7 @@ export function getChannelMeta(channel: string | null): {
   }
   return {
     key: channel || 'UNKNOWN',
-    label: channel || 'Kênh khác',
+    label: 'Kênh khác',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
   };
 }

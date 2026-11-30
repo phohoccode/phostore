@@ -32,7 +32,7 @@ export function validatePurchaseInputs(
   // If product is explicitly unknown or unsupported
   if (normalizedType === 'unknown') {
     errors.general =
-      'Sản phẩm này hiện cần hỗ trợ trực tiếp từ kỹ thuật viên trước khi hoàn tất giao dịch trực tuyến.';
+      'Sản phẩm này cần được nhân viên kiểm tra trước khi mua. Vui lòng nhắn cho bộ phận hỗ trợ để được hướng dẫn.';
     return { isValid: false, errors };
   }
 
@@ -188,10 +188,10 @@ export function ProductPurchaseRequirements({
         <div className="p-3 rounded-none bg-amber-50/80 border border-amber-200/80 text-xs text-amber-900 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-semibold">Sản phẩm cần hỗ trợ kỹ thuật viên</p>
+            <p className="font-semibold">Sản phẩm cần hỗ trợ đặt hàng</p>
             <p className="text-[11px] text-amber-800 leading-relaxed">
-              Gói dịch vụ này hiện chưa mở luồng kích hoạt tự động trên Website. Quý khách vui lòng
-              liên hệ bộ phận hỗ trợ kỹ thuật để được tư vấn và cấp phát trực tiếp.
+              Sản phẩm này hiện chưa hỗ trợ mua tự động trên web. Bạn vui lòng liên hệ hỗ trợ để
+              được tư vấn và kích hoạt trực tiếp.
             </p>
           </div>
         </div>
@@ -323,7 +323,7 @@ export function ProductPurchaseRequirements({
         <Shield className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
         <span className="leading-relaxed">
           <strong>PhoStore bảo mật:</strong> Chúng tôi không bao giờ yêu cầu mật khẩu email hay mã
-          xác thực OTP của bạn. Chỉ cần cung cấp thông tin định danh để kích hoạt gói dịch vụ.
+          xác thực OTP của bạn. Bạn chỉ cần nhập email hoặc tên tài khoản cần kích hoạt là đủ.
         </span>
       </div>
     </div>

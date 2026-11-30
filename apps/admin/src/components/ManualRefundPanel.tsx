@@ -65,7 +65,7 @@ export function ManualRefundPanel(props: ManualRefundPanelProps) {
         <div className="pb-4 border-b border-slate-200/80 dark:border-slate-800 space-y-2 text-xs">
           <div className="grid grid-cols-2 gap-2 text-[11px]">
             <div>
-              <span className="text-slate-500 dark:text-slate-400 block">Thực thu đã xác minh:</span>
+              <span className="text-slate-500 dark:text-slate-400 block">Số tiền khách đã trả:</span>
               <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                 {formatCurrencyVnd(verifiedCapturedAmount, 'Chưa xác minh')}
               </span>
@@ -140,7 +140,7 @@ export function ManualRefundPanel(props: ManualRefundPanelProps) {
           </label>
 
           <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 space-y-1">
-            <span>Mã tham chiếu ngân hàng (Reference) *</span>
+            <span>Mã giao dịch chuyển khoản ngân hàng *</span>
             <input
               type="text"
               required
@@ -153,7 +153,7 @@ export function ManualRefundPanel(props: ManualRefundPanelProps) {
           </label>
 
           <Sha256EvidenceInput
-            label="Mã băm chứng từ SHA-256 (64 ký tự hex) *"
+            label="Mã xác thực chứng từ (tự tạo từ biên lai) *"
             value={evidenceHash}
             onChange={setEvidenceHash}
             disabled={actionLoading !== null}
@@ -162,7 +162,7 @@ export function ManualRefundPanel(props: ManualRefundPanelProps) {
               Boolean(manualTransferredAt) &&
               manualReason.trim().length >= 3
             }
-            emptyFieldsHint="Hãy nhập thời điểm chuyển khoản, mã tham chiếu ngân hàng và ghi chú đối soát trước khi tạo SHA-256."
+            emptyFieldsHint="Hãy nhập thời điểm chuyển khoản, mã giao dịch ngân hàng và ghi chú trước khi tạo mã xác thực."
             onBuildTextPayload={() =>
               [
                 'MANUAL_REFUND',
@@ -185,7 +185,7 @@ export function ManualRefundPanel(props: ManualRefundPanelProps) {
               rows={2}
               value={manualReason}
               onChange={(e) => setManualReason(e.target.value)}
-              placeholder="Ghi nhận nội bộ Admin đối chiếu sao kê/biên lai đã che thông tin nhạy cảm..."
+              placeholder="Ghi chú đối chiếu sao kê/biên lai (không nhập mật khẩu hay số thẻ)..."
               className="form-textarea block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 text-xs font-normal text-slate-900 dark:text-slate-100"
             />
           </label>

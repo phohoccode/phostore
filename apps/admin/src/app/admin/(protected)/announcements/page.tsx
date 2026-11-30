@@ -93,6 +93,12 @@ const COMPUTED_STATE_BADGES: Record<
   },
 };
 
+const PLACEMENT_LABELS: Record<'BAR' | 'CENTER' | 'MODAL', string> = {
+  BAR: 'Thanh thông báo',
+  CENTER: 'Trung tâm',
+  MODAL: 'Hộp thoại',
+};
+
 const KIND_BADGES: Record<
   AnnouncementKind,
   { label: string; className: string; icon: React.ComponentType<{ className?: string }> }
@@ -247,7 +253,7 @@ export default function AnnouncementsAdminPage() {
       <div className="space-y-5">
         <PageHeader
           title="Thông báo"
-          subtitle="Quản trị thông báo hiển thị trên website: Thanh Bar, Trung tâm thông báo và Popup Modal"
+          subtitle="Quản trị thông báo hiển thị trên website: Thanh thông báo, Trung tâm thông báo và Hộp thoại"
           badge={totalCount > 0 ? `${totalCount} thông báo` : undefined}
           actions={
             <div className="flex items-center gap-2">
@@ -339,9 +345,9 @@ export default function AnnouncementsAdminPage() {
               className="form-field bg-slate-50 border border-slate-200 px-2.5 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
             >
               <option value="ALL">Tất cả vị trí</option>
-              <option value="BAR">Thanh Bar</option>
-              <option value="CENTER">Trung tâm</option>
-              <option value="MODAL">Hộp thoại</option>
+              <option value="BAR">{PLACEMENT_LABELS.BAR}</option>
+              <option value="CENTER">{PLACEMENT_LABELS.CENTER}</option>
+              <option value="MODAL">{PLACEMENT_LABELS.MODAL}</option>
             </select>
 
             <span className="text-xs text-slate-500 font-medium dark:text-slate-400 ml-1">
@@ -420,7 +426,7 @@ export default function AnnouncementsAdminPage() {
                               </p>
                               {item.ctaLabel && (
                                 <span className="inline-block text-[10px] text-brand-600 dark:text-brand-400 font-medium">
-                                  CTA: {item.ctaLabel} ({item.ctaUrl})
+                                  Nút: {item.ctaLabel} ({item.ctaUrl})
                                 </span>
                               )}
                             </div>
@@ -443,7 +449,7 @@ export default function AnnouncementsAdminPage() {
                               {item.placements.map((p) => (
                                 <CategoryBadge
                                   key={p}
-                                  label={p === 'BAR' ? 'Bar' : p === 'CENTER' ? 'Center' : 'Modal'}
+                                  label={PLACEMENT_LABELS[p] ?? p}
                                   maxWidthClass="max-w-full"
                                   className="text-[10px]"
                                 />
@@ -587,7 +593,7 @@ export default function AnnouncementsAdminPage() {
                         {item.placements.map((p) => (
                           <CategoryBadge
                             key={p}
-                            label={p === 'BAR' ? 'Bar' : p === 'CENTER' ? 'Center' : 'Modal'}
+                            label={PLACEMENT_LABELS[p] ?? p}
                             maxWidthClass="max-w-full"
                             className="text-[10px]"
                           />
@@ -595,8 +601,8 @@ export default function AnnouncementsAdminPage() {
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="font-mono text-slate-400 dark:text-slate-500 text-[10px]">
-                          v{item.revision}
+                        <span className="text-slate-400 dark:text-slate-500 text-[10px]">
+                          #{item.revision}
                         </span>
                         <StatusBadge tone={inferBadgeToneFromClasses(stateMeta.className)}>
                           {stateMeta.label}
@@ -615,7 +621,7 @@ export default function AnnouncementsAdminPage() {
                       {item.ctaLabel && (
                         <div className="pt-0.5">
                           <span className="inline-flex items-center gap-1 h-5 max-w-full truncate text-[11px] text-brand-600 dark:text-brand-400 font-medium leading-none bg-brand-50/60 dark:bg-brand-950/40 px-2 rounded-none border border-brand-200/50 dark:border-brand-900/50">
-                            <span>CTA: {item.ctaLabel}</span>
+                            <span>Nút: {item.ctaLabel}</span>
                             {item.ctaUrl && <span className="text-slate-400">({item.ctaUrl})</span>}
                           </span>
                         </div>

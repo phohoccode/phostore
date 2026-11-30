@@ -73,7 +73,7 @@ export function BotSyncCard({
             <span>
               Phiên bản đã đồng bộ Telegram:{' '}
               <strong className="text-slate-700 dark:text-slate-300">
-                {syncedRevision !== null ? `v${syncedRevision}` : 'Chưa'}
+                {syncedRevision !== null ? `Bản #${syncedRevision}` : 'Chưa đồng bộ'}
               </strong>
             </span>
             <span>•</span>
@@ -106,7 +106,7 @@ export function BotSyncCard({
             type="button"
             onClick={onSync}
             disabled={isSyncing || !isOwner}
-            title={!isOwner ? 'Chỉ tài khoản Chủ sở hữu (OWNER) mới có quyền đồng bộ' : undefined}
+            title={!isOwner ? 'Chỉ Chủ cửa hàng mới có quyền đồng bộ' : undefined}
             className="control w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 bg-brand-500 hover:bg-brand-600 active:bg-brand-700 text-white font-semibold text-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed select-none"
           >
             {isSyncing ? (

@@ -304,7 +304,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
               Chi tiết thanh toán đơn hàng
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Mã giao dịch hệ thống:{' '}
+              Mã đơn hàng:{' '}
               <strong className="font-mono text-slate-800">{payment.publicCode}</strong>
             </p>
           </div>
@@ -448,7 +448,7 @@ export function CheckoutPaymentView({ token }: CheckoutPaymentViewProps) {
                 rel="noreferrer"
                 className="inline-flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-700 hover:underline pt-1"
               >
-                <span>Mở trang thanh toán dự phòng</span>
+                <span>Mở trang thanh toán trên trình duyệt</span>
                 <ExternalLink className="h-3 w-3" />
               </a>
             )}

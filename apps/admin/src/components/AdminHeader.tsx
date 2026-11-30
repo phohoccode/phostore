@@ -227,7 +227,7 @@ export function AdminHeader({
                 {user?.name || user?.email || 'Quản trị viên'}
               </p>
               <p className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-                {user?.role === 'OWNER' ? 'Chủ cửa hàng' : 'Admin'}
+                {user?.role === 'OWNER' ? 'Chủ cửa hàng' : 'Quản trị viên'}
               </p>
             </div>
           </button>
@@ -239,7 +239,7 @@ export function AdminHeader({
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email}</p>
                 <div className="mt-1.5 inline-flex items-center gap-1 h-5 text-xs text-brand-700 dark:text-brand-300 font-medium leading-none bg-brand-50 dark:bg-brand-950/60 px-2 rounded-none w-fit border border-brand-200/60 dark:border-brand-800/60 whitespace-nowrap shrink-0">
                   <ShieldCheck className="w-3 h-3 shrink-0" />
-                  <span>Quyền {user?.role}</span>
+                  <span>{user?.role === 'OWNER' ? 'Quyền Chủ cửa hàng' : 'Quyền Quản trị viên'}</span>
                 </div>
               </div>
 

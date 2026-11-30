@@ -15,6 +15,18 @@ import {
   type CustomerWalletTransaction,
 } from '@/lib/customer-wallet-client';
 
+const SOURCE_TYPE_LABELS: Record<string, string> = {
+  WALLET_TOPUP: 'Mã nạp tiền',
+  ORDER: 'Mã đơn hàng',
+  WALLET_REFUND: 'Mã hoàn tiền',
+  ADMIN_ADJUSTMENT: 'Mã điều chỉnh',
+};
+
+function formatTransactionSource(sourceType: string, sourceId: string | null | undefined): string {
+  const label = SOURCE_TYPE_LABELS[sourceType] || 'Mã giao dịch';
+  return `${label}: ${sourceId ? sourceId.slice(0, 8) : '------'}`;
+}
+
 interface WalletTransactionsTableProps {
   transactions: CustomerWalletTransaction[];
   isLoading: boolean;
@@ -159,7 +171,7 @@ export function WalletTransactionsTable({
                               {meta.label}
                             </span>
                             <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono block truncate">
-                              {tx.sourceType}: {tx.sourceId ? tx.sourceId.slice(0, 8) : '------'}
+                              {formatTransactionSource(tx.sourceType, tx.sourceId)}
                             </span>
                           </div>
                         </div>
@@ -213,7 +225,7 @@ export function WalletTransactionsTable({
                       {meta.label}
                     </span>
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono block truncate leading-tight">
-                      {tx.sourceType}: {tx.sourceId ? tx.sourceId.slice(0, 8) : '------'}
+                      {formatTransactionSource(tx.sourceType, tx.sourceId)}
                     </span>
                     <span className="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums block truncate leading-tight">
                       {formatDateTime(tx.createdAt)}

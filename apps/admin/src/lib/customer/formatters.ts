@@ -106,7 +106,7 @@ export const CUSTOMER_STATUS_META: Record<CustomerOrderStatus, StatusMeta> = {
     label: 'Cần hỗ trợ',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
     step: 2,
-    stepDescription: 'Đơn hàng gặp gián đoạn kỹ thuật. Vui lòng liên hệ hỗ trợ.',
+    stepDescription: 'Đơn hàng đang cần nhân viên kiểm tra thêm. Vui lòng liên hệ hỗ trợ.',
   },
 };
 
@@ -127,7 +127,7 @@ export const CUSTOMER_ERROR_MESSAGES: Record<string, CustomerErrorInfo> = {
   FORBIDDEN: {
     title: 'Yêu cầu không hợp lệ',
     description:
-      'Liên kết không hợp lệ hoặc có sự sai lệch về nguồn gốc. Vui lòng mở lại từ Telegram Bot.',
+      'Liên kết mở đơn không hợp lệ hoặc đã hết hiệu lực. Vui lòng quay lại Telegram Bot để mở lại đơn hàng.',
     actionText: 'Quay lại Telegram',
   },
   NOT_FOUND: {
@@ -167,7 +167,7 @@ export const CUSTOMER_ERROR_MESSAGES: Record<string, CustomerErrorInfo> = {
   },
   SERVICE_UNAVAILABLE: {
     title: 'Hệ thống tạm thời bận',
-    description: 'Máy chủ đang xử lý dữ liệu, vui lòng đợi trong giây lát rồi thử lại.',
+    description: 'Hệ thống đang bận. Vui lòng đợi vài giây rồi bấm thử lại.',
     actionText: 'Thử lại',
   },
   NETWORK_ERROR: {

@@ -50,7 +50,7 @@ export function ProductTable({
                 </span>
               </th>
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
-                Giá bán Bot
+                Giá bán
               </th>
               <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
                 Lãi gộp (VND / %)
@@ -103,7 +103,7 @@ export function ProductTable({
                       {product.customTitle && product.customTitle !== product.title && (
                         <div className="text-[11px] text-brand-700 dark:text-brand-400 font-medium flex items-center gap-1">
                           <Tag className="w-3 h-3 text-brand-500" />
-                          Tên bot: {product.customTitle}
+                          Tên hiển thị: {product.customTitle}
                         </div>
                       )}
                       {product.supplierPriceChangeNote && (
@@ -207,7 +207,7 @@ export function ProductTable({
                           maxWidthClass="max-w-[210px]"
                           title={
                             product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
-                              ? 'Cần duyệt tên hiển thị trước khi hiện trên bot'
+                              ? 'Cần duyệt tên hiển thị trước khi mở bán'
                               : 'Chủ shop đang bật bán nhưng nguồn hàng tạm dừng hoặc hết'
                           }
                         >
@@ -216,7 +216,7 @@ export function ProductTable({
                             : 'Đang bán (Tạm ngừng do nguồn)'}
                         </StatusBadge>
                       ) : (
-                        <StatusBadge tone="success" title="Đang mở bán trên bot">
+                        <StatusBadge tone="success" title="Đang mở bán">
                           Đang bán
                         </StatusBadge>
                       )
@@ -258,7 +258,7 @@ export function ProductTable({
                         }}
                         disabled={mutatingId === product.id || checkingStockId === product.id}
                         aria-label={product.isPublished ? 'Tạm ẩn sản phẩm' : 'Bật bán sản phẩm'}
-                        title={product.isPublished ? 'Tạm ẩn gói khỏi bot' : 'Bật bán trên bot'}
+                        title={product.isPublished ? 'Tạm ẩn gói khỏi cửa hàng' : 'Bật bán sản phẩm'}
                         className={`control-icon-compact border transition-colors justify-center ${
                           product.isPublished
                             ? 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'

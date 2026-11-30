@@ -35,20 +35,20 @@ export function deliveryRetryConfirmMessage(deliveryChannel?: string | null): {
 } {
   if (deliveryChannel === 'WEBSITE') {
     return {
-      title: 'Xác nhận xếp hàng thử cấp quyền lại trên Website?',
+      title: 'Xác nhận thử cấp quyền lại trên Website?',
       instruction:
         'Hệ thống chỉ thử cấp lại quyền nhận hàng trên Website cho sản phẩm đã mua, không mua lại đơn mới.',
     };
   }
   if (deliveryChannel === 'TELEGRAM') {
     return {
-      title: 'Xác nhận xếp hàng thử gửi lại qua Telegram Bot?',
+      title: 'Xác nhận thử gửi lại qua Telegram Bot?',
       instruction:
         'Hệ thống chỉ thử gửi lại tin nhắn sản phẩm đã mua qua Telegram Bot, không mua lại đơn mới.',
     };
   }
   return {
-    title: 'Xác nhận xếp hàng thử giao lại đơn hàng?',
+    title: 'Xác nhận thử giao lại đơn hàng?',
     instruction: 'Hệ thống chỉ thử giao lại sản phẩm đã mua, không mua lại đơn mới.',
   };
 }
@@ -92,12 +92,12 @@ export function timelineEventLabel(
   const exact: Record<string, string> = {
     CREATE_RESERVED: 'Khởi tạo yêu cầu thanh toán',
     LINK_CREATED: 'Đã tạo liên kết thanh toán payOS',
-    CREATE_UNKNOWN: 'Khởi tạo link thanh toán bất định',
-    WEBHOOK_PAID: 'Webhook xác nhận đã thanh toán',
+    CREATE_UNKNOWN: 'Chưa rõ kết quả tạo liên kết thanh toán',
+    WEBHOOK_PAID: 'Hệ thống xác nhận đã thanh toán',
     RECONCILE_PAID: 'Đối soát xác nhận đã thanh toán',
-    WEBHOOK_CANCELED: 'Webhook ghi nhận hủy thanh toán',
+    WEBHOOK_CANCELED: 'Hệ thống ghi nhận hủy thanh toán',
     RECONCILE_CANCELED: 'Đối soát ghi nhận hủy thanh toán',
-    WEBHOOK_EXPIRED: 'Webhook ghi nhận hết hạn',
+    WEBHOOK_EXPIRED: 'Hệ thống ghi nhận hết hạn',
     RECONCILE_EXPIRED: 'Đối soát ghi nhận hết hạn',
     EXPIRED: 'Quá hạn thanh toán',
     CUSTOMER_CANCEL_REQUESTED: 'Khách hàng yêu cầu hủy đơn',
@@ -176,7 +176,7 @@ export function domainReasonLabel(code: string): string {
     DELIVERY_RETRY_UNSAFE: 'Chưa đủ điều kiện an toàn để thử giao lại.',
     MANUAL_REVIEW_UNAVAILABLE: 'Đơn hàng không ở trạng thái cần đánh dấu xử lý.',
     DELIVERY_INELIGIBLE: 'Đơn hàng không đủ điều kiện giao hàng tự động.',
-    OWNER_REQUIRED: 'Chỉ Chủ cửa hàng (Owner) mới có quyền thực hiện thao tác này.',
+    OWNER_REQUIRED: 'Chỉ Chủ cửa hàng mới có quyền thực hiện thao tác này.',
     POLICY_BLOCKED_STARS_REQUIRED: 'Thao tác bị giới hạn bởi chính sách kênh thanh toán.',
     DETAIL_UNAVAILABLE: 'Chưa tải được chi tiết. Đóng và mở lại để thử lại.',
   };

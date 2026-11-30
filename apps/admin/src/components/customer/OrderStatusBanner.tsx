@@ -16,7 +16,7 @@ interface OrderStatusBannerProps {
 export function OrderStatusBanner({ order }: OrderStatusBannerProps) {
   const [copied, setCopied] = useState(false);
   const meta = CUSTOMER_STATUS_META[order.status] || {
-    label: order.statusLabel || order.status,
+    label: order.statusLabel || 'Đang cập nhật',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
     step: 1,
     stepDescription: 'Đang ghi nhận trạng thái đơn hàng.',

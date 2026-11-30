@@ -201,7 +201,7 @@ export function FulfillmentDetailDrawer({
                     </div>
                     <p className="text-xs text-amber-900/90 dark:text-amber-300 leading-relaxed">
                       Đơn hàng thanh toán bằng payOS VietQR trong chat bot bị giới hạn theo quy định
-                      Telegram Stars. Worker không tự gửi lệnh mua ngoài phạm vi cho phép.
+                      Telegram Stars. Hệ thống không tự động mua hàng ngoài phạm vi cho phép.
                     </p>
                   </div>
                 )}
@@ -300,7 +300,7 @@ export function FulfillmentDetailDrawer({
                     </div>
                     <div>
                       <span className="text-slate-400 dark:text-slate-500 text-[11px]">
-                        Mã đối tác (hash):
+                        Mã tham chiếu nhà cung cấp:
                       </span>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <code className="font-mono text-xs text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-none">
@@ -352,7 +352,7 @@ export function FulfillmentDetailDrawer({
                     </div>
                     <div>
                       <span className="text-slate-400 dark:text-slate-500 text-[11px]">
-                        Số lần worker thử:
+                        Số lần hệ thống đã thử:
                       </span>
                       <p className="font-medium text-slate-700 dark:text-slate-300 mt-0.5 tabular-nums">
                         Mua: {fulfillment.purchaseAttemptCount ?? 0} · Giao:{' '}
@@ -361,7 +361,7 @@ export function FulfillmentDetailDrawer({
                     </div>
                     <div>
                       <span className="text-slate-400 dark:text-slate-500 text-[11px]">
-                        Thời gian giao (ICT):
+                        Thời gian giao:
                       </span>
                       <p className="font-medium text-slate-700 dark:text-slate-300 mt-0.5 tabular-nums">
                         {fulfillment.deliveredAt ? formatDateTimeVi(fulfillment.deliveredAt) : '—'}
@@ -413,7 +413,7 @@ export function FulfillmentDetailDrawer({
                       Tiến trình Vận hành Đơn hàng
                     </h4>
                     <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
-                      Giờ ICT (UTC+7)
+                      Giờ Việt Nam
                     </span>
                   </div>
 
@@ -485,12 +485,12 @@ export function FulfillmentDetailDrawer({
                 <p className="font-semibold text-amber-950 dark:text-amber-200">
                   {confirmAction === 'retry-delivery'
                     ? deliveryRetryConfirmMessage(fulfillment.deliveryChannel).title
-                    : 'Xác nhận chuyển đơn sang hàng đợi đối soát thủ công?'}
+                    : 'Xác nhận chuyển đơn sang kiểm tra thủ công?'}
                 </p>
                 <p className="text-[11px] text-amber-900 dark:text-amber-300 leading-relaxed">
                   {confirmAction === 'retry-delivery'
                     ? deliveryRetryConfirmMessage(fulfillment.deliveryChannel).instruction
-                    : 'Hệ thống sẽ tạm dừng các job đang chờ và mở hồ sơ đối soát để ngăn mua/giao tự động ngoài ý muốn.'}
+                    : 'Hệ thống sẽ tạm dừng xử lý tự động cho đơn này để tránh mua hoặc giao nhầm trước khi bạn kiểm tra.'}
                 </p>
                 <div className="flex items-center justify-end gap-2">
                   <button

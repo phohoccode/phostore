@@ -204,22 +204,22 @@ export const ORDER_STATUS_META: Record<OrderStatus, StatusMeta> = {
   PAID: {
     label: 'Đã thanh toán',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    description: 'Thanh toán đã xác thực, sẵn sàng đẩy vào hàng đợi',
+    description: 'Thanh toán đã xác nhận, sẵn sàng chờ xử lý',
   },
   QUEUED: {
-    label: 'Đang xếp hàng',
+    label: 'Đang chờ xử lý',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    description: 'Đơn hàng đang chờ worker nhận xử lý mua hàng',
+    description: 'Đơn hàng đang chờ hệ thống tự động xử lý mua hàng',
   },
   PURCHASING: {
     label: 'Đang mua hàng',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    description: 'Đang gọi API nhà cung cấp để lấy mã',
+    description: 'Đang kết nối nhà cung cấp để lấy sản phẩm',
   },
   RECONCILING: {
     label: 'Cần đối soát',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    description: 'Mất kết nối hoặc phản hồi bất định từ nhà cung cấp, cần kiểm tra thủ công',
+    description: 'Mất kết nối hoặc chưa rõ phản hồi từ nhà cung cấp, cần kiểm tra thủ công',
     isAttention: true,
   },
   PURCHASE_FAILED: {
@@ -266,12 +266,12 @@ export const PRODUCT_STATUS_META: Record<ProductStatus, StatusMeta> = {
   DISABLED: {
     label: 'Tạm ẩn',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    description: 'Tạm thời ngừng bán trên bot',
+    description: 'Tạm thời ngừng bán trên cửa hàng',
   },
   OUT_OF_STOCK: {
     label: 'Hết hàng',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-    description: 'Nhà cung cấp báo tồn kho = 0',
+    description: 'Nhà cung cấp tạm hết hàng',
   },
   UNKNOWN: {
     label: 'Chưa xác định',
@@ -289,17 +289,17 @@ export const BOT_HEALTH_META: Record<BotHealth, StatusMeta> = {
   OFFLINE: {
     label: 'Mất kết nối',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-    description: 'Bot không phản hồi lệnh hoặc polling/webhook lỗi',
+    description: 'Bot không phản hồi lệnh hoặc mất kết nối nhận tin',
   },
   DEGRADED: {
     label: 'Phản hồi chậm',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    description: 'Thời gian phản hồi > 3s hoặc có lỗi hàng đợi',
+    description: 'Thời gian phản hồi chậm (trên 3 giây) hoặc xử lý bị ùn ứ',
   },
   UNKNOWN: {
     label: 'Chưa có dữ liệu',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    description: 'Chưa nhận được tín hiệu đo lường trạng thái từ worker',
+    description: 'Chưa nhận được tín hiệu kiểm tra trạng thái từ hệ thống',
   },
 };
 
@@ -307,7 +307,7 @@ export const SYNC_STATE_META: Record<SyncState, StatusMeta> = {
   idle: {
     label: 'Sẵn sàng đồng bộ',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    description: 'Hệ thống sẵn sàng gọi Partner API v1',
+    description: 'Hệ thống sẵn sàng đồng bộ dữ liệu từ đối tác',
   },
   running: {
     label: 'Đang đồng bộ...',
@@ -328,7 +328,7 @@ export const SYNC_STATE_META: Record<SyncState, StatusMeta> = {
   failed: {
     label: 'Đồng bộ thất bại',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-    description: 'Lỗi kết nối hoặc API đối tác trả về mã lỗi',
+    description: 'Lỗi kết nối hoặc đối tác từ chối phản hồi',
     isAttention: true,
   },
   stale: {
@@ -343,7 +343,7 @@ export const BALANCE_FRESHNESS_META: Record<BalanceFreshness, StatusMeta> = {
   fresh: {
     label: 'Số dư mới nhất',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    description: 'Dữ liệu số dư vừa được xác thực qua API đối tác',
+    description: 'Dữ liệu số dư vừa được cập nhật từ đối tác',
   },
   stale: {
     label: 'Dữ liệu cũ',
@@ -391,15 +391,15 @@ export const PAYMENT_STATE_META: Record<PaymentState, StatusMeta> = {
     description: 'Đang kết nối cổng payOS để sinh mã VietQR',
   },
   CREATE_UNKNOWN: {
-    label: 'Khởi tạo bất định',
+    label: 'Chưa rõ kết quả tạo QR',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    description: 'Chưa rõ trạng thái tạo link thanh toán trên payOS',
+    description: 'Chưa rõ trạng thái tạo liên kết thanh toán trên payOS',
     isAttention: true,
   },
   PAID: {
     label: 'Đã thanh toán',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    description: 'Webhook payOS đã xác thực chữ ký thành công',
+    description: 'Đã xác nhận thanh toán thành công qua payOS',
   },
   EXPIRED: {
     label: 'Hết hạn',
@@ -537,17 +537,17 @@ export const RECONCILIATION_REASON_META: Record<string, ReconciliationMeta> = {
   WEBHOOK_SIGNATURE_MISMATCH: {
     label: 'Chưa xác minh chữ ký thanh toán',
     description:
-      'Chữ ký số SHA-256 trong header webhook không khớp với CHECKSUM_KEY cấu hình server.',
+      'Chữ ký xác thực từ cổng thanh toán không khớp với mã bảo mật đã cấu hình.',
     actionGuidance:
-      'Tuyệt đối không xử lý đơn. Kiểm tra CHECKSUM_KEY và đối soát mã giao dịch trên cổng payOS.',
+      'Tuyệt đối không xử lý đơn. Kiểm tra lại khóa bảo mật payOS và đối soát mã giao dịch trên cổng payOS.',
     priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
   },
   ASSOCIATION_MISMATCH: {
     label: 'Lệch thông tin liên kết đơn',
     description:
-      'Kênh, chế độ, loại tiền tệ, chữ ký hoặc payOS Payment Link ID không khớp với giao dịch đã lưu.',
+      'Kênh, chế độ, loại tiền tệ, chữ ký hoặc mã liên kết thanh toán payOS không khớp với giao dịch đã lưu.',
     actionGuidance:
-      'Không cấp hàng tự động. Đối chiếu mã đơn và Payment Link ID trực tiếp trên cổng payOS.',
+      'Không cấp hàng tự động. Đối chiếu mã đơn và mã liên kết thanh toán trực tiếp trên cổng payOS.',
     priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
   },
   AMOUNT_MISMATCH: {
@@ -581,7 +581,7 @@ export const RECONCILIATION_REASON_META: Record<string, ReconciliationMeta> = {
   REFERENCE_REUSED: {
     label: 'Trùng mã tham chiếu giao dịch',
     description:
-      'Mã tham chiếu ngân hàng trong webhook đã được ghi nhận cho một giao dịch thanh toán khác.',
+      'Mã tham chiếu ngân hàng trong thông báo thanh toán đã được ghi nhận cho một giao dịch khác.',
     actionGuidance:
       'Kiểm tra ngay để tránh ghi nhận trùng cùng một khoản chuyển khoản cho nhiều đơn.',
     priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
@@ -596,27 +596,27 @@ export const RECONCILIATION_REASON_META: Record<string, ReconciliationMeta> = {
   },
   UNKNOWN_ORDER: {
     label: 'Không khớp đơn hàng nội bộ',
-    description: 'Hệ thống nhận được sự kiện thanh toán nhưng không tìm thấy đơn tương ứng.',
-    actionGuidance: 'Đối chiếu mã orderCode trên cổng payOS để tìm giao dịch liên quan.',
+    description: 'Hệ thống nhận được thông báo thanh toán nhưng không tìm thấy đơn tương ứng.',
+    actionGuidance: 'Đối chiếu mã giao dịch trên cổng payOS để tìm đơn liên quan.',
     priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
   },
   PAYMENT_CREATE_FAILED: {
     label: 'Khởi tạo thanh toán thất bại',
     description: 'Giao dịch gặp lỗi khi tạo liên kết thanh toán và chưa được đóng hoặc hoàn tất.',
     actionGuidance:
-      'Kiểm tra xem khách có phát sinh chuyển khoản thủ công không; nếu không cần tạo lại qua bot.',
+      'Kiểm tra xem khách có phát sinh chuyển khoản thủ công không; nếu không cần tạo lại đơn thanh toán mới.',
     priorityClass: 'bg-rose-100 text-rose-800 border-rose-200',
   },
   DOUBLE_NOTIFICATION: {
-    label: 'Thông báo trùng lặp (Duplicate Webhook)',
-    description: 'Hệ thống nhận nhiều hơn 1 webhook cho cùng một mã giao dịch thanh toán payOS.',
+    label: 'Thông báo thanh toán trùng lặp',
+    description: 'Hệ thống nhận nhiều hơn 1 thông báo cho cùng một mã giao dịch thanh toán payOS.',
     actionGuidance:
-      'Hệ thống đã kích hoạt cơ chế chống trùng lặp (Idempotency), không thực hiện mua lại để tránh trừ tiền kép.',
+      'Hệ thống đã tự động chặn xử lý trùng lặp, không mua lại đơn để tránh trừ tiền hai lần.',
     priorityClass: 'bg-blue-100 text-blue-800 border-blue-200',
   },
   UNRESOLVED_STATUS: {
-    label: 'Trạng thái bất định (Timeout/Network)',
-    description: 'Mất kết nối hoặc phản hồi timeout khi kiểm tra trạng thái với máy chủ payOS.',
+    label: 'Chưa rõ trạng thái (lỗi kết nối)',
+    description: 'Mất kết nối hoặc quá thời gian chờ khi kiểm tra trạng thái với cổng thanh toán payOS.',
     actionGuidance:
       'Tuyệt đối không gửi lại lệnh mua sang nhà cung cấp khi chưa xác định trạng thái thanh toán.',
     priorityClass: 'bg-amber-100 text-amber-800 border-amber-200',
@@ -674,22 +674,22 @@ export const PURCHASE_STATE_META: Record<PurchaseUiState, StatusMeta> = {
   QUEUED: {
     label: 'Chờ mua',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    description: 'Đã nhận thanh toán kiểm thử hợp lệ, đang xếp hàng chờ xử lý',
+    description: 'Đã nhận thanh toán hợp lệ, đang chờ xử lý',
   },
   PURCHASING: {
     label: 'Đang mua',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    description: 'Hệ thống đang xử lý tác vụ mua hàng từ nhà cung cấp',
+    description: 'Hệ thống đang xử lý mua hàng từ nhà cung cấp',
   },
   CONFIRMED: {
     label: 'Đã mua',
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    description: 'Nhà cung cấp đã xác nhận trừ tiền và xuất key bản quyền thành công',
+    description: 'Nhà cung cấp đã xác nhận trừ tiền và cấp sản phẩm thành công',
   },
   RECONCILING: {
     label: 'Cần đối soát',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    description: 'Timeout mạng hoặc phản hồi chưa rõ từ nhà cung cấp (hoặc đơn hàng đang chờ xử lý thủ công). Không tự ý mua lại!',
+    description: 'Quá thời gian kết nối hoặc phản hồi chưa rõ từ nhà cung cấp (hoặc đơn hàng đang chờ xử lý thủ công). Không tự ý mua lại!',
     isAttention: true,
   },
   PURCHASE_FAILED: {
@@ -709,17 +709,17 @@ export const DELIVERY_STATE_META: Record<DeliveryUiState, StatusMeta> = {
   NOT_STARTED: {
     label: 'Chưa giao',
     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    description: 'Chưa kích hoạt luồng bàn giao key cho khách',
+    description: 'Chưa bắt đầu quy trình giao sản phẩm cho khách',
   },
   READY: {
     label: 'Sẵn sàng giao',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    description: 'Key đã mã hóa xong, đang xếp hàng bàn giao cho khách',
+    description: 'Sản phẩm đã chuẩn bị xong, đang chờ giao cho khách',
   },
   DELIVERING: {
     label: 'Đang giao',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    description: 'Hệ thống đang thực hiện lệnh giao sản phẩm cho khách hàng',
+    description: 'Hệ thống đang giao sản phẩm cho khách hàng',
   },
   DELIVERED: {
     label: 'Đã giao',
@@ -729,13 +729,13 @@ export const DELIVERY_STATE_META: Record<DeliveryUiState, StatusMeta> = {
   DELIVERY_FAILED: {
     label: 'Gửi thất bại',
     badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
-    description: 'Giao sản phẩm không thành công. Chỉ thử lại việc giao hàng (retry)!',
+    description: 'Giao sản phẩm không thành công. Chỉ thử giao lại hàng!',
     isAttention: true,
   },
   DELIVERY_UNCERTAIN: {
-    label: 'Gửi bất định',
+    label: 'Chưa rõ kết quả gửi',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    description: 'Mất kết nối hoặc phản hồi timeout. Chưa rõ khách đã nhận key chưa, nguy cơ gửi trùng!',
+    description: 'Mất kết nối hoặc quá thời gian chờ. Chưa rõ khách đã nhận sản phẩm chưa, cần kiểm tra để tránh gửi trùng!',
     isAttention: true,
   },
 };
@@ -804,12 +804,12 @@ export const ORDER_PURCHASE_STAGE_META: Record<string, StatusMeta> = {
   QUEUED: {
     ...PURCHASE_STATE_META.QUEUED,
     label: 'Chờ mua nguồn',
-    description: 'Đã thanh toán, đang xếp hàng chờ worker gọi kho nhà cung cấp.',
+    description: 'Đã thanh toán, đang chờ hệ thống gọi kho nhà cung cấp.',
   },
   PURCHASING: {
     ...PURCHASE_STATE_META.PURCHASING,
     label: 'Đang mua nguồn',
-    description: 'Worker đang gọi đối tác cung ứng để xuất mã sản phẩm.',
+    description: 'Hệ thống đang kết nối nhà cung cấp để lấy sản phẩm.',
   },
   RECONCILING: {
     ...PURCHASE_STATE_META.RECONCILING,

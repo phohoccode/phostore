@@ -292,7 +292,7 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'CUSTOMER_PERMISSION_DENIED':
       return 'Bạn không có quyền thực hiện thao tác thanh toán này.';
     case 'CUSTOMER_AUTH_UNAVAILABLE':
-      return 'Dịch vụ xác thực đang bận. Vui lòng thử lại sau giây lát.';
+      return 'Hệ thống đăng nhập đang bận. Vui lòng thử lại sau giây lát.';
     case 'INVALID_CART':
     case 'invalid_checkout_request':
       return 'Dữ liệu giỏ hàng không hợp lệ. Vui lòng kiểm tra lại.';
@@ -313,7 +313,7 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'AMOUNT_OUT_OF_RANGE':
       return 'Số tiền giao dịch vượt quá giới hạn thanh toán cho phép.';
     case 'MULTI_ITEM_CHECKOUT_UNSUPPORTED':
-      return 'Hệ thống hiện tại xử lý thanh toán từng sản phẩm cho mỗi đơn hàng để đảm bảo cấp phát tài nguyên tự động.';
+      return 'Hiện tại mỗi đơn hàng chỉ thanh toán được 1 sản phẩm để hệ thống giao hàng tự động chính xác hơn.';
     case 'CANBOSO_PURCHASE_INPUT_UI_REQUIRED':
       return 'Sản phẩm yêu cầu nhập thông tin kích hoạt (email nhận hàng, thời hạn hoặc danh sách tài khoản). Vui lòng điền đủ thông tin trước khi thanh toán.';
     case 'CANBOSO_PURCHASE_DISABLED':
@@ -323,7 +323,7 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'CANBOSO_NOT_CONFIGURED':
       return 'Sản phẩm tạm thời chưa thể đặt mua. Bạn vui lòng liên hệ hỗ trợ để được hướng dẫn.';
     case 'CANBOSO_VARIANT_PRICE_UNVERIFIED':
-      return 'Gói sản phẩm này đang được cập nhật giá. Bạn vui lòng liên hệ hỗ trợ để được hỗ trợ nhanh.';
+      return 'Sản phẩm này đang được cập nhật giá. Vui lòng thử lại sau hoặc nhắn cho bộ phận hỗ trợ.';
     case 'DISCOUNT_INVALID':
       return 'Mã giảm giá không hợp lệ hoặc không tồn tại.';
     case 'DISCOUNT_UNAVAILABLE':
@@ -356,9 +356,9 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
     case 'WEBSITE_CHECKOUT_UNAVAILABLE':
       return 'Cổng thanh toán trực tuyến đang bảo trì. Bạn có thể liên hệ Telegram để đặt mua.';
     case 'SUPPLIER_BALANCE_INSUFFICIENT':
-      return 'Hệ thống hiện chưa thể xử lý đơn hàng này. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.';
+      return 'Sản phẩm này tạm thời chưa thể thanh toán tự động. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.';
     case 'SUPPLIER_BALANCE_UNAVAILABLE':
-      return 'Chưa thể kiểm tra khả năng cung cấp. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.';
+      return 'Chưa thể kiểm tra tình trạng đặt hàng lúc này. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.';
     case 'INSUFFICIENT_BALANCE':
       return 'Số dư tài khoản không đủ để thanh toán đơn hàng.';
     case 'WALLET_DISABLED':
@@ -368,7 +368,7 @@ export function getCheckoutErrorMessage(code: string, status?: number): string {
       if (status === 404) return 'Dữ liệu yêu cầu không tồn tại.';
       if (status === 422) return 'Yêu cầu không thể xử lý. Vui lòng kiểm tra lại giỏ hàng.';
       if (status && status >= 500)
-        return 'Máy chủ thanh toán đang gặp sự cố. Vui lòng thử lại sau.';
+        return 'Hệ thống thanh toán đang bận. Vui lòng thử lại sau giây lát.';
       return 'Đã có lỗi xảy ra trong quá trình thanh toán.';
   }
 }

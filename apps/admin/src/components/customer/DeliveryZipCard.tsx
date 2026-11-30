@@ -64,7 +64,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
               Đơn hàng cần kiểm tra hỗ trợ
             </h3>
             <p className="text-xs text-rose-800 leading-relaxed">
-              Hệ thống đang ghi nhận trạng thái đặc biệt cho đơn hàng này. Bạn không cần mua lại, đội ngũ chăm sóc khách hàng sẽ xử lý ngay qua Telegram.
+              Đơn hàng này đang cần nhân viên kiểm tra thủ công. Bạn không cần đặt lại đơn, hãy nhắn cho bộ phận hỗ trợ qua Telegram để nhận hàng nhanh nhất.
             </p>
           </div>
         </div>
@@ -124,7 +124,7 @@ export function DeliveryZipCard({ order, csrfToken, onRefreshSession }: Delivery
               {fileLabel}
             </p>
             <p className="text-[11px] text-slate-500 truncate">
-              Tệp gốc hoặc gói ZIP chứa sản phẩm
+              Tệp sản phẩm hoặc gói tệp .ZIP
             </p>
           </div>
         </div>

@@ -54,8 +54,8 @@ export default function TermsPage() {
           </h2>
           <ul className="list-disc pl-5 space-y-2">
             <li>
-              <strong>Cơ chế định danh:</strong> Khách hàng có thể sử dụng website bằng cách đăng nhập
-              qua tài khoản Google OAuth, Email/Mật khẩu hoặc liên kết tài khoản qua Telegram Bot
+              <strong>Đăng nhập tài khoản:</strong> Khách hàng có thể sử dụng website bằng cách đăng nhập
+              bằng tài khoản Google, Email/Mật khẩu hoặc liên kết tài khoản qua Telegram Bot
               chính thức.
             </li>
             <li>
@@ -116,8 +116,8 @@ export default function TermsPage() {
             </li>
             <li>
               <strong>Xác nhận thanh toán:</strong> Khi khách hàng hoàn tất chuyển khoản đúng số tiền
-              và nội dung, payOS gửi webhook đối soát tự động theo thời gian thực tới máy chủ
-              PhoStore.
+              và nội dung, cổng payOS sẽ tự động gửi xác nhận giao dịch thành công về hệ thống PhoStore
+              ngay lập tức.
             </li>
             <li>
               <strong>Bàn giao sản phẩm số:</strong> Ngay khi xác nhận giao dịch thành công, hệ thống
@@ -177,7 +177,7 @@ export default function TermsPage() {
               được thông báo trước.
             </li>
             <li>
-              Nhà cung cấp nền tảng gốc quốc tế thay đổi đột ngột chính sách API hoặc điều khoản dịch
+              Nhà cung cấp nền tảng gốc quốc tế thay đổi đột ngột chính sách sử dụng hoặc điều khoản dịch
               vụ toàn cầu ngoài tầm kiểm soát hợp lý của PhoStore.
             </li>
           </ul>

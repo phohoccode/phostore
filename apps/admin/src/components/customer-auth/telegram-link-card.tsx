@@ -198,8 +198,8 @@ export function TelegramLinkCard() {
           <div className="mb-4 flex items-start gap-2.5 rounded-none border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
             <p className="leading-relaxed">
-              Bạn đã đăng nhập bằng Telegram Web (OIDC). Để đồng bộ đơn hàng và nhận thông báo từ Bot,
-              cần xác nhận liên kết Bot Telegram thêm một lần.
+              Bạn đã đăng nhập bằng Telegram trên web. Hãy liên kết thêm Telegram Bot ở dưới để đồng
+              bộ đơn hàng và nhận thông báo tự động.
             </p>
           </div>
         )}
@@ -288,7 +288,7 @@ export function TelegramLinkCard() {
         ) : (
           <div className="space-y-4">
             <p className="text-xs text-slate-600 leading-relaxed">
-              Nhấn nút bên dưới để tạo yêu cầu liên kết. Hệ thống sẽ cấp một phiên xác thực một lần để bạn mở Telegram và xác nhận quyền sở hữu tài khoản.
+              Nhấn nút bên dưới để tạo mã liên kết, sau đó mở Telegram Bot và bấm Bắt đầu (Start) để xác nhận sở hữu tài khoản.
             </p>
 
             <button
@@ -308,44 +308,43 @@ export function TelegramLinkCard() {
         )}
       </div>
 
-      {/* 2. Telegram OIDC Status Section - Flat */}
+      {/* 2. Telegram Web Status Section - Flat */}
       <div className="border-t border-slate-200/80 pt-6 space-y-4">
         <div className="border-b border-slate-200/80 pb-3">
-          <h2 className="text-sm font-bold text-slate-900">Liên kết trực tiếp qua Telegram Web (OIDC)</h2>
+          <h2 className="text-sm font-bold text-slate-900">Liên kết qua Telegram trên web</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Phương thức đăng nhập trực tiếp qua trình duyệt bằng giao thức OIDC.
+            Đăng nhập nhanh bằng tài khoản Telegram trực tiếp trên trình duyệt.
           </p>
         </div>
 
         <div className="text-xs text-slate-600 space-y-3">
           <p className="leading-relaxed">
-            Telegram Web (OIDC) và Telegram Bot là hai định danh được xác minh riêng. OIDC dùng cho đăng nhập trình duyệt;
-            Bot dùng để đồng bộ đơn hàng và nhận thông báo.
+            Đăng nhập Telegram trên web và liên kết Telegram Bot là hai bước riêng biệt: đăng nhập web dùng để vào tài khoản trên trình duyệt, còn Bot dùng để đồng bộ đơn hàng và nhận thông báo.
           </p>
 
           {telegramOidcLinked && (
             <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-800">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              <p>Đã đăng nhập bằng Telegram Web (OIDC).</p>
+              <p>Đã đăng nhập bằng Telegram trên web.</p>
             </div>
           )}
 
           {oidcStatus === 'unavailable' && (
             <div className="flex items-start gap-2 rounded-none border border-amber-200 bg-amber-50 p-2.5 text-amber-800">
               <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-              <p>Đăng nhập Telegram OIDC hiện chưa khả dụng. Vui lòng sử dụng phương thức liên kết qua Bot Telegram ở trên.</p>
+              <p>Đăng nhập Telegram trên web hiện chưa khả dụng. Vui lòng sử dụng liên kết qua Telegram Bot ở trên.</p>
             </div>
           )}
 
           {oidcStatus === 'available' && oidcUrl && (
             <div className="flex items-start gap-2 rounded-none border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-800">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
-              <p>Cổng OIDC đã sẵn sàng. Bạn có thể nhấn để hoàn tất liên kết.</p>
+              <p>Đã sẵn sàng kết nối Telegram trên web. Bạn có thể bấm để hoàn tất.</p>
               <a
                 href={oidcUrl}
                 className="control-compact ml-auto whitespace-nowrap inline-flex items-center gap-1 bg-brand-500 px-2 text-white text-[11px] font-semibold"
               >
-                <span>Mở OIDC</span>
+                <span>Kết nối ngay</span>
                 <ExternalLink className="h-3 w-3" />
               </a>
             </div>
@@ -359,7 +358,7 @@ export function TelegramLinkCard() {
               className="control inline-flex items-center gap-1.5 border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               {isCheckingOidc ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
-              <span>Kiểm tra trạng thái OIDC</span>
+              <span>Kiểm tra kết nối Telegram web</span>
             </button>
           )}
         </div>

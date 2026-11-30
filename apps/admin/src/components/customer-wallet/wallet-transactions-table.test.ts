@@ -142,9 +142,9 @@ test('WalletTransactionsTable renders both desktop 4-column table and mobile res
   assert.ok(jsonStr.includes('Nạp tiền vào ví'));
   assert.ok(jsonStr.includes('Thanh toán đơn hàng'));
   assert.ok(jsonStr.includes('Hoàn tiền đơn hàng'));
-  assert.ok(jsonStr.includes('WALLET_TOPUP') && jsonStr.includes('topup-12'));
-  assert.ok(jsonStr.includes('ORDER') && jsonStr.includes('order-87'));
-  assert.ok(jsonStr.includes('WALLET_REFUND') && jsonStr.includes('refund-1'));
+  assert.ok(jsonStr.includes('Mã nạp tiền') && jsonStr.includes('topup-12'));
+  assert.ok(jsonStr.includes('Mã đơn hàng') && jsonStr.includes('order-87'));
+  assert.ok(jsonStr.includes('Mã hoàn tiền') && jsonStr.includes('refund-1'));
 
   // 4. Verify amount numbers
   assert.ok(jsonStr.includes('50.000'));

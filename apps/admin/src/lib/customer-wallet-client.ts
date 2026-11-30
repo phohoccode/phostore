@@ -163,7 +163,7 @@ export function getTopupStatusMeta(status: WalletTopupStatus): {
       };
     default:
       return {
-        label: status,
+        label: 'Đang cập nhật',
         tone: 'slate',
         description: '',
       };

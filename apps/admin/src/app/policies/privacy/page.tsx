@@ -86,8 +86,8 @@ export default function PrivacyPolicyPage() {
           </p>
           <ul className="list-disc pl-5 space-y-2 text-slate-600">
             <li>
-              <strong>Dữ liệu định danh tài khoản:</strong> Địa chỉ Email, Tên hiển thị (nếu đăng nhập
-              qua Google OAuth hoặc Email), Mã người dùng Supabase Auth.
+              <strong>Dữ liệu tài khoản:</strong> Địa chỉ Email, Tên hiển thị (nếu đăng nhập
+              bằng Google hoặc Email), mã tài khoản người dùng trên hệ thống.
             </li>
             <li>
               <strong>Dữ liệu liên kết tùy chọn:</strong> Telegram User ID và Username (chỉ khi khách
@@ -138,8 +138,8 @@ export default function PrivacyPolicyPage() {
               sinh mã VietQR và gửi tín hiệu xác nhận thanh toán tự động.
             </li>
             <li>
-              <strong>Dịch vụ xác thực Supabase Auth:</strong> Quản lý danh tính người dùng và mã hóa
-              mật khẩu theo tiêu chuẩn công nghiệp an toàn.
+              <strong>Hệ thống quản lý đăng nhập & bảo mật tài khoản:</strong> Lưu trữ thông tin
+              đăng nhập và mã hóa mật khẩu an toàn theo tiêu chuẩn bảo mật.
             </li>
             <li>
               <strong>Cơ quan nhà nước có thẩm quyền:</strong> Khi có yêu cầu bằng văn bản chính thức
@@ -183,9 +183,9 @@ export default function PrivacyPolicyPage() {
             Hệ thống PhoStore áp dụng các tiêu chuẩn an toàn kỹ thuật hàng đầu:
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
-            <li>Mã hóa toàn bộ lưu lượng truyền tải trên môi trường mạng qua giao thức HTTPS/TLS.</li>
-            <li>Mã hóa khóa phiên người dùng (AES-256 GCM) và token chống giả mạo Double-Submit CSRF.</li>
-            <li>Kiểm soát quyền truy cập hệ thống theo nguyên tắc đặc quyền tối thiểu (Least Privilege).</li>
+            <li>Mã hóa toàn bộ dữ liệu truyền tải trên mạng qua chuẩn kết nối bảo mật HTTPS.</li>
+            <li>Mã hóa phiên đăng nhập và bảo vệ tài khoản trước các yêu cầu giả mạo trái phép.</li>
+            <li>Phân quyền truy cập nội bộ chặt chẽ theo đúng trách nhiệm xử lý đơn hàng.</li>
           </ul>
         </section>
 

@@ -76,9 +76,9 @@ export function createSupplierWalletViewModel(input: SupplierWalletInput): Suppl
   const isRateLimited = input.configured && input.errorKind === 'rate';
   const missing = input.errorKind === 'missing';
   const errorMessage = !input.configured
-    ? `Chưa cấu hình API Key ${input.supplierName} trên máy chủ.`
+    ? `Chưa cấu hình kết nối ${input.supplierName} trên máy chủ.`
     : isAuthError
-      ? 'Lỗi xác thực API Key đối tác trên máy chủ.'
+      ? 'Lỗi xác thực khóa kết nối đối tác trên máy chủ.'
       : isRateLimited
         ? 'Đối tác đang giới hạn tần suất. Hãy chờ rồi kiểm tra lại.'
         : input.errorNote ||

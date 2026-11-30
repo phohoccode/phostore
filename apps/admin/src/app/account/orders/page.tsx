@@ -364,7 +364,7 @@ function CustomerOrdersContent({ scope }: { scope: string }) {
                 Danh sách đơn hàng
                 {!isLoading && (
                   <span className="ml-1 text-xs font-normal text-slate-500">
-                    ({total} đơn hàng ghi nhận)
+                    ({total} đơn hàng)
                   </span>
                 )}
               </h3>

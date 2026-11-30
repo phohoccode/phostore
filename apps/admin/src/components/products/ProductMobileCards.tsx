@@ -63,7 +63,7 @@ export function ProductMobileCards({
                 </h4>
                 {product.customTitle && (
                   <p className="text-[11px] text-brand-700 dark:text-brand-400 font-medium mt-0.5 break-all">
-                    Tên bot: {product.customTitle}
+                    Tên hiển thị: {product.customTitle}
                   </p>
                 )}
               </div>
@@ -92,7 +92,7 @@ export function ProductMobileCards({
                 </div>
               </div>
               <div className="min-w-0">
-                <span className="text-slate-400 dark:text-slate-500 text-[11px]">Giá bán Bot:</span>
+                <span className="text-slate-400 dark:text-slate-500 text-[11px]">Giá bán:</span>
                 <div className="font-bold text-brand-700 dark:text-brand-400 text-sm truncate">
                   {isUnpriced ? 'Chưa đặt giá' : formatCurrencyVnd(product.salePriceVnd)}
                 </div>

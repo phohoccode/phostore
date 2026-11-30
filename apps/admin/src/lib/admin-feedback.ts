@@ -173,7 +173,7 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
     e.code === 'OWNER_REQUIRED' ||
     e.statusCode === 403
   )
-    return 'Chỉ Chủ cửa hàng (Owner) mới có quyền thực hiện thao tác này.';
+    return 'Chỉ Chủ cửa hàng mới có quyền thực hiện thao tác này.';
   if (e.code === 'DELIVERY_RETRY_UNSAFE')
     return 'Chưa đủ điều kiện an toàn để thử giao lại cho đơn hàng này.';
   if (e.code === 'MANUAL_REVIEW_UNAVAILABLE')
@@ -201,33 +201,33 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   )
     return 'Chưa có dữ liệu danh mục mới từ nguồn hàng. Hãy kiểm tra trạng thái đồng bộ rồi thử lại.';
   if (e.code === 'CANBOSO_NOT_CONFIGURED')
-    return 'Chưa cấu hình API Key CanBoSo trên máy chủ.';
+    return 'Chưa cấu hình kết nối CanBoSo trên máy chủ.';
   if (e.code === 'CANBOSO_SNAPSHOT_NOT_AVAILABLE')
-    return 'CanBoSo chưa có snapshot số dư. Hãy thực hiện kiểm tra thủ công.';
+    return 'CanBoSo chưa có dữ liệu số dư. Hãy thực hiện kiểm tra lại.';
   if (e.code === 'CANBOSO_REFRESH_COOLDOWN' || e.code === 'CANBOSO_RATE_LIMITED')
-    return 'CanBoSo đang giới hạn tần suất. Hãy chờ cooldown rồi thử lại.';
+    return 'CanBoSo đang giới hạn lượt kiểm tra. Hãy chờ một lát rồi thử lại.';
   if (e.code === 'CANBOSO_AUTH_FAILED' || e.code === 'CANBOSO_FORBIDDEN')
-    return 'CanBoSo từ chối xác thực. Kiểm tra API Key và quyền truy cập trên máy chủ.';
+    return 'CanBoSo từ chối kết nối. Kiểm tra khóa kết nối và quyền truy cập trên máy chủ.';
   if (e.code === 'CANBOSO_SNAPSHOT_INVALID')
-    return 'Snapshot CanBoSo không đúng hợp đồng dữ liệu.';
+    return 'Dữ liệu trả về từ CanBoSo không đúng định dạng.';
   if (e.code === 'CANBOSO_PURCHASE_RUNTIME_DISABLED')
-    return 'Runtime mua CanBoSo chưa được bật trên server.';
+    return 'Chế độ mua hàng CanBoSo chưa được bật trên máy chủ.';
   if (e.code === 'CANBOSO_BALANCE_NOT_READY')
     return 'Số dư CanBoSo chưa sẵn sàng; hệ thống chưa bật bán.';
   if (e.code === 'CANBOSO_NO_ELIGIBLE_OFFERS')
-    return 'Chưa có offer CanBoSo đủ điều kiện để bật bán.';
+    return 'Chưa có gói hàng CanBoSo đủ điều kiện để bật bán.';
   if (e.code === 'SUMISTORE_PURCHASE_RUNTIME_DISABLED')
-    return 'Runtime mua SumiStore chưa được bật trên server.';
+    return 'Chế độ mua hàng PhoStore chưa được bật trên máy chủ.';
   if (e.code === 'SUMISTORE_BALANCE_NOT_READY' || e.code === 'SUMISTORE_NO_ELIGIBLE_OFFERS')
-    return 'SumiStore chưa có dữ liệu đủ điều kiện để bật bán.';
+    return 'PhoStore chưa có dữ liệu đủ điều kiện để bật bán.';
   if (e.code === 'SUPPLIER_SALES_CONTROL_UNAVAILABLE')
-    return 'Không thể kiểm tra công tắc bán nguồn hàng trên backend.';
+    return 'Không thể kiểm tra trạng thái bật/tắt nguồn hàng trên máy chủ.';
   if (e.code === 'VUAVIA_PURCHASE_RUNTIME_DISABLED')
-    return 'Chưa bật thanh toán và nhập hàng thật trên server. Hãy áp dụng cấu hình rồi thử lại.';
+    return 'Chưa bật thanh toán và nhập hàng thật trên máy chủ. Hãy áp dụng cấu hình rồi thử lại.';
   if (e.code === 'VUAVIA_APPROVAL_REQUIRED' || e.code === 'VUAVIA_INVALID_APPROVAL')
     return 'Chủ cửa hàng cần xác nhận đơn vị VND và phê duyệt mua thật trước khi bật Vuavia.';
-  if (e.code === 'VUAVIA_NOT_CONFIGURED') return 'Chưa cấu hình kết nối Vuavia trên server.';
-  if (e.code === 'VUAVIA_WORKER_NOT_READY') return 'Worker nhập hàng chưa sẵn sàng. Hãy kiểm tra dịch vụ rồi thử lại.';
+  if (e.code === 'VUAVIA_NOT_CONFIGURED') return 'Chưa cấu hình kết nối Vuavia trên máy chủ.';
+  if (e.code === 'VUAVIA_WORKER_NOT_READY') return 'Hệ thống nhập hàng tự động chưa sẵn sàng. Hãy kiểm tra dịch vụ rồi thử lại.';
   if (e.code === 'VUAVIA_BALANCE_NOT_READY') return 'Ví Vuavia cần có số dư VND nguyên lớn hơn 0 trước khi bật bán.';
   if (e.code === 'VUAVIA_NO_ELIGIBLE_OFFERS') return 'Chưa có sản phẩm Vuavia đủ điều kiện về giá, tồn kho và kiểu giao hàng.';
   if (e.code === 'VUAVIA_SNAPSHOT_NOT_READY' || e.code === 'VUAVIA_REFRESH_COOLDOWN' || e.code === 'VUAVIA_REFRESH_IN_PROGRESS')
@@ -284,7 +284,7 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'REFUND_TRANSITION_CONFLICT')
     return 'Trạng thái đơn hàng không hợp lệ cho thao tác xử lý hoàn tiền này.';
   if (e.code === 'REFUND_EVIDENCE_REQUIRED')
-    return 'Cần nhập đầy đủ mã tham chiếu giao dịch và mã băm SHA-256 chứng từ.';
+    return 'Cần nhập đầy đủ mã giao dịch và mã xác thực tệp chứng từ.';
   if (e.code === 'REFUND_MANUAL_EVIDENCE_REQUIRED')
     return 'Cần nhập đúng số tiền, phương thức, thời điểm, chứng từ, ghi chú và xác nhận đã chuyển tiền.';
   if (e.code === 'REFUND_REASON_REQUIRED')
@@ -296,9 +296,9 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'REFUND_REFERENCE_ALREADY_USED')
     return 'Mã tham chiếu này đã được dùng cho một yêu cầu khác.';
   if (e.code === 'REFUND_EVIDENCE_IMMUTABLE')
-    return 'Chứng từ đã lưu không thể thay đổi. Cần dùng đúng mã tham chiếu và mã băm của yêu cầu đang chờ xác minh.';
+    return 'Chứng từ đã lưu không thể thay đổi. Cần dùng đúng mã giao dịch và mã xác thực của yêu cầu đang chờ xác minh.';
   if (e.code === 'EVIDENCE_PAIR_REQUIRED')
-    return 'Cần nhập đủ cả cặp mã tham chiếu và mã băm SHA-256 chứng từ.';
+    return 'Cần nhập đủ cả mã giao dịch và mã xác thực tệp chứng từ.';
   if (e.code === 'REFUND_NOT_ELIGIBLE') return 'Đơn hàng không đủ điều kiện xử lý hoàn tiền.';
   if (e.code === 'REFUND_OUTCOME_UNCERTAIN')
     return 'Kết quả mua nguồn hoặc giao hàng chưa xác định, chưa thể thực hiện hoàn tiền.';
@@ -309,7 +309,7 @@ export function friendlyError(error: unknown, action: AdminActionKey = 'generic'
   if (e.code === 'REFUND_REQUEST_NOT_FOUND' || e.code === 'ORDER_NOT_FOUND')
     return 'Không tìm thấy thông tin đơn hàng hoặc yêu cầu hoàn tiền.';
   if (e.code === 'OWNER_REQUIRED' || e.code === 'ADMIN_OWNER_REQUIRED')
-    return 'Chỉ Chủ cửa hàng (Owner) mới có quyền thực hiện thao tác này.';
+    return 'Chỉ Chủ cửa hàng mới có quyền thực hiện thao tác này.';
   if (e.statusCode === 400) return 'Thông tin chưa hợp lệ. Hãy kiểm tra các trường đã nhập.';
   if (e.code === 'SYNC_FAILED')
     return 'Chưa thể đồng bộ danh mục. Kiểm tra kết nối nhà cung cấp trước khi thử lại.';
@@ -355,15 +355,15 @@ export function actionSuccess(
   if (action === 'stockCheck')
     return { title: 'Đã gửi yêu cầu kiểm tra nguồn hàng', description: context };
   if (action === 'manualReview')
-    return { title: 'Đã chuyển đơn hàng sang hàng đợi đối soát', description: context };
+    return { title: 'Đã chuyển đơn hàng sang danh sách đối soát', description: context };
   if (action === 'retryDelivery')
-    return { title: 'Đã xếp hàng thử giao lại cho khách', description: context };
+    return { title: 'Đã đưa vào danh sách thử giao lại cho khách', description: context };
   if (action === 'resolutionReview')
     return { title: 'Đã tiếp nhận xem xét yêu cầu hoàn tiền', description: context };
   if (action === 'resolutionReconcile')
     return {
       title: 'Đã ghi nhận kết quả đối soát nguồn',
-      description: 'Đã xếp hàng thông báo cập nhật trạng thái cho khách qua Telegram.',
+      description: 'Đã lên lịch gửi thông báo cập nhật trạng thái cho khách qua Telegram.',
     };
   if (action === 'resolutionPendingConfirmation')
     return {

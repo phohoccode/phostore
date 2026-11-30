@@ -86,12 +86,12 @@ export function VuaviaSalesApprovalDialog({
               maxLength={500}
               disabled={busy}
               rows={3}
-              placeholder="Mã ticket hoặc thông tin đối chiếu, ngày xác nhận…"
+              placeholder="Mã yêu cầu hỗ trợ, thông tin đối chiếu, ngày xác nhận…"
               aria-describedby="vuavia-reference-help"
               className="form-textarea w-full border border-slate-300 bg-transparent px-2 dark:border-slate-700"
             />
             <p id="vuavia-reference-help" className="text-xs text-slate-500 dark:text-slate-400">
-              10–500 ký tự. Không nhập API key, mật khẩu hoặc dữ liệu tài khoản khách.
+              10–500 ký tự. Không nhập mã kết nối (API key), mật khẩu hoặc dữ liệu tài khoản khách.
             </p>
           </div>
           {error && (

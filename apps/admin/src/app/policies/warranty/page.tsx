@@ -70,7 +70,7 @@ export default function WarrantyPolicyPage() {
           <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
             <li>Tài khoản bị lỗi xác thực, lỗi đăng nhập ban đầu không do khách hàng đổi thông tin.</li>
             <li>Mã kích hoạt phần mềm báo lỗi không hợp lệ hoặc đã qua sử dụng trước khi bàn giao.</li>
-            <li>Gói tài nguyên tải về bị lỗi tệp tin hỏng (corrupted ZIP) mà không thể giải nén.</li>
+            <li>Tệp .ZIP tải về bị lỗi, không thể giải nén được.</li>
             <li>Mất quyền truy cập các tính năng thuộc gói bản quyền trong thời hạn bảo hành cam kết.</li>
           </ul>
         </section>

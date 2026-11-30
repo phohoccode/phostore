@@ -47,11 +47,11 @@ export function SupplierBalanceNotice({
 
   const title = isInsufficient
     ? 'Sản phẩm tạm thời chưa thể thanh toán'
-    : 'Chưa thể kiểm tra khả năng cung cấp';
+    : 'Tạm thời chưa đặt mua được sản phẩm';
 
   const defaultDescription = isInsufficient
-    ? 'Hệ thống hiện chưa thể xử lý đơn hàng này. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.'
-    : 'Chưa thể kiểm tra khả năng cung cấp. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.';
+    ? 'Sản phẩm này tạm thời chưa thể thanh toán tự động. Vui lòng liên hệ hỗ trợ để được kiểm tra và hướng dẫn.'
+    : 'Chưa thể kiểm tra tình trạng đặt hàng lúc này. Vui lòng thử lại sau hoặc liên hệ hỗ trợ.';
 
   const description = message || defaultDescription;
 

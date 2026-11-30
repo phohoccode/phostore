@@ -72,7 +72,7 @@ export function useDiscountCatalogPicker(options: {
       } catch (loadError: unknown) {
         if (!active || controller.signal.aborted) return;
         setError(
-          loadError instanceof Error ? loadError.message : 'Không thể tải danh sách catalog.',
+          loadError instanceof Error ? loadError.message : 'Không thể tải danh sách sản phẩm / danh mục.',
         );
       } finally {
         if (active) setIsLoading(false);

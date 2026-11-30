@@ -64,7 +64,7 @@ export default function PaymentPolicyPage() {
               nguyên số cần mua trên website và bấm vào giỏ hàng hoặc nút &ldquo;Mua ngay&rdquo;.
             </li>
             <li>
-              <strong>Bước 2 - Tạo mã thanh toán:</strong> Tại trang Xác nhận đơn hàng (/checkout),
+              <strong>Bước 2 - Tạo mã thanh toán:</strong> Tại trang Xác nhận đơn hàng,
               khách hàng kiểm tra tóm tắt chi phí và nhấn &ldquo;Tạo mã thanh toán VietQR&rdquo;.
             </li>
             <li>

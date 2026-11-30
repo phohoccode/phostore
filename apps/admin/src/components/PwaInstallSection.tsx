@@ -52,10 +52,10 @@ export function PwaInstallSection() {
         <div className="p-4 sm:p-5 bg-brand-50/60 dark:bg-brand-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-0.5">
             <h3 className="text-xs font-semibold text-brand-900 dark:text-brand-200">
-              Có phiên bản mới của SumiStore Admin
+              Có phiên bản mới của PhoStore Quản trị
             </h3>
             <p className="text-xs text-brand-700 dark:text-brand-300">
-              Tải lại để áp dụng bản cập nhật giao diện và tài nguyên tĩnh mới nhất.
+              Tải lại để cập nhật giao diện và tính năng mới nhất.
             </p>
           </div>
           <button
@@ -78,10 +78,10 @@ export function PwaInstallSection() {
               </div>
               <div className="space-y-0.5">
                 <h2 id="pwa-install-heading" className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                  Cài đặt Ứng dụng Web (PWA)
+                  Cài đặt ứng dụng trên thiết bị
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Mở SumiStore Admin trực tiếp từ màn hình chính trên điện thoại hoặc máy tính như ứng dụng độc lập.
+                  Mở PhoStore Quản trị trực tiếp từ màn hình chính trên điện thoại hoặc máy tính như ứng dụng độc lập.
                 </p>
               </div>
             </div>
@@ -172,7 +172,7 @@ export function PwaInstallSection() {
               <p>
                 Trên Chrome/Edge máy tính: nhấn biểu tượng <strong className="text-slate-800 dark:text-slate-200">Cài đặt</strong> trên thanh địa chỉ hoặc mở menu trình duyệt{' '}
                 <ChevronRight className="w-3 h-3 text-slate-400 inline shrink-0" />{' '}
-                <strong className="text-slate-800 dark:text-slate-200">Cài đặt SumiStore Admin</strong> (nếu đã cài sẵn, bạn có thể mở trực tiếp từ ứng dụng trên máy).
+                <strong className="text-slate-800 dark:text-slate-200">Cài đặt PhoStore Quản trị</strong> (nếu đã cài sẵn, bạn có thể mở trực tiếp từ ứng dụng trên máy).
               </p>
             </div>
           )}
@@ -181,7 +181,7 @@ export function PwaInstallSection() {
             <div className="rounded-none bg-slate-50/80 dark:bg-slate-800/40 border-l-2 border-slate-300 dark:border-slate-600 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               <Info className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
               <p>
-                Trình duyệt hiện tại không hỗ trợ cài đặt Web App. Vui lòng sử dụng Chrome, Edge (Android/Windows/macOS) hoặc Safari (iPhone/iPad).
+                Trình duyệt hiện tại không hỗ trợ cài đặt ứng dụng nhanh. Vui lòng sử dụng Chrome, Edge (Android/Windows/macOS) hoặc Safari (iPhone/iPad).
               </p>
             </div>
           )}

@@ -235,7 +235,7 @@ export default function AnnouncementsPage() {
             </h3>
             <p className="text-xs text-rose-600 dark:text-rose-400 max-w-md mx-auto">
               {error === 'ANNOUNCEMENTS_UNAVAILABLE'
-                ? 'Máy chủ thông báo tạm thời không khả dụng. Vui lòng thử lại sau.'
+                ? 'Không thể tải danh sách thông báo lúc này. Vui lòng thử lại sau giây lát.'
                 : error}
             </p>
             <button

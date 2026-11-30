@@ -436,12 +436,12 @@ function OrderResolutionSession({
                   )}
                   {resolution?.revision != null && (
                     <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
-                      • Phiên bản #{resolution.revision}
+                      • Lần cập nhật #{resolution.revision}
                     </span>
                   )}
                   {resolution?.lastUpdatedAt && (
                     <span className="text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
-                      • {formatShortDateTimeVi(resolution.lastUpdatedAt)} (ICT)
+                      • {formatShortDateTimeVi(resolution.lastUpdatedAt)} (Giờ Việt Nam)
                     </span>
                   )}
                 </div>
@@ -584,11 +584,11 @@ function OrderResolutionSession({
                     <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
                     <div className="space-y-1 leading-relaxed">
                       <p className="font-semibold text-blue-900 dark:text-blue-300">
-                        Đang chờ xác minh độc lập từ ngân hàng
+                        Chờ xác nhận đã hoàn tiền
                       </p>
                       <p className="text-[11px] text-blue-900/90 dark:text-blue-400">
-                        Chứng từ chuyển khoản đã được lưu. Hệ thống chưa cấu hình kênh xác minh hoàn
-                        tiền tự động nên chưa chốt sang trạng thái <strong>Đã hoàn</strong>.
+                        Thông tin chuyển khoản đã được lưu. Do chưa bật đối soát ngân hàng tự động nên
+                        đơn đang chờ xác nhận hoàn tất sang <strong>Đã hoàn</strong>.
                       </p>
                     </div>
                   </div>
@@ -611,7 +611,7 @@ function OrderResolutionSession({
                     </div>
                     <div>
                       <span className="text-slate-400 dark:text-slate-500 text-[11px]">
-                        Thực thu đã xác minh:
+                        Số tiền khách đã trả:
                       </span>
                       <p
                         className={`font-bold text-sm mt-0.5 tabular-nums ${

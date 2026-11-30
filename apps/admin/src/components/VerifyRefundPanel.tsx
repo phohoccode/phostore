@@ -26,12 +26,12 @@ export function VerifyRefundPanel(props: VerifyRefundPanelProps) {
         <div className="p-4 rounded-none bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 space-y-2 text-xs">
           <div className="flex items-center gap-1.5 font-bold text-emerald-900 dark:text-emerald-300">
             <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>Xác minh hoàn tiền qua kênh tin cậy</span>
+            <span>Xác nhận hoàn tất hoàn tiền</span>
           </div>
           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">
-            Hệ thống sẽ đối chiếu số tiền ({formatCurrencyVnd(verifiedCapturedAmount)}), mã tham
-            chiếu và mã băm chứng từ với kênh xác minh ngân hàng độc lập. Chỉ khi xác minh hợp lệ
-            mới chuyển sang trạng thái <strong>Đã hoàn</strong>.
+            Hệ thống sẽ kiểm tra lại số tiền ({formatCurrencyVnd(verifiedCapturedAmount)}), mã giao
+            dịch và chứng từ chuyển khoản với ngân hàng. Chỉ khi xác minh hợp lệ mới chuyển sang
+            trạng thái <strong>Đã hoàn</strong>.
           </p>
         </div>
 

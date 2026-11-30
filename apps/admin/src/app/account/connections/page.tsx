@@ -27,15 +27,15 @@ const PROVIDER_NAMES: Record<string, { title: string; desc: string }> = {
   },
   GOOGLE: {
     title: 'Tài khoản Google',
-    desc: 'Đăng nhập nhanh một chạm sử dụng Google OAuth.',
+    desc: 'Đăng nhập nhanh bằng tài khoản Google của bạn.',
   },
   TELEGRAM_OIDC: {
-    title: 'Telegram OIDC',
-    desc: 'Xác thực đăng nhập web thông qua cổng Telegram OIDC.',
+    title: 'Telegram trên web',
+    desc: 'Đăng nhập nhanh bằng tài khoản Telegram trực tiếp trên trình duyệt.',
   },
   TELEGRAM_BOT: {
     title: 'Telegram Bot PhoStore',
-    desc: 'Đồng bộ hóa đơn hàng trực tiếp với bot quản trị Telegram.',
+    desc: 'Đồng bộ đơn hàng và nhận thông báo trực tiếp qua bot Telegram.',
   },
 };
 
@@ -76,10 +76,10 @@ export default function AccountConnectionsPage() {
           <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
             <div>
               <h3 className="text-sm font-bold text-slate-900">
-                Phương thức định danh & Xác thực
+                Các phương thức đăng nhập
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Các cổng đăng nhập đã được liên kết với mã khách hàng của bạn.
+                Các tài khoản bạn đã liên kết để đăng nhập và đồng bộ đơn hàng.
               </p>
             </div>
             <button
@@ -131,8 +131,8 @@ export default function AccountConnectionsPage() {
               <div className="divide-y divide-slate-200/80">
                 {connections?.items.map((item) => {
                   const meta = PROVIDER_NAMES[item.provider] || {
-                    title: item.provider,
-                    desc: 'Phương thức xác thực hệ thống.',
+                    title: 'Phương thức khác',
+                    desc: 'Phương thức đăng nhập liên kết với tài khoản.',
                   };
 
                   return (
@@ -162,7 +162,7 @@ export default function AccountConnectionsPage() {
                             Hoạt động bình thường
                           </span>
                         ) : (
-                          <span className="text-xs text-slate-400">Không khả dụng</span>
+                          <span className="text-xs text-slate-400">Chưa liên kết</span>
                         )}
                       </div>
                     </div>

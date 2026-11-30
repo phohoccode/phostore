@@ -50,7 +50,7 @@ export default function AdminLoginPage() {
         <div className="mx-auto flex w-full max-w-[26rem] flex-1 flex-col justify-center pt-10 lg:pt-0">
           <header className="mb-8">
             <p className="text-xs font-semibold tracking-[0.16em] text-brand-700 dark:text-brand-300">
-              PHOSTORE ADMIN CONSOLE
+              CỔNG QUẢN TRỊ PHOSTORE
             </p>
             <h1 className="mt-3 text-[28px] font-semibold leading-tight tracking-tight text-slate-900 dark:text-slate-100 sm:text-[32px]">
               Chào mừng trở lại

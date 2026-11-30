@@ -57,7 +57,7 @@ export default function RefundPolicyPage() {
               <strong>Sản phẩm sai khác hoàn toàn so với mô tả:</strong> Gói sản phẩm số bàn giao không đúng với thông số, phiên bản hoặc tính năng công bố trên trang chi tiết sản phẩm tại website PhoStore.
             </li>
             <li>
-              <strong>Lỗi xác thực ngay từ thời điểm bàn giao:</strong> Tài khoản hoặc mã kích hoạt bị lỗi (ví dụ: lỗi xác thực mã 401, key không hợp lệ) ngay trong thời gian kiểm tra ban đầu và bộ phận kỹ thuật viên PhoStore không thể khắc phục hoặc cung cấp mã thay thế trong vòng 24 giờ kể từ khi tiếp nhận phản ánh.
+              <strong>Lỗi xác thực ngay từ thời điểm bàn giao:</strong> Tài khoản hoặc mã kích hoạt bị lỗi (ví dụ: không đăng nhập được, mã kích hoạt không hợp lệ) ngay trong thời gian kiểm tra ban đầu và bộ phận hỗ trợ PhoStore không thể khắc phục hoặc cung cấp mã thay thế trong vòng 24 giờ kể từ khi tiếp nhận phản ánh.
             </li>
           </ul>
         </section>

@@ -144,8 +144,7 @@ export default function CustomerOrderOpenPage() {
                 Xác nhận mở đơn hàng
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
-                Bấm vào nút bên dưới để mở giao diện chi tiết đơn hàng và tải tệp sản phẩm trên
-                trình duyệt của bạn.
+                Bấm nút bên dưới để xem chi tiết đơn hàng và tải sản phẩm về máy.
               </p>
             </div>
 

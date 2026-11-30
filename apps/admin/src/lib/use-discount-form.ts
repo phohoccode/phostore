@@ -103,7 +103,7 @@ export function useDiscountForm(options: {
     if (!normalizedCode) nextErrors.code = 'Vui lòng nhập mã giảm giá.';
     else if (!/^[A-Z0-9][A-Z0-9_-]{2,31}$/.test(normalizedCode))
       nextErrors.code =
-        'Mã phải từ 3 đến 32 ký tự, bắt đầu bằng chữ cái hoặc số, chỉ gồm ký tự ASCII (A-Z, 0-9, _, -).';
+        'Mã phải từ 3 đến 32 ký tự, bắt đầu bằng chữ cái hoặc số, chỉ gồm chữ không dấu (A-Z), số (0-9), dấu _ hoặc -.';
     if (discountType === 'PERCENT') {
       if (!Number.isInteger(discountValue) || discountValue <= 0 || discountValue > 100)
         nextErrors.discountValue = 'Tỷ lệ giảm phần trăm phải là số nguyên từ 1 đến 100%.';

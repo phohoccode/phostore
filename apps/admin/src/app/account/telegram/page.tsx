@@ -6,7 +6,7 @@ export default function TelegramPage() {
   return (
     <AccountShell
       title="Liên kết Telegram"
-      description="Kết nối định danh Telegram Bot và quản lý trạng thái OIDC an toàn."
+      description="Kết nối tài khoản Telegram để đồng bộ đơn hàng và nhận thông báo tự động."
     >
       <TelegramLinkCard />
     </AccountShell>

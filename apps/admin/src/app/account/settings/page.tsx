@@ -64,7 +64,7 @@ export default function AccountSettingsPage() {
   return (
     <AccountShell
       title="Cài đặt tài khoản"
-      description="Quản lý thông tin hồ sơ định danh, ngày khởi tạo và cấu hình tài khoản."
+      description="Xem thông tin tài khoản, email đăng ký và các tùy chọn cá nhân."
     >
       <div className="space-y-6">
         {isLoading ? (
@@ -75,7 +75,7 @@ export default function AccountSettingsPage() {
             <div className="space-y-4">
               <div className="border-b border-slate-200/80 pb-3">
                 <h3 className="text-sm font-bold text-slate-900">
-                  Thông tin định danh khách hàng
+                  Thông tin tài khoản
                 </h3>
               </div>
 
@@ -84,7 +84,7 @@ export default function AccountSettingsPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3.5 first:pt-1">
                   <div>
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                      Mã khách hàng (Customer ID)
+                      Mã tài khoản
                     </span>
                     <span className="font-mono text-sm font-bold text-slate-900 mt-0.5 block">
                       {customerId || 'Chưa xác định'}

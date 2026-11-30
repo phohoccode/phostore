@@ -339,14 +339,14 @@ function FulfillmentContent() {
                 value={metrics ? String(metrics.reviewCount) : '—'}
                 subtext={
                   metrics && health
-                    ? `Lỗi giao/bất định: ${metrics.deliveryFailureCount} · Dead-letter: ${health.deadLetterCount ?? 0}`
+                    ? `Giao lỗi / chưa rõ: ${metrics.deliveryFailureCount} · Đơn dừng xử lý: ${health.deadLetterCount ?? 0}`
                     : 'Cần kiểm tra'
                 }
                 icon={AlertTriangle}
                 variant={metrics && metrics.reviewCount > 0 ? 'warning' : 'default'}
               />
               <KpiCard
-                title="Trạng thái tiến trình"
+                title="Tự động mua & giao hàng"
                 value={
                   health
                     ? health.livePurchaseEnabled
@@ -358,7 +358,7 @@ function FulfillmentContent() {
                 }
                 subtext={
                   health
-                    ? `Bất định giao: ${health.deliveryUncertain} · Hàng chờ cũ nhất: ${health.oldestPendingSeconds ?? 0}s`
+                    ? `Chưa rõ kết quả giao: ${health.deliveryUncertain} · Đơn chờ lâu nhất: ${health.oldestPendingSeconds ?? 0} giây`
                     : '—'
                 }
                 icon={Clock}
@@ -453,7 +453,7 @@ function FulfillmentContent() {
                     <option value="DELIVERING">Đang giao hàng</option>
                     <option value="DELIVERED">Đã giao khách</option>
                     <option value="DELIVERY_FAILED">Giao thất bại</option>
-                    <option value="DELIVERY_UNCERTAIN">Giao bất định</option>
+                    <option value="DELIVERY_UNCERTAIN">Chưa rõ kết quả giao</option>
                   </select>
                   <select
                     value={channelFilter}
@@ -465,7 +465,7 @@ function FulfillmentContent() {
                     className="form-field bg-slate-50 border border-slate-200 px-3 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   >
                     <option value="ALL">Tất cả kênh</option>
-                    <option value="TELEGRAM_QR">Telegram QR</option>
+                    <option value="TELEGRAM_QR">Telegram Bot</option>
                     <option value="TELEGRAM_STARS">Telegram Stars</option>
                     <option value="WEBSITE">Website</option>
                     <option value="UNKNOWN">Kênh chưa xác định</option>

@@ -279,7 +279,7 @@ export function getContextualDeliveryMeta(
       case 'READY':
         return {
           label: 'Sẵn sàng cấp quyền',
-          description: 'Key đã chuẩn bị xong, sẵn sàng kích hoạt tải Website',
+          description: 'Sản phẩm đã chuẩn bị xong, sẵn sàng kích hoạt tải trên Website',
           badgeClass: baseMeta.badgeClass,
         };
       case 'DELIVERY_FAILED':
@@ -290,7 +290,7 @@ export function getContextualDeliveryMeta(
         };
       case 'DELIVERY_UNCERTAIN':
         return {
-          label: 'Giao bất định',
+          label: 'Chưa rõ kết quả giao',
           description: 'Chưa xác nhận được kết quả cấp quyền Website',
           badgeClass: baseMeta.badgeClass,
         };
@@ -310,25 +310,25 @@ export function getContextualDeliveryMeta(
       case 'DELIVERING':
         return {
           label: 'Đang gửi bot',
-          description: 'Bot Telegram đang thực hiện gửi tin nhắn chứa mã cho khách',
+          description: 'Bot Telegram đang gửi tin nhắn giao hàng cho khách',
           badgeClass: baseMeta.badgeClass,
         };
       case 'READY':
         return {
           label: 'Sẵn sàng gửi',
-          description: 'Key đã mã hóa xong, đang xếp hàng gửi qua Telegram bot',
+          description: 'Sản phẩm đã chuẩn bị xong, đang chờ gửi qua Telegram bot',
           badgeClass: baseMeta.badgeClass,
         };
       case 'DELIVERY_FAILED':
         return {
           label: 'Gửi bot lỗi',
-          description: 'Bot không gửi được tin nhắn (khách đã chặn bot hoặc lỗi chat)',
+          description: 'Bot không gửi được tin nhắn (khách đã chặn bot hoặc lỗi trò chuyện)',
           badgeClass: baseMeta.badgeClass,
         };
       case 'DELIVERY_UNCERTAIN':
         return {
-          label: 'Gửi bất định',
-          description: 'Mất kết nối với Telegram API, chưa rõ kết quả gửi',
+          label: 'Chưa rõ kết quả gửi',
+          description: 'Mất kết nối với Telegram, chưa rõ kết quả gửi',
           badgeClass: baseMeta.badgeClass,
         };
       default:
@@ -764,7 +764,7 @@ export function ProductTypeBadge({
         ? { label: 'Nâng cấp chính chủ', tone: 'brand', title: 'Nâng cấp tài khoản, cần danh sách tài khoản khách' }
         : normalized === 'account'
           ? { label: 'Tài khoản', tone: 'neutral', title: 'Tài khoản cấp sẵn' }
-          : { label: type ? `Loại: ${type}` : 'Tiêu chuẩn', tone: 'neutral', title: 'Sản phẩm tiêu chuẩn' };
+          : { label: 'Tiêu chuẩn', tone: 'neutral', title: 'Sản phẩm tiêu chuẩn' };
 
   return (
     <StatusBadge

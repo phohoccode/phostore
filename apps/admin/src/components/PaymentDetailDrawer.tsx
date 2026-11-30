@@ -193,7 +193,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                     <div>
                       <p className="font-semibold">
                         {payment.status === 'CREATE_UNKNOWN'
-                          ? 'Khởi tạo link payOS chưa rõ kết quả'
+                          ? 'Chưa rõ kết quả tạo liên kết thanh toán payOS'
                           : payment.status === 'CREATE_PENDING'
                             ? 'Đang tạo liên kết thanh toán trên payOS'
                             : 'Đang chờ khách hàng hoàn tất chuyển khoản'}
@@ -262,13 +262,13 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                       </div>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">payOS Order Code:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Mã đơn trên payOS:</span>
                       <p className="font-mono text-slate-700 dark:text-slate-300 mt-0.5">
                         {payment.payosOrderCode ?? '—'}
                       </p>
                     </div>
                     <div>
-                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">payOS Payment Link ID:</span>
+                      <span className="text-slate-400 dark:text-slate-500 text-[11px]">Mã liên kết thanh toán payOS:</span>
                       <p
                         className="font-mono text-slate-700 dark:text-slate-300 mt-0.5 truncate"
                         title={payment.payosPaymentLinkId ?? undefined}
@@ -333,7 +333,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                 <div className="space-y-3">
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    Xác minh webhook & ghi nhận giao dịch
+                    Xác thực & ghi nhận thanh toán
                   </h4>
 
                   <div className="divide-y divide-slate-200/80 dark:divide-slate-800 border-y border-slate-200/80 dark:border-slate-800 text-xs">
@@ -349,13 +349,13 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                           }`}
                         />
                         <div>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">Chữ ký webhook payOS</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">Xác thực từ cổng payOS</span>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             {payment.signatureVerified === true
-                              ? 'Đã xác thực chữ ký webhook hợp lệ'
+                              ? 'Đã xác thực thông báo thanh toán hợp lệ'
                               : payment.signatureVerified === false
-                                ? 'Sự kiện đối soát không có chữ ký webhook xác thực'
-                                : 'Chưa nhận được webhook thanh toán từ payOS'}
+                                ? 'Chưa có chữ ký xác thực từ cổng payOS'
+                                : 'Chưa nhận được thông báo thanh toán từ payOS'}
                           </p>
                         </div>
                       </div>
@@ -381,13 +381,13 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                       <div className="flex items-center gap-2">
                         <Database className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                         <div>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">Xử lý idempotent</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">Chống ghi nhận trùng lặp</span>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             {payment.idempotentProcessed === true
-                              ? 'Sự kiện giao dịch đã được xử lý duy nhất'
+                              ? 'Giao dịch đã được ghi nhận an toàn (không bị trùng)'
                               : payment.idempotentProcessed === false
-                                ? 'Sự kiện đang chờ xử lý trong hộp thư'
-                                : 'Chưa phát sinh sự kiện từ cổng thanh toán'}
+                                ? 'Đang chờ hệ thống ghi nhận giao dịch'
+                                : 'Chưa có thông báo từ cổng thanh toán'}
                           </p>
                         </div>
                       </div>
@@ -417,7 +417,7 @@ export function PaymentDetailDrawer({ payment, isOpen, onClose }: PaymentDetailD
                     <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                       Lịch sử sự kiện thanh toán
                     </h4>
-                    <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">Giờ ICT (UTC+7)</span>
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">Giờ Việt Nam</span>
                   </div>
 
                   <OperationalTimeline

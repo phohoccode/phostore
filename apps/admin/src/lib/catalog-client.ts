@@ -82,16 +82,16 @@ function getFriendlyCatalogErrorMessage(code: string, status: number): string {
     case 'PRODUCT_NOT_FOUND':
       return 'Không tìm thấy sản phẩm yêu cầu hoặc sản phẩm đã ngừng kinh doanh.';
     case 'INVALID_QUERY':
-      return 'Tham số tìm kiếm hoặc lọc sản phẩm không hợp lệ.';
+      return 'Từ khóa tìm kiếm hoặc bộ lọc không hợp lệ. Vui lòng thử lại.';
     case 'CATALOG_RATE_LIMITED':
-      return 'Có quá nhiều yêu cầu tải danh mục. Vui lòng thử lại sau.';
+      return 'Bạn thao tác quá nhanh. Vui lòng đợi vài giây rồi thử lại.';
     case 'CATALOG_API_UNAVAILABLE':
     case 'CATALOG_INTERNAL_ERROR':
     case 'CATALOG_RATE_LIMIT_UNAVAILABLE':
-      return 'Hệ thống danh mục sản phẩm đang bảo trì. Vui lòng thử lại sau giây lát.';
+      return 'Không thể tải danh sách sản phẩm lúc này. Vui lòng thử lại sau giây lát.';
     default:
       if (status === 404) return 'Sản phẩm không tồn tại hoặc đã được ẩn.';
-      if (status >= 500) return 'Máy chủ đang bảo trì. Vui lòng thử lại sau.';
+      if (status >= 500) return 'Hệ thống đang bận. Vui lòng thử lại sau giây lát.';
       return 'Đã có lỗi xảy ra khi tải dữ liệu sản phẩm.';
   }
 }

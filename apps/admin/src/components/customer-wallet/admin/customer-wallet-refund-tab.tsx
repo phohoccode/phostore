@@ -91,7 +91,7 @@ export function CustomerWalletRefundTab({
               friendly = 'Dịch vụ ví tạm thời không khả dụng trên hệ thống.';
               break;
             case 'ORDER_NOT_FOUND':
-              friendly = 'Không tìm thấy đơn hàng với mã UUID đã cung cấp.';
+              friendly = 'Không tìm thấy đơn hàng với mã đã nhập.';
               break;
             case 'INVALID_ORDER_STATE':
               friendly = 'Đơn hàng không ở trạng thái đủ điều kiện hoàn tiền ví.';
@@ -103,7 +103,7 @@ export function CustomerWalletRefundTab({
               friendly = 'Đơn hàng không được thanh toán bằng số dư ví PhoStore.';
               break;
             default:
-              friendly = `Lỗi xử lý hoàn tiền (${code}). Vui lòng kiểm tra lại trạng thái đơn hàng.`;
+              friendly = 'Không thể hoàn tiền cho đơn này. Vui lòng kiểm tra lại trạng thái đơn hàng.';
           }
         }
         throw new Error(friendly);
@@ -146,7 +146,7 @@ export function CustomerWalletRefundTab({
               onClick={onNavigateToLedger}
               className="control-text inline-flex items-center gap-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline shrink-0"
             >
-              <span>Xem sổ cái giao dịch</span>
+              <span>Xem lịch sử giao dịch ví</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           )}
@@ -194,7 +194,7 @@ export function CustomerWalletRefundTab({
                   htmlFor="refund-order-id"
                   className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                 >
-                  Mã đơn hàng (UUID) <span className="text-rose-500">*</span>
+                  Mã đơn hàng (36 ký tự) <span className="text-rose-500">*</span>
                 </label>
                 <button
                   type="button"
@@ -209,7 +209,7 @@ export function CustomerWalletRefundTab({
                   ) : (
                     <>
                       <ClipboardPaste className="h-3 w-3" />
-                      <span>Dán từ clipboard</span>
+                      <span>Dán mã</span>
                     </>
                   )}
                 </button>
@@ -342,7 +342,7 @@ export function CustomerWalletRefundTab({
         onClose={() => !isSubmitting && setIsConfirmOpen(false)}
         onConfirm={handleExecuteRefund}
         title="Xác nhận hoàn tiền đơn hàng vào ví"
-        description="Hành động này sẽ cộng số dư hoàn trả vào ví khách hàng và ghi một bút toán đối soát bất biến vào sổ cái."
+        description="Hành động này sẽ cộng số dư hoàn trả vào ví khách hàng và lưu cố định vào lịch sử giao dịch ví."
         intent="danger"
         confirmText={isSubmitting ? 'Đang xử lý...' : 'Xác nhận hoàn tiền'}
         cancelText="Hủy bỏ"

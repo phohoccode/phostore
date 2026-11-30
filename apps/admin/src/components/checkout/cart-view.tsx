@@ -391,7 +391,7 @@ export function CartView() {
                         ) : checkingItemId === item.productId ? (
                           <>
                             <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                            <span>Đang kiểm tra khả năng cung cấp...</span>
+                            <span>Đang kiểm tra sản phẩm...</span>
                           </>
                         ) : (
                           <>
@@ -525,7 +525,7 @@ export function CartView() {
               <div className="rounded-none border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-800 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <AlertCircle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                  <span>Không thể tạo báo giá</span>
+                  <span>Không thể kiểm tra giá đơn hàng</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-rose-700">{quoteError}</p>
                 <button
@@ -589,7 +589,7 @@ export function CartView() {
                   {isQuoting || checkingItemId !== null ? (
                     <>
                       <RefreshCw className="h-4 w-4 animate-spin" />
-                      <span>Đang kiểm tra khả năng cung cấp...</span>
+                      <span>Đang kiểm tra sản phẩm...</span>
                     </>
                   ) : isSupplierBalanceCode(quoteErrorCode) ? (
                     <span>Sản phẩm tạm thời chưa thể thanh toán</span>

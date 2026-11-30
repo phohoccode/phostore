@@ -402,7 +402,7 @@ test('order stage & recovery mappers never expose raw backend enum codes', () =>
   }
   assert.equal(getOrderFulfillmentStageMeta('NOT_READY').label, 'Chưa giao');
   assert.equal(getOrderFulfillmentStageMeta('READY_TO_DELIVER').label, 'Sẵn sàng giao');
-  assert.equal(getOrderFulfillmentStageMeta('DELIVERY_UNCERTAIN').label, 'Gửi bất định');
+  assert.equal(getOrderFulfillmentStageMeta('DELIVERY_UNCERTAIN').label, 'Chưa rõ kết quả gửi');
 
   for (const ev of ['PAID_RECOVERY', 'P17_REFUND_REQUESTED', 'P17_REFUND_REVIEW', 'UNKNOWN_EVENT']) {
     const label = formatRecoveryNoticeEventLabel(ev);

@@ -92,7 +92,7 @@ export function BotPreviewModal({
                   Xem trước tin nhắn Telegram
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs">
-                  {fieldDescription} ({fieldKey})
+                  {fieldDescription}
                 </p>
               </div>
             </div>
@@ -125,7 +125,7 @@ export function BotPreviewModal({
                 </div>
                 <span className="font-medium text-slate-700 dark:text-slate-200">PhoStore Bot</span>
               </div>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500">Telegram App</span>
+              <span className="text-[11px] text-slate-400 dark:text-slate-500">Ứng dụng Telegram</span>
             </div>
 
             {/* Simulated Chat Message Bubble */}
@@ -156,7 +156,7 @@ export function BotPreviewModal({
           {/* Modal Footer */}
           <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-900">
             <span className="text-[11px] text-slate-400 dark:text-slate-500">
-              Định dạng: văn bản thuần (plain text)
+              Định dạng: chữ viết thông thường
             </span>
             <button
               type="button"

@@ -139,7 +139,7 @@ export function BotMessagesSection({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm theo từ khóa hoặc mã..."
+            placeholder="Tìm theo từ khóa..."
             className="form-field w-full pl-8 pr-3 text-xs border border-slate-200 bg-white placeholder:text-slate-400 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
         </div>
@@ -267,7 +267,7 @@ export function BotMessagesSection({
                 {hasAngleBrackets && (
                   <p className="text-[11px] text-rose-600 dark:text-rose-400 flex items-center gap-1">
                     <AlertTriangle className="w-3 h-3 shrink-0" />
-                    <span>Không dùng ký tự &lt; hoặc &gt; (tin nhắn Bot hiển thị dưới dạng văn bản thuần).</span>
+                    <span>Không dùng ký tự &lt; hoặc &gt; (tin nhắn Bot hiển thị dưới dạng chữ viết thông thường).</span>
                   </p>
                 )}
                 {variableError && (

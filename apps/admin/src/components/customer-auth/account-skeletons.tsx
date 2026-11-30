@@ -492,7 +492,7 @@ export function AccountSettingsSkeleton() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-3.5 first:pt-1">
             <div>
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                Mã khách hàng (Customer ID)
+                Mã tài khoản
               </span>
               <div className="h-5 w-36 rounded-none bg-slate-200 animate-pulse font-mono mt-1" />
             </div>
@@ -564,7 +564,7 @@ export function AccountSettingsSkeleton() {
               <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#2AABEE] group-hover:translate-x-1 transition-all shrink-0" />
             </div>
             <p className="mt-2 text-xs text-slate-500 leading-relaxed group-hover:text-slate-600 transition-colors">
-              Xem tình trạng liên kết Google, Email và kết nối định danh với Telegram Bot.
+              Xem tình trạng liên kết Google, Email và kết nối tài khoản với Telegram Bot.
             </p>
           </Link>
         </div>
@@ -582,9 +582,9 @@ export function AccountConnectionsSkeleton() {
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">Phương thức định danh & Xác thực</h3>
+            <h3 className="text-sm font-bold text-slate-900">Các phương thức đăng nhập</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Các cổng đăng nhập đã được liên kết với mã khách hàng của bạn.
+              Các tài khoản bạn đã liên kết để đăng nhập và đồng bộ đơn hàng.
             </p>
           </div>
           <span className="text-xs text-slate-400 animate-pulse">Đang kiểm tra...</span>
@@ -613,21 +613,21 @@ export function AccountConnectionsSkeleton() {
                 <div className="skeleton-badge w-20 bg-slate-200 animate-pulse" />
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Đăng nhập nhanh một chạm sử dụng Google OAuth.
+                Đăng nhập nhanh bằng tài khoản Google của bạn.
               </p>
             </div>
             <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse self-end sm:self-center" />
           </div>
 
-          {/* Telegram OIDC */}
+          {/* Telegram trên web */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5">
             <div>
               <div className="flex items-center gap-2">
-                <h4 className="text-sm font-bold text-slate-900">Telegram OIDC</h4>
+                <h4 className="text-sm font-bold text-slate-900">Telegram trên web</h4>
                 <div className="skeleton-badge w-20 bg-slate-200 animate-pulse" />
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Xác thực đăng nhập web thông qua cổng Telegram OIDC.
+                Đăng nhập nhanh bằng tài khoản Telegram trực tiếp trên trình duyệt.
               </p>
             </div>
             <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse self-end sm:self-center" />
@@ -641,7 +641,7 @@ export function AccountConnectionsSkeleton() {
                 <div className="skeleton-badge w-20 bg-slate-200 animate-pulse" />
               </div>
               <p className="mt-0.5 text-xs text-slate-500">
-                Đồng bộ hóa đơn hàng trực tiếp với bot quản trị Telegram.
+                Đồng bộ đơn hàng và nhận thông báo trực tiếp qua bot Telegram.
               </p>
             </div>
             <div className="h-4 w-28 rounded-none bg-slate-200 animate-pulse self-end sm:self-center" />
@@ -660,8 +660,7 @@ export function AccountConnectionsSkeleton() {
           </div>
         </div>
         <p className="text-xs text-slate-600 leading-relaxed">
-          Tạo mã thử thách liên kết an toàn để kết nối danh tính của bạn với Telegram Bot
-          @phohoccode.
+          Tạo mã liên kết nhanh để kết nối tài khoản của bạn với Telegram Bot @phohoccode.
         </p>
         <div className="control w-48 bg-slate-100 animate-pulse" />
       </div>

@@ -112,8 +112,8 @@ export function CustomerWalletLedgerTab({
             {!isLoading && (
               <span className="inline-flex items-center h-6 rounded-none bg-slate-100 dark:bg-slate-800 px-2.5 text-xs font-semibold leading-none text-slate-600 dark:text-slate-300 tabular-nums">
                 {filteredItems.length}
-                {filteredItems.length !== ledgerItems.length ? ` / ${ledgerItems.length}` : ''} bút
-                toán
+                {filteredItems.length !== ledgerItems.length ? ` / ${ledgerItems.length}` : ''} giao
+                dịch
               </span>
             )}
           </div>
@@ -197,8 +197,8 @@ export function CustomerWalletLedgerTab({
           title="Không tìm thấy giao dịch nào"
           description={
             searchQuery || operationFilter !== 'ALL'
-              ? 'Không có bút toán nào khớp với bộ lọc nghiệp vụ hoặc từ khóa tìm kiếm.'
-              : 'Chưa có ghi chép biến động sổ cái nào trong hệ thống ví khách hàng.'
+              ? 'Không có giao dịch ví nào khớp với bộ lọc hiện tại.'
+              : 'Chưa có lịch sử biến động số dư nào trong ví khách hàng.'
           }
           icon={History}
         />
@@ -224,6 +224,14 @@ export function CustomerWalletLedgerTab({
                   const isCredit = entry.direction === 'CREDIT';
                   const isSourceCopied = copiedId === `src-${entry.id}`;
                   const isCustomerCopied = copiedId === `cust-${entry.id}`;
+                  const sourceLabel =
+                    entry.sourceType === 'wallet_topups' || entry.sourceType === 'WALLET_TOPUP'
+                      ? 'Nạp tiền ví'
+                      : entry.sourceType === 'orders' || entry.sourceType === 'ORDER'
+                        ? 'Đơn hàng'
+                        : entry.sourceType === 'wallet_refunds' || entry.sourceType === 'WALLET_REFUND'
+                          ? 'Hoàn tiền ví'
+                          : 'Giao dịch ví';
 
                   return (
                     <tr
@@ -234,8 +242,8 @@ export function CustomerWalletLedgerTab({
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-1.5">
                           <div>
-                            <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100 block">
-                              {entry.sourceType}
+                            <span className="text-xs font-bold text-slate-900 dark:text-slate-100 block">
+                              {sourceLabel}
                             </span>
                             <span className="font-mono text-[10px] text-slate-400">
                               {entry.sourceId ? `${entry.sourceId.slice(0, 8)}...` : '------'}
@@ -245,7 +253,7 @@ export function CustomerWalletLedgerTab({
                             <button
                               type="button"
                               onClick={() => handleCopy(entry.sourceId, `src-${entry.id}`)}
-                              title="Sao chép toàn bộ Source UUID"
+                              title="Sao chép mã nguồn giao dịch"
                               className="control-icon-compact text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition justify-center"
                             >
                               {isSourceCopied ? (
@@ -267,7 +275,7 @@ export function CustomerWalletLedgerTab({
                           <button
                             type="button"
                             onClick={() => handleCopy(entry.customerId, `cust-${entry.id}`)}
-                            title="Sao chép toàn bộ Customer UUID"
+                            title="Sao chép mã khách hàng"
                             className="control-icon-compact text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition justify-center"
                           >
                             {isCustomerCopied ? (

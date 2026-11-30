@@ -80,7 +80,7 @@ export function RevenueTimeline({
               className="inline-flex items-center h-8 rounded-none border border-[#E2E8F0] dark:border-slate-700 px-2.5 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 font-medium leading-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
             >
               <option value="ALL">Tất cả kênh</option>
-              <option value="TELEGRAM_QR">Telegram QR</option>
+              <option value="TELEGRAM_QR">Telegram Bot</option>
               <option value="TELEGRAM_STARS">Telegram Stars</option>
               <option value="WEBSITE">Website</option>
               <option value="UNKNOWN">Kênh chưa xác định</option>

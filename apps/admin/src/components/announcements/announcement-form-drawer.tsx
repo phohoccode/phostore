@@ -173,24 +173,24 @@ export function AnnouncementFormDrawer({
     } else if (cleanBody.length > 10000) {
       nextErrors.body = 'Nội dung không được vượt quá 10,000 ký tự';
     } else if (/<\/?[A-Za-z][^>]*>/i.test(cleanBody)) {
-      nextErrors.body = 'Nội dung chỉ được chứa văn bản thuần (không chứa thẻ HTML)';
+      nextErrors.body = 'Nội dung chỉ được chứa chữ viết thông thường (không dùng mã HTML)';
     }
 
     if (placements.length === 0) {
-      nextErrors.placements = 'Phải chọn ít nhất một vị trí hiển thị (Bar, Center hoặc Modal)';
+      nextErrors.placements = 'Phải chọn ít nhất một vị trí hiển thị';
     }
 
     const cleanCtaLabel = ctaLabel.trim();
     const cleanCtaUrl = ctaUrl.trim();
 
     if (Boolean(cleanCtaLabel) !== Boolean(cleanCtaUrl)) {
-      if (!cleanCtaLabel) nextErrors.ctaLabel = 'Vui lòng nhập nhãn nút khi có đường dẫn CTA';
-      if (!cleanCtaUrl) nextErrors.ctaUrl = 'Vui lòng nhập đường dẫn CTA khi có nhãn nút';
+      if (!cleanCtaLabel) nextErrors.ctaLabel = 'Vui lòng nhập tên nút khi có đường dẫn';
+      if (!cleanCtaUrl) nextErrors.ctaUrl = 'Vui lòng nhập đường dẫn khi có tên nút';
     } else if (cleanCtaUrl) {
       if (!cleanCtaUrl.startsWith('/') || cleanCtaUrl.startsWith('//')) {
-        nextErrors.ctaUrl = 'Đường dẫn CTA phải là đường dẫn nội bộ bắt đầu bằng /';
+        nextErrors.ctaUrl = 'Đường dẫn phải là trang nội bộ bắt đầu bằng dấu /';
       } else if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(cleanCtaUrl)) {
-        nextErrors.ctaUrl = 'Không được chứa scheme hoặc liên kết ngoại bộ';
+        nextErrors.ctaUrl = 'Không được dùng liên kết ra trang web khác';
       }
     }
 
@@ -332,7 +332,7 @@ export function AnnouncementFormDrawer({
                       {initialData ? 'Chỉnh sửa thông báo' : 'Tạo thông báo mới'}
                     </h3>
                     <StatusBadge tone="brand">
-                      {initialData ? `Phiên bản v${initialData.revision}` : 'Bản nháp mới'}
+                      {initialData ? `Lần sửa #${initialData.revision}` : 'Bản nháp mới'}
                     </StatusBadge>
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -443,7 +443,7 @@ export function AnnouncementFormDrawer({
                       htmlFor="announcement-body"
                       className="text-xs font-bold text-slate-700 dark:text-slate-300"
                     >
-                      Nội dung chi tiết (Hỗ trợ Markdown) <span className="text-rose-500">*</span>
+                      Nội dung chi tiết <span className="text-rose-500">*</span>
                     </label>
                     <span className="text-[10px] text-slate-400 tabular-nums">
                       {body.length}/10000
@@ -455,7 +455,7 @@ export function AnnouncementFormDrawer({
                     rows={4}
                     maxLength={10000}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder="Nhập nội dung đầy đủ của thông báo. Hỗ trợ cú pháp Markdown (# tiêu đề, - gạch đầu dòng, **in đậm**, [liên kết](url)...)"
+                    placeholder="Nhập nội dung đầy đủ của thông báo. Có thể dùng # tiêu đề, - gạch đầu dòng, **in đậm**, [tên liên kết](đường dẫn)..."
                     aria-invalid={!!errors.body}
                     className={`form-textarea w-full px-3 bg-slate-50 dark:bg-slate-800 border text-xs text-slate-900 dark:text-slate-100 transition-all leading-relaxed ${
                       errors.body
@@ -542,9 +542,9 @@ export function AnnouncementFormDrawer({
                   <div className="grid sm:grid-cols-3 grid-cols-1 gap-2 pt-1">
                     {(
                       [
-                        { p: 'BAR', label: 'Thanh Bar nổi bật', desc: 'Đầu trang web' },
+                        { p: 'BAR', label: 'Thanh thông báo nổi bật', desc: 'Đầu trang web' },
                         { p: 'CENTER', label: 'Trung tâm thông báo', desc: 'Chuông & danh sách' },
-                        { p: 'MODAL', label: 'Hộp thoại Popup', desc: 'Tự động mở 1 lần' },
+                        { p: 'MODAL', label: 'Hộp thoại bật lên', desc: 'Tự động mở 1 lần' },
                       ] as const
                     ).map((item) => {
                       const isChecked = placements.includes(item.p);
@@ -590,7 +590,7 @@ export function AnnouncementFormDrawer({
                       htmlFor="announcement-priority"
                       className="text-xs font-bold text-slate-700 dark:text-slate-300"
                     >
-                      Độ ưu tiên sắp xếp (Priority)
+                      Độ ưu tiên sắp xếp
                     </label>
                     <span className="text-[10px] text-slate-400">
                       Từ -1000 đến 1000 (Mặc định: 0)
@@ -612,7 +612,7 @@ export function AnnouncementFormDrawer({
               <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <ExternalLink className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  Nút hành động (CTA Button) — Tùy chọn
+                  Nút bấm hành động — Tùy chọn
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1">
@@ -620,7 +620,7 @@ export function AnnouncementFormDrawer({
                       htmlFor="announcement-cta-label"
                       className="text-[11px] font-medium text-slate-600 dark:text-slate-400"
                     >
-                      Nhãn nút (Label)
+                      Tên nút
                     </label>
                     <input
                       id="announcement-cta-label"
@@ -641,7 +641,7 @@ export function AnnouncementFormDrawer({
                       htmlFor="announcement-cta-url"
                       className="text-[11px] font-medium text-slate-600 dark:text-slate-400"
                     >
-                      Đường dẫn nội bộ (URL)
+                      Đường dẫn trang nội bộ
                     </label>
                     <input
                       id="announcement-cta-url"

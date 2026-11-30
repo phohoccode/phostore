@@ -326,7 +326,7 @@ export function ProductPriceDrawer({
                       </div>
                       <div>
                         <span className="text-slate-400 dark:text-slate-500 text-[11px] block">
-                          Mã nguồn (Source ID):
+                          Mã bên nhà cung cấp:
                         </span>
                         <span className="font-mono text-slate-700 dark:text-slate-300 text-xs font-medium truncate block mt-0.5">
                           {product.supplier?.externalId || '—'}
@@ -385,8 +385,7 @@ export function ProductPriceDrawer({
                       </div>
                     </div>
                     <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-normal pt-1 border-t border-slate-50 dark:border-slate-800">
-                      Thông tin định dạng nguồn do đối tác cung ứng xác định (read-only) và được
-                      đồng bộ tự động.
+                      Thông tin từ nhà cung cấp (chỉ xem) và được đồng bộ tự động.
                     </p>
                   </div>
 
@@ -781,12 +780,12 @@ export function ProductPriceDrawer({
                       rows={7}
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Nhập mô tả sản phẩm, quyền lợi bảo hành, lưu ý sử dụng (hỗ trợ định dạng Markdown)..."
+                      placeholder="Nhập mô tả sản phẩm, quyền lợi bảo hành, lưu ý sử dụng (có thể dùng # tiêu đề, - gạch đầu dòng, **in đậm**)..."
                       className="form-textarea w-full px-3.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 transition-colors min-h-[160px] resize-y leading-relaxed"
                     />
                     <div className="flex items-center justify-between gap-3 pt-0.5">
                       <p className="text-[11px] text-slate-400 dark:text-slate-500 leading-normal">
-                        Hỗ trợ cú pháp Markdown (# tiêu đề, - gạch đầu dòng, **in đậm**) hiển thị
+                        Hỗ trợ định dạng cơ bản (# tiêu đề, - gạch đầu dòng, **in đậm**) hiển thị
                         trực tiếp trên Website.
                       </p>
                       {description ? (
@@ -809,12 +808,12 @@ export function ProductPriceDrawer({
                     <div>
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                         <Power className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400" />
-                        Trạng thái mở bán trên Bot
+                        Trạng thái mở bán
                       </span>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         {status === 'ACTIVE'
                           ? 'Khách hàng có thể bấm mua gói này'
-                          : 'Gói này đang ẩn trên danh mục bot'}
+                          : 'Gói này đang ẩn khỏi cửa hàng'}
                       </p>
                     </div>
 

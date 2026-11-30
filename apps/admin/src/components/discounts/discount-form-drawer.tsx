@@ -167,7 +167,7 @@ export function DiscountFormDrawer({
                       {initialData ? `Chỉnh sửa mã: ${initialData.code}` : 'Tạo mã giảm giá mới'}
                     </h3>
                     <StatusBadge tone="brand">
-                      {initialData ? `Phiên bản v${initialData.revision}` : 'Mã mới'}
+                      {initialData ? `Lần sửa #${initialData.revision}` : 'Mã mới'}
                     </StatusBadge>
                   </div>
                   <div className="flex items-center gap-1.5 mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -489,10 +489,10 @@ export function DiscountFormDrawer({
                       <div>
                         <div className="flex items-center gap-1.5 font-semibold text-xs text-indigo-800 dark:text-indigo-300">
                           <Globe className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>Công khai (Public)</span>
+                          <span>Công khai</span>
                         </div>
                         <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                          Xuất hiện trong danh sách “Ưu đãi hiện có” tại trang checkout của khách.
+                          Xuất hiện trong danh sách “Ưu đãi hiện có” tại trang thanh toán của khách.
                         </p>
                       </div>
                     </label>

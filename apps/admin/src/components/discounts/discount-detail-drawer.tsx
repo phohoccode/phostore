@@ -199,10 +199,10 @@ export function DiscountDetailDrawer({
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                     <ShieldCheck className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                    Số liệu sử dụng (Server Verified)
+                    Số liệu sử dụng đã ghi nhận
                   </h4>
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    Revision v{code.revision}
+                  <span className="text-[11px] text-slate-400">
+                    Lần cập nhật #{code.revision}
                   </span>
                 </div>
 
@@ -303,7 +303,7 @@ export function DiscountDetailDrawer({
               <div className="space-y-3">
                 <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
                   <Clock className="w-4 h-4 text-slate-500 dark:text-slate-400" />
-                  Nhật ký hệ thống (Audit Trail)
+                  Lịch sử thay đổi
                 </h4>
 
                 <div className="space-y-2 text-xs">

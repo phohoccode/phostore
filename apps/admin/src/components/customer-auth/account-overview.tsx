@@ -125,8 +125,8 @@ export function AccountOverview() {
                 </StatusBadge>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Mã khách hàng:{' '}
-                <span className="font-mono text-slate-700">{customerId || '...'}</span>
+                Mã tài khoản:{' '}
+                <span className="font-mono text-slate-700">#{customerIdShort || '...'}</span>
               </p>
             </div>
           </div>
@@ -152,11 +152,10 @@ export function AccountOverview() {
           </div>
           <div>
             <span className="font-semibold text-slate-400 uppercase tracking-wider text-[10px] block">
-              Bảo mật phiên
+              Trạng thái bảo mật
             </span>
             <span className="text-sm font-semibold text-slate-800 mt-0.5 block">
-              Phiên đăng nhập được bảo vệ bằng cơ chế cookie an toàn, giúp hạn chế truy cập trái
-              phép.
+              Tài khoản đang được bảo vệ an toàn khi đăng nhập.
             </span>
           </div>
           <div className="sm:col-span-2 lg:col-span-1">
@@ -175,7 +174,7 @@ export function AccountOverview() {
                         ? 'Telegram'
                         : norm === 'SUPABASE'
                           ? 'Email'
-                          : p.provider;
+                          : 'Khác';
                   return (
                     <StatusBadge
                       key={p.provider}

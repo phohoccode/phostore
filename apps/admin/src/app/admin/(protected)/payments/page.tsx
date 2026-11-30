@@ -291,7 +291,7 @@ function PaymentsContent() {
               <KpiCard
                 title="Cần đối soát / Lỗi"
                 value={summary ? String(summary.reviewCount) : '—'}
-                subtext={summary ? `Trong đó FAILED: ${summary.failedCount} · Đối soát payOS` : '—'}
+                subtext={summary ? `Trong đó thất bại: ${summary.failedCount} · Cần kiểm tra payOS` : '—'}
                 icon={AlertTriangle}
                 variant={summary && summary.reviewCount > 0 ? 'warning' : 'default'}
               />
@@ -352,7 +352,7 @@ function PaymentsContent() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Tìm mã đơn, tên sản phẩm, orderCode..."
+                    placeholder="Tìm mã đơn, tên sản phẩm, mã giao dịch payOS..."
                     aria-label="Tìm giao dịch thanh toán"
                     className="form-field w-full pl-9 pr-3 bg-slate-50 border border-slate-200 text-xs text-slate-900 transition-colors dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:placeholder:text-slate-500"
                   />
@@ -371,12 +371,12 @@ function PaymentsContent() {
                   >
                     <option value="ALL">
                       {activeTab === 'reconciliation'
-                        ? 'Cần đối soát (PAYMENT_REVIEW + FAILED)'
+                        ? 'Tất cả giao dịch cần kiểm tra / thất bại'
                         : 'Tất cả trạng thái'}
                     </option>
                     <option value="PENDING">Chờ chuyển khoản</option>
                     <option value="CREATE_PENDING">Đang khởi tạo QR</option>
-                    <option value="CREATE_UNKNOWN">Khởi tạo bất định</option>
+                    <option value="CREATE_UNKNOWN">Chưa rõ kết quả tạo QR</option>
                     <option value="PAID">Đã thanh toán</option>
                     <option value="EXPIRED">Đã hết hạn</option>
                     <option value="CANCELED">Đã hủy</option>
@@ -394,7 +394,7 @@ function PaymentsContent() {
                     className="form-field bg-slate-50 border border-slate-200 px-3 text-xs text-slate-700 font-medium transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   >
                     <option value="ALL">Tất cả kênh</option>
-                    <option value="TELEGRAM_QR">Telegram QR</option>
+                    <option value="TELEGRAM_QR">Telegram Bot</option>
                     <option value="TELEGRAM_STARS">Telegram Stars</option>
                     <option value="WEBSITE">Website</option>
                     <option value="UNKNOWN">Kênh chưa xác định</option>
@@ -447,7 +447,7 @@ function PaymentsContent() {
                           Sản phẩm
                         </th>
                         <th scope="col" className="py-2.5 px-3.5 whitespace-nowrap">
-                          payOS Order
+                          Mã giao dịch payOS
                         </th>
                         <th scope="col" className="py-2.5 px-3.5 text-right whitespace-nowrap">
                           Số tiền

@@ -426,7 +426,7 @@ export function OrderDetailDrawer({
                         </p>
                       </div>
                       <div>
-                        <span className="text-slate-400 dark:text-slate-500">Mã lệnh payOS / tham chiếu:</span>
+                        <span className="text-slate-400 dark:text-slate-500">Mã giao dịch payOS / tham chiếu:</span>
                         <p className="font-mono font-medium text-slate-800 dark:text-slate-200 mt-0.5 break-all">
                           {order.payosOrderCode ? `#${order.payosOrderCode}` : '—'}
                           {order.safePaymentRef ? ` · ${order.safePaymentRef}` : ''}
@@ -548,7 +548,7 @@ export function OrderDetailDrawer({
                     {stockLoading ? (
                       <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 py-2">
                         <RefreshCw className="w-3.5 h-3.5 animate-spin text-brand-600 dark:text-brand-400" />
-                        <span>Đang tải dữ liệu tồn kho mới nhất từ catalog...</span>
+                        <span>Đang kiểm tra tồn kho mới nhất từ kho hàng...</span>
                       </div>
                     ) : stockError ? (
                       <div className="space-y-2 text-xs">
@@ -660,7 +660,7 @@ export function OrderDetailDrawer({
                         <span className="text-slate-400 dark:text-slate-500 italic text-[11px]">
                           {order.channel === 'WEBSITE'
                             ? 'Không áp dụng (kênh Website)'
-                            : 'Chưa thu thập'}
+                            : 'Chưa có thông tin'}
                         </span>
                       </div>
                     )}

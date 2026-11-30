@@ -59,7 +59,7 @@ async function resolveCsrfToken(provided?: string | null): Promise<string> {
   if (session.csrfToken) return session.csrfToken;
   throw new CustomerAuthError(
     'CSRF_INVALID',
-    'Phiên làm việc thiếu mã bảo mật CSRF. Vui lòng tải lại trang.',
+    'Phiên đăng nhập chưa được xác thực hoặc đã hết hạn. Vui lòng tải lại trang và thử lại.',
     403,
   );
 }

@@ -53,9 +53,9 @@ export function Sha256EvidenceInput({
     try {
       const digest = await computeSha256HexFromBytes(await file.arrayBuffer());
       onChange(digest);
-      setHelperNote(`Đã tính SHA-256 cục bộ từ tệp "${file.name}" (tệp không tải lên máy chủ).`);
+      setHelperNote(`Đã tạo mã xác thực từ tệp "${file.name}" (tệp chỉ xử lý trên máy, không gửi lên máy chủ).`);
     } catch (err) {
-      setHelperError(err instanceof Error ? err.message : 'Không thể tính SHA-256 từ tệp này.');
+      setHelperError(err instanceof Error ? err.message : 'Không thể đọc tệp này để tạo mã xác thực.');
     } finally {
       setIsHashing(false);
     }
@@ -71,9 +71,9 @@ export function Sha256EvidenceInput({
     setIsHashing(true);
     try {
       onChange(await computeSha256HexFromText(onBuildTextPayload()));
-      setHelperNote('Đã tạo SHA-256 cục bộ từ mã hồ sơ và ghi chú đối soát đã nhập.');
+      setHelperNote('Đã tạo mã xác thực từ mã hồ sơ và ghi chú đã nhập.');
     } catch (err) {
-      setHelperError(err instanceof Error ? err.message : 'Không thể tạo mã SHA-256.');
+      setHelperError(err instanceof Error ? err.message : 'Không thể tạo mã xác thực.');
     } finally {
       setIsHashing(false);
     }
@@ -94,7 +94,7 @@ export function Sha256EvidenceInput({
             setHelperError(null);
             onChange(e.target.value);
           }}
-          placeholder="Chọn file bên dưới để tự điền hoặc dán chuỗi 64 ký tự hex"
+          placeholder="Chọn ảnh/PDF bên dưới để tự tạo mã hoặc dán mã xác thực 64 ký tự"
           className="form-field block w-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 font-mono text-xs font-normal text-slate-900 dark:text-slate-100"
         />
       </label>
@@ -105,8 +105,8 @@ export function Sha256EvidenceInput({
       </div>
       <div className="rounded-none border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/60 p-2.5 space-y-2">
         <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-          Chứng từ được băm <strong>SHA-256 ngay trên trình duyệt</strong> để đối chiếu toàn vẹn
-          (ảnh chụp/biên lai gốc <strong>không gửi</strong> lên máy chủ). Chọn ảnh chụp màn hình
+          Hệ thống tạo <strong>mã xác thực ngay trên trình duyệt</strong> từ ảnh chụp biên lai
+          (ảnh gốc <strong>không gửi</strong> lên máy chủ). Chọn ảnh chụp màn hình
           biên lai/cổng SumiStore, hoặc tạo nhanh từ nội dung đã nhập bên trên:
         </p>
         <input
@@ -126,7 +126,7 @@ export function Sha256EvidenceInput({
             className="control-compact px-2.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
           >
             <Upload className="w-3.5 h-3.5 text-brand-600 dark:text-brand-400 shrink-0" />
-            <span>Chọn ảnh / PDF tính SHA-256</span>
+            <span>Chọn ảnh / PDF biên lai</span>
           </button>
           <button
             type="button"

@@ -128,7 +128,7 @@ export default function CustomerWalletPage() {
             <div>
               <span className="font-bold text-slate-800 block text-xs">Thanh toán 1 chạm</span>
               <span className="text-[11px] text-slate-500 leading-relaxed block mt-0.5">
-                Trừ số dư đơn hàng ngay tại checkout, kích hoạt tức thì.
+                Thanh toán nhanh bằng số dư ví khi đặt hàng, nhận sản phẩm ngay lập tức.
               </span>
             </div>
           </div>
