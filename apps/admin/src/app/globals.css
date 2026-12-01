@@ -97,7 +97,7 @@
   }
 
   .catalog-category-chip {
-    @apply justify-center whitespace-nowrap px-3 font-semibold transition;
+    @apply shrink-0 justify-center whitespace-nowrap px-3 font-semibold transition;
   }
 
   .catalog-category-chip[data-active="true"] {

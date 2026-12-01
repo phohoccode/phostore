@@ -111,7 +111,7 @@ export default async function CustomerHomePage() {
             {/* Category Quick Tabs */}
             {categories.length > 0 && (
               <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-4">
-                <div className="flex flex-wrap items-center gap-1.5 text-xs min-w-0 flex-1">
+                <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none overscroll-x-contain pb-0.5 text-xs min-w-0 flex-1">
                   <span className="font-semibold text-slate-400 uppercase tracking-wider text-[11px] mr-1 hidden sm:inline whitespace-nowrap">
                     Danh mục:
                   </span>

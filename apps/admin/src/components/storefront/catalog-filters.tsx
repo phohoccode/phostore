@@ -141,8 +141,8 @@ export function CatalogFilters({
 
       {/* Category Filter Pills (if categories exist) */}
       {categories && categories.length > 0 && (
-        <div className="border-t border-slate-100 pt-3">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="border-t border-slate-100 pt-3 min-w-0">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-none overscroll-x-contain pb-0.5 text-xs">
             <span className="text-[11px] whitespace-nowrap font-semibold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
               Danh mục:
             </span>
