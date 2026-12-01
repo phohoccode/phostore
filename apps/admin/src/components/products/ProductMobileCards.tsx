@@ -5,7 +5,7 @@ import { Edit3, Lock, RefreshCw } from 'lucide-react';
 import {
   ActionBadge,
   CategoryBadge,
-  ProductStatusBadge,
+  StatusBadge,
   SupplierStockBadge,
   SupplierBadge,
   ProductTypeBadge,
@@ -14,6 +14,7 @@ import {
 import { TablePagination } from '@/components/TablePagination';
 import { formatCurrencyVnd } from '@/lib/formatters';
 import { getCatalogPricingState } from '@/lib/catalog-pricing';
+import { getAdminProductPublishBadge } from '@/lib/product-view';
 
 import type { ProductListProps } from './types';
 
@@ -67,13 +68,25 @@ export function ProductMobileCards({
                   </p>
                 )}
               </div>
-              {isUnpriced ? (
-                <ActionBadge tone="warning" title="Sản phẩm mới đồng bộ, chưa thiết lập giá bán">
-                  Chưa đặt giá
-                </ActionBadge>
-              ) : (
-                <ProductStatusBadge status={product.status} />
-              )}
+              {(() => {
+                const publishBadge = getAdminProductPublishBadge({
+                  ...product,
+                  isPriceConfigured: !isUnpriced,
+                });
+                return publishBadge.isAction ? (
+                  <ActionBadge tone={publishBadge.tone} title={publishBadge.title}>
+                    {publishBadge.label}
+                  </ActionBadge>
+                ) : (
+                  <StatusBadge
+                    tone={publishBadge.tone}
+                    maxWidthClass="max-w-[180px]"
+                    title={publishBadge.title}
+                  >
+                    {publishBadge.label}
+                  </StatusBadge>
+                );
+              })()}
             </div>
 
             {product.supplierPriceChangeNote && (

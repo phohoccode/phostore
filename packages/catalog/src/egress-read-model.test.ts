@@ -23,7 +23,7 @@ async function originalRows() {
 function stats(rows: CatalogProductDto[]) {
   return {
     total: rows.length,
-    active: rows.filter((row) => row.status === 'ACTIVE').length,
+    active: rows.filter((row) => row.isPublished && row.supplier.active).length,
     disabled: rows.filter((row) => row.status === 'DISABLED').length,
     inStock: rows.filter((row) => row.stockStatus === 'IN_STOCK').length,
     outOfStock: rows.filter((row) => row.stockStatus === 'OUT_OF_STOCK').length,
@@ -71,16 +71,18 @@ test('statistics and derived filters retain the original shared policy across st
     'ATTENTION',
   ] as const) {
     const expected = rows.filter((row) =>
-      status === 'IN_STOCK' || status === 'OUT_OF_STOCK'
-        ? row.stockStatus === status
-        : status === 'UNPRICED'
-          ? row.salePriceVnd === null || row.salePriceVnd === 0
-          : status === 'ATTENTION'
-            ? row.warnings.length > 0 ||
-              (row.salePriceVnd !== null &&
-                row.supplierCostVnd !== null &&
-                row.salePriceVnd <= row.supplierCostVnd)
-            : row.status === status,
+      status === 'ACTIVE'
+        ? row.isPublished && row.supplier.active
+        : status === 'IN_STOCK' || status === 'OUT_OF_STOCK'
+          ? row.stockStatus === status
+          : status === 'UNPRICED'
+            ? row.salePriceVnd === null || row.salePriceVnd === 0
+            : status === 'ATTENTION'
+              ? row.warnings.length > 0 ||
+                (row.salePriceVnd !== null &&
+                  row.supplierCostVnd !== null &&
+                  row.salePriceVnd <= row.supplierCostVnd)
+              : row.status === status,
     );
     const page = await fixture.admin.list({ status, limit: 25 });
     assert.equal(page.total, expected.length);

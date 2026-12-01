@@ -60,7 +60,7 @@ test('SQL summary matches DTO policy for money, margin, freshness, approval, pre
           await fixture.admin.stats({ supplierId, search }),
           {
             total: rows.length,
-            active: rows.filter((row) => row.status === 'ACTIVE').length,
+            active: rows.filter((row) => row.isPublished && row.supplier.active).length,
             disabled: rows.filter((row) => row.status === 'DISABLED').length,
             inStock: rows.filter((row) => row.stockStatus === 'IN_STOCK').length,
             outOfStock: rows.filter((row) => row.stockStatus === 'OUT_OF_STOCK').length,

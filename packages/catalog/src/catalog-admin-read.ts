@@ -60,7 +60,7 @@ function catalogStatsQuery(where: string): string {
     FROM priced
   )
   SELECT count(*)::int AS total,
-    count(*) FILTER (WHERE sellable AND COALESCE(supplier_active,false) AND NOT has_warning)::int AS active,
+    count(*) FILTER (WHERE sellable AND COALESCE(supplier_active,false))::int AS active,
     count(*) FILTER (WHERE NOT sellable OR NOT COALESCE(supplier_active,false))::int AS disabled,
     count(*) FILTER (WHERE stock_status='IN_STOCK')::int AS in_stock,
     count(*) FILTER (WHERE stock_status='OUT_OF_STOCK')::int AS out_of_stock,
@@ -134,6 +134,7 @@ export class CatalogAdminRead {
       .map((r) => catalogProductDto(r, this.policy))
       .filter((r) => {
         if (!q.status) return true;
+        if (q.status === 'ACTIVE') return r.isPublished && r.supplier.active;
         if (q.status === 'IN_STOCK') return r.stockStatus === 'IN_STOCK';
         if (q.status === 'OUT_OF_STOCK') return r.stockStatus === 'OUT_OF_STOCK';
         if (q.status === 'UNPRICED') return r.salePriceVnd === null || r.salePriceVnd === 0;

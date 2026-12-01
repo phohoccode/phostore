@@ -212,3 +212,54 @@ test('productView and provider support Vuavia supplier with deliveryType', async
   assert.match(badge, /Nguồn hàng: Vuavia/);
   assert.doesNotMatch(badge, /Vuavia API v2/);
 });
+
+test('getAdminProductPublishBadge distinguishes healthy, out-of-stock, stale-warning, and disabled states', async () => {
+  const { getAdminProductPublishBadge } = await import('./product-view');
+
+  assert.deepEqual(
+    getAdminProductPublishBadge({
+      isPublished: true,
+      isPriceConfigured: true,
+      salePriceVnd: 50000,
+      effectiveSellable: false,
+      warnings: ['OUT_OF_STOCK', 'SUPPLIER_DATA_STALE'],
+      stockStatus: 'OUT_OF_STOCK',
+      supplier: { externalId: '1', title: 'S', description: null, active: true },
+    }),
+    {
+      tone: 'warning',
+      label: 'Đang bán (Hết hàng)',
+      title: 'Đang hiển thị trên cửa hàng với trạng thái tạm hết hàng',
+    },
+  );
+
+  assert.deepEqual(
+    getAdminProductPublishBadge({
+      isPublished: true,
+      isPriceConfigured: true,
+      salePriceVnd: 155000,
+      effectiveSellable: false,
+      warnings: ['SUPPLIER_DATA_STALE'],
+      stockStatus: 'IN_STOCK',
+      supplier: { externalId: '2', title: 'S', description: null, active: true },
+    }),
+    {
+      tone: 'warning',
+      label: 'Đang bán (Có cảnh báo)',
+      title: 'Đang hiển thị trên cửa hàng nhưng có cảnh báo cần kiểm tra',
+    },
+  );
+
+  assert.equal(
+    getAdminProductPublishBadge({
+      isPublished: false,
+      isPriceConfigured: true,
+      salePriceVnd: 155000,
+      effectiveSellable: false,
+      warnings: [],
+      stockStatus: 'IN_STOCK',
+      supplier: { externalId: '3', title: 'S', description: null, active: true },
+    }).label,
+    'Tắt bán',
+  );
+});

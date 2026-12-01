@@ -14,6 +14,7 @@ import {
 import { TablePagination } from '@/components/TablePagination';
 import { formatCurrencyVnd } from '@/lib/formatters';
 import { getCatalogPricingState } from '@/lib/catalog-pricing';
+import { getAdminProductPublishBadge } from '@/lib/product-view';
 
 import type { ProductListProps } from './types';
 
@@ -196,35 +197,25 @@ export function ProductTable({
 
                   {/* Owner Status */}
                   <td className="py-2.5 px-3.5 align-middle whitespace-nowrap">
-                    {isUnpriced ? (
-                      <ActionBadge tone="warning" title="Sản phẩm chờ đặt giá trước khi mở bán">
-                        Chờ đặt giá
-                      </ActionBadge>
-                    ) : product.isPublished ? (
-                      product.effectiveSellable === false ? (
-                        <StatusBadge
-                          tone="warning"
-                          maxWidthClass="max-w-[210px]"
-                          title={
-                            product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
-                              ? 'Cần duyệt tên hiển thị trước khi mở bán'
-                              : 'Chủ shop đang bật bán nhưng nguồn hàng tạm dừng hoặc hết'
-                          }
-                        >
-                          {product.warnings?.includes('TITLE_APPROVAL_REQUIRED')
-                            ? 'Đang bán (Chưa duyệt tên)'
-                            : 'Đang bán (Tạm ngừng do nguồn)'}
-                        </StatusBadge>
+                    {(() => {
+                      const publishBadge = getAdminProductPublishBadge({
+                        ...product,
+                        isPriceConfigured: !isUnpriced,
+                      });
+                      return publishBadge.isAction ? (
+                        <ActionBadge tone={publishBadge.tone} title={publishBadge.title}>
+                          {publishBadge.label}
+                        </ActionBadge>
                       ) : (
-                        <StatusBadge tone="success" title="Đang mở bán">
-                          Đang bán
+                        <StatusBadge
+                          tone={publishBadge.tone}
+                          maxWidthClass="max-w-[210px]"
+                          title={publishBadge.title}
+                        >
+                          {publishBadge.label}
                         </StatusBadge>
-                      )
-                    ) : (
-                      <StatusBadge tone="neutral" title="Chủ shop đã tắt bán">
-                        Tắt bán
-                      </StatusBadge>
-                    )}
+                      );
+                    })()}
                   </td>
 
                   {/* Actions */}

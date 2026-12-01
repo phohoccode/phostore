@@ -49,3 +49,78 @@ export function productView(item: CatalogProductDto): AdminProduct {
     warrantyPolicy: item.warrantyPolicy ?? null,
   };
 }
+
+export type AdminPublishBadgeMeta =
+  | {
+      isAction: true;
+      tone: 'warning';
+      label: string;
+      title: string;
+    }
+  | {
+      isAction?: false;
+      tone: 'success' | 'warning' | 'neutral';
+      label: string;
+      title: string;
+    };
+
+/** Shared owner-facing publish badge metadata for desktop table and mobile cards. */
+export function getAdminProductPublishBadge(
+  product: Pick<
+    AdminProduct,
+    'isPublished' | 'isPriceConfigured' | 'salePriceVnd' | 'effectiveSellable' | 'warnings' | 'stockStatus' | 'supplier'
+  >,
+): AdminPublishBadgeMeta {
+  const isUnpriced =
+    product.isPriceConfigured === false ||
+    product.salePriceVnd === null ||
+    product.salePriceVnd === undefined;
+  if (isUnpriced) {
+    return {
+      isAction: true,
+      tone: 'warning',
+      label: 'Chờ đặt giá',
+      title: 'Sản phẩm chờ đặt giá trước khi mở bán',
+    };
+  }
+  if (!product.isPublished) {
+    return {
+      tone: 'neutral',
+      label: 'Tắt bán',
+      title: 'Chủ shop đã tắt bán',
+    };
+  }
+  if (product.supplier && !product.supplier.active) {
+    return {
+      tone: 'warning',
+      label: 'Đang bán (Nguồn tạm tắt)',
+      title: 'Chủ shop đang bật bán nhưng nguồn hàng đang tạm dừng',
+    };
+  }
+  if (product.warnings?.includes('TITLE_APPROVAL_REQUIRED')) {
+    return {
+      tone: 'warning',
+      label: 'Đang bán (Chưa duyệt tên)',
+      title: 'Cần duyệt tên hiển thị trước khi mở bán',
+    };
+  }
+  if (product.stockStatus === 'OUT_OF_STOCK' || product.warnings?.includes('OUT_OF_STOCK')) {
+    return {
+      tone: 'warning',
+      label: 'Đang bán (Hết hàng)',
+      title: 'Đang hiển thị trên cửa hàng với trạng thái tạm hết hàng',
+    };
+  }
+  if (product.effectiveSellable === false || (product.warnings?.length ?? 0) > 0) {
+    return {
+      tone: 'warning',
+      label: 'Đang bán (Có cảnh báo)',
+      title: 'Đang hiển thị trên cửa hàng nhưng có cảnh báo cần kiểm tra',
+    };
+  }
+  return {
+    tone: 'success',
+    label: 'Đang bán',
+    title: 'Đang mở bán',
+  };
+}
