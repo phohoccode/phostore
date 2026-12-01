@@ -190,6 +190,12 @@ export class VuaviaReadService {
               name=excluded.name,active=true,fetched_at=excluded.fetched_at,updated_at=clock_timestamp()`,
               [JSON.stringify([...categories].map(([id, name]) => ({ id, name })))],
             );
+          await c.query(
+            `UPDATE categories SET active=false,fetched_at=clock_timestamp()
+            WHERE supplier_category_id LIKE 'vuavia:%'
+              AND NOT (supplier_category_id=ANY($1::text[]))`,
+            [[...categories.keys()].map((id) => `vuavia:${id}`)],
+          );
           for (let offset = 0; offset < offers.length; offset += 100) {
             await c.query(
               `INSERT INTO supplier_offers(supplier_id,external_product_id,title,description,product_type,

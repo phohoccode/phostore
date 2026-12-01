@@ -145,10 +145,13 @@ export function createCatalogScheduler(options: SchedulerOptions) {
       ) {
         const delayMs = vuaviaInterval * 1000;
         nextVuaviaReadAt = now + delayMs;
+        const endpoints: Array<'products' | 'balance'> = options.balanceSync
+          ? ['products']
+          : ['products', 'balance'];
         vuaviaRefresh = launchSnapshotRefresh(
           'vuavia',
           options.vuaviaRead,
-          ['products', 'balance'],
+          endpoints,
           'VUAVIA_REFRESH_FAILED',
           () => {
             if (!options.now) nextVuaviaReadAt = Date.now() + delayMs;

@@ -13,7 +13,7 @@ import { CatalogRepository } from './repository.js';
 import { CatalogSync } from './sync.js';
 import { ProductWebsiteImages } from './website-image.js';
 import { SupabaseProductImageStorage } from './website-image-storage.js';
-import { CanbosoDatabaseQuota, CanbosoReadService } from './canboso-read.js';
+import { CanbosoDatabaseQuota, CanbosoReadService, SupplierReadError } from './canboso-read.js';
 import { SupplierBalanceSync, type SupplierBalanceSource } from './supplier-balance-sync.js';
 import { CanbosoSalesControl } from './canboso-sales-control.js';
 import { SupplierSalesControl } from './supplier-sales-control.js';
@@ -89,50 +89,61 @@ export function createCatalogRuntime(
   } catch {
     syncDisabledReason = 'SUPPLIER_CONFIG_OR_CONSENT_MISSING';
   }
+  const walletBalanceSource = (
+    supplierId: 'canboso' | 'vuavia' | 'nghienai',
+    service: {
+      refresh(endpoint: 'balance'): Promise<{ data: unknown }>;
+      snapshot(endpoint: 'balance'): Promise<{
+        is_stale: boolean;
+        fetched_at: Date | string | null;
+        data: unknown;
+      }>;
+    },
+  ): SupplierBalanceSource => ({
+    supplierId,
+    refresh: async () => {
+      let snapshot: { data: unknown };
+      try {
+        snapshot = await service.refresh('balance');
+      } catch (error) {
+        if (!(error instanceof SupplierReadError) || !error.code.endsWith('_REFRESH_COOLDOWN'))
+          throw error;
+        const cached = await service.snapshot('balance');
+        if (cached.is_stale || !cached.fetched_at) throw error;
+        snapshot = cached;
+      }
+      const wallet = snapshot.data as
+        | { money?: { currency?: unknown; amount?: unknown } }
+        | null
+        | undefined;
+      if (
+        !wallet ||
+        typeof wallet !== 'object' ||
+        !wallet.money ||
+        wallet.money.currency !== 'VND' ||
+        typeof wallet.money.amount !== 'string' ||
+        wallet.money.amount.includes('.')
+      )
+        throw new Error('SUPPLIER_INVALID_SCHEMA');
+      const amount = Number(wallet.money.amount);
+      if (!Number.isSafeInteger(amount) || amount < 0)
+        throw new Error('SUPPLIER_INVALID_SCHEMA');
+      return amount;
+    },
+  });
+
   const balanceSources: SupplierBalanceSource[] = [];
   for (const supplierId of supplierRegistry.enabledIds()) {
-    // VuaVia has no verified VND wallet contract yet; never mix its raw units into totals.
-    if (supplierId === 'vuavia') continue;
     if (supplierId === 'canboso') {
-      balanceSources.push({
-        supplierId,
-        refresh: async () => {
-          const snapshot = await canbosoRead.refresh('balance');
-          const wallet = snapshot.data;
-          if (
-            !wallet ||
-            !('money' in wallet) ||
-            wallet.money.currency !== 'VND' ||
-            wallet.money.amount.includes('.')
-          )
-            throw new Error('SUPPLIER_INVALID_SCHEMA');
-          const amount = Number(wallet.money.amount);
-          if (!Number.isSafeInteger(amount) || amount < 0)
-            throw new Error('SUPPLIER_INVALID_SCHEMA');
-          return amount;
-        },
-      });
+      balanceSources.push(walletBalanceSource('canboso', canbosoRead));
+      continue;
+    }
+    if (supplierId === 'vuavia') {
+      balanceSources.push(walletBalanceSource('vuavia', vuaviaRead));
       continue;
     }
     if (supplierId === 'nghienai') {
-      balanceSources.push({
-        supplierId,
-        refresh: async () => {
-          const snapshot = await nghienaiRead.refresh('balance');
-          const wallet = snapshot.data;
-          if (
-            !wallet ||
-            !('money' in wallet) ||
-            wallet.money.currency !== 'VND' ||
-            wallet.money.amount.includes('.')
-          )
-            throw new Error('SUPPLIER_INVALID_SCHEMA');
-          const amount = Number(wallet.money.amount);
-          if (!Number.isSafeInteger(amount) || amount < 0)
-            throw new Error('SUPPLIER_INVALID_SCHEMA');
-          return amount;
-        },
-      });
+      balanceSources.push(walletBalanceSource('nghienai', nghienaiRead));
       continue;
     }
     balanceSources.push({

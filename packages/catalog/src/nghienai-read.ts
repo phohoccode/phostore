@@ -207,6 +207,12 @@ export class NghienaiReadService {
               [JSON.stringify([...categories].map(([id, name]) => ({ id, name })))],
             );
           }
+          await c.query(
+            `UPDATE categories SET active = false, fetched_at = clock_timestamp()
+             WHERE supplier_category_id LIKE 'nghienai:%'
+               AND NOT (supplier_category_id = ANY($1::text[]))`,
+            [[...categories.keys()].map((id) => `nghienai:${id}`)],
+          );
 
           for (let offset = 0; offset < offers.length; offset += 100) {
             await c.query(
