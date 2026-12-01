@@ -45,6 +45,7 @@ import { pollCatalogSyncRun } from '@/lib/catalog-sync-poll';
 import { getPaidUndeliveredReason } from '@/lib/order-view';
 import { productView } from '@/lib/product-view';
 import { domainReasonLabel } from '@/lib/admin-display';
+import { OrderPurchaseInputsSection } from './OrderPurchaseInputsSection';
 
 interface OrderDetailDrawerProps {
   order: AdminOrder | null;
@@ -467,6 +468,9 @@ export function OrderDetailDrawer({
                     </div>
                   </div>
                 </div>
+
+                {/* Decrypted Customer Activation Inputs */}
+                <OrderPurchaseInputsSection purchaseInputs={order.purchaseInputs} />
 
                 {/* Fulfillment Status & Deep Link Section */}
                 <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">

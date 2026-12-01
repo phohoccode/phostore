@@ -40,6 +40,7 @@ import { useNotifications } from '@/lib/notifications';
 import { useOrderResolutionActions } from '@/lib/use-order-resolution-actions';
 import { useOrderResolutionForm } from '@/lib/use-order-resolution-form';
 import { OrderResolutionActionPanels } from './OrderResolutionActionPanels';
+import { OrderPurchaseInputsSection } from './OrderPurchaseInputsSection';
 import {
   formatCurrencyVnd,
   formatDateTimeVi,
@@ -645,6 +646,9 @@ function OrderResolutionSession({
                     </div>
                   </div>
                 </div>
+
+                {/* Decrypted Customer Activation Inputs */}
+                <OrderPurchaseInputsSection purchaseInputs={orderDetail?.purchaseInputs} />
 
                 {/* 3-Axis Progress Section */}
                 <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800 space-y-3">

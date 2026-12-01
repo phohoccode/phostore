@@ -22,6 +22,7 @@ import { createCustomerVerifier } from './customer-auth.js';
 import { AnnouncementService } from './announcements.js';
 import { DiscountService } from '@sumistore/payments';
 import { parseRateLimitConfig, RateLimitService } from './rate-limit-service.js';
+import { loadFulfillmentKeyring } from '@sumistore/security';
 
 loadEnvFile();
 const env = parseEnv();
@@ -140,6 +141,15 @@ const checkDatabase = catalog
         console.info(JSON.stringify({ service: 'api', event: 'readiness.metrics', ...metrics })),
     })
   : undefined;
+const adminPurchaseInputKeyring = (() => {
+  try {
+    if (env.FULFILLMENT_ENCRYPTION_KEY_BASE64 || env.FULFILLMENT_KEYRING_FILE)
+      return loadFulfillmentKeyring(env).keyring;
+  } catch {
+    // Missing or unreadable keyring keeps purchaseInputs safely hidden in admin detail.
+  }
+  return undefined;
+})();
 const app = createApi({
   ...(catalog
     ? {
@@ -156,7 +166,13 @@ const app = createApi({
   ...(catalog ? { fulfillment: new FulfillmentReadRepository(catalog.pool) } : {}),
   ...(catalog ? { orderResolution: new OrderResolutionService(catalog.pool) } : {}),
   ...(catalog
-    ? { adminRead: new AdminReadRepository(catalog.pool, env.SUPPLIER_DATA_MAX_AGE_SECONDS) }
+    ? {
+        adminRead: new AdminReadRepository(
+          catalog.pool,
+          env.SUPPLIER_DATA_MAX_AGE_SECONDS,
+          adminPurchaseInputKeyring,
+        ),
+      }
     : {}),
   adminSettings: settings.read,
   updateAdminSettings: settings.update,

@@ -10,7 +10,8 @@ import {
   serializeDeliveryEvent,
 } from '@sumistore/fulfillment';
 import { readRevenueTimeline } from './revenue-timeline.js';
-import { PAYMENT_STATUSES } from '@sumistore/contracts';
+import { normalizePurchaseInputs, PAYMENT_STATUSES, type PurchaseInputs } from '@sumistore/contracts';
+import { decryptUtf8, type EncryptedValue } from '@sumistore/security';
 import { paymentIntentStatusSql } from '@sumistore/payments';
 import type { OverviewTimelineRange } from '@sumistore/contracts';
 import type {
@@ -88,6 +89,28 @@ function iso(value: unknown): string {
 }
 function nullableVnd(value: unknown): number | null {
   return value === null || value === undefined ? null : integer(value);
+}
+function decryptOrderPurchaseInputs(
+  row: Row,
+  keyring: Readonly<Record<string, string>> | undefined,
+): PurchaseInputs | null {
+  if (!keyring) return null;
+  const terms = row.supplier_purchase_snapshot as
+    | { version?: number; inputs?: EncryptedValue }
+    | null
+    | undefined;
+  if (!terms || terms.version !== 2 || !terms.inputs) return null;
+  const envelope = terms.inputs;
+  const key = keyring[envelope.keyVersion];
+  if (!key) return null;
+  try {
+    const aad = `checkout-inputs:${String(row.id)}:${String(row.owner_telegram_snapshot)}`;
+    const parsed = JSON.parse(decryptUtf8(envelope, key, aad));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return normalizePurchaseInputs(parsed as PurchaseInputs) ?? null;
+  } catch {
+    return null;
+  }
 }
 function mapPaymentStatus(row: Row): AdminOrderDto['paymentStatus'] {
   return row.payment_status as AdminOrderDto['paymentStatus'];
@@ -289,6 +312,7 @@ export class AdminReadRepository {
   constructor(
     private readonly pool: Pool,
     private readonly maxAgeSeconds = 60,
+    private readonly purchaseInputKeyring?: Readonly<Record<string, string>>,
   ) {}
 
   async listOrders(
@@ -328,7 +352,7 @@ export class AdminReadRepository {
 
   async getOrder(id: string, role: AdminCustomerRole = 'admin'): Promise<AdminOrderDetail | null> {
     const result = await this.pool.query({
-      text: `${orderSelect} WHERE o.id=$1::uuid`,
+      text: `${orderSelect.replace('SELECT o.id', 'SELECT o.id,o.owner_telegram_snapshot,o.supplier_purchase_snapshot')} WHERE o.id=$1::uuid`,
       values: [id],
     });
     const row = result.rows[0] as Row | undefined;
@@ -350,6 +374,7 @@ export class AdminReadRepository {
     const safeReasonCode =
       row.case_reason_code ?? row.purchase_error_code ?? row.delivery_error_code ?? null;
     const payosOrderCode = integer(row.payos_order_code ?? row.intent_order_code);
+    const purchaseInputs = decryptOrderPurchaseInputs(row, this.purchaseInputKeyring);
     return {
       ...order,
       storeProductId: row.store_product_id ? String(row.store_product_id) : null,
@@ -368,6 +393,7 @@ export class AdminReadRepository {
       customerRef: String(row.customer_id),
       customerDisplay: customer.customerDisplay,
       customerIdMasked: customer.customerIdMasked,
+      purchaseInputs,
       allowedActions: {
         canRetryDelivery: role === 'owner' && Boolean(row.can_retry_delivery),
         canManualReview: role === 'owner' && Boolean(row.can_manual_review),

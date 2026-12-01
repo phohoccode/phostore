@@ -1,4 +1,4 @@
-import type { CatalogSupplierId, CatalogWalletDto } from './catalog.js';
+import type { CatalogSupplierId, CatalogWalletDto, PurchaseInputs } from './catalog.js';
 import type { FulfillmentAllowedActions } from './fulfillment.js';
 import type { PaymentStatus } from './payment.js';
 import type { DeliveryChannelFields, DeliveryEventFields } from './channels.js';
@@ -86,6 +86,7 @@ export type AdminOrderDetail = AdminOrderDto & {
   customerRef: string;
   customerDisplay: string;
   customerIdMasked: string | null;
+  purchaseInputs?: PurchaseInputs | null;
   allowedActions: FulfillmentAllowedActions;
   timeline: AdminOrderTimelineEvent[];
 };

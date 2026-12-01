@@ -4,6 +4,7 @@ import type {
   FulfillmentAllowedActions,
   FulfillmentDecisionGuidance as ContractFulfillmentDecisionGuidance,
   PaymentPolicy,
+  PurchaseInputs,
 } from '@sumistore/contracts';
 
 export type CurrencyVnd = number;
@@ -115,6 +116,7 @@ export interface AdminOrder {
   safeReasonCode?: string | null;
   allowedActions?: FulfillmentAllowedActions;
   deliveredContent?: string | null;
+  purchaseInputs?: PurchaseInputs | null;
   timeline?: Array<{
     id?: string;
     step: string;

@@ -1,8 +1,9 @@
 ﻿import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import pino from 'pino';
 import { isolatedTestDatabase } from '@sumistore/database';
+import { encryptUtf8 } from '@sumistore/security';
 import type {
   AdminCustomerDetail,
   AdminCustomerPage,
@@ -387,4 +388,47 @@ test('P14 customer identity is Owner-only, masked, audited and exact-scoped with
   } finally {
     await app.close();
   }
+});
+
+test('getOrder decrypts customer activation purchaseInputs when keyring is configured', async () => {
+  const customerId = randomUUID();
+  const orderId = randomUUID();
+  const publicCode = `INP-${randomUUID()}`;
+  const ownerSnapshot = `web:${randomBytes(24).toString('hex')}`;
+  const key = randomBytes(32).toString('base64');
+  const inputsPayload = {
+    customerEmail: 'vip@example.com',
+    customerAccounts: ['locket_user_01'],
+  };
+  const encrypted = encryptUtf8(
+    JSON.stringify(inputsPayload),
+    key,
+    'v1',
+    `checkout-inputs:${orderId}:${ownerSnapshot}`,
+  );
+  await db.pool.query('INSERT INTO customers(id) VALUES($1)', [customerId]);
+  await db.pool.query(
+    `INSERT INTO orders(id,public_code,customer_id,quantity,sale_price_snapshot_vnd,total_snapshot_vnd,payment_state,sales_channel,owner_telegram_snapshot,supplier_purchase_snapshot)
+     VALUES($1,$2,$3,1,100000,100000,'PAID','WEBSITE',$4,$5::jsonb)`,
+    [
+      orderId,
+      publicCode,
+      customerId,
+      ownerSnapshot,
+      JSON.stringify({ version: 2, productType: 'upgrade_account', inputs: encrypted }),
+    ],
+  );
+
+  const withoutKey = new AdminReadRepository(db.pool);
+  assert.equal((await withoutKey.getOrder(orderId, 'owner'))?.purchaseInputs, null);
+
+  const withKey = new AdminReadRepository(db.pool, 60, { v1: key });
+  const listPage = await withKey.listOrders({ page: 1, limit: 10, publicCode });
+  assert.equal('purchaseInputs' in (listPage.items[0] ?? {}), false);
+
+  const ownerDetail = await withKey.getOrder(orderId, 'owner');
+  assert.deepEqual(ownerDetail?.purchaseInputs, inputsPayload);
+
+  const adminDetail = await withKey.getOrder(orderId, 'admin');
+  assert.deepEqual(adminDetail?.purchaseInputs, inputsPayload);
 });

@@ -185,6 +185,7 @@ export function orderView(order: AdminOrderDto | AdminOrderDetail): AdminOrder {
           paymentIntentId: order.paymentIntentId,
           payosOrderCode: order.payosOrderCode,
           safePaymentRef: order.safePaymentRef,
+          purchaseInputs: order.purchaseInputs ?? null,
           allowedActions: order.allowedActions,
           timeline: sortedTimeline.map((event) => ({
             id: event.id,
