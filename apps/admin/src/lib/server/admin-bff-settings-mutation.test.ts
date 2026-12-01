@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { NextRequest, NextResponse } from 'next/server';
+import { dispatchSettingsMutation } from './admin-bff-settings-mutation';
+
+function ctx(body: unknown, captured: unknown[] = []) {
+  const request = new NextRequest('http://localhost:3000/api/admin/settings', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return {
+    request,
+    path: ['settings'],
+    key: 'PATCH:/settings',
+    requestId: 'req-settings-test',
+    client: {
+      updateSettings: async (patch: unknown) => {
+        captured.push(patch);
+        return { available: true, values: null, updatedAt: null };
+      },
+    },
+    session: { token: 't', subject: 'owner', role: 'OWNER' },
+    errorResponse: (status: number, code: string, requestId: string) =>
+      NextResponse.json({ error: { code }, requestId }, { status }),
+    successResponse: (data: unknown, requestId: string) =>
+      NextResponse.json({ data, requestId }, { status: 200 }),
+    invalidatePublicCatalogCache: () => {},
+  };
+}
+
+test('dispatchSettingsMutation forwards 1-30m and off intervals per supplier and rejects invalid values', async () => {
+  const captured: unknown[] = [];
+  const res1 = await dispatchSettingsMutation(
+    ctx(
+      {
+        salesMaintenance: false,
+        catalogSyncIntervalSeconds: 60,
+        supplierSyncIntervals: { sumistore: 60 },
+      },
+      captured,
+    ) as never,
+  );
+  assert.equal(res1?.status, 200);
+  assert.equal(captured.length, 1);
+
+  const res2 = await dispatchSettingsMutation(
+    ctx({ salesMaintenance: false, supplierSyncIntervals: { canboso: 180, nghienai: 0 } }, captured) as never,
+  );
+  assert.equal(res2?.status, 200);
+  assert.equal(captured.length, 2);
+
+  const invalid = await dispatchSettingsMutation(
+    ctx({ salesMaintenance: false, supplierSyncIntervals: { canboso: 999 } }, captured) as never,
+  );
+  assert.equal(invalid?.status, 400);
+  assert.deepEqual(await invalid?.json(), {
+    error: { code: 'INVALID_SETTINGS_PATCH' },
+    requestId: 'req-settings-test',
+  });
+});

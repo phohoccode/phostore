@@ -143,7 +143,7 @@ export function CatalogFilters({
       {categories && categories.length > 0 && (
         <div className="border-t border-slate-100 pt-3">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
+            <span className="text-[11px] whitespace-nowrap font-semibold text-slate-400 uppercase tracking-wider mr-1 hidden sm:inline">
               Danh mục:
             </span>
             <button

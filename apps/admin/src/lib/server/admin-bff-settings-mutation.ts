@@ -1,7 +1,11 @@
 import type { NextResponse } from 'next/server';
+import {
+  isValidSupplierSyncInterval,
+  isValidSupplierSyncIntervals,
+  type AdminSettingsPatch,
+} from '@sumistore/contracts';
 import type { AdminBffMutationContext } from './admin-bff-context';
 import { readAdminJson } from './admin-bff-json';
-import type { AdminSettingsPatch } from '@sumistore/contracts';
 
 export async function dispatchSettingsMutation(
   ctx: AdminBffMutationContext,
@@ -14,10 +18,13 @@ export async function dispatchSettingsMutation(
     const body = (await readAdminJson(request)) as AdminSettingsPatch;
     if (
       !body ||
+      typeof body !== 'object' ||
+      Array.isArray(body) ||
       typeof body.salesMaintenance !== 'boolean' ||
       (body.catalogSyncIntervalSeconds !== undefined &&
-        (!Number.isInteger(body.catalogSyncIntervalSeconds) ||
-          ![0, 300, 600, 900, 1800, 3600].includes(body.catalogSyncIntervalSeconds)))
+        !isValidSupplierSyncInterval(body.catalogSyncIntervalSeconds)) ||
+      (body.supplierSyncIntervals !== undefined &&
+        !isValidSupplierSyncIntervals(body.supplierSyncIntervals))
     )
       return errorResponse(400, 'INVALID_SETTINGS_PATCH', requestId);
     const data = await client.updateSettings(body);

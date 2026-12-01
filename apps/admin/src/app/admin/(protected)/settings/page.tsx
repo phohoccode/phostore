@@ -639,7 +639,6 @@ export default function SettingsPage() {
                                       ? { catalogSyncIntervalSeconds: nextSeconds }
                                       : {}),
                                     supplierSyncIntervals: {
-                                      ...supplierIntervals,
                                       [supplier.id]: nextSeconds,
                                     },
                                   });

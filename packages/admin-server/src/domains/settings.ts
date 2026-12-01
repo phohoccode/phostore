@@ -1,4 +1,9 @@
-import type { AdminSettingsDto, AdminSettingsPatch } from '@sumistore/contracts';
+import {
+  isValidSupplierSyncInterval,
+  isValidSupplierSyncIntervals,
+  type AdminSettingsDto,
+  type AdminSettingsPatch,
+} from '@sumistore/contracts';
 import type { AdminServerTransport } from '../transport.js';
 import { AdminServerApiError } from '../auth.js';
 
@@ -49,7 +54,12 @@ export function createSettingsAdminApi(transport: AdminServerTransport): Setting
         throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
       if (
         patch.catalogSyncIntervalSeconds !== undefined &&
-        ![0, 300, 600, 900, 1800, 3600].includes(patch.catalogSyncIntervalSeconds)
+        !isValidSupplierSyncInterval(patch.catalogSyncIntervalSeconds)
+      )
+        throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
+      if (
+        patch.supplierSyncIntervals !== undefined &&
+        !isValidSupplierSyncIntervals(patch.supplierSyncIntervals)
       )
         throw new AdminServerApiError('INVALID_SETTINGS_PATCH', 400, null);
       for (const value of [patch.paymentEnabled, patch.purchaseEnabled, patch.botPollingEnabled])

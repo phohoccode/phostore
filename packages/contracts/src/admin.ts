@@ -240,6 +240,29 @@ export type CatalogSchedulerDto = {
 };
 export const SUPPLIER_SYNC_INTERVAL_SECONDS = [0, 60, 180, 300, 600, 900, 1800] as const;
 
+const VALID_SYNC_INTERVAL_SET = new Set<number>(SUPPLIER_SYNC_INTERVAL_SECONDS);
+const SYNC_MANAGED_SUPPLIERS = new Set<CatalogSupplierId>([
+  'sumistore',
+  'canboso',
+  'vuavia',
+  'nghienai',
+]);
+
+export function isValidSupplierSyncInterval(value: unknown): value is number {
+  return (
+    typeof value === 'number' && Number.isInteger(value) && VALID_SYNC_INTERVAL_SET.has(value)
+  );
+}
+
+export function isValidSupplierSyncIntervals(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (!SYNC_MANAGED_SUPPLIERS.has(key as CatalogSupplierId)) return false;
+    if (entry !== undefined && !isValidSupplierSyncInterval(entry)) return false;
+  }
+  return true;
+}
+
 export type SupplierSyncStatusDto = {
   status: CatalogSchedulerDto['status'];
   lastAttemptAt: string | null;

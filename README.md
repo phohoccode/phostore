@@ -1,6 +1,6 @@
 # PhoStore / SumiStore — Website & Telegram Bot
 
-Hệ thống bán sản phẩm số đa kênh qua **Website Storefront** và **Telegram Bot**, kết nối đa nguồn cung (`SumiStore`, `CanBoSo`, `Vuavia`). Khách hàng có thể duyệt danh mục, thanh toán trực tuyến (`payOS` VietQR / Ví khách hàng) và nhận sản phẩm hoặc tệp `.ZIP` qua Telegram Bot lẫn tài khoản Website; nhân sự vận hành quản lý danh mục, đơn hàng, thanh toán, đối soát ví và xử lý sự cố qua Admin Dashboard.
+Hệ thống bán sản phẩm số đa kênh qua **Website Storefront** và **Telegram Bot**, kết nối đa nguồn cung (`SumiStore`, `CanBoSo`, `Vuavia`, `NghienAI`). Khách hàng có thể duyệt danh mục, thanh toán trực tuyến (`payOS` VietQR / Ví khách hàng) và nhận sản phẩm hoặc tệp `.ZIP` qua Telegram Bot lẫn tài khoản Website; nhân sự vận hành quản lý danh mục, đơn hàng, thanh toán, đối soát ví và xử lý sự cố qua Admin Dashboard.
 
 ## Chức năng chính
 
@@ -12,10 +12,10 @@ Hệ thống bán sản phẩm số đa kênh qua **Website Storefront** và **T
   - Tạo đơn, tạo QR thanh toán, tra cứu đơn, tải gói bàn giao và gửi yêu cầu hỗ trợ/hoàn tiền.
 - **Thanh toán, Mua nguồn & Giao hàng (`apps/api`, `apps/worker`):**
   - Xác minh webhook thanh toán từ `payOS` và theo dõi tách biệt các trạng thái: thanh toán, mua nguồn, giao hàng.
-  - Mua nguồn tự động (`SumiStore`, `CanBoSo`, `Vuavia`), mã hóa dữ liệu bàn giao, đóng gói tệp `.ZIP` và phục hồi tác vụ qua hàng đợi bền vững.
+  - Mua nguồn tự động (`SumiStore`, `CanBoSo`, `Vuavia`, `NghienAI`), đồng bộ danh mục định kỳ theo từng nhà cung cấp (`Tắt` hoặc `1–30 phút`), mã hóa dữ liệu bàn giao, đóng gói tệp `.ZIP` và phục hồi tác vụ qua hàng đợi bền vững.
 - **Admin Dashboard (`apps/admin` — `/admin`):**
   - Giao diện **Square Flat UI** (`rounded-none`), tối ưu code-splitting (`next/dynamic`) và hệ thống phân tầng chiều cao control đồng bộ.
-  - Quản trị tổng quan KPI & biểu đồ doanh thu/lãi gộp, sản phẩm/giá bán, đồng bộ danh mục, đơn hàng, hoàn tiền, thanh toán, ví nhà cung cấp, ví khách hàng, mã giảm giá, thông báo và cấu hình nội dung Bot.
+  - Quản trị tổng quan KPI & biểu đồ doanh thu/lãi gộp, sản phẩm/giá bán, đồng bộ danh mục, đơn hàng, hoàn tiền, thanh toán, ví nhà cung cấp (`SumiStore`, `CanBoSo`, `Vuavia`, `NghienAI`), ví khách hàng, mã giảm giá, thông báo, cấu hình nội dung Bot và trang Cài đặt chung (`/admin/settings`).
 
 > Lưu ý nghiệp vụ: Luồng xử lý phản ánh phần có trong source. Đã thanh toán không đồng nghĩa đã mua nguồn hoặc đã giao hàng; yêu cầu hoàn tiền không phải xác nhận đã hoàn tiền.
 
@@ -43,7 +43,7 @@ PostgreSQL lưu danh mục, đơn hàng, thanh toán, ví, lịch sử và hàng
 - Next.js 15 (`15.5`), React 18, Tailwind CSS, Lucide Icons, Recharts (lazy-loaded), Framer Motion (lazy-loaded).
 - Fastify cho API; `grammY` cho Telegram Bot.
 - PostgreSQL 16, Redis 7 (cache tùy chọn qua profile `redis-cache`) và Supabase Auth.
-- `payOS`, `SumiStore`, `CanBoSo`, `Vuavia`.
+- `payOS`, `SumiStore`, `CanBoSo`, `Vuavia`, `NghienAI`.
 - Docker và Docker Compose v2 (multi-stage standalone build).
 
 ## Cấu trúc dự án
@@ -69,7 +69,7 @@ packages/
   sumistore/    # SumiStore Partner API v1 client
 deploy/         # Compose overrides (CA/keyring), Nginx config, migration & deploy scripts
 supabase/
-  migrations/   # SQL migration files (0001–0073)
+  migrations/   # SQL migration files (0001–0075)
   storage/      # Storage provisioning scripts
 docs/           # Tài liệu kiến trúc, audit, QA, API contracts
 scripts/        # Build, test, config check scripts
@@ -145,19 +145,24 @@ docker compose --env-file .env -f compose.yml -f compose.production.yml -f compo
 
 ## Biến môi trường
 
-Tham chiếu đầy đủ trong [.env.example](.env.example) (local) và [.env.production.example](.env.production.example) (production). Các nhóm chính:
+Tham chiếu đầy đủ **125 biến** được sắp xếp đồng nhất thành **12 nhóm** theo tầng vận hành và phạm vi sử dụng trong [.env.example](.env.example) (local) và [.env.production.example](.env.production.example) (production). Các biến boolean bắt buộc viết thường (`true` / `false`).
 
-| Nhóm | Biến thiết yếu | Mô tả |
-|---|---|---|
-| Runtime | `NODE_ENV`, `APP_ENV`, `API_PORT` | Chế độ chạy và cổng API |
-| Database | `DATABASE_URL` | Connection string PostgreSQL |
-| Supabase | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY` | Auth cho quản trị và khách hàng |
-| Admin | `ADMIN_SESSION_ENCRYPTION_KEY_BASE64`, `ADMIN_ALLOWED_ORIGINS` | Phiên và CORS quản trị |
-| Customer | `CUSTOMER_SESSION_ENCRYPTION_KEY_BASE64`, `CUSTOMER_WEB_BASE_URL` | Phiên khách hàng và URL website |
-| Telegram | `TELEGRAM_BOT_TOKEN`, `BOT_POLLING_ENABLED` | Bot credentials và chế độ update |
-| payOS | `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` | Thanh toán (tắt khi `PAYMENT_RUNTIME_MODE=disabled`) |
-| Supplier | `SUMISTORE_PARTNER_API_KEY`, `CANBOSO_BUYER_API_KEY`, `VUAVIA_API_KEY` | API các nguồn cung sản phẩm số |
-| Fulfillment | `FULFILLMENT_ENCRYPTION_KEY_BASE64` | Mã hóa dữ liệu bàn giao |
+| STT | Nhóm | Biến tiêu biểu | Phạm vi sử dụng / Mô tả |
+|---|---|---|---|
+| 1 | Deployment & Docker Compose | `SUMISTORE_RELEASE`, `SUMISTORE_IMAGE_PREFIX`, `SUMISTORE_*_PORT_HOST`, `*_HOST_FILE` | `compose.*.yml`, `deploy/` — release tag, port host, mount CA & keyring |
+| 2 | Core Runtime & Server | `NODE_ENV`, `APP_ENV`, `INTEGRATION_MODE`, `API_HOST`, `API_PORT`, `LOG_LEVEL` | `api`, `worker`, `bot`, `admin` — chế độ chạy, cổng API và log |
+| 3 | Database & Supabase | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEY` | `api`, `worker`, `bot`, `admin` — Postgres và Supabase Auth/Storage |
+| 4 | Redis Cache & Rate Limiting | `REDIS_CACHE_ENABLED`, `REDIS_URL`, `RATE_LIMIT_*` | `api`, `worker` — cache Redis (tùy chọn) và giới hạn tần suất |
+| 5 | Admin Web & BFF Auth | `ADMIN_API_ORIGIN`, `ADMIN_ALLOWED_ORIGINS`, `ADMIN_SESSION_*` | `admin`, `api` — origin nội bộ, CORS và cookie phiên Admin |
+| 6 | One-Time Owner Bootstrap | `ADMIN_BOOTSTRAP_ENABLED`, `ADMIN_BOOTSTRAP_EMAIL`, `ADMIN_BOOTSTRAP_PASSWORD` | `api` — khởi tạo Owner ban đầu (tắt sau khi tạo xong) |
+| 7 | Customer Web, OIDC & Bot Linking | `CUSTOMER_WEB_BASE_URL`, `CUSTOMER_SESSION_*`, `CUSTOMER_*_OIDC_ENABLED` | `admin`, `api`, `bot` — web khách, OAuth/Telegram OIDC và link bot |
+| 8 | Storefront Branding & Public Legal | `STORE_*`, `NEXT_PUBLIC_SITE_*`, `NEXT_PUBLIC_BCT_*`, `NEXT_PUBLIC_*_URL` | `admin` (build-time `NEXT_PUBLIC_*`), `api`, `bot` — thương hiệu & pháp lý |
+| 9 | Telegram Bot | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_UPDATE_MODE`, `BOT_POLLING_ENABLED`, `BOT_*` | `bot`, `api` — token, chế độ polling/webhook và cấu hình bot |
+| 10 | Payments, Wallet & payOS | `SALES_MAINTENANCE`, `PAYMENT_RUNTIME_MODE`, `WALLET_*`, `PAYOS_*` | `api`, `worker` — bật/tắt bán hàng, ví và cổng payOS |
+| 11 | Suppliers & Catalog Sync | `LIVE_READ_ONLY_CONSENT`, `SUMISTORE_*`, `CANBOSO_*`, `VUAVIA_API_KEY`, `NGHIENAI_*`, `CATALOG_*` | `worker`, `api`, `bot` — thông tin nhà cung cấp, chu kỳ sync và biên lợi nhuận |
+| 12 | Fulfillment & Worker | `PURCHASE_RUNTIME_MODE`, `FULFILLMENT_*`, `WORKER_*` | `worker`, `api` — cổng mua tự động, mã hóa bàn giao và lịch worker |
+
+> Lưu ý: Các biến `NEXT_PUBLIC_*` được nhúng vào bundle Next.js lúc build, cần rebuild `admin` sau khi thay đổi.
 
 ## Lệnh phát triển
 
@@ -175,6 +180,7 @@ Tham chiếu đầy đủ trong [.env.example](.env.example) (local) và [.env.p
 | `pnpm db:seed` | Seed dữ liệu local |
 | `pnpm db:where` | Kiểm tra kết nối database |
 | `pnpm config:check` | Kiểm tra cấu hình runtime |
+| `node tests/deploy/env-runtime.mjs` | Kiểm tra `.env.production.example` và render Compose production |
 | `pnpm catalog:sync:local` | Đồng bộ danh mục từ nguồn (local) |
 | `pnpm catalog:schedule:local` | Chạy scheduler đồng bộ danh mục (local) |
 
